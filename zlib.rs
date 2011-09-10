@@ -1,5 +1,5 @@
 /* zlib.rs -- interface of the 'zlib' general purpose compression library
-  version 0.9 April 30th, 1995.
+  version 0.91 May 2nd, 1995.
 
   Copyright (C) 1995 Jean-loup Gailly and Mark Adler
 
@@ -27,7 +27,7 @@ use core::ffi::{CStr, c_char, c_int};
 
 pub use crate::zconf::*;
 
-pub const ZLIB_VERSION: &CStr = c"0.9";
+pub const ZLIB_VERSION: &CStr = c"0.91";
 
 /*
      The 'zlib' compression library provides in-memory compression and
@@ -326,7 +326,8 @@ pub use crate::deflate::deflateInit2;
     The memLevel parameter specifies how much memory should be allocated
    for the internal compression state. memLevel=1 uses minimum memory but
    is slow and reduces compression ratio; memLevel=9 uses maximum memory
-   for optimal speed. The default value is 8.
+   for optimal speed. The default value is 8. See zconf.rs for total memory
+   usage as a function of windowBits and memLevel.
 
      The strategy parameter is used to tune the compression algorithm. Use
    the value Z_DEFAULT_STRATEGY for normal data, Z_FILTERED for data

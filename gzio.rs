@@ -3,7 +3,7 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-/* $Id: gzio.c,v 1.6 1995/04/30 19:52:21 jloup Exp $ */
+/* $Id: gzio.c,v 1.7 1995/05/02 12:22:08 jloup Exp $ */
 
 use crate::zutil::*;
 use core::ffi::{c_char, c_int, c_long, c_uint};
@@ -170,7 +170,7 @@ unsafe fn gz_open(path: *const c_char, mode: *const c_char, fd: c_int) -> gzFile
     }
 
     if (*s).mode == b'w' {
-        err = deflateInit2(&raw mut (*s).stream, Z_DEFAULT_COMPRESSION, DEFLATED, -MAX_WBITS, MAX_MEM_LEVEL, 0);
+        err = deflateInit2(&raw mut (*s).stream, Z_DEFAULT_COMPRESSION, DEFLATED, -MAX_WBITS, DEF_MEM_LEVEL, 0);
         /* windowBits is passed < 0 to suppress zlib header */
 
         (*s).outbuf = ALLOC!(Z_BUFSIZE) as *mut Byte;
@@ -265,7 +265,7 @@ pub unsafe extern "C" fn gzopen(path: *const c_char, mode: *const c_char) -> gzF
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn gzdopen(fd: c_int, mode: *const c_char) -> gzFile {
     let mut name: [c_char; 20] = [0; 20];
-    sprintf(name.as_mut_ptr(), c"_fd:%d_".as_ptr(), fd); /* for debugging */
+    sprintf(name.as_mut_ptr(), c"<fd:%d>".as_ptr(), fd); /* for debugging */
 
     gz_open(name.as_ptr(), mode, fd)
 }
