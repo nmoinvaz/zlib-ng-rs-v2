@@ -15,7 +15,7 @@
 
 # set the target of the Rust compiler for cross-compilation
 if [ -n "${CHOST}" ]; then
-  uname="$(echo "${CHOST}" | sed -e 's/.*-.*-\(.*\)-.*$/\1/' -e 's/.*-\(.*\)-.*/\1/' -e 's/.*-\(.*\)$/\1/')"
+  uname="$(echo "${CHOST}" | sed -e 's/^[^-]*-\([^-]*\)$/\1/' -e 's/^[^-]*-[^-]*-\([^-]*\)$/\1/' -e 's/^[^-]*-[^-]*-\([^-]*\)-.*$/\1/')"
   case "$CHOST" in
     *-mingw32*) RUST_TARGET=${CHOST%%-*}-pc-windows-gnu;;
     *-*-*-*) RUST_TARGET=${CHOST%%-*}-unknown-${CHOST#*-*-};;
@@ -40,6 +40,7 @@ LDCONFIG=${LDCONFIG-"ldconfig"}
 prefix=${prefix-/usr/local}
 exec_prefix=${exec_prefix-'${prefix}'}
 libdir=${libdir-'${exec_prefix}/lib'}
+sharedlibdir=${sharedlibdir-'${exec_prefix}/lib'}
 includedir=${includedir-'${prefix}/include'}
 mandir=${mandir-'${prefix}/share/man'}
 shared_ext='.so'
