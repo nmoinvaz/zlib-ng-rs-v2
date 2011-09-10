@@ -514,6 +514,4 @@ fn main() {
         test_dict_deflate(&mut compr[..comprLen]);
         test_dict_inflate(&mut compr[..comprLen], &mut uncompr);
     }
-
-    exit(0);
 }

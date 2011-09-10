@@ -21,7 +21,7 @@ TARGET=target/release
 
 LDSHARED=$(CARGO) rustc --crate-type cdylib
 
-VER=1.2.0
+VER=1.2.0.1
 LIBS=libz.a
 SHAREDLIB=libz.so
 
@@ -52,6 +52,7 @@ DISTFILES = README FAQ INDEX ChangeLog configure Make*[a-z0-9] Cargo.toml *.rs *
 
 all: example minigzip
 
+check: test
 test: all
 	@LD_LIBRARY_PATH=.:$(LD_LIBRARY_PATH) ; export LD_LIBRARY_PATH; \
 	echo hello world | ./minigzip | ./minigzip -d || \
@@ -100,11 +101,13 @@ uninstall:
 	  rm -f $(SHAREDLIB).$(VER) $(SHAREDLIB) $(SHAREDLIB).1; \
 	fi
 
+mostlyclean: clean
 clean:
 	$(CARGO) clean
 	rm -f *~ example minigzip libz.a libz.so* foo.gz so_locations \
 	   maketree
 
+maintainer-clean: distclean
 distclean:	clean
 	cp -p Makefile.in Makefile
 

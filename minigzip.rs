@@ -1,5 +1,6 @@
 /* minigzip.rs -- simulate gzip using the zlib compression library
  * Copyright (C) 1995-2002 Jean-loup Gailly.
+ * Adapted for Z_RLE by Cosmin Truta, 2003.
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -232,10 +233,11 @@ unsafe fn file_uncompress(file: &OsStr) {
 
 
 /* ===========================================================================
- * Usage:  minigzip [-d] [-f] [-h] [-1 to -9] [files...]
+ * Usage:  minigzip [-d] [-f] [-h] [-r] [-1 to -9] [files...]
  *   -d : decompress
  *   -f : compress with Z_FILTERED
  *   -h : compress with Z_HUFFMAN_ONLY
+ *   -r : compress with Z_RLE
  *   -1 to -9 : compression level
  */
 
@@ -255,6 +257,8 @@ fn main() {
             outmode[3] = b'f';
         } else if arg == b"-h" {
             outmode[3] = b'h';
+        } else if arg == b"-r" {
+            outmode[3] = b'R';
         } else if arg.len() == 2 && arg[0] == b'-' && arg[1] >= b'1' && arg[1] <= b'9' {
             outmode[2] = arg[1];
         } else {
@@ -287,5 +291,4 @@ fn main() {
             }
         }
     }
-    exit(0);
 }

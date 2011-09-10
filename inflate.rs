@@ -211,7 +211,7 @@ pub struct inflate_state {
  *   and buffer address return values for the input function
  * - Check next_in and next_out for Z_NULL on entry to inflate()
  *
- * Remainder of change history is in ChangeLog in zlib distribution.
+ * The history for versions past 1.2.0 are in ChangeLog in zlib distribution.
  */
 
 #[unsafe(no_mangle)]
