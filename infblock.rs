@@ -303,7 +303,7 @@ pub unsafe fn inflate_blocks(
                     NEEDBITS!(t);
                     h = (*s).sub.trees.tb.add((b as uInt & inflate_mask[t as usize]) as usize);
                     t = (*h).word.what.Bits as uInt;
-                    c = (*h).more.Base;
+                    c = (*h).base;
                     if c < 16 {
                         DUMPBITS!(t);
                         *(*s).sub.trees.blens.add((*s).sub.trees.index as usize) = c;

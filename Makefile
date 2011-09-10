@@ -21,7 +21,7 @@ TARGET=target/release
 
 LDSHARED=$(CARGO) rustc --crate-type cdylib
 
-VER=1.1.1
+VER=1.1.2
 LIBS=libz.a
 SHAREDLIB=libz.so
 
@@ -29,19 +29,21 @@ TAR=tar
 SHELL=/bin/sh
 
 prefix=/usr/local
-exec_prefix = $(prefix)
+exec_prefix = ${prefix}
 
 SRCS = lib.rs adler32.rs compress.rs crc32.rs gzio.rs uncompr.rs deflate.rs trees.rs \
        zutil.rs inflate.rs infblock.rs inftrees.rs infcodes.rs infutil.rs inffast.rs \
-       zconf.rs zlib.rs
+       inffixed.rs zconf.rs zlib.rs
 
 DISTFILES = README INDEX ChangeLog configure Make*[a-z0-9] Cargo.toml *.rs descrip.mms \
   algorithm.txt zlib.3 msdos/Make*[a-z0-9] msdos/zlib.def msdos/zlib.rc \
-  nt/Makefile.nt nt/zlib.dnt  contrib/README.contrib contrib/*.txt \
-  contrib/asm386/*.asm contrib/asm386/*.c \
+  nt/Makefile.nt nt/zlib.dnt amiga/Make*.??? contrib/README.contrib \
+  contrib/*.txt contrib/asm386/*.asm contrib/asm386/*.c \
   contrib/asm386/*.bat contrib/asm386/zlibvc.d?? contrib/iostream/*.cpp \
   contrib/iostream/*.h  contrib/iostream2/*.h contrib/iostream2/*.cpp \
-  contrib/untgz/Makefile contrib/untgz/*.c contrib/untgz/*.w32
+  contrib/untgz/Makefile contrib/untgz/*.c contrib/untgz/*.w32 \
+  contrib/minizip/[CM]*[pe] contrib/minizip/*.[ch] contrib/minizip/*.[td]??
+
 
 all: example minigzip
 
@@ -100,14 +102,14 @@ distclean:	clean
 
 zip:
 	mv Makefile Makefile~; cp -p Makefile.in Makefile
-	rm -f test.rs ztest*.rs
+	rm -f test.rs ztest*.rs contrib/minizip/test.zip
 	v=`sed -n -e 's/\.//g' -e '/ZLIB_VERSION:/s/.*"\(.*\)".*/\1/p' < zlib.rs`;\
 	zip -ul9 zlib$$v $(DISTFILES)
 	mv Makefile~ Makefile
 
 dist:
 	mv Makefile Makefile~; cp -p Makefile.in Makefile
-	rm -f test.rs ztest*.rs
+	rm -f test.rs ztest*.rs contrib/minizip/test.zip
 	d=zlib-`sed -n '/ZLIB_VERSION:/s/.*"\(.*\)".*/\1/p' < zlib.rs`;\
 	rm -f $$d.tar.gz; \
 	if test ! -d ../$$d; then rm -f ../$$d; ln -s `pwd` ../$$d; fi; \
