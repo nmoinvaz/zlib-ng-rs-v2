@@ -391,7 +391,7 @@ macro_rules! _tr_tally_dist {
 /* @(#) $Id$ */
 
 #[used]
-pub static deflate_copyright: [u8; 55] = *b" deflate 1.2.0.7 Copyright 1995-2003 Jean-loup Gailly \0";
+pub static deflate_copyright: [u8; 55] = *b" deflate 1.2.0.8 Copyright 1995-2003 Jean-loup Gailly \0";
 /*
   If you use the zlib library in a product, an acknowledgment is welcome
   in the documentation of your product. If for some reason you cannot
@@ -709,6 +709,17 @@ pub unsafe extern "C" fn deflateReset(strm: z_streamp) -> c_int {
     _tr_init(s);
     lm_init(s);
 
+    Z_OK
+}
+
+/* ========================================================================= */
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn deflatePrime(strm: z_streamp, bits: c_int, value: c_int) -> c_int {
+    if strm.is_null() || (*strm).state.is_null() {
+        return Z_STREAM_ERROR;
+    }
+    (*((*strm).state as *mut deflate_state)).bi_valid = bits;
+    (*((*strm).state as *mut deflate_state)).bi_buf = (value & 1i32.wrapping_shl(bits as u32).wrapping_sub(1)) as ush;
     Z_OK
 }
 
