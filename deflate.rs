@@ -232,6 +232,7 @@ pub struct deflate_state {
     pub static_len: ulg,     /* bit length of current block with static trees */
     pub compressed_len: ulg, /* total bit length of compressed file */
     pub matches: uInt,       /* number of string matches in current block */
+    pub last_eob_len: c_int, /* bit length of EOB code for last block */
 
     #[cfg(feature = "debug")]
     pub bits_sent: ulg, /* bit length of the compressed data */

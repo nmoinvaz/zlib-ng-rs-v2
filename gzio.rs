@@ -282,7 +282,7 @@ pub unsafe extern "C" fn gzdopen(fd: c_int, mode: *const c_char) -> gzFile {
    gzread returns the number of bytes actually read (0 for end of file).
 */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn gzread(file: gzFile, buf: voidnp, mut len: c_uint) -> c_int {
+pub unsafe extern "C" fn gzread(file: gzFile, buf: voidp, mut len: c_uint) -> c_int {
     let s = file as *mut gz_stream;
 
     if s.is_null() || (*s).mode != b'r' {
@@ -348,7 +348,7 @@ pub unsafe extern "C" fn gzread(file: gzFile, buf: voidnp, mut len: c_uint) -> c
    gzwrite returns the number of bytes actually written (0 in case of error).
 */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn gzwrite(file: gzFile, buf: voidnp, len: c_uint) -> c_int {
+pub unsafe extern "C" fn gzwrite(file: gzFile, buf: voidp, len: c_uint) -> c_int {
     let s = file as *mut gz_stream;
 
     if s.is_null() || (*s).mode != b'w' {

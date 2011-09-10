@@ -52,5 +52,5 @@ pub type intf = c_int;
 pub type uIntf = uInt;
 pub type uLongf = uLong;
 
+pub type voidpf = *mut c_void;
 pub type voidp = *mut c_void;
-pub type voidnp = *mut c_void;

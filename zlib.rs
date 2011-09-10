@@ -1,5 +1,5 @@
 /* zlib.rs -- interface of the 'zlib' general purpose compression library
-  version 0.94, Aug 13th, 1995.
+  version 0.95, Aug 16th, 1995.
 
   Copyright (C) 1995 Jean-loup Gailly and Mark Adler
 
@@ -27,7 +27,7 @@ use core::ffi::{CStr, c_char, c_int};
 
 pub use crate::zconf::*;
 
-pub const ZLIB_VERSION: &CStr = c"0.94";
+pub const ZLIB_VERSION: &CStr = c"0.95";
 
 /*
      The 'zlib' compression library provides in-memory compression and
@@ -48,8 +48,8 @@ pub const ZLIB_VERSION: &CStr = c"0.94";
   (providing more output space) before each call.
 */
 
-pub type alloc_func = Option<unsafe extern "C" fn(opaque: voidp, items: uInt, size: uInt) -> voidp>;
-pub type free_func = Option<unsafe extern "C" fn(opaque: voidp, address: voidp)>;
+pub type alloc_func = Option<unsafe extern "C" fn(opaque: voidpf, items: uInt, size: uInt) -> voidpf>;
+pub type free_func = Option<unsafe extern "C" fn(opaque: voidpf, address: voidpf)>;
 
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -498,7 +498,7 @@ pub use crate::uncompr::uncompress;
 */
 
 
-pub type gzFile = voidnp;
+pub type gzFile = voidp;
 
 pub use crate::gzio::gzopen;
 /*
