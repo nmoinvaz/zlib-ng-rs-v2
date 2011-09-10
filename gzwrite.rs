@@ -7,19 +7,13 @@
 
 use crate::gzguts::*;
 use core::ffi::{c_char, c_int, c_uchar, c_uint};
-use core::ptr::{copy_nonoverlapping, null_mut, write_bytes};
+use core::ptr::{copy_nonoverlapping, null, null_mut, write_bytes};
 
 /* Initialize state for writing a gzip file.  Mark initialization by setting
    state->size to non-zero.  Return -1 on failure or 0 on success. */
 unsafe fn gz_init(state: gz_statep) -> c_int {
     let ret: c_int;
     let strm: z_streamp = &raw mut (*state).strm;
-
-    /* check version of zlib -- need 1.2.1 or later for gzip deflate() */
-    if ZLIB_VERNUM < 0x1210 {
-        gz_error(state, Z_VERSION_ERROR, c"need zlib 1.2.1 or later".as_ptr().cast_mut());
-        return -1;
-    }
 
     /* allocate input and output buffers */
     (*state).r#in = malloc((*state).want as usize) as *mut c_uchar;
@@ -31,7 +25,7 @@ unsafe fn gz_init(state: gz_statep) -> c_int {
         if !(*state).r#in.is_null() {
             free((*state).r#in as voidp);
         }
-        gz_error(state, Z_MEM_ERROR, c"out of memory".as_ptr().cast_mut());
+        gz_error(state, Z_MEM_ERROR, c"out of memory".as_ptr());
         return -1;
     }
 
@@ -43,7 +37,7 @@ unsafe fn gz_init(state: gz_statep) -> c_int {
                        15 + 16, 8, (*state).strategy);
     if ret != Z_OK {
         free((*state).r#in as voidp);
-        gz_error(state, Z_MEM_ERROR, c"out of memory".as_ptr().cast_mut());
+        gz_error(state, Z_MEM_ERROR, c"out of memory".as_ptr());
         return -1;
     }
 
@@ -95,7 +89,7 @@ unsafe fn gz_comp(state: gz_statep, flush: c_int) -> c_int {
         ret = deflate(strm, flush);
         if ret == Z_STREAM_ERROR {
             gz_error(state, Z_STREAM_ERROR,
-                     c"internal error: deflate stream corrupt".as_ptr().cast_mut());
+                     c"internal error: deflate stream corrupt".as_ptr());
             return -1;
         }
         have -= (*strm).avail_out;
@@ -163,6 +157,18 @@ pub unsafe extern "C" fn gzwrite(file: gzFile, mut buf: voidpc, mut len: c_uint)
         return -1;
     }
 
+    /* since an int is returned, make sure len fits in one, otherwise return
+       with an error (this avoids the flaw in the interface) */
+    if (len as c_int) < 0 {
+        gz_error(state, Z_BUF_ERROR, c"requested length does not fit in int".as_ptr());
+        return -1;
+    }
+
+    /* if len is zero, avoid unnecessary operations */
+    if len == 0 {
+        return 0;
+    }
+
     /* allocate memory if this is the first time through */
     if (*state).size == 0 && gz_init(state) == -1 {
         return -1;
@@ -179,7 +185,7 @@ pub unsafe extern "C" fn gzwrite(file: gzFile, mut buf: voidpc, mut len: c_uint)
     /* for small len, copy to input buffer, otherwise compress directly */
     if len < (*state).size {
         /* copy to input buffer, compress when full */
-        while len != 0 {
+        loop {
             if (*strm).avail_in == 0 {
                 (*strm).next_in = (*state).r#in;
             }
@@ -192,7 +198,10 @@ pub unsafe extern "C" fn gzwrite(file: gzFile, mut buf: voidpc, mut len: c_uint)
             (*state).pos += n as z_off64_t;
             buf = buf.add(n as usize);
             len -= n;
-            if len != 0 && gz_comp(state, Z_NO_FLUSH) == -1 {
+            if len == 0 {
+                break;
+            }
+            if gz_comp(state, Z_NO_FLUSH) == -1 {
                 return -1;
             }
         }
@@ -211,7 +220,7 @@ pub unsafe extern "C" fn gzwrite(file: gzFile, mut buf: voidpc, mut len: c_uint)
         }
     }
 
-    /* input was all buffered or compressed */
+    /* input was all buffered or compressed (put will fit in int) */
     put as c_int
 }
 
@@ -346,13 +355,10 @@ pub unsafe extern "C" fn gzprintf(file: gzFile, format: *const c_char, va: ...) 
         return 0;
     }
 
-    /* write out result of printf() */
+    /* update buffer and position, defer compression until needed */
     (*strm).avail_in = len as c_uint;
     (*strm).next_in = (*state).r#in;
     (*state).pos += len as z_off64_t;
-    if gz_comp(state, Z_NO_FLUSH) == -1 {
-        return 0;
-    }
     len
 }
 
@@ -464,7 +470,7 @@ pub unsafe extern "C" fn gzclose_w(file: gzFile) -> c_int {
     free((*state).out as voidp);
     free((*state).r#in as voidp);
     ret += close((*state).fd);
-    gz_error(state, Z_OK, null_mut());
+    gz_error(state, Z_OK, null());
     free(state as voidp);
     if ret != 0 { Z_ERRNO } else { Z_OK }
 }
