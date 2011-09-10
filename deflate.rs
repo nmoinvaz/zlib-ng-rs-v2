@@ -8,7 +8,7 @@
    subject to change. Applications should only use zlib.rs.
  */
 
-/* $Id: deflate.h,v 1.4 1995/05/01 15:08:45 jloup Exp $ */
+/* $Id: deflate.h,v 1.5 1995/05/03 17:27:09 jloup Exp $ */
 
 use crate::trees::*;
 use crate::zutil::*;
@@ -335,7 +335,7 @@ pub(crate) use MAX_DIST;
  *
  */
 
-/* $Id: deflate.c,v 1.7 1995/05/02 13:28:18 jloup Exp $ */
+/* $Id: deflate.c,v 1.8 1995/05/03 17:27:08 jloup Exp $ */
 
 #[used]
 pub static copyright: [u8; 42] = *b" deflate Copyright 1995 Jean-loup Gailly \0";
@@ -766,6 +766,7 @@ unsafe fn lm_init(s: *mut deflate_state) {
  * IN assertions: cur_match is the head of the hash chain for the current
  *   string (strstart) and its distance is <= MAX_DIST, and prev_length >= 1
  */
+#[inline]
 unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos /* current match */) -> c_int {
     let mut chain_length: c_uint = (*s).max_chain_length;             /* max hash chain length */
     let mut scan: *mut Byte = (*s).window.add((*s).strstart as usize); /* current string */
@@ -780,6 +781,8 @@ unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos /* current ma
     /* Stop when cur_match becomes <= limit. To simplify the code,
      * we prevent matches with the string of window index 0.
      */
+    let prev: *mut Pos = (*s).prev;
+    let wmask: uInt = (*s).w_mask;
 
     macro_rules! ushf {
         ($p:expr) => {
@@ -922,7 +925,7 @@ unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos /* current ma
                 }
             }
         }
-        cur_match = *(*s).prev.add((cur_match & (*s).w_mask) as usize) as IPos;
+        cur_match = *prev.add((cur_match & wmask) as usize) as IPos;
         if cur_match <= limit {
             break;
         }
@@ -970,14 +973,16 @@ unsafe fn check_match(s: *mut deflate_state, start: IPos, r#match: IPos, length:
  */
 unsafe fn fill_window(s: *mut deflate_state) {
     let (mut n, mut m): (c_uint, c_uint);
+    let mut p: *mut Pos;
     let mut more: c_uint; /* Amount of free space at the end of the window. */
+    let wsize: uInt = (*s).w_size;
 
     loop {
         more = ((*s).window_size - (*s).lookahead as ulg - (*s).strstart as ulg) as c_uint;
 
         /* Deal with !@#$% 64K limit: */
         if more == 0 && (*s).strstart == 0 && (*s).lookahead == 0 {
-            more = (*s).w_size;
+            more = wsize;
         } else if more == c_uint::MAX {
             /* Very unlikely, but possible on 16 bit machine if strstart == 0
              * and lookahead == 1 (input done one byte at time)
@@ -987,33 +992,48 @@ unsafe fn fill_window(s: *mut deflate_state) {
         /* If the window is almost full and there is insufficient lookahead,
          * move the upper half to the lower one to make room in the upper half.
          */
-        } else if (*s).strstart >= (*s).w_size + MAX_DIST!(s) {
+        } else if (*s).strstart >= wsize + MAX_DIST!(s) {
 
             /* By the IN assertion, the window is not empty so we can't confuse
              * more == 0 with more == 64K on a 16 bit machine.
              */
-            zmemcpy((*s).window, (*s).window.add((*s).w_size as usize), (*s).w_size);
-            (*s).match_start = (*s).match_start.wrapping_sub((*s).w_size);
-            (*s).strstart -= (*s).w_size; /* we now have strstart >= MAX_DIST */
+            zmemcpy((*s).window, (*s).window.add(wsize as usize), wsize);
+            (*s).match_start = (*s).match_start.wrapping_sub(wsize);
+            (*s).strstart -= wsize; /* we now have strstart >= MAX_DIST */
 
-            (*s).block_start -= (*s).w_size as c_long;
+            (*s).block_start -= wsize as c_long;
 
-            n = 0;
-            while n < (*s).hash_size {
-                m = *(*s).head.add(n as usize) as c_uint;
-                *(*s).head.add(n as usize) = if m >= (*s).w_size { m - (*s).w_size } else { NIL } as Pos;
-                n += 1;
+            /* Slide the hash table (could be avoided with 32 bit values
+               at the expense of memory usage):
+             */
+            n = (*s).hash_size;
+            p = (*s).head.add(n as usize - 1);
+            loop {
+                m = *p as c_uint;
+                *p = if m >= wsize { m - wsize } else { NIL } as Pos;
+                p = p.wrapping_sub(1);
+                n -= 1;
+                if n == 0 {
+                    break;
+                }
             }
-            n = 0;
-            while n < (*s).w_size {
-                m = *(*s).prev.add(n as usize) as c_uint;
-                *(*s).prev.add(n as usize) = if m >= (*s).w_size { m - (*s).w_size } else { NIL } as Pos;
+
+            n = wsize;
+            p = (*s).prev.add(n as usize - 1);
+            loop {
+                m = *p as c_uint;
+                *p = if m >= wsize { m - wsize } else { NIL } as Pos;
+                p = p.wrapping_sub(1);
                 /* If n is not on any hash chain, prev[n] is garbage but
                  * its value will never be used.
                  */
-                n += 1;
+                n -= 1;
+                if n == 0 {
+                    break;
+                }
             }
-            more += (*s).w_size;
+
+            more += wsize;
         }
         if (*(*s).strm).avail_in == 0 {
             return;

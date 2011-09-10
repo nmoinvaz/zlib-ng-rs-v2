@@ -18,6 +18,8 @@ use core::ffi::{c_int, c_uint};
    to the next table, which codes -exop bits, and lastly exop == -128
    indicates an unused code.  If a code with exop == -128 is looked up,
    this implies an error in the data. */
+pub type Char = i8;
+
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct inflate_huft {
@@ -34,8 +36,8 @@ pub union inflate_huft_word {
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct inflate_huft_what {
-    pub Exop: i8, /* number of extra bits or operation */
-    pub Bits: i8, /* number of bits in this code or subcode */
+    pub Exop: Char, /* number of extra bits or operation */
+    pub Bits: Byte, /* number of bits in this code or subcode */
 }
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -306,8 +308,8 @@ unsafe fn huft_build(
                 /* connect to last table, if there is one */
                 if h != 0 {
                     x[h as usize] = i;               /* save pattern for backing up */
-                    r.word.what.Bits = l as i8;      /* bits to dump before this table */
-                    r.word.what.Exop = -(j as c_int) as i8; /* bits in this table */
+                    r.word.what.Bits = l as Byte;    /* bits to dump before this table */
+                    r.word.what.Exop = -(j as Char); /* bits in this table */
                     r.more.Next = q;                 /* pointer to this table */
                     j = i >> (w - l);                /* (get around Turbo C bug) */
                     *u[h as usize - 1].add(j as usize) = r; /* connect to last table */
@@ -315,7 +317,7 @@ unsafe fn huft_build(
             }
 
             /* set up table entry in r */
-            r.word.what.Bits = (k - w) as i8;
+            r.word.what.Bits = (k - w) as Byte;
             if p >= v_n {
                 r.word.what.Exop = -128; /* out of values--invalid code */
             } else if *p < s {
@@ -323,7 +325,7 @@ unsafe fn huft_build(
                 r.more.Base = *p; /* simple code is just the value */
                 p = p.add(1);
             } else {
-                r.word.what.Exop = *e.add((*p - s) as usize) as i8; /* non-simple--look up in lists */
+                r.word.what.Exop = *e.add((*p - s) as usize) as Char; /* non-simple--look up in lists */
                 r.more.Base = *d.add((*p - s) as usize);
                 p = p.add(1);
             }

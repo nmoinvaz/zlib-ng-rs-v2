@@ -8,7 +8,7 @@
    subject to change. Applications should only use zlib.rs.
  */
 
-/* $Id: zutil.h,v 1.8 1995/05/02 15:44:46 jloup Exp $ */
+/* $Id: zutil.h,v 1.9 1995/05/03 17:27:12 jloup Exp $ */
 
 use core::ffi::{CStr, c_char, c_int, c_uint, c_ulong};
 
@@ -163,7 +163,7 @@ macro_rules! TRY_FREE {
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-/* $Id: zutil.c,v 1.7 1995/05/02 15:54:47 jloup Exp $ */
+/* $Id: zutil.c,v 1.8 1995/05/03 17:27:12 jloup Exp $ */
 
 #[unsafe(no_mangle)]
 pub static mut zlib_version: *mut c_char = ZLIB_VERSION.as_ptr().cast_mut();
