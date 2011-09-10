@@ -31,6 +31,8 @@ fn strcpy(dest: &mut [Byte], source: &CStr) {
     dest[..source.len()].copy_from_slice(source);
 }
 
+const TESTFILE: &CStr = c"foo.gz";
+
 fn string(s: &[Byte]) -> &CStr {
     CStr::from_bytes_until_nul(s).unwrap()
 }
@@ -64,8 +66,8 @@ unsafe fn test_compress(compr: &mut [Byte], uncompr: &mut [Byte]) {
  * Test read/write of .gz files
  */
 unsafe fn test_gzio(
-    out: &CStr,   /* output file */
-    r#in: &CStr,  /* input file */
+    out: &CStr,   /* compressed output file */
+    r#in: &CStr,  /* compressed input file */
     uncompr: &mut [Byte],
 ) {
     let mut uncomprLen: c_int = uncompr.len() as c_int;
@@ -494,8 +496,8 @@ fn main() {
         test_compress(&mut compr, &mut uncompr);
 
         test_gzio(
-            argv.get(1).map_or(c"foo.gz", |arg| arg),
-            argv.get(2).map_or(c"foo.gz", |arg| arg),
+            argv.get(1).map_or(TESTFILE, |arg| arg),
+            argv.get(2).map_or(TESTFILE, |arg| arg),
             &mut uncompr,
         );
 
