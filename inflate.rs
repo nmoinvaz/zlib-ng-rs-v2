@@ -260,6 +260,7 @@ pub unsafe extern "C" fn inflate(z: z_streamp, mut f: c_int) -> c_int {
                 if r != Z_STREAM_END {
                     return r;
                 }
+                r = f;
                 inflate_blocks_reset((*state).blocks, z, &raw mut (*state).sub.check.was);
                 if (*state).nowrap != 0 {
                     (*state).mode = DONE;
@@ -354,7 +355,8 @@ pub unsafe extern "C" fn inflateSync(z: z_streamp) -> c_int {
 
     /* search */
     while n != 0 && m < 4 {
-        if *p == (if m < 2 { 0 } else { 0xff }) {
+        static mark: [Byte; 4] = [0, 0, 0xff, 0xff];
+        if *p == mark[m as usize] {
             m += 1;
         } else if *p != 0 {
             m = 0;

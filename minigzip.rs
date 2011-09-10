@@ -18,9 +18,11 @@
 use z::zlib::*;
 use std::ffi::{CStr, CString, OsStr, OsString, c_char, c_int, c_uint};
 use std::fs::{File, remove_file};
-use std::io::{Read, Write, stdin, stdout};
+use std::io::{Write, stdin, stdout};
 use std::process::exit;
 use std::sync::OnceLock;
+#[cfg(feature = "use_mmap")]
+use std::{ffi::c_long, io::Read, os::fd::AsFd, os::fd::AsRawFd, ptr::null_mut};
 
 /* The C runtime, which the library uses, translates the line ends of these streams by default. */
 #[cfg(any(windows, target_os = "cygwin"))]
@@ -34,10 +36,17 @@ fn set_binary_mode(fd: c_int) {
 #[cfg(not(any(windows, target_os = "cygwin")))]
 fn set_binary_mode(_fd: c_int) {}
 
+#[cfg(feature = "use_mmap")]
+trait Input: Read + AsFd {}
+#[cfg(feature = "use_mmap")]
+impl<T: Read + AsFd> Input for T {}
+#[cfg(not(feature = "use_mmap"))]
+use std::io::Read as Input;
+
 const GZ_SUFFIX: &CStr = c".gz";
 const SUFFIX_LEN: usize = GZ_SUFFIX.count_bytes();
 
-const BUFLEN: usize = 4096;
+const BUFLEN: usize = 16384;
 
 static prog: OnceLock<String> = OnceLock::new();
 
@@ -66,10 +75,20 @@ fn c_string(s: &OsStr) -> CString {
 /* ===========================================================================
  * Compress input to output then close both files.
  */
-unsafe fn gz_compress(mut r#in: impl Read, out: gzFile) {
+
+unsafe fn gz_compress(mut r#in: impl Input, out: gzFile) {
     let mut buf: [Byte; BUFLEN] = [0; BUFLEN];
     let mut len: usize;
 
+    #[cfg(feature = "use_mmap")]
+    {
+        /* Try first compressing with mmap. If mmap fails (minigzip used in a
+         * pipe), use the normal fread loop.
+         */
+        if gz_compress_mmap(&r#in, out) == Z_OK {
+            return;
+        }
+    }
     loop {
         len = match r#in.read(&mut buf) {
             Ok(len) => len,
@@ -87,6 +106,53 @@ unsafe fn gz_compress(mut r#in: impl Read, out: gzFile) {
     if gzclose(out) != Z_OK {
         error("failed gzclose");
     }
+}
+
+/* MMAP version, Miguel Albrecht <malbrech@eso.org> */
+
+/* Try compressing the input file at once using mmap. Return Z_OK if
+ * if success, Z_ERRNO otherwise.
+ */
+#[cfg(feature = "use_mmap")]
+unsafe fn gz_compress_mmap(r#in: &impl Input, out: gzFile) -> c_int {
+    unsafe extern "C" {
+        fn mmap(addr: voidp, len: usize, prot: c_int, flags: c_int, fd: c_int, offset: c_long) -> voidp;
+        fn munmap(addr: voidp, len: usize) -> c_int;
+    }
+    const PROT_READ: c_int = 1;
+    const MAP_SHARED: c_int = 1;
+    let len: c_int;
+    let ifd = r#in.as_fd();
+    let buf: voidp;     /* mmap'ed buffer for the entire input file */
+    let buf_len: usize; /* length of the input file */
+
+    /* Determine the size of the file, needed for mmap: */
+    buf_len = match ifd.try_clone_to_owned().and_then(|fd| File::from(fd).metadata()) {
+        Ok(sb) => sb.len() as usize,
+        Err(_) => return Z_ERRNO,
+    };
+    if buf_len == 0 {
+        return Z_ERRNO;
+    }
+
+    /* Now do the actual mmap: */
+    buf = mmap(null_mut(), buf_len, PROT_READ, MAP_SHARED, ifd.as_raw_fd(), 0);
+    if buf as isize == -1 {
+        return Z_ERRNO;
+    }
+
+    /* Compress the whole file at once: */
+    len = gzwrite(out, buf, buf_len as c_uint);
+
+    if len != buf_len as c_int {
+        error(&gzerror_string(out));
+    }
+
+    munmap(buf, buf_len);
+    if gzclose(out) != Z_OK {
+        error("failed gzclose");
+    }
+    Z_OK
 }
 
 /* ===========================================================================
