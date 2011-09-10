@@ -131,22 +131,6 @@ EOF
 fi
 
 cat > ztest$$.rs <<EOF
-use std::ffi::{c_int, c_long, c_void};
-unsafe extern "C" {
-    fn mmap(addr: *mut c_void, len: usize, prot: c_int, flags: c_int, fd: c_int, offset: c_long) -> *mut c_void;
-}
-fn main() {
-    unsafe { mmap(std::ptr::null_mut(), 0, 1, 1, 0, 0) };
-}
-EOF
-if test "`(${RUSTC-rustc} ztest$$.rs) 2>&1`" = ""; then
-  CARGOFLAGS="$CARGOFLAGS --features use_mmap"
-  echo Checking for mmap support... Yes.
-else
-  echo Checking for mmap support... No.
-fi
-
-cat > ztest$$.rs <<EOF
 use std::ffi::{c_char, c_int};
 unsafe extern "C" {
     fn vsnprintf(s: *mut c_char, n: usize, format: *const c_char, va: std::ffi::VaList) -> c_int;
