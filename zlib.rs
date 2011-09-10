@@ -1,5 +1,5 @@
 /* zlib.rs -- interface of the 'zlib' general purpose compression library
-  version 1.2.2.4, July 11th, 2005
+  version 1.2.3, July 18th, 2005
 
   Copyright (C) 1995-2005 Jean-loup Gailly and Mark Adler
 
@@ -32,8 +32,8 @@ use core::ffi::{CStr, c_char, c_int, c_uchar, c_uint};
 
 pub use crate::zconf::*;
 
-pub const ZLIB_VERSION: &CStr = c"1.2.2.4";
-pub const ZLIB_VERNUM: c_int = 0x1224;
+pub const ZLIB_VERSION: &CStr = c"1.2.3";
+pub const ZLIB_VERNUM: c_int = 0x1230;
 
 /*
      The 'zlib' compression library provides in-memory compression and
