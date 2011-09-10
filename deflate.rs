@@ -335,7 +335,7 @@ pub(crate) use MAX_DIST;
  *
  */
 
-/* $Id: deflate.c,v 1.6 1995/05/01 17:23:57 jloup Exp $ */
+/* $Id: deflate.c,v 1.7 1995/05/02 13:28:18 jloup Exp $ */
 
 #[used]
 pub static copyright: [u8; 42] = *b" deflate Copyright 1995 Jean-loup Gailly \0";
@@ -431,7 +431,7 @@ macro_rules! CLEAR_HASH {
 /* ========================================================================= */
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn deflateInit(strm: *mut z_stream, level: c_int) -> c_int {
-    deflateInit2(strm, level, DEFLATED, MAX_WBITS, MAX_MEM_LEVEL, 0)
+    deflateInit2(strm, level, DEFLATED, MAX_WBITS, DEF_MEM_LEVEL, 0)
     /* To do: ignore strm->next_in if we use it as window */
 }
 
@@ -630,20 +630,16 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: c_int) -> c_int {
      */
     if (*strm).avail_in != 0 ||
         (flush == Z_FINISH && (*state).status != FINISH_STATE) {
+        let quit: c_int;
 
         if flush == Z_FINISH {
             (*state).status = FINISH_STATE;
         }
         if (*state).level <= 3 {
-            if deflate_fast(state, flush) != 0 {
-                return Z_OK;
-            }
+            quit = deflate_fast(state, flush);
         } else {
-            if deflate_slow(state, flush) != 0 {
-                return Z_OK;
-            }
+            quit = deflate_slow(state, flush);
         }
-        /* ??? remember Z_FULL_FLUSH if we didn't have enough space */
         if flush == Z_FULL_FLUSH {
             ct_stored_block(state, core::ptr::null_mut(), 0, 0); /* special marker */
             flush_pending(strm);
@@ -651,6 +647,9 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: c_int) -> c_int {
             if (*strm).avail_out == 0 {
                 return Z_OK;
             }
+        }
+        if quit != 0 {
+            return Z_OK;
         }
     }
     Assert!((*strm).avail_out > 0, c"bug2");

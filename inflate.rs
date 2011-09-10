@@ -176,7 +176,7 @@ pub unsafe extern "C" fn inflate(z: *mut z_stream, f: c_int) -> c_int {
             METHOD => {
                 NEEDBYTE!();
                 (*state).sub.method = NEXTBYTE!() as uInt;
-                if (*state).sub.method & (0xf != DEFLATED) as uInt != 0 {
+                if (*state).sub.method & 0xf != DEFLATED as uInt {
                     (*state).mode = BAD;
                     (*z).msg = c"unknown compression method".as_ptr().cast_mut();
                     (*state).sub.marker = 5; /* can't try inflateSync */
@@ -274,6 +274,7 @@ pub unsafe extern "C" fn inflateSync(z: *mut z_stream) -> c_int {
     }
     let state = (*z).state as *mut inflate_state;
     if (*state).mode != BAD {
+        (*state).mode = BAD;
         (*state).sub.marker = 0;
     }
     n = (*z).avail_in;
@@ -287,8 +288,10 @@ pub unsafe extern "C" fn inflateSync(z: *mut z_stream) -> c_int {
     while n != 0 && m < 4 {
         if *p == (if m < 2 { 0 } else { 0xff }) {
             m += 1;
-        } else if *p != 0 || m > 2 {
+        } else if *p != 0 {
             m = 0;
+        } else {
+            m = 4 - m;
         }
         p = p.add(1);
         n -= 1;

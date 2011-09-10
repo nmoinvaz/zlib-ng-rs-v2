@@ -8,7 +8,7 @@
    subject to change. Applications should only use zlib.rs.
  */
 
-/* $Id: zutil.h,v 1.7 1995/04/30 10:55:33 jloup Exp $ */
+/* $Id: zutil.h,v 1.8 1995/05/02 15:44:46 jloup Exp $ */
 
 use core::ffi::{CStr, c_char, c_int, c_uint, c_ulong};
 
@@ -31,7 +31,10 @@ macro_rules! ERR_RETURN {
 pub const DEFLATED: c_int = 8;
 
 pub const DEF_WBITS: c_int = 15;
-/* default WBITS for decompression. MAX_WBITS is useful for compression only */
+/* default windowBits for decompression. MAX_WBITS is for compression only */
+
+pub const DEF_MEM_LEVEL: c_int = if MAX_MEM_LEVEL >= 8 { 8 } else { MAX_MEM_LEVEL };
+/* default memLevel */
 
 pub const STORED_BLOCK: c_int = 0;
 pub const STATIC_TREES: c_int = 1;
@@ -160,7 +163,7 @@ macro_rules! TRY_FREE {
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-/* $Id: zutil.c,v 1.6 1995/04/29 14:54:02 jloup Exp $ */
+/* $Id: zutil.c,v 1.7 1995/05/02 15:54:47 jloup Exp $ */
 
 #[unsafe(no_mangle)]
 pub static mut zlib_version: *mut c_char = ZLIB_VERSION.as_ptr().cast_mut();
