@@ -1,5 +1,5 @@
 /* infback.rs -- inflate using a call-back interface
- * Copyright (C) 1995-2003 Mark Adler
+ * Copyright (C) 1995-2004 Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -28,7 +28,7 @@ use core::ptr::null_mut;
  */
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn inflateBackInit_(
-    strm: *mut z_stream,
+    strm: z_streamp,
     windowBits: c_int,
     window: *mut c_uchar,
     version: *const c_char,
@@ -167,7 +167,7 @@ unsafe fn fixedtables(state: *mut inflate_state) {
  */
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn inflateBack(
-    strm: *mut z_stream,
+    strm: z_streamp,
     r#in: in_func,
     in_desc: voidpf,
     out: out_func,
@@ -684,7 +684,7 @@ pub unsafe extern "C" fn inflateBack(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn inflateBackEnd(strm: *mut z_stream) -> c_int {
+pub unsafe extern "C" fn inflateBackEnd(strm: z_streamp) -> c_int {
     if strm.is_null() || (*strm).state.is_null() || (*strm).zfree.is_none() {
         return Z_STREAM_ERROR;
     }

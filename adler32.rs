@@ -1,5 +1,5 @@
 /* adler32.rs -- compute the Adler-32 checksum of a data stream
- * Copyright (C) 1995-2003 Mark Adler
+ * Copyright (C) 1995-2004 Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -121,6 +121,33 @@ pub unsafe extern "C" fn adler32(adler: uLong, mut buf: *const Bytef, mut len: u
         }
         MOD!(s1);
         MOD!(s2);
+    }
+    (s2 << 16) | s1
+}
+
+/* ========================================================================= */
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn adler32_combine(adler1: uLong, adler2: uLong, mut len2: uLong) -> uLong {
+    let mut s1: c_ulong;
+    let mut s2: c_ulong;
+
+    len2 %= BASE;
+    s1 = adler1 & 0xffff;
+    s2 = len2.wrapping_mul(s1);
+    MOD!(s2);
+    s1 += (adler2 & 0xffff) + BASE - 1;
+    s2 += ((adler1 >> 16) & 0xffff) + ((adler2 >> 16) & 0xffff) + BASE - len2;
+    if s1 > BASE {
+        s1 -= BASE;
+    }
+    if s1 > BASE {
+        s1 -= BASE;
+    }
+    if s2 > (BASE << 1) {
+        s2 -= BASE << 1;
+    }
+    if s2 > BASE {
+        s2 -= BASE;
     }
     (s2 << 16) | s1
 }
