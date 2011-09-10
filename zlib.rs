@@ -1,5 +1,5 @@
 /* zlib.rs -- interface of the 'zlib' general purpose compression library
-  version 1.2.3.8, Feb 13th, 2010
+  version 1.2.3.9, Feb 21st, 2010
 
   Copyright (C) 1995-2010 Jean-loup Gailly and Mark Adler
 
@@ -32,8 +32,8 @@ use core::ffi::{CStr, c_char, c_int, c_uchar, c_uint};
 
 pub use crate::zconf::*;
 
-pub const ZLIB_VERSION: &CStr = c"1.2.3.8";
-pub const ZLIB_VERNUM: c_int = 0x1238;
+pub const ZLIB_VERSION: &CStr = c"1.2.3.9";
+pub const ZLIB_VERNUM: c_int = 0x1239;
 pub const ZLIB_VER_MAJOR: c_int = 1;
 pub const ZLIB_VER_MINOR: c_int = 2;
 pub const ZLIB_VER_REVISION: c_int = 3;
@@ -1130,9 +1130,6 @@ pub use crate::uncompr::uncompress;
 
 pub type gzFile = voidp; /* opaque gzip file descriptor */
 
-#[cfg(feature = "old_gzio")]
-use crate::gzio::{old_gzio as gzclose, old_gzio as gzlib, old_gzio as gzread, old_gzio as gzwrite};
-#[cfg(not(feature = "old_gzio"))]
 use crate::{gzclose, gzlib, gzread, gzwrite};
 
 /*
@@ -1219,7 +1216,6 @@ pub use gzread::gzread;
    len for end of file, or -1 for error.
 */
 
-#[cfg(not(all(feature = "old_gzio", feature = "no_gzcompress")))]
 pub use gzwrite::gzwrite;
 /*
      Writes the given number of uncompressed bytes into the compressed file.
@@ -1227,7 +1223,6 @@ pub use gzwrite::gzwrite;
    error.
 */
 
-#[cfg(not(all(feature = "old_gzio", feature = "no_gzcompress")))]
 pub use gzwrite::gzprintf;
 /*
      Converts, formats, and writes the arguments to the compressed file under
@@ -1243,7 +1238,6 @@ pub use gzwrite::gzprintf;
    zlibCompileFlags().
 */
 
-#[cfg(not(all(feature = "old_gzio", feature = "no_gzcompress")))]
 pub use gzwrite::gzputs;
 /*
      Writes the given null-terminated string to the compressed file, excluding
@@ -1254,15 +1248,17 @@ pub use gzwrite::gzputs;
 
 pub use gzread::gzgets;
 /*
-     Reads bytes from the compressed file until len-1 characters are read, or
-   a newline character is read and transferred to buf, or an end-of-file
-   condition is encountered.  The string is then terminated with a null
-   character.
+     Reads bytes from the compressed file until len-1 characters are read, or a
+   newline character is read and transferred to buf, or an end-of-file
+   condition is encountered.  If any characters are read or if len == 1, the
+   string is terminated with a null character.  If no characters are read due
+   to an end-of-file or len < 1, then the buffer is left untouched.
 
-     gzgets returns buf, or NULL in case of error.
+     gzgets returns buf which is a null-terminated string, or it returns NULL
+   for end-of-file or in case of error.  If there was an error, the contents at
+   buf are indeterminate.
 */
 
-#[cfg(not(all(feature = "old_gzio", feature = "no_gzcompress")))]
 pub use gzwrite::gzputc;
 /*
      Writes c, converted to an unsigned char, into the compressed file.  gzputc
@@ -1287,7 +1283,6 @@ pub use gzread::gzungetc;
    gzseek() or gzrewind().
 */
 
-#[cfg(not(all(feature = "old_gzio", feature = "no_gzcompress")))]
 pub use gzwrite::gzflush;
 /*
      Flushes all pending output into the compressed file.  The parameter flush
@@ -1416,6 +1411,9 @@ pub use gzlib::gzerror;
    this function may invalidate the previously returned string.  If file is
    closed, then the string previously returned by gzerror will no longer be
    available.
+
+     gzerror() should be used to distinguish errors from end-of-file for those
+   functions above that do not distinguish those cases in their return values.
 */
 
 pub use gzlib::gzclearerr;
