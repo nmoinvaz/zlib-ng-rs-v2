@@ -20,30 +20,31 @@ test: all
 	./example
 	echo hello world | ./minigzip | ./minigzip -d
 
-install: libgz.a
+install: libz.a
 	-@mkdir $(prefix)/lib
-	cp libgz.a $(prefix)/lib
-	chmod 644 $(prefix)/lib/libgz.a
+	cp libz.a $(prefix)/lib
+	chmod 644 $(prefix)/lib/libz.a
 
-libgz.a: $(SRCS) Cargo.toml
+libz.a: $(SRCS) Cargo.toml
 	$(CARGO) build $(CARGOFLAGS) --lib
 	cp $(TARGET)/$@ $@
 
-example: example.rs libgz.a
+example: example.rs libz.a
 	$(CARGO) build $(CARGOFLAGS) --bin $@
 	cp $(TARGET)/$@ $@
 
-minigzip: minigzip.rs libgz.a
+minigzip: minigzip.rs libz.a
 	$(CARGO) build $(CARGOFLAGS) --bin $@
 	cp $(TARGET)/$@ $@
 
 clean:
 	$(CARGO) clean
-	rm -f example minigzip libgz.a foo.gz
+	rm -f example minigzip libz.a foo.gz
 
 zip:
-	zip -ul9 zlib README ChangeLog Makefile Makefile.??? Makefile.?? Cargo.toml *.rs
+	zip -ul9 zlib README ChangeLog Makefile Make????.??? Makefile.?? \
+	  descrip.mms Cargo.toml *.rs
 
 tgz:
 	cd ..; tar cfz zlib/zlib.tgz zlib/README zlib/ChangeLog zlib/Makefile \
-		zlib/Makefile.??? zlib/Makefile.?? zlib/Cargo.toml zlib/*.rs
+	  zlib/Make????.??? zlib/Makefile.?? zlib/descrip.mms zlib/Cargo.toml zlib/*.rs

@@ -13,6 +13,7 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
+use crate::infblock::*;
 #[cfg(not(feature = "slow"))]
 use crate::inffast::*;
 use crate::inftrees::*;
@@ -20,6 +21,8 @@ use crate::infutil::*;
 use crate::zutil::*;
 use core::ffi::c_int;
 use inflate_codes_mode::*;
+
+pub type inflate_codes_statef = inflate_codes_state;
 
 #[repr(C)]
 #[derive(Clone, Copy, PartialEq)]
@@ -82,10 +85,10 @@ pub unsafe fn inflate_codes_new(
     tl: *mut inflate_huft,
     td: *mut inflate_huft,
     z: *mut z_stream,
-) -> *mut inflate_codes_state {
-    let c: *mut inflate_codes_state;
+) -> *mut inflate_codes_statef {
+    let c: *mut inflate_codes_statef;
 
-    c = ZALLOC!(z, 1, size_of::<inflate_codes_state>()) as *mut inflate_codes_state;
+    c = ZALLOC!(z, 1, size_of::<inflate_codes_state>()) as *mut inflate_codes_statef;
     if !c.is_null() {
         (*c).mode = START;
         (*c).lbits = bl as Byte;
@@ -98,18 +101,18 @@ pub unsafe fn inflate_codes_new(
 }
 
 
-pub unsafe fn inflate_codes(s: *mut inflate_blocks_state, z: *mut z_stream, mut r: c_int) -> c_int {
+pub unsafe fn inflate_codes(s: *mut inflate_blocks_statef, z: *mut z_stream, mut r: c_int) -> c_int {
     let mut j: uInt;              /* temporary storage */
     let mut t: *mut inflate_huft; /* temporary pointer */
     let mut e: uInt;              /* extra bits or operation */
     let mut b: uLong;             /* bit buffer */
     let mut k: uInt;              /* bits in bit buffer */
-    let mut p: *mut Byte;         /* input data pointer */
+    let mut p: *mut Bytef;        /* input data pointer */
     let mut n: uInt;              /* bytes available there */
-    let mut q: *mut Byte;         /* output window write pointer */
+    let mut q: *mut Bytef;        /* output window write pointer */
     let mut m: uInt;              /* bytes to end of window or read pointer */
-    let mut f: *mut Byte;         /* pointer to copy strings from */
-    let c: *mut inflate_codes_state = (*s).sub.decode.codes; /* codes state */
+    let mut f: *mut Bytef;        /* pointer to copy strings from */
+    let c: *mut inflate_codes_statef = (*s).sub.decode.codes; /* codes state */
 
     infutil_defines!($, s, z, r, b, k, p, n, q, m);
 
@@ -250,7 +253,7 @@ pub unsafe fn inflate_codes(s: *mut inflate_blocks_state, z: *mut z_stream, mut 
 }
 
 
-pub unsafe fn inflate_codes_free(c: *mut inflate_codes_state, z: *mut z_stream) {
+pub unsafe fn inflate_codes_free(c: *mut inflate_codes_statef, z: *mut z_stream) {
     ZFREE!(z, c);
     Tracev!("inflate:       codes free\n");
 }

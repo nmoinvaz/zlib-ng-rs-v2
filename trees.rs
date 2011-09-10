@@ -111,7 +111,7 @@ static mut base_dist: [c_int; D_CODES] = [0; D_CODES];
 #[repr(C)]
 pub struct static_tree_desc {
     static_tree: *mut ct_data, /* static tree or NULL */
-    extra_bits: *mut c_int,    /* extra bits for each code or NULL */
+    extra_bits: *mut intf,   /* extra bits for each code or NULL */
     extra_base: c_int,         /* base index for extra_bits */
     elems: c_int,              /* max number of elements in the tree */
     max_length: c_int,         /* max bit length for the codes */
@@ -119,7 +119,7 @@ pub struct static_tree_desc {
 
 static mut static_l_desc: static_tree_desc = static_tree_desc {
     static_tree: &raw mut static_ltree as *mut ct_data,
-    extra_bits: &raw mut extra_lbits as *mut c_int,
+    extra_bits: &raw mut extra_lbits as *mut intf,
     extra_base: LITERALS as c_int + 1,
     elems: L_CODES as c_int,
     max_length: MAX_BITS as c_int,
@@ -127,7 +127,7 @@ static mut static_l_desc: static_tree_desc = static_tree_desc {
 
 static mut static_d_desc: static_tree_desc = static_tree_desc {
     static_tree: &raw mut static_dtree as *mut ct_data,
-    extra_bits: &raw mut extra_dbits as *mut c_int,
+    extra_bits: &raw mut extra_dbits as *mut intf,
     extra_base: 0,
     elems: D_CODES as c_int,
     max_length: MAX_BITS as c_int,
@@ -135,7 +135,7 @@ static mut static_d_desc: static_tree_desc = static_tree_desc {
 
 static mut static_bl_desc: static_tree_desc = static_tree_desc {
     static_tree: core::ptr::null_mut(),
-    extra_bits: &raw mut extra_blbits as *mut c_int,
+    extra_bits: &raw mut extra_blbits as *mut intf,
     extra_base: 0,
     elems: BL_CODES as c_int,
     max_length: MAX_BL_BITS as c_int,
@@ -395,7 +395,7 @@ unsafe fn gen_bitlen(
     let tree: *mut ct_data = (*desc).dyn_tree;
     let max_code: c_int = (*desc).max_code;
     let stree: *mut ct_data = (*(*desc).stat_desc).static_tree;
-    let extra: *mut c_int = (*(*desc).stat_desc).extra_bits;
+    let extra: *mut intf = (*(*desc).stat_desc).extra_bits;
     let base: c_int = (*(*desc).stat_desc).extra_base;
     let max_length: c_int = (*(*desc).stat_desc).max_length;
     let mut h: c_int;            /* heap index */
@@ -506,7 +506,7 @@ unsafe fn gen_bitlen(
 unsafe fn gen_codes(
     tree: *mut ct_data, /* the tree to decorate */
     max_code: c_int,    /* largest code with non zero frequency */
-    bl_count: *mut ush, /* number of codes at each bit length */
+    bl_count: *mut ushf, /* number of codes at each bit length */
 ) {
     let mut next_code: [ush; MAX_BITS + 1] = [0; MAX_BITS + 1]; /* next code value for each bit length */
     let mut code: ush = 0; /* running code value */
@@ -565,8 +565,7 @@ unsafe fn build_tree(
     let elems: c_int = (*(*desc).stat_desc).elems;
     let (mut n, mut m): (c_int, c_int); /* iterate over heap elements */
     let mut max_code: c_int = -1; /* largest code with non zero frequency */
-    let mut node: c_int = elems;  /* next internal node of the tree */
-    let mut new: c_int;           /* new node being created */
+    let mut node: c_int;          /* new node being created */
 
     /* Construct the initial heap, with least frequent element in
      * heap[SMALLEST]. The sons of heap[n] are heap[2*n] and heap[2*n+1].
@@ -592,21 +591,21 @@ unsafe fn build_tree(
      * two codes of non zero frequency.
      */
     while (*s).heap_len < 2 {
-        new = if max_code < 2 {
+        node = if max_code < 2 {
             max_code += 1;
             max_code
         } else {
             0
         };
         (*s).heap_len += 1;
-        (*s).heap[(*s).heap_len as usize] = new;
-        (*tree.add(new as usize)).fc.freq = 1;
-        (*s).depth[new as usize] = 0;
+        (*s).heap[(*s).heap_len as usize] = node;
+        (*tree.add(node as usize)).fc.freq = 1;
+        (*s).depth[node as usize] = 0;
         (*s).opt_len = (*s).opt_len.wrapping_sub(1);
         if !stree.is_null() {
-            (*s).static_len = (*s).static_len.wrapping_sub((*stree.add(new as usize)).dl.len as ulg);
+            (*s).static_len = (*s).static_len.wrapping_sub((*stree.add(node as usize)).dl.len as ulg);
         }
-        /* new is 0 or 1 so it does not have extra bits */
+        /* node is 0 or 1 so it does not have extra bits */
     }
     (*desc).max_code = max_code;
 
@@ -622,6 +621,7 @@ unsafe fn build_tree(
     /* Construct the Huffman tree by repeatedly combining the least two
      * frequent nodes.
      */
+    node = elems; /* next internal node of the tree */
     loop {
         pqremove!(s, tree, n);   /* n = node of least frequency */
         m = (*s).heap[SMALLEST]; /* m = node of next least frequency */
@@ -665,7 +665,7 @@ unsafe fn build_tree(
     gen_bitlen(s, desc);
 
     /* The field len is now set, we can generate the bit codes */
-    gen_codes(tree, max_code, &raw mut (*s).bl_count as *mut ush);
+    gen_codes(tree, max_code, &raw mut (*s).bl_count as *mut ushf);
 }
 
 /* ===========================================================================
@@ -863,7 +863,7 @@ unsafe fn send_all_trees(
  */
 pub unsafe fn ct_stored_block(
     s: *mut deflate_state,
-    buf: *mut Byte,  /* input block */
+    buf: *mut Bytef, /* input block */
     stored_len: ulg, /* length of input block */
     eof: c_int,      /* true if this is the last block for a file */
 ) {
@@ -890,7 +890,7 @@ pub unsafe fn ct_align(s: *mut deflate_state) {
  */
 pub unsafe fn ct_flush_block(
     s: *mut deflate_state,
-    buf: *mut Byte,  /* input block, or NULL if too old */
+    buf: *mut Bytef, /* input block, or NULL if too old */
     stored_len: ulg, /* length of input block */
     eof: c_int,      /* true if this is the last block for a file */
 ) -> ulg {
@@ -1186,7 +1186,7 @@ unsafe fn bi_windup(s: *mut deflate_state) {
  */
 unsafe fn copy_block(
     s: *mut deflate_state,
-    mut buf: *mut Byte, /* the input data */
+    mut buf: *mut Bytef, /* the input data */
     mut len: c_uint,    /* its length */
     header: c_int,      /* true if block header must be written */
 ) {

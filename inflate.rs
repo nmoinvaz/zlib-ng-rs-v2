@@ -5,7 +5,6 @@
 
 use crate::adler32::adler32;
 use crate::infblock::*;
-use crate::infutil::inflate_blocks_state;
 use crate::zutil::*;
 use core::ffi::c_int;
 use inflate_mode::*;
@@ -37,7 +36,7 @@ struct inflate_state {
     /* mode independent information */
     nowrap: c_int, /* flag for no wrapper */
     wbits: uInt,   /* log2(window size)  (8..15, defaults to 15) */
-    blocks: *mut inflate_blocks_state, /* current inflate_blocks state */
+    blocks: *mut inflate_blocks_statef, /* current inflate_blocks state */
 }
 
 #[repr(C)]
@@ -264,7 +263,7 @@ pub unsafe extern "C" fn inflate(z: *mut z_stream, f: c_int) -> c_int {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn inflateSync(z: *mut z_stream) -> c_int {
     let mut n: uInt;           /* number of bytes to look at */
-    let mut p: *mut Byte;      /* pointer to bytes */
+    let mut p: *mut Bytef;     /* pointer to bytes */
     let mut m: uInt;           /* number of marker bytes found in a row */
     let (r, w): (uLong, uLong); /* temporaries to save total_in and total_out */
 
