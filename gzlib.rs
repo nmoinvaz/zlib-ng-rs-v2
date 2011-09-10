@@ -3,8 +3,6 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-#![cfg(not(feature = "old_gzio"))]
-
 use crate::gzguts::*;
 use core::ffi::{c_char, c_int, c_uint};
 use core::ptr::{null, null_mut};
@@ -141,16 +139,20 @@ pub unsafe extern "C" fn gzopen64(path: *const c_char, mode: *const c_char) -> g
 /* -- see zlib.rs -- */
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn gzdopen(fd: c_int, mode: *const c_char) -> gzFile {
-    let mut path: [c_char; 46] = [0; 46]; /* identifier for error messages */
+    let path: *mut c_char;          /* identifier for error messages */
+    let gz: gzFile;
 
     if fd == -1 {
         return null_mut();
     }
-    #[cfg(feature = "no_snprintf")]
-    sprintf(path.as_mut_ptr(), c"<fd:%d>".as_ptr(), fd); /* big enough for 128-bit integers */
-    #[cfg(not(feature = "no_snprintf"))]
-    snprintf(path.as_mut_ptr(), size_of_val(&path), c"<fd:%d>".as_ptr(), fd);
-    gz_open(path.as_ptr(), fd, mode)
+    path = malloc(7 + 3 * size_of::<c_int>()) as *mut c_char;
+    if path.is_null() {
+        return null_mut();
+    }
+    sprintf(path, c"<fd:%d>".as_ptr(), fd);
+    gz = gz_open(path, fd, mode);
+    free(path as voidp);
+    gz
 }
 
 /* -- see zlib.rs -- */
@@ -233,7 +235,10 @@ pub unsafe extern "C" fn gzseek64(file: gzFile, mut offset: z_off64_t, whence: c
     /* normalize offset to a SEEK_CUR specification */
     if whence == SEEK_SET {
         offset -= (*state).pos;
+    } else if (*state).seek != 0 {
+        offset += (*state).skip;
     }
+    (*state).seek = 0;
 
     /* if within raw area while reading, just go there */
     if (*state).mode == GZ_READ && (*state).how == COPY &&

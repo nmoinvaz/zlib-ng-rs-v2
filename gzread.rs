@@ -3,8 +3,6 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-#![cfg(not(feature = "old_gzio"))]
-
 use crate::gzguts::*;
 use core::ffi::{c_char, c_int, c_uchar, c_uint};
 use core::ptr::{copy_nonoverlapping, null, null_mut};
@@ -570,8 +568,8 @@ pub unsafe extern "C" fn gzgets(file: gzFile, mut buf: *mut c_char, len: c_int) 
     let mut eol: *mut c_uchar;
     let state: gz_statep;
 
-    /* get internal structure */
-    if file.is_null() {
+    /* check parameters and get internal structure */
+    if file.is_null() || buf.is_null() || len < 1 {
         return null_mut();
     }
     state = file as gz_statep;
@@ -589,17 +587,12 @@ pub unsafe extern "C" fn gzgets(file: gzFile, mut buf: *mut c_char, len: c_int) 
         }
     }
 
-    /* check for a dumb length */
-    if len < 2 {
-        return null_mut();
-    }
-
     /* copy output bytes up to new line or len - 1, whichever comes first --
        append a terminating zero to the string (we don't check for a zero in
        the contents, let the user worry about that) */
     str = buf;
     left = len as c_uint - 1;
-    loop {
+    while left != 0 {
         /* assure that something is in the output buffer */
         if (*state).have == 0 {
             if gz_make(state) == -1 {
@@ -627,7 +620,7 @@ pub unsafe extern "C" fn gzgets(file: gzFile, mut buf: *mut c_char, len: c_int) 
         (*state).pos += n as z_off64_t;
         left -= n;
         buf = buf.add(n as usize);
-        if !(left != 0 && eol.is_null()) {
+        if !eol.is_null() {
             break;
         }
     }

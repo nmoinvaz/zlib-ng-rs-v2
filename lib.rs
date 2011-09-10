@@ -10,7 +10,6 @@ mod crc32;
 mod deflate;
 mod gzclose;
 mod gzguts;
-mod gzio;
 mod gzlib;
 mod gzread;
 mod gzwrite;
