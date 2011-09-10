@@ -77,7 +77,7 @@ SHAREDLIBM=${SHAREDLIBM-"libz$shared_ext.$VER1"}
 if test $shared -eq 1; then
   echo Checking for shared library support...
   if test "`($LDSHARED $CARGOFLAGS --quiet --lib) 2>&1`" = ""; then
-    LIBS="$SHAREDLIBV"
+    LIBS="$LIBS $SHAREDLIBV"
     echo Building shared library $SHAREDLIBV with $CARGO.
   elif test -z "$old_cargo" -a -z "$old_cargoflags"; then
     echo No shared library support.
