@@ -18,7 +18,7 @@ pub unsafe extern "C" fn gzclose(file: gzFile) -> c_int {
         let state: gz_statep;
 
         if file.is_null() {
-            return EOF;
+            return Z_STREAM_ERROR;
         }
         state = file as gz_statep;
 
