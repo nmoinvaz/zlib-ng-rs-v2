@@ -500,7 +500,7 @@ fn main() {
         }
 
         println!("zlib version {} = 0x{:04x}, compile flags = 0x{:x}",
-            ZLIB_VERSION.to_string_lossy(), ZLIB_VERNUM, zlibCompileFlags() as c_uint);
+            ZLIB_VERSION.to_string_lossy(), ZLIB_VERNUM, zlibCompileFlags());
 
         test_compress(&mut compr, &mut uncompr);
 
