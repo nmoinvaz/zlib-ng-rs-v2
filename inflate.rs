@@ -1106,6 +1106,11 @@ pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
                     }
                 }
 
+                /* handle error breaks in while */
+                if (*state).mode == BAD {
+                    continue;
+                }
+
                 /* build code tables */
                 (*state).next = &raw mut (*state).codes as *mut code;
                 (*state).lencode = (*state).next;

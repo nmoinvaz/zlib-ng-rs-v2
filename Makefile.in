@@ -23,7 +23,7 @@ LDSHARED=$(CARGO) rustc --crate-type cdylib
 
 LIBS=libz.a
 SHAREDLIB=libz.so
-SHAREDLIBV=libz.so.1.2.1.1
+SHAREDLIBV=libz.so.1.2.1.2
 SHAREDLIBM=libz.so.1
 
 TAR=tar
