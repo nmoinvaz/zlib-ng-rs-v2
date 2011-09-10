@@ -69,76 +69,81 @@ unsafe fn test_gzio(
     fname: &CStr, /* compressed file name */
     uncompr: &mut [Byte],
 ) {
-    let uncomprLen: uLong = uncompr.len() as uLong;
-    let mut err: c_int = 0;
-    let len: c_int = hello.count_bytes() as c_int + 1;
-    let mut file: gzFile;
-    let pos: z_off_t;
+    #[cfg(feature = "no_gzcompress")]
+    eprintln!("NO_GZCOMPRESS -- gz* functions cannot compress");
+    #[cfg(not(feature = "no_gzcompress"))]
+    {
+        let uncomprLen: uLong = uncompr.len() as uLong;
+        let mut err: c_int = 0;
+        let len: c_int = hello.count_bytes() as c_int + 1;
+        let mut file: gzFile;
+        let pos: z_off_t;
 
-    file = gzopen(fname.as_ptr(), c"wb".as_ptr());
-    if file.is_null() {
-        eprintln!("gzopen error");
-        exit(1);
-    }
-    gzputc(file, b'h' as c_int);
-    if gzputs(file, c"ello".as_ptr()) != 4 {
-        eprintln!("gzputs err: {}", CStr::from_ptr(gzerror(file, &mut err)).to_string_lossy());
-        exit(1);
-    }
-    if gzprintf(file, c", %s!".as_ptr(), c"hello".as_ptr()) != 8 {
-        eprintln!("gzprintf err: {}", CStr::from_ptr(gzerror(file, &mut err)).to_string_lossy());
-        exit(1);
-    }
-    gzseek(file, 1, SEEK_CUR); /* add one zero byte */
-    gzclose(file);
+        file = gzopen(fname.as_ptr(), c"wb".as_ptr());
+        if file.is_null() {
+            eprintln!("gzopen error");
+            exit(1);
+        }
+        gzputc(file, b'h' as c_int);
+        if gzputs(file, c"ello".as_ptr()) != 4 {
+            eprintln!("gzputs err: {}", CStr::from_ptr(gzerror(file, &mut err)).to_string_lossy());
+            exit(1);
+        }
+        if gzprintf(file, c", %s!".as_ptr(), c"hello".as_ptr()) != 8 {
+            eprintln!("gzprintf err: {}", CStr::from_ptr(gzerror(file, &mut err)).to_string_lossy());
+            exit(1);
+        }
+        gzseek(file, 1, SEEK_CUR); /* add one zero byte */
+        gzclose(file);
 
-    file = gzopen(fname.as_ptr(), c"rb".as_ptr());
-    if file.is_null() {
-        eprintln!("gzopen error");
-        exit(1);
-    }
-    strcpy(uncompr, c"garbage");
+        file = gzopen(fname.as_ptr(), c"rb".as_ptr());
+        if file.is_null() {
+            eprintln!("gzopen error");
+            exit(1);
+        }
+        strcpy(uncompr, c"garbage");
 
-    if gzread(file, uncompr.as_mut_ptr() as voidp, uncomprLen as c_uint) != len {
-        eprintln!("gzread err: {}", CStr::from_ptr(gzerror(file, &mut err)).to_string_lossy());
-        exit(1);
-    }
-    if string(uncompr) != hello {
-        eprintln!("bad gzread: {}", string(uncompr).to_string_lossy());
-        exit(1);
-    } else {
-        println!("gzread(): {}", string(uncompr).to_string_lossy());
-    }
+        if gzread(file, uncompr.as_mut_ptr() as voidp, uncomprLen as c_uint) != len {
+            eprintln!("gzread err: {}", CStr::from_ptr(gzerror(file, &mut err)).to_string_lossy());
+            exit(1);
+        }
+        if string(uncompr) != hello {
+            eprintln!("bad gzread: {}", string(uncompr).to_string_lossy());
+            exit(1);
+        } else {
+            println!("gzread(): {}", string(uncompr).to_string_lossy());
+        }
 
-    pos = gzseek(file, -8, SEEK_CUR);
-    if pos != 6 || gztell(file) != pos {
-        eprintln!("gzseek error, pos={}, gztell={}", pos, gztell(file));
-        exit(1);
-    }
+        pos = gzseek(file, -8, SEEK_CUR);
+        if pos != 6 || gztell(file) != pos {
+            eprintln!("gzseek error, pos={}, gztell={}", pos, gztell(file));
+            exit(1);
+        }
 
-    if gzgetc(file) != b' ' as c_int {
-        eprintln!("gzgetc error");
-        exit(1);
-    }
+        if gzgetc(file) != b' ' as c_int {
+            eprintln!("gzgetc error");
+            exit(1);
+        }
 
-    if gzungetc(b' ' as c_int, file) != b' ' as c_int {
-        eprintln!("gzungetc error");
-        exit(1);
-    }
+        if gzungetc(b' ' as c_int, file) != b' ' as c_int {
+            eprintln!("gzungetc error");
+            exit(1);
+        }
 
-    gzgets(file, uncompr.as_mut_ptr() as *mut c_char, uncomprLen as c_int);
-    if string(uncompr).count_bytes() != 7 { /* " hello!" */
-        eprintln!("gzgets err after gzseek: {}", CStr::from_ptr(gzerror(file, &mut err)).to_string_lossy());
-        exit(1);
-    }
-    if string(uncompr).to_bytes() != &hello.to_bytes()[6..] {
-        eprintln!("bad gzgets after gzseek");
-        exit(1);
-    } else {
-        println!("gzgets() after gzseek: {}", string(uncompr).to_string_lossy());
-    }
+        gzgets(file, uncompr.as_mut_ptr() as *mut c_char, uncomprLen as c_int);
+        if string(uncompr).count_bytes() != 7 { /* " hello!" */
+            eprintln!("gzgets err after gzseek: {}", CStr::from_ptr(gzerror(file, &mut err)).to_string_lossy());
+            exit(1);
+        }
+        if string(uncompr).to_bytes() != &hello.to_bytes()[6..] {
+            eprintln!("bad gzgets after gzseek");
+            exit(1);
+        } else {
+            println!("gzgets() after gzseek: {}", string(uncompr).to_string_lossy());
+        }
 
-    gzclose(file);
+        gzclose(file);
+    }
 }
 
 /* ===========================================================================
