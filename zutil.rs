@@ -1,5 +1,5 @@
 /* zutil.rs -- internal interface and configuration of the compression library
- * Copyright (C) 1995-1996 Jean-loup Gailly.
+ * Copyright (C) 1995 Jean-loup Gailly.
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -20,15 +20,9 @@ pub type ush = u16;
 pub type ushf = ush;
 pub type ulg = c_ulong;
 
-macro_rules! ERR_MSG {
-    ($err:expr) => {
-        $crate::zutil::z_errmsg[($crate::zlib::Z_NEED_DICT - ($err)) as usize].as_ptr().cast_mut()
-    };
-}
-
 macro_rules! ERR_RETURN {
     ($strm:expr, $err:expr) => {{
-        (*$strm).msg = ERR_MSG!($err);
+        (*$strm).msg = $crate::zutil::z_errmsg[(1 - $err) as usize];
         return $err;
     }};
 }
@@ -50,8 +44,6 @@ pub const DYN_TREES: c_int = 2;
 pub const MIN_MATCH: uInt = 3;
 pub const MAX_MATCH: uInt = 258;
 /* The minimum and maximum match lengths */
-
-pub const PRESET_DICT: uInt = 0x20; /* preset dictionary flag in zlib header */
 
         /* target dependencies */
 
@@ -146,7 +138,7 @@ macro_rules! Tracecv {
     };
 }
 
-pub type check_func = Option<unsafe extern "C" fn(check: uLong, buf: *const Bytef, len: uInt) -> uLong>;
+pub type check_func = Option<unsafe extern "C" fn(check: uLong, buf: *mut Bytef, len: uInt) -> uLong>;
 
 macro_rules! ZALLOC {
     ($strm:expr, $items:expr, $size:expr) => {
@@ -167,26 +159,24 @@ macro_rules! TRY_FREE {
 }
 
 /* zutil.rs -- target dependent utility functions for the compression library
- * Copyright (C) 1995-1996 Jean-loup Gailly.
+ * Copyright (C) 1995 Jean-loup Gailly.
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
 /* $Id: zutil.c,v 1.8 1995/05/03 17:27:12 jloup Exp $ */
 
 #[unsafe(no_mangle)]
-pub static mut zlib_version: *const c_char = ZLIB_VERSION.as_ptr();
+pub static mut zlib_version: *mut c_char = ZLIB_VERSION.as_ptr().cast_mut();
 
-pub static z_errmsg: [&CStr; 10] = [ /* indexed by 2-zlib_error */
-    c"need dictionary",      /* Z_NEED_DICT       2  */
-    c"stream end",           /* Z_STREAM_END      1  */
-    c"",                     /* Z_OK              0  */
-    c"file error",           /* Z_ERRNO         (-1) */
-    c"stream error",         /* Z_STREAM_ERROR  (-2) */
-    c"data error",           /* Z_DATA_ERROR    (-3) */
-    c"insufficient memory",  /* Z_MEM_ERROR     (-4) */
-    c"buffer error",         /* Z_BUF_ERROR     (-5) */
-    c"incompatible version", /* Z_VERSION_ERROR (-6) */
-    c"",
+pub static mut z_errmsg: [*mut c_char; 8] = [ /* indexed by 1-zlib_error */
+    c"stream end".as_ptr().cast_mut(),          /* Z_STREAM_END    1 */
+    c"".as_ptr().cast_mut(),                    /* Z_OK            0 */
+    c"file error".as_ptr().cast_mut(),          /* Z_ERRNO        (-1) */
+    c"stream error".as_ptr().cast_mut(),        /* Z_STREAM_ERROR (-2) */
+    c"data error".as_ptr().cast_mut(),          /* Z_DATA_ERROR   (-3) */
+    c"insufficient memory".as_ptr().cast_mut(), /* Z_MEM_ERROR    (-4) */
+    c"buffer error".as_ptr().cast_mut(),        /* Z_BUF_ERROR    (-5) */
+    c"".as_ptr().cast_mut(),
 ];
 
 

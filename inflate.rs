@@ -1,12 +1,12 @@
 /* inflate.rs -- zlib interface to inflate modules
- * Copyright (C) 1995-1996 Mark Adler
+ * Copyright (C) 1995 Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
 use crate::adler32::adler32;
 use crate::infblock::*;
 use crate::zutil::*;
-use core::ffi::{c_char, c_int};
+use core::ffi::c_int;
 use inflate_mode::*;
 
 #[repr(C)]
@@ -14,11 +14,6 @@ use inflate_mode::*;
 enum inflate_mode {
     METHOD, /* waiting for method byte */
     FLAG,   /* waiting for flag byte */
-    DICT4,  /* four dictionary check bytes to go */
-    DICT3,  /* three dictionary check bytes to go */
-    DICT2,  /* two dictionary check bytes to go */
-    DICT1,  /* one dictionary check byte to go */
-    DICT0,  /* waiting for inflateSetDictionary */
     BLOCKS, /* decompressing blocks */
     CHECK4, /* four check bytes to go */
     CHECK3, /* three check bytes to go */
@@ -96,17 +91,7 @@ pub unsafe extern "C" fn inflateEnd(z: *mut z_stream) -> c_int {
 
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn inflateInit2_(
-    z: *mut z_stream,
-    mut w: c_int,
-    version: *const c_char,
-    stream_size: c_int,
-) -> c_int {
-    if version.is_null() || *version != *ZLIB_VERSION.as_ptr() ||
-        stream_size != size_of::<z_stream>() as c_int {
-        return Z_VERSION_ERROR;
-    }
-
+pub unsafe extern "C" fn inflateInit2(z: *mut z_stream, mut w: c_int) -> c_int {
     /* initialize state */
     if z.is_null() {
         return Z_STREAM_ERROR;
@@ -155,8 +140,8 @@ pub unsafe extern "C" fn inflateInit2_(
 
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn inflateInit_(z: *mut z_stream, version: *const c_char, stream_size: c_int) -> c_int {
-    inflateInit2_(z, DEF_WBITS, version, stream_size)
+pub unsafe extern "C" fn inflateInit(z: *mut z_stream) -> c_int {
+    inflateInit2(z, DEF_WBITS)
 }
 
 
@@ -182,7 +167,7 @@ pub unsafe extern "C" fn inflate(z: *mut z_stream, f: c_int) -> c_int {
         }};
     }
 
-    if z.is_null() || (*z).state.is_null() || (*z).next_in.is_null() {
+    if z.is_null() || (*z).next_in.is_null() {
         return Z_STREAM_ERROR;
     }
     let state = (*z).state as *mut inflate_state;
@@ -209,6 +194,12 @@ pub unsafe extern "C" fn inflate(z: *mut z_stream, f: c_int) -> c_int {
             FLAG => {
                 NEEDBYTE!();
                 b = NEXTBYTE!() as uInt;
+                if b & 0x20 != 0 {
+                    (*state).mode = BAD;
+                    (*z).msg = c"invalid reserved bit".as_ptr().cast_mut();
+                    (*state).sub.marker = 5; /* can't try inflateSync */
+                    continue;
+                }
                 if (((*state).sub.method << 8) + b) % 31 != 0 {
                     (*state).mode = BAD;
                     (*z).msg = c"incorrect header check".as_ptr().cast_mut();
@@ -216,39 +207,7 @@ pub unsafe extern "C" fn inflate(z: *mut z_stream, f: c_int) -> c_int {
                     continue;
                 }
                 Trace!("inflate: zlib header ok\n");
-                if b & PRESET_DICT == 0 {
-                    (*state).mode = BLOCKS;
-                    continue;
-                }
-                (*state).mode = DICT4;
-            }
-            DICT4 => {
-                NEEDBYTE!();
-                (*state).sub.check.need = (NEXTBYTE!() as uLong) << 24;
-                (*state).mode = DICT3;
-            }
-            DICT3 => {
-                NEEDBYTE!();
-                (*state).sub.check.need += (NEXTBYTE!() as uLong) << 16;
-                (*state).mode = DICT2;
-            }
-            DICT2 => {
-                NEEDBYTE!();
-                (*state).sub.check.need += (NEXTBYTE!() as uLong) << 8;
-                (*state).mode = DICT1;
-            }
-            DICT1 => {
-                NEEDBYTE!();
-                (*state).sub.check.need += NEXTBYTE!() as uLong;
-                (*z).adler = (*state).sub.check.need;
-                (*state).mode = DICT0;
-                return Z_NEED_DICT;
-            }
-            DICT0 => {
-                (*state).mode = BAD;
-                (*z).msg = c"need dictionary".as_ptr().cast_mut();
-                (*state).sub.marker = 0; /* can try inflateSync */
-                return Z_STREAM_ERROR;
+                (*state).mode = BLOCKS;
             }
             BLOCKS => {
                 r = inflate_blocks((*state).blocks, z, r);
@@ -300,33 +259,6 @@ pub unsafe extern "C" fn inflate(z: *mut z_stream, f: c_int) -> c_int {
             BAD => return Z_DATA_ERROR,
         }
     }
-}
-
-
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn inflateSetDictionary(
-    z: *mut z_stream,
-    mut dictionary: *const Bytef,
-    dictLength: uInt,
-) -> c_int {
-    let mut length: uInt = dictLength;
-
-    if z.is_null() || (*z).state.is_null() || (*((*z).state as *mut inflate_state)).mode != DICT0 {
-        return Z_STREAM_ERROR;
-    }
-    let state = (*z).state as *mut inflate_state;
-    if adler32(1, dictionary, dictLength) != (*z).adler {
-        return Z_DATA_ERROR;
-    }
-    (*z).adler = 1;
-
-    if length >= 1 << (*state).wbits {
-        length = (1 << (*state).wbits) - 1;
-        dictionary = dictionary.add((dictLength - length) as usize);
-    }
-    inflate_set_dictionary((*state).blocks, z, dictionary, length);
-    (*state).mode = BLOCKS;
-    Z_OK
 }
 
 

@@ -1,5 +1,5 @@
 /* infutil.rs -- types and macros common to blocks and codes
- * Copyright (C) 1995-1996 Mark Adler
+ * Copyright (C) 1995 Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -118,7 +118,7 @@ macro_rules! infutil_defines {
 }
 
 /* inflate_util.c -- data and routines common to blocks and codes
- * Copyright (C) 1995-1996 Mark Adler
+ * Copyright (C) 1995 Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -155,7 +155,6 @@ pub unsafe fn inflate_flush(s: *mut inflate_blocks_statef, z: *mut z_stream, mut
     /* update check information */
     if let Some(checkfn) = (*s).checkfn {
         (*s).check = checkfn((*s).check, q, n);
-        (*z).adler = (*s).check;
     }
 
     /* copy as far as end of window */
@@ -187,7 +186,6 @@ pub unsafe fn inflate_flush(s: *mut inflate_blocks_statef, z: *mut z_stream, mut
         /* update check information */
         if let Some(checkfn) = (*s).checkfn {
             (*s).check = checkfn((*s).check, q, n);
-            (*z).adler = (*s).check;
         }
 
         /* copy */

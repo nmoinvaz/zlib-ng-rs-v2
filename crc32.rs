@@ -1,5 +1,5 @@
 /* crc32.rs -- compute the CRC-32 of a data stream
- * Copyright (C) 1995-1996 Mark Adler
+ * Copyright (C) 1995 Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -7,53 +7,23 @@
 
 use crate::zlib::*;
 
-
+/* =========================================================================
+ * Make the crc table. This function is needed only if you want to compute
+ * the table dynamically.
+ */
 #[cfg(feature = "dynamic_crc_table")]
 static mut crc_table_empty: bool = true;
 #[cfg(feature = "dynamic_crc_table")]
-static mut crc_table: [uLongf; 256] = [0; 256];
+static mut crc_table: [uLong; 256] = [0; 256];
 
-/*
-  Generate a table for a byte-wise 32-bit CRC calculation on the polynomial:
-  x^32+x^26+x^23+x^22+x^16+x^12+x^11+x^10+x^8+x^7+x^5+x^4+x^2+x+1.
-
-  Polynomials over GF(2) are represented in binary, one bit per coefficient,
-  with the lowest powers in the most significant bit.  Then adding polynomials
-  is just exclusive-or, and multiplying a polynomial by x is a right shift by
-  one.  If we call the above polynomial p, and represent a byte as the
-  polynomial q, also with the lowest power in the most significant bit (so the
-  byte 0xb1 is the polynomial x^7+x^3+x+1), then the CRC is (q*x^32) mod p,
-  where a mod b means the remainder after dividing a by b.
-
-  This calculation is done using the shift-register method of multiplying and
-  taking the remainder.  The register is initialized to zero, and for each
-  incoming bit, x^32 is added mod p to the register if the bit is a one (where
-  x^32 mod p is p+x^32 = x^26+...+1), and the register is multiplied mod p by
-  x (which is shifting right by one and adding x^32 mod p if the bit shifted
-  out is a one).  We start with the highest power (least significant bit) of
-  q and repeat for all eight bits of q.
-
-  The table is simply the CRC of all possible eight bit values.  This is all
-  the information needed to generate CRC's on data a byte at a time for all
-  combinations of CRC register values and incoming bytes.
-*/
 #[cfg(feature = "dynamic_crc_table")]
 unsafe fn make_crc_table() {
     let mut c: uLong;
-    let mut poly: uLong; /* polynomial exclusive-or pattern */
-    /* terms of polynomial defining this crc (except x^32): */
-    static p: [Byte; 14] = [0, 1, 2, 4, 5, 7, 8, 10, 11, 12, 16, 22, 23, 26];
-
-    /* make exclusive-or pattern from polynomial (0xedb88320L) */
-    poly = 0;
-    for n in 0..p.len() {
-        poly |= 1 << (31 - p[n]);
-    }
 
     for n in 0..256 {
         c = n as uLong;
         for _ in 0..8 {
-            c = if c & 1 != 0 { poly ^ (c >> 1) } else { c >> 1 };
+            c = if c & 1 != 0 { 0xedb88320 ^ (c >> 1) } else { c >> 1 };
         }
         crc_table[n] = c;
     }
@@ -64,7 +34,7 @@ unsafe fn make_crc_table() {
  * Table of CRC-32's of all single-byte values
  */
 #[cfg(not(feature = "dynamic_crc_table"))]
-static crc_table: [uLongf; 256] = [
+static crc_table: [uLong; 256] = [
     0x00000000, 0x77073096, 0xee0e612c, 0x990951ba, 0x076dc419,
     0x706af48f, 0xe963a535, 0x9e6495a3, 0x0edb8832, 0x79dcb8a4,
     0xe0d5e91e, 0x97d2d988, 0x09b64c2b, 0x7eb17cbd, 0xe7b82d07,
@@ -119,21 +89,9 @@ static crc_table: [uLongf; 256] = [
     0x2d02ef8d,
 ];
 
-/* =========================================================================
- * This function can be used by asm versions of crc32()
- */
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn get_crc_table() -> *mut uLongf {
-    #[cfg(feature = "dynamic_crc_table")]
-    if crc_table_empty {
-        make_crc_table();
-    }
-    &raw const crc_table as *mut uLongf
-}
-
 /* ========================================================================= */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn crc32(mut crc: uLong, mut buf: *const Bytef, mut len: uInt) -> uLong {
+pub unsafe extern "C" fn crc32(mut crc: uLong, mut buf: *mut Bytef, mut len: uInt) -> uLong {
     macro_rules! DO1 {
         () => {
             crc = crc_table[((crc ^ *buf as uLong) & 0xff) as usize] ^ (crc >> 8);
