@@ -4,6 +4,10 @@
 # of if you need special compiler, flags or install directory.
 # Otherwise, you can just use directly "make test; make install"
 #
+# To create a shared library, use "configure --shared"; by default a static
+# library is created. If the primitive shared library support provided here
+# does not work, use ftp://prep.ai.mit.edu/pub/gnu/libtool-*.tar.gz
+#
 # To impose specific compiler or flags or install directory, use for example:
 #    prefix=$HOME CARGO=cargo CARGOFLAGS="--profile dev" TARGET=target/debug ./configure
 # or for csh/tcsh users:
@@ -11,20 +15,36 @@
 # LDSHARED is the command to be used to create a shared library
 
 LIBS=libz.a
+SHAREDLIB=libz.so
 VER=`sed -n -e '/ZLIB_VERSION:/s/.*"\(.*\)".*/\1/p' < zlib.rs`
 prefix=${prefix-/usr/local}
 exec_prefix=${exec_prefix-$prefix}
+shared=0
+
+case "$1" in
+  -s* | --s*) shared=1; shift;;
+  -h* | --h*) echo 'syntax: configure [ --shared ]'; exit 0;;
+esac
 
 CARGO=${CARGO-cargo}
 CARGOFLAGS=${CARGOFLAGS-"--release"}
 TARGET=${TARGET-"target/release"}
-LDSHARED=${LDSHARED-"$CARGO rustc --crate-type cdylib"}
+case `(uname -s || echo unknown) 2>/dev/null` in
+Linux | linux) LDSHARED=${LDSHARED-"env RUSTFLAGS=-Clink-arg=-Wl,-soname,libz.so.1 $CARGO rustc --crate-type cdylib"};;
+*)             LDSHARED=${LDSHARED-"$CARGO rustc --crate-type cdylib"};;
+esac
 
-echo Checking for shared library support...
-if test "`($LDSHARED $CARGOFLAGS --quiet --lib) 2>&1`" = ""; then
-  LIBS='libz.so.$(VER)'
-  echo Building shared library libz.so.$VER with $CARGO.
-else
+if test $shared -eq 1; then
+  echo Checking for shared library support...
+  if test "`($LDSHARED $CARGOFLAGS --quiet --lib) 2>&1`" = ""; then
+    LIBS="$SHAREDLIB.$VER"
+    echo Building shared library $SHAREDLIB.$VER with $CARGO.
+  else
+    echo No shared library suppport.
+    shared=0;
+  fi
+fi
+if test $shared -eq 0; then
   echo Building static library $LIBS version $VER with $CARGO.
 fi
 
@@ -33,8 +53,9 @@ sed < Makefile.in "
 /^CARGO *=/s,=.*,=$CARGO,
 /^CARGOFLAGS *=/s,=.*,=$CARGOFLAGS,
 /^TARGET *=/s,=.*,=$TARGET,
-/^LDSHARED *=/s,=.*,=$LDSHARED,
+/^LDSHARED *=/s%=.*%=$LDSHARED%
 /^LIBS *=/s,=.*,=$LIBS,
+/^SHAREDLIB *=/s,=.*,=$SHAREDLIB,
 /^VER *=/s/=.*/=$VER/
 /^prefix *=/s,=.*,=$prefix,
 /^exec_prefix *=/s,=.*,=$exec_prefix,

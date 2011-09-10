@@ -1,5 +1,5 @@
 /* zutil.rs -- internal interface and configuration of the compression library
- * Copyright (C) 1995-1996 Jean-loup Gailly.
+ * Copyright (C) 1995-1998 Jean-loup Gailly.
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -8,7 +8,7 @@
    subject to change. Applications should only use zlib.rs.
  */
 
-/* $Id: zutil.h,v 1.16 1996/07/24 13:41:13 me Exp $ */
+/* @(#) $Id$ */
 
 use core::ffi::{CStr, c_char, c_int, c_uint, c_ulong};
 
@@ -97,7 +97,6 @@ pub unsafe fn zmemzero(dest: *mut Byte, len: uInt) {
 }
 
 /* Diagnostic functions */
-pub const verbose: c_int = 0;
 
 macro_rules! Assert {
     ($cond:expr, $msg:expr) => {
@@ -110,13 +109,15 @@ macro_rules! Assert {
 macro_rules! Trace {
     ($($x:tt)*) => {
         #[cfg(feature = "debug")]
-        eprint!($($x)*);
+        if $crate::zutil::z_verbose >= 0 {
+            eprint!($($x)*);
+        }
     };
 }
 macro_rules! Tracev {
     ($($x:tt)*) => {
         #[cfg(feature = "debug")]
-        if $crate::zutil::verbose > 0 {
+        if $crate::zutil::z_verbose > 0 {
             eprint!($($x)*);
         }
     };
@@ -124,7 +125,7 @@ macro_rules! Tracev {
 macro_rules! Tracevv {
     ($($x:tt)*) => {
         #[cfg(feature = "debug")]
-        if $crate::zutil::verbose > 1 {
+        if $crate::zutil::z_verbose > 1 {
             eprint!($($x)*);
         }
     };
@@ -132,7 +133,7 @@ macro_rules! Tracevv {
 macro_rules! Tracec {
     ($c:expr, $($x:tt)*) => {
         #[cfg(feature = "debug")]
-        if $crate::zutil::verbose > 0 && $c {
+        if $crate::zutil::z_verbose > 0 && $c {
             eprint!($($x)*);
         }
     };
@@ -140,7 +141,7 @@ macro_rules! Tracec {
 macro_rules! Tracecv {
     ($c:expr, $($x:tt)*) => {
         #[cfg(feature = "debug")]
-        if $crate::zutil::verbose > 1 && $c {
+        if $crate::zutil::z_verbose > 1 && $c {
             eprint!($($x)*);
         }
     };
@@ -167,11 +168,11 @@ macro_rules! TRY_FREE {
 }
 
 /* zutil.rs -- target dependent utility functions for the compression library
- * Copyright (C) 1995-1996 Jean-loup Gailly.
+ * Copyright (C) 1995-1998 Jean-loup Gailly.
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-/* $Id: zutil.c,v 1.17 1996/07/24 13:41:12 me Exp $ */
+/* @(#) $Id$ */
 
 pub static z_errmsg: [&CStr; 10] = [ /* indexed by 2-zlib_error */
     c"need dictionary",      /* Z_NEED_DICT       2  */
@@ -193,10 +194,25 @@ pub unsafe extern "C" fn zlibVersion() -> *const c_char {
 }
 
 #[cfg(feature = "debug")]
+pub const verbose: c_int = 0;
+#[cfg(feature = "debug")]
+#[unsafe(no_mangle)]
+pub static mut z_verbose: c_int = verbose;
+
+#[cfg(feature = "debug")]
 pub fn z_error(m: &CStr) -> ! {
     eprintln!("{}", m.to_string_lossy());
     std::process::exit(1);
 }
+
+/* exported to allow conversion of error code to string for compress() and
+ * uncompress()
+ */
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zError(err: c_int) -> *const c_char {
+    ERR_MSG!(err)
+}
+
 
 pub unsafe extern "C" fn zcalloc(opaque: voidpf, items: c_uint, size: c_uint) -> voidpf {
     unsafe extern "C" {

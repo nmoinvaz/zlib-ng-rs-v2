@@ -20,10 +20,12 @@ TARGET=target/release
 
 LDSHARED=$(CARGO) rustc --crate-type cdylib
 
-VER=1.0.5
+VER=1.0.7
 LIBS=libz.a
+SHAREDLIB=libz.so
 
 TAR=tar
+SHELL=/bin/sh
 
 prefix=/usr/local
 exec_prefix = $(prefix)
@@ -32,23 +34,31 @@ SRCS = lib.rs adler32.rs compress.rs crc32.rs gzio.rs uncompr.rs deflate.rs tree
        zutil.rs inflate.rs infblock.rs inftrees.rs infcodes.rs infutil.rs inffast.rs \
        zconf.rs zlib.rs
 
-DISTFILES = README INDEX ChangeLog configure Make*[a-z0-9] descrip.mms \
-	    zlib.def zlib.rc algorithm.doc Cargo.toml *.rs
+DISTFILES = README INDEX ChangeLog configure Make*[a-z0-9] Cargo.toml *.rs descrip.mms \
+  algorithm.txt zlib.3 msdos/Make*[a-z0-9] msdos/zlib.def msdos/zlib.rc \
+  nt/Makefile.nt nt/zlib.dnt  contrib/README.contrib contrib/*.txt \
+  contrib/asm386/*.asm contrib/asm386/*.c \
+  contrib/asm386/*.bat contrib/asm386/*.mak contrib/iostream/*.cpp \
+  contrib/iostream/*.h  contrib/iostream2/*.h contrib/iostream2/*.cpp \
+  contrib/untgz/Makefile contrib/untgz/*.c contrib/untgz/*.w32
 
 all: example minigzip
 
 test: all
-	./example
+	@LD_LIBRARY_PATH=.:$(LD_LIBRARY_PATH) ; export LD_LIBRARY_PATH; \
+	./example ; \
 	echo hello world | ./minigzip | ./minigzip -d
 
 libz.a: $(SRCS) Cargo.toml
 	$(CARGO) build $(CARGOFLAGS) --lib
 	cp $(TARGET)/$@ $@
 
-libz.so.$(VER): $(SRCS) Cargo.toml
+$(SHAREDLIB).$(VER): $(SRCS) Cargo.toml
 	$(LDSHARED) $(CARGOFLAGS) --lib
 	cp `ls $(TARGET)/libz.so $(TARGET)/libz.dylib 2>/dev/null` $@
-	rm -f libz.so; ln -s $@ libz.so
+	rm -f $(SHAREDLIB) $(SHAREDLIB).1
+	ln -s $@ $(SHAREDLIB)
+	ln -s $@ $(SHAREDLIB).1
 
 example: example.rs $(LIBS)
 	$(CARGO) build $(CARGOFLAGS) --bin $@
@@ -62,19 +72,25 @@ install: $(LIBS)
 	-@if [ ! $(exec_prefix)/lib ]; then mkdir $(exec_prefix)/lib; fi
 	cp $(LIBS) $(exec_prefix)/lib
 	cd $(exec_prefix)/lib; chmod 644 $(LIBS)
-	cd $(exec_prefix)/lib; if test -f libz.so.$(VER); then \
-	  ln -s libz.so.$(VER) libz.so; \
+	cd $(exec_prefix)/lib; if test -f $(SHAREDLIB).$(VER); then \
+	  rm -f $(SHAREDLIB) $(SHAREDLIB).1; \
+	  ln -s $(SHAREDLIB).$(VER) $(SHAREDLIB); \
+	  ln -s $(SHAREDLIB).$(VER) $(SHAREDLIB).1; \
+	  (ldconfig || true)  >/dev/null 2>&1; \
 	fi
+# ldconfig is for Linux
 
 uninstall:
 	cd $(exec_prefix)/lib; rm -f $(LIBS); \
-	if test -f libz.so; then \
-	 rm -f libz.so.$(VER) libz.so; \
+	if test -f $(SHAREDLIB); then \
+	 rm -f $(SHAREDLIB).$(VER) $(SHAREDLIB); \
 	fi
 
 clean:
 	$(CARGO) clean
 	rm -f *~ example minigzip libz.a libz.so* foo.gz
+
+distclean:	clean
 
 zip:
 	mv Makefile Makefile~; cp -p Makefile.in Makefile

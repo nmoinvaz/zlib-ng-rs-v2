@@ -1,11 +1,11 @@
 /* zconf.rs -- configuration of the zlib compression library
- * Copyright (C) 1995-1996 Jean-loup Gailly.
+ * Copyright (C) 1995-1998 Jean-loup Gailly.
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-/* $Id: zconf.h,v 1.20 1996/07/02 15:09:28 me Exp $ */
+/* @(#) $Id$ */
 
-use core::ffi::{c_char, c_int, c_uint, c_ulong, c_void};
+use core::ffi::{c_char, c_int, c_long, c_uint, c_ulong, c_void};
 
 /*
  * If you *really* need a unique prefix for all types and library functions,
@@ -22,11 +22,15 @@ pub const MAX_MEM_LEVEL: c_int = 8;
 #[cfg(not(feature = "maxseg_64k"))]
 pub const MAX_MEM_LEVEL: c_int = 9;
 
-/* Maximum value for windowBits in deflateInit2 and inflateInit2 */
+/* Maximum value for windowBits in deflateInit2 and inflateInit2.
+ * WARNING: reducing MAX_WBITS makes minigzip unable to extract .gz files
+ * created by gzip. (Files created by minigzip can still be extracted by
+ * gzip.)
+ */
 pub const MAX_WBITS: c_int = 15; /* 32K LZ77 window */
 
 /* The memory requirements for deflate are (in bytes):
-            1 << (windowBits+2)   +  1 << (memLevel+9)
+            (1 << (windowBits+2)) +  (1 << (memLevel+9))
  that is: 128K for windowBits=15  +  128K for memLevel = 8  (default values)
  plus a few kilobytes for small objects. For example, if you want to reduce
  the default memory requirements from 256K to 128K, compile with
@@ -52,3 +56,7 @@ pub type uLongf = uLong;
 
 pub type voidpf = *mut c_void;
 pub type voidp = *mut c_void;
+
+pub const SEEK_SET: c_int = 0; /* Seek from beginning of file.  */
+pub const SEEK_CUR: c_int = 1; /* Seek from current position.  */
+pub type z_off_t = c_long;
