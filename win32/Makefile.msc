@@ -1,13 +1,27 @@
-# Makefile for Win32 zlib.dll and the static library zlibstat.lib
-# -- Microsoft (Visual) C.
-# Author: Cosmin Truta, 11-Mar-2003
-#         Christian Spieler, 19-Mar-2003
+# Makefile for zlib -- Microsoft (Visual) C
 #
-# Usage: nmake -f win32/Makefile.msc
+# Authors:
+#   Cosmin Truta, 11-Mar-2003
+#   Christian Spieler, 19-Mar-2003
+#
+# Last updated:
+#   Cosmin Truta, 27-Aug-2003
+#
+# Usage:
+#   nmake -f win32/Makefile.msc            (standard build)
+#   nmake -f win32/Makefile.msc LOC=foo    (nonstandard build)
 
+# optional features
 LOC =
+
+# variables
+STATICLIB = zlib.lib
+SHAREDLIB = zlib1.dll
+IMPLIB    = zdll.lib
+
 CARGO = cargo
 CP = copy /y
+AR = lib
 !if "$(VSCMD_ARG_TGT_ARCH)" == "x86"
 TARGET = i686-pc-windows-msvc
 MACHINE = x86
@@ -17,20 +31,21 @@ MACHINE = x64
 !endif
 CARGOFLAGS = --release --target $(TARGET) --target-dir target
 FEATURES =
+ARFLAGS = -nologo
 
 # targets
-all: zlib.dll zlibstat.lib example.exe minigzip.exe
+all: $(STATICLIB) $(SHAREDLIB) $(IMPLIB) example.exe minigzip.exe
 
-zlibstat.lib: FORCE
+$(STATICLIB): FORCE
 	$(CARGO) build $(CARGOFLAGS) --features "$(LOC) $(FEATURES)" --lib
 	$(CP) target\$(TARGET)\release\z.lib $@
 
-zlib.dll: FORCE
+$(SHAREDLIB): FORCE
 	$(CARGO) rustc $(CARGOFLAGS) --features "$(LOC) $(FEATURES)" --lib --crate-type cdylib
 	$(CP) target\$(TARGET)\release\z.dll $@
 
-zlib.lib: zlib.dll win32/zlib.def
-	lib -nologo -def:win32/zlib.def -name:zlib.dll -machine:$(MACHINE) -out:$@
+$(IMPLIB): $(SHAREDLIB) win32/zlib.def
+	$(AR) $(ARFLAGS) -def:win32/zlib.def -name:$(SHAREDLIB) -machine:$(MACHINE) -out:$@
 
 example.exe: FORCE
 	$(CARGO) build $(CARGOFLAGS) --features "$(LOC) $(FEATURES)" --bin example
@@ -48,15 +63,15 @@ test: example.exe minigzip.exe
 	echo hello world | minigzip | minigzip -d
 
 # The test programs contain the library, so this looks for all functions in the DLL
-testdll: zlib.dll win32/zlib.def
-	dumpbin -nologo -exports zlib.dll > exports.txt
-	for /f %%f in ('findstr /b /c:"    " win32\zlib.def') do @findstr /r /c:" %%f$$" /c:" %%f " exports.txt > nul || (echo zlib.dll has no %%f & exit 1)
+testdll: $(SHAREDLIB) win32/zlib.def
+	dumpbin -nologo -exports $(SHAREDLIB) > exports.txt
+	for /f %%f in ('findstr /b /c:"    " win32\zlib.def') do @findstr /r /c:" %%f$$" /c:" %%f " exports.txt > nul || (echo $(SHAREDLIB) has no %%f & exit 1)
 
 # cleanup
 clean:
-	-del zlibstat.lib
-	-del zlib.dll
-	-del zlib.lib
+	-del $(STATICLIB)
+	-del $(SHAREDLIB)
+	-del $(IMPLIB)
 	-del *.exp
 	-del *.exe
 	-del exports.txt
