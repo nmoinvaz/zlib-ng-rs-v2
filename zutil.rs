@@ -32,7 +32,7 @@ macro_rules! ERR_RETURN {
 
 pub const DEFLATED: c_int = 8;
 
-pub const DEF_WBITS: c_int = 15;
+pub const DEF_WBITS: c_int = MAX_WBITS;
 /* default windowBits for decompression. MAX_WBITS is for compression only */
 
 pub const DEF_MEM_LEVEL: c_int = if MAX_MEM_LEVEL >= 8 { 8 } else { MAX_MEM_LEVEL };
@@ -149,7 +149,7 @@ macro_rules! ZALLOC {
 }
 macro_rules! ZFREE {
     ($strm:expr, $addr:expr) => {
-        (*$strm).zfree.unwrap()((*$strm).opaque, $addr as $crate::zconf::voidp)
+        (*$strm).zfree.unwrap()((*$strm).opaque, $addr as $crate::zconf::voidpf)
     };
 }
 macro_rules! TRY_FREE {
@@ -187,14 +187,14 @@ pub fn z_error(m: &CStr) -> ! {
     std::process::exit(1);
 }
 
-pub unsafe extern "C" fn zcalloc(opaque: voidp, items: c_uint, size: c_uint) -> voidp {
+pub unsafe extern "C" fn zcalloc(opaque: voidpf, items: c_uint, size: c_uint) -> voidpf {
     unsafe extern "C" {
         fn calloc(items: usize, size: usize) -> voidp;
     }
     calloc(items as usize, size as usize)
 }
 
-pub unsafe extern "C" fn zcfree(opaque: voidp, ptr: voidp) {
+pub unsafe extern "C" fn zcfree(opaque: voidpf, ptr: voidpf) {
     unsafe extern "C" {
         fn free(ptr: voidp);
     }

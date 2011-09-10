@@ -79,7 +79,7 @@ unsafe fn test_gzio(
         exit(1);
     }
 
-    if gzwrite(file, hello.as_ptr() as voidnp, len as c_uint) != len {
+    if gzwrite(file, hello.as_ptr() as voidp, len as c_uint) != len {
         eprintln!("gzwrite err: {}", CStr::from_ptr(gzerror(file, &mut err)).to_string_lossy());
     }
     gzclose(file);
@@ -90,7 +90,7 @@ unsafe fn test_gzio(
     }
     strcpy(&mut uncompr, c"garbage");
 
-    uncomprLen = gzread(file, uncompr.as_mut_ptr() as voidnp, uncomprLen as c_uint);
+    uncomprLen = gzread(file, uncompr.as_mut_ptr() as voidp, uncomprLen as c_uint);
     if uncomprLen != len {
         eprintln!("gzread err: {}", CStr::from_ptr(gzerror(file, &mut err)).to_string_lossy());
     }
