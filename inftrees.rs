@@ -23,7 +23,7 @@ pub struct inflate_huft {
 #[derive(Clone, Copy)]
 pub union inflate_huft_word {
     pub what: inflate_huft_what,
-    pub pad: *mut Byte, /* pad structure to a power of 2 (4 bytes for
+    pub pad: *mut Bytef, /* pad structure to a power of 2 (4 bytes for
                             16-bit, 8 bytes for 32-bit machines) */
 }
 #[repr(C)]
@@ -112,13 +112,13 @@ pub static mut inflate_hufts: uInt = 0;
    case), Z_DATA_ERROR if the input is invalid (all zero length codes or an
    over-subscribed set of lengths), or Z_MEM_ERROR if not enough memory. */
 unsafe fn huft_build(
-    b: *const uInt,             /* code lengths in bits (all assumed <= BMAX) */
+    b: *const uIntf,            /* code lengths in bits (all assumed <= BMAX) */
     n: uInt,                    /* number of codes (assumed <= N_MAX) */
     s: uInt,                    /* number of simple-valued codes (0..s-1) */
-    d: *const uInt,             /* list of base values for non-simple codes */
-    e: *const uInt,             /* list of extra bits for non-simple codes */
+    d: *const uIntf,            /* list of base values for non-simple codes */
+    e: *const uIntf,            /* list of extra bits for non-simple codes */
     mut t: *mut *mut inflate_huft, /* result: starting table */
-    m: *mut uInt,               /* maximum lookup bits, returns actual */
+    m: *mut uIntf,              /* maximum lookup bits, returns actual */
     zs: *mut z_stream,          /* for zalloc function */
 ) -> c_int {
     let mut a: uInt;                   /* counter for codes of length k */
@@ -130,7 +130,7 @@ unsafe fn huft_build(
     let mut j: uInt;                   /* counter */
     let mut k: c_int;                  /* number of bits in current code */
     let mut l: c_int;                  /* bits per table (returned in m) */
-    let mut p: *const uInt;            /* pointer into c[], b[], or v[] */
+    let mut p: *const uIntf;           /* pointer into c[], b[], or v[] */
     let mut q: *mut inflate_huft;      /* points to current table */
     let mut r: inflate_huft = inflate_huft_zero; /* table entry for structure assignment */
     let mut u: [*mut inflate_huft; BMAX] = [core::ptr::null_mut(); BMAX]; /* table stack */
@@ -238,7 +238,7 @@ unsafe fn huft_build(
     i = 0; /* first Huffman code is zero */
     x[0] = 0;
     p = v.as_ptr(); /* grab values in bit order */
-    let v_n: *const uInt = p.add(n as usize);
+    let v_n: *const uIntf = p.add(n as usize);
     h = -1; /* no tables yet--level -1 */
     w = -l; /* bits decoded == (l * h) */
     u[0] = core::ptr::null_mut(); /* just to keep compilers happy */
@@ -355,8 +355,8 @@ unsafe fn huft_build(
 
 
 pub unsafe fn inflate_trees_bits(
-    c: *mut uInt,                /* 19 code lengths */
-    bb: *mut uInt,               /* bits tree desired/actual depth */
+    c: *mut uIntf,               /* 19 code lengths */
+    bb: *mut uIntf,              /* bits tree desired/actual depth */
     tb: *mut *mut inflate_huft,  /* bits tree result */
     z: *mut z_stream,            /* for zfree function */
 ) -> c_int {
@@ -377,9 +377,9 @@ pub unsafe fn inflate_trees_bits(
 pub unsafe fn inflate_trees_dynamic(
     nl: uInt,                   /* number of literal/length codes */
     nd: uInt,                   /* number of distance codes */
-    c: *mut uInt,               /* that many (total) code lengths */
-    bl: *mut uInt,              /* literal desired/actual bit depth */
-    bd: *mut uInt,              /* distance desired/actual bit depth */
+    c: *mut uIntf,              /* that many (total) code lengths */
+    bl: *mut uIntf,             /* literal desired/actual bit depth */
+    bd: *mut uIntf,             /* distance desired/actual bit depth */
     tl: *mut *mut inflate_huft, /* literal/length tree result */
     td: *mut *mut inflate_huft, /* distance tree result */
     z: *mut z_stream,           /* for zfree function */
@@ -463,8 +463,8 @@ unsafe extern "C" fn ffree(mut q: voidp, p: voidp) {
 
 
 pub unsafe fn inflate_trees_fixed(
-    bl: *mut uInt,              /* literal desired/actual bit depth */
-    bd: *mut uInt,              /* distance desired/actual bit depth */
+    bl: *mut uIntf,             /* literal desired/actual bit depth */
+    bd: *mut uIntf,             /* distance desired/actual bit depth */
     tl: *mut *mut inflate_huft, /* literal/length tree result */
     td: *mut *mut inflate_huft, /* distance tree result */
 ) -> c_int {

@@ -15,7 +15,9 @@ use core::ffi::{CStr, c_char, c_int, c_uint, c_ulong};
 pub use crate::zlib::*;
 
 pub type uch = u8;
+pub type uchf = uch;
 pub type ush = u16;
+pub type ushf = ush;
 pub type ulg = c_ulong;
 
 macro_rules! ERR_RETURN {
@@ -138,7 +140,7 @@ macro_rules! Tracecv {
     };
 }
 
-pub type check_func = Option<unsafe extern "C" fn(check: uLong, buf: *mut Byte, len: uInt) -> uLong>;
+pub type check_func = Option<unsafe extern "C" fn(check: uLong, buf: *mut Bytef, len: uInt) -> uLong>;
 
 macro_rules! ZALLOC {
     ($strm:expr, $items:expr, $size:expr) => {

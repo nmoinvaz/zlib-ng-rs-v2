@@ -1,5 +1,5 @@
 /* zlib.rs -- interface of the 'zlib' general purpose compression library
-  version 0.93 June 25th, 1995.
+  version 0.94, Aug 13th, 1995.
 
   Copyright (C) 1995 Jean-loup Gailly and Mark Adler
 
@@ -27,7 +27,7 @@ use core::ffi::{CStr, c_char, c_int};
 
 pub use crate::zconf::*;
 
-pub const ZLIB_VERSION: &CStr = c"0.93";
+pub const ZLIB_VERSION: &CStr = c"0.94";
 
 /*
      The 'zlib' compression library provides in-memory compression and
@@ -54,11 +54,11 @@ pub type free_func = Option<unsafe extern "C" fn(opaque: voidp, address: voidp)>
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct z_stream {
-    pub next_in: *mut Byte,  /* next input byte */
+    pub next_in: *mut Bytef, /* next input byte */
     pub avail_in: uInt,      /* number of bytes available at next_in */
     pub total_in: uLong,     /* total nb of input bytes read so far */
 
-    pub next_out: *mut Byte, /* next output byte should be put there */
+    pub next_out: *mut Bytef, /* next output byte should be put there */
     pub avail_out: uInt,     /* remaining free space at next_out */
     pub total_out: uLong,    /* total nb of bytes output so far */
 
@@ -191,7 +191,10 @@ pub use crate::deflate::deflate;
   is useful to allow the decompressor to synchronize if one compressed block
   has been damaged (see inflateSync below).  Flushing degrades compression and
   so should be used only when necessary.  Using Z_FULL_FLUSH too often can
-  seriously degrade the compression.
+  seriously degrade the compression. If deflate returns with avail_out == 0,
+  this function must be called again with the same value of the flush
+  parameter and more output space (updated avail_out), until the flush is
+  complete (deflate returns with non-zero avail_out).
 
     If the parameter flush is set to Z_FINISH, all pending input is processed,
   all pending output is flushed and deflate returns with Z_STREAM_END if there
@@ -235,7 +238,7 @@ pub use crate::inflate::inflateInit;
 /*
      Initializes the internal stream state for decompression. The fields
    zalloc and zfree must be initialized before by the caller.  If zalloc and
-   zfree are set to Z_NULL, deflateInit updates them to use default allocation
+   zfree are set to Z_NULL, inflateInit updates them to use default allocation
    functions.
 
      inflateInit returns Z_OK if success, Z_MEM_ERROR if there was not
@@ -256,7 +259,7 @@ pub use crate::inflate::inflate;
 
   - Provide more output starting at next_out and update next_out and avail_out
     accordingly.  inflate() always provides as much output as possible
-    (until no more input data or no more space in the output buffer).
+    (until there is no more input data or no more space in the output buffer).
 
   Before the call of inflate(), the application should ensure that at least
   one of the actions is possible, by providing more input and/or consuming
@@ -278,7 +281,9 @@ pub use crate::inflate::inflate;
   output is flushed; avail_out must be large enough to hold all the
   uncompressed data. (The size of the uncompressed data may have been saved
   by the compressor for this purpose.) The next operation on this stream must
-  be inflateEnd to deallocate the decompression state.
+  be inflateEnd to deallocate the decompression state. The use of Z_FINISH
+  is never required, but can be used to inform inflate that a faster routine
+  may be used for the single inflate() call.
 
     inflate() returns Z_OK if some progress has been made (more input
   processed or more output produced), Z_STREAM_END if the end of the
@@ -421,7 +426,7 @@ pub use crate::inflate::inflateInit2;
       inflateInit2 returns Z_OK if success, Z_MEM_ERROR if there was
    not enough memory, Z_STREAM_ERROR if a parameter is invalid (such as
    windowBits < 8). msg is set to null if there is no error message.
-   inflateInit2 does not perform any compression: this will be done by
+   inflateInit2 does not perform any decompression: this will be done by
    inflate().
 */
 
@@ -493,14 +498,14 @@ pub use crate::uncompr::uncompress;
 */
 
 
-pub type gzFile = voidp;
+pub type gzFile = voidnp;
 
 pub use crate::gzio::gzopen;
 /*
      Opens a gzip (.gz) file for reading or writing. The mode parameter
-   is as in fopen ("rb" or "wb"). gzopen can also be used to read a file
-   which is not in gzip format; in this case gzread will directly read from
-   the file without decompression.
+   is as in fopen ("rb" or "wb") but can also include a compression level
+   ("wb9").  gzopen can be used to read a file which is not in gzip format;
+   in this case gzread will directly read from the file without decompression.
      gzopen returns NULL if the file could not be opened or if there was
    insufficient memory to allocate the (de)compression state; errno
    can be checked to distinguish the two cases (if errno is zero, the

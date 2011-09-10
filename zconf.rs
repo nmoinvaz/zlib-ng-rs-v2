@@ -5,7 +5,7 @@
 
 /* $Id: zconf.h,v 1.12 1995/05/03 17:27:12 jloup Exp $ */
 
-use core::ffi::{c_int, c_uint, c_ulong, c_void};
+use core::ffi::{c_char, c_int, c_uint, c_ulong, c_void};
 
 /*
      The library does not install any signal handler. It is recommended to
@@ -45,4 +45,12 @@ pub const MAX_WBITS: c_int = 15; /* 32K LZ77 window */
 pub type Byte = u8;       /* 8 bits */
 pub type uInt = c_uint;   /* 16 bits or more */
 pub type uLong = c_ulong; /* 32 bits or more */
+
+pub type Bytef = Byte;
+pub type charf = c_char;
+pub type intf = c_int;
+pub type uIntf = uInt;
+pub type uLongf = uLong;
+
 pub type voidp = *mut c_void;
+pub type voidnp = *mut c_void;
