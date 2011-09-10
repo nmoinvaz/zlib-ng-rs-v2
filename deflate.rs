@@ -335,7 +335,7 @@ macro_rules! _tr_tally_dist {
 }
 
 /* deflate.rs -- compress data using the deflation algorithm
- * Copyright (C) 1995-2002 Jean-loup Gailly.
+ * Copyright (C) 1995-2003 Jean-loup Gailly.
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -386,7 +386,7 @@ macro_rules! _tr_tally_dist {
 /* @(#) $Id$ */
 
 #[used]
-pub static deflate_copyright: [u8; 53] = *b" deflate 1.1.4 Copyright 1995-2002 Jean-loup Gailly \0";
+pub static deflate_copyright: [u8; 53] = *b" deflate 1.2.0 Copyright 1995-2003 Jean-loup Gailly \0";
 /*
   If you use the zlib library in a product, an acknowledgment is welcome
   in the documentation of your product. If for some reason you cannot
@@ -595,6 +595,7 @@ pub unsafe extern "C" fn deflateInit2_(
 
     if (*s).window.is_null() || (*s).prev.is_null() || (*s).head.is_null() ||
         (*s).pending_buf.is_null() {
+        (*s).status = FINISH_STATE;
         (*strm).msg = ERR_MSG!(Z_MEM_ERROR).cast_mut();
         deflateEnd(strm);
         return Z_MEM_ERROR;
@@ -621,12 +622,14 @@ pub unsafe extern "C" fn deflateSetDictionary(
     let mut hash_head: IPos = 0;
 
     if strm.is_null() || (*strm).state.is_null() || dictionary.is_null() ||
-        (*((*strm).state as *mut deflate_state)).status != INIT_STATE {
+        ((*((*strm).state as *mut deflate_state)).noheader == 0 && (*((*strm).state as *mut deflate_state)).status != INIT_STATE) {
         return Z_STREAM_ERROR;
     }
 
     s = (*strm).state as *mut deflate_state;
-    (*strm).adler = adler32((*strm).adler, dictionary, dictLength);
+    if (*s).noheader == 0 {
+        (*strm).adler = adler32((*strm).adler, dictionary, dictLength);
+    }
 
     if length < MIN_MATCH {
         return Z_OK;
@@ -719,6 +722,47 @@ pub unsafe extern "C" fn deflateParams(strm: z_streamp, mut level: c_int, strate
     }
     (*s).strategy = strategy;
     err
+}
+
+/* =========================================================================
+ * For the default windowBits of 15 and memLevel of 8, this function returns
+ * a close to exact, as well as small, upper bound on the compressed size.
+ * They are coded as constants here for a reason--if the #define's are
+ * changed, then this function needs to be changed as well.  The return
+ * value for 15 and 8 only works for those exact settings.
+ *
+ * For any setting other than those defaults for windowBits and memLevel,
+ * the value returned is a conservative worst case for the maximum expansion
+ * resulting from using fixed blocks instead of stored blocks, which deflate
+ * can emit on compressed data for some combinations of the parameters.
+ *
+ * This function could be more sophisticated to provide closer upper bounds
+ * for every combination of windowBits and memLevel, as well as noheader.
+ * But even the conservative upper bound of about 14% expansion does not
+ * seem onerous for output buffer allocation.
+ */
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn deflateBound(strm: z_streamp, sourceLen: uLong) -> uLong {
+    let s: *mut deflate_state;
+    let destLen: uLong;
+
+    /* conservative upper bound */
+    destLen = sourceLen.wrapping_add(sourceLen.wrapping_add(7) >> 3)
+        .wrapping_add(sourceLen.wrapping_add(63) >> 6).wrapping_add(11);
+
+    /* if can't get parameters, return conservative bound */
+    if strm.is_null() || (*strm).state.is_null() {
+        return destLen;
+    }
+
+    /* if not default parameters, return conservative bound */
+    s = (*strm).state as *mut deflate_state;
+    if (*s).w_bits != 15 || (*s).hash_bits != 8 + 7 {
+        return destLen;
+    }
+
+    /* default settings: return tight bound for that case */
+    compressBound(sourceLen)
 }
 
 /* =========================================================================
