@@ -9,7 +9,7 @@
  */
 
 /* infblock.rs -- interpret and process block types to last block
- * Copyright (C) 1995-1996 Mark Adler
+ * Copyright (C) 1995-1998 Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -249,9 +249,6 @@ pub unsafe fn inflate_blocks(
                     LEAVE!()
                 }
                 t = 258 + (t & 0x1f) + ((t >> 5) & 0x1f);
-                if t < 19 {
-                    t = 19;
-                }
                 (*s).sub.trees.blens = ZALLOC!(z, t, size_of::<uInt>()) as *mut uIntf;
                 if (*s).sub.trees.blens.is_null() {
                     r = Z_MEM_ERROR;
@@ -281,6 +278,7 @@ pub unsafe fn inflate_blocks(
                     z,
                 );
                 if r != Z_OK {
+                    ZFREE!(z, (*s).sub.trees.blens);
                     if r == Z_DATA_ERROR {
                         (*s).mode = BAD;
                     }
@@ -317,6 +315,8 @@ pub unsafe fn inflate_blocks(
                         i = (*s).sub.trees.index;
                         t = (*s).sub.trees.table;
                         if i + j > 258 + (t & 0x1f) + ((t >> 5) & 0x1f) || (c == 16 && i < 1) {
+                            inflate_trees_free((*s).sub.trees.tb, z);
+                            ZFREE!(z, (*s).sub.trees.blens);
                             (*s).mode = BAD;
                             (*z).msg = c"invalid bit length repeat".as_ptr().cast_mut();
                             r = Z_DATA_ERROR;
@@ -359,6 +359,7 @@ pub unsafe fn inflate_blocks(
                         &mut td,
                         z,
                     );
+                    ZFREE!(z, (*s).sub.trees.blens);
                     if e != Z_OK {
                         if e == Z_DATA_ERROR {
                             (*s).mode = BAD;
@@ -377,7 +378,6 @@ pub unsafe fn inflate_blocks(
                         r = Z_MEM_ERROR;
                         LEAVE!()
                     }
-                    ZFREE!(z, (*s).sub.trees.blens);
                     (*s).sub.decode.codes = c;
                     (*s).sub.decode.tl = tl;
                     (*s).sub.decode.td = td;
