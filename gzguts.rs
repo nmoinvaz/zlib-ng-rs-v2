@@ -69,8 +69,6 @@ pub unsafe fn write(fd: c_int, buf: voidpc, count: usize) -> isize {
     _write(fd, buf, count as c_uint) as isize
 }
 
-pub const EOF: c_int = -1;
-
 pub const O_RDONLY: c_int = 0;
 pub const O_WRONLY: c_int = 1;
 #[cfg(any(target_vendor = "apple", target_os = "freebsd", target_os = "openbsd", target_os = "netbsd", target_os = "dragonfly"))]
@@ -150,6 +148,11 @@ pub const GZ_READ: c_int = 7247;
 pub const GZ_WRITE: c_int = 31153;
 pub const GZ_APPEND: c_int = 1; /* mode set to GZ_WRITE after the file is opened */
 
+/* values for gz_state how */
+pub const LOOK: c_int = 0;      /* look for a gzip header */
+pub const COPY: c_int = 1;      /* copy input directly */
+pub const GZIP: c_int = 2;      /* decompress a gzip stream */
+
 /* internal gzip file state data structure */
 #[repr(C)]
 pub struct gz_state {
@@ -164,17 +167,18 @@ pub struct gz_state {
     pub out: *mut c_uchar,  /* output buffer (double-sized when reading) */
     pub next: *mut c_uchar, /* next output data to deliver or write */
         /* just for reading */
-    pub how: c_int,         /* 0: get header, 1: copy, 2: decompress */
-    pub have: c_uint,       /* amount of output data unused */
+    pub have: c_uint,       /* amount of output data unused at next */
+    pub eof: c_int,         /* true if end of input file reached */
     pub start: z_off64_t,   /* where the gzip data started, for rewinding */
     pub raw: z_off64_t,     /* where the raw data started, for seeking */
-    pub eof: c_int,         /* true if end of input file reached */
+    pub how: c_int,         /* 0: get header, 1: copy, 2: decompress */
+    pub direct: c_int,      /* true if last read direct, false if gzip */
         /* just for writing */
     pub level: c_int,       /* compression level */
     pub strategy: c_int,    /* compression strategy */
         /* seek request */
-    pub seek: c_int,        /* true if seek request pending */
     pub skip: z_off64_t,    /* amount to skip (already rewound if backwards) */
+    pub seek: c_int,        /* true if seek request pending */
         /* error information */
     pub err: c_int,         /* error code */
     pub msg: *mut c_char,   /* error message */

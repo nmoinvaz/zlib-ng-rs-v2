@@ -135,7 +135,7 @@ pub struct inflate_state {
 }
 
 /* inflate.rs -- zlib decompression
- * Copyright (C) 1995-2009 Mark Adler
+ * Copyright (C) 1995-2010 Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -275,7 +275,7 @@ pub unsafe extern "C" fn inflateReset2(strm: z_streamp, mut windowBits: c_int) -
     if windowBits != 0 && (windowBits < 8 || windowBits > 15) {
         return Z_STREAM_ERROR;
     }
-    if (*state).wbits != windowBits as c_uint && !(*state).window.is_null() {
+    if !(*state).window.is_null() && (*state).wbits != windowBits as c_uint {
         ZFREE!(strm, (*state).window);
         (*state).window = null_mut();
     }
