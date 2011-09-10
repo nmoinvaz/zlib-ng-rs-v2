@@ -1,0 +1,58 @@
+/* compress.rs -- compress a memory buffer
+ * Copyright (C) 1995 Jean-loup Gailly.
+ * For conditions of distribution and use, see copyright notice in zlib.rs
+ */
+
+/* $Id: compress.c,v 1.4 1995/04/10 15:52:04 jloup Exp $ */
+
+use crate::zlib::*;
+use core::ffi::c_int;
+
+/* ===========================================================================
+     Compresses the source buffer into the destination buffer.  sourceLen is
+   the byte length of the source buffer. Upon entry, destLen is the total
+   size of the destination buffer, which must be at least 0.1% larger than
+   sourceLen plus 8 bytes. Upon exit, destLen is the actual size of the
+   compressed buffer.
+     This function can be used to compress a whole file at once if the
+   input file is mmap'ed.
+     compress returns Z_OK if success, Z_MEM_ERROR if there was not
+   enough memory, Z_BUF_ERROR if there was not enough room in the output
+   buffer.
+*/
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn compress(dest: *mut Byte, destLen: *mut uLong, source: *mut Byte, sourceLen: uLong) -> c_int {
+    let mut stream: z_stream = core::mem::zeroed();
+    let mut err: c_int;
+
+    stream.next_in = source;
+    stream.avail_in = sourceLen as uInt;
+    /* Check for source > 64K on 16-bit machine: */
+    if stream.avail_in as uLong != sourceLen {
+        return Z_BUF_ERROR;
+    }
+
+    stream.next_out = dest;
+    stream.avail_out = *destLen as uInt;
+    if stream.avail_out as uLong != *destLen {
+        return Z_BUF_ERROR;
+    }
+
+    stream.zalloc = None;
+    stream.zfree = None;
+
+    err = deflateInit(&mut stream, Z_DEFAULT_COMPRESSION);
+    if err != Z_OK {
+        return err;
+    }
+
+    err = deflate(&mut stream, Z_FINISH);
+    if err != Z_OK {
+        deflateEnd(&mut stream);
+        return err;
+    }
+    *destLen = stream.total_out;
+
+    err = deflateEnd(&mut stream);
+    err
+}
