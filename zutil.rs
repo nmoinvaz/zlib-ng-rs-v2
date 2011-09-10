@@ -69,11 +69,6 @@ pub const OS_CODE: c_int = 0x0b;
 #[cfg(not(any(windows, target_vendor = "apple")))]
 pub const OS_CODE: c_int = 0x03; /* assume Unix */
 
-#[cfg(feature = "_largefile64_source")]
-pub type z_off64_t = off64_t;
-#[cfg(not(feature = "_largefile64_source"))]
-pub type z_off64_t = z_off_t;
-
          /* functions */
 
 pub unsafe fn errno() -> *mut c_int {

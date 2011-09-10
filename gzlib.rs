@@ -7,13 +7,13 @@ use crate::gzguts::*;
 use core::ffi::{c_char, c_int, c_uint};
 use core::ptr::{null, null_mut};
 
-#[cfg(feature = "_largefile64_source")]
+#[cfg(all(feature = "_largefile64_source", any(target_os = "linux", target_os = "android")))]
 macro_rules! LSEEK {
     ($fd:expr, $offset:expr, $whence:expr) => {
         lseek64($fd, $offset as off64_t, $whence) as z_off64_t
     };
 }
-#[cfg(not(feature = "_largefile64_source"))]
+#[cfg(not(all(feature = "_largefile64_source", any(target_os = "linux", target_os = "android"))))]
 macro_rules! LSEEK {
     ($fd:expr, $offset:expr, $whence:expr) => {
         lseek($fd, $offset as off_t, $whence) as z_off64_t

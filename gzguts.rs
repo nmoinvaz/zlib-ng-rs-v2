@@ -25,10 +25,10 @@ unsafe extern "C" {
     #[cfg_attr(windows, link_name = "_close")]
     pub fn close(fd: c_int) -> c_int;
     pub fn free(ptr: voidp);
-    #[cfg(not(feature = "_largefile64_source"))]
+    #[cfg(not(all(feature = "_largefile64_source", any(target_os = "linux", target_os = "android"))))]
     #[cfg_attr(windows, link_name = "_lseek")]
     pub fn lseek(fd: c_int, offset: off_t, whence: c_int) -> off_t;
-    #[cfg(feature = "_largefile64_source")]
+    #[cfg(all(feature = "_largefile64_source", any(target_os = "linux", target_os = "android")))]
     pub fn lseek64(fd: c_int, offset: off64_t, whence: c_int) -> off64_t;
     pub fn malloc(size: usize) -> voidp;
     pub fn memchr(s: voidpc, c: c_int, n: usize) -> voidp;
@@ -128,11 +128,6 @@ pub const O_LARGEFILE: c_int = if cfg!(all(feature = "_largefile64_source", targ
 pub unsafe fn zstrerror() -> *mut c_char {
     strerror(*errno())
 }
-
-#[cfg(feature = "_largefile64_source")]
-pub type z_off64_t = off64_t;
-#[cfg(not(feature = "_largefile64_source"))]
-pub type z_off64_t = z_off_t;
 
 /* default i/o buffer size -- double this for output when reading */
 pub const GZBUFSIZE: c_uint = 8192;
