@@ -1,6 +1,6 @@
 [package]
 name = "zlib"
-version = "1.2.2+1"
+version = "1.2.2+2"
 edition = "2024"
 license = "Zlib"
 description = "Rust translation of the zlib general purpose compression library"
@@ -37,7 +37,7 @@ force_stored = []
 gen_trees_h = []
 has_vsnprintf_void = []
 has_vsprintf_void = []
-have_strerror = []
+inflate_strict = []
 makecrch = ["dynamic_crc_table"]
 makefixed = ["buildfixed"]
 maxseg_64k = []

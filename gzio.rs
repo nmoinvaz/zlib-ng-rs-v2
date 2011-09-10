@@ -48,6 +48,7 @@ unsafe extern "C" {
     fn sprintf(s: *mut c_char, format: *const c_char, ...) -> c_int;
     fn strcat(dest: *mut c_char, source: *const c_char) -> *mut c_char;
     fn strcpy(dest: *mut c_char, source: *const c_char) -> *mut c_char;
+    fn strerror(errnum: c_int) -> *mut c_char;
     fn strlen(s: *const c_char) -> usize;
     fn vsnprintf(s: *mut c_char, n: usize, format: *const c_char, va: VaList) -> c_int;
     fn vsprintf(s: *mut c_char, format: *const c_char, va: VaList) -> c_int;
@@ -259,7 +260,7 @@ pub unsafe extern "C" fn gzopen(path: *const c_char, mode: *const c_char) -> gzF
 */
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn gzdopen(fd: c_int, mode: *const c_char) -> gzFile {
-    let mut name: [c_char; 20] = [0; 20];
+    let mut name: [c_char; 46] = [0; 46]; /* allow for up to 128-bit integers */
 
     if fd < 0 {
         return null_mut();
@@ -1054,7 +1055,7 @@ pub unsafe extern "C" fn gzerror(file: gzFile, errnum: *mut c_int) -> *const c_c
         return c"".as_ptr();
     }
 
-    m = if *errnum == Z_ERRNO { zstrerror(*errno()) } else { (*s).stream.msg };
+    m = if *errnum == Z_ERRNO { strerror(*errno()) } else { (*s).stream.msg };
 
     if m.is_null() || *m == 0 {
         m = ERR_MSG!((*s).z_err).cast_mut();

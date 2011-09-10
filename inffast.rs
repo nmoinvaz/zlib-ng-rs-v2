@@ -94,6 +94,8 @@ pub unsafe fn inflate_fast(
     let mut out: *mut c_uchar;  /* local strm->next_out */
     let beg: *mut c_uchar;      /* inflate()'s initial strm->next_out */
     let end: *mut c_uchar;      /* while out < end, enough space available */
+    #[cfg(feature = "inflate_strict")]
+    let dmax: c_uint;                 /* maximum distance from zlib header */
     let wsize: c_uint;          /* window size or zero if not using window */
     let whave: c_uint;          /* valid bytes in the window */
     let write: c_uint;          /* window write index */
@@ -118,6 +120,10 @@ pub unsafe fn inflate_fast(
     out = (*strm).next_out.wrapping_sub(OFF);
     beg = out.wrapping_sub((start - (*strm).avail_out) as usize);
     end = out.wrapping_add(((*strm).avail_out - 257) as usize);
+    #[cfg(feature = "inflate_strict")]
+    {
+        dmax = (*state).dmax;
+    }
     wsize = (*state).wsize;
     whave = (*state).whave;
     write = (*state).write;
@@ -185,6 +191,12 @@ pub unsafe fn inflate_fast(
                             }
                         }
                         dist += hold as c_uint & ((1 << op) - 1);
+                        #[cfg(feature = "inflate_strict")]
+                        if dist > dmax {
+                            (*strm).msg = c"invalid distance too far back".as_ptr().cast_mut();
+                            (*state).mode = BAD;
+                            break 'decode;
+                        }
                         hold >>= op;
                         bits -= op;
                         Tracevv!("inflate:         distance {}\n", dist);

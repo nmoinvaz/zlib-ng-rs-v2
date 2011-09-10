@@ -6,7 +6,7 @@
 /* @(#) $Id$ */
 
 use crate::zlib::*;
-use core::ffi::{c_int, c_ulong};
+use core::ffi::{c_uint, c_ulong};
 
 const BASE: c_ulong = 65521; /* largest prime smaller than 65536 */
 const NMAX: uInt = 5552;
@@ -31,6 +31,7 @@ macro_rules! DO16 {
     ($buf:ident, $($s:ident),*) => { DO8!($buf, 0, $($s),*); DO8!($buf, 8, $($s),*); };
 }
 
+/* use NO_DIVIDE if your processor does not do division in hardware */
 #[cfg(feature = "no_divide")]
 macro_rules! MOD {
     ($a:ident) => {
@@ -87,8 +88,34 @@ macro_rules! MOD {
         }
     };
 }
+#[cfg(feature = "no_divide")]
+macro_rules! MOD4 {
+    ($a:ident) => {
+        if $a >= (BASE << 4) {
+            $a -= BASE << 4;
+        }
+        if $a >= (BASE << 3) {
+            $a -= BASE << 3;
+        }
+        if $a >= (BASE << 2) {
+            $a -= BASE << 2;
+        }
+        if $a >= (BASE << 1) {
+            $a -= BASE << 1;
+        }
+        if $a >= BASE {
+            $a -= BASE;
+        }
+    };
+}
 #[cfg(not(feature = "no_divide"))]
 macro_rules! MOD {
+    ($a:ident) => {
+        $a %= BASE;
+    };
+}
+#[cfg(not(feature = "no_divide"))]
+macro_rules! MOD4 {
     ($a:ident) => {
         $a %= BASE;
     };
@@ -96,58 +123,109 @@ macro_rules! MOD {
 
 /* ========================================================================= */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn adler32(adler: uLong, mut buf: *const Bytef, mut len: uInt) -> uLong {
-    let mut s1: c_ulong = adler & 0xffff;
-    let mut s2: c_ulong = (adler >> 16) & 0xffff;
-    let mut k: c_int;
+pub unsafe extern "C" fn adler32(mut adler: uLong, mut buf: *const Bytef, mut len: uInt) -> uLong {
+    let mut sum2: c_ulong;
+    let mut n: c_uint;
 
+    /* split Adler-32 into component sums */
+    sum2 = (adler >> 16) & 0xffff;
+    adler &= 0xffff;
+
+    /* in case user likes doing a byte at a time, keep it fast */
+    if len == 1 {
+        adler += *buf as c_ulong;
+        if adler >= BASE {
+            adler -= BASE;
+        }
+        sum2 += adler;
+        if sum2 >= BASE {
+            sum2 -= BASE;
+        }
+        return adler | (sum2 << 16);
+    }
+
+    /* initial Adler-32 value (deferred check for len == 1 speed) */
     if buf.is_null() {
         return 1;
     }
 
-    while len > 0 {
-        k = if len < NMAX { len } else { NMAX } as c_int;
-        len -= k as uInt;
-        while k >= 16 {
-            DO16!(buf, s1, s2);
-            buf = buf.add(16);
-            k -= 16;
-        }
-        while k != 0 {
-            s1 += *buf as c_ulong;
+    /* in case short lengths are provided, keep it somewhat fast */
+    if len < 16 {
+        while len != 0 {
+            len -= 1;
+            adler += *buf as c_ulong;
             buf = buf.add(1);
-            s2 += s1;
-            k -= 1;
+            sum2 += adler;
         }
-        MOD!(s1);
-        MOD!(s2);
+        if adler >= BASE {
+            adler -= BASE;
+        }
+        MOD4!(sum2); /* only added so many BASE's */
+        return adler | (sum2 << 16);
     }
-    (s2 << 16) | s1
+
+    /* do length NMAX blocks -- requires just one modulo operation */
+    while len >= NMAX {
+        len -= NMAX;
+        n = NMAX / 16; /* NMAX is divisible by 16 */
+        loop {
+            DO16!(buf, adler, sum2); /* 16 sums unrolled */
+            buf = buf.add(16);
+            n -= 1;
+            if n == 0 {
+                break;
+            }
+        }
+        MOD!(adler);
+        MOD!(sum2);
+    }
+
+    /* do remaining bytes (less than NMAX, still just one modulo) */
+    if len != 0 { /* avoid modulos if none remaining */
+        while len >= 16 {
+            len -= 16;
+            DO16!(buf, adler, sum2);
+            buf = buf.add(16);
+        }
+        while len != 0 {
+            len -= 1;
+            adler += *buf as c_ulong;
+            buf = buf.add(1);
+            sum2 += adler;
+        }
+        MOD!(adler);
+        MOD!(sum2);
+    }
+
+    /* return recombined sums */
+    adler | (sum2 << 16)
 }
 
 /* ========================================================================= */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn adler32_combine(adler1: uLong, adler2: uLong, mut len2: uLong) -> uLong {
-    let mut s1: c_ulong;
-    let mut s2: c_ulong;
+pub unsafe extern "C" fn adler32_combine(adler1: uLong, adler2: uLong, len2: z_off_t) -> uLong {
+    let mut sum1: c_ulong;
+    let mut sum2: c_ulong;
+    let rem: c_uint;
 
-    len2 %= BASE;
-    s1 = adler1 & 0xffff;
-    s2 = len2.wrapping_mul(s1);
-    MOD!(s2);
-    s1 += (adler2 & 0xffff) + BASE - 1;
-    s2 += ((adler1 >> 16) & 0xffff) + ((adler2 >> 16) & 0xffff) + BASE - len2;
-    if s1 > BASE {
-        s1 -= BASE;
+    /* the derivation of this formula is left as an exercise for the reader */
+    rem = (len2 as c_ulong % BASE) as c_uint;
+    sum1 = adler1 & 0xffff;
+    sum2 = rem as c_ulong * sum1;
+    MOD!(sum2);
+    sum1 += (adler2 & 0xffff) + BASE - 1;
+    sum2 += ((adler1 >> 16) & 0xffff) + ((adler2 >> 16) & 0xffff) + BASE - rem as c_ulong;
+    if sum1 > BASE {
+        sum1 -= BASE;
     }
-    if s1 > BASE {
-        s1 -= BASE;
+    if sum1 > BASE {
+        sum1 -= BASE;
     }
-    if s2 > (BASE << 1) {
-        s2 -= BASE << 1;
+    if sum2 > (BASE << 1) {
+        sum2 -= BASE << 1;
     }
-    if s2 > BASE {
-        s2 -= BASE;
+    if sum2 > BASE {
+        sum2 -= BASE;
     }
-    (s2 << 16) | s1
+    sum1 | (sum2 << 16)
 }

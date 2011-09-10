@@ -396,7 +396,7 @@ macro_rules! _tr_tally_dist {
 /* @(#) $Id$ */
 
 #[used]
-pub static deflate_copyright: [u8; 55] = *b" deflate 1.2.2.1 Copyright 1995-2004 Jean-loup Gailly \0";
+pub static deflate_copyright: [u8; 55] = *b" deflate 1.2.2.2 Copyright 1995-2004 Jean-loup Gailly \0";
 /*
   If you use the zlib library in a product, an acknowledgment is welcome
   in the documentation of your product. If for some reason you cannot
@@ -583,7 +583,7 @@ pub unsafe extern "C" fn deflateInit2_(
     }
     if memLevel < 1 || memLevel > MAX_MEM_LEVEL || method != Z_DEFLATED ||
         windowBits < 8 || windowBits > 15 || level < 0 || level > 9 ||
-        strategy < 0 || strategy > Z_RLE {
+        strategy < 0 || strategy > Z_FIXED {
         return Z_STREAM_ERROR;
     }
     if windowBits == 8 {
@@ -763,7 +763,7 @@ pub unsafe extern "C" fn deflateParams(strm: z_streamp, mut level: c_int, strate
     if level == Z_DEFAULT_COMPRESSION {
         level = 6;
     }
-    if level < 0 || level > 9 || strategy < 0 || strategy > Z_RLE {
+    if level < 0 || level > 9 || strategy < 0 || strategy > Z_FIXED {
         return Z_STREAM_ERROR;
     }
     func = configuration_table[(*s).level as usize].func;
@@ -907,7 +907,7 @@ pub unsafe extern "C" fn deflate(strm: z_streamp, flush: c_int) -> c_int {
                 } else {
                     0
                 });
-                put_byte!(s, 255);
+                put_byte!(s, OS_CODE);
                 (*s).status = BUSY_STATE;
             } else {
                 put_byte!(s, ((*(*s).gzhead).text != 0) as c_int +
@@ -1249,14 +1249,14 @@ pub unsafe extern "C" fn deflateCopy(dest: z_streamp, source: z_streamp) -> c_in
 
         ss = (*source).state as *mut deflate_state;
 
-        *dest = *source;
+        zmemcpy(dest as *mut Bytef, source as *const Bytef, size_of::<z_stream>() as uInt);
 
         ds = ZALLOC!(dest, 1, size_of::<deflate_state>()) as *mut deflate_state;
         if ds.is_null() {
             return Z_MEM_ERROR;
         }
         (*dest).state = ds as *mut internal_state;
-        core::ptr::copy_nonoverlapping(ss, ds, 1);
+        zmemcpy(ds as *mut Bytef, ss as *const Bytef, size_of::<deflate_state>() as uInt);
         (*ds).strm = dest;
 
         (*ds).window = ZALLOC!(dest, (*ds).w_size, 2 * size_of::<Byte>()) as *mut Bytef;
@@ -1419,7 +1419,12 @@ unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos /* current ma
             r#match = (*s).window.add(cur_match as usize);
 
             /* Skip to next match if the match length cannot increase
-             * or if the match length is less than 2:
+             * or if the match length is less than 2.  Note that the checks below
+             * for insufficient lookahead only occur occasionally for performance
+             * reasons.  Therefore uninitialized memory will be accessed, and
+             * conditional jumps will be made that depend on those values.
+             * However the length of the match is limited to the lookahead, so
+             * the output of deflate is not affected by the uninitialized values.
              */
             #[cfg(feature = "unaligned_ok")]
             {
@@ -1891,12 +1896,12 @@ unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
              * of the string with itself at the start of the input file).
              */
             #[cfg(feature = "fastest")]
-            if (*s).strategy < Z_HUFFMAN_ONLY ||
+            if ((*s).strategy != Z_HUFFMAN_ONLY && (*s).strategy != Z_RLE) ||
                 ((*s).strategy == Z_RLE && (*s).strstart - hash_head == 1) {
                 (*s).match_length = longest_match_fast(s, hash_head);
             }
             #[cfg(not(feature = "fastest"))]
-            if (*s).strategy < Z_HUFFMAN_ONLY {
+            if (*s).strategy != Z_HUFFMAN_ONLY && (*s).strategy != Z_RLE {
                 (*s).match_length = longest_match(s, hash_head);
             } else if (*s).strategy == Z_RLE && (*s).strstart - hash_head == 1 {
                 (*s).match_length = longest_match_fast(s, hash_head);
@@ -2005,7 +2010,7 @@ unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
              * of window index 0 (in particular we have to avoid a match
              * of the string with itself at the start of the input file).
              */
-            if (*s).strategy < Z_HUFFMAN_ONLY {
+            if (*s).strategy != Z_HUFFMAN_ONLY && (*s).strategy != Z_RLE {
                 (*s).match_length = longest_match(s, hash_head);
             } else if (*s).strategy == Z_RLE && (*s).strstart - hash_head == 1 {
                 (*s).match_length = longest_match_fast(s, hash_head);

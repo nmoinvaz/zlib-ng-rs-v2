@@ -58,6 +58,7 @@ pub unsafe extern "C" fn inflateBackInit_(
     }
     Tracev!("inflate: allocated\n");
     (*strm).state = state as *mut internal_state;
+    (*state).dmax = 32768;
     (*state).wbits = windowBits as c_uint;
     (*state).wsize = 1 << windowBits;
     (*state).window = window;
