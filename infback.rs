@@ -482,6 +482,11 @@ pub unsafe extern "C" fn inflateBack(
                     }
                 }
 
+                /* handle error breaks in while */
+                if (*state).mode == BAD {
+                    continue;
+                }
+
                 /* build code tables */
                 (*state).next = &raw mut (*state).codes as *mut code;
                 (*state).lencode = (*state).next;
