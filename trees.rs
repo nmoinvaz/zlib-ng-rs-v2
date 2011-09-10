@@ -368,6 +368,13 @@ unsafe fn tr_static_init() {
             return;
         }
 
+        /* For some embedded targets, global variables are not initialized: */
+        static_l_desc.static_tree = &raw const static_ltree as *const ct_data;
+        static_l_desc.extra_bits = extra_lbits.as_ptr();
+        static_d_desc.static_tree = &raw const static_dtree as *const ct_data;
+        static_d_desc.extra_bits = extra_dbits.as_ptr();
+        static_bl_desc.extra_bits = extra_blbits.as_ptr();
+
         /* Initialize the mapping length (0..255) -> length code (0..28) */
         length = 0;
         code = 0;
@@ -516,8 +523,6 @@ unsafe fn gen_trees_header() {
 pub unsafe fn _tr_init(s: *mut deflate_state) {
     tr_static_init();
 
-    (*s).compressed_len = 0;
-
     (*s).l_desc.dyn_tree = &raw mut (*s).dyn_ltree as *mut ct_data;
     (*s).l_desc.stat_desc = &raw mut static_l_desc;
 
@@ -532,6 +537,7 @@ pub unsafe fn _tr_init(s: *mut deflate_state) {
     (*s).last_eob_len = 8; /* enough lookahead for inflate */
     #[cfg(feature = "debug")]
     {
+        (*s).compressed_len = 0;
         (*s).bits_sent = 0;
     }
 
@@ -1113,9 +1119,11 @@ pub unsafe fn _tr_stored_block(
     eof: c_int,      /* true if this is the last block for a file */
 ) {
     send_bits(s, (STORED_BLOCK << 1) + eof, 3); /* send block type */
-    (*s).compressed_len = ((*s).compressed_len + 3 + 7) & !7;
-    (*s).compressed_len += (stored_len + 4) << 3;
-
+    #[cfg(feature = "debug")]
+    {
+        (*s).compressed_len = ((*s).compressed_len + 3 + 7) & !7;
+        (*s).compressed_len += (stored_len + 4) << 3;
+    }
     copy_block(s, buf, stored_len as c_uint, 1); /* with header */
 }
 
@@ -1133,7 +1141,10 @@ pub unsafe fn _tr_stored_block(
 pub unsafe fn _tr_align(s: *mut deflate_state) {
     send_bits(s, STATIC_TREES << 1, 3);
     send_code!(s, END_BLOCK, (&raw const static_ltree as *const ct_data));
-    (*s).compressed_len += 10; /* 3 for block type, 7 for EOB */
+    #[cfg(feature = "debug")]
+    {
+        (*s).compressed_len += 10; /* 3 for block type, 7 for EOB */
+    }
     bi_flush(s);
     /* Of the 10 bits for the empty block, we have already sent
      * (10 - bi_valid) bits. The lookahead for the last real code (before
@@ -1143,7 +1154,10 @@ pub unsafe fn _tr_align(s: *mut deflate_state) {
     if 1 + (*s).last_eob_len + 10 - (*s).bi_valid < 9 {
         send_bits(s, STATIC_TREES << 1, 3);
         send_code!(s, END_BLOCK, (&raw const static_ltree as *const ct_data));
-        (*s).compressed_len += 10;
+        #[cfg(feature = "debug")]
+        {
+            (*s).compressed_len += 10;
+        }
         bi_flush(s);
     }
     (*s).last_eob_len = 7;
@@ -1151,15 +1165,14 @@ pub unsafe fn _tr_align(s: *mut deflate_state) {
 
 /* ===========================================================================
  * Determine the best encoding for the current block: dynamic trees, static
- * trees or store, and output the encoded block to the zip file. This function
- * returns the total compressed length for the file so far.
+ * trees or store, and output the encoded block to the zip file.
  */
 pub unsafe fn _tr_flush_block(
     s: *mut deflate_state,
     buf: *mut Bytef, /* input block, or NULL if too old */
     stored_len: ulg, /* length of input block */
     eof: c_int,      /* true if this is the last block for a file */
-) -> ulg {
+) {
     let (mut opt_lenb, static_lenb): (ulg, ulg); /* opt_len and static_len in bytes */
     let mut max_blindex: c_int = 0; /* index of last bit length code of non zero freq */
 
@@ -1219,23 +1232,33 @@ pub unsafe fn _tr_flush_block(
     } else if cfg!(feature = "force_static") || static_lenb == opt_lenb {
         send_bits(s, (STATIC_TREES << 1) + eof, 3);
         compress_block(s, &raw const static_ltree as *mut ct_data, &raw const static_dtree as *mut ct_data);
-        (*s).compressed_len += 3 + (*s).static_len;
+        #[cfg(feature = "debug")]
+        {
+            (*s).compressed_len += 3 + (*s).static_len;
+        }
     } else {
         send_bits(s, (DYN_TREES << 1) + eof, 3);
         send_all_trees(s, (*s).l_desc.max_code + 1, (*s).d_desc.max_code + 1, max_blindex + 1);
         compress_block(s, &raw mut (*s).dyn_ltree as *mut ct_data, &raw mut (*s).dyn_dtree as *mut ct_data);
-        (*s).compressed_len += 3 + (*s).opt_len;
+        #[cfg(feature = "debug")]
+        {
+            (*s).compressed_len += 3 + (*s).opt_len;
+        }
     }
     Assert!((*s).compressed_len == (*s).bits_sent, c"bad compressed size");
+    /* The above check is made mod 2^32, for files larger than 512 MB
+     * and uLong implemented on 32 bits.
+     */
     init_block(s);
 
     if eof != 0 {
         bi_windup(s);
-        (*s).compressed_len += 7; /* align on byte boundary */
+        #[cfg(feature = "debug")]
+        {
+            (*s).compressed_len += 7; /* align on byte boundary */
+        }
     }
     Tracev!("\ncomprlen {}({}) ", (*s).compressed_len >> 3, (*s).compressed_len - 7 * eof as ulg);
-
-    (*s).compressed_len >> 3
 }
 
 /* ===========================================================================

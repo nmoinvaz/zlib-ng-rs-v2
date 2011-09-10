@@ -51,7 +51,7 @@ pub const MANY: usize = 1440;
  */
 
 #[used]
-pub static inflate_copyright: [u8; 47] = *b" inflate 1.1.2 Copyright 1995-1998 Mark Adler \0";
+pub static inflate_copyright: [u8; 47] = *b" inflate 1.1.3 Copyright 1995-1998 Mark Adler \0";
 /*
   If you use the zlib library in a product, an acknowledgment is welcome
   in the documentation of your product. If for some reason you cannot

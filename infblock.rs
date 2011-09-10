@@ -396,12 +396,6 @@ pub unsafe fn inflate_blocks(
                     (*s).mode = TYPE;
                     continue;
                 }
-                if k > 7 { /* return unused byte, if any */
-                    Assert!(k < 16, c"inflate_codes grabbed too many bytes");
-                    k -= 8;
-                    n += 1;
-                    p = p.sub(1); /* can always return one */
-                }
                 (*s).mode = DRY;
             }
             DRY => {

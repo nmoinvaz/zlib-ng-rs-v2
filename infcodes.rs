@@ -234,6 +234,12 @@ pub unsafe fn inflate_codes(s: *mut inflate_blocks_statef, z: z_streamp, mut r: 
                 (*c).mode = START;
             }
             WASH => { /* o: got eob, possibly more output */
+                if k > 7 { /* return unused byte, if any */
+                    Assert!(k < 16, c"inflate_codes grabbed too many bytes");
+                    k -= 8;
+                    n += 1;
+                    p = p.sub(1); /* can always return one */
+                }
                 FLUSH!();
                 if (*s).read != (*s).write {
                     LEAVE!()

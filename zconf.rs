@@ -59,4 +59,5 @@ pub type voidp = *mut c_void;
 
 pub const SEEK_SET: c_int = 0; /* Seek from beginning of file.  */
 pub const SEEK_CUR: c_int = 1; /* Seek from current position.  */
+pub const SEEK_END: c_int = 2; /* Set file pointer to EOF plus "offset" */
 pub type z_off_t = c_long;
