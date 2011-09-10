@@ -1,5 +1,5 @@
 /* gzio.rs -- IO on .gz files
- * Copyright (C) 1995-2005 Jean-loup Gailly.
+ * Copyright (C) 1995-2006 Jean-loup Gailly.
  * For conditions of distribution and use, see copyright notice in zlib.rs
  *
  * Compile this file with -DNO_GZCOMPRESS to avoid the compression code.
@@ -32,6 +32,7 @@ unsafe extern "C" {
     #[cfg(not(target_vendor = "apple"))]
     #[cfg_attr(windows, link_name = "_fdopen")]
     fn fdopen(fd: c_int, mode: *const c_char) -> *mut FILE;
+    fn feof(file: *mut FILE) -> c_int;
     fn ferror(file: *mut FILE) -> c_int;
     fn fflush(file: *mut FILE) -> c_int;
     fn fopen(path: *const c_char, mode: *const c_char) -> *mut FILE;
@@ -230,7 +231,10 @@ unsafe fn gz_open(path: *const c_char, mode: *const c_char, fd: c_int) -> gzFile
         /* Write a very simple .gz header:
          */
         fprintf((*s).file, c"%c%c%c%c%c%c%c%c%c%c".as_ptr(), gz_magic[0], gz_magic[1],
-                Z_DEFLATED, 0 /*flags*/, 0, 0, 0, 0 /*time*/, 0 /*xflags*/, OS_CODE);
+                Z_DEFLATED, 0 /*flags*/, 0, 0, 0, 0 /*time*/, if level == 9 { 2 } else if
+                    strategy >= Z_HUFFMAN_ONLY ||
+                    (level != Z_DEFAULT_COMPRESSION && level < 2) {
+                    4 } else { 0 } /*xflags*/, OS_CODE);
         (*s).start = 10;
         /* We use 10L instead of ftell(s->file) to because ftell causes an
          * fflush on some systems. This version of the library doesn't use
@@ -296,7 +300,7 @@ pub unsafe extern "C" fn gzsetparams(file: gzFile, level: c_int, strategy: c_int
 /* ===========================================================================
      Read a byte from a gz_stream; update next_in and avail_in. Return EOF
    for end of file.
-   IN assertion: the stream s has been sucessfully opened for reading.
+   IN assertion: the stream s has been successfully opened for reading.
 */
 unsafe fn get_byte(s: *mut gz_stream) -> c_int {
     if (*s).z_eof != 0 {
@@ -324,7 +328,7 @@ unsafe fn get_byte(s: *mut gz_stream) -> c_int {
     mode to transparent if the gzip magic header is not present; set s->err
     to Z_DATA_ERROR if the magic header is present but the rest of the header
     is incorrect.
-    IN assertion: the stream s has already been created sucessfully;
+    IN assertion: the stream s has already been created successfully;
        s->stream.avail_in is zero for the first time, but may be non-zero
        for concatenated .gz files.
 */
@@ -344,6 +348,9 @@ unsafe fn check_header(s: *mut gz_stream) {
         }
         *errno() = 0;
         len = fread((*s).inbuf.add(len as usize) as voidp, 1, (Z_BUFSIZE >> len) as usize, (*s).file) as uInt;
+        if len == 0 {
+            (*s).z_eof = 1;
+        }
         if len == 0 && ferror((*s).file) != 0 {
             (*s).z_err = Z_ERRNO;
         }
@@ -497,7 +504,7 @@ pub unsafe extern "C" fn gzread(file: gzFile, buf: voidp, mut len: c_uint) -> c_
                 (*s).stream.avail_out -= n;
                 (*s).stream.avail_in -= n;
             }
-            if (*s).stream.avail_out > 0 {
+            if (*s).stream.avail_out > 0 && feof((*s).file) == 0 {
                 (*s).stream.avail_out -= fread(next_out as voidp, 1, (*s).stream.avail_out as usize,
                                                (*s).file) as uInt;
             }

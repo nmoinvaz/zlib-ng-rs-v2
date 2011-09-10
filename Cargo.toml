@@ -1,6 +1,6 @@
 [package]
 name = "zlib"
-version = "1.2.3"
+version = "1.2.3+1"
 edition = "2024"
 license = "Zlib"
 description = "Rust translation of the zlib general purpose compression library"
@@ -45,6 +45,7 @@ no_deflate = ["no_gzcompress"]
 no_divide = []
 no_gzcompress = []
 no_gzip = []
+no_init_global_pointers = []
 no_vsnprintf = []
 nobyfour = []
 pkzip_bug_workaround = []

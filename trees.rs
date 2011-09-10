@@ -1,5 +1,6 @@
 /* trees.rs -- output deflated data using Huffman coding
- * Copyright (C) 1995-2005 Jean-loup Gailly
+ * Copyright (C) 1995-2006 Jean-loup Gailly
+ * detect_data_type() function provided freely by Cosmin Truta, 2006
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -35,7 +36,7 @@
 
 use crate::deflate::*;
 use crate::zutil::*;
-use core::ffi::{c_int, c_long, c_uint};
+use core::ffi::{c_int, c_long, c_uint, c_ulong};
 
 /* ===========================================================================
  * Constants
@@ -369,11 +370,14 @@ unsafe fn tr_static_init() {
         }
 
         /* For some embedded targets, global variables are not initialized: */
-        static_l_desc.static_tree = &raw const static_ltree as *const ct_data;
-        static_l_desc.extra_bits = extra_lbits.as_ptr();
-        static_d_desc.static_tree = &raw const static_dtree as *const ct_data;
-        static_d_desc.extra_bits = extra_dbits.as_ptr();
-        static_bl_desc.extra_bits = extra_blbits.as_ptr();
+        #[cfg(feature = "no_init_global_pointers")]
+        {
+            static_l_desc.static_tree = &raw const static_ltree as *const ct_data;
+            static_l_desc.extra_bits = extra_lbits.as_ptr();
+            static_d_desc.static_tree = &raw const static_dtree as *const ct_data;
+            static_d_desc.extra_bits = extra_dbits.as_ptr();
+            static_bl_desc.extra_bits = extra_blbits.as_ptr();
+        }
 
         /* Initialize the mapping length (0..255) -> length code (0..28) */
         length = 0;
@@ -1180,8 +1184,8 @@ pub unsafe fn _tr_flush_block(
     if (*s).level > 0 {
 
          /* Check if the file is binary or text */
-        if stored_len > 0 && (*(*s).strm).data_type == Z_UNKNOWN {
-            set_data_type(s);
+        if (*(*s).strm).data_type == Z_UNKNOWN {
+            (*(*s).strm).data_type = detect_data_type(s);
         }
 
         /* Construct the literal and distance trees */
@@ -1378,31 +1382,53 @@ unsafe fn compress_block(
 }
 
 /* ===========================================================================
- * Set the data type to BINARY or TEXT, using a crude approximation:
- * set it to Z_TEXT if all symbols are either printable characters (33 to 255)
- * or white spaces (9 to 13, or 32); or set it to Z_BINARY otherwise.
+ * Check if the data type is TEXT or BINARY, using the following algorithm:
+ * - TEXT if the two conditions below are satisfied:
+ *    a) There are no non-portable control characters belonging to the
+ *       "black list" (0..6, 14..25, 28..31).
+ *    b) There is at least one printable character belonging to the
+ *       "white list" (9 {TAB}, 10 {LF}, 13 {CR}, 32..255).
+ * - BINARY otherwise.
+ * - The following partially-portable control characters form a
+ *   "gray list" that is ignored in this detection algorithm:
+ *   (7 {BEL}, 8 {BS}, 11 {VT}, 12 {FF}, 26 {SUB}, 27 {ESC}).
  * IN assertion: the fields Freq of dyn_ltree are set.
  */
-unsafe fn set_data_type(s: *mut deflate_state) {
+unsafe fn detect_data_type(s: *mut deflate_state) -> c_int {
+    /* black_mask is the bit mask of black-listed bytes
+     * set bits 0..6, 14..25, and 28..31
+     * 0xf3ffc07f = binary 11110011111111111100000001111111
+     */
+    let mut black_mask: c_ulong = 0xf3ffc07f;
     let mut n: usize;
 
+    /* Check for non-textual ("black-listed") bytes. */
     n = 0;
-    while n < 9 {
+    while n <= 31 {
+        if (black_mask & 1) != 0 && (*s).dyn_ltree[n].fc.freq != 0 {
+            return Z_BINARY;
+        }
+        n += 1;
+        black_mask >>= 1;
+    }
+
+    /* Check for textual ("white-listed") bytes. */
+    if (*s).dyn_ltree[9].fc.freq != 0 || (*s).dyn_ltree[10].fc.freq != 0 ||
+        (*s).dyn_ltree[13].fc.freq != 0 {
+        return Z_TEXT;
+    }
+    n = 32;
+    while n < LITERALS {
         if (*s).dyn_ltree[n].fc.freq != 0 {
-            break;
+            return Z_TEXT;
         }
         n += 1;
     }
-    if n == 9 {
-        n = 14;
-        while n < 32 {
-            if (*s).dyn_ltree[n].fc.freq != 0 {
-                break;
-            }
-            n += 1;
-        }
-    }
-    (*(*s).strm).data_type = if n == 32 { Z_TEXT } else { Z_BINARY };
+
+    /* There are no "black-listed" or "white-listed" bytes:
+     * this stream either is empty or has tolerated ("gray-listed") bytes only.
+     */
+    Z_BINARY
 }
 
 /* ===========================================================================

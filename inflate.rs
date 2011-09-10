@@ -1,5 +1,5 @@
 /* inflate.rs -- internal inflate state definition
- * Copyright (C) 1995-2004 Mark Adler
+ * Copyright (C) 1995-2006 Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -84,7 +84,7 @@ pub enum inflate_mode {
         CHECK -> LENGTH -> DONE
  */
 
-/* state maintained between inflate() calls.  Approximately 7K bytes. */
+/* state maintained between inflate() calls.  Approximately 10K bytes. */
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct inflate_state {
