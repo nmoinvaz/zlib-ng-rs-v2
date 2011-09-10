@@ -11,7 +11,7 @@
 
 /* @(#) $Id$ */
 
-use crate::zlib::*;
+use crate::zutil::*;
 #[cfg_attr(feature = "nobyfour", allow(unused_imports))]
 use core::ffi::{c_uchar, c_uint, c_ulong};
 
@@ -68,7 +68,7 @@ unsafe fn make_crc_table() {
     /* terms of polynomial defining this crc (except x^32): */
     static p: [c_uchar; 14] = [0, 1, 2, 4, 5, 7, 8, 10, 11, 12, 16, 22, 23, 26];
 
-    /* make exclusive-or pattern from polynomial (0xedb88320L) */
+    /* make exclusive-or pattern from polynomial (0xedb88320UL) */
     poly = 0;
     for n in 0..p.len() {
         poly |= 1 << (31 - p[n]);

@@ -98,7 +98,7 @@ pub enum inflate_mode {
 pub struct inflate_state {
     pub mode: inflate_mode,     /* current inflate mode */
     pub last: c_int,            /* true if processing last block */
-    pub wrap: c_int,            /* true to process header and trailer */
+    pub wrap: c_int,            /* bit 0 true for zlib, bit 1 true for gzip */
     pub havedict: c_int,        /* true if dictionary provided */
     pub flags: c_int,           /* gzip header method and flags (0 if zlib) */
     pub check: c_ulong,         /* protected copy of check value */
@@ -211,7 +211,7 @@ pub struct inflate_state {
  *   and buffer address return values for the input function
  * - Check next_in and next_out for Z_NULL on entry to inflate()
  *
- * The history for versions past 1.2.0 are in ChangeLog in zlib distribution.
+ * The history for versions after 1.2.0 are in ChangeLog in zlib distribution.
  */
 
 #[unsafe(no_mangle)]
@@ -273,7 +273,11 @@ pub unsafe extern "C" fn inflateInit2_(
         (*state).wrap = 0;
         windowBits = windowBits.wrapping_neg();
     } else {
-        (*state).wrap = 1;
+        (*state).wrap = (windowBits >> 4) + 1;
+        #[cfg(not(feature = "no_gunzip"))]
+        {
+            windowBits &= 15;
+        }
     }
     if windowBits < 8 || windowBits > 15 {
         ZFREE!(strm, state);
@@ -579,14 +583,14 @@ macro_rules! REVERSE {
    complete that state.  Those states are copying stored data, writing a
    literal byte, and copying a matching string.
 
-   When returning, a "goto leave" is used to update the total counters, update
-   the check value, and determine whether any progress has been made during
-   that inflate() call in order to return the proper return code.  Progress is
-   defined as a change in either strm->avail_in or strm->avail_out.  When there
-   is a window, goto leave will update the window with the last output written.
-   If a goto leave occurs in the middle of decompression and there is no window
-   currently, goto leave will create one and copy output to the window for the
-   next call of inflate().
+   When returning, a "goto inf_leave" is used to update the total counters,
+   update the check value, and determine whether any progress has been made
+   during that inflate() call in order to return the proper return code.
+   Progress is defined as a change in either strm->avail_in or strm->avail_out.
+   When there is a window, goto inf_leave will update the window with the last
+   output written.  If a goto inf_leave occurs in the middle of decompression
+   and there is no window currently, goto inf_leave will create one and copy
+   output to the window for the next call of inflate().
 
    In this implementation, the flush parameter of inflate() only affects the
    return code (per zlib.rs).  inflate() always writes as much as possible to
@@ -707,13 +711,13 @@ pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
     r#in = have;
     out = left;
     ret = Z_OK;
-    'leave: loop {
+    'inf_leave: loop {
         /* Get a byte of input into the bit accumulator, or return from inflate()
            if there is no input available. */
         macro_rules! PULLBYTE {
             () => {
                 if have == 0 {
-                    break 'leave;
+                    break 'inf_leave;
                 }
                 have -= 1;
                 hold += (*next as c_ulong) << bits;
@@ -741,7 +745,7 @@ pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
                 NEEDBITS!(16);
                 #[cfg(not(feature = "no_gunzip"))]
                 {
-                    if hold == 0x8b1f { /* gzip header */
+                    if (*state).wrap & 2 != 0 && hold == 0x8b1f { /* gzip header */
                         (*state).check = crc32(0, null_mut(), 0);
                         CRC2!((*state).check, hold);
                         INITBITS!();
@@ -750,7 +754,8 @@ pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
                     }
                     (*state).flags = 0; /* expect zlib header */
                 }
-                if ((BITS!(8) << 8) as c_ulong + (hold >> 8)) % 31 != 0 {
+                if (cfg!(not(feature = "no_gunzip")) && (*state).wrap & 1 == 0) || /* check if zlib header allowed */
+                    ((BITS!(8) << 8) as c_ulong + (hold >> 8)) % 31 != 0 {
                     (*strm).msg = c"incorrect header check".as_ptr().cast_mut();
                     (*state).mode = BAD;
                     continue;
@@ -838,7 +843,7 @@ pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
                         (*state).length -= copy;
                     }
                     if (*state).length != 0 {
-                        break 'leave;
+                        break 'inf_leave;
                     }
                 }
                 (*state).mode = NAME;
@@ -847,7 +852,7 @@ pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
             NAME => {
                 if (*state).flags & 0x0800 != 0 {
                     if have == 0 {
-                        break 'leave;
+                        break 'inf_leave;
                     }
                     copy = 0;
                     loop {
@@ -863,7 +868,7 @@ pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
                     have -= copy;
                     next = next.add(copy as usize);
                     if len != 0 {
-                        break 'leave;
+                        break 'inf_leave;
                     }
                 }
                 (*state).mode = COMMENT;
@@ -872,7 +877,7 @@ pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
             COMMENT => {
                 if (*state).flags & 0x1000 != 0 {
                     if have == 0 {
-                        break 'leave;
+                        break 'inf_leave;
                     }
                     copy = 0;
                     loop {
@@ -888,7 +893,7 @@ pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
                     have -= copy;
                     next = next.add(copy as usize);
                     if len != 0 {
-                        break 'leave;
+                        break 'inf_leave;
                     }
                 }
                 (*state).mode = HCRC;
@@ -977,7 +982,7 @@ pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
                         copy = left;
                     }
                     if copy == 0 {
-                        break 'leave;
+                        break 'inf_leave;
                     }
                     zmemcpy(put, next, copy);
                     have -= copy;
@@ -1209,7 +1214,7 @@ pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
             }
             MATCH => {
                 if left == 0 {
-                    break 'leave;
+                    break 'inf_leave;
                 }
                 copy = out - left;
                 if (*state).offset > copy { /* copy from window */
@@ -1247,7 +1252,7 @@ pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
             }
             LIT => {
                 if left == 0 {
-                    break 'leave;
+                    break 'inf_leave;
                 }
                 *put = (*state).length as c_uchar;
                 put = put.add(1);
@@ -1302,11 +1307,11 @@ pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
             }
             DONE => {
                 ret = Z_STREAM_END;
-                break 'leave;
+                break 'inf_leave;
             }
             BAD => {
                 ret = Z_DATA_ERROR;
-                break 'leave;
+                break 'inf_leave;
             }
             MEM => return Z_MEM_ERROR,
             SYNC => return Z_STREAM_ERROR,

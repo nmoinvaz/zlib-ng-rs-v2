@@ -198,6 +198,67 @@ pub unsafe extern "C" fn zlibVersion() -> *const c_char {
     ZLIB_VERSION.as_ptr()
 }
 
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zlibCompileFlags() -> uLong {
+    let mut flags: uLong;
+
+    flags = 0;
+    match size_of::<uInt>() {
+        2 => {}
+        4 => flags += 1,
+        8 => flags += 2,
+        _ => flags += 3,
+    }
+    match size_of::<uLong>() {
+        2 => {}
+        4 => flags += 1 << 2,
+        8 => flags += 2 << 2,
+        _ => flags += 3 << 2,
+    }
+    match size_of::<voidpf>() {
+        2 => {}
+        4 => flags += 1 << 4,
+        8 => flags += 2 << 4,
+        _ => flags += 3 << 4,
+    }
+    match size_of::<z_off_t>() {
+        2 => {}
+        4 => flags += 1 << 6,
+        8 => flags += 2 << 6,
+        _ => flags += 3 << 6,
+    }
+    if cfg!(feature = "debug") {
+        flags += 1 << 8;
+    }
+    if cfg!(feature = "buildfixed") {
+        flags += 1 << 12;
+    }
+    if cfg!(feature = "dynamic_crc_table") {
+        flags += 1 << 13;
+    }
+    if cfg!(feature = "no_deflate") {
+        flags += 1 << 16;
+    }
+    if cfg!(feature = "no_gunzip") {
+        flags += 1 << 17;
+    }
+    if cfg!(feature = "pkzip_bug_workaround") {
+        flags += 1 << 20;
+    }
+    if cfg!(feature = "fastest") {
+        flags += 1 << 21;
+    }
+    if cfg!(feature = "no_vsnprintf") {
+        flags += 1 << 25;
+        if cfg!(feature = "has_vsprintf_void") {
+            flags += 1 << 26;
+        }
+    } else if cfg!(feature = "has_vsnprintf_void") {
+        flags += 1 << 26;
+    }
+    flags
+}
+
 #[cfg(feature = "debug")]
 pub const verbose: c_int = 0;
 #[cfg(feature = "debug")]
