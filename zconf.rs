@@ -1,5 +1,5 @@
 /* zconf.rs -- configuration of the zlib compression library
- * Copyright (C) 1995-2002 Jean-loup Gailly.
+ * Copyright (C) 1995-2003 Jean-loup Gailly.
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -54,6 +54,7 @@ pub type intf = c_int;
 pub type uIntf = uInt;
 pub type uLongf = uLong;
 
+pub type voidpc = *const c_void;
 pub type voidpf = *mut c_void;
 pub type voidp = *mut c_void;
 

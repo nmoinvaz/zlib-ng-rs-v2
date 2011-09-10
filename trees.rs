@@ -1,5 +1,5 @@
 /* trees.rs -- output deflated data using Huffman coding
- * Copyright (C) 1995-2002 Jean-loup Gailly
+ * Copyright (C) 1995-2003 Jean-loup Gailly
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -1199,7 +1199,7 @@ pub unsafe fn _tr_flush_block(
          */
         max_blindex = build_bl_tree(s);
 
-        /* Determine the best encoding. Compute first the block length in bytes */
+        /* Determine the best encoding. Compute the block lengths in bytes. */
         opt_lenb = ((*s).opt_len + 3 + 7) >> 3;
         static_lenb = ((*s).static_len + 3 + 7) >> 3;
 
