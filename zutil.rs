@@ -8,7 +8,7 @@
    subject to change. Applications should only use zlib.rs.
  */
 
-/* $Id: zutil.h,v 1.13 1996/01/30 21:59:29 me Exp $ */
+/* $Id: zutil.h,v 1.14 1996/05/22 11:52:40 me Exp $ */
 
 use core::ffi::{CStr, c_char, c_int, c_uint, c_ulong};
 
@@ -171,10 +171,7 @@ macro_rules! TRY_FREE {
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-/* $Id: zutil.c,v 1.12 1996/01/30 21:59:29 me Exp $ */
-
-#[unsafe(no_mangle)]
-pub static mut zlib_version: *const c_char = ZLIB_VERSION.as_ptr();
+/* $Id: zutil.c,v 1.15 1996/05/23 17:11:36 me Exp $ */
 
 pub static z_errmsg: [&CStr; 10] = [ /* indexed by 2-zlib_error */
     c"need dictionary",      /* Z_NEED_DICT       2  */
@@ -189,6 +186,11 @@ pub static z_errmsg: [&CStr; 10] = [ /* indexed by 2-zlib_error */
     c"",
 ];
 
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zlibVersion() -> *mut c_char {
+    ZLIB_VERSION.as_ptr().cast_mut()
+}
 
 pub fn z_error(m: &CStr) -> ! {
     eprintln!("{}", m.to_string_lossy());

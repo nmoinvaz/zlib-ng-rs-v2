@@ -1,5 +1,5 @@
 /* zlib.rs -- interface of the 'zlib' general purpose compression library
-  version 1.0.1, May 20th, 1996.
+  version 1.0.2, May 23rd, 1996.
 
   Copyright (C) 1995-1996 Jean-loup Gailly and Mark Adler
 
@@ -21,13 +21,18 @@
 
   Jean-loup Gailly        Mark Adler
   gzip@prep.ai.mit.edu    madler@alumni.caltech.edu
- */
+
+
+  The data format used by the zlib library is described by RFCs (Request for
+  Comments) 1950 to 1952 in the files ftp://ds.internic.net/rfc/rfc1950.txt
+  (zlib format), rfc1951.txt (deflate format) and rfc1952.txt (gzip format).
+*/
 
 use core::ffi::{CStr, c_char, c_int};
 
 pub use crate::zconf::*;
 
-pub const ZLIB_VERSION: &CStr = c"1.0.1";
+pub const ZLIB_VERSION: &CStr = c"1.0.2";
 
 /*
      The 'zlib' compression library provides in-memory compression and
@@ -149,13 +154,20 @@ pub const Z_UNKNOWN: c_int = 2;
 pub const Z_DEFLATED: c_int = 8;
 /* The deflate compression method (the only one supported in this version) */
 
-pub use crate::zutil::zlib_version;
-/* The application can compare zlib_version and ZLIB_VERSION for consistency.
-   If the first character differs, the library code actually used is
-   not compatible with the zlib.rs header file used by the application.
- */
+#[inline]
+pub unsafe fn zlib_version() -> *mut c_char {
+    zlibVersion()
+}
+/* for compatibility with versions < 1.0.2 */
 
                         /* basic functions */
+
+pub use crate::zutil::zlibVersion;
+/* The application can compare zlibVersion and ZLIB_VERSION for consistency.
+   If the first character differs, the library code actually used is
+   not compatible with the zlib.rs header file used by the application.
+   This check is automatically made by deflateInit and inflateInit.
+ */
 
 /*
    pub unsafe fn deflateInit(strm: *mut z_stream, level: c_int) -> c_int;
