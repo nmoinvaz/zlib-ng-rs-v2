@@ -93,7 +93,6 @@ pub struct deflate_state {
     pub pending_out: *mut Bytef, /* next pending byte to output to the stream */
     pub pending: c_int,         /* nb of bytes in the pending buffer */
     pub wrap: c_int,            /* bit 0 true for zlib, bit 1 true for gzip */
-    pub data_type: Byte,        /* UNKNOWN, BINARY or ASCII */
     pub method: Byte,           /* STORED (for zip only) or DEFLATED */
     pub last_flush: c_int,      /* value of flush param for previous deflate call */
 
@@ -391,7 +390,7 @@ macro_rules! _tr_tally_dist {
 /* @(#) $Id$ */
 
 #[used]
-pub static deflate_copyright: [u8; 55] = *b" deflate 1.2.1.1 Copyright 1995-2003 Jean-loup Gailly \0";
+pub static deflate_copyright: [u8; 55] = *b" deflate 1.2.1.2 Copyright 1995-2004 Jean-loup Gailly \0";
 /*
   If you use the zlib library in a product, an acknowledgment is welcome
   in the documentation of your product. If for some reason you cannot
