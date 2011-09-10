@@ -446,18 +446,24 @@ static mut fixed_td: *mut inflate_huft = core::ptr::null_mut();
 
 
 unsafe extern "C" fn falloc(
-    q: voidp, /* opaque pointer (not used) */
-    n: uInt,  /* number of items */
-    s: uInt,  /* size of item */
+    q: voidp,    /* opaque pointer (not used) */
+    n: uInt,     /* number of items */
+    mut s: uInt, /* size of item */
 ) -> voidp {
     Assert!(s as usize == size_of::<inflate_huft>() && n <= fixed_left, c"inflate_trees falloc overflow");
+    if !q.is_null() {
+        s += 1; /* to make some compilers happy */
+    }
     fixed_left -= n;
     (&raw mut fixed_mem as *mut inflate_huft).add(fixed_left as usize) as voidp
 }
 
 
-unsafe extern "C" fn ffree(q: voidp, p: voidp) {
+unsafe extern "C" fn ffree(mut q: voidp, p: voidp) {
     Assert!(false, c"inflate_trees ffree called!");
+    if !q.is_null() {
+        q = p; /* to make some compilers happy */
+    }
 }
 
 

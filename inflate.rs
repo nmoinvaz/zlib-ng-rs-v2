@@ -22,7 +22,7 @@ enum inflate_mode {
     CHECK2, /* two check bytes to go */
     CHECK1, /* one check byte to go */
     DONE,   /* finished check, done */
-    ERROR,  /* got an error--stay here */
+    INF_ERROR, /* got an error--stay here */
 }
 
 /* inflate private state */
@@ -103,7 +103,7 @@ pub unsafe extern "C" fn inflateInit2(z: *mut z_stream, mut w: c_int) -> c_int {
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn inflate(z: *mut z_stream, f: c_int) -> c_int {
-    let mut r: c_int;
+    let mut r: c_int = f; /* to avoid warning about unused f */
     let mut b: uInt;
     let mut c: uLong = 0;
 
@@ -130,12 +130,12 @@ pub unsafe extern "C" fn inflate(z: *mut z_stream, f: c_int) -> c_int {
                 r = Z_OK;
                 (*state).sub.method = NEXTBYTE!() as uInt;
                 if (*state).sub.method & (0xf != DEFLATED) as uInt != 0 {
-                    (*state).mode = ERROR;
+                    (*state).mode = INF_ERROR;
                     (*z).msg = c"unknown compression method".as_ptr().cast_mut();
                     return Z_DATA_ERROR;
                 }
                 if ((*state).sub.method >> 4) + 8 > (*state).wbits {
-                    (*state).mode = ERROR;
+                    (*state).mode = INF_ERROR;
                     (*z).msg = c"invalid window size".as_ptr().cast_mut();
                     return Z_DATA_ERROR;
                 }
@@ -148,12 +148,12 @@ pub unsafe extern "C" fn inflate(z: *mut z_stream, f: c_int) -> c_int {
                 r = Z_OK;
                 b = NEXTBYTE!() as uInt;
                 if b & 0x20 != 0 {
-                    (*state).mode = ERROR;
+                    (*state).mode = INF_ERROR;
                     (*z).msg = c"invalid reserved bit".as_ptr().cast_mut();
                     return Z_DATA_ERROR;
                 }
                 if (((*state).sub.method << 8) + b) % 31 != 0 {
-                    (*state).mode = ERROR;
+                    (*state).mode = INF_ERROR;
                     (*z).msg = c"incorrect header check".as_ptr().cast_mut();
                     return Z_DATA_ERROR;
                 }
@@ -175,22 +175,12 @@ pub unsafe extern "C" fn inflate(z: *mut z_stream, f: c_int) -> c_int {
                 if r != Z_STREAM_END {
                     return r;
                 }
-                inflate_blocks_free((*state).sub.blocks, z, &mut c, &mut r);
+                inflate_blocks_free((*state).sub.blocks, z, &mut c);
                 if (*state).nowrap != 0 {
-                    if r != -1 {
-                        (*z).msg = c"inflate bug--took one too many bytes".as_ptr().cast_mut();
-                    }
-                    (*state).mode = if r == -1 { DONE } else { ERROR };
+                    (*state).mode = DONE;
                     continue;
                 }
                 (*state).sub.check.was = c;
-                if r != -1 {
-                    (*state).sub.check.need = (r as uLong) << 24;
-                    (*state).mode = CHECK3;
-                    r = Z_OK;
-                    continue;
-                }
-                r = Z_OK;
                 (*state).mode = CHECK4;
             }
             CHECK4 => {
@@ -224,14 +214,14 @@ pub unsafe extern "C" fn inflate(z: *mut z_stream, f: c_int) -> c_int {
                 r = Z_OK;
                 (*state).sub.check.need += NEXTBYTE!() as uLong;
                 if (*state).sub.check.was != (*state).sub.check.need {
-                    (*state).mode = ERROR;
+                    (*state).mode = INF_ERROR;
                     (*z).msg = c"incorrect data check".as_ptr().cast_mut();
                     return Z_DATA_ERROR;
                 }
                 (*state).mode = DONE;
             }
             DONE => return Z_STREAM_END,
-            ERROR => return Z_DATA_ERROR,
+            INF_ERROR => return Z_DATA_ERROR,
         }
     }
 }
@@ -240,14 +230,13 @@ pub unsafe extern "C" fn inflate(z: *mut z_stream, f: c_int) -> c_int {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn inflateEnd(z: *mut z_stream) -> c_int {
     let mut c: uLong = 0;
-    let mut e: c_int = 0;
 
     if z.is_null() || (*z).state.is_null() || (*z).zfree.is_none() {
         return Z_STREAM_ERROR;
     }
     let state = (*z).state as *mut inflate_state;
     if (*state).mode == BLOCKS {
-        inflate_blocks_free((*state).sub.blocks, z, &mut c, &mut e);
+        inflate_blocks_free((*state).sub.blocks, z, &mut c);
     }
     ZFREE!(z, state);
     (*z).state = core::ptr::null_mut();
