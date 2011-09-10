@@ -1,25 +1,21 @@
 #!/bin/sh
-# configure script for zlib. This script is needed only if
-# you wish to build a shared library and your system supports them,
-# of if you need special compiler, flags or install directory.
-# Otherwise, you can just use directly "make test; make install"
+# configure script for zlib.
 #
-# To create a shared library, use "configure --shared"; by default a static
-# library is created. If the primitive shared library support provided here
-# does not work, use ftp://prep.ai.mit.edu/pub/gnu/libtool-*.tar.gz
+# Normally configure builds both a static and a shared library.
+# If you want to build just a static library, use: ./configure --static
 #
 # To impose specific compiler or flags or install directory, use for example:
 #    prefix=$HOME CARGO=cargo CARGOFLAGS="--profile dev" TARGET=target/debug ./configure
 # or for csh/tcsh users:
 #    (setenv prefix $HOME; setenv CARGO cargo; ./configure)
-# LDSHARED is the command to be used to create a shared library
 
 # Incorrect settings of CARGO or CARGOFLAGS may prevent creating a shared library.
 # If you have problems, try without defining CARGO and CARGOFLAGS before reporting
 # an error.
 
-LIBS=libz.a
+STATICLIB=libz.a
 VER=`sed -n -e '/ZLIB_VERSION:/s/.*"\(.*\)".*/\1/p' < zlib.rs`
+VER3=`sed -n -e '/ZLIB_VERSION:/s/.*"\([0-9]*\\.[0-9]*\\.[0-9]*\)\\..*/\1/p' < zlib.rs`
 VER2=`sed -n -e '/ZLIB_VERSION:/s/.*"\([0-9]*\\.[0-9]*\)\\..*/\1/p' < zlib.rs`
 VER1=`sed -n -e '/ZLIB_VERSION:/s/.*"\([0-9]*\)\\..*/\1/p' < zlib.rs`
 prefix=${prefix-/usr/local}
@@ -60,7 +56,7 @@ done
 CARGO=${CARGO-cargo}
 CARGOFLAGS=${CARGOFLAGS-"--release"}
 TARGET=${TARGET-"target/release"}
-if test -z $uname; then
+if test -z "$uname"; then
   uname=`(uname -s || echo unknown) 2>/dev/null`
 fi
 case "$uname" in
@@ -71,7 +67,7 @@ Darwin*)   shared_ext='.dylib'
            SHAREDLIB=libz$shared_ext
            SHAREDLIBV=libz.$VER$shared_ext
            SHAREDLIBM=libz.$VER1$shared_ext
-           LDSHARED=${LDSHARED-"env RUSTFLAGS=-Clink-arg=-Wl,-install_name,$libdir/$SHAREDLIBM,-compatibility_version,$VER1,-current_version,$VER $CARGO rustc --crate-type cdylib"};;
+           LDSHARED=${LDSHARED-"env RUSTFLAGS=-Clink-arg=-Wl,-install_name,$libdir/$SHAREDLIBM,-compatibility_version,$VER1,-current_version,$VER3 $CARGO rustc --crate-type cdylib"};;
 *)             LDSHARED=${LDSHARED-"$CARGO rustc --crate-type cdylib"};;
 esac
 
@@ -88,7 +84,6 @@ esac
 if test $shared -eq 1; then
   echo Checking for shared library support...
   if test "`($LDSHARED $CARGOFLAGS --quiet --lib) 2>&1`" = ""; then
-    LIBS="$LIBS $SHAREDLIBV"
     echo Building shared library $SHAREDLIBV with $CARGO.
   elif test -z "$old_cargo" -a -z "$old_cargoflags"; then
     echo No shared library support.
@@ -101,10 +96,12 @@ if test $shared -eq 1; then
   fi
 fi
 if test $shared -eq 0; then
-  ALL="allstatic"
-  echo Building static library $LIBS version $VER with $CARGO.
+  ALL="static"
+  TEST="all teststatic"
+  echo Building static library $STATICLIB version $VER with $CARGO.
 else
-  ALL="allstatic allshared"
+  ALL="static shared"
+  TEST="all teststatic"
 fi
 
 cat > ztest$$.rs <<EOF
@@ -186,7 +183,7 @@ sed < Makefile.in "
 /^CARGOFLAGS *=/s#=.*#=$CARGOFLAGS#
 /^TARGET *=/s#=.*#=$TARGET#
 /^LDSHARED *=/s#=.*#=$LDSHARED#
-/^LIBS *=/s#=.*#=$LIBS#
+/^STATICLIB *=/s#=.*#=$STATICLIB#
 /^SHAREDLIB *=/s#=.*#=$SHAREDLIB#
 /^SHAREDLIBV *=/s#=.*#=$SHAREDLIBV#
 /^SHAREDLIBM *=/s#=.*#=$SHAREDLIBM#
@@ -197,6 +194,7 @@ sed < Makefile.in "
 /^includedir *=/s#=.*#=$includedir#
 /^mandir *=/s#=.*#=$mandir#
 /^all: */s#:.*#: $ALL#
+/^test: */s#:.*#: $TEST#
 " > Makefile
 
 sed < zlib.pc.in "

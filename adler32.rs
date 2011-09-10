@@ -1,11 +1,11 @@
 /* adler32.rs -- compute the Adler-32 checksum of a data stream
- * Copyright (C) 1995-2006 Mark Adler
+ * Copyright (C) 1995-2007 Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
 /* @(#) $Id$ */
 
-use crate::zlib::*;
+use crate::zutil::*;
 use core::ffi::{c_uint, c_ulong};
 
 const BASE: c_ulong = 65521; /* largest prime smaller than 65536 */
@@ -202,14 +202,14 @@ pub unsafe extern "C" fn adler32(mut adler: uLong, mut buf: *const Bytef, mut le
 }
 
 /* ========================================================================= */
-unsafe fn adler32_combine_(adler1: uLong, adler2: uLong, len2: off64_t) -> uLong {
+unsafe fn adler32_combine_(adler1: uLong, adler2: uLong, len2: z_off64_t) -> uLong {
     let mut sum1: c_ulong;
     let mut sum2: c_ulong;
     let rem: c_uint;
 
     /* the derivation of this formula is left as an exercise for the reader */
-    rem = if size_of::<off64_t>() > size_of::<c_ulong>() {
-        (len2 % BASE as off64_t) as c_uint
+    rem = if size_of::<z_off64_t>() > size_of::<c_ulong>() {
+        (len2 % BASE as z_off64_t) as c_uint
     } else {
         (len2 as c_ulong % BASE) as c_uint
     };
@@ -218,16 +218,16 @@ unsafe fn adler32_combine_(adler1: uLong, adler2: uLong, len2: off64_t) -> uLong
     MOD!(sum2);
     sum1 += (adler2 & 0xffff) + BASE - 1;
     sum2 += ((adler1 >> 16) & 0xffff) + ((adler2 >> 16) & 0xffff) + BASE - rem as c_ulong;
-    if sum1 > BASE {
+    if sum1 >= BASE {
         sum1 -= BASE;
     }
-    if sum1 > BASE {
+    if sum1 >= BASE {
         sum1 -= BASE;
     }
-    if sum2 > (BASE << 1) {
+    if sum2 >= (BASE << 1) {
         sum2 -= BASE << 1;
     }
-    if sum2 > BASE {
+    if sum2 >= BASE {
         sum2 -= BASE;
     }
     sum1 | (sum2 << 16)
@@ -236,10 +236,10 @@ unsafe fn adler32_combine_(adler1: uLong, adler2: uLong, len2: off64_t) -> uLong
 /* ========================================================================= */
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn adler32_combine(adler1: uLong, adler2: uLong, len2: z_off_t) -> uLong {
-    adler32_combine_(adler1, adler2, len2 as off64_t)
+    adler32_combine_(adler1, adler2, len2 as z_off64_t)
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn adler32_combine64(adler1: uLong, adler2: uLong, len2: off64_t) -> uLong {
+pub unsafe extern "C" fn adler32_combine64(adler1: uLong, adler2: uLong, len2: z_off64_t) -> uLong {
     adler32_combine_(adler1, adler2, len2)
 }

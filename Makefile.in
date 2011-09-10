@@ -4,8 +4,8 @@
 
 # To compile and test, type:
 #   ./configure; make test
-# The call of configure is optional if you don't have special requirements
-# If you wish to build zlib as a shared library, use: ./configure -s
+# Normally configure builds both a static and a shared library.
+# If you want to build just a static library, use: ./configure --static
 
 # To install /usr/local/lib/libz.*, type:
 #    make install
@@ -21,10 +21,11 @@ TARGET=target/release
 
 LDSHARED=$(CARGO) rustc --crate-type cdylib
 
-LIBS=libz.a
+STATICLIB=libz.a
 SHAREDLIB=libz.so
-SHAREDLIBV=libz.so.1.2.3.3
+SHAREDLIBV=libz.so.1.2.3.4
 SHAREDLIBM=libz.so.1
+LIBS=$(STATICLIB) $(SHAREDLIB)
 
 TAR=tar
 SHELL=/bin/sh
@@ -42,13 +43,17 @@ SRCS = lib.rs adler32.rs compress.rs crc32.rs gzio.rs uncompr.rs deflate.rs tree
        zutil.rs inflate.rs infback.rs inftrees.rs inffast.rs \
        inffixed.rs zconf.rs zlib.rs
 
-allstatic: example$(EXE) minigzip$(EXE)
+all: static shared
 
-allshared: $(SHAREDLIBV)
+static: example$(EXE) minigzip$(EXE)
 
-all: allstatic allshared
+shared: $(SHAREDLIBV)
 
-teststatic: allstatic
+check: test
+
+test: all teststatic
+
+teststatic: static
 	@echo hello world | ./minigzip | ./minigzip -d || \
 	  echo '		*** minigzip test FAILED ***' ; \
 	if ./example; then \
@@ -56,10 +61,6 @@ teststatic: allstatic
 	else \
 	  echo '		*** zlib test FAILED ***'; \
 	fi
-
-test: teststatic
-
-check: test
 
 libz.a: $(SRCS) Cargo.toml
 	$(CARGO) build $(CARGOFLAGS) --lib
@@ -72,11 +73,11 @@ $(SHAREDLIBV): $(SRCS) Cargo.toml
 	ln -s $@ $(SHAREDLIB)
 	ln -s $@ $(SHAREDLIBM)
 
-example$(EXE): example.rs $(LIBS)
+example$(EXE): example.rs $(STATICLIB)
 	$(CARGO) build $(CARGOFLAGS) --bin example
 	cp $(TARGET)/$@ $@
 
-minigzip$(EXE): minigzip.rs $(LIBS)
+minigzip$(EXE): minigzip.rs $(STATICLIB)
 	$(CARGO) build $(CARGOFLAGS) --bin minigzip
 	cp $(TARGET)/$@ $@
 
