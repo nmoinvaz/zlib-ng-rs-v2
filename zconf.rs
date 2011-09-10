@@ -3,7 +3,7 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-/* $Id: zconf.h,v 1.10 1995/04/30 19:27:14 jloup Exp $ */
+/* $Id: zconf.h,v 1.11 1995/05/02 13:07:21 jloup Exp $ */
 
 use core::ffi::{c_int, c_uint, c_ulong, c_void};
 
@@ -18,12 +18,27 @@ use core::ffi::{c_int, c_uint, c_ulong, c_void};
  * Compile with the maxseg_64k feature if the alloc function cannot allocate more
  * than 64k bytes at a time (needed on systems with 16-bit int).
  */
+/* Maximum value for memLevel in deflateInit2 */
 #[cfg(feature = "maxseg_64k")]
 pub const MAX_MEM_LEVEL: c_int = 8;
 #[cfg(not(feature = "maxseg_64k"))]
 pub const MAX_MEM_LEVEL: c_int = 9;
 
+/* Maximum value for windowBits in deflateInit2 and inflateInit2 */
 pub const MAX_WBITS: c_int = 15; /* 32K LZ77 window */
+
+/* The memory requirements for deflate are (in bytes):
+            1 << (windowBits+2)   +  1 << (memLevel+9)
+ that is: 128K for windowBits=15  +  128K for memLevel = 8  (default values)
+ plus a few kilobytes for small objects. For example, if you want to reduce
+ the default memory requirements from 256K to 128K, compile with
+     make CFLAGS="-O -DMAX_WBITS=14 -DMAX_MEM_LEVEL=7"
+ Of course this will generally degrade compression (there's no free lunch).
+
+   The memory requirements for inflate are (in bytes) 1 << windowBits
+ that is, 32K for windowBits=15 (default value) plus a few kilobytes
+ for small objects.
+*/
 
                         /* Type declarations */
 

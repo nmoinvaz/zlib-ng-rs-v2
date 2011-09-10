@@ -3,7 +3,7 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-/* $Id: example.c,v 1.7 1995/05/01 16:57:22 jloup Exp $ */
+/* $Id: example.c,v 1.8 1995/05/02 15:52:32 jloup Exp $ */
 
 use gz::zlib::*;
 use std::ffi::{CStr, CString, c_int, c_uint};
@@ -244,7 +244,7 @@ unsafe fn test_sync(compr: &mut [Byte]) {
     err = inflateEnd(&mut d_stream);
     CHECK_ERR!(err, "inflateEnd");
 
-    println!("after inflateSync(): {}", string(&uncompr).to_string_lossy());
+    println!("after inflateSync(): hel{}", string(&uncompr).to_string_lossy());
 }
 
 /* ===========================================================================
