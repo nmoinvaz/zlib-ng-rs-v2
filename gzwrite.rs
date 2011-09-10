@@ -475,8 +475,9 @@ pub unsafe extern "C" fn gzclose_w(file: gzFile) -> c_int {
     deflateEnd(&raw mut (*state).strm);
     free((*state).out as voidp);
     free((*state).r#in as voidp);
-    ret += close((*state).fd);
     gz_error(state, Z_OK, null());
+    free((*state).path as voidp);
+    ret += close((*state).fd);
     free(state as voidp);
     if ret != 0 { Z_ERRNO } else { Z_OK }
 }

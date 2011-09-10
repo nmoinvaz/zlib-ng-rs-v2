@@ -1120,9 +1120,9 @@ pub unsafe fn _tr_stored_block(
     s: *mut deflate_state,
     buf: *mut Bytef, /* input block */
     stored_len: ulg, /* length of input block */
-    eof: c_int,      /* true if this is the last block for a file */
+    last: c_int,     /* one if this is the last block for a file */
 ) {
-    send_bits(s, (STORED_BLOCK << 1) + eof, 3); /* send block type */
+    send_bits(s, (STORED_BLOCK << 1) + last, 3); /* send block type */
     #[cfg(feature = "debug")]
     {
         (*s).compressed_len = ((*s).compressed_len + 3 + 7) & !7;
@@ -1175,7 +1175,7 @@ pub unsafe fn _tr_flush_block(
     s: *mut deflate_state,
     buf: *mut Bytef, /* input block, or NULL if too old */
     stored_len: ulg, /* length of input block */
-    eof: c_int,      /* true if this is the last block for a file */
+    last: c_int,     /* one if this is the last block for a file */
 ) {
     let (mut opt_lenb, static_lenb): (ulg, ulg); /* opt_len and static_len in bytes */
     let mut max_blindex: c_int = 0; /* index of last bit length code of non zero freq */
@@ -1231,17 +1231,17 @@ pub unsafe fn _tr_flush_block(
          * successful. If LIT_BUFSIZE <= WSIZE, it is never too late to
          * transform a block into a stored block.
          */
-        _tr_stored_block(s, buf, stored_len, eof);
+        _tr_stored_block(s, buf, stored_len, last);
 
     } else if cfg!(feature = "force_static") || (*s).strategy == Z_FIXED || static_lenb == opt_lenb {
-        send_bits(s, (STATIC_TREES << 1) + eof, 3);
+        send_bits(s, (STATIC_TREES << 1) + last, 3);
         compress_block(s, &raw const static_ltree as *mut ct_data, &raw const static_dtree as *mut ct_data);
         #[cfg(feature = "debug")]
         {
             (*s).compressed_len += 3 + (*s).static_len;
         }
     } else {
-        send_bits(s, (DYN_TREES << 1) + eof, 3);
+        send_bits(s, (DYN_TREES << 1) + last, 3);
         send_all_trees(s, (*s).l_desc.max_code + 1, (*s).d_desc.max_code + 1, max_blindex + 1);
         compress_block(s, &raw mut (*s).dyn_ltree as *mut ct_data, &raw mut (*s).dyn_dtree as *mut ct_data);
         #[cfg(feature = "debug")]
@@ -1255,14 +1255,14 @@ pub unsafe fn _tr_flush_block(
      */
     init_block(s);
 
-    if eof != 0 {
+    if last != 0 {
         bi_windup(s);
         #[cfg(feature = "debug")]
         {
             (*s).compressed_len += 7; /* align on byte boundary */
         }
     }
-    Tracev!("\ncomprlen {}({}) ", (*s).compressed_len >> 3, (*s).compressed_len - 7 * eof as ulg);
+    Tracev!("\ncomprlen {}({}) ", (*s).compressed_len >> 3, (*s).compressed_len - 7 * last as ulg);
 }
 
 /* ===========================================================================
