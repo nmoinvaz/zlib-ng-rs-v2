@@ -54,7 +54,7 @@ pub struct inflate_blocks_state {
 pub union inflate_blocks_sub {
     pub left: uInt,                      /* if STORED, bytes left to copy */
     pub trees: inflate_blocks_trees,     /* if DTREE, decoding info for trees */
-    pub codes: *mut inflate_codes_state, /* if CODES, current state */
+    pub decode: inflate_blocks_decode,   /* if CODES, current state */
 }
 
 #[repr(C)]
@@ -65,6 +65,14 @@ pub struct inflate_blocks_trees {
     pub blens: *mut uInt,      /* bit lengths of codes */
     pub bb: uInt,              /* bit length tree depth */
     pub tb: *mut inflate_huft, /* bit length decoding tree */
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct inflate_blocks_decode {
+    pub tl: *mut inflate_huft, /* trees to free */
+    pub td: *mut inflate_huft,
+    pub codes: *mut inflate_codes_state,
 }
 
 /* Define the macros for inflate input/output over the given local variables. The first

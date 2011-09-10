@@ -82,7 +82,9 @@ pub unsafe fn inflate_blocks_reset(
         ZFREE!(z, (*s).sub.trees.blens);
     }
     if (*s).mode == CODES {
-        inflate_codes_free((*s).sub.codes, z);
+        inflate_codes_free((*s).sub.decode.codes, z);
+        inflate_trees_free((*s).sub.decode.td, z);
+        inflate_trees_free((*s).sub.decode.tl, z);
     }
     (*s).mode = TYPE;
     (*s).bitk = 0;
@@ -162,11 +164,13 @@ pub unsafe fn inflate_blocks(
                             let mut td: *mut inflate_huft = core::ptr::null_mut();
 
                             inflate_trees_fixed(&mut bl, &mut bd, &mut tl, &mut td);
-                            (*s).sub.codes = inflate_codes_new(bl, bd, tl, td, z);
-                            if (*s).sub.codes.is_null() {
+                            (*s).sub.decode.codes = inflate_codes_new(bl, bd, tl, td, z);
+                            if (*s).sub.decode.codes.is_null() {
                                 r = Z_MEM_ERROR;
                                 LEAVE!()
                             }
+                            (*s).sub.decode.tl = core::ptr::null_mut(); /* don't try to free these */
+                            (*s).sub.decode.td = core::ptr::null_mut();
                         }
                         DUMPBITS!(3);
                         (*s).mode = CODES;
@@ -194,8 +198,8 @@ pub unsafe fn inflate_blocks(
                     LEAVE!()
                 }
                 (*s).sub.left = b as uInt & 0xffff;
-                b = 0; /* dump bits */
-                k = 0;
+                k = 0; /* dump bits */
+                b = 0;
                 Tracev!("inflate:       stored length {}\n", (*s).sub.left);
                 (*s).mode = if (*s).sub.left != 0 { STORED } else { TYPE };
             }
@@ -364,7 +368,9 @@ pub unsafe fn inflate_blocks(
                         LEAVE!()
                     }
                     ZFREE!(z, (*s).sub.trees.blens);
-                    (*s).sub.codes = c;
+                    (*s).sub.decode.codes = c;
+                    (*s).sub.decode.tl = tl;
+                    (*s).sub.decode.td = td;
                 }
                 (*s).mode = CODES;
             }
@@ -375,7 +381,9 @@ pub unsafe fn inflate_blocks(
                     return inflate_flush(s, z, r);
                 }
                 r = Z_OK;
-                inflate_codes_free((*s).sub.codes, z);
+                inflate_codes_free((*s).sub.decode.codes, z);
+                inflate_trees_free((*s).sub.decode.td, z);
+                inflate_trees_free((*s).sub.decode.tl, z);
                 LOAD!();
                 Tracev!(
                     "inflate:       codes end, {} total out\n",

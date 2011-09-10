@@ -12,14 +12,7 @@ use crate::zutil::*;
 use core::ffi::{c_int, c_uint};
 
 /* Huffman code lookup table entry--this entry is four bytes for machines
-   that have 16-bit pointers (e.g. PC's in the small or medium model).
-   Valid extra bits (exop) are 0..13.  exop == -64 is EOB (end of block),
-   exop == 16 means that v is a literal, exop < 0 means that v is a pointer
-   to the next table, which codes -exop bits, and lastly exop == -128
-   indicates an unused code.  If a code with exop == -128 is looked up,
-   this implies an error in the data. */
-pub type Char = i8;
-
+   that have 16-bit pointers (e.g. PC's in the small or medium model). */
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct inflate_huft {
@@ -36,7 +29,7 @@ pub union inflate_huft_word {
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct inflate_huft_what {
-    pub Exop: Char, /* number of extra bits or operation */
+    pub Exop: Byte, /* number of extra bits or operation */
     pub Bits: Byte, /* number of bits in this code or subcode */
 }
 #[repr(C)]
@@ -63,7 +56,7 @@ static cplens: [uInt; 31] = [ /* Copy lengths for literal codes 257..285 */
         /* actually lengths - 2; also see note #13 above about 258 */
 static cplext: [uInt; 31] = [ /* Extra bits for literal codes 257..285 */
         0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2,
-        3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0, 128, 128]; /* 128==invalid */
+        3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0, 192, 192]; /* 192==invalid */
 static cpdist: [uInt; 30] = [ /* Copy offsets for distance codes 0..29 */
         1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193,
         257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145,
@@ -309,7 +302,7 @@ unsafe fn huft_build(
                 if h != 0 {
                     x[h as usize] = i;               /* save pattern for backing up */
                     r.word.what.Bits = l as Byte;    /* bits to dump before this table */
-                    r.word.what.Exop = -(j as Char); /* bits in this table */
+                    r.word.what.Exop = j as Byte;    /* bits in this table */
                     r.more.Next = q;                 /* pointer to this table */
                     j = i >> (w - l);                /* (get around Turbo C bug) */
                     *u[h as usize - 1].add(j as usize) = r; /* connect to last table */
@@ -319,13 +312,13 @@ unsafe fn huft_build(
             /* set up table entry in r */
             r.word.what.Bits = (k - w) as Byte;
             if p >= v_n {
-                r.word.what.Exop = -128; /* out of values--invalid code */
+                r.word.what.Exop = 128 + 64; /* out of values--invalid code */
             } else if *p < s {
-                r.word.what.Exop = if *p < 256 { 16 } else { -64 }; /* 256 is end-of-block code */
+                r.word.what.Exop = if *p < 256 { 0 } else { 32 + 64 }; /* 256 is end-of-block */
                 r.more.Base = *p; /* simple code is just the value */
                 p = p.add(1);
             } else {
-                r.word.what.Exop = *e.add((*p - s) as usize) as Char; /* non-simple--look up in lists */
+                r.word.what.Exop = (*e.add((*p - s) as usize) + 16 + 64) as Byte; /* non-simple--look up in lists */
                 r.more.Base = *d.add((*p - s) as usize);
                 p = p.add(1);
             }
@@ -535,12 +528,6 @@ pub unsafe fn inflate_trees_free(
 ) -> c_int {
     let mut p: *mut inflate_huft;
     let mut q: *mut inflate_huft;
-
-    /* Don't free fixed trees */
-    if t >= &raw mut fixed_mem as *mut inflate_huft &&
-        t <= (&raw mut fixed_mem as *mut inflate_huft).add(FIXEDH) {
-        return Z_OK;
-    }
 
     /* Go through linked list, freeing from the malloced (t[-1]) address. */
     p = t;
