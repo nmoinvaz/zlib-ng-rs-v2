@@ -21,6 +21,10 @@ use std::fs::{File, remove_file};
 use std::io::{Write, stdin, stdout};
 use std::process::exit;
 use std::sync::OnceLock;
+#[cfg(windows)]
+use std::os::windows::io::{AsRawHandle, FromRawHandle};
+#[cfg(not(windows))]
+use std::os::fd::FromRawFd;
 #[cfg(feature = "use_mmap")]
 use std::{ffi::c_long, io::Read, os::fd::AsFd, os::fd::AsRawFd, ptr::null_mut};
 
@@ -47,6 +51,7 @@ const GZ_SUFFIX: &CStr = c".gz";
 const SUFFIX_LEN: usize = GZ_SUFFIX.count_bytes();
 
 const BUFLEN: usize = 16384;
+const MAX_NAME_LEN: usize = 1024;
 
 static prog: OnceLock<String> = OnceLock::new();
 
@@ -190,6 +195,11 @@ unsafe fn gz_uncompress(r#in: gzFile, mut out: impl Write) {
  * original.
  */
 unsafe fn file_compress(file: &OsStr, mode: &[u8]) {
+    if file.len() + SUFFIX_LEN >= MAX_NAME_LEN {
+        eprintln!("{}: filename too long", prog.get().unwrap());
+        exit(1);
+    }
+
     let mut outfile: OsString = file.to_owned();
     outfile.push(GZ_SUFFIX.to_str().unwrap());
 
@@ -215,6 +225,11 @@ unsafe fn file_uncompress(file: &OsStr) {
     let infile: OsString;
     let outfile: OsString;
     let len = file.len();
+
+    if len + SUFFIX_LEN >= MAX_NAME_LEN {
+        eprintln!("{}: filename too long", prog.get().unwrap());
+        exit(1);
+    }
 
     if len > SUFFIX_LEN && &file.as_encoded_bytes()[len - SUFFIX_LEN..] == GZ_SUFFIX.to_bytes() {
         infile = file.to_owned();
@@ -243,8 +258,18 @@ unsafe fn file_uncompress(file: &OsStr) {
 }
 
 
+/* The first use closes stdout, like fclose() in C. */
+unsafe fn stdout_file() -> File {
+    #[cfg(windows)]
+    return File::from_raw_handle(stdout().as_raw_handle());
+    #[cfg(not(windows))]
+    return File::from_raw_fd(1);
+}
+
+
 /* ===========================================================================
- * Usage:  minigzip [-d] [-f] [-h] [-r] [-1 to -9] [files...]
+ * Usage:  minigzip [-c] [-d] [-f] [-h] [-r] [-1 to -9] [files...]
+ *   -c : write to standard output
  *   -d : decompress
  *   -f : compress with Z_FILTERED
  *   -h : compress with Z_HUFFMAN_ONLY
@@ -254,15 +279,26 @@ unsafe fn file_uncompress(file: &OsStr) {
 
 fn main() {
     let mut argv = std::env::args_os().peekable();
+    let mut copyout = false;
     let mut uncompr = false;
-    let file: gzFile;
+    let mut file: gzFile;
     let mut outmode = *b"wb6 \0";
 
     prog.set(argv.next().unwrap_or_default().to_string_lossy().into_owned()).unwrap();
+    let bname = prog.get().unwrap().rsplit('/').next().unwrap();
+
+    if bname == "gunzip" {
+        uncompr = true;
+    } else if bname == "zcat" {
+        copyout = true;
+        uncompr = true;
+    }
 
     while let Some(arg) = argv.peek() {
         let arg = arg.as_encoded_bytes();
-        if arg == b"-d" {
+        if arg == b"-c" {
+            copyout = true;
+        } else if arg == b"-d" {
             uncompr = true;
         } else if arg == b"-f" {
             outmode[3] = b'f';
@@ -298,11 +334,37 @@ fn main() {
                 gz_compress(stdin().lock(), file);
             }
         } else {
+            if copyout {
+                set_binary_mode(1);
+            }
             for arg in argv {
                 if uncompr {
-                    file_uncompress(&arg);
+                    if copyout {
+                        file = gzopen(c_string(&arg).as_ptr(), c"rb".as_ptr());
+                        if file.is_null() {
+                            eprintln!("{}: can't gzopen {}", prog.get().unwrap(), arg.to_string_lossy());
+                        } else {
+                            gz_uncompress(file, stdout_file());
+                        }
+                    } else {
+                        file_uncompress(&arg);
+                    }
                 } else {
-                    file_compress(&arg, &outmode);
+                    if copyout {
+                        match File::open(&arg) {
+                            Err(err) => eprintln!("{}: {}", arg.to_string_lossy(), err),
+                            Ok(r#in) => {
+                                file = gzdopen(1, outmode.as_ptr() as *const c_char);
+                                if file.is_null() {
+                                    error("can't gzdopen stdout");
+                                }
+
+                                gz_compress(r#in, file);
+                            }
+                        }
+                    } else {
+                        file_compress(&arg, &outmode);
+                    }
                 }
             }
         }
