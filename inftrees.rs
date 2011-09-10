@@ -1,5 +1,5 @@
 /* inftrees.rs -- header to use inftrees.rs
- * Copyright (C) 1995-2002 Mark Adler
+ * Copyright (C) 1995-2003 Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -8,50 +8,68 @@
    subject to change. Applications should only use zlib.rs.
  */
 
-use crate::zutil::*;
-use core::ffi::c_int;
+use core::ffi::{c_int, c_uchar, c_uint, c_ushort};
+use codetype::*;
 
-/* Huffman code lookup table entry--this entry is four bytes for machines
-   that have 16-bit pointers (e.g. PC's in the small or medium model). */
+/* Structure for decoding tables.  Each entry provides either the
+   information needed to do the operation requested by the code that
+   indexed that table entry, or it provides a pointer to another
+   table that indexes more bits of the code.  op indicates whether
+   the entry is a pointer to another table, a literal, a length or
+   distance, an end-of-block, or an invalid code.  For a table
+   pointer, the low four bits of op is the number of index bits of
+   that table.  For a length or distance, the low four bits of op
+   is the number of extra bits to get after the code.  bits is
+   the number of bits in this code or part of the code to drop off
+   of the bit buffer.  val is the actual byte to output in the case
+   of a literal, the base length or distance, or the offset from
+   the current table to the next table.  Each entry is four bytes. */
 #[repr(C)]
 #[derive(Clone, Copy)]
-pub struct inflate_huft {
-    pub word: inflate_huft_word,
-    pub base: uInt, /* literal, length base, distance base,
-                       or table offset */
-}
-#[repr(C)]
-#[derive(Clone, Copy)]
-pub union inflate_huft_word {
-    pub what: inflate_huft_what,
-    pub pad: uInt, /* pad structure to a power of 2 (4 bytes for
-                      16-bit, 8 bytes for 32-bit int's) */
-}
-#[repr(C)]
-#[derive(Clone, Copy)]
-pub struct inflate_huft_what {
-    pub Exop: Byte, /* number of extra bits or operation */
-    pub Bits: Byte, /* number of bits in this code or subcode */
+pub struct code {
+    pub op: c_uchar,   /* operation, extra bits, table bits */
+    pub bits: c_uchar, /* bits in this part of the code */
+    pub val: c_ushort, /* offset in table or code value */
 }
 
-pub const fn huft(Exop: Byte, Bits: Byte, base: uInt) -> inflate_huft {
-    inflate_huft { word: inflate_huft_word { what: inflate_huft_what { Exop, Bits } }, base }
+pub const fn code(op: c_uchar, bits: c_uchar, val: c_ushort) -> code {
+    code { op, bits, val }
 }
+
+/* op values as set by inflate_table():
+    00000000 - literal
+    0000tttt - table link, tttt != 0 is the number of table index bits
+    0001eeee - length or distance, eeee is the number of extra bits
+    01100000 - end of block
+    01000000 - invalid code
+ */
 
 /* Maximum size of dynamic tree.  The maximum found in a long but non-
-   exhaustive search was 1004 huft structures (850 for length/literals
+   exhaustive search was 1004 code structures (850 for length/literals
    and 154 for distances, the latter actually the result of an
-   exhaustive search).  The actual maximum is not known, but the
-   value below is more than safe. */
-pub const MANY: usize = 1440;
+   exhaustive search).  The true maximum is not known, but the value
+   below is more than safe. */
+pub const ENOUGH: usize = 1440;
+pub const MAXD: usize = 154;
+
+/* Type of code to build for inftable() */
+#[repr(C)]
+#[derive(Clone, Copy, PartialEq)]
+pub enum codetype {
+    CODES,
+    LENS,
+    DISTS,
+}
 
 /* inftrees.rs -- generate Huffman trees for efficient decoding
- * Copyright (C) 1995-2002 Mark Adler
+ * Copyright (C) 1995-2003 Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-#[used]
-pub static inflate_copyright: [u8; 47] = *b" inflate 1.1.4 Copyright 1995-2002 Mark Adler \0";
+const MAXBITS: usize = 15;
+
+#[unsafe(no_mangle)]
+pub static inflate_copyright: [u8; 47] = *b" inflate 1.2.0 Copyright 1995-2003 Mark Adler \0";
 /*
   If you use the zlib library in a product, an acknowledgment is welcome
   in the documentation of your product. If for some reason you cannot
@@ -59,492 +77,347 @@ pub static inflate_copyright: [u8; 47] = *b" inflate 1.1.4 Copyright 1995-2002 M
   copyright string in the executable of your product.
  */
 
-const inflate_huft_zero: inflate_huft = huft(0, 0, 0);
-
-/* Tables for deflate from PKZIP's appnote.txt. */
-static cplens: [uInt; 31] = [ /* Copy lengths for literal codes 257..285 */
+/*
+   Build a set of tables to decode the provided canonical Huffman code.
+   The code lengths are lens[0..codes-1].  The result starts at *table,
+   whose indices are 0..2^bits-1.  work is a writable array of at least
+   lens shorts, which is used as a work area.  type is the type of code
+   to be generated, CODES, LENS, or DISTS.  On return, zero is success,
+   -1 is an invalid code, and +1 means that ENOUGH isn't enough.  table
+   on return points to the next available entry's address.  bits is the
+   requested root table index bits, and on return it is the actual root
+   table index bits.  It will differ if the request is greater than the
+   longest code or if it is less than the shortest code.
+ */
+pub unsafe fn inflate_table(
+    r#type: codetype,
+    lens: *mut c_ushort,
+    codes: c_uint,
+    table: *mut *mut code,
+    bits: *mut c_uint,
+    work: *mut c_ushort,
+) -> c_int {
+    let mut len: c_uint;          /* a code's length in bits */
+    let mut sym: c_uint;          /* index of code symbols */
+    let mut min: c_uint;          /* minimum code length */
+    let mut max: c_uint;          /* maximum code length */
+    let mut root: c_uint;         /* number of index bits for root table */
+    let mut curr: c_uint;         /* number of index bits for current table */
+    let mut drop: c_uint;         /* code bits to drop for sub-table */
+    let mut left: c_int;          /* number of prefix codes available */
+    let mut used: c_uint;         /* code entries in table used */
+    let mut huff: c_uint;         /* Huffman code */
+    let mut incr: c_uint;         /* for incrementing code, index */
+    let mut fill: c_uint;         /* index for replicating entries */
+    let mut low: c_uint;          /* low bits for current root entry */
+    let mask: c_uint;             /* mask for low root bits */
+    let mut this: code = code(0, 0, 0); /* table entry for duplication */
+    let mut next: *mut code;      /* next available space in table */
+    let mut base: *const c_ushort;  /* base value table to use */
+    let mut extra: *const c_ushort; /* extra bits table to use */
+    let end: c_int;               /* use base and extra for symbol > end */
+    let mut count: [c_ushort; MAXBITS + 1] = [0; MAXBITS + 1]; /* number of codes of each length */
+    let mut offs: [c_ushort; MAXBITS + 1] = [0; MAXBITS + 1];  /* offsets in table for each length */
+    static lbase: [c_ushort; 31] = [ /* Length codes 257..285 base */
         3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31,
         35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258, 0, 0];
-        /* see note #13 above about 258 */
-static cplext: [uInt; 31] = [ /* Extra bits for literal codes 257..285 */
-        0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2,
-        3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0, 112, 112]; /* 112==invalid */
-static cpdist: [uInt; 30] = [ /* Copy offsets for distance codes 0..29 */
+    static lext: [c_ushort; 31] = [ /* Length codes 257..285 extra */
+        16, 16, 16, 16, 16, 16, 16, 16, 17, 17, 17, 17, 18, 18, 18, 18,
+        19, 19, 19, 19, 20, 20, 20, 20, 21, 21, 21, 21, 16, 73, 194];
+    static dbase: [c_ushort; 32] = [ /* Distance codes 0..29 base */
         1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193,
         257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145,
-        8193, 12289, 16385, 24577];
-static cpdext: [uInt; 30] = [ /* Extra bits for distance codes */
-        0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6,
-        7, 7, 8, 8, 9, 9, 10, 10, 11, 11,
-        12, 12, 13, 13];
+        8193, 12289, 16385, 24577, 0, 0];
+    static dext: [c_ushort; 32] = [ /* Distance codes 0..29 extra */
+        16, 16, 16, 16, 17, 17, 18, 18, 19, 19, 20, 20, 21, 21, 22, 22,
+        23, 23, 24, 24, 25, 25, 26, 26, 27, 27,
+        28, 28, 29, 29, 64, 64];
 
-/*
-   Huffman code decoding is performed using a multi-level table lookup.
-   The fastest way to decode is to simply build a lookup table whose
-   size is determined by the longest code.  However, the time it takes
-   to build this table can also be a factor if the data being decoded
-   is not very long.  The most common codes are necessarily the
-   shortest codes, so those codes dominate the decoding time, and hence
-   the speed.  The idea is you can have a shorter table that decodes the
-   shorter, more probable codes, and then point to subsidiary tables for
-   the longer codes.  The time it costs to decode the longer codes is
-   then traded against the time it takes to make longer tables.
+    /*
+       Process a set of code lengths to create a canonical Huffman code.  The
+       code lengths are lens[0..codes-1].  Each length corresponds to the
+       symbols 0..codes-1.  The Huffman code is generated by first sorting the
+       symbols by length from short to long, and retaining the symbol order
+       for codes with equal lengths.  Then the code starts with all zero bits
+       for the first code of the shortest length, and the codes are integer
+       increments for the same length, and zeros are appended as the length
+       increases.  For the deflate format, these bits are stored backwards
+       from their more natural integer increment ordering, and so when the
+       decoding tables are built in the large loop below, the integer codes
+       are incremented backwards.
 
-   This results of this trade are in the variables lbits and dbits
-   below.  lbits is the number of bits the first level table for literal/
-   length codes can decode in one step, and dbits is the same thing for
-   the distance codes.  Subsequent tables are also less than or equal to
-   those sizes.  These values may be adjusted either when all of the
-   codes are shorter than that, in which case the longest code length in
-   bits is used, or when the shortest code is *longer* than the requested
-   table size, in which case the length of the shortest code in bits is
-   used.
+       This routine assumes, but does not check, that all of the entries in
+       lens[] are in the range 0..MAXBITS.  The caller must assure this.
+       1..MAXBITS is interpreted as that code length.  zero means that that
+       symbol does not occur in this code.
 
-   There are two different values for the two tables, since they code a
-   different number of possibilities each.  The literal/length table
-   codes 286 possible values, or in a flat code, a little over eight
-   bits.  The distance table codes 30 possible values, or a little less
-   than five bits, flat.  The optimum values for speed end up being
-   about one bit more than those, so lbits is 8+1 and dbits is 5+1.
-   The optimum values may differ though from machine to machine, and
-   possibly even between compilers.  Your mileage may vary.
- */
+       The codes are sorted by computing a count of codes for each length,
+       creating from that a table of starting indices for each length in the
+       sorted table, and then entering the symbols in order in the sorted
+       table.  The sorted table is work[], with that space being provided by
+       the caller.
 
+       The length counts are used for other purposes as well, i.e. finding
+       the minimum and maximum length codes, determining if there are any
+       codes at all, checking for a valid set of lengths, and looking ahead
+       at length counts to determine sub-table sizes when building the
+       decoding tables.
+     */
 
-/* If BMAX needs to be larger than 16, then h and x[] should be uLong. */
-const BMAX: usize = 15;   /* maximum bit length of any code */
+    /* accumulate lengths for codes (assumes lens[] all in 0..MAXBITS) */
+    for len in 0..=MAXBITS {
+        count[len] = 0;
+    }
+    for sym in 0..codes {
+        count[*lens.add(sym as usize) as usize] += 1;
+    }
 
-/* Given a list of code lengths and a maximum table size, make a set of
-   tables to decode that set of codes.  Return Z_OK on success, Z_BUF_ERROR
-   if the given code set is incomplete (the tables are still built in this
-   case), or Z_DATA_ERROR if the input is invalid. */
-unsafe fn huft_build(
-    b: *const uIntf,            /* code lengths in bits (all assumed <= BMAX) */
-    mut n: uInt,                  /* number of codes (assumed <= 288) */
-    s: uInt,                    /* number of simple-valued codes (0..s-1) */
-    d: *const uIntf,            /* list of base values for non-simple codes */
-    e: *const uIntf,            /* list of extra bits for non-simple codes */
-    t: *mut *mut inflate_huft, /* result: starting table */
-    m: *mut uIntf,              /* maximum lookup bits, returns actual */
-    hp: *mut inflate_huft,      /* space for trees */
-    hn: *mut uInt,              /* hufts used in space */
-    v: *mut uIntf,              /* working area: values in order of bit length */
-) -> c_int {
-    let mut a: uInt;                   /* counter for codes of length k */
-    let mut c: [uInt; BMAX + 1] = [0; BMAX + 1]; /* bit length count table */
-    let mut f: uInt;                   /* i repeats in table every f entries */
-    let g: c_int;                      /* maximum code length */
-    let mut h: c_int;                  /* table level */
-    let mut i: uInt;                   /* counter, current code */
-    let mut j: uInt;                   /* counter */
-    let mut k: c_int;                  /* number of bits in current code */
-    let mut l: c_int;                  /* bits per table (returned in m) */
-    let mut mask: uInt;                /* (1 << w) - 1, to avoid cc -O bug on HP */
-    let mut p: *const uIntf;           /* pointer into c[], b[], or v[] */
-    let mut q: *mut inflate_huft;      /* points to current table */
-    let mut r: inflate_huft = inflate_huft_zero; /* table entry for structure assignment */
-    let mut u: [*mut inflate_huft; BMAX] = [core::ptr::null_mut(); BMAX]; /* table stack */
-    let mut w: c_int;                  /* bits before this table == (l * h) */
-    let mut x: [uInt; BMAX + 1] = [0; BMAX + 1]; /* bit offsets, then code stack */
-    let mut xp: usize;                 /* index into x or c */
-    let mut y: c_int;                  /* number of dummy codes added */
-    let mut z: uInt;                   /* number of entries in current table */
+    /* bound code lengths, force root to be within code lengths */
+    root = *bits;
+    max = MAXBITS as c_uint;
+    while max >= 1 {
+        if count[max as usize] != 0 {
+            break;
+        }
+        max -= 1;
+    }
+    if root > max {
+        root = max;
+    }
+    if max == 0 {
+        return -1; /* no codes! */
+    }
+    min = 1;
+    while min <= MAXBITS as c_uint {
+        if count[min as usize] != 0 {
+            break;
+        }
+        min += 1;
+    }
+    if root < min {
+        root = min;
+    }
 
+    /* check for an over-subscribed or incomplete set of lengths */
+    left = 1;
+    for len in 1..=MAXBITS {
+        left <<= 1;
+        left -= count[len] as c_int;
+        if left < 0 {
+            return -1; /* over-subscribed */
+        }
+    }
+    if left > 0 && (r#type == CODES || codes.wrapping_sub(count[0] as c_uint) != 1) {
+        return -1; /* incomplete set */
+    }
 
-    /* Generate counts for each bit length */
-    p = b;
-    i = n;
+    /* generate offsets into symbol table for each length for sorting */
+    offs[1] = 0;
+    for len in 1..MAXBITS {
+        offs[len + 1] = offs[len] + count[len];
+    }
+
+    /* sort symbols by length, by symbol order within each length */
+    for sym in 0..codes {
+        let l = *lens.add(sym as usize) as usize;
+        if l != 0 {
+            *work.add(offs[l] as usize) = sym as c_ushort;
+            offs[l] += 1;
+        }
+    }
+
+    /*
+       Create and fill in decoding tables.  In this loop, the table being
+       filled is at next and has curr index bits.  The code being used is huff
+       with length len.  That code is converted to an index by dropping drop
+       bits off of the bottom.  For codes where len is less than drop + curr,
+       those top drop + curr - len bits are incremented through all values to
+       fill the table with replicated entries.
+
+       root is the number of index bits for the root table.  When len exceeds
+       root, sub-tables are created pointed to by the root entry with an index
+       of the low root bits of huff.  This is saved in low to check for when a
+       new sub-table should be started.  drop is zero when the root table is
+       being filled, and drop is root when sub-tables are being filled.
+
+       When a new sub-table is needed, it is necessary to look ahead in the
+       code lengths to determine what size sub-table is needed.  The length
+       counts are used for this, and so count[] is decremented as codes are
+       entered in the tables.
+
+       used keeps track of how many table entries have been allocated from the
+       provided *table space.  It is checked when a LENS table is being made
+       against the space in *table, ENOUGH, minus the maximum space needed by
+       the worst case distance code, MAXD.  This should never happen, but the
+       sufficiency of ENOUGH has not been proven exhaustively, hence the check.
+       This assumes that when type == LENS, bits == 9.
+
+       sym increments through all symbols, and the loop terminates when
+       all codes of length max, i.e. all codes, have been processed.  This
+       routine permits incomplete codes, so another loop after this one fills
+       in the rest of the decoding tables with invalid code markers.
+     */
+
+    /* set up for code type */
+    match r#type {
+        CODES => {
+            extra = work; /* dummy value--not used */
+            base = extra;
+            end = 19;
+        }
+        LENS => {
+            base = lbase.as_ptr();
+            base = base.wrapping_sub(257);
+            extra = lext.as_ptr();
+            extra = extra.wrapping_sub(257);
+            end = 256;
+        }
+        DISTS => {
+            base = dbase.as_ptr();
+            extra = dext.as_ptr();
+            end = -1;
+        }
+    }
+
+    /* initialize state for loop */
+    huff = 0;             /* starting code */
+    sym = 0;              /* starting code symbol */
+    len = min;            /* starting code length */
+    next = *table;        /* current table to fill in */
+    curr = root;          /* current table index bits */
+    drop = 0;             /* current bits to drop from code for index */
+    low = c_uint::MAX;    /* trigger new sub-table when len > root */
+    used = 1 << root;     /* use root table entries */
+    mask = used - 1;      /* mask for comparing low */
+
+    /* check available table space */
+    if r#type == LENS && used as usize >= ENOUGH - MAXD {
+        return 1;
+    }
+
+    /* process all codes and make table entries */
     loop {
-        c[*p as usize] += 1; /* assume all entries <= BMAX */
-        p = p.add(1);
-        i -= 1;
-        if i == 0 {
-            break;
+        /* create table entry */
+        this.bits = (len - drop) as c_uchar;
+        let symbol = *work.add(sym as usize);
+        if (symbol as c_int) < end {
+            this.op = 0;
+            this.val = symbol;
+        } else if symbol as c_int > end {
+            this.op = *extra.wrapping_add(symbol as usize) as c_uchar;
+            this.val = *base.wrapping_add(symbol as usize);
+        } else {
+            this.op = 32 + 64; /* end of block */
+            this.val = 0;
         }
-    }
-    if c[0] == n { /* null input--all zero length codes */
-        *t = core::ptr::null_mut();
-        *m = 0;
-        return Z_OK;
-    }
 
-
-    /* Find minimum and maximum length, bound *m by those */
-    l = *m as c_int;
-    j = 1;
-    while j <= BMAX as uInt {
-        if c[j as usize] != 0 {
-            break;
+        /* replicate for those indices with low len bits equal to huff */
+        incr = 1 << (len - drop);
+        fill = 1 << curr;
+        loop {
+            fill -= incr;
+            *next.add(((huff >> drop) + fill) as usize) = this;
+            if fill == 0 {
+                break;
+            }
         }
-        j += 1;
-    }
-    k = j as c_int; /* minimum code length */
-    if (l as uInt) < j {
-        l = j as c_int;
-    }
-    i = BMAX as uInt;
-    while i != 0 {
-        if c[i as usize] != 0 {
-            break;
+
+        /* backwards increment the len-bit code huff */
+        incr = 1 << (len - 1);
+        while huff & incr != 0 {
+            incr >>= 1;
         }
-        i -= 1;
-    }
-    g = i as c_int; /* maximum code length */
-    if l as uInt > i {
-        l = i as c_int;
-    }
-    *m = l as uInt;
-
-
-    /* Adjust last length count to fill out codes, if needed */
-    y = 1 << j;
-    while j < i {
-        y -= c[j as usize] as c_int;
-        if y < 0 {
-            return Z_DATA_ERROR;
+        if incr != 0 {
+            huff &= incr - 1;
+            huff += incr;
+        } else {
+            huff = 0;
         }
-        j += 1;
-        y <<= 1;
-    }
-    y -= c[i as usize] as c_int;
-    if y < 0 {
-        return Z_DATA_ERROR;
-    }
-    c[i as usize] += y as uInt;
 
-
-    /* Generate starting offsets into the value table for each length */
-    j = 0;
-    x[1] = 0;
-    xp = 2;
-    i -= 1;
-    while i != 0 { /* note that i == g from above */
-        j += c[xp - 1];
-        x[xp] = j;
-        xp += 1;
-        i -= 1;
-    }
-
-
-    /* Make a table of values in order of bit lengths */
-    p = b;
-    i = 0;
-    loop {
-        j = *p;
-        p = p.add(1);
-        if j != 0 {
-            *v.add(x[j as usize] as usize) = i;
-            x[j as usize] += 1;
+        /* go to next symbol, update count, len */
+        sym += 1;
+        count[len as usize] -= 1;
+        if count[len as usize] == 0 {
+            if len == max {
+                break;
+            }
+            len = *lens.add(*work.add(sym as usize) as usize) as c_uint;
         }
-        i += 1;
-        if !(i < n) {
-            break;
-        }
-    }
-    n = x[g as usize]; /* set n to length of v */
 
+        /* create new sub-table if needed */
+        if len > root && (huff & mask) != low {
+            /* if first time, transition to sub-tables */
+            if drop == 0 {
+                drop = root;
+            }
 
-    /* Generate the Huffman codes and for each, make the table entries */
-    i = 0; /* first Huffman code is zero */
-    x[0] = 0;
-    p = v; /* grab values in bit order */
-    let v_n: *const uIntf = p.add(n as usize);
-    h = -1; /* no tables yet--level -1 */
-    w = -l; /* bits decoded == (l * h) */
-    u[0] = core::ptr::null_mut(); /* just to keep compilers happy */
-    q = core::ptr::null_mut();    /* ditto */
-    z = 0;                        /* ditto */
+            /* increment past last table */
+            next = next.add(1 << curr);
 
-    /* go through the bit lengths (k already is bits in shortest code) */
-    while k <= g {
-        a = c[k as usize];
-        while a != 0 {
-            a -= 1;
-            /* here i is the Huffman code of length k bits for value *p */
-            /* make tables up to required level */
-            while k > w + l {
-                h += 1;
-                w += l; /* previous table always l bits */
-
-                /* compute minimum size table less than or equal to l bits */
-                z = (g - w) as uInt;
-                z = if z > l as uInt { l as uInt } else { z }; /* table size upper limit */
-                j = (k - w) as uInt;
-                f = 1 << j;
-                if f > a + 1 { /* try a k-w bit table */
-                    /* too few codes for k-w bit table */
-                    f -= a + 1; /* deduct codes from patterns left */
-                    xp = k as usize;
-                    if j < z {
-                        j += 1;
-                        while j < z { /* try smaller tables up to z bits */
-                            f <<= 1;
-                            xp += 1;
-                            if f <= c[xp] {
-                                break; /* enough codes to use up j bits */
-                            }
-                            f -= c[xp]; /* else deduct codes from patterns */
-                            j += 1;
-                        }
-                    }
+            /* determine length of next table */
+            curr = len - drop;
+            left = 1 << curr;
+            while curr + drop < max {
+                left -= count[(curr + drop) as usize] as c_int;
+                if left <= 0 {
+                    break;
                 }
-                z = 1 << j; /* table entries for j-bit table */
-
-                /* allocate new table */
-                if *hn + z > MANY as uInt { /* (note: doesn't matter for fixed) */
-                    return Z_DATA_ERROR; /* overflow of MANY */
-                }
-                q = hp.add(*hn as usize);
-                u[h as usize] = q;
-                *hn += z;
-
-                /* connect to last table, if there is one */
-                if h != 0 {
-                    x[h as usize] = i;               /* save pattern for backing up */
-                    r.word.what.Bits = l as Byte;    /* bits to dump before this table */
-                    r.word.what.Exop = j as Byte;    /* bits in this table */
-                    j = i >> (w - l);
-                    r.base = q.offset_from(u[h as usize - 1].add(j as usize)) as uInt; /* offset to this table */
-                    *u[h as usize - 1].add(j as usize) = r; /* connect to last table */
-                } else {
-                    *t = q; /* first table is returned result */
-                }
+                curr += 1;
+                left <<= 1;
             }
 
-            /* set up table entry in r */
-            r.word.what.Bits = (k - w) as Byte;
-            if p >= v_n {
-                r.word.what.Exop = 128 + 64; /* out of values--invalid code */
-            } else if *p < s {
-                r.word.what.Exop = if *p < 256 { 0 } else { 32 + 64 }; /* 256 is end-of-block */
-                r.base = *p; /* simple code is just the value */
-                p = p.add(1);
-            } else {
-                r.word.what.Exop = (*e.add((*p - s) as usize) + 16 + 64) as Byte; /* non-simple--look up in lists */
-                r.base = *d.add((*p - s) as usize);
-                p = p.add(1);
+            /* check for enough space */
+            used += 1 << curr;
+            if r#type == LENS && used as usize >= ENOUGH - MAXD {
+                return 1;
             }
 
-            /* fill code-like entries with r */
-            f = 1 << (k - w);
-            j = i >> w;
-            while j < z {
-                *q.add(j as usize) = r;
-                j += f;
-            }
-
-            /* backwards increment the k-bit code i */
-            j = 1 << (k - 1);
-            while i & j != 0 {
-                i ^= j;
-                j >>= 1;
-            }
-            i ^= j;
-
-            /* backup over finished tables */
-            mask = (1 << w) - 1; /* needed on HP, cc -O bug */
-            while (i & mask) != x[h as usize] {
-                h -= 1; /* don't need to update q */
-                w -= l;
-                mask = (1 << w) - 1;
-            }
-        }
-        k += 1;
-    }
-
-
-    /* Return Z_BUF_ERROR if we were given an incomplete table */
-    if y != 0 && g != 1 { Z_BUF_ERROR } else { Z_OK }
-}
-
-
-pub unsafe fn inflate_trees_bits(
-    c: *mut uIntf,               /* 19 code lengths */
-    bb: *mut uIntf,              /* bits tree desired/actual depth */
-    tb: *mut *mut inflate_huft,  /* bits tree result */
-    hp: *mut inflate_huft,       /* space for trees */
-    z: z_streamp,                /* for messages */
-) -> c_int {
-    let mut r: c_int;
-    let mut hn: uInt = 0; /* hufts used in space */
-    let v: *mut uIntf;    /* work area for huft_build */
-
-    v = ZALLOC!(z, 19, size_of::<uInt>()) as *mut uIntf;
-    if v.is_null() {
-        return Z_MEM_ERROR;
-    }
-    r = huft_build(c, 19, 19, core::ptr::null(), core::ptr::null(), tb, bb, hp, &mut hn, v);
-    if r == Z_DATA_ERROR {
-        (*z).msg = c"oversubscribed dynamic bit lengths tree".as_ptr().cast_mut();
-    } else if r == Z_BUF_ERROR || *bb == 0 {
-        (*z).msg = c"incomplete dynamic bit lengths tree".as_ptr().cast_mut();
-        r = Z_DATA_ERROR;
-    }
-    ZFREE!(z, v);
-    r
-}
-
-
-pub unsafe fn inflate_trees_dynamic(
-    nl: uInt,                   /* number of literal/length codes */
-    nd: uInt,                   /* number of distance codes */
-    c: *mut uIntf,              /* that many (total) code lengths */
-    bl: *mut uIntf,             /* literal desired/actual bit depth */
-    bd: *mut uIntf,             /* distance desired/actual bit depth */
-    tl: *mut *mut inflate_huft, /* literal/length tree result */
-    td: *mut *mut inflate_huft, /* distance tree result */
-    hp: *mut inflate_huft,      /* space for trees */
-    z: z_streamp,               /* for messages */
-) -> c_int {
-    let mut r: c_int;
-    let mut hn: uInt = 0; /* hufts used in space */
-    let v: *mut uIntf;    /* work area for huft_build */
-
-    /* allocate work area */
-    v = ZALLOC!(z, 288, size_of::<uInt>()) as *mut uIntf;
-    if v.is_null() {
-        return Z_MEM_ERROR;
-    }
-
-    /* build literal/length tree */
-    r = huft_build(c, nl, 257, cplens.as_ptr(), cplext.as_ptr(), tl, bl, hp, &mut hn, v);
-    if r != Z_OK || *bl == 0 {
-        if r == Z_DATA_ERROR {
-            (*z).msg = c"oversubscribed literal/length tree".as_ptr().cast_mut();
-        } else if r != Z_MEM_ERROR {
-            (*z).msg = c"incomplete literal/length tree".as_ptr().cast_mut();
-            r = Z_DATA_ERROR;
-        }
-        ZFREE!(z, v);
-        return r;
-    }
-
-    /* build distance tree */
-    r = huft_build(c.add(nl as usize), nd, 0, cpdist.as_ptr(), cpdext.as_ptr(), td, bd, hp, &mut hn, v);
-    if r != Z_OK || (*bd == 0 && nl > 257) {
-        if r == Z_DATA_ERROR {
-            (*z).msg = c"oversubscribed distance tree".as_ptr().cast_mut();
-        } else if r == Z_BUF_ERROR {
-            #[cfg(feature = "pkzip_bug_workaround")]
-            {
-                r = Z_OK;
-            }
-            #[cfg(not(feature = "pkzip_bug_workaround"))]
-            {
-                (*z).msg = c"incomplete distance tree".as_ptr().cast_mut();
-                r = Z_DATA_ERROR;
-            }
-        } else if r != Z_MEM_ERROR {
-            #[cfg(not(feature = "pkzip_bug_workaround"))]
-            {
-                (*z).msg = c"empty distance tree with lengths".as_ptr().cast_mut();
-                r = Z_DATA_ERROR;
-            }
-        }
-        #[cfg(not(feature = "pkzip_bug_workaround"))]
-        {
-            ZFREE!(z, v);
-            return r;
+            /* point entry in root table to sub-table */
+            low = huff & mask;
+            (*(*table).add(low as usize)).op = curr as c_uchar;
+            (*(*table).add(low as usize)).bits = root as c_uchar;
+            (*(*table).add(low as usize)).val = next.offset_from(*table) as c_ushort;
         }
     }
 
-    /* done */
-    ZFREE!(z, v);
-    Z_OK
-}
+    /*
+       Fill in rest of table for incomplete codes.  This loop is similar to the
+       loop above in incrementing huff for table indices.  It is assumed that
+       len is equal to curr + drop, so there is no loop needed to increment
+       through high index bits.  When the current sub-table is filled, the loop
+       drops back to the root table to fill in any remaining entries there.
+     */
+    this.op = 64; /* invalid code marker */
+    this.bits = (len - drop) as c_uchar;
+    this.val = 0;
+    while huff != 0 {
+        /* when done with sub-table, drop back to root table */
+        if drop != 0 && (huff & mask) != low {
+            drop = 0;
+            len = root;
+            next = *table;
+            curr = root;
+            this.bits = len as c_uchar;
+        }
 
+        /* put invalid code marker in table */
+        *next.add((huff >> drop) as usize) = this;
 
-/* build fixed tables only once--keep them here */
-#[cfg(feature = "buildfixed")]
-static mut fixed_built: c_int = 0;
-#[cfg(feature = "buildfixed")]
-const FIXEDH: usize = 544; /* number of hufts used by fixed tables */
-#[cfg(feature = "buildfixed")]
-static mut fixed_mem: [inflate_huft; FIXEDH] = [inflate_huft_zero; FIXEDH];
-#[cfg(feature = "buildfixed")]
-static mut fixed_bl: uInt = 0;
-#[cfg(feature = "buildfixed")]
-static mut fixed_bd: uInt = 0;
-#[cfg(feature = "buildfixed")]
-static mut fixed_tl: *mut inflate_huft = core::ptr::null_mut();
-#[cfg(feature = "buildfixed")]
-static mut fixed_td: *mut inflate_huft = core::ptr::null_mut();
-#[cfg(not(feature = "buildfixed"))]
-use crate::inffixed::*;
-
-
-pub unsafe fn inflate_trees_fixed(
-    bl: *mut uIntf,             /* literal desired/actual bit depth */
-    bd: *mut uIntf,             /* distance desired/actual bit depth */
-    tl: *mut *mut inflate_huft, /* literal/length tree result */
-    td: *mut *mut inflate_huft, /* distance tree result */
-    z: z_streamp,               /* for memory allocation */
-) -> c_int {
-    #[cfg(feature = "buildfixed")]
-    {
-        /* build fixed tables if not already */
-        if fixed_built == 0 {
-            let mut f: uInt = 0; /* number of hufts used in fixed_mem */
-            let c: *mut uIntf;   /* length list for huft_build */
-            let v: *mut uIntf;   /* work area for huft_build */
-
-            /* allocate memory */
-            c = ZALLOC!(z, 288, size_of::<uInt>()) as *mut uIntf;
-            if c.is_null() {
-                return Z_MEM_ERROR;
-            }
-            v = ZALLOC!(z, 288, size_of::<uInt>()) as *mut uIntf;
-            if v.is_null() {
-                ZFREE!(z, c);
-                return Z_MEM_ERROR;
-            }
-
-            /* literal table */
-            for k in 0..144 {
-                *c.add(k) = 8;
-            }
-            for k in 144..256 {
-                *c.add(k) = 9;
-            }
-            for k in 256..280 {
-                *c.add(k) = 7;
-            }
-            for k in 280..288 {
-                *c.add(k) = 8;
-            }
-            fixed_bl = 9;
-            huft_build(
-                c, 288, 257, cplens.as_ptr(), cplext.as_ptr(), &raw mut fixed_tl, &raw mut fixed_bl,
-                &raw mut fixed_mem as *mut inflate_huft, &mut f, v,
-            );
-
-            /* distance table */
-            for k in 0..30 {
-                *c.add(k) = 5;
-            }
-            fixed_bd = 5;
-            huft_build(
-                c, 30, 0, cpdist.as_ptr(), cpdext.as_ptr(), &raw mut fixed_td, &raw mut fixed_bd,
-                &raw mut fixed_mem as *mut inflate_huft, &mut f, v,
-            );
-
-            /* done */
-            ZFREE!(z, v);
-            ZFREE!(z, c);
-            fixed_built = 1;
+        /* backwards increment the len-bit code huff */
+        incr = 1 << (len - 1);
+        while huff & incr != 0 {
+            incr >>= 1;
+        }
+        if incr != 0 {
+            huff &= incr - 1;
+            huff += incr;
+        } else {
+            huff = 0;
         }
     }
-    *bl = fixed_bl;
-    *bd = fixed_bd;
-    #[cfg(feature = "buildfixed")]
-    {
-        *tl = fixed_tl;
-        *td = fixed_td;
-    }
-    #[cfg(not(feature = "buildfixed"))]
-    {
-        *tl = fixed_tl.as_ptr().cast_mut();
-        *td = fixed_td.as_ptr().cast_mut();
-    }
-    Z_OK
+
+    /* set return parameters */
+    *table = (*table).add(used as usize);
+    *bits = root;
+    0
 }

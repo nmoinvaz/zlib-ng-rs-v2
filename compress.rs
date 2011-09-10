@@ -71,3 +71,12 @@ pub unsafe extern "C" fn compress2(
 pub unsafe extern "C" fn compress(dest: *mut Bytef, destLen: *mut uLongf, source: *const Bytef, sourceLen: uLong) -> c_int {
     compress2(dest, destLen, source, sourceLen, Z_DEFAULT_COMPRESSION)
 }
+
+/* ===========================================================================
+     If the default memLevel or windowBits for deflateInit() is changed, then
+   this function needs to be updated.
+ */
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn compressBound(sourceLen: uLong) -> uLong {
+    sourceLen.wrapping_add(sourceLen >> 12).wrapping_add(sourceLen >> 14).wrapping_add(11)
+}

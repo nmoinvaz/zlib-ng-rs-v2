@@ -90,6 +90,29 @@ else
   echo Checking for mmap support... No.
 fi
 
+cat > ztest$$.rs <<EOF
+use std::ffi::{c_char, c_int};
+unsafe extern "C" {
+    fn vsnprintf(s: *mut c_char, n: usize, format: *const c_char, va: std::ffi::VaList) -> c_int;
+}
+unsafe extern "C" fn mytest(format: *const c_char, va: ...) -> c_int {
+    let mut buf: [c_char; 20] = [0; 20];
+    unsafe { vsnprintf(buf.as_mut_ptr(), buf.len(), format, va) }
+}
+fn main() {
+    unsafe { mytest(c"Hello%d\\n".as_ptr(), 1) };
+}
+EOF
+if test "`(${RUSTC-rustc} --edition 2024 ztest$$.rs) 2>&1`" = ""; then
+  echo Checking for vsnprintf... Yes.
+else
+  CARGOFLAGS="$CARGOFLAGS --features no_vsnprintf"
+  echo Checking for vsnprintf... No.
+  echo "  WARNING: vsnprintf() not found, falling back to vsprintf(). zlib"
+  echo "  can build but will be open to possible buffer-overflow security"
+  echo "  vulnerabilities."
+fi
+
 rm -f ztest$$.rs ztest$$
 
 # udpate Makefile

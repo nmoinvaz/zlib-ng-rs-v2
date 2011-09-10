@@ -1,5 +1,5 @@
 /* uncompr.rs -- decompress a memory buffer
- * Copyright (C) 1995-2002 Jean-loup Gailly.
+ * Copyright (C) 1995-2003 Jean-loup Gailly.
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -52,7 +52,10 @@ pub unsafe extern "C" fn uncompress(dest: *mut Bytef, destLen: *mut uLongf, sour
     err = inflate(&mut stream, Z_FINISH);
     if err != Z_STREAM_END {
         inflateEnd(&mut stream);
-        return if err == Z_OK { Z_BUF_ERROR } else { err };
+        if err == Z_NEED_DICT || (err == Z_BUF_ERROR && stream.avail_in == 0) {
+            return Z_DATA_ERROR;
+        }
+        return err;
     }
     *destLen = stream.total_out;
 
