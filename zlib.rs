@@ -1,5 +1,5 @@
 /* zlib.rs -- interface of the 'zlib' general purpose compression library
-  version 1.2.3.7, Jan 24th, 2010
+  version 1.2.3.8, Feb 13th, 2010
 
   Copyright (C) 1995-2010 Jean-loup Gailly and Mark Adler
 
@@ -32,8 +32,8 @@ use core::ffi::{CStr, c_char, c_int, c_uchar, c_uint};
 
 pub use crate::zconf::*;
 
-pub const ZLIB_VERSION: &CStr = c"1.2.3.7";
-pub const ZLIB_VERNUM: c_int = 0x1237;
+pub const ZLIB_VERSION: &CStr = c"1.2.3.8";
+pub const ZLIB_VERNUM: c_int = 0x1238;
 pub const ZLIB_VER_MAJOR: c_int = 1;
 pub const ZLIB_VER_MINOR: c_int = 2;
 pub const ZLIB_VER_REVISION: c_int = 3;
@@ -1292,7 +1292,7 @@ pub use gzwrite::gzflush;
 /*
      Flushes all pending output into the compressed file.  The parameter flush
    is as in the deflate() function.  The return value is the zlib error number
-   (see function gzerror below).
+   (see function gzerror below).  gzflush is only permitted when writing.
 
      If the flush parameter is Z_FINISH, the remaining data is written and the
    gzip stream is completed in the output.  If gzwrite() is called again, a new

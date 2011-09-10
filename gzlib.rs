@@ -267,7 +267,7 @@ pub unsafe extern "C" fn gzseek64(file: gzFile, mut offset: z_off64_t, whence: c
 
     /* if reading, skip what's in output buffer (one less gzgetc() check) */
     if (*state).mode == GZ_READ {
-        n = if (*state).have as z_off64_t > offset { offset as c_uint } else { (*state).have };
+        n = if GT_OFF!((*state).have) || (*state).have as z_off64_t > offset { offset as c_uint } else { (*state).have };
         (*state).have -= n;
         (*state).next = (*state).next.wrapping_add(n as usize);
         (*state).pos += n as z_off64_t;
