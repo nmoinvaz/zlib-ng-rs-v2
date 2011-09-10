@@ -20,7 +20,7 @@ TARGET=target/release
 
 LDSHARED=$(CARGO) rustc --crate-type cdylib
 
-VER=1.0.1
+VER=1.0.2
 LIBS=libz.a
 
 TAR=tar
@@ -32,7 +32,8 @@ SRCS = lib.rs adler32.rs compress.rs crc32.rs gzio.rs uncompr.rs deflate.rs tree
        zutil.rs inflate.rs infblock.rs inftrees.rs infcodes.rs infutil.rs inffast.rs \
        zconf.rs zlib.rs
 
-DISTFILES = README INDEX ChangeLog configure Make*[a-z0-9] descrip.mms Cargo.toml *.rs
+DISTFILES = README INDEX ChangeLog configure Make*[a-z0-9] descrip.mms \
+	    zlib.def zlib.rc algorithm.doc Cargo.toml *.rs
 
 all: example minigzip
 
@@ -77,8 +78,8 @@ clean:
 
 zip:
 	mv Makefile Makefile~; cp -p Makefile.in Makefile
-	v=`sed -n -e 's/\./-/g' -e '/ZLIB_VERSION:/s/.*"\(.*\)".*/\1/p' < zlib.rs`;\
-	zip -ul9 zlib-$$v $(DISTFILES)
+	v=`sed -n -e 's/\.//g' -e '/ZLIB_VERSION:/s/.*"\(.*\)".*/\1/p' < zlib.rs`;\
+	zip -ul9 zlib$$v $(DISTFILES)
 	mv Makefile~ Makefile
 
 dist:
