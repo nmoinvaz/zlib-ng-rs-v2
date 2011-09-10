@@ -284,6 +284,55 @@ pub(crate) use MAX_DIST;
  * distances are limited to MAX_DIST instead of WSIZE.
  */
 
+macro_rules! d_code {
+    ($dist:expr) => {
+        if $dist < 256 { _dist_code[$dist as usize] } else { _dist_code[256 + ($dist >> 7) as usize] }
+    };
+}
+pub(crate) use d_code;
+/* Mapping from a distance to a distance code. dist is the distance - 1 and
+ * must not have side effects. _dist_code[256] and _dist_code[257] are never
+ * used.
+ */
+
+/* Inline versions of _tr_tally for speed: */
+
+#[cfg(not(feature = "debug"))]
+macro_rules! _tr_tally_lit {
+    ($s:expr, $c:expr, $flush:ident) => {{
+        let cc: uch = $c;
+        *(*$s).d_buf.add((*$s).last_lit as usize) = 0;
+        let last_lit = (*$s).last_lit;
+        (*$s).last_lit += 1;
+        *(*$s).l_buf.add(last_lit as usize) = cc;
+        (*$s).dyn_ltree[cc as usize].fc.freq += 1;
+        $flush = ((*$s).last_lit == (*$s).lit_bufsize - 1) as c_int;
+    }};
+}
+#[cfg(not(feature = "debug"))]
+macro_rules! _tr_tally_dist {
+    ($s:expr, $distance:expr, $length:expr, $flush:ident) => {{
+        let len: uch = $length as uch;
+        let mut dist: ush = $distance as ush;
+        *(*$s).d_buf.add((*$s).last_lit as usize) = dist;
+        let last_lit = (*$s).last_lit;
+        (*$s).last_lit += 1;
+        *(*$s).l_buf.add(last_lit as usize) = len;
+        dist = dist.wrapping_sub(1);
+        (*$s).dyn_ltree[_length_code[len as usize] as usize + LITERALS + 1].fc.freq += 1;
+        (*$s).dyn_dtree[d_code!(dist) as usize].fc.freq += 1;
+        $flush = ((*$s).last_lit == (*$s).lit_bufsize - 1) as c_int;
+    }};
+}
+#[cfg(feature = "debug")]
+macro_rules! _tr_tally_lit {
+    ($s:expr, $c:expr, $flush:ident) => { _tr_tally($s, 0, $c, $flush) };
+}
+#[cfg(feature = "debug")]
+macro_rules! _tr_tally_dist {
+    ($s:expr, $distance:expr, $length:expr, $flush:ident) => { _tr_tally($s, $distance, $length, $flush) };
+}
+
 /* deflate.rs -- compress data using the deflation algorithm
  * Copyright (C) 1995-1998 Jean-loup Gailly.
  * For conditions of distribution and use, see copyright notice in zlib.rs
@@ -336,7 +385,7 @@ pub(crate) use MAX_DIST;
 /* @(#) $Id$ */
 
 #[used]
-pub static deflate_copyright: [u8; 53] = *b" deflate 1.0.9 Copyright 1995-1998 Jean-loup Gailly \0";
+pub static deflate_copyright: [u8; 53] = *b" deflate 1.1.0 Copyright 1995-1998 Jean-loup Gailly \0";
 /*
   If you use the zlib library in a product, an acknowledgment is welcome
   in the documentation of your product. If for some reason you cannot
@@ -414,10 +463,21 @@ macro_rules! UPDATE_HASH {
  * Insert string str in the dictionary and set match_head to the previous head
  * of the hash chain (the most recent string with same hash key). Return
  * the previous length of the hash chain.
+ * If this file is compiled with -DFASTEST, the compression level is forced
+ * to 1, and no hash chains are maintained.
  * IN  assertion: all calls to to INSERT_STRING are made with consecutive
  *    input characters and the first MIN_MATCH bytes of str are valid
  *    (except for the last MIN_MATCH-1 bytes of the input file).
  */
+#[cfg(feature = "fastest")]
+macro_rules! INSERT_STRING {
+    ($s:expr, $str:expr, $match_head:expr) => {
+        UPDATE_HASH!($s, (*$s).ins_h, *(*$s).window.add(($str + (MIN_MATCH - 1)) as usize));
+        $match_head = *(*$s).head.add((*$s).ins_h as usize) as IPos;
+        *(*$s).head.add((*$s).ins_h as usize) = $str as Pos;
+    };
+}
+#[cfg(not(feature = "fastest"))]
 macro_rules! INSERT_STRING {
     ($s:expr, $str:expr, $match_head:expr) => {
         UPDATE_HASH!($s, (*$s).ins_h, *(*$s).window.add(($str + (MIN_MATCH - 1)) as usize));
@@ -490,6 +550,10 @@ pub unsafe extern "C" fn deflateInit2_(
 
     if level == Z_DEFAULT_COMPRESSION {
         level = 6;
+    }
+    #[cfg(feature = "fastest")]
+    {
+        level = 1;
     }
 
     if windowBits < 0 { /* undocumented feature: suppress zlib header */
@@ -987,6 +1051,7 @@ unsafe fn lm_init(s: *mut deflate_state) {
  *   string (strstart) and its distance is <= MAX_DIST, and prev_length >= 1
  * OUT assertion: the match length is not greater than s->lookahead.
  */
+#[cfg(not(feature = "fastest"))]
 unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos /* current match */) -> uInt {
     let mut chain_length: c_uint = (*s).max_chain_length;             /* max hash chain length */
     let mut scan: *mut Bytef = (*s).window.add((*s).strstart as usize); /* current string */
@@ -1171,6 +1236,69 @@ unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos /* current ma
     (*s).lookahead
 }
 
+/* ---------------------------------------------------------------------------
+ * Optimized version for level == 1 only
+ */
+#[cfg(feature = "fastest")]
+unsafe fn longest_match(s: *mut deflate_state, cur_match: IPos /* current match */) -> uInt {
+    let mut scan: *mut Bytef = (*s).window.add((*s).strstart as usize); /* current string */
+    let mut r#match: *mut Bytef;                                      /* matched string */
+    let len: c_int;                                                   /* length of current match */
+    let strend: *mut Bytef = (*s).window.add((*s).strstart as usize).add(MAX_MATCH as usize);
+
+    /* The code is optimized for HASH_BITS >= 8 and MAX_MATCH-2 multiple of 16.
+     * It is easy to get rid of this optimization if necessary.
+     */
+    Assert!((*s).hash_bits >= 8 && MAX_MATCH == 258, c"Code too clever");
+
+    Assert!((*s).strstart as ulg <= (*s).window_size - MIN_LOOKAHEAD as ulg, c"need lookahead");
+
+    Assert!(cur_match < (*s).strstart, c"no future");
+
+    r#match = (*s).window.add(cur_match as usize);
+
+    /* Return failure if the match length is less than 2:
+     */
+    if *r#match != *scan || *r#match.add(1) != *scan.add(1) {
+        return MIN_MATCH - 1;
+    }
+
+    /* The check at best_len-1 can be removed because it will be made
+     * again later. (This heuristic is not always a win.)
+     * It is not necessary to compare scan[2] and match[2] since they
+     * are always equal when the other bytes match, given that
+     * the hash keys are equal and that HASH_BITS >= 8.
+     */
+    macro_rules! next_equal {
+        () => {{
+            scan = scan.add(1);
+            r#match = r#match.add(1);
+            *scan == *r#match
+        }};
+    }
+    scan = scan.add(2);
+    r#match = r#match.add(2);
+    Assert!(*scan == *r#match, c"match[2]?");
+
+    /* We check for insufficient lookahead only every 8th comparison;
+     * the 256th check will be made at strstart+258.
+     */
+    while next_equal!() && next_equal!() && next_equal!() && next_equal!() &&
+        next_equal!() && next_equal!() && next_equal!() && next_equal!() &&
+        scan < strend {}
+
+    Assert!(scan <= (*s).window.add((*s).window_size as usize - 1), c"wild scan");
+
+    len = MAX_MATCH as c_int - strend.offset_from(scan) as c_int;
+
+    if len < MIN_MATCH as c_int {
+        return MIN_MATCH - 1;
+    }
+
+    (*s).match_start = cur_match;
+    if len as uInt <= (*s).lookahead { len as uInt } else { (*s).lookahead }
+}
+
 /* ===========================================================================
  * Check that the match at match_start is indeed a match.
  */
@@ -1262,17 +1390,20 @@ unsafe fn fill_window(s: *mut deflate_state) {
             }
 
             n = wsize;
-            p = (*s).prev.add(n as usize);
-            loop {
-                p = p.sub(1);
-                m = *p as c_uint;
-                *p = if m >= wsize { m - wsize } else { NIL } as Pos;
-                /* If n is not on any hash chain, prev[n] is garbage but
-                 * its value will never be used.
-                 */
-                n -= 1;
-                if n == 0 {
-                    break;
+            #[cfg(not(feature = "fastest"))]
+            {
+                p = (*s).prev.add(n as usize);
+                loop {
+                    p = p.sub(1);
+                    m = *p as c_uint;
+                    *p = if m >= wsize { m - wsize } else { NIL } as Pos;
+                    /* If n is not on any hash chain, prev[n] is garbage but
+                     * its value will never be used.
+                     */
+                    n -= 1;
+                    if n == 0 {
+                        break;
+                    }
                 }
             }
 
@@ -1463,10 +1594,11 @@ unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
         if (*s).match_length >= MIN_MATCH {
             check_match(s, (*s).strstart, (*s).match_start, (*s).match_length as c_int);
 
-            bflush = _tr_tally(
+            _tr_tally_dist!(
                 s,
                 (*s).strstart - (*s).match_start,
                 (*s).match_length - MIN_MATCH,
+                bflush
             );
 
             (*s).lookahead -= (*s).match_length;
@@ -1474,7 +1606,8 @@ unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
             /* Insert new strings in the hash table only if the match length
              * is not too large. This saves time but degrades compression.
              */
-            if (*s).match_length <= (*s).max_insert_length() &&
+            if cfg!(not(feature = "fastest")) &&
+                (*s).match_length <= (*s).max_insert_length() &&
                 (*s).lookahead >= MIN_MATCH {
                 (*s).match_length -= 1; /* string at strstart already in hash table */
                 loop {
@@ -1502,7 +1635,7 @@ unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
         } else {
             /* No match, output a literal byte */
             Tracevv!("{}", *(*s).window.add((*s).strstart as usize) as char);
-            bflush = _tr_tally(s, 0, *(*s).window.add((*s).strstart as usize) as c_uint);
+            _tr_tally_lit!(s, *(*s).window.add((*s).strstart as usize), bflush);
             (*s).lookahead -= 1;
             (*s).strstart += 1;
         }
@@ -1620,7 +1753,8 @@ unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
              * is longer, truncate the previous match to a single literal.
              */
             Tracevv!("{}", *(*s).window.add((*s).strstart as usize - 1) as char);
-            if _tr_tally(s, 0, *(*s).window.add((*s).strstart as usize - 1) as c_uint) != 0 {
+            _tr_tally_lit!(s, *(*s).window.add((*s).strstart as usize - 1), bflush);
+            if bflush != 0 {
                 FLUSH_BLOCK_ONLY!(s, 0);
             }
             (*s).strstart += 1;
@@ -1640,7 +1774,7 @@ unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
     Assert!(flush != Z_NO_FLUSH, c"no flush?");
     if (*s).match_available != 0 {
         Tracevv!("{}", *(*s).window.add((*s).strstart as usize - 1) as char);
-        _tr_tally(s, 0, *(*s).window.add((*s).strstart as usize - 1) as c_uint);
+        _tr_tally_lit!(s, *(*s).window.add((*s).strstart as usize - 1), bflush);
         (*s).match_available = 0;
     }
     FLUSH_BLOCK!(s, flush == Z_FINISH);

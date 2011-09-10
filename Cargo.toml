@@ -1,6 +1,6 @@
 [package]
 name = "zlib"
-version = "1.0.9"
+version = "1.1.0"
 edition = "2024"
 license = "Zlib"
 description = "Rust translation of the zlib general purpose compression library"
@@ -30,6 +30,7 @@ test = false
 debug = []
 dump_bl_tree = ["debug"]
 dynamic_crc_table = []
+fastest = []
 force_static = []
 force_stored = []
 gen_trees_h = []
@@ -41,6 +42,7 @@ pkzip_bug_workaround = []
 slow = []
 unaligned_ok = []
 use_dict_head = []
+use_mmap = []
 
 [profile.dev]
 panic = "abort"

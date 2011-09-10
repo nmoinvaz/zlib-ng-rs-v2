@@ -46,7 +46,8 @@ unsafe extern "C" {
     fn vsprintf(s: *mut c_char, format: *const c_char, va: VaList) -> c_int;
 }
 
-const Z_BUFSIZE: uInt = 4096;
+const Z_BUFSIZE: uInt = 16384;
+const Z_PRINTF_BUFSIZE: usize = 4096;
 
 macro_rules! ALLOC {
     ($size:expr) => {
@@ -589,7 +590,7 @@ pub unsafe extern "C" fn gzwrite(file: gzFile, buf: voidp, len: c_uint) -> c_int
 #[cfg(not(feature = "no_deflate"))]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn gzprintf(file: gzFile, format: *const c_char, va: ...) -> c_int {
-    let mut buf: [c_char; Z_BUFSIZE as usize] = [0; Z_BUFSIZE as usize];
+    let mut buf: [c_char; Z_PRINTF_BUFSIZE] = [0; Z_PRINTF_BUFSIZE];
     let len: c_int;
 
     #[cfg(feature = "has_vsnprintf")]
