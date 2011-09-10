@@ -23,11 +23,12 @@ LDSHARED=$(CARGO) rustc --crate-type cdylib
 
 LIBS=libz.a
 SHAREDLIB=libz.so
-SHAREDLIBV=libz.so.1.2.0.7
+SHAREDLIBV=libz.so.1.2.0.8
 SHAREDLIBM=libz.so.1
 
 TAR=tar
 SHELL=/bin/sh
+EXE=
 
 prefix=/usr/local
 exec_prefix = ${prefix}
@@ -40,7 +41,7 @@ SRCS = lib.rs adler32.rs compress.rs crc32.rs gzio.rs uncompr.rs deflate.rs tree
        zutil.rs inflate.rs infback.rs inftrees.rs inffast.rs \
        inffixed.rs zconf.rs zlib.rs
 
-all: example minigzip
+all: example$(EXE) minigzip$(EXE)
 
 check: test
 test: all
@@ -64,18 +65,18 @@ $(SHAREDLIBV): $(SRCS) Cargo.toml
 	ln -s $@ $(SHAREDLIB)
 	ln -s $@ $(SHAREDLIBM)
 
-example: example.rs $(LIBS)
-	$(CARGO) build $(CARGOFLAGS) --bin $@
+example$(EXE): example.rs $(LIBS)
+	$(CARGO) build $(CARGOFLAGS) --bin example
 	cp $(TARGET)/$@ $@
 
-minigzip: minigzip.rs $(LIBS)
-	$(CARGO) build $(CARGOFLAGS) --bin $@
+minigzip$(EXE): minigzip.rs $(LIBS)
+	$(CARGO) build $(CARGOFLAGS) --bin minigzip
 	cp $(TARGET)/$@ $@
 
 install: $(LIBS)
-	-@if [ ! -d $(exec_prefix) ]; then mkdir $(exec_prefix); fi
-	-@if [ ! -d $(libdir) ]; then mkdir $(libdir); fi
-	-@if [ ! -d $(man3dir) ]; then mkdir $(man3dir); fi
+	-@if [ ! -d $(exec_prefix) ]; then mkdir -p $(exec_prefix); fi
+	-@if [ ! -d $(libdir) ]; then mkdir -p $(libdir); fi
+	-@if [ ! -d $(man3dir) ]; then mkdir -p $(man3dir); fi
 	cp $(LIBS) $(libdir)
 	cd $(libdir); chmod 755 $(LIBS)
 	cd $(libdir); if test -f $(SHAREDLIBV); then \
@@ -98,7 +99,8 @@ uninstall:
 mostlyclean: clean
 clean:
 	$(CARGO) clean
-	rm -f *~ example minigzip libz.* foo.gz so_locations \
+	rm -f *~ example$(EXE) minigzip$(EXE) \
+	   libz.* foo.gz so_locations \
 	   maketree contrib/infback9/*.o
 
 maintainer-clean: distclean

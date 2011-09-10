@@ -31,6 +31,69 @@ macro_rules! DO16 {
     ($buf:ident, $($s:ident),*) => { DO8!($buf, 0, $($s),*); DO8!($buf, 8, $($s),*); };
 }
 
+#[cfg(feature = "no_divide")]
+macro_rules! MOD {
+    ($a:ident) => {
+        if $a > (BASE << 16) {
+            $a -= BASE << 16;
+        }
+        if $a > (BASE << 15) {
+            $a -= BASE << 15;
+        }
+        if $a > (BASE << 14) {
+            $a -= BASE << 14;
+        }
+        if $a > (BASE << 13) {
+            $a -= BASE << 13;
+        }
+        if $a > (BASE << 12) {
+            $a -= BASE << 12;
+        }
+        if $a > (BASE << 11) {
+            $a -= BASE << 11;
+        }
+        if $a > (BASE << 10) {
+            $a -= BASE << 10;
+        }
+        if $a > (BASE << 9) {
+            $a -= BASE << 9;
+        }
+        if $a > (BASE << 8) {
+            $a -= BASE << 8;
+        }
+        if $a > (BASE << 7) {
+            $a -= BASE << 7;
+        }
+        if $a > (BASE << 6) {
+            $a -= BASE << 6;
+        }
+        if $a > (BASE << 5) {
+            $a -= BASE << 5;
+        }
+        if $a > (BASE << 4) {
+            $a -= BASE << 4;
+        }
+        if $a > (BASE << 3) {
+            $a -= BASE << 3;
+        }
+        if $a > (BASE << 2) {
+            $a -= BASE << 2;
+        }
+        if $a > (BASE << 1) {
+            $a -= BASE << 1;
+        }
+        if $a > BASE {
+            $a -= BASE;
+        }
+    };
+}
+#[cfg(not(feature = "no_divide"))]
+macro_rules! MOD {
+    ($a:ident) => {
+        $a %= BASE;
+    };
+}
+
 /* ========================================================================= */
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn adler32(adler: uLong, mut buf: *const Bytef, mut len: uInt) -> uLong {
@@ -56,8 +119,8 @@ pub unsafe extern "C" fn adler32(adler: uLong, mut buf: *const Bytef, mut len: u
             s2 += s1;
             k -= 1;
         }
-        s1 %= BASE;
-        s2 %= BASE;
+        MOD!(s1);
+        MOD!(s2);
     }
     (s2 << 16) | s1
 }
