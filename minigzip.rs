@@ -1,5 +1,5 @@
 /* minigzip.rs -- simulate gzip using the zlib compression library
- * Copyright (C) 1995-1996 Jean-loup Gailly.
+ * Copyright (C) 1995-1998 Jean-loup Gailly.
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -13,10 +13,10 @@
  * or in pipe mode.
  */
 
-/* $Id: minigzip.c,v 1.10 1996/07/24 13:41:04 me Exp $ */
+/* @(#) $Id$ */
 
 use z::zlib::*;
-use std::ffi::{CStr, CString, OsStr, OsString, c_int, c_uint};
+use std::ffi::{CStr, CString, OsStr, OsString, c_char, c_int, c_uint};
 use std::fs::{File, remove_file};
 use std::io::{Read, Write, stdin, stdout};
 use std::process::exit;
@@ -35,7 +35,7 @@ fn set_binary_mode(fd: c_int) {
 fn set_binary_mode(_fd: c_int) {}
 
 const GZ_SUFFIX: &CStr = c".gz";
-const SUFFIX_LEN: usize = GZ_SUFFIX.to_bytes_with_nul().len();
+const SUFFIX_LEN: usize = GZ_SUFFIX.count_bytes();
 
 const BUFLEN: usize = 4096;
 
@@ -178,21 +178,35 @@ unsafe fn file_uncompress(file: &OsStr) {
 
 
 /* ===========================================================================
- * Usage:  minigzip [-d] [files...]
+ * Usage:  minigzip [-d] [-f] [-h] [-1 to -9] [files...]
+ *   -d : decompress
+ *   -f : compress with Z_FILTERED
+ *   -h : compress with Z_HUFFMAN_ONLY
+ *   -1 to -9 : compression level
  */
 
 fn main() {
     let mut argv = std::env::args_os().peekable();
     let mut uncompr = false;
     let file: gzFile;
+    let mut outmode = *b"wb6 \0";
 
     prog.set(argv.next().unwrap_or_default().to_string_lossy().into_owned()).unwrap();
 
-    if let Some(arg) = argv.peek() {
-        uncompr = arg == "-d";
-        if uncompr {
-            argv.next();
+    while let Some(arg) = argv.peek() {
+        let arg = arg.as_encoded_bytes();
+        if arg == b"-d" {
+            uncompr = true;
+        } else if arg == b"-f" {
+            outmode[3] = b'f';
+        } else if arg == b"-h" {
+            outmode[3] = b'h';
+        } else if arg.len() == 2 && arg[0] == b'-' && arg[1] >= b'1' && arg[1] <= b'9' {
+            outmode[2] = arg[1];
+        } else {
+            break;
         }
+        argv.next();
     }
     unsafe {
         if argv.peek().is_none() {
@@ -205,7 +219,7 @@ fn main() {
                 }
                 gz_uncompress(file, stdout().lock());
             } else {
-                file = gzdopen(1, c"wb".as_ptr()); /* "wb9" for max compr. */
+                file = gzdopen(1, outmode.as_ptr() as *const c_char);
                 if file.is_null() {
                     error("can't gzdopen stdout");
                 }

@@ -1,9 +1,9 @@
 /* example.rs -- usage example of the zlib compression library
- * Copyright (C) 1995-1996 Jean-loup Gailly.
+ * Copyright (C) 1995-1998 Jean-loup Gailly.
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-/* $Id: example.c,v 1.16 1996/05/23 17:11:28 me Exp $ */
+/* @(#) $Id$ */
 
 use z::zlib::*;
 use std::ffi::{CStr, CString, c_int, c_uint};
@@ -71,16 +71,17 @@ unsafe fn test_gzio(
     let mut err: c_int = 0;
     let len: c_int = hello.count_bytes() as c_int + 1;
     let mut file: gzFile;
+    let pos: z_off_t;
 
     file = gzopen(out.as_ptr(), c"wb".as_ptr());
     if file.is_null() {
         eprintln!("gzopen error");
         exit(1);
     }
-
-    if gzwrite(file, hello.as_ptr() as voidp, len as c_uint) != len {
-        eprintln!("gzwrite err: {}", CStr::from_ptr(gzerror(file, &mut err)).to_string_lossy());
+    if gzprintf(file, c"%s, %s!".as_ptr(), c"hello".as_ptr(), c"hello".as_ptr()) != len - 1 {
+        eprintln!("gzprintf err: {}", CStr::from_ptr(gzerror(file, &mut err)).to_string_lossy());
     }
+    gzseek(file, 1, SEEK_CUR); /* add one zero byte */
     gzclose(file);
 
     file = gzopen(r#in.as_ptr(), c"rb".as_ptr());
@@ -93,13 +94,27 @@ unsafe fn test_gzio(
     if uncomprLen != len {
         eprintln!("gzread err: {}", CStr::from_ptr(gzerror(file, &mut err)).to_string_lossy());
     }
-    gzclose(file);
-
     if string(uncompr) != hello {
         eprintln!("bad gzread");
     } else {
         println!("gzread(): {}", string(uncompr).to_string_lossy());
     }
+
+    pos = gzseek(file, -7, SEEK_CUR);
+    if pos != 7 || gztell(file) != pos {
+        eprintln!("gzseek error, pos={}, gztell={}", pos, gztell(file));
+    }
+    uncomprLen = gzread(file, uncompr.as_mut_ptr() as voidp, uncomprLen as c_uint);
+    if uncomprLen != 7 {
+        eprintln!("gzread err after gzseek: {}", CStr::from_ptr(gzerror(file, &mut err)).to_string_lossy());
+    }
+    if string(uncompr).to_bytes() != &hello.to_bytes()[7..] {
+        eprintln!("bad gzread after gzseek");
+    } else {
+        println!("gzread() after gzseek: {}", string(uncompr).to_string_lossy());
+    }
+
+    gzclose(file);
 }
 
 /* ===========================================================================
@@ -153,11 +168,12 @@ unsafe fn test_inflate(compr: &mut [Byte], uncompr: &mut [Byte]) {
     d_stream.zfree = None;
     d_stream.opaque = std::ptr::null_mut();
 
+    d_stream.next_in = compr.as_mut_ptr();
+    d_stream.avail_in = 0;
+    d_stream.next_out = uncompr.as_mut_ptr();
+
     err = inflateInit(&mut d_stream);
     CHECK_ERR!(err, "inflateInit");
-
-    d_stream.next_in = compr.as_mut_ptr();
-    d_stream.next_out = uncompr.as_mut_ptr();
 
     while d_stream.total_out < uncompr.len() as uLong && d_stream.total_in < compr.len() as uLong {
         d_stream.avail_out = 1; /* force small buffers */
@@ -242,11 +258,11 @@ unsafe fn test_large_inflate(compr: &mut [Byte], uncompr: &mut [Byte]) {
     d_stream.zfree = None;
     d_stream.opaque = std::ptr::null_mut();
 
-    err = inflateInit(&mut d_stream);
-    CHECK_ERR!(err, "inflateInit");
-
     d_stream.next_in = compr.as_mut_ptr();
     d_stream.avail_in = compr.len() as uInt;
+
+    err = inflateInit(&mut d_stream);
+    CHECK_ERR!(err, "inflateInit");
 
     loop {
         d_stream.next_out = uncompr.as_mut_ptr(); /* discard the output */
@@ -314,12 +330,13 @@ unsafe fn test_sync(compr: &mut [Byte], uncompr: &mut [Byte]) {
     d_stream.zfree = None;
     d_stream.opaque = std::ptr::null_mut();
 
+    d_stream.next_in = compr.as_mut_ptr();
+    d_stream.avail_in = 2; /* just read the zlib header */
+
     err = inflateInit(&mut d_stream);
     CHECK_ERR!(err, "inflateInit");
 
-    d_stream.next_in = compr.as_mut_ptr();
     d_stream.next_out = uncompr.as_mut_ptr();
-    d_stream.avail_in = 2; /* just read the zlib header */
     d_stream.avail_out = uncompr.len() as uInt;
 
     inflate(&mut d_stream, Z_NO_FLUSH);
@@ -386,11 +403,11 @@ unsafe fn test_dict_inflate(compr: &mut [Byte], uncompr: &mut [Byte]) {
     d_stream.zfree = None;
     d_stream.opaque = std::ptr::null_mut();
 
-    err = inflateInit(&mut d_stream);
-    CHECK_ERR!(err, "inflateInit");
-
     d_stream.next_in = compr.as_mut_ptr();
     d_stream.avail_in = compr.len() as uInt;
+
+    err = inflateInit(&mut d_stream);
+    CHECK_ERR!(err, "inflateInit");
 
     d_stream.next_out = uncompr.as_mut_ptr();
     d_stream.avail_out = uncompr.len() as uInt;
@@ -431,6 +448,7 @@ fn main() {
         .collect();
     const comprLen: usize = 10000 * size_of::<c_int>(); /* don't overflow on MSDOS */
     const uncomprLen: usize = comprLen;
+    static myVersion: &CStr = ZLIB_VERSION;
     let mut compr: Vec<Byte> = vec![0; comprLen];
     let mut uncompr: Vec<Byte> = vec![0; uncomprLen];
     /* compr and uncompr are cleared to avoid reading uninitialized
@@ -438,7 +456,7 @@ fn main() {
      */
 
     unsafe {
-        if *zlibVersion() != ZLIB_VERSION.as_ptr().read() {
+        if *zlibVersion() != *myVersion.as_ptr() {
             eprintln!("incompatible zlib version");
             exit(1);
 

@@ -1,9 +1,9 @@
 /* uncompr.rs -- decompress a memory buffer
- * Copyright (C) 1995-1996 Jean-loup Gailly.
+ * Copyright (C) 1995-1998 Jean-loup Gailly.
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-/* $Id: uncompr.c,v 1.8 1996/01/30 21:59:26 me Exp $ */
+/* @(#) $Id$ */
 
 use crate::zlib::*;
 use core::ffi::c_int;
@@ -52,7 +52,7 @@ pub unsafe extern "C" fn uncompress(dest: *mut Bytef, destLen: *mut uLongf, sour
     err = inflate(&mut stream, Z_FINISH);
     if err != Z_STREAM_END {
         inflateEnd(&mut stream);
-        return err;
+        return if err == Z_OK { Z_BUF_ERROR } else { err };
     }
     *destLen = stream.total_out;
 
