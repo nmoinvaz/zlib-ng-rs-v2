@@ -149,7 +149,7 @@ pub unsafe extern "C" fn gzdopen(fd: c_int, mode: *const c_char) -> gzFile {
     if path.is_null() {
         return null_mut();
     }
-    sprintf(path, c"<fd:%d>".as_ptr(), fd);
+    sprintf(path, c"<fd:%d>".as_ptr(), fd); /* for debugging */
     gz = gz_open(path, fd, mode);
     free(path as voidp);
     gz
@@ -243,7 +243,7 @@ pub unsafe extern "C" fn gzseek64(file: gzFile, mut offset: z_off64_t, whence: c
     /* if within raw area while reading, just go there */
     if (*state).mode == GZ_READ && (*state).how == COPY &&
         (*state).pos + offset >= (*state).raw {
-        ret = LSEEK!((*state).fd, offset, SEEK_CUR);
+        ret = LSEEK!((*state).fd, offset - (*state).have as z_off64_t, SEEK_CUR);
         if ret == -1 {
             return -1;
         }

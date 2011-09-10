@@ -10,7 +10,7 @@
 
 /* @(#) $Id$ */
 
-use core::ffi::{CStr, c_char, c_int, c_uint, c_ulong};
+use core::ffi::{CStr, c_char, c_int, c_ulong};
 
 pub use crate::zlib::*;
 
@@ -74,19 +74,6 @@ pub type z_off64_t = off64_t;
 #[cfg(not(feature = "_largefile64_source"))]
 pub type z_off64_t = z_off_t;
 
-#[cfg(feature = "_largefile64_source")]
-macro_rules! F_OPEN64 {
-    ($name:expr, $mode:expr) => {
-        fopen64($name, $mode)
-    };
-}
-#[cfg(not(feature = "_largefile64_source"))]
-macro_rules! F_OPEN64 {
-    ($name:expr, $mode:expr) => {
-        fopen($name, $mode)
-    };
-}
-
          /* functions */
 
 pub unsafe fn errno() -> *mut c_int {
@@ -98,14 +85,6 @@ pub unsafe fn errno() -> *mut c_int {
         fn errno_location() -> *mut c_int;
     }
     errno_location()
-}
-
-pub unsafe fn zseterrno(err: c_int) {
-    *errno() = err;
-}
-
-pub unsafe fn zerrno() -> c_int {
-    *errno()
 }
 
 pub unsafe fn zmemcpy(dest: *mut Byte, source: *const Byte, len: uInt) {
@@ -293,7 +272,7 @@ pub unsafe extern "C" fn zError(err: c_int) -> *const c_char {
 }
 
 
-pub unsafe extern "C" fn zcalloc(opaque: voidpf, items: c_uint, size: c_uint) -> voidpf {
+pub unsafe extern "C" fn zcalloc(opaque: voidpf, items: uInt, size: uInt) -> voidpf {
     unsafe extern "C" {
         fn malloc(size: usize) -> voidp;
         fn calloc(items: usize, size: usize) -> voidp;
