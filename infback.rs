@@ -62,6 +62,7 @@ pub unsafe extern "C" fn inflateBackInit_(
     (*state).wsize = 1 << windowBits;
     (*state).window = window;
     (*state).write = 0;
+    (*state).whave = 0;
     Z_OK
 }
 
@@ -145,7 +146,7 @@ unsafe fn fixedtables(state: *mut inflate_state) {
    in() and out() are the call-back input and output functions.  When
    inflateBack() needs more input, it calls in().  When inflateBack() has
    filled the window with output, or when it completes with data in the
-   window, it called out() to write out the data.  The application must not
+   window, it calls out() to write out the data.  The application must not
    change the provided input until in() is called again or inflateBack()
    returns.  The application must not change the window/output buffer until
    inflateBack() returns.
@@ -255,6 +256,7 @@ pub unsafe extern "C" fn inflateBack(
     (*strm).msg = null_mut();
     (*state).mode = TYPE;
     (*state).last = 0;
+    (*state).whave = 0;
     next = (*strm).next_in;
     have = if !next.is_null() { (*strm).avail_in } else { 0 };
     hold = 0;
@@ -310,6 +312,7 @@ pub unsafe extern "C" fn inflateBack(
                 if left == 0 {
                     put = (*state).window;
                     left = (*state).wsize;
+                    (*state).whave = left;
                     if out.unwrap()(out_desc, put, left) != 0 {
                         ret = Z_BUF_ERROR;
                         break 'inf_leave;
@@ -507,6 +510,9 @@ pub unsafe extern "C" fn inflateBack(
                 /* use inflate_fast() if we have enough input and output */
                 if have >= 6 && left >= 258 {
                     RESTORE!();
+                    if (*state).whave < (*state).wsize {
+                        (*state).whave = (*state).wsize - left;
+                    }
                     inflate_fast(strm, (*state).wsize);
                     LOAD!();
                     continue;
@@ -605,7 +611,7 @@ pub unsafe extern "C" fn inflateBack(
                     (*state).offset += BITS!((*state).extra);
                     DROPBITS!((*state).extra);
                 }
-                if (*state).offset > (*state).wsize {
+                if (*state).offset > (*state).wsize - (if (*state).whave < (*state).wsize { left } else { 0 }) {
                     (*strm).msg = c"invalid distance too far back".as_ptr().cast_mut();
                     (*state).mode = BAD;
                     continue;

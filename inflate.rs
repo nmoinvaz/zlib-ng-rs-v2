@@ -9,7 +9,7 @@
  */
 
 use crate::adler32::adler32;
-#[cfg(not(feature = "no_gunzip"))]
+#[cfg(not(feature = "no_gzip"))]
 use crate::crc32::crc32;
 use crate::inffast::*;
 #[cfg(not(feature = "buildfixed"))]
@@ -20,8 +20,8 @@ use core::ffi::{c_char, c_int, c_uchar, c_uint, c_ulong, c_ushort};
 use core::ptr::null_mut;
 use inflate_mode::*;
 
-/* define the no_gunzip feature when compiling if you want to disable gzip header and
-   trailer decoding by inflate().  no_gunzip would be used to avoid linking in
+/* define the no_gzip feature when compiling if you want to disable gzip header and
+   trailer decoding by inflate().  no_gzip would be used to avoid linking in
    the crc code when it is not needed.  For shared libraries, gzip decoding
    should be left enabled. */
 
@@ -30,21 +30,21 @@ use inflate_mode::*;
 #[derive(Clone, Copy, PartialEq, PartialOrd)]
 pub enum inflate_mode {
     HEAD,       /* i: waiting for magic header */
-    #[cfg(not(feature = "no_gunzip"))]
+    #[cfg(not(feature = "no_gzip"))]
     FLAGS,      /* i: waiting for method and flags (gzip) */
-    #[cfg(not(feature = "no_gunzip"))]
+    #[cfg(not(feature = "no_gzip"))]
     TIME,       /* i: waiting for modification time (gzip) */
-    #[cfg(not(feature = "no_gunzip"))]
+    #[cfg(not(feature = "no_gzip"))]
     OS,         /* i: waiting for extra flags and operating system (gzip) */
-    #[cfg(not(feature = "no_gunzip"))]
+    #[cfg(not(feature = "no_gzip"))]
     EXLEN,      /* i: waiting for extra length (gzip) */
-    #[cfg(not(feature = "no_gunzip"))]
+    #[cfg(not(feature = "no_gzip"))]
     EXTRA,      /* i: waiting for extra bytes (gzip) */
-    #[cfg(not(feature = "no_gunzip"))]
+    #[cfg(not(feature = "no_gzip"))]
     NAME,       /* i: waiting for end of file name (gzip) */
-    #[cfg(not(feature = "no_gunzip"))]
+    #[cfg(not(feature = "no_gzip"))]
     COMMENT,    /* i: waiting for end of comment (gzip) */
-    #[cfg(not(feature = "no_gunzip"))]
+    #[cfg(not(feature = "no_gzip"))]
     HCRC,       /* i: waiting for header crc (gzip) */
     DICTID,     /* i: waiting for dictionary check value */
     DICT,       /* waiting for inflateSetDictionary() call */
@@ -61,7 +61,7 @@ pub enum inflate_mode {
             MATCH,      /* o: waiting for output space to copy string */
             LIT,        /* o: waiting for output space to write literal */
     CHECK,      /* i: waiting for 32-bit check value */
-    #[cfg(not(feature = "no_gunzip"))]
+    #[cfg(not(feature = "no_gzip"))]
     LENGTH,     /* i: waiting for 32-bit length (gzip) */
     DONE,       /* finished check, done -- remain here until reset */
     BAD,        /* got a data error -- remain here until reset */
@@ -106,6 +106,7 @@ pub struct inflate_state {
         /* sliding window */
     pub wbits: c_uint,          /* log base 2 of requested window size */
     pub wsize: c_uint,          /* window size or zero if not using window */
+    pub whave: c_uint,          /* valid bytes in the window */
     pub write: c_uint,          /* window write index */
     pub window: *mut c_uchar,   /* allocated sliding window, if needed */
         /* bit accumulator */
@@ -230,6 +231,7 @@ pub unsafe extern "C" fn inflateReset(strm: z_streamp) -> c_int {
     (*state).last = 0;
     (*state).havedict = 0;
     (*state).wsize = 0;
+    (*state).whave = 0;
     (*state).hold = 0;
     (*state).bits = 0;
     (*state).next = &raw mut (*state).codes as *mut code;
@@ -274,9 +276,11 @@ pub unsafe extern "C" fn inflateInit2_(
         windowBits = windowBits.wrapping_neg();
     } else {
         (*state).wrap = (windowBits >> 4) + 1;
-        #[cfg(not(feature = "no_gunzip"))]
+        #[cfg(not(feature = "no_gzip"))]
         {
-            windowBits &= 15;
+            if windowBits < 48 {
+                windowBits &= 15;
+            }
         }
     }
     if windowBits < 8 || windowBits > 15 {
@@ -470,6 +474,7 @@ unsafe fn updatewindow(strm: z_streamp, out: c_uint) -> c_int {
     if (*state).wsize == 0 {
         (*state).wsize = 1 << (*state).wbits;
         (*state).write = 0;
+        (*state).whave = 0;
     }
 
     /* copy state->wsize or less output bytes into the circular window */
@@ -477,6 +482,7 @@ unsafe fn updatewindow(strm: z_streamp, out: c_uint) -> c_int {
     if copy >= (*state).wsize {
         zmemcpy((*state).window, (*strm).next_out.sub((*state).wsize as usize), (*state).wsize);
         (*state).write = 0;
+        (*state).whave = (*state).wsize;
     } else {
         dist = (*state).wsize - (*state).write;
         if dist > copy {
@@ -487,10 +493,14 @@ unsafe fn updatewindow(strm: z_streamp, out: c_uint) -> c_int {
         if copy != 0 {
             zmemcpy((*state).window, (*strm).next_out.sub(copy as usize), copy);
             (*state).write = copy;
+            (*state).whave = (*state).wsize;
         } else {
             (*state).write += dist;
             if (*state).write == (*state).wsize {
                 (*state).write = 0;
+            }
+            if (*state).whave < (*state).wsize {
+                (*state).whave += dist;
             }
         }
     }
@@ -500,13 +510,13 @@ unsafe fn updatewindow(strm: z_streamp, out: c_uint) -> c_int {
 /* Macros for inflate(): */
 
 /* check function to use adler32() for zlib or crc32() for gzip */
-#[cfg(not(feature = "no_gunzip"))]
+#[cfg(not(feature = "no_gzip"))]
 macro_rules! UPDATE {
     ($state:expr, $check:expr, $buf:expr, $len:expr) => {
         if (*$state).flags != 0 { crc32($check, $buf, $len) } else { adler32($check, $buf, $len) }
     };
 }
-#[cfg(feature = "no_gunzip")]
+#[cfg(feature = "no_gzip")]
 macro_rules! UPDATE {
     ($state:expr, $check:expr, $buf:expr, $len:expr) => {
         adler32($check, $buf, $len)
@@ -620,13 +630,13 @@ pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
     let mut last: code;         /* parent table entry */
     let mut len: c_uint;        /* length to copy for repeats, bits to drop */
     let mut ret: c_int;         /* return code */
-    #[cfg(not(feature = "no_gunzip"))]
+    #[cfg(not(feature = "no_gzip"))]
     let mut hbuf: [c_uchar; 4] = [0; 4]; /* buffer for gzip header crc calculation */
     static order: [c_ushort; 19] = /* permutation of code lengths */
         [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15];
 
     /* check macros for header crc */
-    #[cfg(not(feature = "no_gunzip"))]
+    #[cfg(not(feature = "no_gzip"))]
     macro_rules! CRC2 {
         ($check:expr, $word:expr) => {
             hbuf[0] = ($word) as c_uchar;
@@ -635,7 +645,7 @@ pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
         };
     }
 
-    #[cfg(not(feature = "no_gunzip"))]
+    #[cfg(not(feature = "no_gzip"))]
     macro_rules! CRC4 {
         ($check:expr, $word:expr) => {
             hbuf[0] = ($word) as c_uchar;
@@ -743,7 +753,7 @@ pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
                     continue;
                 }
                 NEEDBITS!(16);
-                #[cfg(not(feature = "no_gunzip"))]
+                #[cfg(not(feature = "no_gzip"))]
                 {
                     if (*state).wrap & 2 != 0 && hold == 0x8b1f { /* gzip header */
                         (*state).check = crc32(0, null_mut(), 0);
@@ -754,7 +764,7 @@ pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
                     }
                     (*state).flags = 0; /* expect zlib header */
                 }
-                if (cfg!(not(feature = "no_gunzip")) && (*state).wrap & 1 == 0) || /* check if zlib header allowed */
+                if (cfg!(not(feature = "no_gzip")) && (*state).wrap & 1 == 0) || /* check if zlib header allowed */
                     ((BITS!(8) << 8) as c_ulong + (hold >> 8)) % 31 != 0 {
                     (*strm).msg = c"incorrect header check".as_ptr().cast_mut();
                     (*state).mode = BAD;
@@ -777,7 +787,7 @@ pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
                 (*state).mode = if hold & 0x200 != 0 { DICTID } else { TYPE };
                 INITBITS!();
             }
-            #[cfg(not(feature = "no_gunzip"))]
+            #[cfg(not(feature = "no_gzip"))]
             FLAGS => {
                 NEEDBITS!(16);
                 (*state).flags = hold as c_int;
@@ -797,7 +807,7 @@ pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
                 INITBITS!();
                 (*state).mode = TIME;
             }
-            #[cfg(not(feature = "no_gunzip"))]
+            #[cfg(not(feature = "no_gzip"))]
             TIME => {
                 NEEDBITS!(32);
                 if (*state).flags & 0x0200 != 0 {
@@ -806,7 +816,7 @@ pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
                 INITBITS!();
                 (*state).mode = OS;
             }
-            #[cfg(not(feature = "no_gunzip"))]
+            #[cfg(not(feature = "no_gzip"))]
             OS => {
                 NEEDBITS!(16);
                 if (*state).flags & 0x0200 != 0 {
@@ -815,7 +825,7 @@ pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
                 INITBITS!();
                 (*state).mode = EXLEN;
             }
-            #[cfg(not(feature = "no_gunzip"))]
+            #[cfg(not(feature = "no_gzip"))]
             EXLEN => {
                 if (*state).flags & 0x0400 != 0 {
                     NEEDBITS!(16);
@@ -827,7 +837,7 @@ pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
                 }
                 (*state).mode = EXTRA;
             }
-            #[cfg(not(feature = "no_gunzip"))]
+            #[cfg(not(feature = "no_gzip"))]
             EXTRA => {
                 if (*state).flags & 0x0400 != 0 {
                     copy = (*state).length;
@@ -848,7 +858,7 @@ pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
                 }
                 (*state).mode = NAME;
             }
-            #[cfg(not(feature = "no_gunzip"))]
+            #[cfg(not(feature = "no_gzip"))]
             NAME => {
                 if (*state).flags & 0x0800 != 0 {
                     if have == 0 {
@@ -873,7 +883,7 @@ pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
                 }
                 (*state).mode = COMMENT;
             }
-            #[cfg(not(feature = "no_gunzip"))]
+            #[cfg(not(feature = "no_gzip"))]
             COMMENT => {
                 if (*state).flags & 0x1000 != 0 {
                     if have == 0 {
@@ -898,7 +908,7 @@ pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
                 }
                 (*state).mode = HCRC;
             }
-            #[cfg(not(feature = "no_gunzip"))]
+            #[cfg(not(feature = "no_gzip"))]
             HCRC => {
                 if (*state).flags & 0x0200 != 0 {
                     NEEDBITS!(16);
@@ -1204,7 +1214,7 @@ pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
                     (*state).offset += BITS!((*state).extra);
                     DROPBITS!((*state).extra);
                 }
-                if (*state).offset > (if (*state).wsize != 0 { (*state).wsize } else { out - left }) {
+                if (*state).offset > (*state).whave + out - left {
                     (*strm).msg = c"invalid distance too far back".as_ptr().cast_mut();
                     (*state).mode = BAD;
                     continue;
@@ -1270,7 +1280,7 @@ pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
                         (*strm).adler = (*state).check;
                     }
                     out = left;
-                    if (if cfg!(not(feature = "no_gunzip")) && (*state).flags != 0 {
+                    if (if cfg!(not(feature = "no_gzip")) && (*state).flags != 0 {
                         hold
                     } else {
                         REVERSE!(hold)
@@ -1282,16 +1292,16 @@ pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
                     INITBITS!();
                     Tracev!("inflate:   check matches trailer\n");
                 }
-                #[cfg(not(feature = "no_gunzip"))]
+                #[cfg(not(feature = "no_gzip"))]
                 {
                     (*state).mode = LENGTH;
                 }
-                #[cfg(feature = "no_gunzip")]
+                #[cfg(feature = "no_gzip")]
                 {
                     (*state).mode = DONE;
                 }
             }
-            #[cfg(not(feature = "no_gunzip"))]
+            #[cfg(not(feature = "no_gzip"))]
             LENGTH => {
                 if (*state).wrap != 0 && (*state).flags != 0 {
                     NEEDBITS!(32);
@@ -1390,8 +1400,10 @@ pub unsafe extern "C" fn inflateSetDictionary(strm: z_streamp, dictionary: *cons
     }
     if dictLength > (*state).wsize {
         zmemcpy((*state).window, dictionary.add((dictLength - (*state).wsize) as usize), (*state).wsize);
+        (*state).whave = (*state).wsize;
     } else {
         zmemcpy((*state).window.add(((*state).wsize - dictLength) as usize), dictionary, dictLength);
+        (*state).whave = dictLength;
     }
     (*state).havedict = 1;
     Tracev!("inflate:   dictionary set\n");
