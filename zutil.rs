@@ -249,7 +249,6 @@ pub unsafe extern "C" fn zlibCompileFlags() -> uLong {
 #[cfg(feature = "debug")]
 pub const verbose: c_int = 0;
 #[cfg(feature = "debug")]
-#[unsafe(no_mangle)]
 pub static mut z_verbose: c_int = verbose;
 
 #[cfg(feature = "debug")]
