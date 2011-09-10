@@ -28,7 +28,7 @@ libdir=${libdir-'${exec_prefix}/lib'}
 includedir=${includedir-'${prefix}/include'}
 mandir=${mandir-'${prefix}/share/man'}
 shared_ext='.so'
-shared=0
+shared=1
 old_cargo="$CARGO"
 old_cargoflags="$CARGOFLAGS"
 
@@ -44,11 +44,13 @@ case "$1" in
     -e*=* | --eprefix=*) exec_prefix=`echo $1 | sed 's/[-a-z_]*=//'`; shift;;
     -l*=* | --libdir=*) libdir=`echo $1 | sed 's/[-a-z_]*=//'`; shift;;
     -i*=* | --includedir=*) includedir=`echo $1 | sed 's/[-a-z_]*=//'`;shift;;
+    -u*=* | --uname=*) uname=`echo $1 | sed 's/[-a-z_]*=//'`;shift;;
     -p* | --prefix) prefix="$2"; shift; shift;;
     -e* | --eprefix) exec_prefix="$2"; shift; shift;;
     -l* | --libdir) libdir="$2"; shift; shift;;
     -i* | --includedir) includedir="$2"; shift; shift;;
     -s* | --shared | --enable-shared) shared=1; shift;;
+    -t | --static) shared=0; shift;;
     --sysconfdir=*) echo "ignored option: --sysconfdir"; shift;;
     --localstatedir=*) echo "ignored option: --localstatedir"; shift;;
     *) echo "unknown option: $1"; echo "$0 --help for help"; exit 1;;
@@ -58,7 +60,10 @@ done
 CARGO=${CARGO-cargo}
 CARGOFLAGS=${CARGOFLAGS-"--release"}
 TARGET=${TARGET-"target/release"}
-case `(uname -s || echo unknown) 2>/dev/null` in
+if test -z $uname; then
+  uname=`(uname -s || echo unknown) 2>/dev/null`
+fi
+case "$uname" in
 Linux | linux | GNU | GNU/*) LDSHARED=${LDSHARED-"env RUSTFLAGS=-Clink-arg=-Wl,-soname,libz.so.1 $CARGO rustc --crate-type cdylib"};;
 CYGWIN* | Cygwin* | cygwin* | OS/2* )
            EXE='.exe';;
@@ -90,7 +95,42 @@ if test $shared -eq 1; then
   fi
 fi
 if test $shared -eq 0; then
+  ALL="allstatic"
   echo Building static library $LIBS version $VER with $CARGO.
+else
+  ALL="allstatic allshared"
+fi
+
+cat > ztest$$.rs <<EOF
+use std::ffi::{c_int, c_void};
+unsafe extern "C" {
+    fn fseeko64(file: *mut c_void, offset: i64, whence: c_int) -> c_int;
+}
+fn main() {
+    unsafe { fseeko64(std::ptr::null_mut(), 0, 0) };
+}
+EOF
+if test "`(${RUSTC-rustc} ztest$$.rs) 2>&1`" = ""; then
+  CARGOFLAGS="$CARGOFLAGS --features _largefile64_source"
+  echo "Checking for off64_t... Yes."
+  echo "Checking for fseeko... Yes."
+else
+  echo "Checking for off64_t... No."
+  cat > ztest$$.rs <<EOF
+use std::ffi::{c_int, c_void};
+unsafe extern "C" {
+    fn fseeko(file: *mut c_void, offset: i64, whence: c_int) -> c_int;
+}
+fn main() {
+    unsafe { fseeko(std::ptr::null_mut(), 0, 0) };
+}
+EOF
+  if test "`(${RUSTC-rustc} ztest$$.rs) 2>&1`" = ""; then
+    echo "Checking for fseeko... Yes."
+  else
+    CARGOFLAGS="$CARGOFLAGS --features no_fseeko"
+    echo "Checking for fseeko... No."
+  fi
 fi
 
 cat > ztest$$.rs <<EOF
@@ -150,6 +190,7 @@ sed < Makefile.in "
 /^libdir *=/s#=.*#=$libdir#
 /^includedir *=/s#=.*#=$includedir#
 /^mandir *=/s#=.*#=$mandir#
+/^all: */s#:.*#: $ALL#
 " > Makefile
 
 sed < zlib.pc.in "

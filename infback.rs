@@ -1,5 +1,5 @@
 /* infback.rs -- inflate using a call-back interface
- * Copyright (C) 1995-2005 Mark Adler
+ * Copyright (C) 1995-2006 Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -183,7 +183,7 @@ pub unsafe extern "C" fn inflateBack(
     let mut bits: c_uint;       /* bits in bit buffer */
     let mut copy: c_uint;       /* number of stored or match bytes to copy */
     let mut from: *mut c_uchar; /* where to copy match bytes from */
-    let mut this: code;         /* current decoding table entry */
+    let mut here: code;         /* current decoding table entry */
     let mut last: code;         /* parent table entry */
     let mut len: c_uint;        /* length to copy for repeats, bits to drop */
     let mut ret: c_int;         /* return code */
@@ -434,21 +434,21 @@ pub unsafe extern "C" fn inflateBack(
                 (*state).have = 0;
                 while (*state).have < (*state).nlen + (*state).ndist {
                     loop {
-                        this = *(*state).lencode.add(BITS!((*state).lenbits) as usize);
-                        if this.bits as c_uint <= bits {
+                        here = *(*state).lencode.add(BITS!((*state).lenbits) as usize);
+                        if here.bits as c_uint <= bits {
                             break;
                         }
                         PULLBYTE!();
                     }
-                    if this.val < 16 {
-                        NEEDBITS!(this.bits);
-                        DROPBITS!(this.bits);
-                        (*state).lens[(*state).have as usize] = this.val;
+                    if here.val < 16 {
+                        NEEDBITS!(here.bits);
+                        DROPBITS!(here.bits);
+                        (*state).lens[(*state).have as usize] = here.val;
                         (*state).have += 1;
                     } else {
-                        if this.val == 16 {
-                            NEEDBITS!(this.bits + 2);
-                            DROPBITS!(this.bits);
+                        if here.val == 16 {
+                            NEEDBITS!(here.bits + 2);
+                            DROPBITS!(here.bits);
                             if (*state).have == 0 {
                                 (*strm).msg = c"invalid bit length repeat".as_ptr().cast_mut();
                                 (*state).mode = BAD;
@@ -457,15 +457,15 @@ pub unsafe extern "C" fn inflateBack(
                             len = (*state).lens[(*state).have as usize - 1] as c_uint;
                             copy = 3 + BITS!(2);
                             DROPBITS!(2);
-                        } else if this.val == 17 {
-                            NEEDBITS!(this.bits + 3);
-                            DROPBITS!(this.bits);
+                        } else if here.val == 17 {
+                            NEEDBITS!(here.bits + 3);
+                            DROPBITS!(here.bits);
                             len = 0;
                             copy = 3 + BITS!(3);
                             DROPBITS!(3);
                         } else {
-                            NEEDBITS!(this.bits + 7);
-                            DROPBITS!(this.bits);
+                            NEEDBITS!(here.bits + 7);
+                            DROPBITS!(here.bits);
                             len = 0;
                             copy = 11 + BITS!(7);
                             DROPBITS!(7);
@@ -526,31 +526,31 @@ pub unsafe extern "C" fn inflateBack(
 
                 /* get a literal, length, or end-of-block code */
                 loop {
-                    this = *(*state).lencode.add(BITS!((*state).lenbits) as usize);
-                    if this.bits as c_uint <= bits {
+                    here = *(*state).lencode.add(BITS!((*state).lenbits) as usize);
+                    if here.bits as c_uint <= bits {
                         break;
                     }
                     PULLBYTE!();
                 }
-                if this.op != 0 && (this.op & 0xf0) == 0 {
-                    last = this;
+                if here.op != 0 && (here.op & 0xf0) == 0 {
+                    last = here;
                     loop {
-                        this = *(*state).lencode.add(last.val as usize +
+                        here = *(*state).lencode.add(last.val as usize +
                                                      (BITS!(last.bits + last.op) >> last.bits) as usize);
-                        if last.bits as c_uint + this.bits as c_uint <= bits {
+                        if last.bits as c_uint + here.bits as c_uint <= bits {
                             break;
                         }
                         PULLBYTE!();
                     }
                     DROPBITS!(last.bits);
                 }
-                DROPBITS!(this.bits);
-                (*state).length = this.val as c_uint;
+                DROPBITS!(here.bits);
+                (*state).length = here.val as c_uint;
 
                 /* process literal */
-                if this.op == 0 {
-                    Tracecv!(this.val >= 0x20 && this.val < 0x7f, "inflate:         literal '{}'\n", this.val as u8 as char);
-                    Tracecv!(this.val < 0x20 || this.val >= 0x7f, "inflate:         literal 0x{:02x}\n", this.val);
+                if here.op == 0 {
+                    Tracecv!(here.val >= 0x20 && here.val < 0x7f, "inflate:         literal '{}'\n", here.val as u8 as char);
+                    Tracecv!(here.val < 0x20 || here.val >= 0x7f, "inflate:         literal 0x{:02x}\n", here.val);
                     ROOM!();
                     *put = (*state).length as c_uchar;
                     put = put.add(1);
@@ -560,21 +560,21 @@ pub unsafe extern "C" fn inflateBack(
                 }
 
                 /* process end of block */
-                if this.op & 32 != 0 {
+                if here.op & 32 != 0 {
                     Tracevv!("inflate:         end of block\n");
                     (*state).mode = TYPE;
                     continue;
                 }
 
                 /* invalid code */
-                if this.op & 64 != 0 {
+                if here.op & 64 != 0 {
                     (*strm).msg = c"invalid literal/length code".as_ptr().cast_mut();
                     (*state).mode = BAD;
                     continue;
                 }
 
                 /* length code -- get extra bits, if any */
-                (*state).extra = this.op as c_uint & 15;
+                (*state).extra = here.op as c_uint & 15;
                 if (*state).extra != 0 {
                     NEEDBITS!((*state).extra);
                     (*state).length += BITS!((*state).extra);
@@ -584,34 +584,34 @@ pub unsafe extern "C" fn inflateBack(
 
                 /* get distance code */
                 loop {
-                    this = *(*state).distcode.add(BITS!((*state).distbits) as usize);
-                    if this.bits as c_uint <= bits {
+                    here = *(*state).distcode.add(BITS!((*state).distbits) as usize);
+                    if here.bits as c_uint <= bits {
                         break;
                     }
                     PULLBYTE!();
                 }
-                if (this.op & 0xf0) == 0 {
-                    last = this;
+                if (here.op & 0xf0) == 0 {
+                    last = here;
                     loop {
-                        this = *(*state).distcode.add(last.val as usize +
+                        here = *(*state).distcode.add(last.val as usize +
                                                       (BITS!(last.bits + last.op) >> last.bits) as usize);
-                        if last.bits as c_uint + this.bits as c_uint <= bits {
+                        if last.bits as c_uint + here.bits as c_uint <= bits {
                             break;
                         }
                         PULLBYTE!();
                     }
                     DROPBITS!(last.bits);
                 }
-                DROPBITS!(this.bits);
-                if this.op & 64 != 0 {
+                DROPBITS!(here.bits);
+                if here.op & 64 != 0 {
                     (*strm).msg = c"invalid distance code".as_ptr().cast_mut();
                     (*state).mode = BAD;
                     continue;
                 }
-                (*state).offset = this.val as c_uint;
+                (*state).offset = here.val as c_uint;
 
                 /* get distance extra bits, if any */
-                (*state).extra = this.op as c_uint & 15;
+                (*state).extra = here.op as c_uint & 15;
                 if (*state).extra != 0 {
                     NEEDBITS!((*state).extra);
                     (*state).offset += BITS!((*state).extra);
