@@ -3,7 +3,7 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-/* $Id: gzio.c,v 1.4 1995/04/14 14:50:52 jloup Exp $ */
+/* $Id: gzio.c,v 1.5 1995/04/29 17:13:56 jloup Exp $ */
 
 use crate::zutil::*;
 use core::ffi::{c_char, c_int, c_long, c_uint};
@@ -397,7 +397,7 @@ pub unsafe extern "C" fn gzflush(file: gzFile, flush: c_int) -> c_int {
         if len != 0 {
             if fwrite((*s).outbuf as voidp, 1, len as usize, (*s).file) != len as usize {
                 (*s).z_err = Z_ERRNO;
-                break;
+                return Z_ERRNO;
             }
             (*s).stream.next_out = (*s).outbuf;
             (*s).stream.avail_out = Z_BUFSIZE;
@@ -407,16 +407,16 @@ pub unsafe extern "C" fn gzflush(file: gzFile, flush: c_int) -> c_int {
         }
         (*s).z_err = deflate(&raw mut (*s).stream, flush);
 
-        if (*s).z_err != Z_OK {
-            break;
-        }
-
         /* deflate has finished flushing only when it hasn't used up
          * all the available space in the output buffer:
          */
-        done = (*s).stream.avail_out != 0;
+        done = (*s).stream.avail_out != 0 || (*s).z_err == Z_STREAM_END;
+
+        if (*s).z_err != Z_OK && (*s).z_err != Z_STREAM_END {
+            break;
+        }
     }
-    (*s).z_err
+    if (*s).z_err == Z_STREAM_END { Z_OK } else { (*s).z_err }
 }
 
 /* ===========================================================================
@@ -454,6 +454,7 @@ unsafe fn getLong(buf: *mut Byte) -> uLong {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn gzclose(file: gzFile) -> c_int {
     let mut n: uInt;
+    let err: c_int;
     let s = file as *mut gz_stream;
 
     if s.is_null() {
@@ -461,7 +462,11 @@ pub unsafe extern "C" fn gzclose(file: gzFile) -> c_int {
     }
 
     if (*s).mode == b'w' {
-        gzflush(file, Z_FINISH);
+        err = gzflush(file, Z_FINISH);
+        if err != Z_OK {
+            return destroy(s);
+        }
+
         putLong((*s).file, (*s).crc);
         putLong((*s).file, (*s).stream.total_in);
 

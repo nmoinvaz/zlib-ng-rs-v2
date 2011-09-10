@@ -3,7 +3,7 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-/* $Id: example.c,v 1.5 1995/04/14 20:35:56 jloup Exp $ */
+/* $Id: example.c,v 1.6 1995/04/29 16:53:46 jloup Exp $ */
 
 use gz::zlib::*;
 use std::ffi::{CStr, CString, c_int, c_uint};
@@ -101,9 +101,9 @@ unsafe fn test_gzio(
 }
 
 /* ===========================================================================
- * Test deflate() with small buffers, return the compressed length.
+ * Test deflate() with small buffers
  */
-unsafe fn test_deflate(compr: &mut [Byte]) -> uLong {
+unsafe fn test_deflate(compr: &mut [Byte]) {
     let mut c_stream: z_stream = std::mem::zeroed(); /* compression stream */
     let mut err: c_int;
     let len: uLong = hello.count_bytes() as uLong + 1;
@@ -127,16 +127,14 @@ unsafe fn test_deflate(compr: &mut [Byte]) -> uLong {
     loop {
         c_stream.avail_out = 1;
         err = deflate(&mut c_stream, Z_FINISH);
-        CHECK_ERR!(err, "deflate");
-        if c_stream.avail_out != 0 {
+        if err == Z_STREAM_END {
             break;
         }
+        CHECK_ERR!(err, "deflate");
     }
 
     err = deflateEnd(&mut c_stream);
     CHECK_ERR!(err, "deflateEnd");
-
-    c_stream.total_out
 }
 
 /* ===========================================================================

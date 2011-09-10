@@ -152,7 +152,7 @@ pub unsafe fn inflate_blocks(
                     }
                     _ => { /* illegal */
                         DUMPBITS!(3);
-                        (*s).mode = ERROR;
+                        (*s).mode = INF_ERROR;
                         (*z).msg = c"invalid block type".as_ptr().cast_mut();
                         r = Z_DATA_ERROR;
                         LEAVE!()
@@ -162,7 +162,7 @@ pub unsafe fn inflate_blocks(
             LENS => {
                 NEEDBITS!(32);
                 if !b >> 16 != (b & 0xffff) {
-                    (*s).mode = ERROR;
+                    (*s).mode = INF_ERROR;
                     (*z).msg = c"invalid stored block lengths".as_ptr().cast_mut();
                     r = Z_DATA_ERROR;
                     LEAVE!()
@@ -189,7 +189,7 @@ pub unsafe fn inflate_blocks(
                 (*s).sub.trees.table = t;
                 #[cfg(not(feature = "pkzip_bug_workaround"))]
                 if (t & 0x1f) > 29 || ((t >> 5) & 0x1f) > 29 {
-                    (*s).mode = ERROR;
+                    (*s).mode = INF_ERROR;
                     (*z).msg = c"too many length or distance symbols".as_ptr().cast_mut();
                     r = Z_DATA_ERROR;
                     LEAVE!()
@@ -227,7 +227,7 @@ pub unsafe fn inflate_blocks(
                 );
                 if r != Z_OK {
                     if r == Z_DATA_ERROR {
-                        (*s).mode = ERROR;
+                        (*s).mode = INF_ERROR;
                     }
                     LEAVE!()
                 }
@@ -261,7 +261,7 @@ pub unsafe fn inflate_blocks(
                         i = (*s).sub.trees.index;
                         t = (*s).sub.trees.table;
                         if i + j > 258 + (t & 0x1f) + ((t >> 5) & 0x1f) || (c == 16 && i < 1) {
-                            (*s).mode = ERROR;
+                            (*s).mode = INF_ERROR;
                             (*z).msg = c"invalid bit length repeat".as_ptr().cast_mut();
                             r = Z_DATA_ERROR;
                             LEAVE!()
@@ -301,7 +301,7 @@ pub unsafe fn inflate_blocks(
                     );
                     if e != Z_OK {
                         if e == Z_DATA_ERROR {
-                            (*s).mode = ERROR;
+                            (*s).mode = INF_ERROR;
                         }
                         r = e;
                         LEAVE!()
@@ -327,7 +327,17 @@ pub unsafe fn inflate_blocks(
                 r = Z_OK;
                 inflate_codes_free((*s).sub.codes, z);
                 LOAD!();
-                (*s).mode = if (*s).last != 0 { DRY } else { TYPE };
+                if (*s).last == 0 {
+                    (*s).mode = TYPE;
+                    continue;
+                }
+                if k > 7 { /* return unused byte, if any */
+                    Assert!(k < 16, c"inflate_codes grabbed too many bytes");
+                    k -= 8;
+                    n += 1;
+                    p = p.sub(1); /* can always return one */
+                }
+                (*s).mode = DRY;
             }
             DRY => {
                 FLUSH!();
@@ -340,7 +350,7 @@ pub unsafe fn inflate_blocks(
                 r = Z_STREAM_END;
                 LEAVE!()
             }
-            ERROR => {
+            INF_ERROR => {
                 r = Z_DATA_ERROR;
                 LEAVE!()
             }
@@ -353,9 +363,7 @@ pub unsafe fn inflate_blocks_free(
     s: *mut inflate_blocks_state,
     z: *mut z_stream,
     c: *mut uLong, /* check value on output */
-    e: *mut c_int, /* possible leftover byte to return */
 ) -> c_int {
-    *e = if (*s).bitk > 7 { ((*s).bitb >> ((*s).bitk & 7)) as c_int & 0xff } else { -1 };
     if (*s).checkfn.is_some() {
         *c = (*s).check;
     }
