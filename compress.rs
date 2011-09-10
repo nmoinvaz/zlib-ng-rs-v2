@@ -1,5 +1,5 @@
 /* compress.rs -- compress a memory buffer
- * Copyright (C) 1995-2003 Jean-loup Gailly.
+ * Copyright (C) 1995-2005 Jean-loup Gailly.
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -78,5 +78,6 @@ pub unsafe extern "C" fn compress(dest: *mut Bytef, destLen: *mut uLongf, source
  */
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn compressBound(sourceLen: uLong) -> uLong {
-    sourceLen.wrapping_add(sourceLen >> 12).wrapping_add(sourceLen >> 14).wrapping_add(11)
+    sourceLen.wrapping_add(sourceLen >> 12).wrapping_add(sourceLen >> 14)
+        .wrapping_add(sourceLen >> 25).wrapping_add(13)
 }

@@ -1,5 +1,5 @@
 /* deflate.rs -- internal compression state
- * Copyright (C) 1995-2004 Jean-loup Gailly
+ * Copyright (C) 1995-2005 Jean-loup Gailly
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -396,7 +396,7 @@ macro_rules! _tr_tally_dist {
 /* @(#) $Id$ */
 
 #[used]
-pub static deflate_copyright: [u8; 53] = *b" deflate 1.2.3 Copyright 1995-2005 Jean-loup Gailly \0";
+pub static deflate_copyright: [u8; 55] = *b" deflate 1.2.3.1 Copyright 1995-2005 Jean-loup Gailly \0";
 /*
   If you use the zlib library in a product, an acknowledgment is welcome
   in the documentation of your product. If for some reason you cannot
@@ -814,33 +814,79 @@ pub unsafe extern "C" fn deflateTune(
  * resulting from using fixed blocks instead of stored blocks, which deflate
  * can emit on compressed data for some combinations of the parameters.
  *
- * This function could be more sophisticated to provide closer upper bounds
- * for every combination of windowBits and memLevel, as well as wrap.
- * But even the conservative upper bound of about 14% expansion does not
- * seem onerous for output buffer allocation.
+ * This function could be more sophisticated to provide closer upper bounds for
+ * every combination of windowBits and memLevel.  But even the conservative
+ * upper bound of about 14% expansion does not seem onerous for output buffer
+ * allocation.
  */
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn deflateBound(strm: z_streamp, sourceLen: uLong) -> uLong {
     let s: *mut deflate_state;
-    let destLen: uLong;
+    let complen: uLong;
+    let mut wraplen: uLong;
+    let mut str: *mut Bytef;
 
-    /* conservative upper bound */
-    destLen = sourceLen.wrapping_add(sourceLen.wrapping_add(7) >> 3)
-        .wrapping_add(sourceLen.wrapping_add(63) >> 6).wrapping_add(11);
+    /* conservative upper bound for compressed data */
+    complen = sourceLen.wrapping_add(sourceLen.wrapping_add(7) >> 3)
+        .wrapping_add(sourceLen.wrapping_add(63) >> 6).wrapping_add(5);
 
-    /* if can't get parameters, return conservative bound */
+    /* if can't get parameters, return conservative bound plus zlib wrapper */
     if strm.is_null() || (*strm).state.is_null() {
-        return destLen;
+        return complen.wrapping_add(6);
+    }
+
+    /* compute wrapper length */
+    s = (*strm).state as *mut deflate_state;
+    match (*s).wrap {
+        0 => {                              /* raw deflate */
+            wraplen = 0;
+        }
+        1 => {                              /* zlib wrapper */
+            wraplen = 6 + if (*s).strstart != 0 { 4 } else { 0 };
+        }
+        2 => {                              /* gzip wrapper */
+            wraplen = 18;
+            if !(*s).gzhead.is_null() {     /* user-supplied gzip header */
+                if !(*(*s).gzhead).extra.is_null() {
+                    wraplen += (2 as uInt).wrapping_add((*(*s).gzhead).extra_len) as uLong;
+                }
+                str = (*(*s).gzhead).name;
+                if !str.is_null() {
+                    loop {
+                        wraplen += 1;
+                        str = str.add(1);
+                        if *str.sub(1) == 0 {
+                            break;
+                        }
+                    }
+                }
+                str = (*(*s).gzhead).comment;
+                if !str.is_null() {
+                    loop {
+                        wraplen += 1;
+                        str = str.add(1);
+                        if *str.sub(1) == 0 {
+                            break;
+                        }
+                    }
+                }
+                if (*(*s).gzhead).hcrc != 0 {
+                    wraplen += 2;
+                }
+            }
+        }
+        _ => {                              /* for compiler happiness */
+            wraplen = 6;
+        }
     }
 
     /* if not default parameters, return conservative bound */
-    s = (*strm).state as *mut deflate_state;
     if (*s).w_bits != 15 || (*s).hash_bits != 8 + 7 {
-        return destLen;
+        return complen.wrapping_add(wraplen);
     }
 
     /* default settings: return tight bound for that case */
-    compressBound(sourceLen)
+    compressBound(sourceLen).wrapping_sub(6).wrapping_add(wraplen)
 }
 
 /* =========================================================================
