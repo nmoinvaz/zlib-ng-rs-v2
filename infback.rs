@@ -1,5 +1,5 @@
 /* infback.rs -- inflate using a call-back interface
- * Copyright (C) 1995-2008 Mark Adler
+ * Copyright (C) 1995-2009 Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -62,7 +62,7 @@ pub unsafe extern "C" fn inflateBackInit_(
     (*state).wbits = windowBits as c_uint;
     (*state).wsize = 1 << windowBits;
     (*state).window = window;
-    (*state).write = 0;
+    (*state).wnext = 0;
     (*state).whave = 0;
     Z_OK
 }

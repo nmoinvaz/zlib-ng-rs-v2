@@ -105,7 +105,7 @@ pub struct inflate_state {
     pub wbits: c_uint,          /* log base 2 of requested window size */
     pub wsize: c_uint,          /* window size or zero if not using window */
     pub whave: c_uint,          /* valid bytes in the window */
-    pub write: c_uint,          /* window write index */
+    pub wnext: c_uint,          /* window write index */
     pub window: *mut c_uchar,   /* allocated sliding window, if needed */
         /* bit accumulator */
     pub hold: c_ulong,          /* input bit accumulator */
@@ -181,7 +181,7 @@ pub struct inflate_state {
  * - Rearrange window copies in inflate_fast() for speed and simplification
  * - Unroll last copy for window match in inflate_fast()
  * - Use local copies of window variables in inflate_fast() for speed
- * - Pull out common write == 0 case for speed in inflate_fast()
+ * - Pull out common wnext == 0 case for speed in inflate_fast()
  * - Make op and len in inflate_fast() unsigned for consistency
  * - Add FAR to lcode and dcode declarations in inflate_fast()
  * - Simplified bad distance check in inflate_fast()
@@ -236,7 +236,7 @@ pub unsafe extern "C" fn inflateReset(strm: z_streamp) -> c_int {
     (*state).head = null_mut();
     (*state).wsize = 0;
     (*state).whave = 0;
-    (*state).write = 0;
+    (*state).wnext = 0;
     (*state).hold = 0;
     (*state).bits = 0;
     (*state).next = &raw mut (*state).codes as *mut code;
@@ -272,7 +272,7 @@ pub unsafe extern "C" fn inflateReset2(strm: z_streamp, mut windowBits: c_int) -
     }
 
     /* set number of window bits, free window if different */
-    if windowBits < 8 || windowBits > 15 {
+    if windowBits != 0 && (windowBits < 8 || windowBits > 15) {
         return Z_STREAM_ERROR;
     }
     if (*state).wbits != windowBits as c_uint && !(*state).window.is_null() {
@@ -528,7 +528,7 @@ unsafe fn updatewindow(strm: z_streamp, out: c_uint) -> c_int {
     /* if window not in use yet, initialize */
     if (*state).wsize == 0 {
         (*state).wsize = 1 << (*state).wbits;
-        (*state).write = 0;
+        (*state).wnext = 0;
         (*state).whave = 0;
     }
 
@@ -536,23 +536,23 @@ unsafe fn updatewindow(strm: z_streamp, out: c_uint) -> c_int {
     copy = out - (*strm).avail_out;
     if copy >= (*state).wsize {
         zmemcpy((*state).window, (*strm).next_out.sub((*state).wsize as usize), (*state).wsize);
-        (*state).write = 0;
+        (*state).wnext = 0;
         (*state).whave = (*state).wsize;
     } else {
-        dist = (*state).wsize - (*state).write;
+        dist = (*state).wsize - (*state).wnext;
         if dist > copy {
             dist = copy;
         }
-        zmemcpy((*state).window.add((*state).write as usize), (*strm).next_out.wrapping_sub(copy as usize), dist);
+        zmemcpy((*state).window.add((*state).wnext as usize), (*strm).next_out.wrapping_sub(copy as usize), dist);
         copy -= dist;
         if copy != 0 {
             zmemcpy((*state).window, (*strm).next_out.sub(copy as usize), copy);
-            (*state).write = copy;
+            (*state).wnext = copy;
             (*state).whave = (*state).wsize;
         } else {
-            (*state).write += dist;
-            if (*state).write == (*state).wsize {
-                (*state).write = 0;
+            (*state).wnext += dist;
+            if (*state).wnext == (*state).wsize {
+                (*state).wnext = 0;
             }
             if (*state).whave < (*state).wsize {
                 (*state).whave += dist;
@@ -838,7 +838,9 @@ pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
                 }
                 DROPBITS!(4);
                 len = BITS!(4) + 8;
-                if len > (*state).wbits {
+                if (*state).wbits == 0 {
+                    (*state).wbits = len;
+                } else if len > (*state).wbits {
                     (*strm).msg = c"invalid window size".as_ptr().cast_mut();
                     (*state).mode = BAD;
                     continue;
@@ -1413,14 +1415,11 @@ pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
                             continue;
                         }
                     }
-                    if copy > (*state).write {
-                        copy -= (*state).write;
-                        /* %% problem here if copy > state->wsize -- avoid? */
-                        /* %% or can (state->window + state->wsize) - copy */
-                        /* %% but really should detect and reject this case */
+                    if copy > (*state).wnext {
+                        copy -= (*state).wnext;
                         from = (*state).window.wrapping_add(((*state).wsize - copy) as usize);
                     } else {
-                        from = (*state).window.wrapping_add(((*state).write - copy) as usize);
+                        from = (*state).window.wrapping_add(((*state).wnext - copy) as usize);
                     }
                     if copy > (*state).length {
                         copy = (*state).length;

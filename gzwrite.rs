@@ -1,0 +1,472 @@
+/* gzwrite.rs -- zlib functions for writing gzip files
+ * Copyright (C) 2004, 2005, 2010 Mark Adler
+ * For conditions of distribution and use, see copyright notice in zlib.rs
+ */
+
+#![cfg(not(feature = "old_gzio"))]
+
+use crate::gzguts::*;
+use core::ffi::{c_char, c_int, c_uchar, c_uint};
+use core::ptr::{copy_nonoverlapping, null_mut, write_bytes};
+
+/* Initialize state for writing a gzip file.  Mark initialization by setting
+   state->size to non-zero.  Return -1 on failure or 0 on success. */
+unsafe fn gz_init(state: gz_statep) -> c_int {
+    let ret: c_int;
+    let strm: z_streamp = &raw mut (*state).strm;
+
+    /* check version of zlib -- need 1.2.1 or later for gzip deflate() */
+    if ZLIB_VERNUM < 0x1210 {
+        gz_error(state, Z_VERSION_ERROR, c"need zlib 1.2.1 or later".as_ptr().cast_mut());
+        return -1;
+    }
+
+    /* allocate input and output buffers */
+    (*state).r#in = malloc((*state).want as usize) as *mut c_uchar;
+    (*state).out = malloc((*state).want as usize) as *mut c_uchar;
+    if (*state).r#in.is_null() || (*state).out.is_null() {
+        if !(*state).out.is_null() {
+            free((*state).out as voidp);
+        }
+        if !(*state).r#in.is_null() {
+            free((*state).r#in as voidp);
+        }
+        gz_error(state, Z_MEM_ERROR, c"out of memory".as_ptr().cast_mut());
+        return -1;
+    }
+
+    /* allocate deflate memory, set up for gzip compression */
+    (*strm).zalloc = None;
+    (*strm).zfree = None;
+    (*strm).opaque = null_mut();
+    ret = deflateInit2(strm, (*state).level, Z_DEFLATED,
+                       15 + 16, 8, (*state).strategy);
+    if ret != Z_OK {
+        free((*state).r#in as voidp);
+        gz_error(state, Z_MEM_ERROR, c"out of memory".as_ptr().cast_mut());
+        return -1;
+    }
+
+    /* mark state as initialized */
+    (*state).size = (*state).want;
+
+    /* initialize write buffer */
+    (*strm).avail_out = (*state).size;
+    (*strm).next_out = (*state).out;
+    (*state).next = (*strm).next_out;
+    0
+}
+
+/* Compress whatever is at avail_in and next_in and write to the output file.
+   Return -1 if there is an error writing to the output file, otherwise 0.
+   flush is assumed to be a valid deflate() flush value.  If flush is Z_FINISH,
+   then the deflate() state is reset to start a new gzip stream. */
+unsafe fn gz_comp(state: gz_statep, flush: c_int) -> c_int {
+    let mut ret: c_int;
+    let mut have: c_uint;
+    let strm: z_streamp = &raw mut (*state).strm;
+
+    /* allocate memory if this is the first time through */
+    if (*state).size == 0 && gz_init(state) == -1 {
+        return -1;
+    }
+
+    /* run deflate() on provided input until it produces no more output */
+    ret = Z_OK;
+    loop {
+        /* write out current buffer contents if full, or if flushing, but if
+           doing Z_FINISH then don't write until we get to Z_STREAM_END */
+        if (*strm).avail_out == 0 || (flush != Z_NO_FLUSH &&
+            (flush != Z_FINISH || ret == Z_STREAM_END)) {
+            have = (*strm).next_out.offset_from((*state).next) as c_uint;
+            if have != 0 && write((*state).fd, (*state).next as voidpc, have as usize) != have as isize {
+                gz_error(state, Z_ERRNO, zstrerror());
+                return -1;
+            }
+            if (*strm).avail_out == 0 {
+                (*strm).avail_out = (*state).size;
+                (*strm).next_out = (*state).out;
+            }
+            (*state).next = (*strm).next_out;
+        }
+
+        /* compress */
+        have = (*strm).avail_out;
+        ret = deflate(strm, flush);
+        if ret == Z_STREAM_ERROR {
+            gz_error(state, Z_STREAM_ERROR,
+                     c"internal error: deflate stream corrupt".as_ptr().cast_mut());
+            return -1;
+        }
+        have -= (*strm).avail_out;
+        if have == 0 {
+            break;
+        }
+    }
+
+    /* if that completed a deflate stream, allow another to start */
+    if flush == Z_FINISH {
+        deflateReset(strm);
+    }
+
+    /* all done, no errors */
+    0
+}
+
+/* Compress len zeros to output.  Return -1 on error, 0 on success. */
+unsafe fn gz_zero(state: gz_statep, mut len: z_off_t) -> c_int {
+    let mut first: c_int;
+    let mut n: c_uint;
+    let strm: z_streamp = &raw mut (*state).strm;
+
+    /* consume whatever's left in the input buffer */
+    if (*strm).avail_in != 0 && gz_comp(state, Z_NO_FLUSH) == -1 {
+        return -1;
+    }
+
+    /* compress len zeros */
+    first = 1;
+    while len != 0 {
+        n = if len < (*state).size as z_off_t { len as c_uint } else { (*state).size };
+        if first != 0 {
+            write_bytes((*state).r#in, 0, n as usize);
+            first = 0;
+        }
+        (*strm).avail_in = n;
+        (*strm).next_in = (*state).r#in;
+        (*state).pos += n as z_off64_t;
+        if gz_comp(state, Z_NO_FLUSH) == -1 {
+            return -1;
+        }
+        len -= n as z_off_t;
+    }
+    0
+}
+
+/* -- see zlib.rs -- */
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn gzwrite(file: gzFile, mut buf: voidpc, mut len: c_uint) -> c_int {
+    let put: c_uint = len;
+    let mut n: c_uint;
+    let state: gz_statep;
+    let strm: z_streamp;
+
+    /* get internal structure */
+    if file.is_null() {
+        return -1;
+    }
+    state = file as gz_statep;
+    strm = &raw mut (*state).strm;
+
+    /* check that we're writing and that there's no error */
+    if (*state).mode != GZ_WRITE || (*state).err != Z_OK {
+        return -1;
+    }
+
+    /* allocate memory if this is the first time through */
+    if (*state).size == 0 && gz_init(state) == -1 {
+        return -1;
+    }
+
+    /* check for seek request */
+    if (*state).seek != 0 {
+        (*state).seek = 0;
+        if gz_zero(state, (*state).skip as z_off_t) == -1 {
+            return -1;
+        }
+    }
+
+    /* for small len, copy to input buffer, otherwise compress directly */
+    if len < (*state).size {
+        /* copy to input buffer, compress when full */
+        while len != 0 {
+            if (*strm).avail_in == 0 {
+                (*strm).next_in = (*state).r#in;
+            }
+            n = (*state).size - (*strm).avail_in;
+            if n > len {
+                n = len;
+            }
+            copy_nonoverlapping(buf as *const c_uchar, (*strm).next_in.add((*strm).avail_in as usize), n as usize);
+            (*strm).avail_in += n;
+            (*state).pos += n as z_off64_t;
+            buf = buf.add(n as usize);
+            len -= n;
+            if len != 0 && gz_comp(state, Z_NO_FLUSH) == -1 {
+                return -1;
+            }
+        }
+    } else {
+        /* consume whatever's left in the input buffer */
+        if (*strm).avail_in != 0 && gz_comp(state, Z_NO_FLUSH) == -1 {
+            return -1;
+        }
+
+        /* directly compress user buffer to file */
+        (*strm).avail_in = len;
+        (*strm).next_in = buf as *mut Bytef;
+        (*state).pos += len as z_off64_t;
+        if gz_comp(state, Z_NO_FLUSH) == -1 {
+            return -1;
+        }
+    }
+
+    /* input was all buffered or compressed */
+    put as c_int
+}
+
+/* -- see zlib.rs -- */
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn gzputc(file: gzFile, c: c_int) -> c_int {
+    let mut buf: [c_uchar; 1] = [0];
+    let state: gz_statep;
+    let strm: z_streamp;
+
+    /* get internal structure */
+    if file.is_null() {
+        return -1;
+    }
+    state = file as gz_statep;
+    strm = &raw mut (*state).strm;
+
+    /* check that we're writing and that there's no error */
+    if (*state).mode != GZ_WRITE || (*state).err != Z_OK {
+        return -1;
+    }
+
+    /* check for seek request */
+    if (*state).seek != 0 {
+        (*state).seek = 0;
+        if gz_zero(state, (*state).skip as z_off_t) == -1 {
+            return -1;
+        }
+    }
+
+    /* try writing to input buffer for speed (state->size == 0 if buffer not
+       initialized) */
+    if (*strm).avail_in < (*state).size {
+        if (*strm).avail_in == 0 {
+            (*strm).next_in = (*state).r#in;
+        }
+        *(*strm).next_in.add((*strm).avail_in as usize) = c as Bytef;
+        (*strm).avail_in += 1;
+        (*state).pos += 1;
+        return c;
+    }
+
+    /* no room in buffer or not initialized, use gz_write() */
+    buf[0] = c as c_uchar;
+    if gzwrite(file, buf.as_ptr() as voidpc, 1) != 1 {
+        return -1;
+    }
+    c
+}
+
+/* -- see zlib.rs -- */
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn gzputs(file: gzFile, str: *const c_char) -> c_int {
+    /* write string */
+    gzwrite(file, str as voidpc, strlen(str) as c_uint)
+}
+
+/* -- see zlib.rs -- */
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn gzprintf(file: gzFile, format: *const c_char, va: ...) -> c_int {
+    #[cfg(target_os = "cygwin")]
+    let va = *(&raw const va as *const VaList);
+    let size: c_int;
+    let mut len: c_int = 0;
+    let state: gz_statep;
+    let strm: z_streamp;
+
+    /* get internal structure */
+    if file.is_null() {
+        return -1;
+    }
+    state = file as gz_statep;
+    strm = &raw mut (*state).strm;
+
+    /* check that we're writing and that there's no error */
+    if (*state).mode != GZ_WRITE || (*state).err != Z_OK {
+        return 0;
+    }
+
+    /* make sure we have some buffer space */
+    if (*state).size == 0 && gz_init(state) == -1 {
+        return 0;
+    }
+
+    /* check for seek request */
+    if (*state).seek != 0 {
+        (*state).seek = 0;
+        if gz_zero(state, (*state).skip as z_off_t) == -1 {
+            return 0;
+        }
+    }
+
+    /* consume whatever's left in the input buffer */
+    if (*strm).avail_in != 0 && gz_comp(state, Z_NO_FLUSH) == -1 {
+        return 0;
+    }
+
+    /* do the printf() into the input buffer, put length in len */
+    size = (*state).size as c_int;
+    *(*state).r#in.offset(size as isize - 1) = 0;
+    #[cfg(feature = "no_vsnprintf")]
+    {
+        #[cfg(feature = "has_vsprintf_void")]
+        {
+            vsprintf((*state).r#in as *mut c_char, format, va);
+            len = 0;
+            while (len as usize) < (*state).r#in as usize {
+                if *(*state).r#in.add(len as usize) == 0 {
+                    break;
+                }
+                len += 1;
+            }
+        }
+        #[cfg(not(feature = "has_vsprintf_void"))]
+        {
+            len = vsprintf((*state).r#in as *mut c_char, format, va);
+        }
+    }
+    #[cfg(not(feature = "no_vsnprintf"))]
+    {
+        #[cfg(feature = "has_vsnprintf_void")]
+        {
+            vsnprintf((*state).r#in as *mut c_char, size as usize, format, va);
+            len = strlen((*state).r#in as *const c_char) as c_int;
+        }
+        #[cfg(not(feature = "has_vsnprintf_void"))]
+        {
+            len = vsnprintf((*state).r#in as *mut c_char, size as usize, format, va);
+        }
+    }
+
+    /* check that printf() results fit in buffer */
+    if len <= 0 || len >= size || *(*state).r#in.offset(size as isize - 1) != 0 {
+        return 0;
+    }
+
+    /* write out result of printf() */
+    (*strm).avail_in = len as c_uint;
+    (*strm).next_in = (*state).r#in;
+    (*state).pos += len as z_off64_t;
+    if gz_comp(state, Z_NO_FLUSH) == -1 {
+        return 0;
+    }
+    len
+}
+
+/* -- see zlib.rs -- */
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn gzflush(file: gzFile, flush: c_int) -> c_int {
+    let state: gz_statep;
+
+    /* get internal structure */
+    if file.is_null() {
+        return -1;
+    }
+    state = file as gz_statep;
+
+    /* check that we're writing and that there's no error */
+    if (*state).mode != GZ_WRITE || (*state).err != Z_OK {
+
+        /* check flush parameter */
+        if flush < 0 || flush > Z_FINISH {
+            return Z_STREAM_ERROR;
+        }
+    }
+
+    /* check for seek request */
+    if (*state).seek != 0 {
+        (*state).seek = 0;
+        if gz_zero(state, (*state).skip as z_off_t) == -1 {
+            return -1;
+        }
+    }
+
+    /* compress remaining data with requested flush */
+    gz_comp(state, flush);
+    (*state).err
+}
+
+/* -- see zlib.rs -- */
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn gzsetparams(file: gzFile, level: c_int, strategy: c_int) -> c_int {
+    let state: gz_statep;
+    let strm: z_streamp;
+
+    /* get internal structure */
+    if file.is_null() {
+        return Z_STREAM_ERROR;
+    }
+    state = file as gz_statep;
+    strm = &raw mut (*state).strm;
+
+    /* check that we're writing and that there's no error */
+    if (*state).mode != GZ_WRITE || (*state).err != Z_OK {
+        return Z_STREAM_ERROR;
+    }
+
+    /* if no change is requested, then do nothing */
+    if level == (*state).level && strategy == (*state).strategy {
+        return Z_OK;
+    }
+
+    /* check for seek request */
+    if (*state).seek != 0 {
+        (*state).seek = 0;
+        if gz_zero(state, (*state).skip as z_off_t) == -1 {
+            return -1;
+        }
+    }
+
+    /* change compression parameters for subsequent input */
+    if (*state).size != 0 {
+        /* flush previous input with previous parameters before changing */
+        if (*strm).avail_in != 0 && gz_comp(state, Z_PARTIAL_FLUSH) == -1 {
+            return (*state).err;
+        }
+        deflateParams(strm, level, strategy);
+    }
+    (*state).level = level;
+    (*state).strategy = strategy;
+    Z_OK
+}
+
+/* -- see zlib.rs -- */
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn gzclose_w(file: gzFile) -> c_int {
+    let mut ret: c_int;
+    let state: gz_statep;
+
+    /* get internal structure */
+    if file.is_null() {
+        return Z_STREAM_ERROR;
+    }
+    state = file as gz_statep;
+
+    /* check that we're writing */
+    if (*state).mode != GZ_WRITE {
+        return Z_STREAM_ERROR;
+    }
+
+    /* check for seek request */
+    if (*state).seek != 0 {
+        (*state).seek = 0;
+        if gz_zero(state, (*state).skip as z_off_t) == -1 {
+            return -1;
+        }
+    }
+
+    /* flush, free memory, and close file */
+    ret = gz_comp(state, Z_FINISH);
+    deflateEnd(&raw mut (*state).strm);
+    free((*state).out as voidp);
+    free((*state).r#in as voidp);
+    ret += close((*state).fd);
+    gz_error(state, Z_OK, null_mut());
+    free(state as voidp);
+    if ret != 0 { Z_ERRNO } else { Z_OK }
+}
