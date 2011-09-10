@@ -3,8 +3,6 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-#![cfg(not(feature = "old_gzio"))]
-
 use crate::gzguts::*;
 use core::ffi::c_int;
 
