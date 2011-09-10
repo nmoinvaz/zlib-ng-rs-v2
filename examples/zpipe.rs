@@ -7,6 +7,7 @@
    1.1   8 Nov 2004  Add void casting for unused return values
                      Use switch statement for inflate() return values
    1.2   9 Nov 2004  Add assertions to document zlib guarantees
+   1.3   6 Apr 2005  Remove incorrect assertion in inf()
  */
 
 use std::ffi::{c_int, c_uint};
@@ -169,7 +170,6 @@ unsafe fn inf(source: &mut impl Read, dest: &mut impl Write) -> c_int {
                 break;
             }
         }
-        assert!(strm.avail_in == 0); /* all input will be used */
 
         /* done when inflate() says it's done */
         if ret == Z_STREAM_END {

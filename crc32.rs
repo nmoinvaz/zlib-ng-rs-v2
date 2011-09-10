@@ -1,5 +1,5 @@
 /* crc32.rs -- compute the CRC-32 of a data stream
- * Copyright (C) 1995-2004 Mark Adler
+ * Copyright (C) 1995-2005 Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
  *
  * Thanks to Rodney Brown <rbrown64@csc.com.au> for his contribution of faster
