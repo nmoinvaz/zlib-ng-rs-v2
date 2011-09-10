@@ -1,5 +1,5 @@
 /* inftrees.rs -- header to use inftrees.rs
- * Copyright (C) 1995 Mark Adler
+ * Copyright (C) 1995-1996 Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -40,8 +40,17 @@ pub union inflate_huft_more {
 }
 
 /* inftrees.rs -- generate Huffman trees for efficient decoding
- * Copyright (C) 1995 Mark Adler
+ * Copyright (C) 1995-1996 Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
+ */
+
+#[used]
+pub static inflate_copyright: [u8; 45] = *b" inflate 1.0 Copyright 1995-1996 Mark Adler \0";
+/*
+  If you use the zlib library in a product, an acknowledgment is welcome
+  in the documentation of your product. If for some reason you cannot
+  include such an acknowledgment, I would appreciate that you keep this
+  copyright string in the executable of your product.
  */
 
 const inflate_huft_zero: inflate_huft = inflate_huft {
@@ -429,10 +438,8 @@ pub unsafe fn inflate_trees_dynamic(
 
 
 /* build fixed tables only once--keep them here */
-static mut fixed_lock: c_int = 0;
 static mut fixed_built: c_int = 0;
 const FIXEDH: usize = 530; /* number of hufts used by fixed tables */
-static mut fixed_left: uInt = FIXEDH as uInt;
 static mut fixed_mem: [inflate_huft; FIXEDH] = [inflate_huft_zero; FIXEDH];
 static mut fixed_bl: uInt = 0;
 static mut fixed_bd: uInt = 0;
@@ -441,24 +448,14 @@ static mut fixed_td: *mut inflate_huft = core::ptr::null_mut();
 
 
 unsafe extern "C" fn falloc(
-    q: voidpf,    /* opaque pointer (not used) */
-    n: uInt,     /* number of items */
-    mut s: uInt, /* size of item */
+    q: voidpf, /* opaque pointer */
+    n: uInt,   /* number of items */
+    s: uInt,   /* size of item */
 ) -> voidpf {
-    Assert!(s as usize == size_of::<inflate_huft>() && n <= fixed_left, c"inflate_trees falloc overflow");
-    if !q.is_null() {
-        s += 1; /* to make some compilers happy */
-    }
-    fixed_left -= n;
-    (&raw mut fixed_mem as *mut inflate_huft).add(fixed_left as usize) as voidpf
-}
-
-
-unsafe extern "C" fn ffree(mut q: voidpf, p: voidpf) {
-    Assert!(false, c"inflate_trees ffree called!");
-    if !q.is_null() {
-        q = p; /* to make some compilers happy */
-    }
+    let left = q as *mut intf;
+    Assert!(s as usize == size_of::<inflate_huft>() && n as intf <= *left, c"inflate_trees falloc overflow");
+    *left -= n as intf;
+    (&raw mut fixed_mem as *mut inflate_huft).add(*left as usize) as voidpf
 }
 
 
@@ -468,21 +465,16 @@ pub unsafe fn inflate_trees_fixed(
     tl: *mut *mut inflate_huft, /* literal/length tree result */
     td: *mut *mut inflate_huft, /* distance tree result */
 ) -> c_int {
-    /* build fixed tables if not built already--lock out other instances */
-    while {
-        fixed_lock += 1;
-        fixed_lock > 1
-    } {
-        fixed_lock -= 1;
-    }
+    /* build fixed tables if not already (multiple overlapped executions ok) */
     if fixed_built == 0 {
         let mut c: [c_uint; 288] = [0; 288]; /* length list for huft_build */
         let mut z: z_stream = core::mem::zeroed(); /* for falloc function */
+        let mut f: intf = FIXEDH as intf; /* number of hufts left in fixed_mem */
 
         /* set up fake z_stream for memory routines */
         z.zalloc = Some(falloc);
-        z.zfree = Some(ffree);
-        z.opaque = core::ptr::null_mut();
+        z.zfree = None;
+        z.opaque = &raw mut f as voidpf;
 
         /* literal table */
         for k in 0..144 {
@@ -508,9 +500,9 @@ pub unsafe fn inflate_trees_fixed(
         huft_build(c.as_ptr(), 30, 0, cpdist.as_ptr(), cpdext.as_ptr(), &raw mut fixed_td, &raw mut fixed_bd, &mut z);
 
         /* done */
+        Assert!(f == 0, c"invalid build of fixed tables");
         fixed_built = 1;
     }
-    fixed_lock -= 1;
     *bl = fixed_bl;
     *bd = fixed_bd;
     *tl = fixed_tl;
@@ -528,9 +520,18 @@ pub unsafe fn inflate_trees_free(
 ) -> c_int {
     let mut p: *mut inflate_huft;
     let mut q: *mut inflate_huft;
+    let mut r: *mut inflate_huft;
 
+    /* Reverse linked list */
+    p = core::ptr::null_mut();
+    q = t;
+    while !q.is_null() {
+        r = (*q.sub(1)).more.Next;
+        (*q.sub(1)).more.Next = p;
+        p = q;
+        q = r;
+    }
     /* Go through linked list, freeing from the malloced (t[-1]) address. */
-    p = t;
     while !p.is_null() {
         p = p.sub(1);
         q = (*p).more.Next;

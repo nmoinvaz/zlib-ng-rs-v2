@@ -1,12 +1,12 @@
 /* gzio.rs -- IO on .gz files
- * Copyright (C) 1995 Jean-loup Gailly.
+ * Copyright (C) 1995-1996 Jean-loup Gailly.
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
 /* $Id: gzio.c,v 1.8 1995/05/03 17:27:09 jloup Exp $ */
 
 use crate::zutil::*;
-use core::ffi::{c_char, c_int, c_long, c_uint};
+use core::ffi::{c_char, c_int, c_uint};
 use core::ptr::null_mut;
 
 #[repr(C)]
@@ -20,15 +20,13 @@ unsafe extern "C" {
     fn fclose(file: *mut FILE) -> c_int;
     #[cfg_attr(windows, link_name = "_fdopen")]
     fn fdopen(fd: c_int, mode: *const c_char) -> *mut FILE;
-    fn feof(file: *mut FILE) -> c_int;
+    fn ferror(file: *mut FILE) -> c_int;
     fn fflush(file: *mut FILE) -> c_int;
     fn fopen(path: *const c_char, mode: *const c_char) -> *mut FILE;
     fn fprintf(file: *mut FILE, format: *const c_char, ...) -> c_int;
     fn fputc(c: c_int, file: *mut FILE) -> c_int;
     fn fread(ptr: voidp, size: usize, nitems: usize, file: *mut FILE) -> usize;
-    fn fscanf(file: *mut FILE, format: *const c_char, ...) -> c_int;
     fn free(ptr: voidp);
-    fn fseek(file: *mut FILE, offset: c_long, whence: c_int) -> c_int;
     fn fwrite(ptr: voidp, size: usize, nitems: usize, file: *mut FILE) -> usize;
     fn getc(file: *mut FILE) -> c_int;
     fn malloc(size: usize) -> voidp;
@@ -53,18 +51,15 @@ macro_rules! TRYFREE {
     };
 }
 
-const GZ_MAGIC_1: c_int = 0x1f;
-const GZ_MAGIC_2: c_int = 0x8b;
+static gz_magic: [c_int; 2] = [0x1f, 0x8b]; /* gzip magic header */
 
 /* gzip flag byte */
-const ASCII_FLAG: Byte = 0x01;  /* bit 0 set: file probably ascii text */
-const HEAD_CRC: Byte = 0x02;    /* bit 1 set: header CRC present */
-const EXTRA_FIELD: Byte = 0x04; /* bit 2 set: extra field present */
-const ORIG_NAME: Byte = 0x08;   /* bit 3 set: original file name present */
-const COMMENT: Byte = 0x10;     /* bit 4 set: file comment present */
-const RESERVED: Byte = 0xE0;    /* bits 5..7: reserved */
-
-const SEEK_CUR: c_int = 1;
+const ASCII_FLAG: c_int = 0x01;  /* bit 0 set: file probably ascii text */
+const HEAD_CRC: c_int = 0x02;    /* bit 1 set: header CRC present */
+const EXTRA_FIELD: c_int = 0x04; /* bit 2 set: extra field present */
+const ORIG_NAME: c_int = 0x08;   /* bit 3 set: original file name present */
+const COMMENT: c_int = 0x10;     /* bit 4 set: file comment present */
+const RESERVED: c_int = 0xE0;    /* bits 5..7: reserved */
 
 #[repr(C)]
 struct gz_stream {
@@ -83,40 +78,8 @@ struct gz_stream {
 
 
 /* ===========================================================================
- * Cleanup then free the given gz_stream. Return a zlib error code.
- */
-unsafe fn destroy(s: *mut gz_stream) -> c_int {
-    let mut err: c_int = Z_OK;
-
-    if s.is_null() {
-        return Z_STREAM_ERROR;
-    }
-
-    TRYFREE!((*s).inbuf);
-    TRYFREE!((*s).outbuf);
-    TRYFREE!((*s).path);
-    TRYFREE!((*s).msg);
-
-    if !(*s).stream.state.is_null() {
-        if (*s).mode == b'w' {
-            err = deflateEnd(&raw mut (*s).stream);
-        } else if (*s).mode == b'r' {
-            err = inflateEnd(&raw mut (*s).stream);
-        }
-    }
-    if !(*s).file.is_null() && fclose((*s).file) != 0 {
-        err = Z_ERRNO;
-    }
-    if (*s).z_err < 0 {
-        err = (*s).z_err;
-    }
-    TRYFREE!(s);
-    err
-}
-
-/* ===========================================================================
      Opens a gzip (.gz) file for reading or writing. The mode parameter
-   is as in fopen ("rb" or "wb"). The file is given either by file descritor
+   is as in fopen ("rb" or "wb"). The file is given either by file descriptor
    or path name (if fd == -1).
      gz_open return NULL if the file could not be opened or if there was
    insufficient memory to allocate the (de)compression state; errno
@@ -127,14 +90,22 @@ unsafe fn gz_open(path: *const c_char, mode: *const c_char, fd: c_int) -> gzFile
     let err: c_int;
     let mut level: c_int = Z_DEFAULT_COMPRESSION; /* compression level */
     let mut p: *const c_char = mode;
-    let s = ALLOC!(size_of::<gz_stream>()) as *mut gz_stream;
+    let s: *mut gz_stream;
+    let mut fmode: [c_char; 80] = [0; 80]; /* copy of mode, without the compression level */
+    let mut m: usize = 0;
 
+    if path.is_null() || mode.is_null() {
+        return null_mut();
+    }
+
+    s = ALLOC!(size_of::<gz_stream>()) as *mut gz_stream;
     if s.is_null() {
         return null_mut();
     }
 
     (*s).stream.zalloc = None;
     (*s).stream.zfree = None;
+    (*s).stream.opaque = null_mut();
     (*s).inbuf = null_mut();
     (*s).stream.next_in = null_mut();
     (*s).outbuf = null_mut();
@@ -160,14 +131,17 @@ unsafe fn gz_open(path: *const c_char, mode: *const c_char, fd: c_int) -> gzFile
         if *p as Byte == b'r' {
             (*s).mode = b'r';
         }
-        if *p as Byte == b'w' {
+        if *p as Byte == b'w' || *p as Byte == b'a' {
             (*s).mode = b'w';
         }
-        if *p as Byte >= b'1' && *p as Byte <= b'9' {
+        if *p as Byte >= b'0' && *p as Byte <= b'9' {
             level = *p as c_int - b'0' as c_int;
+        } else {
+            fmode[m] = *p; /* copy the mode */
+            m += 1;
         }
         p = p.add(1);
-        if *p.sub(1) == 0 {
+        if !(*p.sub(1) != 0 && m != fmode.len()) {
             break;
         }
     }
@@ -177,7 +151,7 @@ unsafe fn gz_open(path: *const c_char, mode: *const c_char, fd: c_int) -> gzFile
     }
 
     if (*s).mode == b'w' {
-        err = deflateInit2(&raw mut (*s).stream, level, DEFLATED, -MAX_WBITS, DEF_MEM_LEVEL, 0);
+        err = deflateInit2(&raw mut (*s).stream, level, Z_DEFLATED, -MAX_WBITS, DEF_MEM_LEVEL, 0);
         /* windowBits is passed < 0 to suppress zlib header */
 
         (*s).outbuf = ALLOC!(Z_BUFSIZE) as *mut Byte;
@@ -200,7 +174,7 @@ unsafe fn gz_open(path: *const c_char, mode: *const c_char, fd: c_int) -> gzFile
     (*s).stream.avail_out = Z_BUFSIZE;
 
     *errno() = 0;
-    (*s).file = if fd < 0 { fopen(path, mode) } else { fdopen(fd, mode) };
+    (*s).file = if fd < 0 { fopen(path, fmode.as_ptr()) } else { fdopen(fd, fmode.as_ptr()) };
 
     if (*s).file.is_null() {
         destroy(s);
@@ -209,51 +183,10 @@ unsafe fn gz_open(path: *const c_char, mode: *const c_char, fd: c_int) -> gzFile
     if (*s).mode == b'w' {
         /* Write a very simple .gz header:
          */
-        fprintf((*s).file, c"%c%c%c%c%c%c%c%c%c%c".as_ptr(), GZ_MAGIC_1, GZ_MAGIC_2,
-                DEFLATED, 0 /*flags*/, 0, 0, 0, 0 /*time*/, 0 /*xflags*/, OS_CODE);
+        fprintf((*s).file, c"%c%c%c%c%c%c%c%c%c%c".as_ptr(), gz_magic[0], gz_magic[1],
+                Z_DEFLATED, 0 /*flags*/, 0, 0, 0, 0 /*time*/, 0 /*xflags*/, OS_CODE);
     } else {
-        /* Check and skip the header:
-         */
-        let (mut c1, mut c2): (Byte, Byte) = (0, 0);
-        let mut method: Byte = 0;
-        let mut flags: Byte = 0;
-        let mut xflags: Byte = 0;
-        let mut time: [Byte; 4] = [0; 4];
-        let mut osCode: Byte = 0;
-        let mut c: c_int;
-
-        (*s).stream.avail_in = fread((*s).inbuf as voidp, 1, 2, (*s).file) as uInt;
-        if (*s).stream.avail_in != 2 || *(*s).inbuf as c_int != GZ_MAGIC_1 ||
-            *(*s).inbuf.add(1) as c_int != GZ_MAGIC_2 {
-            (*s).transparent = 1;
-            return s as gzFile;
-        }
-        (*s).stream.avail_in = 0;
-        fscanf((*s).file, c"%c%c%4c%c%c".as_ptr(), &raw mut method, &raw mut flags, &raw mut time,
-               &raw mut xflags, &raw mut osCode);
-
-        if method as c_int != DEFLATED || feof((*s).file) != 0 || (flags & RESERVED) != 0 {
-            (*s).z_err = Z_DATA_ERROR;
-            return s as gzFile;
-        }
-        if (flags & EXTRA_FIELD) != 0 { /* skip the extra field */
-            let len: c_long;
-            fscanf((*s).file, c"%c%c".as_ptr(), &raw mut c1, &raw mut c2);
-            len = c1 as c_long + ((c2 as c_long) << 8);
-            fseek((*s).file, len, SEEK_CUR);
-        }
-        if (flags & ORIG_NAME) != 0 { /* skip the original file name */
-            while { c = getc((*s).file); c != 0 && c != EOF } {}
-        }
-        if (flags & COMMENT) != 0 { /* skip the .gz file comment */
-            while { c = getc((*s).file); c != 0 && c != EOF } {}
-        }
-        if (flags & HEAD_CRC) != 0 { /* skip the header crc */
-            fscanf((*s).file, c"%c%c".as_ptr(), &raw mut c1, &raw mut c2);
-        }
-        if feof((*s).file) != 0 {
-            (*s).z_err = Z_DATA_ERROR;
-        }
+        check_header(s); /* skip the .gz header */
     }
     s as gzFile
 }
@@ -267,14 +200,141 @@ pub unsafe extern "C" fn gzopen(path: *const c_char, mode: *const c_char) -> gzF
 }
 
 /* ===========================================================================
-     Associate a gzFile with the file descriptor fd.
+     Associate a gzFile with the file descriptor fd. fd is not dup'ed here
+   to mimic the behavio(u)r of fdopen.
 */
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn gzdopen(fd: c_int, mode: *const c_char) -> gzFile {
     let mut name: [c_char; 20] = [0; 20];
+
+    if fd < 0 {
+        return null_mut();
+    }
     sprintf(name.as_mut_ptr(), c"<fd:%d>".as_ptr(), fd); /* for debugging */
 
     gz_open(name.as_ptr(), mode, fd)
+}
+
+/* ===========================================================================
+     Read a byte from a gz_stream; update next_in and avail_in. Return EOF
+   for end of file.
+   IN assertion: the stream s has been sucessfully opened for reading.
+*/
+unsafe fn get_byte(s: *mut gz_stream) -> c_int {
+    if (*s).z_eof != 0 {
+        return EOF;
+    }
+    if (*s).stream.avail_in == 0 {
+        *errno() = 0;
+        (*s).stream.avail_in = fread((*s).inbuf as voidp, 1, Z_BUFSIZE as usize, (*s).file) as uInt;
+        if (*s).stream.avail_in == 0 {
+            (*s).z_eof = 1;
+            if ferror((*s).file) != 0 {
+                (*s).z_err = Z_ERRNO;
+            }
+            return EOF;
+        }
+        (*s).stream.next_in = (*s).inbuf;
+    }
+    (*s).stream.avail_in -= 1;
+    (*s).stream.next_in = (*s).stream.next_in.add(1);
+    *(*s).stream.next_in.sub(1) as c_int
+}
+
+/* ===========================================================================
+      Check the gzip header of a gz_stream opened for reading. Set the stream
+    mode to transparent if the gzip magic header is not present; set s->err
+    to Z_DATA_ERROR if the magic header is present but the rest of the header
+    is incorrect.
+    IN assertion: the stream s has already been created sucessfully;
+       s->stream.avail_in is zero for the first time, but may be non-zero
+       for concatenated .gz files.
+*/
+unsafe fn check_header(s: *mut gz_stream) {
+    let method: c_int;
+    let flags: c_int;
+    let mut len: uInt;
+    let mut c: c_int;
+
+    /* Check the gzip magic header */
+    for len in 0..2 {
+        c = get_byte(s);
+        if c != gz_magic[len] {
+            (*s).transparent = 1;
+            if c != EOF {
+                (*s).stream.avail_in += 1;
+                (*s).stream.next_in = (*s).stream.next_in.sub(1);
+            }
+            (*s).z_err = if (*s).stream.avail_in != 0 { Z_OK } else { Z_STREAM_END };
+            return;
+        }
+    }
+    method = get_byte(s);
+    flags = get_byte(s);
+    if method != Z_DEFLATED || (flags & RESERVED) != 0 {
+        (*s).z_err = Z_DATA_ERROR;
+        return;
+    }
+
+    /* Discard time, xflags and OS code: */
+    for _ in 0..6 {
+        get_byte(s);
+    }
+
+    if (flags & EXTRA_FIELD) != 0 { /* skip the extra field */
+        len = get_byte(s) as uInt;
+        len = len.wrapping_add((get_byte(s) as uInt) << 8);
+        /* len is garbage if EOF but the loop below will quit anyway */
+        while len != 0 && get_byte(s) != EOF {
+            len -= 1;
+        }
+    }
+    if (flags & ORIG_NAME) != 0 { /* skip the original file name */
+        while { c = get_byte(s); c != 0 && c != EOF } {}
+    }
+    if (flags & COMMENT) != 0 { /* skip the .gz file comment */
+        while { c = get_byte(s); c != 0 && c != EOF } {}
+    }
+    if (flags & HEAD_CRC) != 0 { /* skip the header crc */
+        for _ in 0..2 {
+            get_byte(s);
+        }
+    }
+    (*s).z_err = if (*s).z_eof != 0 { Z_DATA_ERROR } else { Z_OK };
+}
+
+ /* ===========================================================================
+ * Cleanup then free the given gz_stream. Return a zlib error code.
+   Try freeing in the reverse order of allocations.
+ */
+unsafe fn destroy(s: *mut gz_stream) -> c_int {
+    let mut err: c_int = Z_OK;
+
+    if s.is_null() {
+        return Z_STREAM_ERROR;
+    }
+
+    TRYFREE!((*s).msg);
+
+    if !(*s).stream.state.is_null() {
+        if (*s).mode == b'w' {
+            err = deflateEnd(&raw mut (*s).stream);
+        } else if (*s).mode == b'r' {
+            err = inflateEnd(&raw mut (*s).stream);
+        }
+    }
+    if !(*s).file.is_null() && fclose((*s).file) != 0 {
+        err = Z_ERRNO;
+    }
+    if (*s).z_err < 0 {
+        err = (*s).z_err;
+    }
+
+    TRYFREE!((*s).inbuf);
+    TRYFREE!((*s).outbuf);
+    TRYFREE!((*s).path);
+    TRYFREE!(s);
+    err
 }
 
 /* ===========================================================================
@@ -282,65 +342,83 @@ pub unsafe extern "C" fn gzdopen(fd: c_int, mode: *const c_char) -> gzFile {
    gzread returns the number of bytes actually read (0 for end of file).
 */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn gzread(file: gzFile, buf: voidp, mut len: c_uint) -> c_int {
+pub unsafe extern "C" fn gzread(file: gzFile, buf: voidp, len: c_uint) -> c_int {
     let s = file as *mut gz_stream;
+    let mut start: *mut Byte = buf as *mut Byte; /* starting point for crc computation */
 
     if s.is_null() || (*s).mode != b'r' {
         return Z_STREAM_ERROR;
     }
 
-    if (*s).transparent != 0 {
-        let mut n: c_int = 0;
-        let mut b: *mut Byte = buf as *mut Byte;
-        /* Copy the first two (non-magic) bytes if not done already */
-        while (*s).stream.avail_in > 0 && len > 0 {
-            *b = *(*s).stream.next_in;
-            b = b.add(1);
-            (*s).stream.next_in = (*s).stream.next_in.add(1);
-            (*s).stream.avail_in -= 1;
-            len -= 1;
-            n += 1;
-        }
-        if len == 0 {
-            return n;
-        }
-        return (n as usize + fread(b as voidp, 1, len as usize, (*s).file)) as c_int;
-    }
-    if (*s).z_err == Z_DATA_ERROR {
-        return -1; /* bad .gz file */
+    if (*s).z_err == Z_DATA_ERROR || (*s).z_err == Z_ERRNO {
+        return -1;
     }
     if (*s).z_err == Z_STREAM_END {
-        return 0; /* don't read crc as data */
+        return 0; /* EOF */
     }
 
-    (*s).stream.next_out = buf as *mut Byte;
+    (*s).stream.next_out = buf as *mut Bytef;
     (*s).stream.avail_out = len;
 
     while (*s).stream.avail_out != 0 {
 
+        if (*s).transparent != 0 {
+            /* Copy first the lookahead bytes: */
+            let mut n: uInt = (*s).stream.avail_in;
+            if n > (*s).stream.avail_out {
+                n = (*s).stream.avail_out;
+            }
+            if n > 0 {
+                zmemcpy((*s).stream.next_out, (*s).stream.next_in, n);
+                (*s).stream.next_out = (*s).stream.next_out.add(n as usize);
+                (*s).stream.next_in = (*s).stream.next_in.add(n as usize);
+                (*s).stream.avail_out -= n;
+                (*s).stream.avail_in -= n;
+            }
+            if (*s).stream.avail_out > 0 {
+                (*s).stream.avail_out -= fread((*s).stream.next_out as voidp,
+                                               1, (*s).stream.avail_out as usize, (*s).file) as uInt;
+            }
+            return (len - (*s).stream.avail_out) as c_int;
+        }
         if (*s).stream.avail_in == 0 && (*s).z_eof == 0 {
 
             *errno() = 0;
             (*s).stream.avail_in = fread((*s).inbuf as voidp, 1, Z_BUFSIZE as usize, (*s).file) as uInt;
             if (*s).stream.avail_in == 0 {
                 (*s).z_eof = 1;
-            } else if (*s).stream.avail_in == EOF as uInt {
-                (*s).stream.avail_in = 0;
-                (*s).z_eof = 1;
-                (*s).z_err = Z_ERRNO;
-                break;
+                if ferror((*s).file) != 0 {
+                    (*s).z_err = Z_ERRNO;
+                    break;
+                }
             }
             (*s).stream.next_in = (*s).inbuf;
         }
         (*s).z_err = inflate(&raw mut (*s).stream, Z_NO_FLUSH);
 
-        if (*s).z_err == Z_STREAM_END || (*s).z_err != Z_OK || (*s).z_eof != 0 {
+        if (*s).z_err == Z_STREAM_END {
+            /* Check CRC and original size */
+            (*s).crc = crc32((*s).crc, start, (*s).stream.next_out.offset_from(start) as uInt);
+            start = (*s).stream.next_out;
+
+            if getLong(s) != (*s).crc || getLong(s) != (*s).stream.total_out {
+                (*s).z_err = Z_DATA_ERROR;
+            } else {
+                /* Check for concatenated .gz files: */
+                check_header(s);
+                if (*s).z_err == Z_OK {
+                    inflateReset(&raw mut (*s).stream);
+                    (*s).crc = crc32(0, null_mut(), 0);
+                }
+            }
+        }
+        if (*s).z_err != Z_OK || (*s).z_eof != 0 {
             break;
         }
     }
-    len -= (*s).stream.avail_out;
-    (*s).crc = crc32((*s).crc, buf as *mut Byte, len);
-    len as c_int
+    (*s).crc = crc32((*s).crc, start, (*s).stream.next_out.offset_from(start) as uInt);
+
+    (len - (*s).stream.avail_out) as c_int
 }
 
 /* ===========================================================================
@@ -438,21 +516,19 @@ unsafe fn putLong(file: *mut FILE, mut x: uLong) {
 }
 
 /* ===========================================================================
-   Reads a long in LSB order from the given buffer
+   Reads a long in LSB order from the given gz_stream. Sets
 */
-unsafe fn getLong(buf: *mut Byte) -> uLong {
-    let mut x: uLong = 0;
-    let mut p: *mut Byte = buf.add(4);
+unsafe fn getLong(s: *mut gz_stream) -> uLong {
+    let mut x: uLong = get_byte(s) as uLong;
+    let c: c_int;
 
-    loop {
-        x <<= 8;
-        p = p.sub(1);
-        x |= *p as uLong;
-        if p == buf {
-            break;
-        }
+    x = x.wrapping_add((get_byte(s) as uLong) << 8);
+    x = x.wrapping_add((get_byte(s) as uLong) << 16);
+    c = get_byte(s);
+    if c == EOF {
+        (*s).z_err = Z_DATA_ERROR;
     }
-    x
+    x.wrapping_add((c as uLong) << 24)
 }
 
 /* ===========================================================================
@@ -461,7 +537,6 @@ unsafe fn getLong(buf: *mut Byte) -> uLong {
 */
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn gzclose(file: gzFile) -> c_int {
-    let mut n: uInt;
     let err: c_int;
     let s = file as *mut gz_stream;
 
@@ -478,31 +553,6 @@ pub unsafe extern "C" fn gzclose(file: gzFile) -> c_int {
         putLong((*s).file, (*s).crc);
         putLong((*s).file, (*s).stream.total_in);
 
-    } else if (*s).mode == b'r' && (*s).z_err == Z_STREAM_END {
-
-        /* slide CRC and original size if they are at the end of inbuf */
-        n = (*s).stream.avail_in;
-        if n < 8 && (*s).z_eof == 0 {
-            let mut p: *mut Byte = (*s).inbuf;
-            let mut q: *mut Byte = (*s).stream.next_in;
-            while n != 0 {
-                *p = *q;
-                p = p.add(1);
-                q = q.add(1);
-                n -= 1;
-            }
-
-            n = (*s).stream.avail_in;
-            n += fread(p as voidp, 1, 8, (*s).file) as uInt;
-            (*s).stream.next_in = (*s).inbuf;
-        }
-        /* check CRC and original size */
-        if n < 8 ||
-            getLong((*s).stream.next_in) != (*s).crc ||
-            getLong((*s).stream.next_in.add(4)) != (*s).stream.total_out {
-
-            (*s).z_err = Z_DATA_ERROR;
-        }
     }
     destroy(s)
 }
@@ -521,7 +571,7 @@ pub unsafe extern "C" fn gzerror(file: gzFile, errnum: *mut c_int) -> *mut c_cha
 
     if s.is_null() {
         *errnum = Z_STREAM_ERROR;
-        return z_errmsg[(1 - Z_STREAM_ERROR) as usize];
+        return ERR_MSG!(Z_STREAM_ERROR);
     }
     *errnum = (*s).z_err;
     if *errnum == Z_OK {
@@ -531,7 +581,7 @@ pub unsafe extern "C" fn gzerror(file: gzFile, errnum: *mut c_int) -> *mut c_cha
     m = if *errnum == Z_ERRNO { zstrerror(*errno()) } else { (*s).stream.msg };
 
     if m.is_null() || *m == 0 {
-        m = z_errmsg[(1 - (*s).z_err) as usize];
+        m = z_errmsg[(1 - (*s).z_err) as usize].as_ptr().cast_mut();
     }
 
     TRYFREE!((*s).msg);

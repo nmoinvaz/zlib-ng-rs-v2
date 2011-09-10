@@ -1,5 +1,5 @@
 /* trees.rs -- output deflated data using Huffman coding
- * Copyright (C) 1995 Jean-loup Gailly
+ * Copyright (C) 1995-1996 Jean-loup Gailly
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -76,7 +76,6 @@ const Buf_size: c_int = 8 * 2;
 
 /* ===========================================================================
  * Local data. These are initialized only once.
- * To do: initialize at compile time to be completely reentrant. ???
  */
 
 const ct_data_zero: ct_data = ct_data { fc: ct_data_fc { freq: 0 }, dl: ct_data_dl { dad: 0 } };
@@ -84,7 +83,7 @@ const ct_data_zero: ct_data = ct_data { fc: ct_data_fc { freq: 0 }, dl: ct_data_
 static mut static_ltree: [ct_data; L_CODES + 2] = [ct_data_zero; L_CODES + 2];
 /* The static literal tree. Since the bit lengths are imposed, there is no
  * need for the L_CODES extra codes used during heap construction. However
- * The codes 286 and 287 are needed to build a canonical tree (see ct_init
+ * The codes 286 and 287 are needed to build a canonical tree (see _tr_init
  * below).
  */
 
@@ -189,7 +188,7 @@ unsafe fn send_bits(
 ) {
     #[cfg(feature = "debug")]
     {
-        Tracev!(" l {:2} v {:4x} ", length, value);
+        Tracevv!(" l {:2} v {:4x} ", length, value);
         Assert!(length > 0 && length <= 15, c"invalid length");
         (*s).bits_sent += length as ulg;
     }
@@ -216,16 +215,22 @@ macro_rules! MAX {
 /* the arguments must not have side effects */
 
 /* ===========================================================================
- * Initialize the various 'constant' tables.
- * To do: do this at compile time.
+ * Initialize the various 'constant' tables. In a multi-threaded environment,
+ * this function may be called by two threads concurrently, but this is
+ * harmless since both invocations do exactly the same thing.
  */
-unsafe fn ct_static_init() {
+unsafe fn tr_static_init() {
+    static mut static_init_done: bool = false;
     let mut n: c_int;      /* iterates over tree elements */
     let mut length: usize; /* length value */
     let mut code: usize;   /* code value */
     let mut dist: usize;   /* distance index */
     let mut bl_count: [ush; MAX_BITS + 1] = [0; MAX_BITS + 1];
     /* number of codes at each bit length for an optimal tree */
+
+    if static_init_done {
+        return;
+    }
 
     /* Initialize the mapping length (0..255) -> length code (0..28) */
     length = 0;
@@ -238,7 +243,7 @@ unsafe fn ct_static_init() {
         }
         code += 1;
     }
-    Assert!(length == 256, c"ct_static_init: length != 256");
+    Assert!(length == 256, c"tr_static_init: length != 256");
     /* Note that the length 255 (match length 258) can be represented
      * in two different ways: code 284 + 5 bits or code 285, so we
      * overwrite length_code[255] to use the best encoding:
@@ -256,7 +261,7 @@ unsafe fn ct_static_init() {
         }
         code += 1;
     }
-    Assert!(dist == 256, c"ct_static_init: dist != 256");
+    Assert!(dist == 256, c"tr_static_init: dist != 256");
     dist >>= 7; /* from now on, all distances are divided by 128 */
     while code < D_CODES {
         base_dist[code] = (dist << 7) as c_int;
@@ -266,7 +271,7 @@ unsafe fn ct_static_init() {
         }
         code += 1;
     }
-    Assert!(dist == 256, c"ct_static_init: 256+dist != 512");
+    Assert!(dist == 256, c"tr_static_init: 256+dist != 512");
 
     /* Construct the codes of the static literal tree */
     for bits in 0..=MAX_BITS {
@@ -304,15 +309,14 @@ unsafe fn ct_static_init() {
         static_dtree[n].dl.len = 5;
         static_dtree[n].fc.code = bi_reverse(n as c_uint, 5) as ush;
     }
+    static_init_done = true;
 }
 
 /* ===========================================================================
  * Initialize the tree data structures for a new zlib stream.
  */
-pub unsafe fn ct_init(s: *mut deflate_state) {
-    if static_dtree[0].dl.len == 0 {
-        ct_static_init(); /* To do: at compile time */
-    }
+pub unsafe fn _tr_init(s: *mut deflate_state) {
+    tr_static_init();
 
     (*s).compressed_len = 0;
 
@@ -579,7 +583,7 @@ unsafe fn gen_codes(
         (*tree.add(n as usize)).fc.code = bi_reverse(next_code[len as usize] as c_uint, len) as ush;
         next_code[len as usize] = next_code[len as usize].wrapping_add(1);
 
-        Tracec!(
+        Tracecv!(
             tree != &raw mut static_ltree as *mut ct_data,
             "\nn {:3} {} l {:2} c {:4x} ({:x}) ",
             n,
@@ -904,7 +908,7 @@ unsafe fn send_all_trees(
 /* ===========================================================================
  * Send a stored block
  */
-pub unsafe fn ct_stored_block(
+pub unsafe fn _tr_stored_block(
     s: *mut deflate_state,
     buf: *mut Bytef, /* input block */
     stored_len: ulg, /* length of input block */
@@ -920,21 +924,25 @@ pub unsafe fn ct_stored_block(
 /* ===========================================================================
  * Send one empty static block to give enough lookahead for inflate.
  * This takes 10 bits, of which 7 may remain in the bit buffer.
- * The current inflate code requires 9 bits of lookahead. If the EOB
- * code for the previous block was coded on 5 bits or less, inflate
- * may have only 5+3 bits of lookahead to decode this EOB.
- * (There are no problems if the previous block is stored or fixed.)
+ * The current inflate code requires 9 bits of lookahead. If the
+ * last two codes for the previous block (real code plus EOB) were coded
+ * on 5 bits or less, inflate may have only 5+3 bits of lookahead to decode
+ * the last real code. In this case we send two empty static blocks instead
+ * of one. (There are no problems if the previous block is stored or fixed.)
+ * To simplify the code, we assume the worst case of last real code encoded
+ * on one bit only.
  */
-pub unsafe fn ct_align(s: *mut deflate_state) {
+pub unsafe fn _tr_align(s: *mut deflate_state) {
     send_bits(s, STATIC_TREES << 1, 3);
     send_code!(s, END_BLOCK, (&raw mut static_ltree as *mut ct_data));
     (*s).compressed_len += 10; /* 3 for block type, 7 for EOB */
     bi_flush(s);
     /* Of the 10 bits for the empty block, we have already sent
-     * (10 - bi_valid) bits. The lookahead for the EOB of the previous
-     * block was thus its length plus what we have just sent.
+     * (10 - bi_valid) bits. The lookahead for the last real code (before
+     * the EOB of the previous block) was thus at least one plus the length
+     * of the EOB plus what we have just sent of the empty static block.
      */
-    if (*s).last_eob_len + 10 - (*s).bi_valid < 9 {
+    if 1 + (*s).last_eob_len + 10 - (*s).bi_valid < 9 {
         send_bits(s, STATIC_TREES << 1, 3);
         send_code!(s, END_BLOCK, (&raw mut static_ltree as *mut ct_data));
         (*s).compressed_len += 10;
@@ -948,47 +956,56 @@ pub unsafe fn ct_align(s: *mut deflate_state) {
  * trees or store, and output the encoded block to the zip file. This function
  * returns the total compressed length for the file so far.
  */
-pub unsafe fn ct_flush_block(
+pub unsafe fn _tr_flush_block(
     s: *mut deflate_state,
     buf: *mut Bytef, /* input block, or NULL if too old */
     stored_len: ulg, /* length of input block */
     eof: c_int,      /* true if this is the last block for a file */
 ) -> ulg {
     let (mut opt_lenb, static_lenb): (ulg, ulg); /* opt_len and static_len in bytes */
-    let max_blindex: c_int; /* index of last bit length code of non zero freq */
+    let mut max_blindex: c_int = 0; /* index of last bit length code of non zero freq */
 
-     /* Check if the file is ascii or binary */
-    if (*s).data_type == UNKNOWN {
-        set_data_type(s);
-    }
+    /* Build the Huffman trees unless a stored block is forced */
+    if (*s).level > 0 {
 
-    /* Construct the literal and distance trees */
-    build_tree(s, &raw mut (*s).l_desc);
-    Tracev!("\nlit data: dyn {}, stat {}", (*s).opt_len, (*s).static_len);
+         /* Check if the file is ascii or binary */
+        if (*s).data_type == Z_UNKNOWN as Byte {
+            set_data_type(s);
+        }
 
-    build_tree(s, &raw mut (*s).d_desc);
-    Tracev!("\ndist data: dyn {}, stat {}", (*s).opt_len, (*s).static_len);
-    /* At this point, opt_len and static_len are the total bit lengths of
-     * the compressed block data, excluding the tree representations.
-     */
+        /* Construct the literal and distance trees */
+        build_tree(s, &raw mut (*s).l_desc);
+        Tracev!("\nlit data: dyn {}, stat {}", (*s).opt_len, (*s).static_len);
 
-    /* Build the bit length tree for the above two trees, and get the index
-     * in bl_order of the last bit length code to send.
-     */
-    max_blindex = build_bl_tree(s);
+        build_tree(s, &raw mut (*s).d_desc);
+        Tracev!("\ndist data: dyn {}, stat {}", (*s).opt_len, (*s).static_len);
+        /* At this point, opt_len and static_len are the total bit lengths of
+         * the compressed block data, excluding the tree representations.
+         */
 
-    /* Determine the best encoding. Compute first the block length in bytes */
-    opt_lenb = ((*s).opt_len + 3 + 7) >> 3;
-    static_lenb = ((*s).static_len + 3 + 7) >> 3;
+        /* Build the bit length tree for the above two trees, and get the index
+         * in bl_order of the last bit length code to send.
+         */
+        max_blindex = build_bl_tree(s);
 
-    Tracev!(
-        "\nopt {}({}) stat {}({}) stored {} lit {} ",
-        opt_lenb, (*s).opt_len, static_lenb, (*s).static_len, stored_len,
-        (*s).last_lit
-    );
+        /* Determine the best encoding. Compute first the block length in bytes */
+        opt_lenb = ((*s).opt_len + 3 + 7) >> 3;
+        static_lenb = ((*s).static_len + 3 + 7) >> 3;
 
-    if static_lenb <= opt_lenb {
-        opt_lenb = static_lenb;
+        Tracev!(
+            "\nopt {}({}) stat {}({}) stored {} lit {} ",
+            opt_lenb, (*s).opt_len, static_lenb, (*s).static_len, stored_len,
+            (*s).last_lit
+        );
+
+        if static_lenb <= opt_lenb {
+            opt_lenb = static_lenb;
+        }
+
+    } else {
+        Assert!(!buf.is_null(), c"lost buf");
+        static_lenb = stored_len + 5;
+        opt_lenb = static_lenb; /* force a stored block */
     }
 
     if (cfg!(feature = "force_stored") || stored_len + 4 <= opt_lenb) && !buf.is_null() {
@@ -999,7 +1016,7 @@ pub unsafe fn ct_flush_block(
          * successful. If LIT_BUFSIZE <= WSIZE, it is never too late to
          * transform a block into a stored block.
          */
-        ct_stored_block(s, buf, stored_len, eof);
+        _tr_stored_block(s, buf, stored_len, eof);
 
     } else if cfg!(feature = "force_static") || static_lenb == opt_lenb {
         send_bits(s, (STATIC_TREES << 1) + eof, 3);
@@ -1027,10 +1044,10 @@ pub unsafe fn ct_flush_block(
  * Save the match info and tally the frequency counts. Return true if
  * the current block must be flushed.
  */
-pub unsafe fn ct_tally(
+pub unsafe fn _tr_tally(
     s: *mut deflate_state,
-    mut dist: c_int, /* distance of matched string */
-    lc: c_int,       /* match length-MIN_MATCH or unmatched char (if dist==0) */
+    mut dist: c_uint, /* distance of matched string */
+    lc: c_uint,       /* match length-MIN_MATCH or unmatched char (if dist==0) */
 ) -> c_int {
     *(*s).d_buf.add((*s).last_lit as usize) = dist as ush;
     let last_lit = (*s).last_lit;
@@ -1047,7 +1064,7 @@ pub unsafe fn ct_tally(
             (dist as ush) < MAX_DIST!(s) as ush &&
                 lc as ush <= (MAX_MATCH - MIN_MATCH) as ush &&
                 (d_code!(dist) as ush) < D_CODES as ush,
-            c"ct_tally: bad match"
+            c"_tr_tally: bad match"
         );
 
         (*s).dyn_ltree[length_code[lc as usize] as usize + LITERALS + 1].fc.freq += 1;
@@ -1058,7 +1075,7 @@ pub unsafe fn ct_tally(
     if (*s).level > 2 && ((*s).last_lit & 0xfff) == 0 {
         /* Compute an upper bound for the compressed length */
         let mut out_length: ulg = (*s).last_lit as ulg * 8;
-        let in_length: ulg = ((*s).strstart as ulg).wrapping_sub((*s).block_start as ulg);
+        let in_length: ulg = ((*s).strstart as c_long - (*s).block_start) as ulg;
         for dcode in 0..D_CODES {
             out_length += (*s).dyn_dtree[dcode].fc.freq as ulg *
                 (5 + extra_dbits[dcode]) as ulg;
@@ -1158,7 +1175,7 @@ unsafe fn set_data_type(s: *mut deflate_state) {
         bin_freq += (*s).dyn_ltree[n].fc.freq as c_uint;
         n += 1;
     }
-    (*s).data_type = if bin_freq > (ascii_freq >> 2) { BINARY } else { ASCII };
+    (*s).data_type = if bin_freq > (ascii_freq >> 2) { Z_BINARY } else { Z_ASCII } as Byte;
 }
 
 /* ===========================================================================
