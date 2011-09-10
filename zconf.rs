@@ -68,3 +68,8 @@ pub type z_off_t = c_long;
 /* Only some C libraries have this. */
 #[cfg(all(feature = "_largefile64_source", any(target_os = "linux", target_os = "android")))]
 pub type off64_t = i64;
+
+#[cfg(all(feature = "_largefile64_source", any(target_os = "linux", target_os = "android")))]
+pub type z_off64_t = off64_t;
+#[cfg(not(all(feature = "_largefile64_source", any(target_os = "linux", target_os = "android"))))]
+pub type z_off64_t = z_off_t;
