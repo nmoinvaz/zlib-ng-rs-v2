@@ -373,7 +373,7 @@ macro_rules! _tr_tally_dist {
  *  REFERENCES
  *
  *      Deutsch, L.P.,"DEFLATE Compressed Data Format Specification".
- *      Available in ftp://ds.internic.net/rfc/rfc1951.txt
+ *      Available in http://www.ietf.org/rfc/rfc1951.txt
  *
  *      A description of the Rabin and Karp algorithm is given in the book
  *         "Algorithms" by R. Sedgewick, Addison-Wesley, p252.
@@ -386,7 +386,7 @@ macro_rules! _tr_tally_dist {
 /* @(#) $Id$ */
 
 #[used]
-pub static deflate_copyright: [u8; 55] = *b" deflate 1.2.0.1 Copyright 1995-2003 Jean-loup Gailly \0";
+pub static deflate_copyright: [u8; 55] = *b" deflate 1.2.0.2 Copyright 1995-2003 Jean-loup Gailly \0";
 /*
   If you use the zlib library in a product, an acknowledgment is welcome
   in the documentation of your product. If for some reason you cannot
@@ -569,9 +569,12 @@ pub unsafe extern "C" fn deflateInit2_(
         windowBits = -windowBits;
     }
     if memLevel < 1 || memLevel > MAX_MEM_LEVEL || method != Z_DEFLATED ||
-        windowBits < 9 || windowBits > 15 || level < 0 || level > 9 ||
+        windowBits < 8 || windowBits > 15 || level < 0 || level > 9 ||
         strategy < 0 || strategy > Z_RLE {
         return Z_STREAM_ERROR;
+    }
+    if windowBits == 8 {
+        windowBits = 9; /* until 256-byte window bug fixed */
     }
     s = ZALLOC!(strm, 1, size_of::<deflate_state>()) as *mut deflate_state;
     if s.is_null() {
@@ -844,9 +847,15 @@ pub unsafe extern "C" fn deflate(strm: z_streamp, flush: c_int) -> c_int {
     if (*s).status == INIT_STATE {
 
         let mut header: uInt = (Z_DEFLATED as uInt + (((*s).w_bits - 8) << 4)) << 8;
-        let mut level_flags: uInt = ((*s).level - 1) as uInt >> 1;
+        let level_flags: uInt;
 
-        if level_flags > 3 {
+        if (*s).strategy >= Z_HUFFMAN_ONLY || (*s).level < 2 {
+            level_flags = 0;
+        } else if (*s).level < 6 {
+            level_flags = 1;
+        } else if (*s).level == 6 {
+            level_flags = 2;
+        } else {
             level_flags = 3;
         }
         header |= level_flags << 6;
@@ -1408,19 +1417,22 @@ unsafe fn fill_window(s: *mut deflate_state) {
         more = ((*s).window_size - (*s).lookahead as ulg - (*s).strstart as ulg) as c_uint;
 
         /* Deal with !@#$% 64K limit: */
-        if more == 0 && (*s).strstart == 0 && (*s).lookahead == 0 {
-            more = wsize;
+        if size_of::<c_int>() <= 2 {
+            if more == 0 && (*s).strstart == 0 && (*s).lookahead == 0 {
+                more = wsize;
 
-        } else if more == c_uint::MAX {
-            /* Very unlikely, but possible on 16 bit machine if strstart == 0
-             * and lookahead == 1 (input done one byte at time)
-             */
-            more -= 1;
+            } else if more == c_uint::MAX {
+                /* Very unlikely, but possible on 16 bit machine if
+                 * strstart == 0 && lookahead == 1 (input done one byte at time)
+                 */
+                more -= 1;
+            }
+        }
 
         /* If the window is almost full and there is insufficient lookahead,
          * move the upper half to the lower one to make room in the upper half.
          */
-        } else if (*s).strstart >= wsize + MAX_DIST!(s) {
+        if (*s).strstart >= wsize + MAX_DIST!(s) {
 
             zmemcpy((*s).window, (*s).window.add(wsize as usize), wsize);
             (*s).match_start = (*s).match_start.wrapping_sub(wsize);
@@ -1766,7 +1778,7 @@ unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
             /* longest_match() or longest_match_fast() sets match_start */
 
             if (*s).match_length <= 5 && ((*s).strategy == Z_FILTERED ||
-                ((*s).match_length == MIN_MATCH &&
+                (TOO_FAR < 32768 && (*s).match_length == MIN_MATCH &&
                     (*s).strstart.wrapping_sub((*s).match_start) > TOO_FAR)) {
 
                 /* If prev_match is also MIN_MATCH, match_start is garbage

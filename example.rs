@@ -122,13 +122,18 @@ unsafe fn test_gzio(
         exit(1);
     }
 
+    if gzungetc(b' ' as c_int, file) != b' ' as c_int {
+        eprintln!("gzungetc error");
+        exit(1);
+    }
+
     gzgets(file, uncompr.as_mut_ptr() as *mut c_char, uncomprLen);
     uncomprLen = string(uncompr).count_bytes() as c_int;
-    if uncomprLen != 6 { /* "hello!" */
+    if uncomprLen != 7 { /* " hello!" */
         eprintln!("gzgets err after gzseek: {}", CStr::from_ptr(gzerror(file, &mut err)).to_string_lossy());
         exit(1);
     }
-    if string(uncompr).to_bytes() != &hello.to_bytes()[7..] {
+    if string(uncompr).to_bytes() != &hello.to_bytes()[6..] {
         eprintln!("bad gzgets after gzseek");
         exit(1);
     } else {
@@ -493,6 +498,10 @@ fn main() {
         } else if CStr::from_ptr(zlibVersion()) != ZLIB_VERSION {
             eprintln!("warning: different zlib version");
         }
+
+        println!("zlib version {} = 0x{:04x}, compile flags = 0x{:x}",
+            ZLIB_VERSION.to_string_lossy(), ZLIB_VERNUM, zlibCompileFlags() as c_uint);
+
         test_compress(&mut compr, &mut uncompr);
 
         test_gzio(
