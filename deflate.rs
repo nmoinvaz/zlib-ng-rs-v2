@@ -95,10 +95,10 @@ pub struct deflate_state {
     pub pending_buf: *mut Bytef, /* output still pending */
     pub pending_buf_size: ulg,  /* size of pending_buf */
     pub pending_out: *mut Bytef, /* next pending byte to output to the stream */
-    pub pending: c_int,         /* nb of bytes in the pending buffer */
+    pub pending: uInt,          /* nb of bytes in the pending buffer */
     pub wrap: c_int,            /* bit 0 true for zlib, bit 1 true for gzip */
     pub gzhead: gz_headerp,     /* gzip header information to write */
-    pub gzindex: c_int,         /* where in extra, name, or comment */
+    pub gzindex: uInt,          /* where in extra, name, or comment */
     pub method: Byte,           /* STORED (for zip only) or DEFLATED */
     pub last_flush: c_int,      /* value of flush param for previous deflate call */
 
@@ -273,7 +273,7 @@ macro_rules! put_byte {
         let c = $c as $crate::zconf::Byte;
         let pending = (*$s).pending;
         (*$s).pending += 1;
-        *(*$s).pending_buf.offset(pending as isize) = c;
+        *(*$s).pending_buf.add(pending as usize) = c;
     };
 }
 pub(crate) use put_byte;
@@ -396,7 +396,7 @@ macro_rules! _tr_tally_dist {
 /* @(#) $Id$ */
 
 #[used]
-pub static deflate_copyright: [u8; 55] = *b" deflate 1.2.2.3 Copyright 1995-2005 Jean-loup Gailly \0";
+pub static deflate_copyright: [u8; 55] = *b" deflate 1.2.2.4 Copyright 1995-2005 Jean-loup Gailly \0";
 /*
   If you use the zlib library in a product, an acknowledgment is welcome
   in the documentation of your product. If for some reason you cannot
@@ -861,7 +861,7 @@ unsafe fn putShortMSB(s: *mut deflate_state, b: uInt) {
  */
 unsafe fn flush_pending(strm: z_streamp) {
     let state = (*strm).state as *mut deflate_state;
-    let mut len: c_uint = (*state).pending as c_uint;
+    let mut len: c_uint = (*state).pending;
 
     if len > (*strm).avail_out {
         len = (*strm).avail_out;
@@ -875,7 +875,7 @@ unsafe fn flush_pending(strm: z_streamp) {
     (*state).pending_out = (*state).pending_out.add(len as usize);
     (*strm).total_out += len as uLong;
     (*strm).avail_out -= len;
-    (*state).pending -= len as c_int;
+    (*state).pending -= len;
     if (*state).pending == 0 {
         (*state).pending_out = (*state).pending_buf;
     }
@@ -951,7 +951,7 @@ pub unsafe extern "C" fn deflate(strm: z_streamp, flush: c_int) -> c_int {
                     put_byte!(s, ((*(*s).gzhead).extra_len >> 8) & 0xff);
                 }
                 if (*(*s).gzhead).hcrc != 0 {
-                    (*strm).adler = crc32((*strm).adler, (*s).pending_buf, (*s).pending as uInt);
+                    (*strm).adler = crc32((*strm).adler, (*s).pending_buf, (*s).pending);
                 }
                 (*s).gzindex = 0;
                 (*s).status = EXTRA_STATE;
@@ -990,13 +990,13 @@ pub unsafe extern "C" fn deflate(strm: z_streamp, flush: c_int) -> c_int {
     {
         if (*s).status == EXTRA_STATE {
             if !(*(*s).gzhead).extra.is_null() {
-                let mut beg: c_int = (*s).pending; /* start of bytes to update crc */
+                let mut beg: uInt = (*s).pending; /* start of bytes to update crc */
 
-                while ((*s).gzindex as uInt) < ((*(*s).gzhead).extra_len & 0xffff) {
+                while (*s).gzindex < ((*(*s).gzhead).extra_len & 0xffff) {
                     if (*s).pending as ulg == (*s).pending_buf_size {
                         if (*(*s).gzhead).hcrc != 0 && (*s).pending > beg {
                             (*strm).adler = crc32((*strm).adler, (*s).pending_buf.add(beg as usize),
-                                                  ((*s).pending - beg) as uInt);
+                                                  (*s).pending - beg);
                         }
                         flush_pending(strm);
                         beg = (*s).pending;
@@ -1009,9 +1009,9 @@ pub unsafe extern "C" fn deflate(strm: z_streamp, flush: c_int) -> c_int {
                 }
                 if (*(*s).gzhead).hcrc != 0 && (*s).pending > beg {
                     (*strm).adler = crc32((*strm).adler, (*s).pending_buf.add(beg as usize),
-                                          ((*s).pending - beg) as uInt);
+                                          (*s).pending - beg);
                 }
-                if (*s).gzindex as uInt == (*(*s).gzhead).extra_len {
+                if (*s).gzindex == (*(*s).gzhead).extra_len {
                     (*s).gzindex = 0;
                     (*s).status = NAME_STATE;
                 }
@@ -1021,14 +1021,14 @@ pub unsafe extern "C" fn deflate(strm: z_streamp, flush: c_int) -> c_int {
         }
         if (*s).status == NAME_STATE {
             if !(*(*s).gzhead).name.is_null() {
-                let mut beg: c_int = (*s).pending; /* start of bytes to update crc */
+                let mut beg: uInt = (*s).pending; /* start of bytes to update crc */
                 let mut val: c_int;
 
                 loop {
                     if (*s).pending as ulg == (*s).pending_buf_size {
                         if (*(*s).gzhead).hcrc != 0 && (*s).pending > beg {
                             (*strm).adler = crc32((*strm).adler, (*s).pending_buf.add(beg as usize),
-                                                  ((*s).pending - beg) as uInt);
+                                                  (*s).pending - beg);
                         }
                         flush_pending(strm);
                         beg = (*s).pending;
@@ -1046,7 +1046,7 @@ pub unsafe extern "C" fn deflate(strm: z_streamp, flush: c_int) -> c_int {
                 }
                 if (*(*s).gzhead).hcrc != 0 && (*s).pending > beg {
                     (*strm).adler = crc32((*strm).adler, (*s).pending_buf.add(beg as usize),
-                                          ((*s).pending - beg) as uInt);
+                                          (*s).pending - beg);
                 }
                 if val == 0 {
                     (*s).gzindex = 0;
@@ -1058,14 +1058,14 @@ pub unsafe extern "C" fn deflate(strm: z_streamp, flush: c_int) -> c_int {
         }
         if (*s).status == COMMENT_STATE {
             if !(*(*s).gzhead).comment.is_null() {
-                let mut beg: c_int = (*s).pending; /* start of bytes to update crc */
+                let mut beg: uInt = (*s).pending; /* start of bytes to update crc */
                 let mut val: c_int;
 
                 loop {
                     if (*s).pending as ulg == (*s).pending_buf_size {
                         if (*(*s).gzhead).hcrc != 0 && (*s).pending > beg {
                             (*strm).adler = crc32((*strm).adler, (*s).pending_buf.add(beg as usize),
-                                                  ((*s).pending - beg) as uInt);
+                                                  (*s).pending - beg);
                         }
                         flush_pending(strm);
                         beg = (*s).pending;
@@ -1083,7 +1083,7 @@ pub unsafe extern "C" fn deflate(strm: z_streamp, flush: c_int) -> c_int {
                 }
                 if (*(*s).gzhead).hcrc != 0 && (*s).pending > beg {
                     (*strm).adler = crc32((*strm).adler, (*s).pending_buf.add(beg as usize),
-                                          ((*s).pending - beg) as uInt);
+                                          (*s).pending - beg);
                 }
                 if val == 0 {
                     (*s).status = HCRC_STATE;
@@ -1705,6 +1705,7 @@ unsafe fn fill_window(s: *mut deflate_state) {
                later. (Using level 0 permanently is not an optimal usage of
                zlib, so we don't care about this pathological case.)
              */
+            /* %%% avoid this when Z_RLE */
             n = (*s).hash_size;
             p = (*s).head.add(n as usize);
             loop {
@@ -2116,6 +2117,74 @@ unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
         Tracevv!("{}", *(*s).window.add((*s).strstart as usize - 1) as char);
         _tr_tally_lit!(s, *(*s).window.add((*s).strstart as usize - 1), bflush);
         (*s).match_available = 0;
+    }
+    FLUSH_BLOCK!(s, flush == Z_FINISH);
+    if flush == Z_FINISH { finish_done } else { block_done }
+}
+
+#[cfg(any())]
+/* ===========================================================================
+ * For Z_RLE, simply look for runs of bytes, generate matches only of distance
+ * one.  Do not maintain a hash table.  (It will be regenerated if this run of
+ * deflate switches away from Z_RLE.)
+ */
+unsafe fn deflate_rle(s: *mut deflate_state, flush: c_int) -> block_state {
+    let mut bflush: c_int;    /* set if current block must be flushed */
+    let mut run: uInt;        /* length of run */
+    let mut max: uInt;        /* maximum length of run */
+    let mut prev: uInt;       /* byte at distance one to match */
+    let mut scan: *mut Bytef; /* scan for end of run */
+
+    loop {
+        /* Make sure that we always have enough lookahead, except
+         * at the end of the input file. We need MAX_MATCH bytes
+         * for the longest encodable run.
+         */
+        if (*s).lookahead < MAX_MATCH {
+            fill_window(s);
+            if (*s).lookahead < MAX_MATCH && flush == Z_NO_FLUSH {
+                return need_more;
+            }
+            if (*s).lookahead == 0 {
+                break; /* flush the current block */
+            }
+        }
+
+        /* See how many times the previous byte repeats */
+        run = 0;
+        if (*s).strstart > 0 { /* if there is a previous byte, that is */
+            max = if (*s).lookahead < MAX_MATCH { (*s).lookahead } else { MAX_MATCH };
+            scan = (*s).window.add((*s).strstart as usize - 1);
+            prev = *scan as uInt;
+            scan = scan.add(1);
+            loop {
+                if *scan as uInt != prev {
+                    break;
+                }
+                scan = scan.add(1);
+                run += 1;
+                if run >= max {
+                    break;
+                }
+            }
+        }
+
+        /* Emit match if have run of MIN_MATCH or longer, else emit literal */
+        if run >= MIN_MATCH {
+            check_match(s, (*s).strstart, (*s).strstart - 1, run as c_int);
+            _tr_tally_dist!(s, 1, run - MIN_MATCH, bflush);
+            (*s).lookahead -= run;
+            (*s).strstart += run;
+        } else {
+            /* No match, output a literal byte */
+            Tracevv!("{}", *(*s).window.add((*s).strstart as usize) as char);
+            _tr_tally_lit!(s, *(*s).window.add((*s).strstart as usize), bflush);
+            (*s).lookahead -= 1;
+            (*s).strstart += 1;
+        }
+        if bflush != 0 {
+            FLUSH_BLOCK!(s, false);
+        }
     }
     FLUSH_BLOCK!(s, flush == Z_FINISH);
     if flush == Z_FINISH { finish_done } else { block_done }

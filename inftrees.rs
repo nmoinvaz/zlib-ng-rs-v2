@@ -1,5 +1,5 @@
 /* inftrees.rs -- header to use inftrees.rs
- * Copyright (C) 1995-2003 Mark Adler
+ * Copyright (C) 1995-2005 Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -45,12 +45,12 @@ pub const fn code(op: c_uchar, bits: c_uchar, val: c_ushort) -> code {
  */
 
 /* Maximum size of dynamic tree.  The maximum found in a long but non-
-   exhaustive search was 1004 code structures (850 for length/literals
-   and 154 for distances, the latter actually the result of an
+   exhaustive search was 1444 code structures (852 for length/literals
+   and 592 for distances, the latter actually the result of an
    exhaustive search).  The true maximum is not known, but the value
    below is more than safe. */
-pub const ENOUGH: usize = 1440;
-pub const MAXD: usize = 154;
+pub const ENOUGH: usize = 2048;
+pub const MAXD: usize = 592;
 
 /* Type of code to build for inftable() */
 #[repr(C)]
@@ -69,7 +69,7 @@ pub enum codetype {
 const MAXBITS: usize = 15;
 
 #[unsafe(no_mangle)]
-pub static inflate_copyright: [u8; 49] = *b" inflate 1.2.2.3 Copyright 1995-2005 Mark Adler \0";
+pub static inflate_copyright: [u8; 49] = *b" inflate 1.2.2.4 Copyright 1995-2005 Mark Adler \0";
 /*
   If you use the zlib library in a product, an acknowledgment is welcome
   in the documentation of your product. If for some reason you cannot
@@ -123,7 +123,7 @@ pub unsafe fn inflate_table(
         35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258, 0, 0];
     static lext: [c_ushort; 31] = [ /* Length codes 257..285 extra */
         16, 16, 16, 16, 16, 16, 16, 16, 17, 17, 17, 17, 18, 18, 18, 18,
-        19, 19, 19, 19, 20, 20, 20, 20, 21, 21, 21, 21, 16, 66, 71];
+        19, 19, 19, 19, 20, 20, 20, 20, 21, 21, 21, 21, 16, 206, 69];
     static dbase: [c_ushort; 32] = [ /* Distance codes 0..29 base */
         1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193,
         257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145,
@@ -215,7 +215,7 @@ pub unsafe fn inflate_table(
             return -1; /* over-subscribed */
         }
     }
-    if left > 0 && (r#type == CODES || codes.wrapping_sub(count[0] as c_uint) != 1) {
+    if left > 0 && (r#type == CODES || max != 1) {
         return -1; /* incomplete set */
     }
 
@@ -322,6 +322,7 @@ pub unsafe fn inflate_table(
         /* replicate for those indices with low len bits equal to huff */
         incr = 1 << (len - drop);
         fill = 1 << curr;
+        min = fill; /* save offset to next table */
         loop {
             fill -= incr;
             *next.add(((huff >> drop) + fill) as usize) = this;
@@ -360,7 +361,7 @@ pub unsafe fn inflate_table(
             }
 
             /* increment past last table */
-            next = next.add(1 << curr);
+            next = next.add(min as usize); /* here min is 1 << curr */
 
             /* determine length of next table */
             curr = len - drop;
