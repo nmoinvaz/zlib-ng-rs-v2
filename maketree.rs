@@ -19,31 +19,6 @@ use std::process::exit;
 use z::inftrees::*;
 use z::zutil::*;
 
-/* showtree is only used for debugging purposes */
-#[allow(dead_code)]
-unsafe fn showtree(b: uInt, t: *mut inflate_huft, d: usize) {
-    let mut e: uInt;
-    let p = " ".repeat(2 * d);
-
-    println!("{}[{}]", p, 1 << b);
-    for i in 0..1 << b {
-        let h = *t.add(i);
-        e = h.word.what.Exop as uInt;
-        if e == 0 { /* simple code */
-            println!("{}{}({}): literal={}", p, i, h.word.what.Bits, h.base);
-        } else if e & 16 != 0 { /* length */
-            println!("{}{}({}): length/distance={}+({})", p, i, h.word.what.Bits, h.base, e & 15);
-        } else if e & 64 == 0 { /* next table */
-            println!("{}{}({}): *sub table*", p, i, h.word.what.Bits);
-            showtree(e, t.add(i + h.base as usize), d + 1);
-        } else if e & 32 != 0 { /* end of block */
-            println!("{}{}({}): end of block", p, i, h.word.what.Bits);
-        } else { /* bad code */
-            println!("{}{}: bad code", p, i);
-        }
-    }
-}
-
 /* generate initialization table for an inflate_huft structure array */
 unsafe fn maketree(b: uInt, t: *mut inflate_huft) {
     let mut e: uInt;
@@ -57,7 +32,7 @@ unsafe fn maketree(b: uInt, t: *mut inflate_huft) {
             eprintln!("maketree: cannot initialize sub-tables!");
             exit(1);
         }
-        if i % 5 == 0 {
+        if i % 4 == 0 {
             print!("\n   ");
         }
         print!(" huft({},{},{})", h.word.what.Exop, h.word.what.Bits, h.base);
@@ -86,10 +61,6 @@ fn main() {
         eprintln!("inflate_trees_fixed error {}", r);
         return;
     }
-    /* println!("Literal/Length Tree:");
-       showtree(bl, tl, 1);
-       println!("Distance Tree:");
-       showtree(bd, td, 1); */
     println!("/* inffixed.rs -- table for decoding fixed codes");
     println!(" * Generated automatically by the maketree.rs program");
     println!(" */");
