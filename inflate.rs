@@ -128,7 +128,7 @@ pub struct inflate_state {
 }
 
 /* inflate.rs -- zlib decompression
- * Copyright (C) 1995-2004 Mark Adler
+ * Copyright (C) 1995-2005 Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -1631,8 +1631,11 @@ pub unsafe extern "C" fn inflateCopy(dest: z_streamp, source: z_streamp) -> c_in
     zmemcpy(copy as *mut Bytef, state as *const Bytef, size_of::<inflate_state>() as uInt);
     let codes = &raw const (*state).codes as usize;
     let copied = &raw mut (*copy).codes as *mut u8;
-    (*copy).lencode = copied.wrapping_add(((*state).lencode as usize).wrapping_sub(codes)) as *const code;
-    (*copy).distcode = copied.wrapping_add(((*state).distcode as usize).wrapping_sub(codes)) as *const code;
+    if (*state).lencode >= codes as *const code &&
+        (*state).lencode <= (codes as *const code).wrapping_add(ENOUGH - 1) {
+        (*copy).lencode = copied.wrapping_add(((*state).lencode as usize).wrapping_sub(codes)) as *const code;
+        (*copy).distcode = copied.wrapping_add(((*state).distcode as usize).wrapping_sub(codes)) as *const code;
+    }
     (*copy).next = copied.wrapping_add(((*state).next as usize).wrapping_sub(codes)) as *mut code;
     if !window.is_null() {
         zmemcpy(window, (*state).window, 1 << (*state).wbits);
