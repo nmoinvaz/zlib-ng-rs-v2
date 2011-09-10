@@ -1,5 +1,5 @@
 /* inflate.rs -- internal inflate state definition
- * Copyright (C) 1995-2003 Mark Adler
+ * Copyright (C) 1995-2004 Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -30,21 +30,13 @@ use inflate_mode::*;
 #[derive(Clone, Copy, PartialEq, PartialOrd)]
 pub enum inflate_mode {
     HEAD,       /* i: waiting for magic header */
-    #[cfg(not(feature = "no_gzip"))]
     FLAGS,      /* i: waiting for method and flags (gzip) */
-    #[cfg(not(feature = "no_gzip"))]
     TIME,       /* i: waiting for modification time (gzip) */
-    #[cfg(not(feature = "no_gzip"))]
     OS,         /* i: waiting for extra flags and operating system (gzip) */
-    #[cfg(not(feature = "no_gzip"))]
     EXLEN,      /* i: waiting for extra length (gzip) */
-    #[cfg(not(feature = "no_gzip"))]
     EXTRA,      /* i: waiting for extra bytes (gzip) */
-    #[cfg(not(feature = "no_gzip"))]
     NAME,       /* i: waiting for end of file name (gzip) */
-    #[cfg(not(feature = "no_gzip"))]
     COMMENT,    /* i: waiting for end of comment (gzip) */
-    #[cfg(not(feature = "no_gzip"))]
     HCRC,       /* i: waiting for header crc (gzip) */
     DICTID,     /* i: waiting for dictionary check value */
     DICT,       /* waiting for inflateSetDictionary() call */
@@ -62,7 +54,6 @@ pub enum inflate_mode {
             MATCH,      /* o: waiting for output space to copy string */
             LIT,        /* o: waiting for output space to write literal */
     CHECK,      /* i: waiting for 32-bit check value */
-    #[cfg(not(feature = "no_gzip"))]
     LENGTH,     /* i: waiting for 32-bit length (gzip) */
     DONE,       /* finished check, done -- remain here until reset */
     BAD,        /* got a data error -- remain here until reset */
@@ -104,6 +95,7 @@ pub struct inflate_state {
     pub flags: c_int,           /* gzip header method and flags (0 if zlib) */
     pub check: c_ulong,         /* protected copy of check value */
     pub total: c_ulong,         /* protected copy of output count */
+    pub head: gz_headerp,       /* where to save gzip header information */
         /* sliding window */
     pub wbits: c_uint,          /* log base 2 of requested window size */
     pub wsize: c_uint,          /* window size or zero if not using window */
@@ -135,7 +127,7 @@ pub struct inflate_state {
 }
 
 /* inflate.rs -- zlib decompression
- * Copyright (C) 1995-2003 Mark Adler
+ * Copyright (C) 1995-2004 Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -232,6 +224,7 @@ pub unsafe extern "C" fn inflateReset(strm: z_streamp) -> c_int {
     (*state).mode = HEAD;
     (*state).last = 0;
     (*state).havedict = 0;
+    (*state).head = null_mut();
     (*state).wsize = 0;
     (*state).whave = 0;
     (*state).hold = 0;
@@ -768,6 +761,9 @@ pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
                         continue;
                     }
                     (*state).flags = 0; /* expect zlib header */
+                if !(*state).head.is_null() {
+                    (*(*state).head).done = -1;
+                }
                 }
                 if (cfg!(not(feature = "no_gzip")) && (*state).wrap & 1 == 0) || /* check if zlib header allowed */
                     ((BITS!(8) << 8) as c_ulong + (hold >> 8)) % 31 != 0 {
@@ -806,6 +802,9 @@ pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
                     (*state).mode = BAD;
                     continue;
                 }
+                if !(*state).head.is_null() {
+                    (*(*state).head).text = ((hold >> 8) & 1) as c_int;
+                }
                 if (*state).flags & 0x0200 != 0 {
                     CRC2!((*state).check, hold);
                 }
@@ -815,6 +814,9 @@ pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
             #[cfg(not(feature = "no_gzip"))]
             TIME => {
                 NEEDBITS!(32);
+                if !(*state).head.is_null() {
+                    (*(*state).head).time = hold;
+                }
                 if (*state).flags & 0x0200 != 0 {
                     CRC4!((*state).check, hold);
                 }
@@ -824,6 +826,10 @@ pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
             #[cfg(not(feature = "no_gzip"))]
             OS => {
                 NEEDBITS!(16);
+                if !(*state).head.is_null() {
+                    (*(*state).head).xflags = (hold & 0xff) as c_int;
+                    (*(*state).head).os = (hold >> 8) as c_int;
+                }
                 if (*state).flags & 0x0200 != 0 {
                     CRC2!((*state).check, hold);
                 }
@@ -835,10 +841,15 @@ pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
                 if (*state).flags & 0x0400 != 0 {
                     NEEDBITS!(16);
                     (*state).length = hold as c_uint;
+                    if !(*state).head.is_null() {
+                        (*(*state).head).extra_len = hold as c_uint;
+                    }
                     if (*state).flags & 0x0200 != 0 {
                         CRC2!((*state).check, hold);
                     }
                     INITBITS!();
+                } else if !(*state).head.is_null() {
+                    (*(*state).head).extra = null_mut();
                 }
                 (*state).mode = EXTRA;
             }
@@ -850,6 +861,12 @@ pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
                         copy = have;
                     }
                     if copy != 0 {
+                        if !(*state).head.is_null() && !(*(*state).head).extra.is_null() {
+                            let extra_max = (*(*state).head).extra_max;
+                            len = (*(*state).head).extra_len - (*state).length;
+                            zmemcpy((*(*state).head).extra.add(len as usize), next,
+                                    if len + copy > extra_max { extra_max.wrapping_sub(len) } else { copy });
+                        }
                         if (*state).flags & 0x0200 != 0 {
                             (*state).check = crc32((*state).check, next, copy);
                         }
@@ -861,6 +878,7 @@ pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
                         break 'inf_leave;
                     }
                 }
+                (*state).length = 0;
                 (*state).mode = NAME;
             }
             #[cfg(not(feature = "no_gzip"))]
@@ -873,11 +891,17 @@ pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
                     loop {
                         len = *next.add(copy as usize) as c_uint;
                         copy += 1;
+                        if !(*state).head.is_null() &&
+                            !(*(*state).head).name.is_null() &&
+                            (*state).length < (*(*state).head).name_max {
+                            *(*(*state).head).name.add((*state).length as usize) = len as Bytef;
+                            (*state).length += 1;
+                        }
                         if !(len != 0 && copy < have) {
                             break;
                         }
                     }
-                    if (*state).flags & 0x02000 != 0 {
+                    if (*state).flags & 0x0200 != 0 {
                         (*state).check = crc32((*state).check, next, copy);
                     }
                     have -= copy;
@@ -885,7 +909,10 @@ pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
                     if len != 0 {
                         break 'inf_leave;
                     }
+                } else if !(*state).head.is_null() {
+                    (*(*state).head).name = null_mut();
                 }
+                (*state).length = 0;
                 (*state).mode = COMMENT;
             }
             #[cfg(not(feature = "no_gzip"))]
@@ -898,11 +925,17 @@ pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
                     loop {
                         len = *next.add(copy as usize) as c_uint;
                         copy += 1;
+                        if !(*state).head.is_null() &&
+                            !(*(*state).head).comment.is_null() &&
+                            (*state).length < (*(*state).head).comm_max {
+                            *(*(*state).head).comment.add((*state).length as usize) = len as Bytef;
+                            (*state).length += 1;
+                        }
                         if !(len != 0 && copy < have) {
                             break;
                         }
                     }
-                    if (*state).flags & 0x02000 != 0 {
+                    if (*state).flags & 0x0200 != 0 {
                         (*state).check = crc32((*state).check, next, copy);
                     }
                     have -= copy;
@@ -910,6 +943,8 @@ pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
                     if len != 0 {
                         break 'inf_leave;
                     }
+                } else if !(*state).head.is_null() {
+                    (*(*state).head).comment = null_mut();
                 }
                 (*state).mode = HCRC;
             }
@@ -923,6 +958,10 @@ pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
                         continue;
                     }
                     INITBITS!();
+                }
+                if !(*state).head.is_null() {
+                    (*(*state).head).hcrc = ((*state).flags >> 9) & 1;
+                    (*(*state).head).done = 1;
                 }
                 (*state).check = crc32(0, null_mut(), 0);
                 (*strm).adler = (*state).check;
@@ -1338,6 +1377,8 @@ pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
             }
             MEM => return Z_MEM_ERROR,
             SYNC => return Z_STREAM_ERROR,
+            #[cfg(feature = "no_gzip")]
+            _ => return Z_STREAM_ERROR,
         }
     }
 
@@ -1397,15 +1438,17 @@ pub unsafe extern "C" fn inflateSetDictionary(strm: z_streamp, dictionary: *cons
         return Z_STREAM_ERROR;
     }
     state = (*strm).state as *mut inflate_state;
-    if (*state).mode != DICT {
+    if (*state).wrap != 0 && (*state).mode != DICT {
         return Z_STREAM_ERROR;
     }
 
     /* check for correct dictionary id */
-    id = adler32(0, null_mut(), 0);
-    id = adler32(id, dictionary, dictLength);
-    if id != (*state).check {
-        return Z_DATA_ERROR;
+    if (*state).mode == DICT {
+        id = adler32(0, null_mut(), 0);
+        id = adler32(id, dictionary, dictLength);
+        if id != (*state).check {
+            return Z_DATA_ERROR;
+        }
     }
 
     /* copy dictionary to window */
@@ -1422,6 +1465,25 @@ pub unsafe extern "C" fn inflateSetDictionary(strm: z_streamp, dictionary: *cons
     }
     (*state).havedict = 1;
     Tracev!("inflate:   dictionary set\n");
+    Z_OK
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn inflateGetHeader(strm: z_streamp, head: gz_headerp) -> c_int {
+    let state: *mut inflate_state;
+
+    /* check state */
+    if strm.is_null() || (*strm).state.is_null() {
+        return Z_STREAM_ERROR;
+    }
+    state = (*strm).state as *mut inflate_state;
+    if (*state).wrap & 2 == 0 {
+        return Z_STREAM_ERROR;
+    }
+
+    /* save header structure */
+    (*state).head = head;
+    (*head).done = 0;
     Z_OK
 }
 
