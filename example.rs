@@ -1,5 +1,5 @@
 /* example.rs -- usage example of the zlib compression library
- * Copyright (C) 1995 Jean-loup Gailly.
+ * Copyright (C) 1995-1996 Jean-loup Gailly.
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -8,8 +8,6 @@
 use z::zlib::*;
 use std::ffi::{CStr, CString, c_int, c_uint};
 use std::process::exit;
-
-const BUFLEN: usize = 4096;
 
 macro_rules! CHECK_ERR {
     ($err:expr, $msg:expr) => {
@@ -25,6 +23,9 @@ static hello: &CStr = c"hello, hello!";
  * stresses the compression code better, sorry...
  */
 
+static dictionary: &CStr = c"hello";
+static mut dictId: uLong = 0; /* Adler32 value of the dictionary */
+
 fn strcpy(dest: &mut [Byte], source: &CStr) {
     let source = source.to_bytes_with_nul();
     dest[..source.len()].copy_from_slice(source);
@@ -37,26 +38,24 @@ fn string(s: &[Byte]) -> &CStr {
 /* ===========================================================================
  * Test compress() and uncompress()
  */
-unsafe fn test_compress() {
-    let mut compr: [Byte; BUFLEN] = [0; BUFLEN];
+unsafe fn test_compress(compr: &mut [Byte], uncompr: &mut [Byte]) {
     let mut comprLen: uLong = compr.len() as uLong;
-    let mut uncompr: [Byte; BUFLEN] = [0; BUFLEN];
     let mut uncomprLen: uLong = uncompr.len() as uLong;
     let mut err: c_int;
     let len: uLong = hello.count_bytes() as uLong + 1;
 
-    err = compress(compr.as_mut_ptr(), &mut comprLen, hello.as_ptr() as *mut Byte, len);
+    err = compress(compr.as_mut_ptr(), &mut comprLen, hello.as_ptr() as *const Bytef, len);
     CHECK_ERR!(err, "compress");
 
-    strcpy(&mut uncompr, c"garbage");
+    strcpy(uncompr, c"garbage");
 
     err = uncompress(uncompr.as_mut_ptr(), &mut uncomprLen, compr.as_mut_ptr(), comprLen);
     CHECK_ERR!(err, "uncompress");
 
-    if string(&uncompr) != hello {
+    if string(uncompr) != hello {
         eprintln!("bad uncompress");
     } else {
-        println!("uncompress(): {}", string(&uncompr).to_string_lossy());
+        println!("uncompress(): {}", string(uncompr).to_string_lossy());
     }
 }
 
@@ -66,8 +65,8 @@ unsafe fn test_compress() {
 unsafe fn test_gzio(
     out: &CStr,   /* output file */
     r#in: &CStr,  /* input file */
+    uncompr: &mut [Byte],
 ) {
-    let mut uncompr: [Byte; BUFLEN] = [0; BUFLEN];
     let mut uncomprLen: c_int = uncompr.len() as c_int;
     let mut err: c_int = 0;
     let len: c_int = hello.count_bytes() as c_int + 1;
@@ -88,7 +87,7 @@ unsafe fn test_gzio(
     if file.is_null() {
         eprintln!("gzopen error");
     }
-    strcpy(&mut uncompr, c"garbage");
+    strcpy(uncompr, c"garbage");
 
     uncomprLen = gzread(file, uncompr.as_mut_ptr() as voidp, uncomprLen as c_uint);
     if uncomprLen != len {
@@ -96,10 +95,10 @@ unsafe fn test_gzio(
     }
     gzclose(file);
 
-    if string(&uncompr) != hello {
+    if string(uncompr) != hello {
         eprintln!("bad gzread");
     } else {
-        println!("gzread(): {}", string(&uncompr).to_string_lossy());
+        println!("gzread(): {}", string(uncompr).to_string_lossy());
     }
 }
 
@@ -113,14 +112,15 @@ unsafe fn test_deflate(compr: &mut [Byte]) {
 
     c_stream.zalloc = None;
     c_stream.zfree = None;
+    c_stream.opaque = std::ptr::null_mut();
 
     err = deflateInit(&mut c_stream, Z_DEFAULT_COMPRESSION);
     CHECK_ERR!(err, "deflateInit");
 
-    c_stream.next_in = hello.as_ptr() as *mut Byte;
+    c_stream.next_in = hello.as_ptr() as *mut Bytef;
     c_stream.next_out = compr.as_mut_ptr();
 
-    while c_stream.total_in != len {
+    while c_stream.total_in != len && c_stream.total_out < compr.len() as uLong {
         c_stream.avail_out = 1; /* force small buffers */
         c_stream.avail_in = 1;
         err = deflate(&mut c_stream, Z_NO_FLUSH);
@@ -143,15 +143,15 @@ unsafe fn test_deflate(compr: &mut [Byte]) {
 /* ===========================================================================
  * Test inflate() with small buffers
  */
-unsafe fn test_inflate(compr: &mut [Byte]) {
-    let mut uncompr: [Byte; BUFLEN] = [0; BUFLEN];
+unsafe fn test_inflate(compr: &mut [Byte], uncompr: &mut [Byte]) {
     let mut err: c_int;
     let mut d_stream: z_stream = std::mem::zeroed(); /* decompression stream */
 
-    strcpy(&mut uncompr, c"garbage");
+    strcpy(uncompr, c"garbage");
 
     d_stream.zalloc = None;
     d_stream.zfree = None;
+    d_stream.opaque = std::ptr::null_mut();
 
     err = inflateInit(&mut d_stream);
     CHECK_ERR!(err, "inflateInit");
@@ -159,7 +159,7 @@ unsafe fn test_inflate(compr: &mut [Byte]) {
     d_stream.next_in = compr.as_mut_ptr();
     d_stream.next_out = uncompr.as_mut_ptr();
 
-    loop {
+    while d_stream.total_out < uncompr.len() as uLong && d_stream.total_in < compr.len() as uLong {
         d_stream.avail_out = 1; /* force small buffers */
         d_stream.avail_in = 1;
         err = inflate(&mut d_stream, Z_NO_FLUSH);
@@ -172,10 +172,99 @@ unsafe fn test_inflate(compr: &mut [Byte]) {
     err = inflateEnd(&mut d_stream);
     CHECK_ERR!(err, "inflateEnd");
 
-    if string(&uncompr) != hello {
+    if string(uncompr) != hello {
         eprintln!("bad inflate");
     } else {
-        println!("inflate(): {}", string(&uncompr).to_string_lossy());
+        println!("inflate(): {}", string(uncompr).to_string_lossy());
+    }
+}
+
+/* ===========================================================================
+ * Test deflate() with large buffers and dynamic change of compression level
+ */
+unsafe fn test_large_deflate(compr: &mut [Byte], uncompr: &mut [Byte]) {
+    let mut c_stream: z_stream = std::mem::zeroed(); /* compression stream */
+    let mut err: c_int;
+
+    c_stream.zalloc = None;
+    c_stream.zfree = None;
+    c_stream.opaque = std::ptr::null_mut();
+
+    err = deflateInit(&mut c_stream, Z_BEST_SPEED);
+    CHECK_ERR!(err, "deflateInit");
+
+    c_stream.next_out = compr.as_mut_ptr();
+    c_stream.avail_out = compr.len() as uInt;
+
+    /* At this point, uncompr is still mostly zeroes, so it should compress
+     * very well:
+     */
+    c_stream.next_in = uncompr.as_mut_ptr();
+    c_stream.avail_in = uncompr.len() as uInt;
+    err = deflate(&mut c_stream, Z_NO_FLUSH);
+    CHECK_ERR!(err, "deflate");
+    if c_stream.avail_in != 0 {
+        eprintln!("deflate not greedy");
+    }
+
+    /* Feed in already compressed data and switch to no compression: */
+    deflateParams(&mut c_stream, Z_NO_COMPRESSION, Z_DEFAULT_STRATEGY);
+    c_stream.next_in = compr.as_mut_ptr();
+    c_stream.avail_in = compr.len() as uInt / 2;
+    err = deflate(&mut c_stream, Z_NO_FLUSH);
+    CHECK_ERR!(err, "deflate");
+
+    /* Switch back to compressing mode: */
+    deflateParams(&mut c_stream, Z_BEST_COMPRESSION, Z_FILTERED);
+    c_stream.next_in = uncompr.as_mut_ptr();
+    c_stream.avail_in = uncompr.len() as uInt;
+    err = deflate(&mut c_stream, Z_NO_FLUSH);
+    CHECK_ERR!(err, "deflate");
+
+    err = deflate(&mut c_stream, Z_FINISH);
+    if err != Z_STREAM_END {
+        eprintln!("deflate should report Z_STREAM_END");
+    }
+    err = deflateEnd(&mut c_stream);
+    CHECK_ERR!(err, "deflateEnd");
+}
+
+/* ===========================================================================
+ * Test inflate() with large buffers
+ */
+unsafe fn test_large_inflate(compr: &mut [Byte], uncompr: &mut [Byte]) {
+    let mut err: c_int;
+    let mut d_stream: z_stream = std::mem::zeroed(); /* decompression stream */
+
+    strcpy(uncompr, c"garbage");
+
+    d_stream.zalloc = None;
+    d_stream.zfree = None;
+    d_stream.opaque = std::ptr::null_mut();
+
+    err = inflateInit(&mut d_stream);
+    CHECK_ERR!(err, "inflateInit");
+
+    d_stream.next_in = compr.as_mut_ptr();
+    d_stream.avail_in = compr.len() as uInt;
+
+    loop {
+        d_stream.next_out = uncompr.as_mut_ptr(); /* discard the output */
+        d_stream.avail_out = uncompr.len() as uInt;
+        err = inflate(&mut d_stream, Z_NO_FLUSH);
+        if err == Z_STREAM_END {
+            break;
+        }
+        CHECK_ERR!(err, "large inflate");
+    }
+
+    err = inflateEnd(&mut d_stream);
+    CHECK_ERR!(err, "inflateEnd");
+
+    if d_stream.total_out != (2 * uncompr.len() + compr.len() / 2) as uLong {
+        eprintln!("bad large inflate: {}", d_stream.total_out);
+    } else {
+        println!("large_inflate(): OK");
     }
 }
 
@@ -189,14 +278,15 @@ unsafe fn test_flush(compr: &mut [Byte]) {
 
     c_stream.zalloc = None;
     c_stream.zfree = None;
+    c_stream.opaque = std::ptr::null_mut();
 
     err = deflateInit(&mut c_stream, Z_DEFAULT_COMPRESSION);
     CHECK_ERR!(err, "deflateInit");
 
-    c_stream.next_in = hello.as_ptr() as *mut Byte;
+    c_stream.next_in = hello.as_ptr() as *mut Bytef;
     c_stream.next_out = compr.as_mut_ptr();
     c_stream.avail_in = 3;
-    c_stream.avail_out = BUFLEN as c_uint;
+    c_stream.avail_out = compr.len() as uInt;
     err = deflate(&mut c_stream, Z_FULL_FLUSH);
     CHECK_ERR!(err, "deflate");
 
@@ -214,15 +304,15 @@ unsafe fn test_flush(compr: &mut [Byte]) {
 /* ===========================================================================
  * Test inflateSync()
  */
-unsafe fn test_sync(compr: &mut [Byte]) {
-    let mut uncompr: [Byte; BUFLEN] = [0; BUFLEN];
+unsafe fn test_sync(compr: &mut [Byte], uncompr: &mut [Byte]) {
     let mut err: c_int;
     let mut d_stream: z_stream = std::mem::zeroed(); /* decompression stream */
 
-    strcpy(&mut uncompr, c"garbage");
+    strcpy(uncompr, c"garbage");
 
     d_stream.zalloc = None;
     d_stream.zfree = None;
+    d_stream.opaque = std::ptr::null_mut();
 
     err = inflateInit(&mut d_stream);
     CHECK_ERR!(err, "inflateInit");
@@ -230,13 +320,13 @@ unsafe fn test_sync(compr: &mut [Byte]) {
     d_stream.next_in = compr.as_mut_ptr();
     d_stream.next_out = uncompr.as_mut_ptr();
     d_stream.avail_in = 2; /* just read the zlib header */
-    d_stream.avail_out = uncompr.len() as c_uint;
+    d_stream.avail_out = uncompr.len() as uInt;
 
     inflate(&mut d_stream, Z_NO_FLUSH);
     CHECK_ERR!(err, "inflate");
 
-    d_stream.avail_in = BUFLEN as c_uint - 2; /* let inflate read all compressed data */
-    err = inflateSync(&mut d_stream); /* skip the damaged part */
+    d_stream.avail_in = compr.len() as uInt - 2; /* read all compressed data */
+    err = inflateSync(&mut d_stream);            /* but skip the damaged part */
     CHECK_ERR!(err, "inflateSync");
 
     err = inflate(&mut d_stream, Z_FINISH);
@@ -247,7 +337,88 @@ unsafe fn test_sync(compr: &mut [Byte]) {
     err = inflateEnd(&mut d_stream);
     CHECK_ERR!(err, "inflateEnd");
 
-    println!("after inflateSync(): hel{}", string(&uncompr).to_string_lossy());
+    println!("after inflateSync(): hel{}", string(uncompr).to_string_lossy());
+}
+
+/* ===========================================================================
+ * Test deflate() with preset dictionary
+ */
+unsafe fn test_dict_deflate(compr: &mut [Byte]) {
+    let mut c_stream: z_stream = std::mem::zeroed(); /* compression stream */
+    let mut err: c_int;
+
+    c_stream.zalloc = None;
+    c_stream.zfree = None;
+    c_stream.opaque = std::ptr::null_mut();
+
+    err = deflateInit(&mut c_stream, Z_BEST_COMPRESSION);
+    CHECK_ERR!(err, "deflateInit");
+
+    err = deflateSetDictionary(&mut c_stream,
+                               dictionary.as_ptr() as *const Bytef, dictionary.count_bytes() as uInt + 1);
+    CHECK_ERR!(err, "deflateSetDictionary");
+
+    dictId = c_stream.adler;
+    c_stream.next_out = compr.as_mut_ptr();
+    c_stream.avail_out = compr.len() as uInt;
+
+    c_stream.next_in = hello.as_ptr() as *mut Bytef;
+    c_stream.avail_in = hello.count_bytes() as uInt + 1;
+
+    err = deflate(&mut c_stream, Z_FINISH);
+    if err != Z_STREAM_END {
+        eprintln!("deflate should report Z_STREAM_END");
+    }
+    err = deflateEnd(&mut c_stream);
+    CHECK_ERR!(err, "deflateEnd");
+}
+
+/* ===========================================================================
+ * Test inflate() with a preset dictionary
+ */
+unsafe fn test_dict_inflate(compr: &mut [Byte], uncompr: &mut [Byte]) {
+    let mut err: c_int;
+    let mut d_stream: z_stream = std::mem::zeroed(); /* decompression stream */
+
+    strcpy(uncompr, c"garbage");
+
+    d_stream.zalloc = None;
+    d_stream.zfree = None;
+    d_stream.opaque = std::ptr::null_mut();
+
+    err = inflateInit(&mut d_stream);
+    CHECK_ERR!(err, "inflateInit");
+
+    d_stream.next_in = compr.as_mut_ptr();
+    d_stream.avail_in = compr.len() as uInt;
+
+    d_stream.next_out = uncompr.as_mut_ptr();
+    d_stream.avail_out = uncompr.len() as uInt;
+
+    loop {
+        err = inflate(&mut d_stream, Z_NO_FLUSH);
+        if err == Z_STREAM_END {
+            break;
+        }
+        if err == Z_NEED_DICT {
+            if d_stream.adler != dictId {
+                eprint!("unexpected dictionary");
+                exit(1);
+            }
+            err = inflateSetDictionary(&mut d_stream, dictionary.as_ptr() as *const Bytef,
+                                       dictionary.count_bytes() as uInt + 1);
+        }
+        CHECK_ERR!(err, "inflate with dict");
+    }
+
+    err = inflateEnd(&mut d_stream);
+    CHECK_ERR!(err, "inflateEnd");
+
+    if string(uncompr) != hello {
+        eprintln!("bad inflate with dict");
+    } else {
+        println!("inflate with dictionary: {}", string(uncompr).to_string_lossy());
+    }
 }
 
 /* ===========================================================================
@@ -258,7 +429,10 @@ fn main() {
     let argv: Vec<CString> = std::env::args_os()
         .map(|arg| CString::new(arg.into_encoded_bytes()).unwrap())
         .collect();
-    let mut compr: [Byte; BUFLEN] = [0; BUFLEN];
+    const comprLen: usize = 32750 * size_of::<c_int>(); /* don't overflow on MSDOS */
+    const uncomprLen: usize = comprLen;
+    let mut compr: Vec<Byte> = vec![0; comprLen];
+    let mut uncompr: Vec<Byte> = vec![0; uncomprLen]; /* must be cleared */
 
     unsafe {
         if *zlib_version != ZLIB_VERSION.as_ptr().read() {
@@ -268,18 +442,25 @@ fn main() {
         } else if CStr::from_ptr(zlib_version) != ZLIB_VERSION {
             eprintln!("warning: different zlib version");
         }
-        test_compress();
+        test_compress(&mut compr, &mut uncompr);
 
         test_gzio(
             argv.get(1).map_or(c"foo.gz", |arg| arg),
             argv.get(2).map_or(c"foo.gz", |arg| arg),
+            &mut uncompr,
         );
 
         test_deflate(&mut compr);
-        test_inflate(&mut compr);
+        test_inflate(&mut compr, &mut uncompr);
+
+        test_large_deflate(&mut compr, &mut uncompr);
+        test_large_inflate(&mut compr, &mut uncompr);
 
         test_flush(&mut compr);
-        test_sync(&mut compr);
+        test_sync(&mut compr, &mut uncompr);
+
+        test_dict_deflate(&mut compr);
+        test_dict_inflate(&mut compr, &mut uncompr);
     }
 
     exit(0);

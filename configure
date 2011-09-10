@@ -1,0 +1,41 @@
+#!/bin/sh
+# configure script for zlib. This script is needed only if
+# you wish to build a shared library and your system supports them,
+# of if you need special compiler, flags or install directory.
+# Otherwise, you can just use directly "make test; make install"
+#
+# To impose specific compiler or flags or install directory, use for example:
+#    prefix=$HOME CARGO=cargo CARGOFLAGS="--profile dev" TARGET=target/debug ./configure
+# or for csh/tcsh users:
+#    (setenv prefix $HOME; setenv CARGO cargo; ./configure)
+# LDSHARED is the command to be used to create a shared library
+
+LIBS=libz.a
+VER=`sed -n -e '/ZLIB_VERSION:/s/.*"\(.*\)".*/\1/p' < zlib.rs`
+prefix=${prefix-/usr/local}
+exec_prefix=${exec_prefix-$prefix}
+
+CARGO=${CARGO-cargo}
+CARGOFLAGS=${CARGOFLAGS-"--release"}
+TARGET=${TARGET-"target/release"}
+LDSHARED=${LDSHARED-"$CARGO rustc --crate-type cdylib"}
+
+echo Checking for shared library support...
+if test "`$LDSHARED $CARGOFLAGS --quiet --lib 2>&1`" = ""; then
+  LIBS='libz.so.$(VER)'
+  echo Building shared library libz.so.$VER with $CARGO.
+else
+  echo Building static library $LIBS version $VER with $CARGO.
+fi
+
+# udpate Makefile
+sed < Makefile.in "
+/^CARGO *=/s,=.*,=$CARGO,
+/^CARGOFLAGS *=/s,=.*,=$CARGOFLAGS,
+/^TARGET *=/s,=.*,=$TARGET,
+/^LDSHARED *=/s,=.*,=$LDSHARED,
+/^LIBS *=/s,=.*,=$LIBS,
+/^VER *=/s/=.*/=$VER/
+/^prefix *=/s,=.*,=$prefix,
+/^exec_prefix *=/s,=.*,=$exec_prefix,
+" > Makefile

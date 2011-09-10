@@ -1,6 +1,6 @@
 [package]
 name = "zlib"
-version = "0.9.5"
+version = "0.9.9"
 edition = "2024"
 license = "Zlib"
 description = "Rust translation of the zlib general purpose compression library"
