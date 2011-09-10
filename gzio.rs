@@ -577,9 +577,10 @@ pub unsafe extern "C" fn gzungetc(c: c_int, file: gzFile) -> c_int {
     (*s).back = c;
     (*s).stream.total_out = (*s).stream.total_out.wrapping_sub(1);
     (*s).last = ((*s).z_err == Z_STREAM_END) as c_int;
-    if (*s).z_eof != 0 {
-        (*s).z_eof = 0;
+    if (*s).last != 0 {
+        (*s).z_err = Z_OK;
     }
+    (*s).z_eof = 0;
     c
 }
 
@@ -881,7 +882,7 @@ pub unsafe extern "C" fn gzseek(file: gzFile, mut offset: z_off_t, whence: c_int
         }
     }
     if offset != 0 && (*s).back != EOF {
-        let _ = (*s).back == EOF;
+        (*s).back = EOF;
         (*s).stream.total_out = (*s).stream.total_out.wrapping_add(1);
         offset -= 1;
         if (*s).last != 0 {
