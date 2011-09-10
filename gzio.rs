@@ -3,7 +3,7 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-/* $Id: gzio.c,v 1.13 1996/05/22 11:52:24 me Exp $ */
+/* $Id: gzio.c,v 1.14 1996/07/24 13:41:01 me Exp $ */
 
 use crate::zutil::*;
 use core::ffi::{c_char, c_int, c_uint};
@@ -568,7 +568,7 @@ pub unsafe extern "C" fn gzclose(file: gzFile) -> c_int {
    to get the exact error code.
 */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn gzerror(file: gzFile, errnum: *mut c_int) -> *mut c_char {
+pub unsafe extern "C" fn gzerror(file: gzFile, errnum: *mut c_int) -> *const c_char {
     let mut m: *mut c_char;
     let s = file as *mut gz_stream;
 
@@ -578,13 +578,13 @@ pub unsafe extern "C" fn gzerror(file: gzFile, errnum: *mut c_int) -> *mut c_cha
     }
     *errnum = (*s).z_err;
     if *errnum == Z_OK {
-        return c"".as_ptr().cast_mut();
+        return c"".as_ptr();
     }
 
     m = if *errnum == Z_ERRNO { zstrerror(*errno()) } else { (*s).stream.msg };
 
     if m.is_null() || *m == 0 {
-        m = ERR_MSG!((*s).z_err);
+        m = ERR_MSG!((*s).z_err).cast_mut();
     }
 
     TRYFREE!((*s).msg);

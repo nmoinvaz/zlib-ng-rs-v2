@@ -8,7 +8,7 @@
    subject to change. Applications should only use zlib.rs.
  */
 
-/* $Id: zutil.h,v 1.14 1996/05/22 11:52:40 me Exp $ */
+/* $Id: zutil.h,v 1.16 1996/07/24 13:41:13 me Exp $ */
 
 use core::ffi::{CStr, c_char, c_int, c_uint, c_ulong};
 
@@ -22,13 +22,13 @@ pub type ulg = c_ulong;
 
 macro_rules! ERR_MSG {
     ($err:expr) => {
-        $crate::zutil::z_errmsg[($crate::zlib::Z_NEED_DICT - ($err)) as usize].as_ptr().cast_mut()
+        $crate::zutil::z_errmsg[($crate::zlib::Z_NEED_DICT - ($err)) as usize].as_ptr()
     };
 }
 
 macro_rules! ERR_RETURN {
     ($strm:expr, $err:expr) => {{
-        (*$strm).msg = ERR_MSG!($err);
+        (*$strm).msg = ERR_MSG!($err).cast_mut();
         return $err;
     }};
 }
@@ -171,7 +171,7 @@ macro_rules! TRY_FREE {
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-/* $Id: zutil.c,v 1.15 1996/05/23 17:11:36 me Exp $ */
+/* $Id: zutil.c,v 1.17 1996/07/24 13:41:12 me Exp $ */
 
 pub static z_errmsg: [&CStr; 10] = [ /* indexed by 2-zlib_error */
     c"need dictionary",      /* Z_NEED_DICT       2  */
@@ -188,10 +188,11 @@ pub static z_errmsg: [&CStr; 10] = [ /* indexed by 2-zlib_error */
 
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn zlibVersion() -> *mut c_char {
-    ZLIB_VERSION.as_ptr().cast_mut()
+pub unsafe extern "C" fn zlibVersion() -> *const c_char {
+    ZLIB_VERSION.as_ptr()
 }
 
+#[cfg(feature = "debug")]
 pub fn z_error(m: &CStr) -> ! {
     eprintln!("{}", m.to_string_lossy());
     std::process::exit(1);

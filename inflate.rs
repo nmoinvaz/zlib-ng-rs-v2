@@ -60,7 +60,7 @@ struct inflate_check {
 
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn inflateReset(z: *mut z_stream) -> c_int {
+pub unsafe extern "C" fn inflateReset(z: z_streamp) -> c_int {
     let mut c: uLong = 0;
 
     if z.is_null() || (*z).state.is_null() {
@@ -78,7 +78,7 @@ pub unsafe extern "C" fn inflateReset(z: *mut z_stream) -> c_int {
 
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn inflateEnd(z: *mut z_stream) -> c_int {
+pub unsafe extern "C" fn inflateEnd(z: z_streamp) -> c_int {
     let mut c: uLong = 0;
 
     if z.is_null() || (*z).state.is_null() || (*z).zfree.is_none() {
@@ -97,7 +97,7 @@ pub unsafe extern "C" fn inflateEnd(z: *mut z_stream) -> c_int {
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn inflateInit2_(
-    z: *mut z_stream,
+    z: z_streamp,
     mut w: c_int,
     version: *const c_char,
     stream_size: c_int,
@@ -155,13 +155,13 @@ pub unsafe extern "C" fn inflateInit2_(
 
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn inflateInit_(z: *mut z_stream, version: *const c_char, stream_size: c_int) -> c_int {
+pub unsafe extern "C" fn inflateInit_(z: z_streamp, version: *const c_char, stream_size: c_int) -> c_int {
     inflateInit2_(z, DEF_WBITS, version, stream_size)
 }
 
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn inflate(z: *mut z_stream, f: c_int) -> c_int {
+pub unsafe extern "C" fn inflate(z: z_streamp, f: c_int) -> c_int {
     let mut r: c_int;
     let mut b: uInt;
 
@@ -305,7 +305,7 @@ pub unsafe extern "C" fn inflate(z: *mut z_stream, f: c_int) -> c_int {
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn inflateSetDictionary(
-    z: *mut z_stream,
+    z: z_streamp,
     mut dictionary: *const Bytef,
     dictLength: uInt,
 ) -> c_int {
@@ -331,7 +331,7 @@ pub unsafe extern "C" fn inflateSetDictionary(
 
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn inflateSync(z: *mut z_stream) -> c_int {
+pub unsafe extern "C" fn inflateSync(z: z_streamp) -> c_int {
     let mut n: uInt;           /* number of bytes to look at */
     let mut p: *mut Bytef;     /* pointer to bytes */
     let mut m: uInt;           /* number of marker bytes found in a row */
