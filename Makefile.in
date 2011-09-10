@@ -23,7 +23,7 @@ LDSHARED=$(CARGO) rustc --crate-type cdylib
 
 LIBS=libz.a
 SHAREDLIB=libz.so
-SHAREDLIBV=libz.so.1.2.3.1
+SHAREDLIBV=libz.so.1.2.3.2
 SHAREDLIBM=libz.so.1
 
 TAR=tar
@@ -74,7 +74,7 @@ minigzip$(EXE): minigzip.rs $(LIBS)
 	$(CARGO) build $(CARGOFLAGS) --bin minigzip
 	cp $(TARGET)/$@ $@
 
-install: $(LIBS)
+install-libs: $(LIBS)
 	-@if [ ! -d $(DESTDIR)$(exec_prefix)  ]; then mkdir -p $(DESTDIR)$(exec_prefix); fi
 	-@if [ ! -d $(DESTDIR)$(libdir)       ]; then mkdir -p $(DESTDIR)$(libdir); fi
 	-@if [ ! -d $(DESTDIR)$(man3dir)      ]; then mkdir -p $(DESTDIR)$(man3dir); fi
@@ -92,6 +92,8 @@ install: $(LIBS)
 	cp zlib.pc $(DESTDIR)$(pkgconfigdir)
 	chmod 644 $(DESTDIR)$(pkgconfigdir)/zlib.pc
 # ldconfig is for Linux
+
+install: install-libs
 
 uninstall:
 	cd $(DESTDIR)$(libdir); rm -f libz.a; \
