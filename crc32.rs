@@ -1,12 +1,12 @@
 /* crc32.rs -- compute the CRC-32 of a data stream
- * Copyright (C) 1995-2003 Mark Adler
+ * Copyright (C) 1995-2004 Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
  *
  * Thanks to Rodney Brown <rbrown64@csc.com.au> for his contribution of faster
  * CRC methods: exclusive-oring 32 bits of data at a time, and pre-computing
  * tables for updating the shift register in one step with three exclusive-ors
- * instead of four steps with four exclusive-ors.  This results about a factor
- * of two increase in speed on a Power PC G4 (PPC7455) using gcc -O3.
+ * instead of four steps with four exclusive-ors.  This results in about a
+ * factor of two increase in speed on a Power PC G4 (PPC7455) using gcc -O3.
  */
 
 /* @(#) $Id$ */
@@ -744,4 +744,87 @@ unsafe fn crc32_big(crc: c_ulong, mut buf: *const c_uchar, mut len: c_uint) -> c
     }
     c = !c;
     REV!(c) as c_ulong
+}
+
+const GF2_DIM: usize = 32; /* dimension of GF(2) vectors (length of CRC) */
+
+/* ========================================================================= */
+unsafe fn gf2_matrix_times(mut mat: *const c_ulong, mut vec: c_ulong) -> c_ulong {
+    let mut sum: c_ulong;
+
+    sum = 0;
+    while vec != 0 {
+        if vec & 1 != 0 {
+            sum ^= *mat;
+        }
+        vec >>= 1;
+        mat = mat.add(1);
+    }
+    sum
+}
+
+/* ========================================================================= */
+unsafe fn gf2_matrix_square(square: *mut c_ulong, mat: *const c_ulong) {
+    for n in 0..GF2_DIM {
+        *square.add(n) = gf2_matrix_times(mat, *mat.add(n));
+    }
+}
+
+/* ========================================================================= */
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn crc32_combine(mut crc1: uLong, crc2: uLong, mut len2: uLong) -> uLong {
+    let mut row: c_ulong;
+    let mut even: [c_ulong; GF2_DIM] = [0; GF2_DIM]; /* even-power-of-two zeros operator */
+    let mut odd: [c_ulong; GF2_DIM] = [0; GF2_DIM];  /* odd-power-of-two zeros operator */
+
+    /* degenerate case */
+    if len2 == 0 {
+        return crc1;
+    }
+
+    /* put operator for one zero bit in odd */
+    odd[0] = 0xedb88320; /* CRC-32 polynomial */
+    row = 1;
+    for n in 1..GF2_DIM {
+        odd[n] = row;
+        row <<= 1;
+    }
+
+    /* put operator for two zero bits in even */
+    gf2_matrix_square(even.as_mut_ptr(), odd.as_ptr());
+
+    /* put operator for four zero bits in odd */
+    gf2_matrix_square(odd.as_mut_ptr(), even.as_ptr());
+
+    /* apply len2 zeros to crc1 (first square will put the operator for one
+       zero byte, eight zero bits, in even) */
+    loop {
+        /* apply zeros operator for this bit of len2 */
+        gf2_matrix_square(even.as_mut_ptr(), odd.as_ptr());
+        if len2 & 1 != 0 {
+            crc1 = gf2_matrix_times(even.as_ptr(), crc1);
+        }
+        len2 >>= 1;
+
+        /* if no more bits set, then done */
+        if len2 == 0 {
+            break;
+        }
+
+        /* another iteration of the loop with odd and even swapped */
+        gf2_matrix_square(odd.as_mut_ptr(), even.as_ptr());
+        if len2 & 1 != 0 {
+            crc1 = gf2_matrix_times(odd.as_ptr(), crc1);
+        }
+        len2 >>= 1;
+
+        /* if no more bits set, then done */
+        if len2 == 0 {
+            break;
+        }
+    }
+
+    /* return combined crc */
+    crc1 ^= crc2;
+    crc1
 }
