@@ -3,20 +3,17 @@
 
 #[macro_use]
 pub mod zutil;
-#[macro_use]
-mod infutil;
 
 mod adler32;
 mod compress;
 mod crc32;
 mod deflate;
 mod gzio;
-mod infblock;
-mod infcodes;
+mod infback;
 mod inffast;
 mod inffixed;
 mod inflate;
-pub mod inftrees;
+mod inftrees;
 mod trees;
 mod uncompr;
 pub mod zconf;

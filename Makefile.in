@@ -21,7 +21,7 @@ TARGET=target/release
 
 LDSHARED=$(CARGO) rustc --crate-type cdylib
 
-VER=1.1.4
+VER=1.2.0
 LIBS=libz.a
 SHAREDLIB=libz.so
 
@@ -34,9 +34,10 @@ libdir = ${exec_prefix}/lib
 includedir = ${prefix}/include
 
 SRCS = lib.rs adler32.rs compress.rs crc32.rs gzio.rs uncompr.rs deflate.rs trees.rs \
-       zutil.rs inflate.rs infblock.rs inftrees.rs infcodes.rs infutil.rs inffast.rs \
+       zutil.rs inflate.rs infback.rs inftrees.rs inffast.rs \
        inffixed.rs zconf.rs zlib.rs
 
+# Note: this hasn't been updated for zlib 1.2.0
 DISTFILES = README FAQ INDEX ChangeLog configure Make*[a-z0-9] Cargo.toml *.rs *.mms \
   algorithm.txt zlib.3 zlib.html \
   msdos/Make*[a-z0-9] msdos/zlib.def msdos/zlib.rc \
@@ -81,6 +82,7 @@ minigzip: minigzip.rs $(LIBS)
 	cp $(TARGET)/$@ $@
 
 install: $(LIBS)
+	-@if [ ! -d $(exec_prefix) ]; then mkdir $(exec_prefix); fi
 	-@if [ ! -d $(libdir) ]; then mkdir $(libdir); fi
 	cp $(LIBS) $(libdir)
 	cd $(libdir); chmod 755 $(LIBS)
@@ -104,6 +106,7 @@ clean:
 	   maketree
 
 distclean:	clean
+	cp -p Makefile.in Makefile
 
 zip:
 	mv Makefile Makefile~; cp -p Makefile.in Makefile
@@ -113,6 +116,7 @@ zip:
 	mv Makefile~ Makefile
 
 dist:
+	echo Warning: this hasn't been updated for zlib 1.2.0 -- don't use
 	mv Makefile Makefile~; cp -p Makefile.in Makefile
 	rm -f test.rs ztest*.rs contrib/minizip/test.zip
 	d=zlib-`sed -n '/ZLIB_VERSION:/s/.*"\(.*\)".*/\1/p' < zlib.rs`;\

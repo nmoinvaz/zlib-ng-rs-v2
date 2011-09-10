@@ -1,5 +1,5 @@
 /* gzio.rs -- IO on .gz files
- * Copyright (C) 1995-2002 Jean-loup Gailly.
+ * Copyright (C) 1995-2003 Jean-loup Gailly.
  * For conditions of distribution and use, see copyright notice in zlib.rs
  *
  * Compile this file with -DNO_DEFLATE to avoid the compression code.
@@ -317,23 +317,37 @@ unsafe fn check_header(s: *mut gz_stream) {
     let mut len: uInt;
     let mut c: c_int;
 
-    /* Check the gzip magic header */
-    for len in 0..2 {
-        c = get_byte(s);
-        if c != gz_magic[len] {
-            if len != 0 {
-                (*s).stream.avail_in += 1;
-                (*s).stream.next_in = (*s).stream.next_in.sub(1);
-            }
-            if c != EOF {
-                (*s).stream.avail_in += 1;
-                (*s).stream.next_in = (*s).stream.next_in.sub(1);
-                (*s).transparent = 1;
-            }
-            (*s).z_err = if (*s).stream.avail_in != 0 { Z_OK } else { Z_STREAM_END };
+    /* Assure two bytes in the buffer so we can peek ahead -- handle case
+       where first byte of header is at the end of the buffer after the last
+       gzip segment */
+    len = (*s).stream.avail_in;
+    if len < 2 {
+        if len != 0 {
+            *(*s).inbuf = *(*s).stream.next_in;
+        }
+        *errno() = 0;
+        len = fread((*s).inbuf.add(len as usize) as voidp, 1, (Z_BUFSIZE >> len) as usize, (*s).file) as uInt;
+        if len == 0 && ferror((*s).file) != 0 {
+            (*s).z_err = Z_ERRNO;
+        }
+        (*s).stream.avail_in += len;
+        (*s).stream.next_in = (*s).inbuf;
+        if (*s).stream.avail_in < 2 {
+            (*s).transparent = (*s).stream.avail_in as c_int;
             return;
         }
     }
+
+    /* Peek ahead to check the gzip magic header */
+    if *(*s).stream.next_in as c_int != gz_magic[0] ||
+        *(*s).stream.next_in.add(1) as c_int != gz_magic[1] {
+        (*s).transparent = 1;
+        return;
+    }
+    (*s).stream.avail_in -= 2;
+    (*s).stream.next_in = (*s).stream.next_in.add(2);
+
+    /* Check the rest of the gzip header */
     method = get_byte(s);
     flags = get_byte(s);
     if method != Z_DEFLATED || (flags & RESERVED) != 0 {
@@ -560,7 +574,7 @@ pub unsafe extern "C" fn gzgets(file: gzFile, mut buf: *mut c_char, mut len: c_i
 */
 #[cfg(not(feature = "no_deflate"))]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn gzwrite(file: gzFile, buf: voidp, len: c_uint) -> c_int {
+pub unsafe extern "C" fn gzwrite(file: gzFile, buf: voidpc, len: c_uint) -> c_int {
     let s = file as *mut gz_stream;
 
     if s.is_null() || (*s).mode != b'w' {
@@ -603,20 +617,44 @@ pub unsafe extern "C" fn gzprintf(file: gzFile, format: *const c_char, va: ...) 
     let mut buf: [c_char; Z_PRINTF_BUFSIZE] = [0; Z_PRINTF_BUFSIZE];
     let len: c_int;
 
-    #[cfg(feature = "has_vsnprintf")]
+    #[cfg(feature = "no_vsnprintf")]
     {
-        vsnprintf(buf.as_mut_ptr(), size_of_val(&buf), format, va);
+        #[cfg(feature = "has_vsprintf_void")]
+        {
+            vsprintf(buf.as_mut_ptr(), format, va);
+            len = strlen(buf.as_ptr()) as c_int; /* some *sprintf don't return the nb of bytes written */
+            if len <= 0 {
+                return 0;
+            }
+        }
+        #[cfg(not(feature = "has_vsprintf_void"))]
+        {
+            len = vsprintf(buf.as_mut_ptr(), format, va);
+            if len <= 0 || len as usize >= size_of_val(&buf) {
+                return 0;
+            }
+        }
     }
-    #[cfg(not(feature = "has_vsnprintf"))]
+    #[cfg(not(feature = "no_vsnprintf"))]
     {
-        vsprintf(buf.as_mut_ptr(), format, va);
-    }
-    len = strlen(buf.as_ptr()) as c_int; /* some *sprintf don't return the nb of bytes written */
-    if len <= 0 {
-        return 0;
+        #[cfg(feature = "has_vsnprintf_void")]
+        {
+            vsnprintf(buf.as_mut_ptr(), size_of_val(&buf), format, va);
+            len = strlen(buf.as_ptr()) as c_int;
+            if len <= 0 {
+                return 0;
+            }
+        }
+        #[cfg(not(feature = "has_vsnprintf_void"))]
+        {
+            len = vsnprintf(buf.as_mut_ptr(), size_of_val(&buf), format, va);
+            if len <= 0 || len as usize >= size_of_val(&buf) {
+                return 0;
+            }
+        }
     }
 
-    gzwrite(file, buf.as_mut_ptr() as voidp, len as c_uint)
+    gzwrite(file, buf.as_ptr() as voidpc, len as c_uint)
 }
 
 /* ===========================================================================
@@ -739,6 +777,9 @@ pub unsafe extern "C" fn gzseek(file: gzFile, mut offset: z_off_t, whence: c_int
             /* At this point, offset is the number of zero bytes to write. */
             if (*s).inbuf.is_null() {
                 (*s).inbuf = ALLOC!(Z_BUFSIZE) as *mut Byte; /* for seeking */
+                if (*s).inbuf.is_null() {
+                    return -1;
+                }
                 zmemzero((*s).inbuf, Z_BUFSIZE);
             }
             while offset > 0 {
@@ -747,7 +788,7 @@ pub unsafe extern "C" fn gzseek(file: gzFile, mut offset: z_off_t, whence: c_int
                     size = offset as uInt;
                 }
 
-                size = gzwrite(file, (*s).inbuf as voidp, size) as uInt;
+                size = gzwrite(file, (*s).inbuf as voidpc, size) as uInt;
                 if size == 0 {
                     return -1;
                 }
@@ -790,6 +831,9 @@ pub unsafe extern "C" fn gzseek(file: gzFile, mut offset: z_off_t, whence: c_int
 
     if offset != 0 && (*s).outbuf.is_null() {
         (*s).outbuf = ALLOC!(Z_BUFSIZE) as *mut Byte;
+        if (*s).outbuf.is_null() {
+            return -1;
+        }
     }
     while offset > 0 {
         let mut size: c_int = Z_BUFSIZE as c_int;
@@ -941,6 +985,9 @@ pub unsafe extern "C" fn gzerror(file: gzFile, errnum: *mut c_int) -> *const c_c
 
     TRYFREE!((*s).msg);
     (*s).msg = ALLOC!(strlen((*s).path) + strlen(m) + 3) as *mut c_char;
+    if (*s).msg.is_null() {
+        return ERR_MSG!(Z_MEM_ERROR);
+    }
     strcpy((*s).msg, (*s).path);
     strcat((*s).msg, c": ".as_ptr());
     strcat((*s).msg, m);

@@ -1,5 +1,5 @@
 /* zutil.rs -- internal interface and configuration of the compression library
- * Copyright (C) 1995-2002 Jean-loup Gailly.
+ * Copyright (C) 1995-2003 Jean-loup Gailly.
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -154,8 +154,6 @@ macro_rules! Tracecv {
     };
 }
 
-pub type check_func = Option<unsafe extern "C" fn(check: uLong, buf: *const Bytef, len: uInt) -> uLong>;
-
 macro_rules! ZALLOC {
     ($strm:expr, $items:expr, $size:expr) => {
         (*$strm).zalloc.unwrap()((*$strm).opaque, $items as $crate::zconf::uInt, $size as $crate::zconf::uInt)
@@ -175,7 +173,7 @@ macro_rules! TRY_FREE {
 }
 
 /* zutil.rs -- target dependent utility functions for the compression library
- * Copyright (C) 1995-2002 Jean-loup Gailly.
+ * Copyright (C) 1995-2003 Jean-loup Gailly.
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -223,9 +221,10 @@ pub unsafe extern "C" fn zError(err: c_int) -> *const c_char {
 
 pub unsafe extern "C" fn zcalloc(opaque: voidpf, items: c_uint, size: c_uint) -> voidpf {
     unsafe extern "C" {
+        fn malloc(size: usize) -> voidp;
         fn calloc(items: usize, size: usize) -> voidp;
     }
-    calloc(items as usize, size as usize)
+    if size_of::<uInt>() > 2 { malloc(items.wrapping_mul(size) as usize) } else { calloc(items as usize, size as usize) }
 }
 
 pub unsafe extern "C" fn zcfree(opaque: voidpf, ptr: voidpf) {
