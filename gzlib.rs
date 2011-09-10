@@ -24,10 +24,11 @@ macro_rules! LSEEK {
 
 /* Reset gzip file state */
 unsafe fn gz_reset(state: gz_statep) {
-    (*state).how = 0;               /* look for gzip header */
     if (*state).mode == GZ_READ {   /* for reading ... */
         (*state).have = 0;          /* no output data available */
         (*state).eof = 0;           /* not at end of file */
+        (*state).how = LOOK;        /* look for gzip header */
+        (*state).direct = 1;        /* default for empty file */
     }
     (*state).seek = 0;              /* no seek request pending */
     gz_error(state, Z_OK, null()); /* clear error */
@@ -36,7 +37,7 @@ unsafe fn gz_reset(state: gz_statep) {
 }
 
 /* Open a gzip file either by name or file descriptor. */
-unsafe fn gz_open(path: *const c_char, fd: c_int, mut mode: *const c_char, large: c_int) -> gzFile {
+unsafe fn gz_open(path: *const c_char, fd: c_int, mut mode: *const c_char) -> gzFile {
     let state: gz_statep;
 
     /* allocate gzFile structure to return */
@@ -85,7 +86,7 @@ unsafe fn gz_open(path: *const c_char, fd: c_int, mut mode: *const c_char, large
         fd
     } else {
         open(path,
-             (if large != 0 { O_LARGEFILE } else { 0 }) |
+             O_LARGEFILE |
              O_BINARY |
              (if (*state).mode == GZ_READ {
                  O_RDONLY
@@ -104,6 +105,10 @@ unsafe fn gz_open(path: *const c_char, fd: c_int, mut mode: *const c_char, large
 
     /* save the path name for error messages */
     (*state).path = malloc(strlen(path) + 1) as *mut c_char;
+    if (*state).path.is_null() {
+        free(state as voidp);
+        return null_mut();
+    }
     strcpy((*state).path, path);
 
     /* save the current position for rewinding (only if reading) */
@@ -124,13 +129,13 @@ unsafe fn gz_open(path: *const c_char, fd: c_int, mut mode: *const c_char, large
 /* -- see zlib.rs -- */
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn gzopen(path: *const c_char, mode: *const c_char) -> gzFile {
-    gz_open(path, -1, mode, 0)
+    gz_open(path, -1, mode)
 }
 
 /* -- see zlib.rs -- */
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn gzopen64(path: *const c_char, mode: *const c_char) -> gzFile {
-    gz_open(path, -1, mode, 1)
+    gz_open(path, -1, mode)
 }
 
 /* -- see zlib.rs -- */
@@ -138,14 +143,14 @@ pub unsafe extern "C" fn gzopen64(path: *const c_char, mode: *const c_char) -> g
 pub unsafe extern "C" fn gzdopen(fd: c_int, mode: *const c_char) -> gzFile {
     let mut path: [c_char; 46] = [0; 46]; /* identifier for error messages */
 
-    if fd < 0 {
+    if fd == -1 {
         return null_mut();
     }
     #[cfg(feature = "no_snprintf")]
     sprintf(path.as_mut_ptr(), c"<fd:%d>".as_ptr(), fd); /* big enough for 128-bit integers */
     #[cfg(not(feature = "no_snprintf"))]
     snprintf(path.as_mut_ptr(), size_of_val(&path), c"<fd:%d>".as_ptr(), fd);
-    gz_open(path.as_ptr(), fd, mode, 0)
+    gz_open(path.as_ptr(), fd, mode)
 }
 
 /* -- see zlib.rs -- */
@@ -231,7 +236,7 @@ pub unsafe extern "C" fn gzseek64(file: gzFile, mut offset: z_off64_t, whence: c
     }
 
     /* if within raw area while reading, just go there */
-    if (*state).mode == GZ_READ && (*state).how == 1 &&
+    if (*state).mode == GZ_READ && (*state).how == COPY &&
         (*state).pos + offset >= (*state).raw {
         ret = LSEEK!((*state).fd, offset, SEEK_CUR);
         if ret == -1 {
