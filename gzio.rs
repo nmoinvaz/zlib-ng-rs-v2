@@ -24,7 +24,6 @@ struct FILE {
 }
 
 const EOF: c_int = -1;
-const SEEK_END: c_int = 2;
 const ESPIPE: c_int = 29;
 
 unsafe extern "C" {
@@ -492,10 +491,14 @@ pub unsafe extern "C" fn gzread(file: gzFile, buf: voidp, mut len: c_uint) -> c_
             (*s).crc = crc32((*s).crc, start, (*s).stream.next_out.offset_from(start) as uInt);
             start = (*s).stream.next_out;
 
-            if getLong(s) != (*s).crc || getLong(s) != (*s).stream.total_out {
+            if getLong(s) != (*s).crc {
                 (*s).z_err = Z_DATA_ERROR;
             } else {
-                /* Check for concatenated .gz files: */
+                getLong(s);
+                /* The uncompressed length returned by above getlong() may
+                 * be different from s->stream.total_out) in case of
+                 * concatenated .gz files. Check for such files:
+                 */
                 check_header(s);
                 if (*s).z_err == Z_OK {
                     let total_in: uLong = (*s).stream.total_in;
@@ -736,7 +739,7 @@ pub unsafe extern "C" fn gzseek(file: gzFile, mut offset: z_off_t, whence: c_int
         #[cfg(not(feature = "no_deflate"))]
         {
             if whence == SEEK_SET {
-                offset = offset.wrapping_sub((*s).stream.total_out as z_off_t);
+                offset = offset.wrapping_sub((*s).stream.total_in as z_off_t);
             }
             if offset < 0 {
                 return -1;
@@ -827,6 +830,7 @@ pub unsafe extern "C" fn gzrewind(file: gzFile) -> c_int {
     (*s).z_eof = 0;
     (*s).stream.avail_in = 0;
     (*s).stream.next_in = (*s).inbuf;
+    (*s).crc = crc32(0, null_mut(), 0);
 
     if (*s).startpos == 0 { /* not a compressed file */
         rewind((*s).file);
@@ -869,7 +873,8 @@ unsafe fn putLong(file: *mut FILE, mut x: uLong) {
 }
 
 /* ===========================================================================
-   Reads a long in LSB order from the given gz_stream. Sets
+   Reads a long in LSB order from the given gz_stream. Sets z_err in case
+   of error.
 */
 unsafe fn getLong(s: *mut gz_stream) -> uLong {
     let mut x: uLong = get_byte(s) as uLong;

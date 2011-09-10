@@ -226,12 +226,13 @@ pub struct deflate_state {
 
     pub opt_len: ulg,        /* bit length of current block with optimal trees */
     pub static_len: ulg,     /* bit length of current block with static trees */
-    pub compressed_len: ulg, /* total bit length of compressed file */
     pub matches: uInt,       /* number of string matches in current block */
     pub last_eob_len: c_int, /* bit length of EOB code for last block */
 
     #[cfg(feature = "debug")]
-    pub bits_sent: ulg, /* bit length of the compressed data */
+    pub compressed_len: ulg, /* total bit length of compressed file mod 2^32 */
+    #[cfg(feature = "debug")]
+    pub bits_sent: ulg, /* bit length of compressed data sent mod 2^32 */
 
     pub bi_buf: ush,
     /* Output buffer. bits are inserted starting at the bottom (least
@@ -385,7 +386,7 @@ macro_rules! _tr_tally_dist {
 /* @(#) $Id$ */
 
 #[used]
-pub static deflate_copyright: [u8; 53] = *b" deflate 1.1.2 Copyright 1995-1998 Jean-loup Gailly \0";
+pub static deflate_copyright: [u8; 53] = *b" deflate 1.1.3 Copyright 1995-1998 Jean-loup Gailly \0";
 /*
   If you use the zlib library in a product, an acknowledgment is welcome
   in the documentation of your product. If for some reason you cannot
@@ -944,11 +945,12 @@ pub unsafe extern "C" fn deflateCopy(dest: z_streamp, source: z_streamp) -> c_in
         let ss: *mut deflate_state;
         let overlay: *mut ushf;
 
-        ss = (*source).state as *mut deflate_state;
-
-        if source.is_null() || dest.is_null() || ss.is_null() {
+        if source.is_null() || dest.is_null() || (*source).state.is_null() {
             return Z_STREAM_ERROR;
         }
+
+        ss = (*source).state as *mut deflate_state;
+
         *dest = *source;
 
         ds = ZALLOC!(dest, 1, size_of::<deflate_state>()) as *mut deflate_state;
