@@ -3,7 +3,7 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-/* $Id: zconf.h,v 1.7 1995/04/12 20:42:28 jloup Exp $ */
+/* $Id: zconf.h,v 1.8 1995/04/14 20:59:22 jloup Exp $ */
 
 use core::ffi::{c_int, c_uint, c_ulong, c_void};
 

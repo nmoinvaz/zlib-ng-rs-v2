@@ -8,7 +8,6 @@
    subject to change. Applications should only use zlib.rs.
  */
 
-use crate::adler32::adler32;
 use crate::infcodes::inflate_codes_state;
 use crate::inftrees::inflate_huft;
 use crate::zutil::*;
@@ -47,6 +46,7 @@ pub struct inflate_blocks_state {
     pub end: *mut Byte,    /* one byte after sliding window */
     pub read: *mut Byte,   /* window read pointer */
     pub write: *mut Byte,  /* window write pointer */
+    pub checkfn: check_func, /* check function */
     pub check: uLong,      /* check on output */
 }
 
@@ -75,7 +75,7 @@ macro_rules! infutil_defines {
         macro_rules! UPDBITS { () => { (*$s).bitb = $b; (*$s).bitk = $k; }; }
         macro_rules! UPDIN { () => {
             (*$z).avail_in = $n;
-            (*$z).total_in += $p.offset_from((*$z).next_in) as uLong;
+            (*$z).total_in = (*$z).total_in.wrapping_add($p.offset_from((*$z).next_in) as uLong);
             (*$z).next_in = $p;
         }; }
         macro_rules! UPDOUT { () => { (*$s).write = $q; }; }
@@ -144,7 +144,9 @@ pub unsafe fn inflate_flush(s: *mut inflate_blocks_state, z: *mut z_stream, mut 
     (*z).total_out += n as uLong;
 
     /* update check information */
-    (*s).check = adler32((*s).check, q, n);
+    if let Some(checkfn) = (*s).checkfn {
+        (*s).check = checkfn((*s).check, q, n);
+    }
 
     /* copy as far as end of window */
     while n != 0 {
@@ -156,8 +158,11 @@ pub unsafe fn inflate_flush(s: *mut inflate_blocks_state, z: *mut z_stream, mut 
 
     /* see if more to copy at beginning of window */
     if q == (*s).end {
-        /* wrap source pointer */
+        /* wrap pointers */
         q = (*s).window;
+        if (*s).write == (*s).end {
+            (*s).write = (*s).window;
+        }
 
         /* compute bytes to copy */
         n = (*s).write.offset_from(q) as uInt;
@@ -173,7 +178,9 @@ pub unsafe fn inflate_flush(s: *mut inflate_blocks_state, z: *mut z_stream, mut 
         (*z).total_out += n as uLong;
 
         /* update check information */
-        (*s).check = adler32((*s).check, q, n);
+        if let Some(checkfn) = (*s).checkfn {
+            (*s).check = checkfn((*s).check, q, n);
+        }
 
         /* copy */
         while n != 0 {
