@@ -640,15 +640,17 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: c_int) -> c_int {
         } else {
             quit = deflate_slow(state, flush);
         }
-        if flush == Z_FULL_FLUSH {
+        if flush == Z_FULL_FLUSH || flush == Z_SYNC_FLUSH {
             ct_stored_block(state, core::ptr::null_mut(), 0, 0); /* special marker */
             flush_pending(strm);
-            CLEAR_HASH!(state); /* forget history */
-            if (*strm).avail_out == 0 {
-                return Z_OK;
+            if flush == Z_FULL_FLUSH {
+                CLEAR_HASH!(state); /* forget history */
             }
+        } else if flush == Z_PARTIAL_FLUSH {
+            ct_align(state);
+            flush_pending(strm);
         }
-        if quit != 0 {
+        if quit != 0 || (*strm).avail_out == 0 {
             return Z_OK;
         }
     }
@@ -748,14 +750,7 @@ unsafe fn lm_init(s: *mut deflate_state) {
     (*s).lookahead = 0;
     (*s).match_length = MIN_MATCH - 1;
     (*s).match_available = 0;
-
     (*s).ins_h = 0;
-    for j in 0..MIN_MATCH - 1 {
-        UPDATE_HASH!(s, (*s).ins_h, *(*s).window.add(j as usize));
-    }
-    /* If lookahead < MIN_MATCH, ins_h is garbage, but this is
-     * not important since only literal bytes will be emitted.
-     */
 }
 
 /* ===========================================================================
@@ -766,7 +761,6 @@ unsafe fn lm_init(s: *mut deflate_state) {
  * IN assertions: cur_match is the head of the hash chain for the current
  *   string (strstart) and its distance is <= MAX_DIST, and prev_length >= 1
  */
-#[inline]
 unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos /* current match */) -> c_int {
     let mut chain_length: c_uint = (*s).max_chain_length;             /* max hash chain length */
     let mut scan: *mut Byte = (*s).window.add((*s).strstart as usize); /* current string */
@@ -1058,6 +1052,16 @@ unsafe fn fill_window(s: *mut deflate_state) {
             more,
         ) as c_uint;
         (*s).lookahead += n;
+
+        /* Initialize the hash value now that we have some input: */
+        if (*s).strstart == 0 && (*s).lookahead >= MIN_MATCH - 1 {
+            for n in 0..MIN_MATCH - 1 {
+                UPDATE_HASH!(s, (*s).ins_h, *(*s).window.add(n as usize));
+            }
+        }
+        /* If the whole input has less than MIN_MATCH bytes, ins_h is garbage,
+         * but this is not important since only literal bytes will be emitted.
+         */
 
         if !((*s).lookahead < MIN_LOOKAHEAD && (*(*s).strm).avail_in != 0) {
             break;

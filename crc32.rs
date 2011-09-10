@@ -7,37 +7,33 @@
 
 use crate::zlib::*;
 
-/* ========================================================================= */
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn crc32(mut crc: uLong, mut buf: *mut Byte, mut len: uInt) -> uLong {
-    macro_rules! DO1 {
-        () => {
-            crc = crc_table[((crc ^ *buf as uLong) & 0xff) as usize] ^ (crc >> 8);
-            buf = buf.add(1);
-        };
-    }
-    macro_rules! DO2 { () => { DO1!(); DO1!(); }; }
-    macro_rules! DO4 { () => { DO2!(); DO2!(); }; }
-    macro_rules! DO8 { () => { DO4!(); DO4!(); }; }
+/* =========================================================================
+ * Make the crc table. This function is needed only if you want to compute
+ * the table dynamically.
+ */
+#[cfg(feature = "dynamic_crc_table")]
+static mut crc_table_empty: bool = true;
+#[cfg(feature = "dynamic_crc_table")]
+static mut crc_table: [uLong; 256] = [0; 256];
 
-    if buf.is_null() {
-        return 0;
+#[cfg(feature = "dynamic_crc_table")]
+unsafe fn make_crc_table() {
+    let mut c: uLong;
+
+    for n in 0..256 {
+        c = n as uLong;
+        for _ in 0..8 {
+            c = if c & 1 != 0 { 0xedb88320 ^ (c >> 1) } else { c >> 1 };
+        }
+        crc_table[n] = c;
     }
-    crc = crc ^ 0xffffffff;
-    while len >= 8 {
-        DO8!();
-        len -= 8;
-    }
-    while len != 0 {
-        DO1!();
-        len -= 1;
-    }
-    crc ^ 0xffffffff
+    crc_table_empty = false;
 }
 
 /* ========================================================================
  * Table of CRC-32's of all single-byte values
  */
+#[cfg(not(feature = "dynamic_crc_table"))]
 static crc_table: [uLong; 256] = [
     0x00000000, 0x77073096, 0xee0e612c, 0x990951ba, 0x076dc419,
     0x706af48f, 0xe963a535, 0x9e6495a3, 0x0edb8832, 0x79dcb8a4,
@@ -92,3 +88,35 @@ static crc_table: [uLong; 256] = [
     0x5d681b02, 0x2a6f2b94, 0xb40bbe37, 0xc30c8ea1, 0x5a05df1b,
     0x2d02ef8d,
 ];
+
+/* ========================================================================= */
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn crc32(mut crc: uLong, mut buf: *mut Byte, mut len: uInt) -> uLong {
+    macro_rules! DO1 {
+        () => {
+            crc = crc_table[((crc ^ *buf as uLong) & 0xff) as usize] ^ (crc >> 8);
+            buf = buf.add(1);
+        };
+    }
+    macro_rules! DO2 { () => { DO1!(); DO1!(); }; }
+    macro_rules! DO4 { () => { DO2!(); DO2!(); }; }
+    macro_rules! DO8 { () => { DO4!(); DO4!(); }; }
+
+    if buf.is_null() {
+        return 0;
+    }
+    #[cfg(feature = "dynamic_crc_table")]
+    if crc_table_empty {
+        make_crc_table();
+    }
+    crc = crc ^ 0xffffffff;
+    while len >= 8 {
+        DO8!();
+        len -= 8;
+    }
+    while len != 0 {
+        DO1!();
+        len -= 1;
+    }
+    crc ^ 0xffffffff
+}

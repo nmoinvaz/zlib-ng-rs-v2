@@ -32,7 +32,7 @@ pub unsafe fn inflate_fast(
     z: *mut z_stream,
 ) -> c_int {
     let mut t: *mut inflate_huft; /* temporary pointer */
-    let mut e: c_int;             /* extra bits or operation */
+    let mut e: uInt;              /* extra bits or operation */
     let mut b: uLong;             /* bit buffer */
     let mut k: uInt;              /* bits in bit buffer */
     let mut p: *mut Byte;         /* input data pointer */
@@ -48,17 +48,6 @@ pub unsafe fn inflate_fast(
     infutil_defines!($, s, z, r, b, k, p, n, q, m);
 
     /* macros for bit input with no checking and for returning unused bytes */
-    #[cfg(feature = "debug")]
-    macro_rules! NEXTBYTE {
-        () => {{
-            if n == 0 {
-                eprint!("inffast underrun\n");
-            }
-            n = n.wrapping_sub(1);
-            p = p.add(1);
-            *p.sub(1)
-        }};
-    }
     macro_rules! GRABBITS {
         ($j:expr) => {
             while k < ($j) {
@@ -86,109 +75,115 @@ pub unsafe fn inflate_fast(
     /* load input, output, bit values */
     LOAD!();
 
-    /* initialize masks in registers */
+    /* initialize masks */
     ml = inflate_mask[bl as usize];
     md = inflate_mask[bd as usize];
 
     /* do until not enough input or output space for fast loop */
     loop { /* assume called with m >= 258 && n >= 10 */
-        /* get literal/length code */
-        GRABBITS!(20); /* max bits for literal/length code */
-        t = tl.add((b as uInt & ml) as usize);
-        e = (*t).word.what.Exop as c_int;
-        while e < 0 {
-            if e == -128 {
-                (*z).msg = c"invalid literal/length code".as_ptr().cast_mut();
-                UNGRAB!();
-                UPDATE!();
-                return Z_DATA_ERROR;
+        'symbol: {
+            /* get literal/length code */
+            GRABBITS!(20); /* max bits for literal/length code */
+            t = tl.add((b as uInt & ml) as usize);
+            e = (*t).word.what.Exop as uInt;
+            if e == 0 {
+                DUMPBITS!((*t).word.what.Bits as uInt);
+                Tracecv!((*t).more.Base >= 0x20 && (*t).more.Base < 0x7f, "inflate:         * literal '{}'\n", (*t).more.Base as u8 as char);
+                Tracecv!((*t).more.Base < 0x20 || (*t).more.Base >= 0x7f, "inflate:         * literal 0x{:02x}\n", (*t).more.Base);
+                *q = (*t).more.Base as Byte;
+                q = q.add(1);
+                m -= 1;
+                break 'symbol;
             }
-            DUMPBITS!((*t).word.what.Bits as uInt);
-            e = -e;
-            if e & 64 != 0 { /* end of block */
-                Tracevv!("inflate:         * end of block\n");
-                UNGRAB!();
-                UPDATE!();
-                return Z_STREAM_END;
-            }
-            t = (*t).more.Next.add((b as uInt & inflate_mask[e as usize]) as usize);
-            e = (*t).word.what.Exop as c_int;
-        }
-        DUMPBITS!((*t).word.what.Bits as uInt);
+            loop {
+                DUMPBITS!((*t).word.what.Bits as uInt);
+                if e & 16 != 0 {
+                    /* get extra bits for length */
+                    e &= 15;
+                    c = (*t).more.Base + (b as uInt & inflate_mask[e as usize]);
+                    DUMPBITS!(e);
+                    Tracevv!("inflate:         * length {}\n", c);
 
-        /* process literal or length (end of block already trapped) */
-        if e & 16 != 0 { /* then it's a literal */
-            Tracecv!((*t).more.Base >= 0x20 && (*t).more.Base < 0x7f, "inflate:         * literal '{}'\n", (*t).more.Base as u8 as char);
-            Tracecv!((*t).more.Base < 0x20 || (*t).more.Base >= 0x7f, "inflate:         * literal 0x{:02x}\n", (*t).more.Base);
-            *q = (*t).more.Base as Byte;
-            q = q.add(1);
-            m -= 1;
-        } else { /* it's a length */
-            /* get length of block to copy (already have extra bits) */
-            c = (*t).more.Base + (b as uInt & inflate_mask[e as usize]);
-            DUMPBITS!(e as uInt);
-            Tracevv!("inflate:         * length {}\n", c);
+                    /* decode distance base of block to copy */
+                    GRABBITS!(15); /* max bits for distance code */
+                    t = td.add((b as uInt & md) as usize);
+                    e = (*t).word.what.Exop as uInt;
+                    loop {
+                        DUMPBITS!((*t).word.what.Bits as uInt);
+                        if e & 16 != 0 {
+                            /* get extra bits to add to distance base */
+                            e &= 15;
+                            GRABBITS!(e); /* get extra bits (up to 13) */
+                            d = (*t).more.Base + (b as uInt & inflate_mask[e as usize]);
+                            DUMPBITS!(e);
+                            Tracevv!("inflate:         * distance {}\n", d);
 
-            /* decode distance base of block to copy */
-            GRABBITS!(15); /* max bits for distance code */
-            t = td.add((b as uInt & md) as usize);
-            e = (*t).word.what.Exop as c_int;
-            while e < 0 {
-                if e == -128 {
-                    (*z).msg = c"invalid distance code".as_ptr().cast_mut();
+                            /* do the copy */
+                            m -= c;
+                            if q.offset_from((*s).window) as uInt >= d { /* offset before dest */
+                                /*  just copy */
+                                r = q.sub(d as usize);
+                                COPYBYTE!(); /* minimum count is three, */
+                                c -= 1;
+                                COPYBYTE!(); /*  so unroll loop a little */
+                                c -= 1;
+                            } else { /* else offset after destination */
+                                e = (d as isize - q.offset_from((*s).window)) as uInt; /* bytes from offset to end */
+                                r = (*s).end.sub(e as usize); /* pointer to offset */
+                                if c > e { /* if source crosses, */
+                                    c -= e; /* copy to end of window */
+                                    loop {
+                                        COPYBYTE!();
+                                        e -= 1;
+                                        if e == 0 {
+                                            break;
+                                        }
+                                    }
+                                    r = (*s).window; /* copy rest from start of window */
+                                }
+                            }
+                            loop { /* copy all or what's left */
+                                COPYBYTE!();
+                                c -= 1;
+                                if c == 0 {
+                                    break;
+                                }
+                            }
+                            break;
+                        } else if e & 64 == 0 {
+                            t = (*t).more.Next.add((b as uInt & inflate_mask[e as usize]) as usize);
+                            e = (*t).word.what.Exop as uInt;
+                        } else {
+                            (*z).msg = c"invalid distance code".as_ptr().cast_mut();
+                            UNGRAB!();
+                            UPDATE!();
+                            return Z_DATA_ERROR;
+                        }
+                    }
+                    break;
+                }
+                if e & 64 == 0 {
+                    t = (*t).more.Next.add((b as uInt & inflate_mask[e as usize]) as usize);
+                    e = (*t).word.what.Exop as uInt;
+                    if e == 0 {
+                        DUMPBITS!((*t).word.what.Bits as uInt);
+                        Tracecv!((*t).more.Base >= 0x20 && (*t).more.Base < 0x7f, "inflate:         * literal '{}'\n", (*t).more.Base as u8 as char);
+                        Tracecv!((*t).more.Base < 0x20 || (*t).more.Base >= 0x7f, "inflate:         * literal 0x{:02x}\n", (*t).more.Base);
+                        *q = (*t).more.Base as Byte;
+                        q = q.add(1);
+                        m -= 1;
+                        break;
+                    }
+                } else if e & 32 != 0 {
+                    Tracevv!("inflate:         * end of block\n");
+                    UNGRAB!();
+                    UPDATE!();
+                    return Z_STREAM_END;
+                } else {
+                    (*z).msg = c"invalid literal/length code".as_ptr().cast_mut();
                     UNGRAB!();
                     UPDATE!();
                     return Z_DATA_ERROR;
-                }
-                DUMPBITS!((*t).word.what.Bits as uInt);
-                e = -e;
-                t = (*t).more.Next.add((b as uInt & inflate_mask[e as usize]) as usize);
-                e = (*t).word.what.Exop as c_int;
-            }
-            DUMPBITS!((*t).word.what.Bits as uInt);
-
-            /* get extra bits to add to distance base */
-            GRABBITS!(e as uInt); /* get extra bits (up to 13) */
-            d = (*t).more.Base + (b as uInt & inflate_mask[e as usize]);
-            DUMPBITS!(e as uInt);
-            Tracevv!("inflate:         * distance {}\n", d);
-
-            /* do the copy */
-            m -= c;
-            if q.offset_from((*s).window) as uInt >= d { /* if offset before destination, */
-                /*  just copy */
-                r = q.sub(d as usize);
-                COPYBYTE!(); /* minimum count is three, */
-                c -= 1;
-                COPYBYTE!(); /*  so unroll loop a little */
-                c -= 1;
-                loop {
-                    COPYBYTE!();
-                    c -= 1;
-                    if c == 0 {
-                        break;
-                    }
-                }
-            } else { /* else offset after destination */
-                e = (d as isize - q.offset_from((*s).window)) as c_int; /* bytes from offset to end */
-                r = (*s).end.offset(-(e as isize)); /* pointer to offset */
-                if c > e as uInt { /* if source crosses, */
-                    c -= e as uInt; /* copy to end of window */
-                    loop {
-                        COPYBYTE!();
-                        e -= 1;
-                        if e == 0 {
-                            break;
-                        }
-                    }
-                    r = (*s).window; /* copy rest from start of window */
-                }
-                loop { /* copy all or what's left */
-                    COPYBYTE!();
-                    c -= 1;
-                    if c == 0 {
-                        break;
-                    }
                 }
             }
         }

@@ -875,6 +875,15 @@ pub unsafe fn ct_stored_block(
 }
 
 /* ===========================================================================
+ * Send one empty static block to give enough lookahead for inflate
+ */
+pub unsafe fn ct_align(s: *mut deflate_state) {
+    send_bits(s, STATIC_TREES << 1, 3);
+    send_code!(s, END_BLOCK, (&raw mut static_ltree as *mut ct_data));
+    (*s).compressed_len += 10; /* 3 for block type, 7 for EOB */
+}
+
+/* ===========================================================================
  * Determine the best encoding for the current block: dynamic trees, static
  * trees or store, and output the encoded block to the zip file. This function
  * returns the total compressed length for the file so far.

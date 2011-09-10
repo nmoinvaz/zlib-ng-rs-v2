@@ -1,5 +1,5 @@
 /* zlib.rs -- interface of the 'zlib' general purpose compression library
-  version 0.92 May 3rd, 1995.
+  version 0.93 June 25th, 1995.
 
   Copyright (C) 1995 Jean-loup Gailly and Mark Adler
 
@@ -20,14 +20,14 @@
   3. This notice may not be removed or altered from any source distribution.
 
   Jean-loup Gailly        Mark Adler
-  gzip@prep.ai.mit.edu    madler@cco.caltech.edu
+  gzip@prep.ai.mit.edu    madler@alumni.caltech.edu
  */
 
 use core::ffi::{CStr, c_char, c_int};
 
 pub use crate::zconf::*;
 
-pub const ZLIB_VERSION: &CStr = c"0.92";
+pub const ZLIB_VERSION: &CStr = c"0.93";
 
 /*
      The 'zlib' compression library provides in-memory compression and
@@ -106,6 +106,7 @@ pub struct z_stream {
 pub const Z_NO_FLUSH: c_int = 0;
 pub const Z_PARTIAL_FLUSH: c_int = 1;
 pub const Z_FULL_FLUSH: c_int = 2;
+pub const Z_SYNC_FLUSH: c_int = 3; /* experimental: partial_flush + byte align */
 pub const Z_FINISH: c_int = 4;
 /* See deflate() below for the usage of these constants */
 
