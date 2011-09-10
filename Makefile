@@ -35,8 +35,8 @@ clean:
 	rm -f example minigzip inftest libgz.a foo.gz
 
 zip:
-	zip -ul9 zlib README ChangeLog Makefile Cargo.toml *.rs
+	zip -ul9 zlib README ChangeLog Makefile Makefile.??? Makefile.?? Cargo.toml *.rs
 
 tgz:
 	cd ..; tar cfz zlib/zlib.tgz zlib/README zlib/ChangeLog zlib/Makefile \
-		zlib/Cargo.toml zlib/*.rs
+		zlib/Makefile.??? zlib/Makefile.?? zlib/Cargo.toml zlib/*.rs

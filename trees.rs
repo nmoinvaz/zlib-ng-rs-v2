@@ -29,7 +29,7 @@
  *          Addison-Wesley, 1983. ISBN 0-201-06672-6.
  */
 
-/* $Id: trees.c,v 1.3 1995/04/29 13:49:46 jloup Exp $ */
+/* $Id: trees.c,v 1.4 1995/05/01 16:53:44 jloup Exp $ */
 
 use crate::deflate::*;
 use crate::zutil::*;
@@ -859,6 +859,22 @@ unsafe fn send_all_trees(
 }
 
 /* ===========================================================================
+ * Send a stored block
+ */
+pub unsafe fn ct_stored_block(
+    s: *mut deflate_state,
+    buf: *mut Byte,  /* input block */
+    stored_len: ulg, /* length of input block */
+    eof: c_int,      /* true if this is the last block for a file */
+) {
+    send_bits(s, (STORED_BLOCK << 1) + eof, 3); /* send block type */
+    (*s).compressed_len = ((*s).compressed_len + 3 + 7) & !7;
+    (*s).compressed_len += (stored_len + 4) << 3;
+
+    copy_block(s, buf, stored_len as c_uint, 1); /* with header */
+}
+
+/* ===========================================================================
  * Determine the best encoding for the current block: dynamic trees, static
  * trees or store, and output the encoded block to the zip file. This function
  * returns the total compressed length for the file so far.
@@ -906,7 +922,7 @@ pub unsafe fn ct_flush_block(
         opt_lenb = static_lenb;
     }
 
-    if stored_len + 4 <= opt_lenb && !buf.is_null() {
+    if (cfg!(feature = "force_stored") || stored_len + 4 <= opt_lenb) && !buf.is_null() {
                        /* 4: two words for the lengths */
         /* The test buf != NULL is only necessary if LIT_BUFSIZE > WSIZE.
          * Otherwise we can't have processed more than WSIZE input bytes since
@@ -914,13 +930,9 @@ pub unsafe fn ct_flush_block(
          * successful. If LIT_BUFSIZE <= WSIZE, it is never too late to
          * transform a block into a stored block.
          */
-        send_bits(s, (STORED_BLOCK << 1) + eof, 3); /* send block type */
-        (*s).compressed_len = ((*s).compressed_len + 3 + 7) & !7;
-        (*s).compressed_len += (stored_len + 4) << 3;
+        ct_stored_block(s, buf, stored_len, eof);
 
-        copy_block(s, buf, stored_len as c_uint, 1); /* with header */
-
-    } else if static_lenb == opt_lenb {
+    } else if cfg!(feature = "force_static") || static_lenb == opt_lenb {
         send_bits(s, (STATIC_TREES << 1) + eof, 3);
         compress_block(s, &raw mut static_ltree as *mut ct_data, &raw mut static_dtree as *mut ct_data);
         (*s).compressed_len += 3 + (*s).static_len;

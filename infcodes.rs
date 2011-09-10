@@ -33,7 +33,7 @@ enum inflate_codes_mode { /* waiting for "i:"=input, "o:"=output, "x:"=nothing *
     LIT,     /* o: got literal, waiting for output space */
     WASH,    /* o: got eob, possibly still output waiting */
     END,     /* x: got eob and all data flushed */
-    BAD,     /* x: got error */
+    BADCODE, /* x: got error */
 }
 
 /* inflate codes private state */
@@ -92,6 +92,7 @@ pub unsafe fn inflate_codes_new(
         (*c).dbits = bd as Byte;
         (*c).ltree = tl;
         (*c).dtree = td;
+        Tracev!("inflate:       codes new\n");
     }
     c
 }
@@ -125,7 +126,7 @@ pub unsafe fn inflate_codes(s: *mut inflate_blocks_state, z: *mut z_stream, mut 
                     r = inflate_fast((*c).lbits as uInt, (*c).dbits as uInt, (*c).ltree, (*c).dtree, s, z);
                     LOAD!();
                     if r != Z_OK {
-                        (*c).mode = if r == Z_STREAM_END { WASH } else { BAD };
+                        (*c).mode = if r == Z_STREAM_END { WASH } else { BADCODE };
                         continue;
                     }
                 }
@@ -141,13 +142,14 @@ pub unsafe fn inflate_codes(s: *mut inflate_blocks_state, z: *mut z_stream, mut 
                 e = (*t).word.what.Exop as c_int;
                 if e < 0 {
                     if e == -128 { /* invalid code */
-                        (*c).mode = BAD;
+                        (*c).mode = BADCODE;
                         (*z).msg = c"invalid literal/length code".as_ptr().cast_mut();
                         r = Z_DATA_ERROR;
                         LEAVE!()
                     }
                     e = -e;
                     if e & 64 != 0 { /* end of block */
+                        Tracevv!("inflate:         end of block\n");
                         (*c).mode = WASH;
                         continue;
                     }
@@ -157,6 +159,8 @@ pub unsafe fn inflate_codes(s: *mut inflate_blocks_state, z: *mut z_stream, mut 
                 }
                 if e & 16 != 0 { /* literal */
                     (*c).sub.lit = (*t).more.Base;
+                    Tracecv!((*t).more.Base >= 0x20 && (*t).more.Base < 0x7f, "inflate:         literal '{}'\n", (*t).more.Base as u8 as char);
+                    Tracecv!((*t).more.Base < 0x20 || (*t).more.Base >= 0x7f, "inflate:         literal 0x{:02x}\n", (*t).more.Base);
                     (*c).mode = LIT;
                     continue;
                 }
@@ -171,6 +175,7 @@ pub unsafe fn inflate_codes(s: *mut inflate_blocks_state, z: *mut z_stream, mut 
                 DUMPBITS!(j);
                 (*c).sub.code.need = (*c).dbits as uInt;
                 (*c).sub.code.tree = (*c).dtree;
+                Tracevv!("inflate:         length {}\n", (*c).len);
                 (*c).mode = DIST;
             }
             DIST => { /* i: get distance next */
@@ -181,7 +186,7 @@ pub unsafe fn inflate_codes(s: *mut inflate_blocks_state, z: *mut z_stream, mut 
                 e = (*t).word.what.Exop as c_int;
                 if e < 0 {
                     if e == -128 {
-                        (*c).mode = BAD;
+                        (*c).mode = BADCODE;
                         (*z).msg = c"invalid distance code".as_ptr().cast_mut();
                         r = Z_DATA_ERROR;
                         LEAVE!()
@@ -199,6 +204,7 @@ pub unsafe fn inflate_codes(s: *mut inflate_blocks_state, z: *mut z_stream, mut 
                 NEEDBITS!(j);
                 (*c).sub.copy.dist += b as uInt & inflate_mask[j as usize];
                 DUMPBITS!(j);
+                Tracevv!("inflate:         distance {}\n", (*c).sub.copy.dist);
                 (*c).mode = COPY;
             }
             COPY => { /* o: copying bytes in window, waiting for space */
@@ -234,7 +240,7 @@ pub unsafe fn inflate_codes(s: *mut inflate_blocks_state, z: *mut z_stream, mut 
                 r = Z_STREAM_END;
                 LEAVE!()
             }
-            BAD => { /* x: got error */
+            BADCODE => { /* x: got error */
                 r = Z_DATA_ERROR;
                 LEAVE!()
             }
@@ -247,4 +253,5 @@ pub unsafe fn inflate_codes_free(c: *mut inflate_codes_state, z: *mut z_stream) 
     inflate_trees_free((*c).dtree, z);
     inflate_trees_free((*c).ltree, z);
     ZFREE!(z, c);
+    Tracev!("inflate:       codes free\n");
 }
