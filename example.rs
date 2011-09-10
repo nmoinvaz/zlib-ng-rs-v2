@@ -3,7 +3,7 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-/* $Id: example.c,v 1.6 1995/04/29 16:53:46 jloup Exp $ */
+/* $Id: example.c,v 1.7 1995/05/01 16:57:22 jloup Exp $ */
 
 use gz::zlib::*;
 use std::ffi::{CStr, CString, c_int, c_uint};
@@ -177,6 +177,77 @@ unsafe fn test_inflate(compr: &mut [Byte]) {
 }
 
 /* ===========================================================================
+ * Test deflate() with full flush
+ */
+unsafe fn test_flush(compr: &mut [Byte]) {
+    let mut c_stream: z_stream = std::mem::zeroed(); /* compression stream */
+    let mut err: c_int;
+    let len: c_int = hello.count_bytes() as c_int + 1;
+
+    c_stream.zalloc = None;
+    c_stream.zfree = None;
+
+    err = deflateInit(&mut c_stream, Z_DEFAULT_COMPRESSION);
+    CHECK_ERR!(err, "deflateInit");
+
+    c_stream.next_in = hello.as_ptr() as *mut Byte;
+    c_stream.next_out = compr.as_mut_ptr();
+    c_stream.avail_in = 3;
+    c_stream.avail_out = BUFLEN as c_uint;
+    err = deflate(&mut c_stream, Z_FULL_FLUSH);
+    CHECK_ERR!(err, "deflate");
+
+    compr[3] = compr[3].wrapping_add(1); /* force an error in first compressed block */
+    c_stream.avail_in = len as c_uint - 3;
+
+    err = deflate(&mut c_stream, Z_FINISH);
+    if err != Z_STREAM_END {
+        CHECK_ERR!(err, "deflate");
+    }
+    err = deflateEnd(&mut c_stream);
+    CHECK_ERR!(err, "deflateEnd");
+}
+
+/* ===========================================================================
+ * Test inflateSync()
+ */
+unsafe fn test_sync(compr: &mut [Byte]) {
+    let mut uncompr: [Byte; BUFLEN] = [0; BUFLEN];
+    let mut err: c_int;
+    let mut d_stream: z_stream = std::mem::zeroed(); /* decompression stream */
+
+    strcpy(&mut uncompr, c"garbage");
+
+    d_stream.zalloc = None;
+    d_stream.zfree = None;
+
+    err = inflateInit(&mut d_stream);
+    CHECK_ERR!(err, "inflateInit");
+
+    d_stream.next_in = compr.as_mut_ptr();
+    d_stream.next_out = uncompr.as_mut_ptr();
+    d_stream.avail_in = 2; /* just read the zlib header */
+    d_stream.avail_out = uncompr.len() as c_uint;
+
+    inflate(&mut d_stream, Z_NO_FLUSH);
+    CHECK_ERR!(err, "inflate");
+
+    d_stream.avail_in = BUFLEN as c_uint - 2; /* let inflate read all compressed data */
+    err = inflateSync(&mut d_stream); /* skip the damaged part */
+    CHECK_ERR!(err, "inflateSync");
+
+    err = inflate(&mut d_stream, Z_FINISH);
+    if err != Z_DATA_ERROR {
+        eprintln!("inflate should report DATA_ERROR");
+        /* Because of incorrect adler32 */
+    }
+    err = inflateEnd(&mut d_stream);
+    CHECK_ERR!(err, "inflateEnd");
+
+    println!("after inflateSync(): {}", string(&uncompr).to_string_lossy());
+}
+
+/* ===========================================================================
  * Usage:  example [output.gz  [input.gz]]
  */
 
@@ -202,8 +273,10 @@ fn main() {
         );
 
         test_deflate(&mut compr);
-
         test_inflate(&mut compr);
+
+        test_flush(&mut compr);
+        test_sync(&mut compr);
     }
 
     exit(0);

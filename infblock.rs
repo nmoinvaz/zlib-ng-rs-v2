@@ -69,6 +69,33 @@ static border: [usize; 19] = [ /* Order of the bit length code lengths */
       the two sets of lengths.
  */
 
+
+pub unsafe fn inflate_blocks_reset(
+    s: *mut inflate_blocks_state,
+    z: *mut z_stream,
+    c: *mut uLong, /* check value on output */
+) {
+    if (*s).checkfn.is_some() {
+        *c = (*s).check;
+    }
+    if (*s).mode == BTREE || (*s).mode == DTREE {
+        ZFREE!(z, (*s).sub.trees.blens);
+    }
+    if (*s).mode == CODES {
+        inflate_codes_free((*s).sub.codes, z);
+    }
+    (*s).mode = TYPE;
+    (*s).bitk = 0;
+    (*s).bitb = 0;
+    (*s).write = (*s).window;
+    (*s).read = (*s).window;
+    if let Some(checkfn) = (*s).checkfn {
+        (*s).check = checkfn(0, core::ptr::null_mut(), 0);
+    }
+    Trace!("inflate:   blocks reset\n");
+}
+
+
 pub unsafe fn inflate_blocks_new(
     z: *mut z_stream,
     c: check_func, /* check function */
@@ -85,15 +112,11 @@ pub unsafe fn inflate_blocks_new(
         ZFREE!(z, s);
         return core::ptr::null_mut();
     }
-    (*s).mode = TYPE;
-    (*s).bitk = 0;
-    (*s).write = (*s).window;
-    (*s).read = (*s).window;
     (*s).end = (*s).window.add(w as usize);
     (*s).checkfn = c;
-    if let Some(checkfn) = (*s).checkfn {
-        (*s).check = checkfn(0, core::ptr::null_mut(), 0);
-    }
+    (*s).mode = TYPE;
+    Trace!("inflate:   blocks allocated\n");
+    inflate_blocks_reset(s, z, &raw mut (*s).check);
     s
 }
 
@@ -125,12 +148,14 @@ pub unsafe fn inflate_blocks(
                 (*s).last = t & 1;
                 match t >> 1 {
                     0 => { /* stored */
+                        Trace!("inflate:     stored block{}\n", if (*s).last != 0 { " (last)" } else { "" });
                         DUMPBITS!(3);
                         t = k & 7; /* go to byte boundary */
                         DUMPBITS!(t);
                         (*s).mode = LENS; /* get length of stored block */
                     }
                     1 => { /* fixed */
+                        Trace!("inflate:     fixed codes block{}\n", if (*s).last != 0 { " (last)" } else { "" });
                         {
                             let (mut bl, mut bd): (uInt, uInt) = (0, 0);
                             let mut tl: *mut inflate_huft = core::ptr::null_mut();
@@ -147,12 +172,13 @@ pub unsafe fn inflate_blocks(
                         (*s).mode = CODES;
                     }
                     2 => { /* dynamic */
+                        Trace!("inflate:     dynamic codes block{}\n", if (*s).last != 0 { " (last)" } else { "" });
                         DUMPBITS!(3);
                         (*s).mode = TABLE;
                     }
                     _ => { /* illegal */
                         DUMPBITS!(3);
-                        (*s).mode = INF_ERROR;
+                        (*s).mode = BAD;
                         (*z).msg = c"invalid block type".as_ptr().cast_mut();
                         r = Z_DATA_ERROR;
                         LEAVE!()
@@ -162,13 +188,14 @@ pub unsafe fn inflate_blocks(
             LENS => {
                 NEEDBITS!(32);
                 if !b >> 16 != (b & 0xffff) {
-                    (*s).mode = INF_ERROR;
+                    (*s).mode = BAD;
                     (*z).msg = c"invalid stored block lengths".as_ptr().cast_mut();
                     r = Z_DATA_ERROR;
                     LEAVE!()
                 }
                 k = 0; /* dump bits */
                 (*s).sub.left = b as uInt & 0xffff;
+                Tracev!("inflate:       stored length {}\n", (*s).sub.left);
                 (*s).mode = if (*s).sub.left != 0 { STORED } else { TYPE };
             }
             STORED => {
@@ -181,6 +208,14 @@ pub unsafe fn inflate_blocks(
                         break;
                     }
                 }
+                Tracev!(
+                    "inflate:       stored end, {} total out\n",
+                    (*z).total_out + (if q >= (*s).read {
+                        q.offset_from((*s).read)
+                    } else {
+                        (*s).end.offset_from((*s).read) + q.offset_from((*s).window)
+                    }) as uLong
+                );
                 (*s).mode = if (*s).last != 0 { DRY } else { TYPE };
             }
             TABLE => {
@@ -189,7 +224,7 @@ pub unsafe fn inflate_blocks(
                 (*s).sub.trees.table = t;
                 #[cfg(not(feature = "pkzip_bug_workaround"))]
                 if (t & 0x1f) > 29 || ((t >> 5) & 0x1f) > 29 {
-                    (*s).mode = INF_ERROR;
+                    (*s).mode = BAD;
                     (*z).msg = c"too many length or distance symbols".as_ptr().cast_mut();
                     r = Z_DATA_ERROR;
                     LEAVE!()
@@ -205,6 +240,7 @@ pub unsafe fn inflate_blocks(
                 }
                 DUMPBITS!(14);
                 (*s).sub.trees.index = 0;
+                Tracev!("inflate:       table sizes ok\n");
                 (*s).mode = BTREE;
             }
             BTREE => {
@@ -227,11 +263,12 @@ pub unsafe fn inflate_blocks(
                 );
                 if r != Z_OK {
                     if r == Z_DATA_ERROR {
-                        (*s).mode = INF_ERROR;
+                        (*s).mode = BAD;
                     }
                     LEAVE!()
                 }
                 (*s).sub.trees.index = 0;
+                Tracev!("inflate:       bits tree ok\n");
                 (*s).mode = DTREE;
             }
             DTREE => {
@@ -261,7 +298,7 @@ pub unsafe fn inflate_blocks(
                         i = (*s).sub.trees.index;
                         t = (*s).sub.trees.table;
                         if i + j > 258 + (t & 0x1f) + ((t >> 5) & 0x1f) || (c == 16 && i < 1) {
-                            (*s).mode = INF_ERROR;
+                            (*s).mode = BAD;
                             (*z).msg = c"invalid bit length repeat".as_ptr().cast_mut();
                             r = Z_DATA_ERROR;
                             LEAVE!()
@@ -301,11 +338,12 @@ pub unsafe fn inflate_blocks(
                     );
                     if e != Z_OK {
                         if e == Z_DATA_ERROR {
-                            (*s).mode = INF_ERROR;
+                            (*s).mode = BAD;
                         }
                         r = e;
                         LEAVE!()
                     }
+                    Tracev!("inflate:       trees ok\n");
                     c = inflate_codes_new(bl, bd, tl, td, z);
                     if c.is_null() {
                         inflate_trees_free(td, z);
@@ -327,6 +365,14 @@ pub unsafe fn inflate_blocks(
                 r = Z_OK;
                 inflate_codes_free((*s).sub.codes, z);
                 LOAD!();
+                Tracev!(
+                    "inflate:       codes end, {} total out\n",
+                    (*z).total_out + (if q >= (*s).read {
+                        q.offset_from((*s).read)
+                    } else {
+                        (*s).end.offset_from((*s).read) + q.offset_from((*s).window)
+                    }) as uLong
+                );
                 if (*s).last == 0 {
                     (*s).mode = TYPE;
                     continue;
@@ -350,7 +396,7 @@ pub unsafe fn inflate_blocks(
                 r = Z_STREAM_END;
                 LEAVE!()
             }
-            INF_ERROR => {
+            BAD => {
                 r = Z_DATA_ERROR;
                 LEAVE!()
             }
@@ -364,16 +410,9 @@ pub unsafe fn inflate_blocks_free(
     z: *mut z_stream,
     c: *mut uLong, /* check value on output */
 ) -> c_int {
-    if (*s).checkfn.is_some() {
-        *c = (*s).check;
-    }
-    if (*s).mode == BTREE || (*s).mode == DTREE {
-        ZFREE!(z, (*s).sub.trees.blens);
-    }
-    if (*s).mode == CODES {
-        inflate_codes_free((*s).sub.codes, z);
-    }
+    inflate_blocks_reset(s, z, c);
     ZFREE!(z, (*s).window);
     ZFREE!(z, s);
+    Trace!("inflate:   blocks freed\n");
     Z_OK
 }

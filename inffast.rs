@@ -106,6 +106,7 @@ pub unsafe fn inflate_fast(
             DUMPBITS!((*t).word.what.Bits as uInt);
             e = -e;
             if e & 64 != 0 { /* end of block */
+                Tracevv!("inflate:         * end of block\n");
                 UNGRAB!();
                 UPDATE!();
                 return Z_STREAM_END;
@@ -117,6 +118,8 @@ pub unsafe fn inflate_fast(
 
         /* process literal or length (end of block already trapped) */
         if e & 16 != 0 { /* then it's a literal */
+            Tracecv!((*t).more.Base >= 0x20 && (*t).more.Base < 0x7f, "inflate:         * literal '{}'\n", (*t).more.Base as u8 as char);
+            Tracecv!((*t).more.Base < 0x20 || (*t).more.Base >= 0x7f, "inflate:         * literal 0x{:02x}\n", (*t).more.Base);
             *q = (*t).more.Base as Byte;
             q = q.add(1);
             m -= 1;
@@ -124,6 +127,7 @@ pub unsafe fn inflate_fast(
             /* get length of block to copy (already have extra bits) */
             c = (*t).more.Base + (b as uInt & inflate_mask[e as usize]);
             DUMPBITS!(e as uInt);
+            Tracevv!("inflate:         * length {}\n", c);
 
             /* decode distance base of block to copy */
             GRABBITS!(15); /* max bits for distance code */
@@ -147,10 +151,11 @@ pub unsafe fn inflate_fast(
             GRABBITS!(e as uInt); /* get extra bits (up to 13) */
             d = (*t).more.Base + (b as uInt & inflate_mask[e as usize]);
             DUMPBITS!(e as uInt);
+            Tracevv!("inflate:         * distance {}\n", d);
 
             /* do the copy */
             m -= c;
-            if q.offset_from((*s).window) >= d as isize { /* if offset before destination, */
+            if q.offset_from((*s).window) as uInt >= d { /* if offset before destination, */
                 /*  just copy */
                 r = q.sub(d as usize);
                 COPYBYTE!(); /* minimum count is three, */
