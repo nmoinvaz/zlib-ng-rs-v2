@@ -57,6 +57,7 @@ unsafe fn gz_init(state: gz_statep) -> c_int {
    then the deflate() state is reset to start a new gzip stream. */
 unsafe fn gz_comp(state: gz_statep, flush: c_int) -> c_int {
     let mut ret: c_int;
+    let mut got: c_int;
     let mut have: c_uint;
     let strm: z_streamp = &raw mut (*state).strm;
 
@@ -73,9 +74,12 @@ unsafe fn gz_comp(state: gz_statep, flush: c_int) -> c_int {
         if (*strm).avail_out == 0 || (flush != Z_NO_FLUSH &&
             (flush != Z_FINISH || ret == Z_STREAM_END)) {
             have = (*strm).next_out.offset_from((*state).next) as c_uint;
-            if have != 0 && write((*state).fd, (*state).next as voidpc, have as usize) != have as isize {
-                gz_error(state, Z_ERRNO, zstrerror());
-                return -1;
+            if have != 0 {
+                got = write((*state).fd, (*state).next as voidpc, have as usize) as c_int;
+                if got < 0 || got as c_uint != have {
+                    gz_error(state, Z_ERRNO, zstrerror());
+                    return -1;
+                }
             }
             if (*strm).avail_out == 0 {
                 (*strm).avail_out = (*state).size;
@@ -108,7 +112,7 @@ unsafe fn gz_comp(state: gz_statep, flush: c_int) -> c_int {
 }
 
 /* Compress len zeros to output.  Return -1 on error, 0 on success. */
-unsafe fn gz_zero(state: gz_statep, mut len: z_off_t) -> c_int {
+unsafe fn gz_zero(state: gz_statep, mut len: z_off64_t) -> c_int {
     let mut first: c_int;
     let mut n: c_uint;
     let strm: z_streamp = &raw mut (*state).strm;
@@ -118,10 +122,10 @@ unsafe fn gz_zero(state: gz_statep, mut len: z_off_t) -> c_int {
         return -1;
     }
 
-    /* compress len zeros */
+    /* compress len zeros (len guaranteed > 0) */
     first = 1;
     while len != 0 {
-        n = if len < (*state).size as z_off_t { len as c_uint } else { (*state).size };
+        n = if GT_OFF!((*state).size) || (*state).size as z_off64_t > len { len as c_uint } else { (*state).size };
         if first != 0 {
             write_bytes((*state).r#in, 0, n as usize);
             first = 0;
@@ -132,7 +136,7 @@ unsafe fn gz_zero(state: gz_statep, mut len: z_off_t) -> c_int {
         if gz_comp(state, Z_NO_FLUSH) == -1 {
             return -1;
         }
-        len -= n as z_off_t;
+        len -= n as z_off64_t;
     }
     0
 }
@@ -177,7 +181,7 @@ pub unsafe extern "C" fn gzwrite(file: gzFile, mut buf: voidpc, mut len: c_uint)
     /* check for seek request */
     if (*state).seek != 0 {
         (*state).seek = 0;
-        if gz_zero(state, (*state).skip as z_off_t) == -1 {
+        if gz_zero(state, (*state).skip) == -1 {
             return 0;
         }
     }
@@ -246,7 +250,7 @@ pub unsafe extern "C" fn gzputc(file: gzFile, c: c_int) -> c_int {
     /* check for seek request */
     if (*state).seek != 0 {
         (*state).seek = 0;
-        if gz_zero(state, (*state).skip as z_off_t) == -1 {
+        if gz_zero(state, (*state).skip) == -1 {
             return -1;
         }
     }
@@ -311,7 +315,7 @@ pub unsafe extern "C" fn gzprintf(file: gzFile, format: *const c_char, va: ...) 
     /* check for seek request */
     if (*state).seek != 0 {
         (*state).seek = 0;
-        if gz_zero(state, (*state).skip as z_off_t) == -1 {
+        if gz_zero(state, (*state).skip) == -1 {
             return 0;
         }
     }
@@ -380,17 +384,18 @@ pub unsafe extern "C" fn gzflush(file: gzFile, flush: c_int) -> c_int {
 
     /* check that we're writing and that there's no error */
     if (*state).mode != GZ_WRITE || (*state).err != Z_OK {
+        return Z_STREAM_ERROR;
+    }
 
-        /* check flush parameter */
-        if flush < 0 || flush > Z_FINISH {
-            return Z_STREAM_ERROR;
-        }
+    /* check flush parameter */
+    if flush < 0 || flush > Z_FINISH {
+        return Z_STREAM_ERROR;
     }
 
     /* check for seek request */
     if (*state).seek != 0 {
         (*state).seek = 0;
-        if gz_zero(state, (*state).skip as z_off_t) == -1 {
+        if gz_zero(state, (*state).skip) == -1 {
             return -1;
         }
     }
@@ -426,7 +431,7 @@ pub unsafe extern "C" fn gzsetparams(file: gzFile, level: c_int, strategy: c_int
     /* check for seek request */
     if (*state).seek != 0 {
         (*state).seek = 0;
-        if gz_zero(state, (*state).skip as z_off_t) == -1 {
+        if gz_zero(state, (*state).skip) == -1 {
             return -1;
         }
     }
@@ -464,7 +469,7 @@ pub unsafe extern "C" fn gzclose_w(file: gzFile) -> c_int {
     /* check for seek request */
     if (*state).seek != 0 {
         (*state).seek = 0;
-        ret += gz_zero(state, (*state).skip as z_off_t);
+        ret += gz_zero(state, (*state).skip);
     }
 
     /* flush, free memory, and close file */
