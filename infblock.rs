@@ -97,7 +97,7 @@ pub unsafe fn inflate_blocks_reset(
         (*s).check = checkfn(0, core::ptr::null(), 0);
         (*z).adler = (*s).check;
     }
-    Trace!("inflate:   blocks reset\n");
+    Tracev!("inflate:   blocks reset\n");
 }
 
 
@@ -120,7 +120,7 @@ pub unsafe fn inflate_blocks_new(
     (*s).end = (*s).window.add(w as usize);
     (*s).checkfn = c;
     (*s).mode = TYPE;
-    Trace!("inflate:   blocks allocated\n");
+    Tracev!("inflate:   blocks allocated\n");
     inflate_blocks_reset(s, z, core::ptr::null_mut());
     s
 }
@@ -153,14 +153,14 @@ pub unsafe fn inflate_blocks(
                 (*s).last = t & 1;
                 match t >> 1 {
                     0 => { /* stored */
-                        Trace!("inflate:     stored block{}\n", if (*s).last != 0 { " (last)" } else { "" });
+                        Tracev!("inflate:     stored block{}\n", if (*s).last != 0 { " (last)" } else { "" });
                         DUMPBITS!(3);
                         t = k & 7; /* go to byte boundary */
                         DUMPBITS!(t);
                         (*s).mode = LENS; /* get length of stored block */
                     }
                     1 => { /* fixed */
-                        Trace!("inflate:     fixed codes block{}\n", if (*s).last != 0 { " (last)" } else { "" });
+                        Tracev!("inflate:     fixed codes block{}\n", if (*s).last != 0 { " (last)" } else { "" });
                         {
                             let (mut bl, mut bd): (uInt, uInt) = (0, 0);
                             let mut tl: *mut inflate_huft = core::ptr::null_mut();
@@ -179,7 +179,7 @@ pub unsafe fn inflate_blocks(
                         (*s).mode = CODES;
                     }
                     2 => { /* dynamic */
-                        Trace!("inflate:     dynamic codes block{}\n", if (*s).last != 0 { " (last)" } else { "" });
+                        Tracev!("inflate:     dynamic codes block{}\n", if (*s).last != 0 { " (last)" } else { "" });
                         DUMPBITS!(3);
                         (*s).mode = TABLE;
                     }
@@ -442,7 +442,7 @@ pub unsafe fn inflate_blocks_free(
     inflate_blocks_reset(s, z, core::ptr::null_mut());
     ZFREE!(z, (*s).window);
     ZFREE!(z, s);
-    Trace!("inflate:   blocks freed\n");
+    Tracev!("inflate:   blocks freed\n");
     Z_OK
 }
 

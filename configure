@@ -50,13 +50,13 @@ fi
 
 # udpate Makefile
 sed < Makefile.in "
-/^CARGO *=/s,=.*,=$CARGO,
-/^CARGOFLAGS *=/s,=.*,=$CARGOFLAGS,
-/^TARGET *=/s,=.*,=$TARGET,
+/^CARGO *=/s%=.*%=$CARGO%
+/^CARGOFLAGS *=/s%=.*%=$CARGOFLAGS%
+/^TARGET *=/s%=.*%=$TARGET%
 /^LDSHARED *=/s%=.*%=$LDSHARED%
-/^LIBS *=/s,=.*,=$LIBS,
-/^SHAREDLIB *=/s,=.*,=$SHAREDLIB,
-/^VER *=/s/=.*/=$VER/
-/^prefix *=/s,=.*,=$prefix,
-/^exec_prefix *=/s,=.*,=$exec_prefix,
+/^LIBS *=/s%=.*%=$LIBS%
+/^SHAREDLIB *=/s%=.*%=$SHAREDLIB%
+/^VER *=/s%=.*%=$VER%
+/^prefix *=/s%=.*%=$prefix%
+/^exec_prefix *=/s%=.*%=$exec_prefix%
 " > Makefile

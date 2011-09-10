@@ -22,6 +22,7 @@ const ESPIPE: c_int = 29;
 
 unsafe extern "C" {
     fn fclose(file: *mut FILE) -> c_int;
+    #[cfg(not(target_vendor = "apple"))]
     #[cfg_attr(windows, link_name = "_fdopen")]
     fn fdopen(fd: c_int, mode: *const c_char) -> *mut FILE;
     fn ferror(file: *mut FILE) -> c_int;
@@ -209,7 +210,12 @@ unsafe fn gz_open(path: *const c_char, mode: *const c_char, fd: c_int) -> gzFile
          */
         fprintf((*s).file, c"%c%c%c%c%c%c%c%c%c%c".as_ptr(), gz_magic[0], gz_magic[1],
                 Z_DEFLATED, 0 /*flags*/, 0, 0, 0, 0 /*time*/, 0 /*xflags*/, OS_CODE);
-        (*s).startpos = ftell((*s).file);
+        (*s).startpos = 10;
+        /* We use 10L instead of ftell(s->file) to because ftell causes an
+         * fflush on some systems. This version of the library doesn't use
+         * startpos anyway in write mode, so this initialization is not
+         * necessary.
+         */
     } else {
         check_header(s); /* skip the .gz header */
         (*s).startpos = ftell((*s).file) - (*s).stream.avail_in as c_long;
@@ -500,9 +506,9 @@ pub unsafe extern "C" fn gzread(file: gzFile, buf: voidp, len: c_uint) -> c_int 
 */
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn gzgetc(file: gzFile) -> c_int {
-    let mut c: c_int = 0;
+    let mut c: u8 = 0;
 
-    if gzread(file, &raw mut c as voidp, 1) == 1 { c } else { -1 }
+    if gzread(file, &raw mut c as voidp, 1) == 1 { c as c_int } else { -1 }
 }
 
 
@@ -576,8 +582,10 @@ pub unsafe extern "C" fn gzprintf(file: gzFile, format: *const c_char, va: ...) 
 */
 #[cfg(not(feature = "no_deflate"))]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn gzputc(file: gzFile, mut c: c_int) -> c_int {
-    if gzwrite(file, &raw mut c as voidp, 1) == 1 { c } else { -1 }
+pub unsafe extern "C" fn gzputc(file: gzFile, c: c_int) -> c_int {
+    let mut cc: u8 = c as u8; /* required for big endian systems */
+
+    if gzwrite(file, &raw mut cc as voidp, 1) == 1 { cc as c_int } else { -1 }
 }
 
 

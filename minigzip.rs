@@ -111,7 +111,7 @@ unsafe fn gz_uncompress(r#in: gzFile, mut out: impl Write) {
  * Compress the given file: create a corresponding .gz file and remove the
  * original.
  */
-unsafe fn file_compress(file: &OsStr) {
+unsafe fn file_compress(file: &OsStr, mode: &[u8]) {
     let mut outfile: OsString = file.to_owned();
     outfile.push(GZ_SUFFIX.to_str().unwrap());
 
@@ -119,7 +119,7 @@ unsafe fn file_compress(file: &OsStr) {
         Ok(r#in) => r#in,
         Err(err) => perror(&file.to_string_lossy(), err),
     };
-    let out: gzFile = gzopen(c_string(&outfile).as_ptr(), c"wb".as_ptr()); /* use "wb9" for maximal compression */
+    let out: gzFile = gzopen(c_string(&outfile).as_ptr(), mode.as_ptr() as *const c_char);
     if out.is_null() {
         eprintln!("{}: can't gzopen {}", prog.get().unwrap(), outfile.to_string_lossy());
         exit(1);
@@ -216,7 +216,7 @@ fn main() {
                 if uncompr {
                     file_uncompress(&arg);
                 } else {
-                    file_compress(&arg);
+                    file_compress(&arg, &outmode);
                 }
             }
         }
