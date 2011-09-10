@@ -1,5 +1,5 @@
 /* compress.rs -- compress a memory buffer
- * Copyright (C) 1995 Jean-loup Gailly.
+ * Copyright (C) 1995-1996 Jean-loup Gailly.
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -21,11 +21,11 @@ use core::ffi::c_int;
    buffer.
 */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn compress(dest: *mut Bytef, destLen: *mut uLongf, source: *mut Bytef, sourceLen: uLong) -> c_int {
+pub unsafe extern "C" fn compress(dest: *mut Bytef, destLen: *mut uLongf, source: *const Bytef, sourceLen: uLong) -> c_int {
     let mut stream: z_stream = core::mem::zeroed();
     let mut err: c_int;
 
-    stream.next_in = source;
+    stream.next_in = source.cast_mut();
     stream.avail_in = sourceLen as uInt;
     /* Check for source > 64K on 16-bit machine: */
     if stream.avail_in as uLong != sourceLen {
@@ -40,6 +40,7 @@ pub unsafe extern "C" fn compress(dest: *mut Bytef, destLen: *mut uLongf, source
 
     stream.zalloc = None;
     stream.zfree = None;
+    stream.opaque = core::ptr::null_mut();
 
     err = deflateInit(&mut stream, Z_DEFAULT_COMPRESSION);
     if err != Z_OK {
