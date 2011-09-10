@@ -1,5 +1,5 @@
 /* inffast.rs -- header to use inffast.rs
- * Copyright (C) 1995-1998 Mark Adler
+ * Copyright (C) 1995-2002 Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -9,7 +9,7 @@
  */
 
 /* inffast.rs -- process literals and length/distance pairs fast
- * Copyright (C) 1995-1998 Mark Adler
+ * Copyright (C) 1995-2002 Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -122,18 +122,17 @@ pub unsafe fn inflate_fast(
 
                             /* do the copy */
                             m -= c;
-                            if q.offset_from((*s).window) as uInt >= d { /* offset before dest */
-                                /*  just copy */
-                                r = q.sub(d as usize);
-                                COPYBYTE!(); /* minimum count is three, */
-                                c -= 1;
-                                COPYBYTE!(); /*  so unroll loop a little */
-                                c -= 1;
-                            } else { /* else offset after destination */
-                                e = (d as isize - q.offset_from((*s).window)) as uInt; /* bytes from offset to end */
-                                r = (*s).end.sub(e as usize); /* pointer to offset */
-                                if c > e { /* if source crosses, */
-                                    c -= e; /* copy to end of window */
+                            r = q.wrapping_sub(d as usize);
+                            if r < (*s).window { /* wrap if needed */
+                                loop {
+                                    r = r.wrapping_offset((*s).end.offset_from((*s).window)); /* force pointer in window */
+                                    if !(r < (*s).window) { /* covers invalid distances */
+                                        break;
+                                    }
+                                }
+                                e = (*s).end.offset_from(r) as uInt;
+                                if c > e {
+                                    c -= e; /* wrapped copy */
                                     loop {
                                         COPYBYTE!();
                                         e -= 1;
@@ -141,14 +140,38 @@ pub unsafe fn inflate_fast(
                                             break;
                                         }
                                     }
-                                    r = (*s).window; /* copy rest from start of window */
+                                    r = (*s).window;
+                                    loop {
+                                        COPYBYTE!();
+                                        c -= 1;
+                                        if c == 0 {
+                                            break;
+                                        }
+                                    }
+                                } else { /* normal copy */
+                                    COPYBYTE!();
+                                    c -= 1;
+                                    COPYBYTE!();
+                                    c -= 1;
+                                    loop {
+                                        COPYBYTE!();
+                                        c -= 1;
+                                        if c == 0 {
+                                            break;
+                                        }
+                                    }
                                 }
-                            }
-                            loop { /* copy all or what's left */
+                            } else { /* normal copy */
                                 COPYBYTE!();
                                 c -= 1;
-                                if c == 0 {
-                                    break;
+                                COPYBYTE!();
+                                c -= 1;
+                                loop {
+                                    COPYBYTE!();
+                                    c -= 1;
+                                    if c == 0 {
+                                        break;
+                                    }
                                 }
                             }
                             break;
