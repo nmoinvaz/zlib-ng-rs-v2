@@ -1,5 +1,5 @@
 /* gzio.rs -- IO on .gz files
- * Copyright (C) 1995-2009 Jean-loup Gailly.
+ * Copyright (C) 1995-2010 Jean-loup Gailly.
  * For conditions of distribution and use, see copyright notice in zlib.rs
  *
  * Compile this file with -DNO_GZCOMPRESS to avoid the compression code.
@@ -7,6 +7,8 @@
 
 /* @(#) $Id$ */
 
+#[cfg(feature = "old_gzio")]
+pub mod old_gzio {
 use crate::zutil::*;
 use core::ffi::{VaList, c_char, c_int, c_uint};
 use core::ptr::null_mut;
@@ -250,8 +252,8 @@ unsafe fn gz_open(path: *const c_char, mode: *const c_char, fd: c_int, use64: c_
     }
     (*s).stream.avail_out = Z_BUFSIZE;
 
-    *errno() = 0;
-    (*s).file = if fd < 0 {
+    zseterrno(0);
+    (*s).file = if fd == -1 {
         if use64 != 0 { F_OPEN64!(path, fmode.as_ptr()) } else { fopen(path, fmode.as_ptr()) }
     } else {
         fdopen(fd, fmode.as_ptr())
@@ -307,7 +309,7 @@ pub unsafe extern "C" fn gzopen64(path: *const c_char, mode: *const c_char) -> g
 pub unsafe extern "C" fn gzdopen(fd: c_int, mode: *const c_char) -> gzFile {
     let mut name: [c_char; 46] = [0; 46]; /* allow for up to 128-bit integers */
 
-    if fd < 0 {
+    if fd == -1 {
         return null_mut();
     }
     sprintf(name.as_mut_ptr(), c"<fd:%d>".as_ptr(), fd); /* for debugging */
@@ -349,7 +351,7 @@ unsafe fn get_byte(s: *mut gz_stream) -> c_int {
         return EOF;
     }
     if (*s).stream.avail_in == 0 {
-        *errno() = 0;
+        zseterrno(0);
         (*s).stream.avail_in = fread((*s).inbuf as voidp, 1, Z_BUFSIZE as usize, (*s).file) as uInt;
         if (*s).stream.avail_in == 0 {
             (*s).z_eof = 1;
@@ -388,7 +390,7 @@ unsafe fn check_header(s: *mut gz_stream) {
         if len != 0 {
             *(*s).inbuf = *(*s).stream.next_in;
         }
-        *errno() = 0;
+        zseterrno(0);
         len = fread((*s).inbuf.add(len as usize) as voidp, 1, (Z_BUFSIZE >> len) as usize, (*s).file) as uInt;
         if len == 0 {
             (*s).z_eof = 1;
@@ -476,7 +478,7 @@ unsafe fn destroy(s: *mut gz_stream) -> c_int {
         }
     }
     if !(*s).file.is_null() && fclose((*s).file) != 0 {
-        if *errno() != ESPIPE { /* fclose is broken for pipes in HP/UX */
+        if zerrno() != ESPIPE { /* fclose is broken for pipes in HP/UX */
             err = Z_ERRNO;
         }
     }
@@ -508,7 +510,7 @@ pub unsafe extern "C" fn gzread(file: gzFile, buf: voidp, mut len: c_uint) -> c_
     if (*s).z_err == Z_DATA_ERROR || (*s).z_err == Z_ERRNO {
         return -1;
     }
-    if (*s).z_err == Z_STREAM_END || (*s).z_eof != 0 {
+    if (*s).z_err == Z_STREAM_END {
         return 0; /* EOF */
     }
 
@@ -553,14 +555,14 @@ pub unsafe extern "C" fn gzread(file: gzFile, buf: voidp, mut len: c_uint) -> c_
             len -= (*s).stream.avail_out;
             (*s).r#in += len as z_off64_t;
             (*s).out += len as z_off64_t;
-            if feof((*s).file) != 0 {
+            if len == 0 && feof((*s).file) != 0 {
                 (*s).z_eof = 1;
             }
             return len as c_int;
         }
         if (*s).stream.avail_in == 0 && (*s).z_eof == 0 {
 
-            *errno() = 0;
+            zseterrno(0);
             (*s).stream.avail_in = fread((*s).inbuf as voidp, 1, Z_BUFSIZE as usize, (*s).file) as uInt;
             if (*s).stream.avail_in == 0 {
                 (*s).z_eof = 1;
@@ -1140,7 +1142,7 @@ pub unsafe extern "C" fn gzerror(file: gzFile, errnum: *mut c_int) -> *const c_c
         return c"".as_ptr();
     }
 
-    m = if *errnum == Z_ERRNO { strerror(*errno()) } else { (*s).stream.msg };
+    m = if *errnum == Z_ERRNO { strerror(zerrno()) } else { (*s).stream.msg };
 
     if m.is_null() || *m == 0 {
         m = ERR_MSG!((*s).z_err).cast_mut();
@@ -1173,3 +1175,38 @@ pub unsafe extern "C" fn gzclearerr(file: gzFile) {
     (*s).z_eof = 0;
     clearerr((*s).file);
 }
+
+/* new functions in gzlib, but only partially implemented here */
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn gzbuffer(file: gzFile, size: c_uint) -> c_int {
+    -1
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn gzoffset(file: gzFile) -> z_off_t {
+    -1
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn gzoffset64(file: gzFile) -> z_off64_t {
+    -1
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn gzclose_r(file: gzFile) -> c_int {
+    gzclose(file)
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn gzclose_w(file: gzFile) -> c_int {
+    gzclose(file)
+}
+
+#[unsafe(no_mangle)]
+pub static mut gzio_old: c_int = 1;
+}
+
+#[cfg(not(feature = "old_gzio"))]
+#[unsafe(no_mangle)]
+pub static mut gzio_old: core::ffi::c_int = 0;

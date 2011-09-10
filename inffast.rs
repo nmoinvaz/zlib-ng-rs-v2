@@ -98,7 +98,7 @@ pub unsafe fn inflate_fast(
     let dmax: c_uint;                 /* maximum distance from zlib header */
     let wsize: c_uint;          /* window size or zero if not using window */
     let whave: c_uint;          /* valid bytes in the window */
-    let write: c_uint;          /* window write index */
+    let wnext: c_uint;          /* window write index */
     let window: *mut c_uchar;   /* allocated sliding window, if wsize != 0 */
     let mut hold: c_ulong;      /* local strm->hold */
     let mut bits: c_uint;       /* local strm->bits */
@@ -126,7 +126,7 @@ pub unsafe fn inflate_fast(
     }
     wsize = (*state).wsize;
     whave = (*state).whave;
-    write = (*state).write;
+    wnext = (*state).wnext;
     window = (*state).window;
     hold = (*state).hold;
     bits = (*state).bits;
@@ -243,7 +243,7 @@ pub unsafe fn inflate_fast(
                                 }
                             }
                             from = window.wrapping_sub(OFF);
-                            if write == 0 { /* very common case */
+                            if wnext == 0 { /* very common case */
                                 from = from.wrapping_add((wsize - op) as usize);
                                 if op < len { /* some from window */
                                     len -= op;
@@ -256,9 +256,9 @@ pub unsafe fn inflate_fast(
                                     }
                                     from = out.wrapping_sub(dist as usize); /* rest from output */
                                 }
-                            } else if write < op { /* wrap around window */
-                                from = from.wrapping_add((wsize + write - op) as usize);
-                                op -= write;
+                            } else if wnext < op { /* wrap around window */
+                                from = from.wrapping_add((wsize + wnext - op) as usize);
+                                op -= wnext;
                                 if op < len { /* some from end of window */
                                     len -= op;
                                     loop {
@@ -269,8 +269,8 @@ pub unsafe fn inflate_fast(
                                         }
                                     }
                                     from = window.wrapping_sub(OFF);
-                                    if write < len { /* some from start of window */
-                                        op = write;
+                                    if wnext < len { /* some from start of window */
+                                        op = wnext;
                                         len -= op;
                                         loop {
                                             *PUP!(out) = *PUP!(from);
@@ -283,7 +283,7 @@ pub unsafe fn inflate_fast(
                                     }
                                 }
                             } else { /* contiguous in window */
-                                from = from.wrapping_add((write - op) as usize);
+                                from = from.wrapping_add((wnext - op) as usize);
                                 if op < len { /* some from window */
                                     len -= op;
                                     loop {
@@ -374,7 +374,7 @@ pub unsafe fn inflate_fast(
    inflate_fast() speedups that turned out slower (on a PowerPC G3 750CXe):
    - Using bit fields for code structure
    - Different op definition to avoid & for extra bits (do & for table bits)
-   - Three separate decoding do-loops for direct, window, and write == 0
+   - Three separate decoding do-loops for direct, window, and wnext == 0
    - Special case for distance > 1 copies to do overlapped load and store copy
    - Explicit branch predictions (based on measured branch probabilities)
    - Deferring match copy and interspersed it with decoding subsequent codes
