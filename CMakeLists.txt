@@ -54,7 +54,6 @@ set(ZLIB_SRCS
     crc32.rs
     deflate.rs
     gzclose.rs
-    gzio.rs
     gzlib.rs
     gzread.rs
     gzwrite.rs

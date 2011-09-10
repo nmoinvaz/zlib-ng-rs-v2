@@ -23,7 +23,7 @@ LDSHARED=$(CARGO) rustc --crate-type cdylib
 
 STATICLIB=libz.a
 SHAREDLIB=libz.so
-SHAREDLIBV=libz.so.1.2.3.8
+SHAREDLIBV=libz.so.1.2.3.9
 SHAREDLIBM=libz.so.1
 LIBS=$(STATICLIB) $(SHAREDLIB) $(SHAREDLIBV)
 
@@ -39,7 +39,7 @@ mandir = ${prefix}/share/man
 man3dir = ${mandir}/man3
 pkgconfigdir = ${libdir}/pkgconfig
 
-SRCS = lib.rs adler32.rs compress.rs crc32.rs deflate.rs gzclose.rs gzguts.rs gzio.rs gzlib.rs gzread.rs \
+SRCS = lib.rs adler32.rs compress.rs crc32.rs deflate.rs gzclose.rs gzguts.rs gzlib.rs gzread.rs \
 	gzwrite.rs infback.rs inffast.rs inffixed.rs inflate.rs inftrees.rs trees.rs uncompr.rs zconf.rs \
 	zlib.rs zutil.rs
 
@@ -118,7 +118,8 @@ clean:
 
 maintainer-clean: distclean
 distclean:	clean
-	rm -f zlib.pc .DS_Store
+	rm -f Makefile zlib.pc
+	-@rm -f .DS_Store
 	-@printf 'all:\n\t-@echo "Use ./configure first.  Thank you."\n' > Makefile
 	-@touch -r Makefile.in Makefile
 
