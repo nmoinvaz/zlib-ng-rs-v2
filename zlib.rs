@@ -1,7 +1,7 @@
 /* zlib.rs -- interface of the 'zlib' general purpose compression library
-  version 1.2.3.4, December 21st, 2009
+  version 1.2.3.5, Jan 8th, 2010
 
-  Copyright (C) 1995-2009 Jean-loup Gailly and Mark Adler
+  Copyright (C) 1995-2010 Jean-loup Gailly and Mark Adler
 
   This software is provided 'as-is', without any express or implied
   warranty.  In no event will the authors be held liable for any damages
@@ -32,8 +32,8 @@ use core::ffi::{CStr, c_char, c_int, c_uchar, c_uint};
 
 pub use crate::zconf::*;
 
-pub const ZLIB_VERSION: &CStr = c"1.2.3.4";
-pub const ZLIB_VERNUM: c_int = 0x1234;
+pub const ZLIB_VERSION: &CStr = c"1.2.3.5";
+pub const ZLIB_VERNUM: c_int = 0x1235;
 pub const ZLIB_VER_MAJOR: c_int = 1;
 pub const ZLIB_VER_MINOR: c_int = 2;
 pub const ZLIB_VER_REVISION: c_int = 3;
@@ -725,6 +725,9 @@ pub use crate::deflate::deflateSetHeader;
    size is given as input, inflate() will return with the error code
    Z_DATA_ERROR instead of trying to allocate a larger window.
 
+     windowBits can also be zero to request that inflate use the window size in
+   the zlib header of the compressed stream.
+
      windowBits can also be -8..-15 for raw inflate. In this case, -windowBits
    determines the window size. inflate() will then process raw deflate data,
    not looking for a zlib or gzip header, not generating a check value, and not
@@ -1115,8 +1118,20 @@ pub use crate::uncompr::uncompress;
    buffer, or Z_DATA_ERROR if the input data was corrupted or incomplete.
 */
 
+/*
+     This library supports reading and writing files in gzip (.gz) format
+  with an interface similar to that of stdio using the functions that start
+  with "gz". The gzip format is different from the zlib format. gzip is a
+  gzip wrapper, documented in RFC 1952, wrapped around a deflate stream.
+
+*/
 
 pub type gzFile = voidp;
+
+#[cfg(feature = "old_gzio")]
+use crate::gzio::{old_gzio as gzclose, old_gzio as gzlib, old_gzio as gzread, old_gzio as gzwrite};
+#[cfg(not(feature = "old_gzio"))]
+use crate::{gzclose, gzlib, gzread, gzwrite};
 
 /*
 pub unsafe extern "C" fn gzopen(path: *const c_char, mode: *const c_char) -> gzFile;
@@ -1136,7 +1151,7 @@ pub unsafe extern "C" fn gzopen(path: *const c_char, mode: *const c_char) -> gzF
    can be checked to distinguish the two cases (if errno is zero, the
    zlib error is Z_MEM_ERROR).  */
 
-pub use crate::gzio::gzdopen;
+pub use gzlib::gzdopen;
 /*
      gzdopen() associates a gzFile with the file descriptor fd.  File
    descriptors are obtained from calls like open, dup, creat, pipe or
@@ -1149,7 +1164,21 @@ pub use crate::gzio::gzdopen;
    the (de)compression state.
 */
 
-pub use crate::gzio::gzsetparams;
+pub use gzlib::gzbuffer;
+/*
+     Set the internal buffer size used by this library's functions. The default
+   buffer size is 8192 bytes. This function must be called after gz_open() or
+   gz_dopen(), and before any other calls that read or write the file. The
+   buffer memory allocation is always deferred to the first read or write. Two
+   buffers are allocated, either both of the specified size when writing, or
+   one of the specified size and the other twice that size when reading. A
+   larger buffer size of, for example, 64K or 128K bytes will noticeably
+   increase the speed of decompression (reading).
+     gz_buffer() returns 0 on success, or -1 on failure, such as being called
+   too late.
+*/
+
+pub use gzwrite::gzsetparams;
 /*
      Dynamically update the compression level or strategy. See the description
    of deflateInit2 for the meaning of these parameters.
@@ -1157,7 +1186,7 @@ pub use crate::gzio::gzsetparams;
    opened for writing.
 */
 
-pub use crate::gzio::gzread;
+pub use gzread::gzread;
 /*
      Reads the given number of uncompressed bytes from the compressed file.
    If the input file was not in gzip format, gzread copies the given number
@@ -1165,37 +1194,38 @@ pub use crate::gzio::gzread;
      gzread returns the number of uncompressed bytes actually read (0 for
    end of file, -1 for error). */
 
-#[cfg(not(feature = "no_gzcompress"))]
-pub use crate::gzio::gzwrite;
+#[cfg(not(all(feature = "old_gzio", feature = "no_gzcompress")))]
+pub use gzwrite::gzwrite;
 /*
      Writes the given number of uncompressed bytes into the compressed file.
    gzwrite returns the number of uncompressed bytes actually written
    (0 in case of error).
 */
 
-#[cfg(not(feature = "no_gzcompress"))]
-pub use crate::gzio::gzprintf;
+#[cfg(not(all(feature = "old_gzio", feature = "no_gzcompress")))]
+pub use gzwrite::gzprintf;
 /*
-     Converts, formats, and writes the args to the compressed file under
+     Converts, formats, and writes the arguments to the compressed file under
    control of the format string, as in fprintf. gzprintf returns the number of
-   uncompressed bytes actually written (0 in case of error).  The number of
-   uncompressed bytes written is limited to 4095. The caller should assure that
-   this limit is not exceeded. If it is exceeded, then gzprintf() will return
-   return an error (0) with nothing written. In this case, there may also be a
-   buffer overflow with unpredictable consequences, which is possible only if
-   zlib was compiled with the insecure functions sprintf() or vsprintf()
-   because the secure snprintf() or vsnprintf() functions were not available.
+   uncompressed bytes actually written, or 0 in case of error. The number of
+   uncompressed bytes written is limited to 8191, or one less than the buffer
+   size given to gz_buffer(). The caller should assure that this limit is not
+   exceeded. If it is exceeded, then gzprintf() will return an error (0) with
+   nothing written. In this case, there may also be a buffer overflow with
+   unpredictable consequences, which is possible only if zlib was compiled
+   with the insecure functions sprintf() or vsprintf() because the secure
+   snprintf() or vsnprintf() functions were not available.
 */
 
-#[cfg(not(feature = "no_gzcompress"))]
-pub use crate::gzio::gzputs;
+#[cfg(not(all(feature = "old_gzio", feature = "no_gzcompress")))]
+pub use gzwrite::gzputs;
 /*
       Writes the given null-terminated string to the compressed file, excluding
    the terminating null character.
       gzputs returns the number of characters written, or -1 in case of error.
 */
 
-pub use crate::gzio::gzgets;
+pub use gzread::gzgets;
 /*
       Reads bytes from the compressed file until len-1 characters are read, or
    a newline character is read and transferred to buf, or an end-of-file
@@ -1204,20 +1234,20 @@ pub use crate::gzio::gzgets;
       gzgets returns buf, or Z_NULL in case of error.
 */
 
-#[cfg(not(feature = "no_gzcompress"))]
-pub use crate::gzio::gzputc;
+#[cfg(not(all(feature = "old_gzio", feature = "no_gzcompress")))]
+pub use gzwrite::gzputc;
 /*
       Writes c, converted to an unsigned char, into the compressed file.
    gzputc returns the value that was written, or -1 in case of error.
 */
 
-pub use crate::gzio::gzgetc;
+pub use gzread::gzgetc;
 /*
       Reads one byte from the compressed file. gzgetc returns this byte
    or -1 in case of end of file or error.
 */
 
-pub use crate::gzio::gzungetc;
+pub use gzread::gzungetc;
 /*
       Push one character back onto the stream to be read again later.
    Only one character of push-back is allowed.  gzungetc() returns the
@@ -1227,8 +1257,8 @@ pub use crate::gzio::gzungetc;
    or gzrewind().
 */
 
-#[cfg(not(feature = "no_gzcompress"))]
-pub use crate::gzio::gzflush;
+#[cfg(not(all(feature = "old_gzio", feature = "no_gzcompress")))]
+pub use gzwrite::gzflush;
 /*
      Flushes all pending output into the compressed file. The parameter
    flush is as in the deflate() function. The return value is the zlib
@@ -1256,7 +1286,7 @@ pub unsafe extern "C" fn gzseek(file: gzFile, offset: z_off_t, whence: c_int) ->
    would be before the current position.
 */
 
-pub use crate::gzio::gzrewind;
+pub use gzlib::gzrewind;
 /*
      Rewinds the given file. This function is supported only for reading.
 
@@ -1268,32 +1298,56 @@ pub unsafe extern "C" fn gztell(file: gzFile) -> z_off_t;
 
      Returns the starting position for the next gzread or gzwrite on the
    given compressed file. This position represents a number of bytes in the
-   uncompressed data stream.
+   uncompressed data stream, and is zero when starting, even if appending
+   or reading a gzip stream from the middle of a file using gz_dopen().
 
    gztell(file) is equivalent to gzseek(file, 0L, SEEK_CUR)
 */
 
-pub use crate::gzio::gzeof;
+/*
+pub unsafe extern "C" fn gzoffset(file: gzFile) -> z_off_t;
+
+     Returns the current offset in the file being read or written. This offset
+   includes the count of bytes that precede the gzip stream, for example when
+   appending or when using gz_dopen() for reading. When reading, the offset
+   includes data that has been used to generate what has been provided as
+   uncompressed data so far, but does not include as yet unused buffered input.
+   On error, gz_offset() returns -1.
+*/
+
+pub use gzlib::gzeof;
 /*
      Returns 1 when EOF has previously been detected reading the given
    input stream, otherwise zero.
 */
 
-pub use crate::gzio::gzdirect;
+pub use gzread::gzdirect;
 /*
      Returns 1 if file is being read directly without decompression, otherwise
    zero.
 */
 
-pub use crate::gzio::gzclose;
+pub use gzclose::gzclose;
 /*
      Flushes all pending output if necessary, closes the compressed file
    and deallocates all the (de)compression state. The return value is the zlib
-   error number.  Note that once file is close, you cannot call gzerror with
+   error number.  Note that once file is closed, you cannot call gzerror with
    file, since its structures have been deallocated.
 */
 
-pub use crate::gzio::gzerror;
+pub use gzread::gzclose_r;
+pub use gzwrite::gzclose_w;
+/*
+    Same as gz_close(), but gz_close_r() is only for use when reading, and
+   gz_close_w() is only for use when writing. The advantage to using these
+   instead of gz_close() is that they avoid linking in zlib compression or
+   decompression code that is not used when only reading or only writing
+   respectively. If gz_close() is used, then both compression and
+   decompression code will be included the application when linking to a
+   static zlib library.
+*/
+
+pub use gzlib::gzerror;
 /*
      Returns the error message for the last error which occurred on the
    given compressed file. errnum is set to zlib error number. If an
@@ -1305,7 +1359,7 @@ pub use crate::gzio::gzerror;
    this function may invalidate the returned string.
 */
 
-pub use crate::gzio::gzclearerr;
+pub use gzlib::gzclearerr;
 /*
      Clears the error and end-of-file flags for file. This is analogous to the
    clearerr() function in stdio. This is useful for continuing to read a gzip
@@ -1403,13 +1457,13 @@ pub unsafe fn inflateBackInit(strm: *mut z_stream, windowBits: c_int, window: *m
 }
 
 #[cfg(feature = "_largefile64_source")]
-pub use crate::gzio::{gzopen64, gzseek64, gztell64};
+pub use gzlib::{gzopen64, gzseek64, gztell64, gzoffset64};
 #[cfg(feature = "_largefile64_source")]
 pub use crate::adler32::adler32_combine64;
 #[cfg(feature = "_largefile64_source")]
 pub use crate::crc32::crc32_combine64;
 
-pub use crate::gzio::{gzopen, gzseek, gztell};
+pub use gzlib::{gzopen, gzseek, gztell, gzoffset};
 pub use crate::adler32::adler32_combine;
 pub use crate::crc32::crc32_combine;
 
