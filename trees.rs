@@ -1,5 +1,5 @@
 /* trees.rs -- output deflated data using Huffman coding
- * Copyright (C) 1995-1996 Jean-loup Gailly
+ * Copyright (C) 1995-1998 Jean-loup Gailly
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -29,7 +29,7 @@
  *          Addison-Wesley, 1983. ISBN 0-201-06672-6.
  */
 
-/* $Id: trees.c,v 1.11 1996/07/24 13:41:06 me Exp $ */
+/* @(#) $Id$ */
 
 use crate::deflate::*;
 use crate::zutil::*;
@@ -54,13 +54,13 @@ const REPZ_3_10: usize = 17;
 const REPZ_11_138: usize = 18;
 /* repeat a zero length 11-138 times  (7 bits of repeat count) */
 
-static mut extra_lbits: [c_int; LENGTH_CODES] /* extra bits for each length code */
+static extra_lbits: [c_int; LENGTH_CODES] /* extra bits for each length code */
    = [0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0];
 
-static mut extra_dbits: [c_int; D_CODES] /* extra bits for each distance code */
+static extra_dbits: [c_int; D_CODES] /* extra bits for each distance code */
    = [0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13];
 
-static mut extra_blbits: [c_int; BL_CODES] /* extra bits for each bit length code */
+static extra_blbits: [c_int; BL_CODES] /* extra bits for each bit length code */
    = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,3,7];
 
 static bl_order: [uch; BL_CODES]
@@ -110,7 +110,7 @@ static mut base_dist: [c_int; D_CODES] = [0; D_CODES];
 #[repr(C)]
 pub struct static_tree_desc {
     static_tree: *mut ct_data, /* static tree or NULL */
-    extra_bits: *mut intf,   /* extra bits for each code or NULL */
+    extra_bits: *const intf,   /* extra bits for each code or NULL */
     extra_base: c_int,         /* base index for extra_bits */
     elems: c_int,              /* max number of elements in the tree */
     max_length: c_int,         /* max bit length for the codes */
@@ -118,7 +118,7 @@ pub struct static_tree_desc {
 
 static mut static_l_desc: static_tree_desc = static_tree_desc {
     static_tree: &raw mut static_ltree as *mut ct_data,
-    extra_bits: &raw mut extra_lbits as *mut intf,
+    extra_bits: extra_lbits.as_ptr(),
     extra_base: LITERALS as c_int + 1,
     elems: L_CODES as c_int,
     max_length: MAX_BITS as c_int,
@@ -126,7 +126,7 @@ static mut static_l_desc: static_tree_desc = static_tree_desc {
 
 static mut static_d_desc: static_tree_desc = static_tree_desc {
     static_tree: &raw mut static_dtree as *mut ct_data,
-    extra_bits: &raw mut extra_dbits as *mut intf,
+    extra_bits: extra_dbits.as_ptr(),
     extra_base: 0,
     elems: D_CODES as c_int,
     max_length: MAX_BITS as c_int,
@@ -134,7 +134,7 @@ static mut static_d_desc: static_tree_desc = static_tree_desc {
 
 static mut static_bl_desc: static_tree_desc = static_tree_desc {
     static_tree: core::ptr::null_mut(),
-    extra_bits: &raw mut extra_blbits as *mut intf,
+    extra_bits: extra_blbits.as_ptr(),
     extra_base: 0,
     elems: BL_CODES as c_int,
     max_length: MAX_BL_BITS as c_int,
@@ -147,7 +147,7 @@ static mut static_bl_desc: static_tree_desc = static_tree_desc {
 macro_rules! send_code {
     ($s:expr, $c:expr, $tree:expr) => {
         #[cfg(feature = "debug")]
-        if verbose > 2 {
+        if z_verbose > 2 {
             eprint!("\ncd {:3} ", $c);
         }
         send_bits($s, (*$tree.add($c as usize)).fc.code as c_int, (*$tree.add($c as usize)).dl.len as c_int);
@@ -442,7 +442,7 @@ unsafe fn gen_bitlen(
     let tree: *mut ct_data = (*desc).dyn_tree;
     let max_code: c_int = (*desc).max_code;
     let stree: *mut ct_data = (*(*desc).stat_desc).static_tree;
-    let extra: *mut intf = (*(*desc).stat_desc).extra_bits;
+    let extra: *const intf = (*(*desc).stat_desc).extra_bits;
     let base: c_int = (*(*desc).stat_desc).extra_base;
     let max_length: c_int = (*(*desc).stat_desc).max_length;
     let mut h: c_int;            /* heap index */
