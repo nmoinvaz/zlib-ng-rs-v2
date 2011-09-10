@@ -8,7 +8,7 @@
    subject to change. Applications should only use zlib.rs.
  */
 
-/* $Id: zutil.h,v 1.6 1995/04/29 15:52:16 jloup Exp $ */
+/* $Id: zutil.h,v 1.7 1995/04/30 10:55:33 jloup Exp $ */
 
 use core::ffi::{CStr, c_char, c_int, c_uint, c_ulong};
 
@@ -30,9 +30,8 @@ macro_rules! ERR_RETURN {
 
 pub const DEFLATED: c_int = 8;
 
-pub const WBITS: c_int = 15; /* 32K window */
-
-pub const MEM_LEVEL: c_int = 8;
+pub const DEF_WBITS: c_int = 15;
+/* default WBITS for decompression. MAX_WBITS is useful for compression only */
 
 pub const STORED_BLOCK: c_int = 0;
 pub const STATIC_TREES: c_int = 1;

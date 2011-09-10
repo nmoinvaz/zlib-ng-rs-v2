@@ -25,7 +25,7 @@ pub enum inflate_block_mode {
     CODES,  /* processing fixed or dynamic block */
     DRY,    /* output remaining window bytes */
     DONE,   /* finished last block, done */
-    INF_ERROR, /* got a data error--stuck here */
+    BAD,    /* got a data error--stuck here */
 }
 
 /* inflate blocks semi-private state */
@@ -149,12 +149,9 @@ pub unsafe fn inflate_flush(s: *mut inflate_blocks_state, z: *mut z_stream, mut 
     }
 
     /* copy as far as end of window */
-    while n != 0 {
-        *p = *q;
-        p = p.add(1);
-        q = q.add(1);
-        n -= 1;
-    }
+    zmemcpy(p, q, n);
+    p = p.add(n as usize);
+    q = q.add(n as usize);
 
     /* see if more to copy at beginning of window */
     if q == (*s).end {
@@ -183,12 +180,9 @@ pub unsafe fn inflate_flush(s: *mut inflate_blocks_state, z: *mut z_stream, mut 
         }
 
         /* copy */
-        while n != 0 {
-            *p = *q;
-            p = p.add(1);
-            q = q.add(1);
-            n -= 1;
-        }
+        zmemcpy(p, q, n);
+        p = p.add(n as usize);
+        q = q.add(n as usize);
     }
 
     /* update pointers */
