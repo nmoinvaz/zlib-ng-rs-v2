@@ -123,12 +123,12 @@ static crc_table: [uLongf; 256] = [
  * This function can be used by asm versions of crc32()
  */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn get_crc_table() -> *mut uLongf {
+pub unsafe extern "C" fn get_crc_table() -> *const uLongf {
     #[cfg(feature = "dynamic_crc_table")]
     if crc_table_empty {
         make_crc_table();
     }
-    &raw const crc_table as *mut uLongf
+    &raw const crc_table as *const uLongf
 }
 
 /* ========================================================================= */

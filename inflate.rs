@@ -356,7 +356,8 @@ pub unsafe extern "C" fn inflateSync(z: z_streamp) -> c_int {
 
     /* search */
     while n != 0 && m < 4 {
-        if *p == (if m < 2 { 0 } else { 0xff }) {
+        static mark: [Byte; 4] = [0, 0, 0xff, 0xff];
+        if *p == mark[m as usize] {
             m += 1;
         } else if *p != 0 {
             m = 0;

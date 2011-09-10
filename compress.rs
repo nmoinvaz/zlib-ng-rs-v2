@@ -9,19 +9,24 @@ use crate::zlib::*;
 use core::ffi::c_int;
 
 /* ===========================================================================
-     Compresses the source buffer into the destination buffer.  sourceLen is
-   the byte length of the source buffer. Upon entry, destLen is the total
-   size of the destination buffer, which must be at least 0.1% larger than
-   sourceLen plus 8 bytes. Upon exit, destLen is the actual size of the
-   compressed buffer.
-     This function can be used to compress a whole file at once if the
-   input file is mmap'ed.
-     compress returns Z_OK if success, Z_MEM_ERROR if there was not
-   enough memory, Z_BUF_ERROR if there was not enough room in the output
-   buffer.
+     Compresses the source buffer into the destination buffer. The level
+   parameter has the same meaning as in deflateInit.  sourceLen is the byte
+   length of the source buffer. Upon entry, destLen is the total size of the
+   destination buffer, which must be at least 0.1% larger than sourceLen plus
+   12 bytes. Upon exit, destLen is the actual size of the compressed buffer.
+
+     compress2 returns Z_OK if success, Z_MEM_ERROR if there was not enough
+   memory, Z_BUF_ERROR if there was not enough room in the output buffer,
+   Z_STREAM_ERROR if the level parameter is invalid.
 */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn compress(dest: *mut Bytef, destLen: *mut uLongf, source: *const Bytef, sourceLen: uLong) -> c_int {
+pub unsafe extern "C" fn compress2(
+    dest: *mut Bytef,
+    destLen: *mut uLongf,
+    source: *const Bytef,
+    sourceLen: uLong,
+    level: c_int,
+) -> c_int {
     let mut stream: z_stream = core::mem::zeroed();
     let mut err: c_int;
 
@@ -44,7 +49,7 @@ pub unsafe extern "C" fn compress(dest: *mut Bytef, destLen: *mut uLongf, source
     stream.zfree = None;
     stream.opaque = core::ptr::null_mut();
 
-    err = deflateInit(&mut stream, Z_DEFAULT_COMPRESSION);
+    err = deflateInit(&mut stream, level);
     if err != Z_OK {
         return err;
     }
@@ -58,4 +63,11 @@ pub unsafe extern "C" fn compress(dest: *mut Bytef, destLen: *mut uLongf, source
 
     err = deflateEnd(&mut stream);
     err
+}
+
+/* ===========================================================================
+ */
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn compress(dest: *mut Bytef, destLen: *mut uLongf, source: *const Bytef, sourceLen: uLong) -> c_int {
+    compress2(dest, destLen, source, sourceLen, Z_DEFAULT_COMPRESSION)
 }
