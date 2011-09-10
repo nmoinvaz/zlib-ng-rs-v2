@@ -1,5 +1,5 @@
 /* trees.rs -- output deflated data using Huffman coding
- * Copyright (C) 1995 Jean-loup Gailly
+ * Copyright (C) 1995-1996 Jean-loup Gailly
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -83,7 +83,7 @@ const ct_data_zero: ct_data = ct_data { fc: ct_data_fc { freq: 0 }, dl: ct_data_
 static mut static_ltree: [ct_data; L_CODES + 2] = [ct_data_zero; L_CODES + 2];
 /* The static literal tree. Since the bit lengths are imposed, there is no
  * need for the L_CODES extra codes used during heap construction. However
- * The codes 286 and 287 are needed to build a canonical tree (see tr_init
+ * The codes 286 and 287 are needed to build a canonical tree (see _tr_init
  * below).
  */
 
@@ -315,7 +315,7 @@ unsafe fn tr_static_init() {
 /* ===========================================================================
  * Initialize the tree data structures for a new zlib stream.
  */
-pub unsafe fn tr_init(s: *mut deflate_state) {
+pub unsafe fn _tr_init(s: *mut deflate_state) {
     tr_static_init();
 
     (*s).compressed_len = 0;
@@ -908,7 +908,7 @@ unsafe fn send_all_trees(
 /* ===========================================================================
  * Send a stored block
  */
-pub unsafe fn tr_stored_block(
+pub unsafe fn _tr_stored_block(
     s: *mut deflate_state,
     buf: *mut Bytef, /* input block */
     stored_len: ulg, /* length of input block */
@@ -932,7 +932,7 @@ pub unsafe fn tr_stored_block(
  * To simplify the code, we assume the worst case of last real code encoded
  * on one bit only.
  */
-pub unsafe fn tr_align(s: *mut deflate_state) {
+pub unsafe fn _tr_align(s: *mut deflate_state) {
     send_bits(s, STATIC_TREES << 1, 3);
     send_code!(s, END_BLOCK, (&raw mut static_ltree as *mut ct_data));
     (*s).compressed_len += 10; /* 3 for block type, 7 for EOB */
@@ -956,20 +956,20 @@ pub unsafe fn tr_align(s: *mut deflate_state) {
  * trees or store, and output the encoded block to the zip file. This function
  * returns the total compressed length for the file so far.
  */
-pub unsafe fn tr_flush_block(
+pub unsafe fn _tr_flush_block(
     s: *mut deflate_state,
     buf: *mut Bytef, /* input block, or NULL if too old */
     stored_len: ulg, /* length of input block */
     eof: c_int,      /* true if this is the last block for a file */
 ) -> ulg {
-    let (mut opt_lenb, mut static_lenb): (ulg, ulg) = (0, 0); /* opt_len and static_len in bytes */
+    let (mut opt_lenb, static_lenb): (ulg, ulg); /* opt_len and static_len in bytes */
     let mut max_blindex: c_int = 0; /* index of last bit length code of non zero freq */
 
     /* Build the Huffman trees unless a stored block is forced */
     if (*s).level > 0 {
 
          /* Check if the file is ascii or binary */
-        if (*s).data_type == UNKNOWN as Byte {
+        if (*s).data_type == Z_UNKNOWN as Byte {
             set_data_type(s);
         }
 
@@ -1004,7 +1004,8 @@ pub unsafe fn tr_flush_block(
 
     } else {
         Assert!(!buf.is_null(), c"lost buf");
-        opt_lenb = stored_len + 5; /* force a stored block */
+        static_lenb = stored_len + 5;
+        opt_lenb = static_lenb; /* force a stored block */
     }
 
     if (cfg!(feature = "force_stored") || stored_len + 4 <= opt_lenb) && !buf.is_null() {
@@ -1015,7 +1016,7 @@ pub unsafe fn tr_flush_block(
          * successful. If LIT_BUFSIZE <= WSIZE, it is never too late to
          * transform a block into a stored block.
          */
-        tr_stored_block(s, buf, stored_len, eof);
+        _tr_stored_block(s, buf, stored_len, eof);
 
     } else if cfg!(feature = "force_static") || static_lenb == opt_lenb {
         send_bits(s, (STATIC_TREES << 1) + eof, 3);
@@ -1043,10 +1044,10 @@ pub unsafe fn tr_flush_block(
  * Save the match info and tally the frequency counts. Return true if
  * the current block must be flushed.
  */
-pub unsafe fn tr_tally(
+pub unsafe fn _tr_tally(
     s: *mut deflate_state,
-    mut dist: c_int, /* distance of matched string */
-    lc: c_int,       /* match length-MIN_MATCH or unmatched char (if dist==0) */
+    mut dist: c_uint, /* distance of matched string */
+    lc: c_uint,       /* match length-MIN_MATCH or unmatched char (if dist==0) */
 ) -> c_int {
     *(*s).d_buf.add((*s).last_lit as usize) = dist as ush;
     let last_lit = (*s).last_lit;
@@ -1063,7 +1064,7 @@ pub unsafe fn tr_tally(
             (dist as ush) < MAX_DIST!(s) as ush &&
                 lc as ush <= (MAX_MATCH - MIN_MATCH) as ush &&
                 (d_code!(dist) as ush) < D_CODES as ush,
-            c"tr_tally: bad match"
+            c"_tr_tally: bad match"
         );
 
         (*s).dyn_ltree[length_code[lc as usize] as usize + LITERALS + 1].fc.freq += 1;
@@ -1174,7 +1175,7 @@ unsafe fn set_data_type(s: *mut deflate_state) {
         bin_freq += (*s).dyn_ltree[n].fc.freq as c_uint;
         n += 1;
     }
-    (*s).data_type = if bin_freq > (ascii_freq >> 2) { BINARY } else { ASCII } as Byte;
+    (*s).data_type = if bin_freq > (ascii_freq >> 2) { Z_BINARY } else { Z_ASCII } as Byte;
 }
 
 /* ===========================================================================

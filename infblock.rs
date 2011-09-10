@@ -1,5 +1,5 @@
 /* infblock.rs -- header to use infblock.rs
- * Copyright (C) 1995 Mark Adler
+ * Copyright (C) 1995-1996 Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -9,7 +9,7 @@
  */
 
 /* infblock.rs -- interpret and process block types to last block
- * Copyright (C) 1995 Mark Adler
+ * Copyright (C) 1995-1996 Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -94,7 +94,8 @@ pub unsafe fn inflate_blocks_reset(
     (*s).write = (*s).window;
     (*s).read = (*s).window;
     if let Some(checkfn) = (*s).checkfn {
-        (*s).check = checkfn(0, core::ptr::null_mut(), 0);
+        (*s).check = checkfn(0, core::ptr::null(), 0);
+        (*z).adler = (*s).check;
     }
     Trace!("inflate:   blocks reset\n");
 }
@@ -203,7 +204,7 @@ pub unsafe fn inflate_blocks(
                 k = 0; /* dump bits */
                 b = 0;
                 Tracev!("inflate:       stored length {}\n", (*s).sub.left);
-                (*s).mode = if (*s).sub.left != 0 { STORED } else { TYPE };
+                (*s).mode = if (*s).sub.left != 0 { STORED } else if (*s).last != 0 { DRY } else { TYPE };
             }
             STORED => {
                 if n == 0 {
@@ -344,6 +345,10 @@ pub unsafe fn inflate_blocks(
                     bl = 9; /* must be <= 9 for lookahead assumptions */
                     bd = 6; /* must be <= 9 for lookahead assumptions */
                     t = (*s).sub.trees.table;
+                    #[cfg(feature = "debug")]
+                    {
+                        inflate_hufts = 0;
+                    }
                     let e: c_int = inflate_trees_dynamic(
                         257 + (t & 0x1f),
                         1 + ((t >> 5) & 0x1f),
@@ -361,7 +366,10 @@ pub unsafe fn inflate_blocks(
                         r = e;
                         LEAVE!()
                     }
-                    Tracev!("inflate:       trees ok\n");
+                    Tracev!(
+                        "inflate:       trees ok, {} * {} bytes used\n",
+                        { inflate_hufts }, size_of::<inflate_huft>()
+                    );
                     c = inflate_codes_new(bl, bd, tl, td, z);
                     if c.is_null() {
                         inflate_trees_free(td, z);
@@ -437,4 +445,15 @@ pub unsafe fn inflate_blocks_free(
     ZFREE!(z, s);
     Trace!("inflate:   blocks freed\n");
     Z_OK
+}
+
+
+pub unsafe fn inflate_set_dictionary(
+    s: *mut inflate_blocks_statef,
+    d: *const Bytef, /* dictionary */
+    n: uInt,         /* dictionary length */
+) {
+    zmemcpy((*s).window, d, n);
+    (*s).write = (*s).window.add(n as usize);
+    (*s).read = (*s).write;
 }

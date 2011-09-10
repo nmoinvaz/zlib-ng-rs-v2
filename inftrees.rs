@@ -1,5 +1,5 @@
 /* inftrees.rs -- header to use inftrees.rs
- * Copyright (C) 1995 Mark Adler
+ * Copyright (C) 1995-1996 Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -40,12 +40,12 @@ pub union inflate_huft_more {
 }
 
 /* inftrees.rs -- generate Huffman trees for efficient decoding
- * Copyright (C) 1995 Mark Adler
+ * Copyright (C) 1995-1996 Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
 #[used]
-pub static inflate_copyright: [u8; 40] = *b" inflate 1.0 Copyright 1995 Mark Adler \0";
+pub static inflate_copyright: [u8; 47] = *b" inflate 1.0.1 Copyright 1995-1996 Mark Adler \0";
 /*
   If you use the zlib library in a product, an acknowledgment is welcome
   in the documentation of your product. If for some reason you cannot
