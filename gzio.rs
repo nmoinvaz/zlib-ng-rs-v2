@@ -2,7 +2,7 @@
  * Copyright (C) 1995-2003 Jean-loup Gailly.
  * For conditions of distribution and use, see copyright notice in zlib.rs
  *
- * Compile this file with -DNO_DEFLATE to avoid the compression code.
+ * Compile this file with -DNO_GZCOMPRESS to avoid the compression code.
  */
 
 /* @(#) $Id$ */
@@ -84,7 +84,9 @@ struct gz_stream {
     path: *mut c_char,  /* path name for debugging only */
     transparent: c_int, /* 1 if input file is not a .gz file */
     mode: Byte,         /* 'w' or 'r' */
-    startpos: c_long,   /* start of compressed data in file (header skipped) */
+    start: z_off_t,     /* start of compressed data in file (header skipped) */
+    r#in: z_off_t,      /* bytes into deflate or inflate */
+    out: z_off_t,       /* bytes out of deflate or inflate */
     back: c_int,        /* one character push-back */
     last: c_int,        /* true if push-back is last character */
 }
@@ -94,7 +96,7 @@ struct gz_stream {
      Opens a gzip (.gz) file for reading or writing. The mode parameter
    is as in fopen ("rb" or "wb"). The file is given either by file descriptor
    or path name (if fd == -1).
-     gz_open return NULL if the file could not be opened or if there was
+     gz_open returns NULL if the file could not be opened or if there was
    insufficient memory to allocate the (de)compression state; errno
    can be checked to distinguish the two cases (if errno is zero, the
    zlib error is Z_MEM_ERROR).
@@ -129,6 +131,8 @@ unsafe fn gz_open(path: *const c_char, mode: *const c_char, fd: c_int) -> gzFile
     (*s).file = null_mut();
     (*s).z_err = Z_OK;
     (*s).z_eof = 0;
+    (*s).r#in = 0;
+    (*s).out = 0;
     (*s).back = EOF;
     (*s).crc = crc32(0, null_mut(), 0);
     (*s).msg = null_mut();
@@ -172,11 +176,11 @@ unsafe fn gz_open(path: *const c_char, mode: *const c_char, fd: c_int) -> gzFile
     }
 
     if (*s).mode == b'w' {
-        #[cfg(feature = "no_deflate")]
+        #[cfg(feature = "no_gzcompress")]
         {
             err = Z_STREAM_ERROR;
         }
-        #[cfg(not(feature = "no_deflate"))]
+        #[cfg(not(feature = "no_gzcompress"))]
         {
             err = deflateInit2(&raw mut (*s).stream, level,
                                Z_DEFLATED, -MAX_WBITS, DEF_MEM_LEVEL, strategy);
@@ -219,15 +223,15 @@ unsafe fn gz_open(path: *const c_char, mode: *const c_char, fd: c_int) -> gzFile
          */
         fprintf((*s).file, c"%c%c%c%c%c%c%c%c%c%c".as_ptr(), gz_magic[0], gz_magic[1],
                 Z_DEFLATED, 0 /*flags*/, 0, 0, 0, 0 /*time*/, 0 /*xflags*/, OS_CODE);
-        (*s).startpos = 10;
+        (*s).start = 10;
         /* We use 10L instead of ftell(s->file) to because ftell causes an
          * fflush on some systems. This version of the library doesn't use
-         * startpos anyway in write mode, so this initialization is not
+         * start anyway in write mode, so this initialization is not
          * necessary.
          */
     } else {
         check_header(s); /* skip the .gz header */
-        (*s).startpos = ftell((*s).file) - (*s).stream.avail_in as c_long;
+        (*s).start = ftell((*s).file) as z_off_t - (*s).stream.avail_in as z_off_t;
     }
 
     s as gzFile
@@ -402,11 +406,11 @@ unsafe fn destroy(s: *mut gz_stream) -> c_int {
 
     if !(*s).stream.state.is_null() {
         if (*s).mode == b'w' {
-            #[cfg(feature = "no_deflate")]
+            #[cfg(feature = "no_gzcompress")]
             {
                 err = Z_STREAM_ERROR;
             }
-            #[cfg(not(feature = "no_deflate"))]
+            #[cfg(not(feature = "no_gzcompress"))]
             {
                 err = deflateEnd(&raw mut (*s).stream);
             }
@@ -461,7 +465,7 @@ pub unsafe extern "C" fn gzread(file: gzFile, buf: voidp, mut len: c_uint) -> c_
         (*s).stream.next_out = (*s).stream.next_out.add(1);
         (*s).stream.avail_out -= 1;
         (*s).back = EOF;
-        (*s).stream.total_out = (*s).stream.total_out.wrapping_add(1);
+        (*s).out += 1;
         if (*s).last != 0 {
             (*s).z_err = Z_STREAM_END;
             return 1;
@@ -489,8 +493,8 @@ pub unsafe extern "C" fn gzread(file: gzFile, buf: voidp, mut len: c_uint) -> c_
                                                (*s).file) as uInt;
             }
             len -= (*s).stream.avail_out;
-            (*s).stream.total_in = (*s).stream.total_in.wrapping_add(len as uLong);
-            (*s).stream.total_out = (*s).stream.total_out.wrapping_add(len as uLong);
+            (*s).r#in += len as z_off_t;
+            (*s).out += len as z_off_t;
             if len == 0 {
                 (*s).z_eof = 1;
             }
@@ -509,7 +513,11 @@ pub unsafe extern "C" fn gzread(file: gzFile, buf: voidp, mut len: c_uint) -> c_
             }
             (*s).stream.next_in = (*s).inbuf;
         }
+        (*s).r#in += (*s).stream.avail_in as z_off_t;
+        (*s).out += (*s).stream.avail_out as z_off_t;
         (*s).z_err = inflate(&raw mut (*s).stream, Z_NO_FLUSH);
+        (*s).r#in -= (*s).stream.avail_in as z_off_t;
+        (*s).out -= (*s).stream.avail_out as z_off_t;
 
         if (*s).z_err == Z_STREAM_END {
             /* Check CRC and original size */
@@ -520,18 +528,13 @@ pub unsafe extern "C" fn gzread(file: gzFile, buf: voidp, mut len: c_uint) -> c_
                 (*s).z_err = Z_DATA_ERROR;
             } else {
                 getLong(s);
-                /* The uncompressed length returned by above getlong() may
-                 * be different from s->stream.total_out) in case of
-                 * concatenated .gz files. Check for such files:
+                /* The uncompressed length returned by above getlong() may be
+                 * different from s->out in case of concatenated .gz files.
+                 * Check for such files:
                  */
                 check_header(s);
                 if (*s).z_err == Z_OK {
-                    let total_in: uLong = (*s).stream.total_in;
-                    let total_out: uLong = (*s).stream.total_out;
-
                     inflateReset(&raw mut (*s).stream);
-                    (*s).stream.total_in = total_in;
-                    (*s).stream.total_out = total_out;
                     (*s).crc = crc32(0, null_mut(), 0);
                 }
             }
@@ -568,7 +571,7 @@ pub unsafe extern "C" fn gzungetc(c: c_int, file: gzFile) -> c_int {
         return EOF;
     }
     (*s).back = c;
-    (*s).stream.total_out = (*s).stream.total_out.wrapping_sub(1);
+    (*s).out -= 1;
     (*s).last = ((*s).z_err == Z_STREAM_END) as c_int;
     if (*s).last != 0 {
         (*s).z_err = Z_OK;
@@ -611,7 +614,7 @@ pub unsafe extern "C" fn gzgets(file: gzFile, mut buf: *mut c_char, mut len: c_i
      Writes the given number of uncompressed bytes into the compressed file.
    gzwrite returns the number of bytes actually written (0 in case of error).
 */
-#[cfg(not(feature = "no_deflate"))]
+#[cfg(not(feature = "no_gzcompress"))]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn gzwrite(file: gzFile, buf: voidpc, len: c_uint) -> c_int {
     let s = file as *mut gz_stream;
@@ -634,7 +637,11 @@ pub unsafe extern "C" fn gzwrite(file: gzFile, buf: voidpc, len: c_uint) -> c_in
             }
             (*s).stream.avail_out = Z_BUFSIZE;
         }
+        (*s).r#in += (*s).stream.avail_in as z_off_t;
+        (*s).out += (*s).stream.avail_out as z_off_t;
         (*s).z_err = deflate(&raw mut (*s).stream, Z_NO_FLUSH);
+        (*s).r#in -= (*s).stream.avail_in as z_off_t;
+        (*s).out -= (*s).stream.avail_out as z_off_t;
 
         if (*s).z_err != Z_OK {
             break;
@@ -650,7 +657,7 @@ pub unsafe extern "C" fn gzwrite(file: gzFile, buf: voidpc, len: c_uint) -> c_in
    control of the format string, as in fprintf. gzprintf returns the number of
    uncompressed bytes actually written (0 in case of error).
 */
-#[cfg(not(feature = "no_deflate"))]
+#[cfg(not(feature = "no_gzcompress"))]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn gzprintf(file: gzFile, format: *const c_char, va: ...) -> c_int {
     let mut buf: [c_char; Z_PRINTF_BUFSIZE] = [0; Z_PRINTF_BUFSIZE];
@@ -697,7 +704,7 @@ pub unsafe extern "C" fn gzprintf(file: gzFile, format: *const c_char, va: ...) 
       Writes c, converted to an unsigned char, into the compressed file.
    gzputc returns the value that was written, or -1 in case of error.
 */
-#[cfg(not(feature = "no_deflate"))]
+#[cfg(not(feature = "no_gzcompress"))]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn gzputc(file: gzFile, c: c_int) -> c_int {
     let mut cc: u8 = c as u8; /* required for big endian systems */
@@ -710,7 +717,7 @@ pub unsafe extern "C" fn gzputc(file: gzFile, c: c_int) -> c_int {
    the terminating null character.
       gzputs returns the number of characters written, or -1 in case of error.
 */
-#[cfg(not(feature = "no_deflate"))]
+#[cfg(not(feature = "no_gzcompress"))]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn gzputs(file: gzFile, s: *const c_char) -> c_int {
     gzwrite(file, s as voidp, strlen(s) as c_uint)
@@ -722,7 +729,7 @@ pub unsafe extern "C" fn gzputs(file: gzFile, s: *const c_char) -> c_int {
      Flushes all pending output into the compressed file. The parameter
    flush is as in the deflate() function.
 */
-#[cfg(not(feature = "no_deflate"))]
+#[cfg(not(feature = "no_gzcompress"))]
 unsafe fn do_flush(file: gzFile, flush: c_int) -> c_int {
     let mut len: uInt;
     let mut done: bool = false;
@@ -748,7 +755,9 @@ unsafe fn do_flush(file: gzFile, flush: c_int) -> c_int {
         if done {
             break;
         }
+        (*s).out += (*s).stream.avail_out as z_off_t;
         (*s).z_err = deflate(&raw mut (*s).stream, flush);
+        (*s).out -= (*s).stream.avail_out as z_off_t;
 
         /* Ignore the second of two consecutive flushes: */
         if len == 0 && (*s).z_err == Z_BUF_ERROR {
@@ -767,7 +776,7 @@ unsafe fn do_flush(file: gzFile, flush: c_int) -> c_int {
     if (*s).z_err == Z_STREAM_END { Z_OK } else { (*s).z_err }
 }
 
-#[cfg(not(feature = "no_deflate"))]
+#[cfg(not(feature = "no_gzcompress"))]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn gzflush(file: gzFile, flush: c_int) -> c_int {
     let s = file as *mut gz_stream;
@@ -797,14 +806,14 @@ pub unsafe extern "C" fn gzseek(file: gzFile, mut offset: z_off_t, whence: c_int
     }
 
     if (*s).mode == b'w' {
-        #[cfg(feature = "no_deflate")]
+        #[cfg(feature = "no_gzcompress")]
         {
             return -1;
         }
-        #[cfg(not(feature = "no_deflate"))]
+        #[cfg(not(feature = "no_gzcompress"))]
         {
             if whence == SEEK_SET {
-                offset = offset.wrapping_sub((*s).stream.total_in as z_off_t);
+                offset = offset.wrapping_sub((*s).r#in);
             }
             if offset < 0 {
                 return -1;
@@ -831,14 +840,14 @@ pub unsafe extern "C" fn gzseek(file: gzFile, mut offset: z_off_t, whence: c_int
 
                 offset -= size as z_off_t;
             }
-            return (*s).stream.total_in as z_off_t;
+            return (*s).r#in;
         }
     }
     /* Rest of function is for reading only */
 
     /* compute absolute position */
     if whence == SEEK_CUR {
-        offset = offset.wrapping_add((*s).stream.total_out as z_off_t);
+        offset = offset.wrapping_add((*s).out);
     }
     if offset < 0 {
         return -1;
@@ -853,14 +862,14 @@ pub unsafe extern "C" fn gzseek(file: gzFile, mut offset: z_off_t, whence: c_int
             return -1;
         }
 
-        (*s).stream.total_out = offset as uLong;
-        (*s).stream.total_in = (*s).stream.total_out;
+        (*s).out = offset;
+        (*s).r#in = offset;
         return offset;
     }
 
     /* For a negative seek, rewind and use positive seek */
-    if offset as uLong >= (*s).stream.total_out {
-        offset -= (*s).stream.total_out as z_off_t;
+    if offset >= (*s).out {
+        offset -= (*s).out;
     } else if gzrewind(file) < 0 {
         return -1;
     }
@@ -874,7 +883,7 @@ pub unsafe extern "C" fn gzseek(file: gzFile, mut offset: z_off_t, whence: c_int
     }
     if offset != 0 && (*s).back != EOF {
         (*s).back = EOF;
-        (*s).stream.total_out = (*s).stream.total_out.wrapping_add(1);
+        (*s).out += 1;
         offset -= 1;
         if (*s).last != 0 {
             (*s).z_err = Z_STREAM_END;
@@ -892,7 +901,7 @@ pub unsafe extern "C" fn gzseek(file: gzFile, mut offset: z_off_t, whence: c_int
         }
         offset -= size as z_off_t;
     }
-    (*s).stream.total_out as z_off_t
+    (*s).out
 }
 
 /* ===========================================================================
@@ -912,14 +921,12 @@ pub unsafe extern "C" fn gzrewind(file: gzFile) -> c_int {
     (*s).stream.avail_in = 0;
     (*s).stream.next_in = (*s).inbuf;
     (*s).crc = crc32(0, null_mut(), 0);
-
-    if (*s).startpos == 0 { /* not a compressed file */
-        fseek((*s).file, 0, SEEK_SET); /* rewind() is not always available */
-        return 0;
+    if (*s).transparent == 0 {
+        inflateReset(&raw mut (*s).stream);
     }
-
-    inflateReset(&raw mut (*s).stream);
-    fseek((*s).file, (*s).startpos, SEEK_SET)
+    (*s).r#in = 0;
+    (*s).out = 0;
+    fseek((*s).file, (*s).start as c_long, SEEK_SET)
 }
 
 /* ===========================================================================
@@ -984,11 +991,11 @@ pub unsafe extern "C" fn gzclose(file: gzFile) -> c_int {
     }
 
     if (*s).mode == b'w' {
-        #[cfg(feature = "no_deflate")]
+        #[cfg(feature = "no_gzcompress")]
         {
             return Z_STREAM_ERROR;
         }
-        #[cfg(not(feature = "no_deflate"))]
+        #[cfg(not(feature = "no_gzcompress"))]
         {
             err = do_flush(file, Z_FINISH);
             if err != Z_OK {
@@ -996,7 +1003,7 @@ pub unsafe extern "C" fn gzclose(file: gzFile) -> c_int {
             }
 
             putLong((*s).file, (*s).crc);
-            putLong((*s).file, (*s).stream.total_in);
+            putLong((*s).file, ((*s).r#in & 0xffffffff) as uLong);
         }
     }
     destroy(file as *mut gz_stream)

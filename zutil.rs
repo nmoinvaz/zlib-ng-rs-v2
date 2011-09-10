@@ -62,10 +62,9 @@ pub fn fdopen<T>(_fd: c_int, _mode: *const c_char) -> *mut T {
     core::ptr::null_mut() /* No fdopen() */
 }
 
-#[cfg(windows)] /* Window 95 & Windows NT */
+#[cfg(windows)] /* Cygwin is Unix, not Win32 */
 pub const OS_CODE: c_int = 0x0b;
-
-        /* Common defaults */
+        /* common defaults */
 
 #[cfg(not(any(windows, target_vendor = "apple")))]
 pub const OS_CODE: c_int = 0x03; /* assume Unix */
@@ -236,7 +235,7 @@ pub unsafe extern "C" fn zlibCompileFlags() -> uLong {
     if cfg!(feature = "dynamic_crc_table") {
         flags += 1 << 13;
     }
-    if cfg!(feature = "no_deflate") {
+    if cfg!(feature = "no_gzcompress") {
         flags += 1 << 16;
     }
     if cfg!(feature = "no_gzip") {

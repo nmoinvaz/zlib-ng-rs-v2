@@ -1,5 +1,5 @@
 /* zlib.rs -- interface of the 'zlib' general purpose compression library
-  version 1.2.0.4, August 10th, 2003
+  version 1.2.0.5, September 8th, 2003
 
   Copyright (C) 1995-2003 Jean-loup Gailly and Mark Adler
 
@@ -32,8 +32,8 @@ use core::ffi::{CStr, c_char, c_int, c_uchar, c_uint};
 
 pub use crate::zconf::*;
 
-pub const ZLIB_VERSION: &CStr = c"1.2.0.4";
-pub const ZLIB_VERNUM: c_int = 0x1204;
+pub const ZLIB_VERSION: &CStr = c"1.2.0.5";
+pub const ZLIB_VERNUM: c_int = 0x1205;
 
 /*
      The 'zlib' compression library provides in-memory compression and
@@ -138,7 +138,8 @@ pub const Z_PARTIAL_FLUSH: c_int = 1; /* will be removed, use Z_SYNC_FLUSH inste
 pub const Z_SYNC_FLUSH: c_int = 2;
 pub const Z_FULL_FLUSH: c_int = 3;
 pub const Z_FINISH: c_int = 4;
-/* Allowed flush values; see deflate() below for details */
+pub const Z_BLOCK: c_int = 5;
+/* Allowed flush values; see deflate() and inflate() below for details */
 
 pub const Z_OK: c_int = 0;
 pub const Z_STREAM_END: c_int = 1;
@@ -357,9 +358,23 @@ pub use crate::inflate::inflate;
   must be called again after making room in the output buffer because there
   might be more output pending.
 
-    The flush parameter of inflate() can be Z_NO_FLUSH, Z_SYNC_FLUSH, or
-  Z_FINISH. Z_SYNC_FLUSH requests that inflate() flush as much output as
-  possible to the output buffer.
+    The flush parameter of inflate() can be Z_NO_FLUSH, Z_SYNC_FLUSH,
+  Z_FINISH, or Z_BLOCK. Z_SYNC_FLUSH requests that inflate() flush as much
+  output as possible to the output buffer. Z_BLOCK requests that inflate() stop
+  if and when it get to the next deflate block boundary. When decoding the zlib
+  or gzip format, this will cause inflate() to return immediately after the
+  header and before the first block. When doing a raw inflate, inflate() will
+  go ahead and process the first block, and will return when it gets to the end
+  of that block, or when it runs out of data.
+
+    The Z_BLOCK option assists in appending to or combining deflate streams.
+  Also to assist in this, on return inflate() will set strm->data_type to the
+  number of unused bits in the last byte taken from strm->next_in, plus eight
+  if inflate() is currently decoding the last block in the deflate stream,
+  plus 16 if inflate() returned immediately after decoding an end-of-block
+  code or decoding the complete header up just before the first byte of the
+  deflate stream. The end-of-block will not be indicated until all of the
+  uncompressed data from that block has been written to strm->next_out.
 
     inflate() should normally be called until it returns Z_STREAM_END or an
   error. However if all decompression is to be performed in a single step
@@ -375,7 +390,8 @@ pub use crate::inflate::inflate;
      In this implementation, inflate() always flushes as much output as
   possible to the output buffer, and always uses the faster approach on the
   first call. So the only effect of the flush parameter in this implementation
-  is on the return value of inflate(), as noted below.
+  is on the return value of inflate(), as noted below, or when it returns early
+  because Z_BLOCK is used.
 
      If a preset dictionary is needed after this call (see inflateSetDictionary
   below), inflate sets strm-adler to the adler32 checksum of the dictionary
@@ -771,12 +787,14 @@ pub use crate::zutil::zlibCompileFlags;
     Type sizes, two bits each, 00 = 16 bits, 01 = 32, 10 = 64, 11 = other:
      1.0: size of uInt
      3.2: size of uLong
-     5.4: size of voidpf (pointers)
+     5.4: size of voidpf (pointer)
      7.6: size of z_off_t
 
-    Debug options:
+    Compiler, assembler, and debug options:
      8: DEBUG
-     9-11: 0 (reserved)
+     9: ASMV or ASMINF -- use ASM code
+     10: ZLIB_WINAPI -- exported functions use the WINAPI calling convention
+     11: 0 (reserved)
 
     One-time table building (smaller code, but not thread-safe if true):
      12: BUILDFIXED -- build static block decoding tables when needed
@@ -784,8 +802,8 @@ pub use crate::zutil::zlibCompileFlags;
      14,15: 0 (reserved)
 
     Library content (indicates missing functionality):
-     16: NO_DEFLATE -- gz* functions cannot compress (to avoid linking deflate
-                       code when not needed)
+     16: NO_GZCOMPRESS -- gz* functions cannot compress (to avoid linking
+                          deflate code when not needed)
      17: NO_GZIP -- deflate can't write gzip streams, and inflate can't detect
                     and decode gzip streams (to avoid linking crc code)
      18-19: 0 (reserved)
@@ -916,7 +934,7 @@ pub use crate::gzio::gzread;
      gzread returns the number of uncompressed bytes actually read (0 for
    end of file, -1 for error). */
 
-#[cfg(not(feature = "no_deflate"))]
+#[cfg(not(feature = "no_gzcompress"))]
 pub use crate::gzio::gzwrite;
 /*
      Writes the given number of uncompressed bytes into the compressed file.
@@ -924,7 +942,7 @@ pub use crate::gzio::gzwrite;
    (0 in case of error).
 */
 
-#[cfg(not(feature = "no_deflate"))]
+#[cfg(not(feature = "no_gzcompress"))]
 pub use crate::gzio::gzprintf;
 /*
      Converts, formats, and writes the args to the compressed file under
@@ -938,7 +956,7 @@ pub use crate::gzio::gzprintf;
    because the secure snprintf() or vsnprintf() functions were not available.
 */
 
-#[cfg(not(feature = "no_deflate"))]
+#[cfg(not(feature = "no_gzcompress"))]
 pub use crate::gzio::gzputs;
 /*
       Writes the given null-terminated string to the compressed file, excluding
@@ -955,7 +973,7 @@ pub use crate::gzio::gzgets;
       gzgets returns buf, or Z_NULL in case of error.
 */
 
-#[cfg(not(feature = "no_deflate"))]
+#[cfg(not(feature = "no_gzcompress"))]
 pub use crate::gzio::gzputc;
 /*
       Writes c, converted to an unsigned char, into the compressed file.
@@ -978,7 +996,7 @@ pub use crate::gzio::gzungetc;
    or gzrewind().
 */
 
-#[cfg(not(feature = "no_deflate"))]
+#[cfg(not(feature = "no_gzcompress"))]
 pub use crate::gzio::gzflush;
 /*
      Flushes all pending output into the compressed file. The parameter
