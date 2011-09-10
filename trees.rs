@@ -1,5 +1,5 @@
 /* trees.rs -- output deflated data using Huffman coding
- * Copyright (C) 1995-2003 Jean-loup Gailly
+ * Copyright (C) 1995-2004 Jean-loup Gailly
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -1179,9 +1179,22 @@ pub unsafe fn _tr_flush_block(
     /* Build the Huffman trees unless a stored block is forced */
     if (*s).level > 0 {
 
-         /* Check if the file is ascii or binary */
-        if (*(*s).strm).data_type == Z_UNKNOWN {
+         /* Check if the file is binary or text */
+        if stored_len > 0 && (*(*s).strm).data_type == Z_UNKNOWN {
             set_data_type(s);
+        }
+
+        #[cfg(feature = "debug")]
+        /* Write out literal/length frequencies for benchmarking */
+        if z_verbose != 0 {
+            use std::io::Write;
+            if let Ok(mut freq) = std::fs::OpenOptions::new().append(true).create(true).open("defreq.txt") {
+                let _ = write!(freq, "ltree:");
+                for n in 0..L_CODES {
+                    let _ = write!(freq, " {}", (*s).dyn_ltree[n].fc.freq);
+                }
+                let _ = writeln!(freq);
+            }
         }
 
         /* Construct the literal and distance trees */
@@ -1378,28 +1391,31 @@ unsafe fn compress_block(
 }
 
 /* ===========================================================================
- * Set the data type to ASCII or BINARY, using a crude approximation:
- * binary if more than 20% of the bytes are <= 6 or >= 128, ascii otherwise.
- * IN assertion: the fields freq of dyn_ltree are set and the total of all
- * frequencies does not exceed 64K (to fit in an int on 16 bit machines).
+ * Set the data type to BINARY or TEXT, using a crude approximation:
+ * set it to Z_TEXT if all symbols are either printable characters (33 to 255)
+ * or white spaces (9 to 13, or 32); or set it to Z_BINARY otherwise.
+ * IN assertion: the fields Freq of dyn_ltree are set.
  */
 unsafe fn set_data_type(s: *mut deflate_state) {
-    let mut n: usize = 0;
-    let mut ascii_freq: c_uint = 0;
-    let mut bin_freq: c_uint = 0;
-    while n < 7 {
-        bin_freq += (*s).dyn_ltree[n].fc.freq as c_uint;
+    let mut n: usize;
+
+    n = 0;
+    while n < 9 {
+        if (*s).dyn_ltree[n].fc.freq != 0 {
+            break;
+        }
         n += 1;
     }
-    while n < 128 {
-        ascii_freq += (*s).dyn_ltree[n].fc.freq as c_uint;
-        n += 1;
+    if n == 9 {
+        n = 14;
+        while n < 32 {
+            if (*s).dyn_ltree[n].fc.freq != 0 {
+                break;
+            }
+            n += 1;
+        }
     }
-    while n < LITERALS {
-        bin_freq += (*s).dyn_ltree[n].fc.freq as c_uint;
-        n += 1;
-    }
-    (*(*s).strm).data_type = if bin_freq > (ascii_freq >> 2) { Z_BINARY } else { Z_ASCII };
+    (*(*s).strm).data_type = if n == 32 { Z_TEXT } else { Z_BINARY };
 }
 
 /* ===========================================================================

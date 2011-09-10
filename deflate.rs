@@ -1,5 +1,5 @@
 /* deflate.rs -- internal compression state
- * Copyright (C) 1995-2002 Jean-loup Gailly
+ * Copyright (C) 1995-2004 Jean-loup Gailly
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -45,6 +45,10 @@ pub const MAX_BITS: usize = 15;
 /* All codes must not exceed MAX_BITS bits */
 
 pub const INIT_STATE: c_int = 42;
+pub const EXTRA_STATE: c_int = 69;
+pub const NAME_STATE: c_int = 73;
+pub const COMMENT_STATE: c_int = 91;
+pub const HCRC_STATE: c_int = 103;
 pub const BUSY_STATE: c_int = 113;
 pub const FINISH_STATE: c_int = 666;
 /* Stream status */
@@ -93,6 +97,8 @@ pub struct deflate_state {
     pub pending_out: *mut Bytef, /* next pending byte to output to the stream */
     pub pending: c_int,         /* nb of bytes in the pending buffer */
     pub wrap: c_int,            /* bit 0 true for zlib, bit 1 true for gzip */
+    pub gzhead: gz_headerp,     /* gzip header information to write */
+    pub gzindex: c_int,         /* where in extra, name, or comment */
     pub method: Byte,           /* STORED (for zip only) or DEFLATED */
     pub last_flush: c_int,      /* value of flush param for previous deflate call */
 
@@ -390,7 +396,7 @@ macro_rules! _tr_tally_dist {
 /* @(#) $Id$ */
 
 #[used]
-pub static deflate_copyright: [u8; 53] = *b" deflate 1.2.2 Copyright 1995-2004 Jean-loup Gailly \0";
+pub static deflate_copyright: [u8; 55] = *b" deflate 1.2.2.1 Copyright 1995-2004 Jean-loup Gailly \0";
 /*
   If you use the zlib library in a product, an acknowledgment is welcome
   in the documentation of your product. If for some reason you cannot
@@ -591,6 +597,7 @@ pub unsafe extern "C" fn deflateInit2_(
     (*s).strm = strm;
 
     (*s).wrap = wrap;
+    (*s).gzhead = core::ptr::null_mut();
     (*s).w_bits = windowBits as uInt;
     (*s).w_size = 1 << (*s).w_bits;
     (*s).w_mask = (*s).w_size - 1;
@@ -708,6 +715,20 @@ pub unsafe extern "C" fn deflateReset(strm: z_streamp) -> c_int {
     _tr_init(s);
     lm_init(s);
 
+    Z_OK
+}
+
+/* ========================================================================= */
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn deflateSetHeader(strm: z_streamp, head: gz_headerp) -> c_int {
+    if strm.is_null() || (*strm).state.is_null() {
+        return Z_STREAM_ERROR;
+    }
+    let s = (*strm).state as *mut deflate_state;
+    if (*s).wrap != 2 {
+        return Z_STREAM_ERROR;
+    }
+    (*s).gzhead = head;
     Z_OK
 }
 
@@ -869,24 +890,53 @@ pub unsafe extern "C" fn deflate(strm: z_streamp, flush: c_int) -> c_int {
     /* Write the header */
     if (*s).status == INIT_STATE {
         if cfg!(not(feature = "no_gzip")) && (*s).wrap == 2 {
+            (*strm).adler = crc32(0, core::ptr::null_mut(), 0);
             put_byte!(s, 31);
             put_byte!(s, 139);
             put_byte!(s, 8);
-            put_byte!(s, 0);
-            put_byte!(s, 0);
-            put_byte!(s, 0);
-            put_byte!(s, 0);
-            put_byte!(s, 0);
-            put_byte!(s, if (*s).level == 9 {
-                2
-            } else if (*s).strategy >= Z_HUFFMAN_ONLY || (*s).level < 2 {
-                4
+            if (*s).gzhead.is_null() {
+                put_byte!(s, 0);
+                put_byte!(s, 0);
+                put_byte!(s, 0);
+                put_byte!(s, 0);
+                put_byte!(s, 0);
+                put_byte!(s, if (*s).level == 9 {
+                    2
+                } else if (*s).strategy >= Z_HUFFMAN_ONLY || (*s).level < 2 {
+                    4
+                } else {
+                    0
+                });
+                put_byte!(s, 255);
+                (*s).status = BUSY_STATE;
             } else {
-                0
-            });
-            put_byte!(s, 255);
-            (*s).status = BUSY_STATE;
-            (*strm).adler = crc32(0, core::ptr::null_mut(), 0);
+                put_byte!(s, ((*(*s).gzhead).text != 0) as c_int +
+                             if (*(*s).gzhead).hcrc != 0 { 2 } else { 0 } +
+                             if (*(*s).gzhead).extra.is_null() { 0 } else { 4 } +
+                             if (*(*s).gzhead).name.is_null() { 0 } else { 8 } +
+                             if (*(*s).gzhead).comment.is_null() { 0 } else { 16 });
+                put_byte!(s, (*(*s).gzhead).time & 0xff);
+                put_byte!(s, ((*(*s).gzhead).time >> 8) & 0xff);
+                put_byte!(s, ((*(*s).gzhead).time >> 16) & 0xff);
+                put_byte!(s, ((*(*s).gzhead).time >> 24) & 0xff);
+                put_byte!(s, if (*s).level == 9 {
+                    2
+                } else if (*s).strategy >= Z_HUFFMAN_ONLY || (*s).level < 2 {
+                    4
+                } else {
+                    0
+                });
+                put_byte!(s, (*(*s).gzhead).os & 0xff);
+                if !(*(*s).gzhead).extra.is_null() {
+                    put_byte!(s, (*(*s).gzhead).extra_len & 0xff);
+                    put_byte!(s, ((*(*s).gzhead).extra_len >> 8) & 0xff);
+                }
+                if (*(*s).gzhead).hcrc != 0 {
+                    (*strm).adler = crc32((*strm).adler, (*s).pending_buf, (*s).pending as uInt);
+                }
+                (*s).gzindex = 0;
+                (*s).status = EXTRA_STATE;
+            }
         } else {
             let mut header: uInt = (Z_DEFLATED as uInt + (((*s).w_bits - 8) << 4)) << 8;
             let level_flags: uInt;
@@ -915,6 +965,128 @@ pub unsafe extern "C" fn deflate(strm: z_streamp, flush: c_int) -> c_int {
                 putShortMSB(s, ((*strm).adler & 0xffff) as uInt);
             }
             (*strm).adler = adler32(0, core::ptr::null_mut(), 0);
+        }
+    }
+    #[cfg(not(feature = "no_gzip"))]
+    {
+        if (*s).status == EXTRA_STATE {
+            if !(*(*s).gzhead).extra.is_null() {
+                let mut beg: c_int = (*s).pending; /* start of bytes to update crc */
+
+                while ((*s).gzindex as uInt) < ((*(*s).gzhead).extra_len & 0xffff) {
+                    if (*s).pending as ulg == (*s).pending_buf_size {
+                        if (*(*s).gzhead).hcrc != 0 && (*s).pending > beg {
+                            (*strm).adler = crc32((*strm).adler, (*s).pending_buf.add(beg as usize),
+                                                  ((*s).pending - beg) as uInt);
+                        }
+                        flush_pending(strm);
+                        beg = (*s).pending;
+                        if (*s).pending as ulg == (*s).pending_buf_size {
+                            break;
+                        }
+                    }
+                    put_byte!(s, *(*(*s).gzhead).extra.add((*s).gzindex as usize));
+                    (*s).gzindex += 1;
+                }
+                if (*(*s).gzhead).hcrc != 0 && (*s).pending > beg {
+                    (*strm).adler = crc32((*strm).adler, (*s).pending_buf.add(beg as usize),
+                                          ((*s).pending - beg) as uInt);
+                }
+                if (*s).gzindex as uInt == (*(*s).gzhead).extra_len {
+                    (*s).gzindex = 0;
+                    (*s).status = NAME_STATE;
+                }
+            } else {
+                (*s).status = NAME_STATE;
+            }
+        }
+        if (*s).status == NAME_STATE {
+            if !(*(*s).gzhead).name.is_null() {
+                let mut beg: c_int = (*s).pending; /* start of bytes to update crc */
+                let mut val: c_int;
+
+                loop {
+                    if (*s).pending as ulg == (*s).pending_buf_size {
+                        if (*(*s).gzhead).hcrc != 0 && (*s).pending > beg {
+                            (*strm).adler = crc32((*strm).adler, (*s).pending_buf.add(beg as usize),
+                                                  ((*s).pending - beg) as uInt);
+                        }
+                        flush_pending(strm);
+                        beg = (*s).pending;
+                        if (*s).pending as ulg == (*s).pending_buf_size {
+                            val = 1;
+                            break;
+                        }
+                    }
+                    val = *(*(*s).gzhead).name.add((*s).gzindex as usize) as c_int;
+                    (*s).gzindex += 1;
+                    put_byte!(s, val);
+                    if val == 0 {
+                        break;
+                    }
+                }
+                if (*(*s).gzhead).hcrc != 0 && (*s).pending > beg {
+                    (*strm).adler = crc32((*strm).adler, (*s).pending_buf.add(beg as usize),
+                                          ((*s).pending - beg) as uInt);
+                }
+                if val == 0 {
+                    (*s).gzindex = 0;
+                    (*s).status = COMMENT_STATE;
+                }
+            } else {
+                (*s).status = COMMENT_STATE;
+            }
+        }
+        if (*s).status == COMMENT_STATE {
+            if !(*(*s).gzhead).comment.is_null() {
+                let mut beg: c_int = (*s).pending; /* start of bytes to update crc */
+                let mut val: c_int;
+
+                loop {
+                    if (*s).pending as ulg == (*s).pending_buf_size {
+                        if (*(*s).gzhead).hcrc != 0 && (*s).pending > beg {
+                            (*strm).adler = crc32((*strm).adler, (*s).pending_buf.add(beg as usize),
+                                                  ((*s).pending - beg) as uInt);
+                        }
+                        flush_pending(strm);
+                        beg = (*s).pending;
+                        if (*s).pending as ulg == (*s).pending_buf_size {
+                            val = 1;
+                            break;
+                        }
+                    }
+                    val = *(*(*s).gzhead).comment.add((*s).gzindex as usize) as c_int;
+                    (*s).gzindex += 1;
+                    put_byte!(s, val);
+                    if val == 0 {
+                        break;
+                    }
+                }
+                if (*(*s).gzhead).hcrc != 0 && (*s).pending > beg {
+                    (*strm).adler = crc32((*strm).adler, (*s).pending_buf.add(beg as usize),
+                                          ((*s).pending - beg) as uInt);
+                }
+                if val == 0 {
+                    (*s).status = HCRC_STATE;
+                }
+            } else {
+                (*s).status = HCRC_STATE;
+            }
+        }
+        if (*s).status == HCRC_STATE {
+            if (*(*s).gzhead).hcrc != 0 {
+                if (*s).pending as ulg + 2 > (*s).pending_buf_size {
+                    flush_pending(strm);
+                }
+                if (*s).pending as ulg + 2 <= (*s).pending_buf_size {
+                    put_byte!(s, (*strm).adler & 0xff);
+                    put_byte!(s, ((*strm).adler >> 8) & 0xff);
+                    (*strm).adler = crc32(0, core::ptr::null(), 0);
+                    (*s).status = BUSY_STATE;
+                }
+            } else {
+                (*s).status = BUSY_STATE;
+            }
         }
     }
 
@@ -1032,7 +1204,12 @@ pub unsafe extern "C" fn deflateEnd(strm: z_streamp) -> c_int {
     let state = (*strm).state as *mut deflate_state;
 
     status = (*state).status;
-    if status != INIT_STATE && status != BUSY_STATE &&
+    if status != INIT_STATE &&
+        status != EXTRA_STATE &&
+        status != NAME_STATE &&
+        status != COMMENT_STATE &&
+        status != HCRC_STATE &&
+        status != BUSY_STATE &&
         status != FINISH_STATE {
         return Z_STREAM_ERROR;
     }
