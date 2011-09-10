@@ -28,6 +28,7 @@ use inflate_mode::*;
    - none
    No measurable difference:
    - Pentium III (Anderson)
+   - 68060 (Nikl)
  */
 #[cfg(feature = "postinc")]
 const OFF: usize = 0;
