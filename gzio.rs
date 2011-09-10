@@ -1,5 +1,5 @@
 /* gzio.rs -- IO on .gz files
- * Copyright (C) 1995-2004 Jean-loup Gailly.
+ * Copyright (C) 1995-2005 Jean-loup Gailly.
  * For conditions of distribution and use, see copyright notice in zlib.rs
  *
  * Compile this file with -DNO_GZCOMPRESS to avoid the compression code.
@@ -471,6 +471,7 @@ pub unsafe extern "C" fn gzread(file: gzFile, buf: voidp, mut len: c_uint) -> c_
     if (*s).stream.avail_out != 0 && (*s).back != EOF {
         *next_out = (*s).back as Byte;
         next_out = next_out.add(1);
+        start = start.add(1);
         (*s).stream.next_out = (*s).stream.next_out.add(1);
         (*s).stream.avail_out -= 1;
         (*s).back = EOF;
@@ -517,10 +518,6 @@ pub unsafe extern "C" fn gzread(file: gzFile, buf: voidp, mut len: c_uint) -> c_
                 (*s).z_eof = 1;
                 if ferror((*s).file) != 0 {
                     (*s).z_err = Z_ERRNO;
-                    break;
-                }
-                if feof((*s).file) != 0 { /* avoid error for empty file */
-                    (*s).z_err = Z_STREAM_END;
                     break;
                 }
             }
@@ -973,6 +970,19 @@ pub unsafe extern "C" fn gzeof(file: gzFile) -> c_int {
         return 1;
     }
     ((*s).z_err == Z_STREAM_END) as c_int
+}
+
+/* ===========================================================================
+     Returns 1 if reading and doing so transparently, otherwise zero.
+*/
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn gzdirect(file: gzFile) -> c_int {
+    let s = file as *mut gz_stream;
+
+    if s.is_null() || (*s).mode != b'r' {
+        return 0;
+    }
+    (*s).transparent
 }
 
 /* ===========================================================================
