@@ -345,7 +345,7 @@ macro_rules! _tr_tally_dist {
 }
 
 /* deflate.rs -- compress data using the deflation algorithm
- * Copyright (C) 1995-2004 Jean-loup Gailly.
+ * Copyright (C) 1995-2005 Jean-loup Gailly.
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -396,7 +396,7 @@ macro_rules! _tr_tally_dist {
 /* @(#) $Id$ */
 
 #[used]
-pub static deflate_copyright: [u8; 55] = *b" deflate 1.2.2.2 Copyright 1995-2004 Jean-loup Gailly \0";
+pub static deflate_copyright: [u8; 55] = *b" deflate 1.2.2.3 Copyright 1995-2005 Jean-loup Gailly \0";
 /*
   If you use the zlib library in a product, an acknowledgment is welcome
   in the documentation of your product. If for some reason you cannot
@@ -638,7 +638,7 @@ pub unsafe extern "C" fn deflateInit2_(
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn deflateSetDictionary(
     strm: z_streamp,
-    #[cfg_attr(feature = "use_dict_head", allow(unused_mut))] mut dictionary: *const Bytef,
+    mut dictionary: *const Bytef,
     dictLength: uInt,
 ) -> c_int {
     let s: *mut deflate_state;
@@ -661,10 +661,7 @@ pub unsafe extern "C" fn deflateSetDictionary(
     }
     if length > MAX_DIST!(s) {
         length = MAX_DIST!(s);
-        #[cfg(not(feature = "use_dict_head"))]
-        {
-            dictionary = dictionary.add((dictLength - length) as usize); /* use the tail of the dictionary */
-        }
+        dictionary = dictionary.add((dictLength - length) as usize); /* use the tail of the dictionary */
     }
     zmemcpy((*s).window, dictionary, length);
     (*s).strstart = length;
@@ -781,6 +778,28 @@ pub unsafe extern "C" fn deflateParams(strm: z_streamp, mut level: c_int, strate
     }
     (*s).strategy = strategy;
     err
+}
+
+/* ========================================================================= */
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn deflateTune(
+    strm: z_streamp,
+    good_length: c_int,
+    max_lazy: c_int,
+    nice_length: c_int,
+    max_chain: c_int,
+) -> c_int {
+    let s: *mut deflate_state;
+
+    if strm.is_null() || (*strm).state.is_null() {
+        return Z_STREAM_ERROR;
+    }
+    s = (*strm).state as *mut deflate_state;
+    (*s).good_match = good_length as uInt;
+    (*s).max_lazy_match = max_lazy as uInt;
+    (*s).nice_match = nice_length;
+    (*s).max_chain_length = max_chain as uInt;
+    Z_OK
 }
 
 /* =========================================================================
@@ -1531,7 +1550,7 @@ unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos /* current ma
         if cur_match <= limit {
             break;
         }
-        chain_length -= 1;
+        chain_length = chain_length.wrapping_sub(1);
         if chain_length == 0 {
             break;
         }
