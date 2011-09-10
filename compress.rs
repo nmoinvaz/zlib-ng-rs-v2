@@ -1,9 +1,9 @@
 /* compress.rs -- compress a memory buffer
- * Copyright (C) 1995 Jean-loup Gailly.
+ * Copyright (C) 1995-1996 Jean-loup Gailly.
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-/* $Id: compress.c,v 1.6 1995/05/03 17:27:08 jloup Exp $ */
+/* $Id: compress.c,v 1.9 1996/01/30 21:59:09 me Exp $ */
 
 use crate::zlib::*;
 use core::ffi::c_int;
@@ -21,11 +21,11 @@ use core::ffi::c_int;
    buffer.
 */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn compress(dest: *mut Bytef, destLen: *mut uLongf, source: *mut Bytef, sourceLen: uLong) -> c_int {
+pub unsafe extern "C" fn compress(dest: *mut Bytef, destLen: *mut uLongf, source: *const Bytef, sourceLen: uLong) -> c_int {
     let mut stream: z_stream = core::mem::zeroed();
     let mut err: c_int;
 
-    stream.next_in = source;
+    stream.next_in = source.cast_mut();
     stream.avail_in = sourceLen as uInt;
     /* Check for source > 64K on 16-bit machine: */
     if stream.avail_in as uLong != sourceLen {
