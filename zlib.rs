@@ -1,5 +1,5 @@
 /* zlib.rs -- interface of the 'zlib' general purpose compression library
-  version 1.2.2.1, October 31st, 2004
+  version 1.2.2.2, December 30th, 2004
 
   Copyright (C) 1995-2004 Jean-loup Gailly and Mark Adler
 
@@ -32,8 +32,8 @@ use core::ffi::{CStr, c_char, c_int, c_uchar, c_uint};
 
 pub use crate::zconf::*;
 
-pub const ZLIB_VERSION: &CStr = c"1.2.2.1";
-pub const ZLIB_VERNUM: c_int = 0x1221;
+pub const ZLIB_VERSION: &CStr = c"1.2.2.2";
+pub const ZLIB_VERNUM: c_int = 0x1222;
 
 /*
      The 'zlib' compression library provides in-memory compression and
@@ -187,6 +187,7 @@ pub const Z_DEFAULT_COMPRESSION: c_int = -1;
 pub const Z_FILTERED: c_int = 1;
 pub const Z_HUFFMAN_ONLY: c_int = 2;
 pub const Z_RLE: c_int = 3;
+pub const Z_FIXED: c_int = 4;
 pub const Z_DEFAULT_STRATEGY: c_int = 0;
 /* compression strategy; see deflateInit2() below for details */
 
@@ -390,11 +391,11 @@ pub use crate::inflate::inflate;
     The flush parameter of inflate() can be Z_NO_FLUSH, Z_SYNC_FLUSH,
   Z_FINISH, or Z_BLOCK. Z_SYNC_FLUSH requests that inflate() flush as much
   output as possible to the output buffer. Z_BLOCK requests that inflate() stop
-  if and when it get to the next deflate block boundary. When decoding the zlib
-  or gzip format, this will cause inflate() to return immediately after the
-  header and before the first block. When doing a raw inflate, inflate() will
-  go ahead and process the first block, and will return when it gets to the end
-  of that block, or when it runs out of data.
+  if and when it gets to the next deflate block boundary. When decoding the
+  zlib or gzip format, this will cause inflate() to return immediately after
+  the header and before the first block. When doing a raw inflate, inflate()
+  will go ahead and process the first block, and will return when it gets to
+  the end of that block, or when it runs out of data.
 
     The Z_BLOCK option assists in appending to or combining deflate streams.
   Also to assist in this, on return inflate() will set strm->data_type to the
@@ -519,7 +520,9 @@ pub use crate::inflate::inflateEnd;
    Z_DEFAULT and Z_HUFFMAN_ONLY. Z_RLE is designed to be almost as fast as
    Z_HUFFMAN_ONLY, but give better compression for PNG image data. The strategy
    parameter only affects the compression ratio but not the correctness of the
-   compressed output even if it is not set appropriately.
+   compressed output even if it is not set appropriately.  Z_FIXED prevents the
+   use of dynamic Huffman codes, allowing for a simpler decoder for special
+   applications.
 
       deflateInit2 returns Z_OK if success, Z_MEM_ERROR if there was not enough
    memory, Z_STREAM_ERROR if a parameter is invalid (such as an invalid

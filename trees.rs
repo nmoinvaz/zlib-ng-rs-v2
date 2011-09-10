@@ -1184,19 +1184,6 @@ pub unsafe fn _tr_flush_block(
             set_data_type(s);
         }
 
-        #[cfg(feature = "debug")]
-        /* Write out literal/length frequencies for benchmarking */
-        if z_verbose != 0 {
-            use std::io::Write;
-            if let Ok(mut freq) = std::fs::OpenOptions::new().append(true).create(true).open("defreq.txt") {
-                let _ = write!(freq, "ltree:");
-                for n in 0..L_CODES {
-                    let _ = write!(freq, " {}", (*s).dyn_ltree[n].fc.freq);
-                }
-                let _ = writeln!(freq);
-            }
-        }
-
         /* Construct the literal and distance trees */
         build_tree(s, &raw mut (*s).l_desc);
         Tracev!("\nlit data: dyn {}, stat {}", (*s).opt_len, (*s).static_len);
@@ -1242,7 +1229,7 @@ pub unsafe fn _tr_flush_block(
          */
         _tr_stored_block(s, buf, stored_len, eof);
 
-    } else if cfg!(feature = "force_static") || static_lenb == opt_lenb {
+    } else if cfg!(feature = "force_static") || (*s).strategy == Z_FIXED || static_lenb == opt_lenb {
         send_bits(s, (STATIC_TREES << 1) + eof, 3);
         compress_block(s, &raw const static_ltree as *mut ct_data, &raw const static_dtree as *mut ct_data);
         #[cfg(feature = "debug")]

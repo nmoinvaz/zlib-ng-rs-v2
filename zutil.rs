@@ -71,18 +71,6 @@ pub const OS_CODE: c_int = 0x03; /* assume Unix */
 
          /* functions */
 
-#[cfg(feature = "have_strerror")]
-pub unsafe fn zstrerror(errnum: c_int) -> *mut c_char {
-    unsafe extern "C" {
-        fn strerror(errnum: c_int) -> *mut c_char;
-    }
-    strerror(errnum)
-}
-#[cfg(not(feature = "have_strerror"))]
-pub unsafe fn zstrerror(errnum: c_int) -> *mut c_char {
-    c"".as_ptr().cast_mut()
-}
-
 pub unsafe fn errno() -> *mut c_int {
     unsafe extern "C" {
         #[cfg_attr(any(target_vendor = "apple", target_os = "freebsd"), link_name = "__error")]
