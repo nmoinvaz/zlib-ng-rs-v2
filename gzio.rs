@@ -159,6 +159,8 @@ unsafe fn gz_open(path: *const c_char, mode: *const c_char, fd: c_int) -> gzFile
             strategy = Z_FILTERED;
         } else if *p as Byte == b'h' {
             strategy = Z_HUFFMAN_ONLY;
+        } else if *p as Byte == b'R' {
+            strategy = Z_RLE;
         } else {
             fmode[m] = *p; /* copy the mode */
             m += 1;

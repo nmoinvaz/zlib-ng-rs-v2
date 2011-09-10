@@ -386,7 +386,7 @@ macro_rules! _tr_tally_dist {
 /* @(#) $Id$ */
 
 #[used]
-pub static deflate_copyright: [u8; 53] = *b" deflate 1.2.0 Copyright 1995-2003 Jean-loup Gailly \0";
+pub static deflate_copyright: [u8; 55] = *b" deflate 1.2.0.1 Copyright 1995-2003 Jean-loup Gailly \0";
 /*
   If you use the zlib library in a product, an acknowledgment is welcome
   in the documentation of your product. If for some reason you cannot
@@ -429,6 +429,12 @@ const fn config(good_length: ush, max_lazy: ush, nice_length: ush, max_chain: us
     config { good_length, max_lazy, nice_length, max_chain, func }
 }
 
+#[cfg(feature = "fastest")]
+static configuration_table: [config; 2] = [
+/*             good lazy nice chain */
+/* 0 */ config(0,    0,  0,    0, deflate_stored),  /* store only */
+/* 1 */ config(4,    4,  8,    4, deflate_fast)]; /* maximum speed, no lazy matches */
+#[cfg(not(feature = "fastest"))]
 static configuration_table: [config; 10] = [
 /*             good lazy nice chain */
 /* 0 */ config(0,    0,  0,    0, deflate_stored),  /* store only */
@@ -549,12 +555,13 @@ pub unsafe extern "C" fn deflateInit2_(
         (*strm).zfree = Some(zcfree);
     }
 
+    #[cfg(feature = "fastest")]
+    if level != 0 {
+        level = 1;
+    }
+    #[cfg(not(feature = "fastest"))]
     if level == Z_DEFAULT_COMPRESSION {
         level = 6;
-    }
-    #[cfg(feature = "fastest")]
-    {
-        level = 1;
     }
 
     if windowBits < 0 { /* undocumented feature: suppress zlib header */
@@ -563,7 +570,7 @@ pub unsafe extern "C" fn deflateInit2_(
     }
     if memLevel < 1 || memLevel > MAX_MEM_LEVEL || method != Z_DEFLATED ||
         windowBits < 9 || windowBits > 15 || level < 0 || level > 9 ||
-        strategy < 0 || strategy > Z_HUFFMAN_ONLY {
+        strategy < 0 || strategy > Z_RLE {
         return Z_STREAM_ERROR;
     }
     s = ZALLOC!(strm, 1, size_of::<deflate_state>()) as *mut deflate_state;
@@ -701,10 +708,15 @@ pub unsafe extern "C" fn deflateParams(strm: z_streamp, mut level: c_int, strate
     }
     s = (*strm).state as *mut deflate_state;
 
+    #[cfg(feature = "fastest")]
+    if level != 0 {
+        level = 1;
+    }
+    #[cfg(not(feature = "fastest"))]
     if level == Z_DEFAULT_COMPRESSION {
         level = 6;
     }
-    if level < 0 || level > 9 || strategy < 0 || strategy > Z_HUFFMAN_ONLY {
+    if level < 0 || level > 9 || strategy < 0 || strategy > Z_RLE {
         return Z_STREAM_ERROR;
     }
     func = configuration_table[(*s).level as usize].func;
@@ -870,7 +882,7 @@ pub unsafe extern "C" fn deflate(strm: z_streamp, flush: c_int) -> c_int {
 
     /* Make sure there is something to do and avoid duplicate consecutive
      * flushes. For repeated and useless calls with Z_FINISH, we keep
-     * returning Z_STREAM_END instead of Z_BUFF_ERROR.
+     * returning Z_STREAM_END instead of Z_BUF_ERROR.
      */
     } else if (*strm).avail_in == 0 && flush <= old_flush && flush != Z_FINISH {
         ERR_RETURN!(strm, Z_BUF_ERROR);
@@ -1283,10 +1295,9 @@ unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos /* current ma
 }
 
 /* ---------------------------------------------------------------------------
- * Optimized version for level == 1 only
+ * Optimized version for level == 1 or strategy == Z_RLE only
  */
-#[cfg(feature = "fastest")]
-unsafe fn longest_match(s: *mut deflate_state, cur_match: IPos /* current match */) -> uInt {
+unsafe fn longest_match_fast(s: *mut deflate_state, cur_match: IPos /* current match */) -> uInt {
     let mut scan: *mut Bytef = (*s).window.add((*s).strstart as usize); /* current string */
     let mut r#match: *mut Bytef;                                      /* matched string */
     let len: c_int;                                                   /* length of current match */
@@ -1632,10 +1643,18 @@ unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
              * of window index 0 (in particular we have to avoid a match
              * of the string with itself at the start of the input file).
              */
-            if (*s).strategy != Z_HUFFMAN_ONLY {
-                (*s).match_length = longest_match(s, hash_head);
+            #[cfg(feature = "fastest")]
+            if (*s).strategy < Z_HUFFMAN_ONLY ||
+                ((*s).strategy == Z_RLE && (*s).strstart - hash_head == 1) {
+                (*s).match_length = longest_match_fast(s, hash_head);
             }
-            /* longest_match() sets match_start */
+            #[cfg(not(feature = "fastest"))]
+            if (*s).strategy < Z_HUFFMAN_ONLY {
+                (*s).match_length = longest_match(s, hash_head);
+            } else if (*s).strategy == Z_RLE && (*s).strstart - hash_head == 1 {
+                (*s).match_length = longest_match_fast(s, hash_head);
+            }
+            /* longest_match() or longest_match_fast() sets match_start */
         }
         if (*s).match_length >= MIN_MATCH {
             check_match(s, (*s).strstart, (*s).match_start, (*s).match_length as c_int);
@@ -1698,6 +1717,7 @@ unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
  * evaluation for matches: a match is finally adopted only if there is
  * no better match at the next window position.
  */
+#[cfg(not(feature = "fastest"))]
 unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
     let mut hash_head: IPos = NIL; /* head of hash chain */
     let mut bflush: c_int;       /* set if current block must be flushed */
@@ -1738,10 +1758,12 @@ unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
              * of window index 0 (in particular we have to avoid a match
              * of the string with itself at the start of the input file).
              */
-            if (*s).strategy != Z_HUFFMAN_ONLY {
+            if (*s).strategy < Z_HUFFMAN_ONLY {
                 (*s).match_length = longest_match(s, hash_head);
+            } else if (*s).strategy == Z_RLE && (*s).strstart - hash_head == 1 {
+                (*s).match_length = longest_match_fast(s, hash_head);
             }
-            /* longest_match() sets match_start */
+            /* longest_match() or longest_match_fast() sets match_start */
 
             if (*s).match_length <= 5 && ((*s).strategy == Z_FILTERED ||
                 ((*s).match_length == MIN_MATCH &&
