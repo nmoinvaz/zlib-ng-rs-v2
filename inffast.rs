@@ -94,6 +94,7 @@ pub unsafe fn inflate_fast(
     let beg: *mut c_uchar;      /* inflate()'s initial strm->next_out */
     let end: *mut c_uchar;      /* while out < end, enough space available */
     let wsize: c_uint;          /* window size or zero if not using window */
+    let whave: c_uint;          /* valid bytes in the window */
     let write: c_uint;          /* window write index */
     let window: *mut c_uchar;   /* allocated sliding window, if wsize != 0 */
     let mut hold: c_ulong;      /* local strm->hold */
@@ -117,6 +118,7 @@ pub unsafe fn inflate_fast(
     beg = out.wrapping_sub((start - (*strm).avail_out) as usize);
     end = out.wrapping_add(((*strm).avail_out - 257) as usize);
     wsize = (*state).wsize;
+    whave = (*state).whave;
     write = (*state).write;
     window = (*state).window;
     hold = (*state).hold;
@@ -187,13 +189,13 @@ pub unsafe fn inflate_fast(
                         Tracevv!("inflate:         distance {}\n", dist);
                         op = out.offset_from(beg) as c_uint; /* max distance in output */
                         if dist > op { /* see if copy from window */
-                            if dist > wsize {
+                            op = dist - op; /* distance back in window */
+                            if op > whave {
                                 (*strm).msg = c"invalid distance too far back".as_ptr().cast_mut();
                                 (*state).mode = BAD;
                                 break 'decode;
                             }
                             from = window.wrapping_sub(OFF);
-                            op = dist - op; /* distance back in window */
                             if write == 0 { /* very common case */
                                 from = from.wrapping_add((wsize - op) as usize);
                                 if op < len { /* some from window */

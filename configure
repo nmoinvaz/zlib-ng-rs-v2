@@ -25,6 +25,7 @@ prefix=${prefix-/usr/local}
 exec_prefix=${exec_prefix-'${prefix}'}
 libdir=${libdir-'${exec_prefix}/lib'}
 includedir=${includedir-'${prefix}/include'}
+mandir=${mandir-'${prefix}/share/man'}
 shared=0
 old_cargo="$CARGO"
 old_cargoflags="$CARGOFLAGS"
@@ -63,10 +64,10 @@ if test $shared -eq 1; then
     LIBS="$SHAREDLIB.$VER"
     echo Building shared library $SHAREDLIB.$VER with $CARGO.
   elif test -z "$old_cargo" -a -z "$old_cargoflags"; then
-    echo No shared library suppport.
+    echo No shared library support.
     shared=0;
   else
-    echo 'No shared library suppport; try without defining CARGO and CARGOFLAGS'
+    echo 'No shared library support; try without defining CARGO and CARGOFLAGS'
     shared=0;
   fi
 fi
@@ -128,4 +129,5 @@ sed < Makefile.in "
 /^exec_prefix *=/s%=.*%=$exec_prefix%
 /^libdir *=/s%=.*%=$libdir%
 /^includedir *=/s%=.*%=$includedir%
+/^mandir *=/s%=.*%=$mandir%
 " > Makefile

@@ -391,7 +391,7 @@ macro_rules! _tr_tally_dist {
 /* @(#) $Id$ */
 
 #[used]
-pub static deflate_copyright: [u8; 55] = *b" deflate 1.2.0.4 Copyright 1995-2003 Jean-loup Gailly \0";
+pub static deflate_copyright: [u8; 55] = *b" deflate 1.2.0.5 Copyright 1995-2003 Jean-loup Gailly \0";
 /*
   If you use the zlib library in a product, an acknowledgment is welcome
   in the documentation of your product. If for some reason you cannot
@@ -1826,7 +1826,7 @@ unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
             /* longest_match() or longest_match_fast() sets match_start */
 
             if (*s).match_length <= 5 && ((*s).strategy == Z_FILTERED ||
-                (TOO_FAR < 32768 && (*s).match_length == MIN_MATCH &&
+                (TOO_FAR <= 32767 && (*s).match_length == MIN_MATCH &&
                     (*s).strstart.wrapping_sub((*s).match_start) > TOO_FAR)) {
 
                 /* If prev_match is also MIN_MATCH, match_start is garbage
