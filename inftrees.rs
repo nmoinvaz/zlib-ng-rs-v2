@@ -44,15 +44,22 @@ pub const fn code(op: c_uchar, bits: c_uchar, val: c_ushort) -> code {
     01000000 - invalid code
  */
 
-/* Maximum size of dynamic tree.  The maximum found in a long but non-
-   exhaustive search was 1444 code structures (852 for length/literals
-   and 592 for distances, the latter actually the result of an
-   exhaustive search).  The true maximum is not known, but the value
-   below is more than safe. */
-pub const ENOUGH: usize = 2048;
-pub const MAXD: usize = 592;
+/* Maximum size of the dynamic table.  The maximum number of code structures is
+   1444, which is the sum of 852 for literal/length codes and 592 for distance
+   codes.  These values were found by exhaustive searches using the program
+   examples/enough.rs found in the zlib distribtution.  The arguments to that
+   program are the number of symbols, the initial root table size, and the
+   maximum bit length of a code.  "enough 286 9 15" for literal/length codes
+   returns returns 852, and "enough 30 6 15" for distance codes returns 592.
+   The initial root table size (9 or 6) is found in the fifth argument of the
+   inflate_table() calls in inflate.rs and infback.rs.  If the root table size is
+   changed, then these maximum sizes would be need to be recalculated and
+   updated. */
+pub const ENOUGH_LENS: usize = 852;
+pub const ENOUGH_DISTS: usize = 592;
+pub const ENOUGH: usize = ENOUGH_LENS + ENOUGH_DISTS;
 
-/* Type of code to build for inftable() */
+/* Type of code to build for inflate_table() */
 #[repr(C)]
 #[derive(Clone, Copy, PartialEq)]
 pub enum codetype {
@@ -62,14 +69,14 @@ pub enum codetype {
 }
 
 /* inftrees.rs -- generate Huffman trees for efficient decoding
- * Copyright (C) 1995-2006 Mark Adler
+ * Copyright (C) 1995-2009 Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
 const MAXBITS: usize = 15;
 
 #[unsafe(no_mangle)]
-pub static inflate_copyright: [u8; 49] = *b" inflate 1.2.3.3 Copyright 1995-2006 Mark Adler \0";
+pub static inflate_copyright: [u8; 49] = *b" inflate 1.2.3.4 Copyright 1995-2008 Mark Adler \0";
 /*
   If you use the zlib library in a product, an acknowledgment is welcome
   in the documentation of your product. If for some reason you cannot
@@ -123,7 +130,7 @@ pub unsafe fn inflate_table(
         35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258, 0, 0];
     static lext: [c_ushort; 31] = [ /* Length codes 257..285 extra */
         16, 16, 16, 16, 16, 16, 16, 16, 17, 17, 17, 17, 18, 18, 18, 18,
-        19, 19, 19, 19, 20, 20, 20, 20, 21, 21, 21, 21, 16, 201, 203];
+        19, 19, 19, 19, 20, 20, 20, 20, 21, 21, 21, 21, 16, 72, 200];
     static dbase: [c_ushort; 32] = [ /* Distance codes 0..29 base */
         1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193,
         257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145,
@@ -196,7 +203,7 @@ pub unsafe fn inflate_table(
         return 0; /* no symbols, but wait for decoding to report error */
     }
     min = 1;
-    while min <= MAXBITS as c_uint {
+    while min < max {
         if count[min as usize] != 0 {
             break;
         }
@@ -254,11 +261,10 @@ pub unsafe fn inflate_table(
        entered in the tables.
 
        used keeps track of how many table entries have been allocated from the
-       provided *table space.  It is checked when a LENS table is being made
-       against the space in *table, ENOUGH, minus the maximum space needed by
-       the worst case distance code, MAXD.  This should never happen, but the
-       sufficiency of ENOUGH has not been proven exhaustively, hence the check.
-       This assumes that when type == LENS, bits == 9.
+       provided *table space.  It is checked for LENS and DIST tables against
+       the constants ENOUGH_LENS and ENOUGH_DISTS to guard against changes in
+       the initial root table size constants.  See the comments in inftrees.rs
+       for more information.
 
        sym increments through all symbols, and the loop terminates when
        all codes of length max, i.e. all codes, have been processed.  This
@@ -299,7 +305,8 @@ pub unsafe fn inflate_table(
     mask = used - 1;      /* mask for comparing low */
 
     /* check available table space */
-    if r#type == LENS && used as usize >= ENOUGH - MAXD {
+    if (r#type == LENS && used as usize >= ENOUGH_LENS) ||
+        (r#type == DISTS && used as usize >= ENOUGH_DISTS) {
         return 1;
     }
 
@@ -377,7 +384,8 @@ pub unsafe fn inflate_table(
 
             /* check for enough space */
             used += 1 << curr;
-            if r#type == LENS && used as usize >= ENOUGH - MAXD {
+            if (r#type == LENS && used as usize >= ENOUGH_LENS) ||
+                (r#type == DISTS && used as usize >= ENOUGH_DISTS) {
                 return 1;
             }
 
