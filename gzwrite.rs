@@ -3,8 +3,6 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-#![cfg(not(feature = "old_gzio"))]
-
 use crate::gzguts::*;
 use core::ffi::{c_char, c_int, c_uchar, c_uint};
 use core::ptr::{copy_nonoverlapping, null, null_mut, write_bytes};
