@@ -11,6 +11,14 @@
 
 /* @(#) $Id$ */
 
+/*
+  Note on the use of DYNAMIC_CRC_TABLE: there is no mutex or semaphore protection
+  on the static variables used to control the first-use generation of the crc
+  tables.  Therefore if you #define DYNAMIC_CRC_TABLE, you should first call
+  get_crc_table() to initialize the tables before allowing more than on thread
+  to use crc32().
+ */
+
 use crate::zutil::*;
 #[cfg_attr(feature = "nobyfour", allow(unused_imports))]
 use core::ffi::{c_uchar, c_uint, c_ulong, c_void};
@@ -66,39 +74,50 @@ unsafe fn make_crc_table() {
     let mut c: c_ulong;
     let mut poly: c_ulong; /* polynomial exclusive-or pattern */
     /* terms of polynomial defining this crc (except x^32): */
+    static mut first: bool = true; /* flag to limit concurrent making */
     static p: [c_uchar; 14] = [0, 1, 2, 4, 5, 7, 8, 10, 11, 12, 16, 22, 23, 26];
 
-    /* make exclusive-or pattern from polynomial (0xedb88320UL) */
-    poly = 0;
-    for n in 0..p.len() {
-        poly |= 1 << (31 - p[n]);
-    }
+    /* See if another task is already doing this (not thread-safe, but better
+       than nothing -- significantly reduces duration of vulnerability in
+       case the advice about DYNAMIC_CRC_TABLE is ignored) */
+    if (&raw const first).read_volatile() {
+        (&raw mut first).write_volatile(false);
 
-    /* generate a crc for every 8-bit value */
-    for n in 0..256 {
-        c = n as c_ulong;
-        for _ in 0..8 {
-            c = if c & 1 != 0 { poly ^ (c >> 1) } else { c >> 1 };
+        /* make exclusive-or pattern from polynomial (0xedb88320UL) */
+        poly = 0;
+        for n in 0..p.len() {
+            poly |= 1 << (31 - p[n]);
         }
-        crc_table[0][n] = c;
-    }
 
-    #[cfg(not(feature = "nobyfour"))]
-    {
-        /* generate crc for each value followed by one, two, and three zeros, and
-           then the byte reversal of those as well as the first table */
+        /* generate a crc for every 8-bit value */
         for n in 0..256 {
-            c = crc_table[0][n];
-            crc_table[4][n] = REV!(c);
-            for k in 1..4 {
-                c = crc_table[0][(c & 0xff) as usize] ^ (c >> 8);
-                crc_table[k][n] = c;
-                crc_table[k + 4][n] = REV!(c);
+            c = n as c_ulong;
+            for _ in 0..8 {
+                c = if c & 1 != 0 { poly ^ (c >> 1) } else { c >> 1 };
+            }
+            crc_table[0][n] = c;
+        }
+
+        #[cfg(not(feature = "nobyfour"))]
+        {
+            /* generate crc for each value followed by one, two, and three zeros, and
+               then the byte reversal of those as well as the first table */
+            for n in 0..256 {
+                c = crc_table[0][n];
+                crc_table[4][n] = REV!(c);
+                for k in 1..4 {
+                    c = crc_table[0][(c & 0xff) as usize] ^ (c >> 8);
+                    crc_table[k][n] = c;
+                    crc_table[k + 4][n] = REV!(c);
+                }
             }
         }
-    }
 
-    crc_table_empty = false;
+        (&raw mut crc_table_empty).write_volatile(false);
+    } else { /* not first */
+        /* wait for the other guy to finish (not exactly efficient, but rare) */
+        while (&raw const crc_table_empty).read_volatile() {}
+    }
 
     #[cfg(feature = "makecrch")]
     {
@@ -589,7 +608,7 @@ static crc_table: [[c_ulong; 256]; TBLS] = [
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn get_crc_table() -> *const uLongf {
     #[cfg(feature = "dynamic_crc_table")]
-    if crc_table_empty {
+    if (&raw const crc_table_empty).read_volatile() {
         make_crc_table();
     }
     &raw const crc_table as *const uLongf
@@ -603,7 +622,7 @@ pub unsafe extern "C" fn crc32(mut crc: uLong, mut buf: *const Bytef, mut len: u
     }
 
     #[cfg(feature = "dynamic_crc_table")]
-    if crc_table_empty {
+    if (&raw const crc_table_empty).read_volatile() {
         make_crc_table();
     }
 

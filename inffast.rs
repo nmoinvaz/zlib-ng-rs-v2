@@ -9,7 +9,7 @@
  */
 
 /* inffast.rs -- fast decoding
- * Copyright (C) 1995-2003 Mark Adler
+ * Copyright (C) 1995-2004 Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -28,7 +28,7 @@ use inflate_mode::*;
    - none
    No measurable difference:
    - Pentium III (Anderson)
-   - 68060 (Nikl)
+   - M68060 (Nikl)
  */
 #[cfg(feature = "postinc")]
 const OFF: usize = 0;

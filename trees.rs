@@ -1180,7 +1180,7 @@ pub unsafe fn _tr_flush_block(
     if (*s).level > 0 {
 
          /* Check if the file is ascii or binary */
-        if (*s).data_type == Z_UNKNOWN as Byte {
+        if (*(*s).strm).data_type == Z_UNKNOWN {
             set_data_type(s);
         }
 
@@ -1399,7 +1399,7 @@ unsafe fn set_data_type(s: *mut deflate_state) {
         bin_freq += (*s).dyn_ltree[n].fc.freq as c_uint;
         n += 1;
     }
-    (*s).data_type = if bin_freq > (ascii_freq >> 2) { Z_BINARY } else { Z_ASCII } as Byte;
+    (*(*s).strm).data_type = if bin_freq > (ascii_freq >> 2) { Z_BINARY } else { Z_ASCII };
 }
 
 /* ===========================================================================
