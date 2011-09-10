@@ -5,7 +5,8 @@ TARGET=target/release
 #TARGET=target/debug
 
 SRCS = lib.rs adler32.rs compress.rs crc32.rs gzio.rs uncompr.rs deflate.rs trees.rs \
-       zutil.rs inflate.rs infblock.rs inftrees.rs infcodes.rs infutil.rs zconf.rs zlib.rs
+       zutil.rs inflate.rs infblock.rs inftrees.rs infcodes.rs infutil.rs inffast.rs \
+       zconf.rs zlib.rs
 
 all: example minigzip inftest
 

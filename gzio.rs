@@ -104,8 +104,11 @@ unsafe fn destroy(s: *mut gz_stream) -> c_int {
     if !(*s).file.is_null() && fclose((*s).file) != 0 {
         err = Z_ERRNO;
     }
+    if (*s).z_err < 0 {
+        err = (*s).z_err;
+    }
     zcfree(null_mut(), s as voidp);
-    if (*s).z_err < 0 { (*s).z_err } else { err }
+    err
 }
 
 /* ===========================================================================
@@ -272,7 +275,7 @@ pub unsafe extern "C" fn gzdopen(fd: c_int, mode: *const c_char) -> gzFile {
    gzread returns the number of bytes actually read (0 for end of file).
 */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn gzread(file: gzFile, mut buf: voidp, mut len: c_uint) -> c_int {
+pub unsafe extern "C" fn gzread(file: gzFile, buf: voidp, mut len: c_uint) -> c_int {
     let s = file as *mut gz_stream;
 
     if s.is_null() || (*s).mode != b'r' {
@@ -281,10 +284,11 @@ pub unsafe extern "C" fn gzread(file: gzFile, mut buf: voidp, mut len: c_uint) -
 
     if (*s).transparent != 0 {
         let mut n: c_uint = 0;
+        let mut b: *mut Byte = buf as *mut Byte;
         /* Copy the first two (non-magic) bytes if not done already */
         while (*s).stream.avail_in > 0 && len > 0 {
-            *(buf as *mut Byte) = *(*s).stream.next_in;
-            buf = buf.add(1);
+            *b = *(*s).stream.next_in;
+            b = b.add(1);
             (*s).stream.next_in = (*s).stream.next_in.add(1);
             (*s).stream.avail_in -= 1;
             len -= 1;
