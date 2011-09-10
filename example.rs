@@ -6,7 +6,7 @@
 /* @(#) $Id$ */
 
 use z::zlib::*;
-use std::ffi::{CStr, CString, c_int, c_uint};
+use std::ffi::{CStr, CString, c_char, c_int, c_uint};
 use std::process::exit;
 
 macro_rules! CHECK_ERR {
@@ -80,7 +80,11 @@ unsafe fn test_gzio(
         exit(1);
     }
     gzputc(file, b'h' as c_int);
-    if gzprintf(file, c"%s, %s!".as_ptr(), c"ello".as_ptr(), c"hello".as_ptr()) != len - 2 {
+    if gzputs(file, c"ello".as_ptr()) != 4 {
+        eprintln!("gzputs err: {}", CStr::from_ptr(gzerror(file, &mut err)).to_string_lossy());
+        exit(1);
+    }
+    if gzprintf(file, c", %s!".as_ptr(), c"hello".as_ptr()) != 8 {
         eprintln!("gzprintf err: {}", CStr::from_ptr(gzerror(file, &mut err)).to_string_lossy());
         exit(1);
     }
@@ -116,16 +120,17 @@ unsafe fn test_gzio(
         exit(1);
     }
 
-    uncomprLen = gzread(file, uncompr.as_mut_ptr() as voidp, uncomprLen as c_uint);
-    if uncomprLen != 7 {
-        eprintln!("gzread err after gzseek: {}", CStr::from_ptr(gzerror(file, &mut err)).to_string_lossy());
+    gzgets(file, uncompr.as_mut_ptr() as *mut c_char, uncomprLen);
+    uncomprLen = string(uncompr).count_bytes() as c_int;
+    if uncomprLen != 6 { /* "hello!" */
+        eprintln!("gzgets err after gzseek: {}", CStr::from_ptr(gzerror(file, &mut err)).to_string_lossy());
         exit(1);
     }
     if string(uncompr).to_bytes() != &hello.to_bytes()[7..] {
-        eprintln!("bad gzread after gzseek");
+        eprintln!("bad gzgets after gzseek");
         exit(1);
     } else {
-        println!("gzread() after gzseek: {}", string(uncompr).to_string_lossy());
+        println!("gzgets() after gzseek: {}", string(uncompr).to_string_lossy());
     }
 
     gzclose(file);

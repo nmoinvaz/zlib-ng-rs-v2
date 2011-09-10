@@ -85,8 +85,6 @@ pub unsafe fn inflate_blocks_reset(
     }
     if (*s).mode == CODES {
         inflate_codes_free((*s).sub.decode.codes, z);
-        inflate_trees_free((*s).sub.decode.td, z);
-        inflate_trees_free((*s).sub.decode.tl, z);
     }
     (*s).mode = TYPE;
     (*s).bitk = 0;
@@ -112,8 +110,14 @@ pub unsafe fn inflate_blocks_new(
     if s.is_null() {
         return s;
     }
+    (*s).hufts = ZALLOC!(z, size_of::<inflate_huft>(), MANY) as *mut inflate_huft;
+    if (*s).hufts.is_null() {
+        ZFREE!(z, s);
+        return core::ptr::null_mut();
+    }
     (*s).window = ZALLOC!(z, 1, w) as *mut Bytef;
     if (*s).window.is_null() {
+        ZFREE!(z, (*s).hufts);
         ZFREE!(z, s);
         return core::ptr::null_mut();
     }
@@ -166,14 +170,12 @@ pub unsafe fn inflate_blocks(
                             let mut tl: *mut inflate_huft = core::ptr::null_mut();
                             let mut td: *mut inflate_huft = core::ptr::null_mut();
 
-                            inflate_trees_fixed(&mut bl, &mut bd, &mut tl, &mut td);
+                            inflate_trees_fixed(&mut bl, &mut bd, &mut tl, &mut td, z);
                             (*s).sub.decode.codes = inflate_codes_new(bl, bd, tl, td, z);
                             if (*s).sub.decode.codes.is_null() {
                                 r = Z_MEM_ERROR;
                                 LEAVE!()
                             }
-                            (*s).sub.decode.tl = core::ptr::null_mut(); /* don't try to free these */
-                            (*s).sub.decode.td = core::ptr::null_mut();
                         }
                         DUMPBITS!(3);
                         (*s).mode = CODES;
@@ -275,6 +277,7 @@ pub unsafe fn inflate_blocks(
                     (*s).sub.trees.blens,
                     &raw mut (*s).sub.trees.bb,
                     &raw mut (*s).sub.trees.tb,
+                    (*s).hufts,
                     z,
                 );
                 if r != Z_OK {
@@ -315,7 +318,6 @@ pub unsafe fn inflate_blocks(
                         i = (*s).sub.trees.index;
                         t = (*s).sub.trees.table;
                         if i + j > 258 + (t & 0x1f) + ((t >> 5) & 0x1f) || (c == 16 && i < 1) {
-                            inflate_trees_free((*s).sub.trees.tb, z);
                             ZFREE!(z, (*s).sub.trees.blens);
                             (*s).mode = BAD;
                             (*z).msg = c"invalid bit length repeat".as_ptr().cast_mut();
@@ -334,7 +336,6 @@ pub unsafe fn inflate_blocks(
                         (*s).sub.trees.index = i;
                     }
                 }
-                inflate_trees_free((*s).sub.trees.tb, z);
                 (*s).sub.trees.tb = core::ptr::null_mut();
                 {
                     let (mut bl, mut bd): (uInt, uInt);
@@ -345,10 +346,6 @@ pub unsafe fn inflate_blocks(
                     bl = 9; /* must be <= 9 for lookahead assumptions */
                     bd = 6; /* must be <= 9 for lookahead assumptions */
                     t = (*s).sub.trees.table;
-                    #[cfg(feature = "debug")]
-                    {
-                        inflate_hufts = 0;
-                    }
                     let e: c_int = inflate_trees_dynamic(
                         257 + (t & 0x1f),
                         1 + ((t >> 5) & 0x1f),
@@ -357,6 +354,7 @@ pub unsafe fn inflate_blocks(
                         &mut bd,
                         &mut tl,
                         &mut td,
+                        (*s).hufts,
                         z,
                     );
                     ZFREE!(z, (*s).sub.trees.blens);
@@ -367,20 +365,13 @@ pub unsafe fn inflate_blocks(
                         r = e;
                         LEAVE!()
                     }
-                    Tracev!(
-                        "inflate:       trees ok, {} * {} bytes used\n",
-                        { inflate_hufts }, size_of::<inflate_huft>()
-                    );
+                    Tracev!("inflate:       trees ok\n");
                     c = inflate_codes_new(bl, bd, tl, td, z);
                     if c.is_null() {
-                        inflate_trees_free(td, z);
-                        inflate_trees_free(tl, z);
                         r = Z_MEM_ERROR;
                         LEAVE!()
                     }
                     (*s).sub.decode.codes = c;
-                    (*s).sub.decode.tl = tl;
-                    (*s).sub.decode.td = td;
                 }
                 (*s).mode = CODES;
             }
@@ -392,8 +383,6 @@ pub unsafe fn inflate_blocks(
                 }
                 r = Z_OK;
                 inflate_codes_free((*s).sub.decode.codes, z);
-                inflate_trees_free((*s).sub.decode.td, z);
-                inflate_trees_free((*s).sub.decode.tl, z);
                 LOAD!();
                 Tracev!(
                     "inflate:       codes end, {} total out\n",
@@ -441,6 +430,7 @@ pub unsafe fn inflate_blocks_free(
 ) -> c_int {
     inflate_blocks_reset(s, z, core::ptr::null_mut());
     ZFREE!(z, (*s).window);
+    ZFREE!(z, (*s).hufts);
     ZFREE!(z, s);
     Tracev!("inflate:   blocks freed\n");
     Z_OK

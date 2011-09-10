@@ -9,7 +9,7 @@
  */
 
 use crate::zutil::*;
-use core::ffi::{c_int, c_uint};
+use core::ffi::c_int;
 
 /* Huffman code lookup table entry--this entry is four bytes for machines
    that have 16-bit pointers (e.g. PC's in the small or medium model). */
@@ -39,13 +39,20 @@ pub union inflate_huft_more {
     pub Next: *mut inflate_huft, /* pointer to next level of table */
 }
 
+/* Maximum size of dynamic tree.  The maximum found in a long but non-
+   exhaustive search was 1041 huft structures (875 for length/literals
+   and 166 for distances, the latter actually the result of an
+   exhaustive search).  The actual maximum is not known, but the
+   value below is more than safe. */
+pub const MANY: usize = 1440;
+
 /* inftrees.rs -- generate Huffman trees for efficient decoding
  * Copyright (C) 1995-1998 Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
 #[used]
-pub static inflate_copyright: [u8; 47] = *b" inflate 1.0.8 Copyright 1995-1998 Mark Adler \0";
+pub static inflate_copyright: [u8; 47] = *b" inflate 1.0.9 Copyright 1995-1998 Mark Adler \0";
 /*
   If you use the zlib library in a product, an acknowledgment is welcome
   in the documentation of your product. If for some reason you cannot
@@ -110,10 +117,6 @@ static cpdext: [uInt; 30] = [ /* Extra bits for distance codes */
 
 /* If BMAX needs to be larger than 16, then h and x[] should be uLong. */
 const BMAX: usize = 15;   /* maximum bit length of any code */
-const N_MAX: usize = 288; /* maximum number of codes in any set */
-
-#[cfg(feature = "debug")]
-pub static mut inflate_hufts: uInt = 0;
 
 /* Given a list of code lengths and a maximum table size, make a set of
    tables to decode that set of codes.  Return Z_OK on success, Z_BUF_ERROR
@@ -122,13 +125,15 @@ pub static mut inflate_hufts: uInt = 0;
    lengths), or Z_MEM_ERROR if not enough memory. */
 unsafe fn huft_build(
     b: *const uIntf,            /* code lengths in bits (all assumed <= BMAX) */
-    mut n: uInt,                  /* number of codes (assumed <= N_MAX) */
+    mut n: uInt,                  /* number of codes (assumed <= 288) */
     s: uInt,                    /* number of simple-valued codes (0..s-1) */
     d: *const uIntf,            /* list of base values for non-simple codes */
     e: *const uIntf,            /* list of extra bits for non-simple codes */
     mut t: *mut *mut inflate_huft, /* result: starting table */
     m: *mut uIntf,              /* maximum lookup bits, returns actual */
-    zs: z_streamp,          /* for zalloc function */
+    hp: *mut inflate_huft,      /* space for trees */
+    hn: *mut uInt,              /* hufts used in space */
+    v: *mut uIntf,              /* working area: values in order of bit length */
 ) -> c_int {
     let mut a: uInt;                   /* counter for codes of length k */
     let mut c: [uInt; BMAX + 1] = [0; BMAX + 1]; /* bit length count table */
@@ -139,11 +144,11 @@ unsafe fn huft_build(
     let mut j: uInt;                   /* counter */
     let mut k: c_int;                  /* number of bits in current code */
     let mut l: c_int;                  /* bits per table (returned in m) */
+    let mut mask: uInt;                /* (1 << w) - 1, to avoid cc -O bug on HP */
     let mut p: *const uIntf;           /* pointer into c[], b[], or v[] */
     let mut q: *mut inflate_huft;      /* points to current table */
     let mut r: inflate_huft = inflate_huft_zero; /* table entry for structure assignment */
     let mut u: [*mut inflate_huft; BMAX] = [core::ptr::null_mut(); BMAX]; /* table stack */
-    let mut v: [uInt; N_MAX] = [0; N_MAX]; /* values in order of bit length */
     let mut w: c_int;                  /* bits before this table == (l * h) */
     let mut x: [uInt; BMAX + 1] = [0; BMAX + 1]; /* bit offsets, then code stack */
     let mut xp: usize;                 /* index into x or c */
@@ -233,7 +238,7 @@ unsafe fn huft_build(
         j = *p;
         p = p.add(1);
         if j != 0 {
-            v[x[j as usize] as usize] = i;
+            *v.add(x[j as usize] as usize) = i;
             x[j as usize] += 1;
         }
         i += 1;
@@ -247,7 +252,7 @@ unsafe fn huft_build(
     /* Generate the Huffman codes and for each, make the table entries */
     i = 0; /* first Huffman code is zero */
     x[0] = 0;
-    p = v.as_ptr(); /* grab values in bit order */
+    p = v; /* grab values in bit order */
     let v_n: *const uIntf = p.add(n as usize);
     h = -1; /* no tables yet--level -1 */
     w = -l; /* bits decoded == (l * h) */
@@ -290,23 +295,17 @@ unsafe fn huft_build(
                 }
                 z = 1 << j; /* table entries for j-bit table */
 
-                /* allocate and link in new table */
-                q = ZALLOC!(zs, z + 1, size_of::<inflate_huft>()) as *mut inflate_huft;
-                if q.is_null() {
-                    if h != 0 {
-                        inflate_trees_free(u[0], zs);
-                    }
+                /* allocate new table */
+                if *hn + z > MANY as uInt { /* (note: doesn't matter for fixed) */
                     return Z_MEM_ERROR; /* not enough memory */
                 }
-                #[cfg(feature = "debug")]
-                {
-                    inflate_hufts += z + 1;
+                q = hp.add(*hn as usize);
+                u[h as usize] = q;
+                *hn += z;
+                if !t.is_null() { /* first table is returned result */
+                    *t = q;
+                    t = core::ptr::null_mut();
                 }
-                *t = q.add(1); /* link to list for huft_free() */
-                t = &raw mut (*q).more.Next;
-                *t = core::ptr::null_mut();
-                q = q.add(1);
-                u[h as usize] = q; /* table starts after link */
 
                 /* connect to last table, if there is one */
                 if h != 0 {
@@ -350,9 +349,11 @@ unsafe fn huft_build(
             i ^= j;
 
             /* backup over finished tables */
-            while (i & ((1 << w) - 1)) != x[h as usize] {
+            mask = (1 << w) - 1; /* needed on HP, cc -O bug */
+            while (i & mask) != x[h as usize] {
                 h -= 1; /* don't need to update q */
                 w -= l;
+                mask = (1 << w) - 1;
             }
         }
         k += 1;
@@ -368,18 +369,25 @@ pub unsafe fn inflate_trees_bits(
     c: *mut uIntf,               /* 19 code lengths */
     bb: *mut uIntf,              /* bits tree desired/actual depth */
     tb: *mut *mut inflate_huft,  /* bits tree result */
-    z: z_streamp,            /* for zfree function */
+    hp: *mut inflate_huft,       /* space for trees */
+    z: z_streamp,                /* for messages */
 ) -> c_int {
     let mut r: c_int;
+    let mut hn: uInt = 0; /* hufts used in space */
+    let v: *mut uIntf;    /* work area for huft_build */
 
-    r = huft_build(c, 19, 19, core::ptr::null(), core::ptr::null(), tb, bb, z);
+    v = ZALLOC!(z, 19, size_of::<uInt>()) as *mut uIntf;
+    if v.is_null() {
+        return Z_MEM_ERROR;
+    }
+    r = huft_build(c, 19, 19, core::ptr::null(), core::ptr::null(), tb, bb, hp, &mut hn, v);
     if r == Z_DATA_ERROR {
         (*z).msg = c"oversubscribed dynamic bit lengths tree".as_ptr().cast_mut();
     } else if r == Z_BUF_ERROR || *bb == 0 {
-        inflate_trees_free(*tb, z);
         (*z).msg = c"incomplete dynamic bit lengths tree".as_ptr().cast_mut();
         r = Z_DATA_ERROR;
     }
+    ZFREE!(z, v);
     r
 }
 
@@ -392,25 +400,34 @@ pub unsafe fn inflate_trees_dynamic(
     bd: *mut uIntf,             /* distance desired/actual bit depth */
     tl: *mut *mut inflate_huft, /* literal/length tree result */
     td: *mut *mut inflate_huft, /* distance tree result */
-    z: z_streamp,           /* for zfree function */
+    hp: *mut inflate_huft,      /* space for trees */
+    z: z_streamp,               /* for messages */
 ) -> c_int {
     let mut r: c_int;
+    let mut hn: uInt = 0; /* hufts used in space */
+    let v: *mut uIntf;    /* work area for huft_build */
+
+    /* allocate work area */
+    v = ZALLOC!(z, 288, size_of::<uInt>()) as *mut uIntf;
+    if v.is_null() {
+        return Z_MEM_ERROR;
+    }
 
     /* build literal/length tree */
-    r = huft_build(c, nl, 257, cplens.as_ptr(), cplext.as_ptr(), tl, bl, z);
+    r = huft_build(c, nl, 257, cplens.as_ptr(), cplext.as_ptr(), tl, bl, hp, &mut hn, v);
     if r != Z_OK || *bl == 0 {
         if r == Z_DATA_ERROR {
             (*z).msg = c"oversubscribed literal/length tree".as_ptr().cast_mut();
         } else if r != Z_MEM_ERROR {
-            inflate_trees_free(*tl, z);
             (*z).msg = c"incomplete literal/length tree".as_ptr().cast_mut();
             r = Z_DATA_ERROR;
         }
+        ZFREE!(z, v);
         return r;
     }
 
     /* build distance tree */
-    r = huft_build(c.add(nl as usize), nd, 0, cpdist.as_ptr(), cpdext.as_ptr(), td, bd, z);
+    r = huft_build(c.add(nl as usize), nd, 0, cpdist.as_ptr(), cpdext.as_ptr(), td, bd, hp, &mut hn, v);
     if r != Z_OK || (*bd == 0 && nl > 257) {
         if r == Z_DATA_ERROR {
             (*z).msg = c"oversubscribed distance tree".as_ptr().cast_mut();
@@ -421,7 +438,6 @@ pub unsafe fn inflate_trees_dynamic(
             }
             #[cfg(not(feature = "pkzip_bug_workaround"))]
             {
-                inflate_trees_free(*td, z);
                 (*z).msg = c"incomplete distance tree".as_ptr().cast_mut();
                 r = Z_DATA_ERROR;
             }
@@ -434,19 +450,20 @@ pub unsafe fn inflate_trees_dynamic(
         }
         #[cfg(not(feature = "pkzip_bug_workaround"))]
         {
-            inflate_trees_free(*tl, z);
+            ZFREE!(z, v);
             return r;
         }
     }
 
     /* done */
+    ZFREE!(z, v);
     Z_OK
 }
 
 
 /* build fixed tables only once--keep them here */
 static mut fixed_built: c_int = 0;
-const FIXEDH: usize = 530; /* number of hufts used by fixed tables */
+const FIXEDH: usize = 424; /* number of hufts used by fixed tables */
 static mut fixed_mem: [inflate_huft; FIXEDH] = [inflate_huft_zero; FIXEDH];
 static mut fixed_bl: uInt = 0;
 static mut fixed_bd: uInt = 0;
@@ -454,96 +471,67 @@ static mut fixed_tl: *mut inflate_huft = core::ptr::null_mut();
 static mut fixed_td: *mut inflate_huft = core::ptr::null_mut();
 
 
-unsafe extern "C" fn falloc(
-    q: voidpf, /* opaque pointer */
-    n: uInt,   /* number of items */
-    s: uInt,   /* size of item */
-) -> voidpf {
-    let left = q as *mut intf;
-    Assert!(s as usize == size_of::<inflate_huft>() && n as intf <= *left, c"inflate_trees falloc overflow");
-    *left -= n as intf;
-    (&raw mut fixed_mem as *mut inflate_huft).add(*left as usize) as voidpf
-}
-
-
 pub unsafe fn inflate_trees_fixed(
     bl: *mut uIntf,             /* literal desired/actual bit depth */
     bd: *mut uIntf,             /* distance desired/actual bit depth */
     tl: *mut *mut inflate_huft, /* literal/length tree result */
     td: *mut *mut inflate_huft, /* distance tree result */
+    z: z_streamp,               /* for memory allocation */
 ) -> c_int {
     /* build fixed tables if not already (multiple overlapped executions ok) */
     if fixed_built == 0 {
-        let mut c: [c_uint; 288] = [0; 288]; /* length list for huft_build */
-        let mut z: z_stream = core::mem::zeroed(); /* for falloc function */
-        let mut f: intf = FIXEDH as intf; /* number of hufts left in fixed_mem */
+        let mut f: uInt = 0; /* number of hufts used in fixed_mem */
+        let c: *mut uIntf;   /* length list for huft_build */
+        let v: *mut uIntf;   /* work area for huft_build */
 
-        /* set up fake z_stream for memory routines */
-        z.zalloc = Some(falloc);
-        z.zfree = None;
-        z.opaque = &raw mut f as voidpf;
+        /* allocate memory */
+        c = ZALLOC!(z, 288, size_of::<uInt>()) as *mut uIntf;
+        if c.is_null() {
+            return Z_MEM_ERROR;
+        }
+        v = ZALLOC!(z, 288, size_of::<uInt>()) as *mut uIntf;
+        if v.is_null() {
+            ZFREE!(z, c);
+            return Z_MEM_ERROR;
+        }
 
         /* literal table */
         for k in 0..144 {
-            c[k] = 8;
+            *c.add(k) = 8;
         }
         for k in 144..256 {
-            c[k] = 9;
+            *c.add(k) = 9;
         }
         for k in 256..280 {
-            c[k] = 7;
+            *c.add(k) = 7;
         }
         for k in 280..288 {
-            c[k] = 8;
+            *c.add(k) = 8;
         }
         fixed_bl = 7;
-        huft_build(c.as_ptr(), 288, 257, cplens.as_ptr(), cplext.as_ptr(), &raw mut fixed_tl, &raw mut fixed_bl, &mut z);
+        huft_build(
+            c, 288, 257, cplens.as_ptr(), cplext.as_ptr(), &raw mut fixed_tl, &raw mut fixed_bl,
+            &raw mut fixed_mem as *mut inflate_huft, &mut f, v,
+        );
 
         /* distance table */
         for k in 0..30 {
-            c[k] = 5;
+            *c.add(k) = 5;
         }
         fixed_bd = 5;
-        huft_build(c.as_ptr(), 30, 0, cpdist.as_ptr(), cpdext.as_ptr(), &raw mut fixed_td, &raw mut fixed_bd, &mut z);
+        huft_build(
+            c, 30, 0, cpdist.as_ptr(), cpdext.as_ptr(), &raw mut fixed_td, &raw mut fixed_bd,
+            &raw mut fixed_mem as *mut inflate_huft, &mut f, v,
+        );
 
         /* done */
-        Assert!(f == 0, c"invalid build of fixed tables");
+        ZFREE!(z, v);
+        ZFREE!(z, c);
         fixed_built = 1;
     }
     *bl = fixed_bl;
     *bd = fixed_bd;
     *tl = fixed_tl;
     *td = fixed_td;
-    Z_OK
-}
-
-
-/* Free the malloc'ed tables built by huft_build(), which makes a linked
-   list of the tables it made, with the links in a dummy first entry of
-   each table. */
-pub unsafe fn inflate_trees_free(
-    t: *mut inflate_huft, /* table to free */
-    z: z_streamp,     /* for zfree function */
-) -> c_int {
-    let mut p: *mut inflate_huft;
-    let mut q: *mut inflate_huft;
-    let mut r: *mut inflate_huft;
-
-    /* Reverse linked list */
-    p = core::ptr::null_mut();
-    q = t;
-    while !q.is_null() {
-        r = (*q.sub(1)).more.Next;
-        (*q.sub(1)).more.Next = p;
-        p = q;
-        q = r;
-    }
-    /* Go through linked list, freeing from the malloced (t[-1]) address. */
-    while !p.is_null() {
-        p = p.sub(1);
-        q = (*p).more.Next;
-        ZFREE!(z, p);
-        p = q;
-    }
     Z_OK
 }
