@@ -14,12 +14,18 @@
 #    (setenv prefix $HOME; setenv CARGO cargo; ./configure)
 # LDSHARED is the command to be used to create a shared library
 
+# Incorrect settings of CARGO or CARGOFLAGS may prevent creating a shared library.
+# If you have problems, try without defining CARGO and CARGOFLAGS before reporting
+# an error.
+
 LIBS=libz.a
 SHAREDLIB=libz.so
 VER=`sed -n -e '/ZLIB_VERSION:/s/.*"\(.*\)".*/\1/p' < zlib.rs`
 prefix=${prefix-/usr/local}
 exec_prefix=${exec_prefix-$prefix}
 shared=0
+old_cargo="$CARGO"
+old_cargoflags="$CARGOFLAGS"
 
 case "$1" in
   -s* | --s*) shared=1; shift;;
@@ -39,8 +45,11 @@ if test $shared -eq 1; then
   if test "`($LDSHARED $CARGOFLAGS --quiet --lib) 2>&1`" = ""; then
     LIBS="$SHAREDLIB.$VER"
     echo Building shared library $SHAREDLIB.$VER with $CARGO.
-  else
+  elif test -z "$old_cargo" -a -z "$old_cargoflags"; then
     echo No shared library suppport.
+    shared=0;
+  else
+    echo 'No shared library suppport; try without defining CARGO and CARGOFLAGS'
     shared=0;
   fi
 fi

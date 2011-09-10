@@ -419,7 +419,7 @@ unsafe fn destroy(s: *mut gz_stream) -> c_int {
    gzread returns the number of bytes actually read (0 for end of file).
 */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn gzread(file: gzFile, buf: voidp, len: c_uint) -> c_int {
+pub unsafe extern "C" fn gzread(file: gzFile, buf: voidp, mut len: c_uint) -> c_int {
     let s = file as *mut gz_stream;
     let mut start: *mut Bytef = buf as *mut Bytef; /* starting point for crc computation */
     let mut next_out: *mut Byte; /* == stream.next_out but not forced far (for MSDOS) */
@@ -459,7 +459,10 @@ pub unsafe extern "C" fn gzread(file: gzFile, buf: voidp, len: c_uint) -> c_int 
                 (*s).stream.avail_out -= fread(next_out as voidp, 1, (*s).stream.avail_out as usize,
                                                (*s).file) as uInt;
             }
-            return (len - (*s).stream.avail_out) as c_int;
+            len -= (*s).stream.avail_out;
+            (*s).stream.total_in = (*s).stream.total_in.wrapping_add(len as uLong);
+            (*s).stream.total_out = (*s).stream.total_out.wrapping_add(len as uLong);
+            return len as c_int;
         }
         if (*s).stream.avail_in == 0 && (*s).z_eof == 0 {
 
@@ -518,6 +521,34 @@ pub unsafe extern "C" fn gzgetc(file: gzFile) -> c_int {
     if gzread(file, &raw mut c as voidp, 1) == 1 { c as c_int } else { -1 }
 }
 
+/* ===========================================================================
+      Reads bytes from the compressed file until len-1 characters are
+   read, or a newline character is read and transferred to buf, or an
+   end-of-file condition is encountered.  The string is then terminated
+   with a null character.
+      gzgets returns buf, or Z_NULL in case of error.
+
+      The current implementation is not optimized at all.
+*/
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn gzgets(file: gzFile, mut buf: *mut c_char, mut len: c_int) -> *mut c_char {
+    let b: *mut c_char = buf;
+    if buf.is_null() || len <= 0 {
+        return null_mut();
+    }
+
+    while {
+        len -= 1;
+        len > 0 && gzread(file, buf as voidp, 1) == 1 && {
+            buf = buf.add(1);
+            *buf.sub(1) != b'\n' as c_char
+        }
+    } {}
+    *buf = 0;
+    if b == buf && len > 0 { null_mut() } else { b }
+}
+
+
 
 /* ===========================================================================
      Writes the given number of uncompressed bytes into the compressed file.
@@ -572,12 +603,13 @@ pub unsafe extern "C" fn gzprintf(file: gzFile, format: *const c_char, va: ...) 
 
     #[cfg(feature = "has_vsnprintf")]
     {
-        len = vsnprintf(buf.as_mut_ptr(), size_of_val(&buf), format, va);
+        vsnprintf(buf.as_mut_ptr(), size_of_val(&buf), format, va);
     }
     #[cfg(not(feature = "has_vsnprintf"))]
     {
-        len = vsprintf(buf.as_mut_ptr(), format, va);
+        vsprintf(buf.as_mut_ptr(), format, va);
     }
+    len = strlen(buf.as_ptr()) as c_int; /* some *sprintf don't return the nb of bytes written */
     if len <= 0 {
         return 0;
     }
@@ -596,6 +628,18 @@ pub unsafe extern "C" fn gzputc(file: gzFile, c: c_int) -> c_int {
 
     if gzwrite(file, &raw mut cc as voidp, 1) == 1 { cc as c_int } else { -1 }
 }
+
+/* ===========================================================================
+      Writes the given null-terminated string to the compressed file, excluding
+   the terminating null character.
+      gzputs returns the number of characters written, or -1 in case of error.
+*/
+#[cfg(not(feature = "no_deflate"))]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn gzputs(file: gzFile, s: *const c_char) -> c_int {
+    gzwrite(file, s as voidp, strlen(s) as c_uint)
+}
+
 
 
 /* ===========================================================================
@@ -672,12 +716,9 @@ pub unsafe extern "C" fn gzflush(file: gzFile, flush: c_int) -> c_int {
 pub unsafe extern "C" fn gzseek(file: gzFile, mut offset: z_off_t, whence: c_int) -> z_off_t {
     let s = file as *mut gz_stream;
 
-    if s.is_null() || whence == SEEK_END || (*s).z_err == Z_ERRNO {
+    if s.is_null() || whence == SEEK_END || (*s).z_err == Z_ERRNO || (*s).z_err == Z_DATA_ERROR {
         return -1;
     }
-
-    (*s).z_err = Z_OK;
-    (*s).z_eof = 0;
 
     if (*s).mode == b'w' {
         #[cfg(feature = "no_deflate")]
@@ -716,10 +757,6 @@ pub unsafe extern "C" fn gzseek(file: gzFile, mut offset: z_off_t, whence: c_int
     }
     /* Rest of function is for reading only */
 
-    if (*s).z_err == Z_DATA_ERROR {
-        return -1;
-    }
-
     /* compute absolute position */
     if whence == SEEK_CUR {
         offset = offset.wrapping_add((*s).stream.total_out as z_off_t);
@@ -735,6 +772,9 @@ pub unsafe extern "C" fn gzseek(file: gzFile, mut offset: z_off_t, whence: c_int
         if fseek((*s).file, offset, SEEK_SET) < 0 {
             return -1;
         }
+
+        (*s).stream.total_out = offset as uLong;
+        (*s).stream.total_in = (*s).stream.total_out;
         return offset;
     }
 

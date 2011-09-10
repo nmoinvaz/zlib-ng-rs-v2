@@ -43,6 +43,7 @@ pub struct inflate_blocks_state {
     /* mode independent information */
     pub bitk: uInt,        /* bits in bit buffer */
     pub bitb: uLong,       /* bit buffer */
+    pub hufts: *mut inflate_huft, /* single malloc for tree space */
     pub window: *mut Bytef, /* sliding window */
     pub end: *mut Bytef,   /* one byte after sliding window */
     pub read: *mut Bytef,  /* window read pointer */
@@ -71,8 +72,6 @@ pub struct inflate_blocks_trees {
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct inflate_blocks_decode {
-    pub tl: *mut inflate_huft, /* trees to free */
-    pub td: *mut inflate_huft,
     pub codes: *mut inflate_codes_statef,
 }
 

@@ -1,5 +1,5 @@
 /* zlib.rs -- interface of the 'zlib' general purpose compression library
-  version 1.0.8, Jan 27th, 1998
+  version 1.0.9, Feb 16th, 1998
 
   Copyright (C) 1995-1998 Jean-loup Gailly and Mark Adler
 
@@ -32,7 +32,7 @@ use core::ffi::{CStr, c_char, c_int};
 
 pub use crate::zconf::*;
 
-pub const ZLIB_VERSION: &CStr = c"1.0.8";
+pub const ZLIB_VERSION: &CStr = c"1.0.9";
 
 /*
      The 'zlib' compression library provides in-memory compression and
@@ -96,6 +96,9 @@ pub type z_streamp = *mut z_stream;
    opaque value.
 
    zalloc must return Z_NULL if there is not enough memory for the object.
+   If zlib is used in a multi-threaded application, zalloc and zfree must be
+   thread safe.
+
    On 16-bit systems, the functions zalloc and zfree must be able to allocate
    exactly 65536 bytes, but will not be required to allocate more than this
    if the symbol MAXSEG_64K is defined (see zconf.rs). WARNING: On MSDOS,
@@ -691,6 +694,23 @@ pub use crate::gzio::gzprintf;
      Converts, formats, and writes the args to the compressed file under
    control of the format string, as in fprintf. gzprintf returns the number of
    uncompressed bytes actually written (0 in case of error).
+*/
+
+#[cfg(not(feature = "no_deflate"))]
+pub use crate::gzio::gzputs;
+/*
+      Writes the given null-terminated string to the compressed file, excluding
+   the terminating null character.
+      gzputs returns the number of characters written, or -1 in case of error.
+*/
+
+pub use crate::gzio::gzgets;
+/*
+      Reads bytes from the compressed file until len-1 characters are read, or
+   a newline character is read and transferred to buf, or an end-of-file
+   condition is encountered.  The string is then terminated with a null
+   character.
+      gzgets returns buf, or Z_NULL in case of error.
 */
 
 #[cfg(not(feature = "no_deflate"))]
