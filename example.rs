@@ -5,7 +5,7 @@
 
 /* $Id: example.c,v 1.9 1995/05/03 17:27:09 jloup Exp $ */
 
-use gz::zlib::*;
+use z::zlib::*;
 use std::ffi::{CStr, CString, c_int, c_uint};
 use std::process::exit;
 
@@ -20,7 +20,10 @@ macro_rules! CHECK_ERR {
     };
 }
 
-static hello: &CStr = c"hello world";
+static hello: &CStr = c"hello, hello!";
+/* "hello world" would be more standard, but the repeated "hello"
+ * stresses the compression code better, sorry...
+ */
 
 fn strcpy(dest: &mut [Byte], source: &CStr) {
     let source = source.to_bytes_with_nul();
@@ -76,7 +79,7 @@ unsafe fn test_gzio(
         exit(1);
     }
 
-    if gzwrite(file, hello.as_ptr() as voidp, len as c_uint) != len {
+    if gzwrite(file, hello.as_ptr() as voidnp, len as c_uint) != len {
         eprintln!("gzwrite err: {}", CStr::from_ptr(gzerror(file, &mut err)).to_string_lossy());
     }
     gzclose(file);
@@ -87,7 +90,7 @@ unsafe fn test_gzio(
     }
     strcpy(&mut uncompr, c"garbage");
 
-    uncomprLen = gzread(file, uncompr.as_mut_ptr() as voidp, uncomprLen as c_uint);
+    uncomprLen = gzread(file, uncompr.as_mut_ptr() as voidnp, uncomprLen as c_uint);
     if uncomprLen != len {
         eprintln!("gzread err: {}", CStr::from_ptr(gzerror(file, &mut err)).to_string_lossy());
     }

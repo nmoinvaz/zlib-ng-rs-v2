@@ -21,14 +21,17 @@ unsafe extern "C" {
     #[cfg_attr(windows, link_name = "_fdopen")]
     fn fdopen(fd: c_int, mode: *const c_char) -> *mut FILE;
     fn feof(file: *mut FILE) -> c_int;
+    fn fflush(file: *mut FILE) -> c_int;
     fn fopen(path: *const c_char, mode: *const c_char) -> *mut FILE;
     fn fprintf(file: *mut FILE, format: *const c_char, ...) -> c_int;
     fn fputc(c: c_int, file: *mut FILE) -> c_int;
     fn fread(ptr: voidp, size: usize, nitems: usize, file: *mut FILE) -> usize;
     fn fscanf(file: *mut FILE, format: *const c_char, ...) -> c_int;
+    fn free(ptr: voidp);
     fn fseek(file: *mut FILE, offset: c_long, whence: c_int) -> c_int;
     fn fwrite(ptr: voidp, size: usize, nitems: usize, file: *mut FILE) -> usize;
     fn getc(file: *mut FILE) -> c_int;
+    fn malloc(size: usize) -> voidp;
     fn sprintf(s: *mut c_char, format: *const c_char, ...) -> c_int;
     fn strcat(dest: *mut c_char, source: *const c_char) -> *mut c_char;
     fn strcpy(dest: *mut c_char, source: *const c_char) -> *mut c_char;
@@ -39,13 +42,13 @@ const Z_BUFSIZE: uInt = 4096;
 
 macro_rules! ALLOC {
     ($size:expr) => {
-        zcalloc(null_mut(), 1, $size as c_uint)
+        malloc($size as usize)
     };
 }
 macro_rules! TRYFREE {
     ($p:expr) => {
         if !$p.is_null() {
-            zcfree(null_mut(), $p as voidp);
+            free($p as voidp);
         }
     };
 }
@@ -107,7 +110,7 @@ unsafe fn destroy(s: *mut gz_stream) -> c_int {
     if (*s).z_err < 0 {
         err = (*s).z_err;
     }
-    zcfree(null_mut(), s as voidp);
+    TRYFREE!(s);
     err
 }
 
@@ -122,6 +125,7 @@ unsafe fn destroy(s: *mut gz_stream) -> c_int {
 */
 unsafe fn gz_open(path: *const c_char, mode: *const c_char, fd: c_int) -> gzFile {
     let err: c_int;
+    let mut level: c_int = Z_DEFAULT_COMPRESSION; /* compression level */
     let mut p: *const c_char = mode;
     let s = ALLOC!(size_of::<gz_stream>()) as *mut gz_stream;
 
@@ -159,6 +163,9 @@ unsafe fn gz_open(path: *const c_char, mode: *const c_char, fd: c_int) -> gzFile
         if *p as Byte == b'w' {
             (*s).mode = b'w';
         }
+        if *p as Byte >= b'1' && *p as Byte <= b'9' {
+            level = *p as c_int - b'0' as c_int;
+        }
         p = p.add(1);
         if *p.sub(1) == 0 {
             break;
@@ -170,7 +177,7 @@ unsafe fn gz_open(path: *const c_char, mode: *const c_char, fd: c_int) -> gzFile
     }
 
     if (*s).mode == b'w' {
-        err = deflateInit2(&raw mut (*s).stream, Z_DEFAULT_COMPRESSION, DEFLATED, -MAX_WBITS, DEF_MEM_LEVEL, 0);
+        err = deflateInit2(&raw mut (*s).stream, level, DEFLATED, -MAX_WBITS, DEF_MEM_LEVEL, 0);
         /* windowBits is passed < 0 to suppress zlib header */
 
         (*s).outbuf = ALLOC!(Z_BUFSIZE) as *mut Byte;
@@ -275,7 +282,7 @@ pub unsafe extern "C" fn gzdopen(fd: c_int, mode: *const c_char) -> gzFile {
    gzread returns the number of bytes actually read (0 for end of file).
 */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn gzread(file: gzFile, buf: voidp, mut len: c_uint) -> c_int {
+pub unsafe extern "C" fn gzread(file: gzFile, buf: voidnp, mut len: c_uint) -> c_int {
     let s = file as *mut gz_stream;
 
     if s.is_null() || (*s).mode != b'r' {
@@ -283,7 +290,7 @@ pub unsafe extern "C" fn gzread(file: gzFile, buf: voidp, mut len: c_uint) -> c_
     }
 
     if (*s).transparent != 0 {
-        let mut n: c_uint = 0;
+        let mut n: c_int = 0;
         let mut b: *mut Byte = buf as *mut Byte;
         /* Copy the first two (non-magic) bytes if not done already */
         while (*s).stream.avail_in > 0 && len > 0 {
@@ -295,7 +302,7 @@ pub unsafe extern "C" fn gzread(file: gzFile, buf: voidp, mut len: c_uint) -> c_
             n += 1;
         }
         if len == 0 {
-            return n as c_int;
+            return n;
         }
         return (n as usize + fread(b as voidp, 1, len as usize, (*s).file)) as c_int;
     }
@@ -341,7 +348,7 @@ pub unsafe extern "C" fn gzread(file: gzFile, buf: voidp, mut len: c_uint) -> c_
    gzwrite returns the number of bytes actually written (0 in case of error).
 */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn gzwrite(file: gzFile, buf: voidp, len: c_uint) -> c_int {
+pub unsafe extern "C" fn gzwrite(file: gzFile, buf: voidnp, len: c_uint) -> c_int {
     let s = file as *mut gz_stream;
 
     if s.is_null() || (*s).mode != b'w' {
@@ -416,6 +423,7 @@ pub unsafe extern "C" fn gzflush(file: gzFile, flush: c_int) -> c_int {
             break;
         }
     }
+    fflush((*s).file);
     if (*s).z_err == Z_STREAM_END { Z_OK } else { (*s).z_err }
 }
 

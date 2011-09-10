@@ -5,7 +5,7 @@
 
 /* $Id: adler32.c,v 1.6 1995/05/03 17:27:08 jloup Exp $ */
 
-use crate::zutil::*;
+use crate::zlib::*;
 use core::ffi::{c_int, c_ulong};
 
 const BASE: c_ulong = 65521; /* largest prime smaller than 65536 */
@@ -34,7 +34,7 @@ macro_rules! DO16 {
 
 /* ========================================================================= */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn adler32(adler: uLong, mut buf: *mut Byte, mut len: uInt) -> uLong {
+pub unsafe extern "C" fn adler32(adler: uLong, mut buf: *mut Bytef, mut len: uInt) -> uLong {
     let mut s1: c_ulong = adler & 0xffff;
     let mut s2: c_ulong = (adler >> 16) & 0xffff;
     let mut k: c_int;

@@ -20,6 +20,8 @@ use crate::zutil::*;
 use core::ffi::c_int;
 use inflate_block_mode::*;
 
+pub type inflate_blocks_statef = inflate_blocks_state;
+
 /* Table for deflate from PKZIP's appnote.txt. */
 static border: [usize; 19] = [ /* Order of the bit length code lengths */
         16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15];
@@ -71,9 +73,9 @@ static border: [usize; 19] = [ /* Order of the bit length code lengths */
 
 
 pub unsafe fn inflate_blocks_reset(
-    s: *mut inflate_blocks_state,
+    s: *mut inflate_blocks_statef,
     z: *mut z_stream,
-    c: *mut uLong, /* check value on output */
+    c: *mut uLongf, /* check value on output */
 ) {
     if (*s).checkfn.is_some() {
         *c = (*s).check;
@@ -102,14 +104,14 @@ pub unsafe fn inflate_blocks_new(
     z: *mut z_stream,
     c: check_func, /* check function */
     w: uInt,       /* window size */
-) -> *mut inflate_blocks_state {
-    let s: *mut inflate_blocks_state;
+) -> *mut inflate_blocks_statef {
+    let s: *mut inflate_blocks_statef;
 
-    s = ZALLOC!(z, 1, size_of::<inflate_blocks_state>()) as *mut inflate_blocks_state;
+    s = ZALLOC!(z, 1, size_of::<inflate_blocks_state>()) as *mut inflate_blocks_statef;
     if s.is_null() {
         return s;
     }
-    (*s).window = ZALLOC!(z, 1, w) as *mut Byte;
+    (*s).window = ZALLOC!(z, 1, w) as *mut Bytef;
     if (*s).window.is_null() {
         ZFREE!(z, s);
         return core::ptr::null_mut();
@@ -124,16 +126,16 @@ pub unsafe fn inflate_blocks_new(
 
 
 pub unsafe fn inflate_blocks(
-    s: *mut inflate_blocks_state,
+    s: *mut inflate_blocks_statef,
     z: *mut z_stream,
     mut r: c_int, /* initial return code */
 ) -> c_int {
     let mut t: uInt;      /* temporary storage */
     let mut b: uLong;     /* bit buffer */
     let mut k: uInt;      /* bits in bit buffer */
-    let mut p: *mut Byte; /* input data pointer */
+    let mut p: *mut Bytef; /* input data pointer */
     let mut n: uInt;      /* bytes available there */
-    let mut q: *mut Byte; /* output window write pointer */
+    let mut q: *mut Bytef; /* output window write pointer */
     let mut m: uInt;      /* bytes to end of window or read pointer */
 
     infutil_defines!($, s, z, r, b, k, p, n, q, m);
@@ -191,7 +193,7 @@ pub unsafe fn inflate_blocks(
             }
             LENS => {
                 NEEDBITS!(32);
-                if !b >> 16 != (b & 0xffff) {
+                if (!b >> 16) != (b & 0xffff) {
                     (*s).mode = BAD;
                     (*z).msg = c"invalid stored block lengths".as_ptr().cast_mut();
                     r = Z_DATA_ERROR;
@@ -249,7 +251,7 @@ pub unsafe fn inflate_blocks(
                 if t < 19 {
                     t = 19;
                 }
-                (*s).sub.trees.blens = ZALLOC!(z, t, size_of::<uInt>()) as *mut uInt;
+                (*s).sub.trees.blens = ZALLOC!(z, t, size_of::<uInt>()) as *mut uIntf;
                 if (*s).sub.trees.blens.is_null() {
                     r = Z_MEM_ERROR;
                     LEAVE!()
@@ -337,10 +339,10 @@ pub unsafe fn inflate_blocks(
                     let (mut bl, mut bd): (uInt, uInt);
                     let mut tl: *mut inflate_huft = core::ptr::null_mut();
                     let mut td: *mut inflate_huft = core::ptr::null_mut();
-                    let c: *mut inflate_codes_state;
+                    let c: *mut inflate_codes_statef;
 
-                    bl = 9;
-                    bd = 6;
+                    bl = 9; /* must be <= 9 for lookahead assumptions */
+                    bd = 6; /* must be <= 9 for lookahead assumptions */
                     t = (*s).sub.trees.table;
                     let e: c_int = inflate_trees_dynamic(
                         257 + (t & 0x1f),
@@ -426,9 +428,9 @@ pub unsafe fn inflate_blocks(
 
 
 pub unsafe fn inflate_blocks_free(
-    s: *mut inflate_blocks_state,
+    s: *mut inflate_blocks_statef,
     z: *mut z_stream,
-    c: *mut uLong, /* check value on output */
+    c: *mut uLongf, /* check value on output */
 ) -> c_int {
     inflate_blocks_reset(s, z, c);
     ZFREE!(z, (*s).window);

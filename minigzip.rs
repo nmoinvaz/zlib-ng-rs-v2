@@ -15,7 +15,7 @@
 
 /* $Id: minigzip.c,v 1.5 1995/05/03 17:27:11 jloup Exp $ */
 
-use gz::zlib::*;
+use z::zlib::*;
 use std::ffi::{CStr, CString, OsStr, OsString, c_int, c_uint};
 use std::fs::{File, remove_file};
 use std::io::{Read, Write, stdin, stdout};
@@ -33,6 +33,9 @@ fn set_binary_mode(fd: c_int) {
 }
 #[cfg(not(any(windows, target_os = "cygwin")))]
 fn set_binary_mode(_fd: c_int) {}
+
+const GZ_SUFFIX: &CStr = c".gz";
+const SUFFIX_LEN: usize = GZ_SUFFIX.to_bytes_with_nul().len();
 
 const BUFLEN: usize = 4096;
 
@@ -76,7 +79,7 @@ unsafe fn gz_compress(mut r#in: impl Read, out: gzFile) {
             break;
         }
 
-        if gzwrite(out, buf.as_mut_ptr() as voidp, len as c_uint) != len as c_int {
+        if gzwrite(out, buf.as_mut_ptr() as voidnp, len as c_uint) != len as c_int {
             error(&gzerror_string(out));
         }
     }
@@ -94,7 +97,7 @@ unsafe fn gz_uncompress(r#in: gzFile, mut out: impl Write) {
     let mut len: c_int;
 
     loop {
-        len = gzread(r#in, buf.as_mut_ptr() as voidp, buf.len() as c_uint);
+        len = gzread(r#in, buf.as_mut_ptr() as voidnp, buf.len() as c_uint);
         if len < 0 {
             error(&gzerror_string(r#in));
         }
@@ -122,13 +125,13 @@ unsafe fn gz_uncompress(r#in: gzFile, mut out: impl Write) {
  */
 unsafe fn file_compress(file: &OsStr) {
     let mut outfile: OsString = file.to_owned();
-    outfile.push(".gz");
+    outfile.push(GZ_SUFFIX.to_str().unwrap());
 
     let r#in = match File::open(file) {
         Ok(r#in) => r#in,
         Err(err) => perror(&file.to_string_lossy(), err),
     };
-    let out: gzFile = gzopen(c_string(&outfile).as_ptr(), c"wb".as_ptr());
+    let out: gzFile = gzopen(c_string(&outfile).as_ptr(), c"wb".as_ptr()); /* use "wb9" for maximal compression */
     if out.is_null() {
         eprintln!("{}: can't gzopen {}", prog.get().unwrap(), outfile.to_string_lossy());
         exit(1);
@@ -147,14 +150,14 @@ unsafe fn file_uncompress(file: &OsStr) {
     let outfile: OsString;
     let len = file.len();
 
-    if len > 3 && file.as_encoded_bytes().ends_with(b".gz") {
+    if len > SUFFIX_LEN && &file.as_encoded_bytes()[len - SUFFIX_LEN..] == GZ_SUFFIX.to_bytes() {
         infile = file.to_owned();
         outfile = OsString::from_encoded_bytes_unchecked(file.as_encoded_bytes()[..len - 3].to_vec());
     } else {
         outfile = file.to_owned();
         infile = {
             let mut buf = file.to_owned();
-            buf.push(".gz");
+            buf.push(GZ_SUFFIX.to_str().unwrap());
             buf
         };
     }
@@ -202,7 +205,7 @@ fn main() {
                 }
                 gz_uncompress(file, stdout().lock());
             } else {
-                file = gzdopen(1, c"wb".as_ptr());
+                file = gzdopen(1, c"wb".as_ptr()); /* "wb9" for max compr. */
                 if file.is_null() {
                     error("can't gzdopen stdout");
                 }

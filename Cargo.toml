@@ -1,6 +1,6 @@
 [package]
 name = "zlib"
-version = "0.9.3"
+version = "0.9.4"
 edition = "2024"
 license = "Zlib"
 description = "Rust translation of the zlib general purpose compression library"
@@ -9,7 +9,7 @@ autobins = false
 autoexamples = false
 
 [lib]
-name = "gz"
+name = "z"
 path = "lib.rs"
 crate-type = ["rlib", "staticlib"]
 test = false
