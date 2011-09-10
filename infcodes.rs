@@ -1,5 +1,5 @@
 /* infcodes.rs -- header to use infcodes.rs
- * Copyright (C) 1995-1998 Mark Adler
+ * Copyright (C) 1995-2002 Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -9,7 +9,7 @@
  */
 
 /* infcodes.rs -- process literals and length/distance pairs
- * Copyright (C) 1995-1998 Mark Adler
+ * Copyright (C) 1995-2002 Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -212,11 +212,10 @@ pub unsafe fn inflate_codes(s: *mut inflate_blocks_statef, z: z_streamp, mut r: 
                 (*c).mode = COPY;
             }
             COPY => { /* o: copying bytes in window, waiting for space */
-                f = if (q.offset_from((*s).window) as usize) < (*c).sub.copy.dist as usize {
-                    (*s).end.offset(-((*c).sub.copy.dist as isize - q.offset_from((*s).window)))
-                } else {
-                    q.sub((*c).sub.copy.dist as usize)
-                };
+                f = q.wrapping_sub((*c).sub.copy.dist as usize);
+                while f < (*s).window { /* modulo window size-"while" instead */
+                    f = f.wrapping_offset((*s).end.offset_from((*s).window)); /* of "if" handles invalid distances */
+                }
                 while (*c).len != 0 {
                     NEEDOUT!();
                     OUTBYTE!(*f);

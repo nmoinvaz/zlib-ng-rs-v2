@@ -1,5 +1,5 @@
 /* infblock.rs -- header to use infblock.rs
- * Copyright (C) 1995-1998 Mark Adler
+ * Copyright (C) 1995-2002 Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -9,7 +9,7 @@
  */
 
 /* infblock.rs -- interpret and process block types to last block
- * Copyright (C) 1995-1998 Mark Adler
+ * Copyright (C) 1995-2002 Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -281,8 +281,8 @@ pub unsafe fn inflate_blocks(
                     z,
                 );
                 if r != Z_OK {
-                    ZFREE!(z, (*s).sub.trees.blens);
                     if r == Z_DATA_ERROR {
+                        ZFREE!(z, (*s).sub.trees.blens);
                         (*s).mode = BAD;
                     }
                     LEAVE!()
@@ -357,9 +357,9 @@ pub unsafe fn inflate_blocks(
                         (*s).hufts,
                         z,
                     );
-                    ZFREE!(z, (*s).sub.trees.blens);
                     if e != Z_OK {
                         if e == Z_DATA_ERROR {
+                            ZFREE!(z, (*s).sub.trees.blens);
                             (*s).mode = BAD;
                         }
                         r = e;
@@ -373,6 +373,7 @@ pub unsafe fn inflate_blocks(
                     }
                     (*s).sub.decode.codes = c;
                 }
+                ZFREE!(z, (*s).sub.trees.blens);
                 (*s).mode = CODES;
             }
             CODES => {
