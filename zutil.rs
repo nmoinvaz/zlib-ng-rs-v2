@@ -1,0 +1,196 @@
+/* zutil.rs -- internal interface and configuration of the compression library
+ * Copyright (C) 1995 Jean-loup Gailly.
+ * For conditions of distribution and use, see copyright notice in zlib.rs
+ */
+
+/* WARNING: this file should *not* be used by applications. It is
+   part of the implementation of the compression library and is
+   subject to change. Applications should only use zlib.rs.
+ */
+
+/* $Id: zutil.h,v 1.4 1995/04/14 10:22:17 jloup Exp $ */
+
+use core::ffi::{CStr, c_char, c_int, c_uint, c_ulong};
+
+pub use crate::zlib::*;
+
+pub type uch = u8;
+pub type ush = u16;
+pub type ulg = c_ulong;
+
+macro_rules! ERR_RETURN {
+    ($strm:expr, $err:expr) => {{
+        (*$strm).msg = $crate::zutil::z_errmsg[(1 - $err) as usize];
+        return $err;
+    }};
+}
+/* To be used only when the state is known to be valid */
+
+        /* common constants */
+
+pub const DEFLATED: c_int = 8;
+
+pub const WBITS: c_int = 15; /* 32K window */
+
+pub const MEM_LEVEL: c_int = 8;
+
+pub const STORED_BLOCK: c_int = 0;
+pub const STATIC_TREES: c_int = 1;
+pub const DYN_TREES: c_int = 2;
+/* The three kinds of block type */
+
+pub const MIN_MATCH: uInt = 3;
+pub const MAX_MATCH: uInt = 258;
+/* The minimum and maximum match lengths */
+
+        /* target dependencies */
+
+#[cfg(windows)] /* Windows NT */
+pub const OS_CODE: c_int = 0x0b;
+
+        /* Common defaults */
+
+#[cfg(not(windows))]
+pub const OS_CODE: c_int = 0x03; /* assume Unix */
+
+         /* functions */
+
+#[cfg(feature = "have_strerror")]
+pub unsafe fn zstrerror(errnum: c_int) -> *mut c_char {
+    unsafe extern "C" {
+        fn strerror(errnum: c_int) -> *mut c_char;
+    }
+    strerror(errnum)
+}
+#[cfg(not(feature = "have_strerror"))]
+pub unsafe fn zstrerror(errnum: c_int) -> *mut c_char {
+    c"".as_ptr().cast_mut()
+}
+
+pub unsafe fn errno() -> *mut c_int {
+    unsafe extern "C" {
+        #[cfg_attr(any(target_vendor = "apple", target_os = "freebsd"), link_name = "__error")]
+        #[cfg_attr(any(target_os = "openbsd", target_os = "netbsd", target_os = "android"), link_name = "__errno")]
+        #[cfg_attr(any(target_os = "linux", target_os = "dragonfly"), link_name = "__errno_location")]
+        #[cfg_attr(windows, link_name = "_errno")]
+        fn errno_location() -> *mut c_int;
+    }
+    errno_location()
+}
+
+pub unsafe fn zmemcpy(dest: *mut Byte, source: *const Byte, len: uInt) {
+    core::ptr::copy_nonoverlapping(source, dest, len as usize);
+}
+
+pub unsafe fn zmemzero(dest: *mut Byte, len: uInt) {
+    core::ptr::write_bytes(dest, 0, len as usize);
+}
+
+/* Diagnostic functions */
+pub const verbose: c_int = 0;
+
+macro_rules! Assert {
+    ($cond:expr, $msg:expr) => {
+        #[cfg(feature = "debug")]
+        if !$cond {
+            $crate::zutil::z_error($msg);
+        }
+    };
+}
+macro_rules! Trace {
+    ($($x:tt)*) => {
+        #[cfg(feature = "debug")]
+        eprint!($($x)*);
+    };
+}
+macro_rules! Tracev {
+    ($($x:tt)*) => {
+        #[cfg(feature = "debug")]
+        if $crate::zutil::verbose > 0 {
+            eprint!($($x)*);
+        }
+    };
+}
+macro_rules! Tracevv {
+    ($($x:tt)*) => {
+        #[cfg(feature = "debug")]
+        if $crate::zutil::verbose > 1 {
+            eprint!($($x)*);
+        }
+    };
+}
+macro_rules! Tracec {
+    ($c:expr, $($x:tt)*) => {
+        #[cfg(feature = "debug")]
+        if $crate::zutil::verbose > 0 && $c {
+            eprint!($($x)*);
+        }
+    };
+}
+macro_rules! Tracecv {
+    ($c:expr, $($x:tt)*) => {
+        #[cfg(feature = "debug")]
+        if $crate::zutil::verbose > 1 && $c {
+            eprint!($($x)*);
+        }
+    };
+}
+
+macro_rules! ZALLOC {
+    ($strm:expr, $items:expr, $size:expr) => {
+        (*$strm).zalloc.unwrap()((*$strm).opaque, $items as $crate::zconf::uInt, $size as $crate::zconf::uInt)
+    };
+}
+macro_rules! ZFREE {
+    ($strm:expr, $addr:expr) => {
+        (*$strm).zfree.unwrap()((*$strm).opaque, $addr as $crate::zconf::voidp)
+    };
+}
+macro_rules! TRY_FREE {
+    ($s:expr, $p:expr) => {
+        if !$p.is_null() {
+            ZFREE!($s, $p);
+        }
+    };
+}
+
+/* zutil.rs -- target dependent utility functions for the compression library
+ * Copyright (C) 1995 Jean-loup Gailly.
+ * For conditions of distribution and use, see copyright notice in zlib.rs
+ */
+
+/* $Id: zutil.c,v 1.3 1995/04/10 09:52:26 jloup Exp $ */
+
+#[unsafe(no_mangle)]
+pub static mut zlib_version: *mut c_char = ZLIB_VERSION.as_ptr().cast_mut();
+
+pub static mut z_errmsg: [*mut c_char; 8] = [ /* indexed by 1-zlib_error */
+    c"stream end".as_ptr().cast_mut(),          /* Z_STREAM_END    1 */
+    c"".as_ptr().cast_mut(),                    /* Z_OK            0 */
+    c"file error".as_ptr().cast_mut(),          /* Z_ERRNO        (-1) */
+    c"stream error".as_ptr().cast_mut(),        /* Z_STREAM_ERROR (-2) */
+    c"data error".as_ptr().cast_mut(),          /* Z_DATA_ERROR   (-3) */
+    c"insufficient memory".as_ptr().cast_mut(), /* Z_MEM_ERROR    (-4) */
+    c"buffer error".as_ptr().cast_mut(),        /* Z_BUF_ERROR    (-5) */
+    c"".as_ptr().cast_mut(),
+];
+
+
+pub fn z_error(m: &CStr) -> ! {
+    eprintln!("{}", m.to_string_lossy());
+    std::process::exit(1);
+}
+
+pub unsafe extern "C" fn zcalloc(opaque: voidp, items: c_uint, size: c_uint) -> voidp {
+    unsafe extern "C" {
+        fn calloc(items: usize, size: usize) -> voidp;
+    }
+    calloc(items as usize, size as usize)
+}
+
+pub unsafe extern "C" fn zcfree(opaque: voidp, ptr: voidp) {
+    unsafe extern "C" {
+        fn free(ptr: voidp);
+    }
+    free(ptr);
+}
