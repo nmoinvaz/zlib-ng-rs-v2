@@ -15,7 +15,7 @@
 
 STATICLIB=libz.a
 VER=`sed -n -e '/ZLIB_VERSION:/s/.*"\(.*\)".*/\1/p' < zlib.rs`
-VER3=`sed -n -e '/ZLIB_VERSION:/s/.*"\([0-9]*\\.[0-9]*\\.[0-9]*\)\\..*/\1/p' < zlib.rs`
+VER3=`sed -n -e '/ZLIB_VERSION:/s/.*"\([0-9]*\\.[0-9]*\\.[0-9]*\).*/\1/p' < zlib.rs`
 VER2=`sed -n -e '/ZLIB_VERSION:/s/.*"\([0-9]*\\.[0-9]*\)\\..*/\1/p' < zlib.rs`
 VER1=`sed -n -e '/ZLIB_VERSION:/s/.*"\([0-9]*\)\\..*/\1/p' < zlib.rs`
 prefix=${prefix-/usr/local}

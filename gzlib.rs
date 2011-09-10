@@ -79,6 +79,14 @@ unsafe fn gz_open(path: *const c_char, fd: c_int, mut mode: *const c_char) -> gz
         return null_mut();
     }
 
+    /* save the path name for error messages */
+    (*state).path = malloc(strlen(path) + 1) as *mut c_char;
+    if (*state).path.is_null() {
+        free(state as voidp);
+        return null_mut();
+    }
+    strcpy((*state).path, path);
+
     /* open the file with the appropriate mode (or just use fd) */
     (*state).fd = if fd != -1 {
         fd
@@ -100,14 +108,6 @@ unsafe fn gz_open(path: *const c_char, fd: c_int, mut mode: *const c_char) -> gz
     if (*state).mode == GZ_APPEND {
         (*state).mode = GZ_WRITE;   /* simplify later checks */
     }
-
-    /* save the path name for error messages */
-    (*state).path = malloc(strlen(path) + 1) as *mut c_char;
-    if (*state).path.is_null() {
-        free(state as voidp);
-        return null_mut();
-    }
-    strcpy((*state).path, path);
 
     /* save the current position for rewinding (only if reading) */
     if (*state).mode == GZ_READ {
@@ -391,7 +391,9 @@ pub unsafe extern "C" fn gzerror(file: gzFile, errnum: *mut c_int) -> *const c_c
     }
 
     /* return error information */
-    *errnum = (*state).err;
+    if !errnum.is_null() {
+        *errnum = (*state).err;
+    }
     if (*state).msg.is_null() { c"".as_ptr() } else { (*state).msg }
 }
 
