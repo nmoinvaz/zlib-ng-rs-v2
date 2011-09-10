@@ -3,7 +3,7 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-/* $Id: gzio.c,v 1.5 1995/04/29 17:13:56 jloup Exp $ */
+/* $Id: gzio.c,v 1.6 1995/04/30 19:52:21 jloup Exp $ */
 
 use crate::zutil::*;
 use core::ffi::{c_char, c_int, c_long, c_uint};
@@ -170,7 +170,7 @@ unsafe fn gz_open(path: *const c_char, mode: *const c_char, fd: c_int) -> gzFile
     }
 
     if (*s).mode == b'w' {
-        err = deflateInit2(&raw mut (*s).stream, Z_DEFAULT_COMPRESSION, DEFLATED, -WBITS, MEM_LEVEL, 0);
+        err = deflateInit2(&raw mut (*s).stream, Z_DEFAULT_COMPRESSION, DEFLATED, -MAX_WBITS, MAX_MEM_LEVEL, 0);
         /* windowBits is passed < 0 to suppress zlib header */
 
         (*s).outbuf = ALLOC!(Z_BUFSIZE) as *mut Byte;
@@ -181,7 +181,7 @@ unsafe fn gz_open(path: *const c_char, mode: *const c_char, fd: c_int) -> gzFile
             return null_mut();
         }
     } else {
-        err = inflateInit2(&raw mut (*s).stream, -WBITS);
+        err = inflateInit2(&raw mut (*s).stream, -MAX_WBITS);
         (*s).inbuf = ALLOC!(Z_BUFSIZE) as *mut Byte;
         (*s).stream.next_in = (*s).inbuf;
 
@@ -297,7 +297,7 @@ pub unsafe extern "C" fn gzread(file: gzFile, buf: voidp, mut len: c_uint) -> c_
         if len == 0 {
             return n as c_int;
         }
-        return (n as usize + fread(buf, 1, len as usize, (*s).file)) as c_int;
+        return (n as usize + fread(b as voidp, 1, len as usize, (*s).file)) as c_int;
     }
     if (*s).z_err == Z_DATA_ERROR {
         return -1; /* bad .gz file */

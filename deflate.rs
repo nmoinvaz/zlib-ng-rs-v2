@@ -8,7 +8,7 @@
    subject to change. Applications should only use zlib.rs.
  */
 
-/* $Id: deflate.h,v 1.3 1995/04/14 12:39:45 jloup Exp $ */
+/* $Id: deflate.h,v 1.4 1995/05/01 15:08:45 jloup Exp $ */
 
 use crate::trees::*;
 use crate::zutil::*;
@@ -335,7 +335,7 @@ pub(crate) use MAX_DIST;
  *
  */
 
-/* $Id: deflate.c,v 1.5 1995/04/29 16:52:05 jloup Exp $ */
+/* $Id: deflate.c,v 1.6 1995/05/01 17:23:57 jloup Exp $ */
 
 #[used]
 pub static copyright: [u8; 42] = *b" deflate Copyright 1995 Jean-loup Gailly \0";
@@ -417,10 +417,21 @@ macro_rules! INSERT_STRING {
     };
 }
 
+/* ===========================================================================
+ * Initialize the hash table (avoiding 64K overflow for 16 bit systems).
+ * prev[] will be initialized on the fly.
+ */
+macro_rules! CLEAR_HASH {
+    ($s:expr) => {
+        *(*$s).head.add(((*$s).hash_size - 1) as usize) = NIL as Pos;
+        zmemzero((*$s).head as *mut Byte, ((*$s).hash_size - 1) * size_of::<Pos>() as uInt);
+    };
+}
+
 /* ========================================================================= */
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn deflateInit(strm: *mut z_stream, level: c_int) -> c_int {
-    deflateInit2(strm, level, DEFLATED, WBITS, MEM_LEVEL, 0)
+    deflateInit2(strm, level, DEFLATED, MAX_WBITS, MAX_MEM_LEVEL, 0)
     /* To do: ignore strm->next_in if we use it as window */
 }
 
@@ -632,6 +643,15 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: c_int) -> c_int {
                 return Z_OK;
             }
         }
+        /* ??? remember Z_FULL_FLUSH if we didn't have enough space */
+        if flush == Z_FULL_FLUSH {
+            ct_stored_block(state, core::ptr::null_mut(), 0, 0); /* special marker */
+            flush_pending(strm);
+            CLEAR_HASH!(state); /* forget history */
+            if (*strm).avail_out == 0 {
+                return Z_OK;
+            }
+        }
     }
     Assert!((*strm).avail_out > 0, c"bug2");
 
@@ -715,12 +735,7 @@ unsafe fn read_buf(strm: *mut z_stream, buf: *mut Byte, size: c_uint) -> c_int {
 unsafe fn lm_init(s: *mut deflate_state) {
     (*s).window_size = 2 * (*s).w_size as ulg;
 
-
-    /* Initialize the hash table (avoiding 64K overflow for 16 bit systems).
-     * prev[] will be initialized on the fly.
-     */
-    *(*s).head.add(((*s).hash_size - 1) as usize) = NIL as Pos;
-    zmemzero((*s).head as *mut Byte, ((*s).hash_size - 1) * size_of::<Pos>() as uInt);
+    CLEAR_HASH!(s);
 
     /* Set the default configuration parameters:
      */
@@ -1292,8 +1307,8 @@ unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> c_int {
     }
     if (*s).match_available != 0 {
         ct_tally(s, 0, *(*s).window.add((*s).strstart as usize - 1) as c_int);
+        (*s).match_available = 0;
     }
-
     FLUSH_BLOCK!(s, flush == Z_FINISH);
     0
 }

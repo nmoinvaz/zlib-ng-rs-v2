@@ -15,14 +15,13 @@ use inflate_mode::*;
 enum inflate_mode {
     METHOD, /* waiting for method byte */
     FLAG,   /* waiting for flag byte */
-    START,  /* make new blocks state */
     BLOCKS, /* decompressing blocks */
     CHECK4, /* four check bytes to go */
     CHECK3, /* three check bytes to go */
     CHECK2, /* two check bytes to go */
     CHECK1, /* one check byte to go */
     DONE,   /* finished check, done */
-    INF_ERROR, /* got an error--stay here */
+    BAD,    /* got an error--stay here */
 }
 
 /* inflate private state */
@@ -38,13 +37,14 @@ struct inflate_state {
     /* mode independent information */
     nowrap: c_int, /* flag for no wrapper */
     wbits: uInt,   /* log2(window size)  (8..15, defaults to 15) */
+    blocks: *mut inflate_blocks_state, /* current inflate_blocks state */
 }
 
 #[repr(C)]
 union inflate_sub {
-    method: uInt,                      /* if FLAGS, method byte */
-    blocks: *mut inflate_blocks_state, /* if BLOCKS, current state */
-    check: inflate_check,              /* if CHECK, check values to compare */
+    method: uInt,         /* if FLAGS, method byte */
+    check: inflate_check, /* if CHECK, check values to compare */
+    marker: uInt,         /* if BAD, inflateSync's marker bytes count */
 }
 
 #[repr(C)]
@@ -56,8 +56,38 @@ struct inflate_check {
 
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn inflateInit(z: *mut z_stream) -> c_int {
-    inflateInit2(z, WBITS)
+pub unsafe extern "C" fn inflateReset(z: *mut z_stream) -> c_int {
+    let mut c: uLong = 0;
+
+    if z.is_null() || (*z).state.is_null() {
+        return Z_STREAM_ERROR;
+    }
+    let state = (*z).state as *mut inflate_state;
+    (*z).total_out = 0;
+    (*z).total_in = 0;
+    (*z).msg = core::ptr::null_mut();
+    (*state).mode = if (*state).nowrap != 0 { BLOCKS } else { METHOD };
+    inflate_blocks_reset((*state).blocks, z, &mut c);
+    Trace!("inflate: reset\n");
+    Z_OK
+}
+
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn inflateEnd(z: *mut z_stream) -> c_int {
+    let mut c: uLong = 0;
+
+    if z.is_null() || (*z).state.is_null() || (*z).zfree.is_none() {
+        return Z_STREAM_ERROR;
+    }
+    let state = (*z).state as *mut inflate_state;
+    if !(*state).blocks.is_null() {
+        inflate_blocks_free((*state).blocks, z, &mut c);
+    }
+    ZFREE!(z, state);
+    (*z).state = core::ptr::null_mut();
+    Trace!("inflate: end\n");
+    Z_OK
 }
 
 
@@ -73,22 +103,18 @@ pub unsafe extern "C" fn inflateInit2(z: *mut z_stream, mut w: c_int) -> c_int {
     if (*z).zfree.is_none() {
         (*z).zfree = Some(zcfree);
     }
-    (*z).total_out = 0;
-    (*z).total_in = 0;
-    (*z).msg = core::ptr::null_mut();
     (*z).state = ZALLOC!(z, 1, size_of::<inflate_state>()) as *mut internal_state;
     if (*z).state.is_null() {
         return Z_MEM_ERROR;
     }
     let state = (*z).state as *mut inflate_state;
-    (*state).mode = METHOD;
+    (*state).blocks = core::ptr::null_mut();
 
     /* handle undocumented nowrap option (no zlib header or check) */
     (*state).nowrap = 0;
     if w < 0 {
         w = -w;
         (*state).nowrap = 1;
-        (*state).mode = START;
     }
 
     /* set window size */
@@ -97,7 +123,24 @@ pub unsafe extern "C" fn inflateInit2(z: *mut z_stream, mut w: c_int) -> c_int {
         return Z_STREAM_ERROR;
     }
     (*state).wbits = w as uInt;
+
+    /* create inflate_blocks state */
+    (*state).blocks = inflate_blocks_new(z, if (*state).nowrap != 0 { None } else { Some(adler32) }, 1 << w);
+    if (*state).blocks.is_null() {
+        inflateEnd(z);
+        return Z_MEM_ERROR;
+    }
+    Trace!("inflate: allocated\n");
+
+    /* reset state */
+    inflateReset(z);
     Z_OK
+}
+
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn inflateInit(z: *mut z_stream) -> c_int {
+    inflateInit2(z, DEF_WBITS)
 }
 
 
@@ -105,8 +148,15 @@ pub unsafe extern "C" fn inflateInit2(z: *mut z_stream, mut w: c_int) -> c_int {
 pub unsafe extern "C" fn inflate(z: *mut z_stream, f: c_int) -> c_int {
     let mut r: c_int = f; /* to avoid warning about unused f */
     let mut b: uInt;
-    let mut c: uLong = 0;
 
+    macro_rules! NEEDBYTE {
+        () => {
+            if (*z).avail_in == 0 {
+                return r;
+            }
+            r = Z_OK;
+        };
+    }
     macro_rules! NEXTBYTE {
         () => {{
             (*z).avail_in -= 1;
@@ -124,153 +174,141 @@ pub unsafe extern "C" fn inflate(z: *mut z_stream, f: c_int) -> c_int {
     loop {
         match (*state).mode {
             METHOD => {
-                if (*z).avail_in == 0 {
-                    return r;
-                }
-                r = Z_OK;
+                NEEDBYTE!();
                 (*state).sub.method = NEXTBYTE!() as uInt;
                 if (*state).sub.method & (0xf != DEFLATED) as uInt != 0 {
-                    (*state).mode = INF_ERROR;
+                    (*state).mode = BAD;
                     (*z).msg = c"unknown compression method".as_ptr().cast_mut();
-                    return Z_DATA_ERROR;
+                    (*state).sub.marker = 5; /* can't try inflateSync */
+                    continue;
                 }
                 if ((*state).sub.method >> 4) + 8 > (*state).wbits {
-                    (*state).mode = INF_ERROR;
+                    (*state).mode = BAD;
                     (*z).msg = c"invalid window size".as_ptr().cast_mut();
-                    return Z_DATA_ERROR;
+                    (*state).sub.marker = 5; /* can't try inflateSync */
+                    continue;
                 }
                 (*state).mode = FLAG;
             }
             FLAG => {
-                if (*z).avail_in == 0 {
-                    return r;
-                }
-                r = Z_OK;
+                NEEDBYTE!();
                 b = NEXTBYTE!() as uInt;
                 if b & 0x20 != 0 {
-                    (*state).mode = INF_ERROR;
+                    (*state).mode = BAD;
                     (*z).msg = c"invalid reserved bit".as_ptr().cast_mut();
-                    return Z_DATA_ERROR;
+                    (*state).sub.marker = 5; /* can't try inflateSync */
+                    continue;
                 }
                 if (((*state).sub.method << 8) + b) % 31 != 0 {
-                    (*state).mode = INF_ERROR;
+                    (*state).mode = BAD;
                     (*z).msg = c"incorrect header check".as_ptr().cast_mut();
-                    return Z_DATA_ERROR;
+                    (*state).sub.marker = 5; /* can't try inflateSync */
+                    continue;
                 }
-                (*state).mode = START;
-            }
-            START => {
-                (*state).sub.blocks = inflate_blocks_new(
-                    z,
-                    if (*state).nowrap != 0 { None } else { Some(adler32) },
-                    1 << (*state).wbits,
-                );
-                if (*state).sub.blocks.is_null() {
-                    return Z_MEM_ERROR;
-                }
+                Trace!("inflate: zlib header ok\n");
                 (*state).mode = BLOCKS;
             }
             BLOCKS => {
-                r = inflate_blocks((*state).sub.blocks, z, r);
+                r = inflate_blocks((*state).blocks, z, r);
+                if r == Z_DATA_ERROR {
+                    (*state).mode = BAD;
+                    (*state).sub.marker = 0; /* can try inflateSync */
+                    continue;
+                }
                 if r != Z_STREAM_END {
                     return r;
                 }
-                inflate_blocks_free((*state).sub.blocks, z, &mut c);
+                r = Z_OK;
+                inflate_blocks_reset((*state).blocks, z, &raw mut (*state).sub.check.was);
                 if (*state).nowrap != 0 {
                     (*state).mode = DONE;
                     continue;
                 }
-                (*state).sub.check.was = c;
                 (*state).mode = CHECK4;
             }
             CHECK4 => {
-                if (*z).avail_in == 0 {
-                    return r;
-                }
-                r = Z_OK;
+                NEEDBYTE!();
                 (*state).sub.check.need = (NEXTBYTE!() as uLong) << 24;
                 (*state).mode = CHECK3;
             }
             CHECK3 => {
-                if (*z).avail_in == 0 {
-                    return r;
-                }
-                r = Z_OK;
+                NEEDBYTE!();
                 (*state).sub.check.need += (NEXTBYTE!() as uLong) << 16;
                 (*state).mode = CHECK2;
             }
             CHECK2 => {
-                if (*z).avail_in == 0 {
-                    return r;
-                }
-                r = Z_OK;
+                NEEDBYTE!();
                 (*state).sub.check.need += (NEXTBYTE!() as uLong) << 8;
                 (*state).mode = CHECK1;
             }
             CHECK1 => {
-                if (*z).avail_in == 0 {
-                    return r;
-                }
-                r = Z_OK;
+                NEEDBYTE!();
                 (*state).sub.check.need += NEXTBYTE!() as uLong;
+
                 if (*state).sub.check.was != (*state).sub.check.need {
-                    (*state).mode = INF_ERROR;
+                    (*state).mode = BAD;
                     (*z).msg = c"incorrect data check".as_ptr().cast_mut();
-                    return Z_DATA_ERROR;
+                    (*state).sub.marker = 5; /* can't try inflateSync */
+                    continue;
                 }
+                Trace!("inflate: zlib check ok\n");
                 (*state).mode = DONE;
             }
             DONE => return Z_STREAM_END,
-            INF_ERROR => return Z_DATA_ERROR,
+            BAD => return Z_DATA_ERROR,
         }
     }
 }
 
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn inflateEnd(z: *mut z_stream) -> c_int {
-    let mut c: uLong = 0;
+pub unsafe extern "C" fn inflateSync(z: *mut z_stream) -> c_int {
+    let mut n: uInt;           /* number of bytes to look at */
+    let mut p: *mut Byte;      /* pointer to bytes */
+    let mut m: uInt;           /* number of marker bytes found in a row */
+    let (r, w): (uLong, uLong); /* temporaries to save total_in and total_out */
 
-    if z.is_null() || (*z).state.is_null() || (*z).zfree.is_none() {
+    /* set up */
+    if z.is_null() || (*z).state.is_null() {
         return Z_STREAM_ERROR;
     }
     let state = (*z).state as *mut inflate_state;
-    if (*state).mode == BLOCKS {
-        inflate_blocks_free((*state).sub.blocks, z, &mut c);
+    if (*state).mode != BAD {
+        (*state).sub.marker = 0;
     }
-    ZFREE!(z, state);
-    (*z).state = core::ptr::null_mut();
-    Z_OK
-}
-
-
-/* inflateSync not implemented yet--this just consumes input */
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn inflateSync(z: *mut z_stream) -> c_int {
-    if z.is_null() {
-        return Z_STREAM_ERROR;
-    }
-    if (*z).avail_in == 0 {
+    n = (*z).avail_in;
+    if n == 0 {
         return Z_BUF_ERROR;
     }
-    loop {
-        (*z).total_in += 1;
-        (*z).avail_in -= 1;
-        if (*z).avail_in == 0 {
-            break;
+    p = (*z).next_in;
+    m = (*state).sub.marker;
+
+    /* search */
+    while n != 0 && m < 4 {
+        if *p == (if m < 2 { 0 } else { 0xff }) {
+            m += 1;
+        } else if *p != 0 || m > 2 {
+            m = 0;
         }
+        p = p.add(1);
+        n -= 1;
     }
-    Z_DATA_ERROR
-}
 
+    /* restore */
+    (*z).total_in += p.offset_from((*z).next_in) as uLong;
+    (*z).next_in = p;
+    (*z).avail_in = n;
+    (*state).sub.marker = m;
 
-/* inflateReset not fully implemented yet--this frees and reallocates */
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn inflateReset(z: *mut z_stream) -> c_int {
-    let r: c_int = inflateEnd(z);
-
-    if r != Z_OK {
-        return r;
+    /* return no joy or set up to restart on a new block */
+    if m != 4 {
+        return Z_DATA_ERROR;
     }
-    inflateInit(z)
+    r = (*z).total_in;
+    w = (*z).total_out;
+    inflateReset(z);
+    (*z).total_in = r;
+    (*z).total_out = w;
+    (*state).mode = BLOCKS;
+    Z_OK
 }
