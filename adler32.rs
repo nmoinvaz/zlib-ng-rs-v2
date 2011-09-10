@@ -1,5 +1,5 @@
 /* adler32.rs -- compute the Adler-32 checksum of a data stream
- * Copyright (C) 1995 Mark Adler
+ * Copyright (C) 1995-1996 Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -34,7 +34,7 @@ macro_rules! DO16 {
 
 /* ========================================================================= */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn adler32(adler: uLong, mut buf: *mut Bytef, mut len: uInt) -> uLong {
+pub unsafe extern "C" fn adler32(adler: uLong, mut buf: *const Bytef, mut len: uInt) -> uLong {
     let mut s1: c_ulong = adler & 0xffff;
     let mut s2: c_ulong = (adler >> 16) & 0xffff;
     let mut k: c_int;
