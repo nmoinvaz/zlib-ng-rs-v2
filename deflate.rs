@@ -407,7 +407,7 @@ macro_rules! _tr_tally_dist {
 /* @(#) $Id$ */
 
 #[used]
-pub static deflate_copyright: [u8; 70] = *b" deflate 1.2.3.9 Copyright 1995-2010 Jean-loup Gailly and Mark Adler \0";
+pub static deflate_copyright: [u8; 68] = *b" deflate 1.2.4 Copyright 1995-2010 Jean-loup Gailly and Mark Adler \0";
 /*
   If you use the zlib library in a product, an acknowledgment is welcome
   in the documentation of your product. If for some reason you cannot
@@ -1889,7 +1889,7 @@ unsafe fn fill_window(s: *mut deflate_state) {
  * IN assertion: strstart is set to the end of the current match.
  */
 macro_rules! FLUSH_BLOCK_ONLY {
-    ($s:expr, $eof:expr) => {
+    ($s:expr, $last:expr) => {
         _tr_flush_block(
             $s,
             if (*$s).block_start >= 0 {
@@ -1898,7 +1898,7 @@ macro_rules! FLUSH_BLOCK_ONLY {
                 core::ptr::null_mut()
             },
             ((*$s).strstart as c_long - (*$s).block_start) as ulg,
-            $eof as c_int,
+            $last as c_int,
         );
         (*$s).block_start = (*$s).strstart as c_long;
         flush_pending((*$s).strm);
@@ -1908,10 +1908,10 @@ macro_rules! FLUSH_BLOCK_ONLY {
 
 /* Same but force premature exit if necessary. */
 macro_rules! FLUSH_BLOCK {
-    ($s:expr, $eof:expr) => {
-        FLUSH_BLOCK_ONLY!($s, $eof);
+    ($s:expr, $last:expr) => {
+        FLUSH_BLOCK_ONLY!($s, $last);
         if (*(*$s).strm).avail_out == 0 {
-            return if $eof { finish_started } else { need_more };
+            return if $last { finish_started } else { need_more };
         }
     };
 }
