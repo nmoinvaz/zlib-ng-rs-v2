@@ -29,7 +29,7 @@
  *          Addison-Wesley, 1983. ISBN 0-201-06672-6.
  */
 
-/* $Id: trees.c,v 1.10 1996/05/22 11:52:34 me Exp $ */
+/* $Id: trees.c,v 1.11 1996/07/24 13:41:06 me Exp $ */
 
 use crate::deflate::*;
 use crate::zutil::*;
@@ -147,7 +147,7 @@ static mut static_bl_desc: static_tree_desc = static_tree_desc {
 macro_rules! send_code {
     ($s:expr, $c:expr, $tree:expr) => {
         #[cfg(feature = "debug")]
-        if verbose > 1 {
+        if verbose > 2 {
             eprint!("\ncd {:3} ", $c);
         }
         send_bits($s, (*$tree.add($c as usize)).fc.code as c_int, (*$tree.add($c as usize)).dl.len as c_int);

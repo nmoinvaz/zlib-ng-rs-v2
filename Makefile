@@ -20,7 +20,7 @@ TARGET=target/release
 
 LDSHARED=$(CARGO) rustc --crate-type cdylib
 
-VER=1.0.2
+VER=1.0.4
 LIBS=libz.a
 
 TAR=tar

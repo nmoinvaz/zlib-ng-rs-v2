@@ -45,7 +45,7 @@ pub union inflate_huft_more {
  */
 
 #[used]
-pub static inflate_copyright: [u8; 47] = *b" inflate 1.0.2 Copyright 1995-1996 Mark Adler \0";
+pub static inflate_copyright: [u8; 47] = *b" inflate 1.0.4 Copyright 1995-1996 Mark Adler \0";
 /*
   If you use the zlib library in a product, an acknowledgment is welcome
   in the documentation of your product. If for some reason you cannot
@@ -128,7 +128,7 @@ unsafe fn huft_build(
     e: *const uIntf,            /* list of extra bits for non-simple codes */
     mut t: *mut *mut inflate_huft, /* result: starting table */
     m: *mut uIntf,              /* maximum lookup bits, returns actual */
-    zs: *mut z_stream,          /* for zalloc function */
+    zs: z_streamp,          /* for zalloc function */
 ) -> c_int {
     let mut a: uInt;                   /* counter for codes of length k */
     let mut c: [uInt; BMAX + 1] = [0; BMAX + 1]; /* bit length count table */
@@ -367,7 +367,7 @@ pub unsafe fn inflate_trees_bits(
     c: *mut uIntf,               /* 19 code lengths */
     bb: *mut uIntf,              /* bits tree desired/actual depth */
     tb: *mut *mut inflate_huft,  /* bits tree result */
-    z: *mut z_stream,            /* for zfree function */
+    z: z_streamp,            /* for zfree function */
 ) -> c_int {
     let mut r: c_int;
 
@@ -391,7 +391,7 @@ pub unsafe fn inflate_trees_dynamic(
     bd: *mut uIntf,             /* distance desired/actual bit depth */
     tl: *mut *mut inflate_huft, /* literal/length tree result */
     td: *mut *mut inflate_huft, /* distance tree result */
-    z: *mut z_stream,           /* for zfree function */
+    z: z_streamp,           /* for zfree function */
 ) -> c_int {
     let mut r: c_int;
 
@@ -516,7 +516,7 @@ pub unsafe fn inflate_trees_fixed(
    each table. */
 pub unsafe fn inflate_trees_free(
     t: *mut inflate_huft, /* table to free */
-    z: *mut z_stream,     /* for zfree function */
+    z: z_streamp,     /* for zfree function */
 ) -> c_int {
     let mut p: *mut inflate_huft;
     let mut q: *mut inflate_huft;
