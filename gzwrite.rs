@@ -147,21 +147,21 @@ pub unsafe extern "C" fn gzwrite(file: gzFile, mut buf: voidpc, mut len: c_uint)
 
     /* get internal structure */
     if file.is_null() {
-        return -1;
+        return 0;
     }
     state = file as gz_statep;
     strm = &raw mut (*state).strm;
 
     /* check that we're writing and that there's no error */
     if (*state).mode != GZ_WRITE || (*state).err != Z_OK {
-        return -1;
+        return 0;
     }
 
     /* since an int is returned, make sure len fits in one, otherwise return
        with an error (this avoids the flaw in the interface) */
     if (len as c_int) < 0 {
         gz_error(state, Z_BUF_ERROR, c"requested length does not fit in int".as_ptr());
-        return -1;
+        return 0;
     }
 
     /* if len is zero, avoid unnecessary operations */
@@ -171,14 +171,14 @@ pub unsafe extern "C" fn gzwrite(file: gzFile, mut buf: voidpc, mut len: c_uint)
 
     /* allocate memory if this is the first time through */
     if (*state).size == 0 && gz_init(state) == -1 {
-        return -1;
+        return 0;
     }
 
     /* check for seek request */
     if (*state).seek != 0 {
         (*state).seek = 0;
         if gz_zero(state, (*state).skip as z_off_t) == -1 {
-            return -1;
+            return 0;
         }
     }
 
@@ -202,13 +202,13 @@ pub unsafe extern "C" fn gzwrite(file: gzFile, mut buf: voidpc, mut len: c_uint)
                 break;
             }
             if gz_comp(state, Z_NO_FLUSH) == -1 {
-                return -1;
+                return 0;
             }
         }
     } else {
         /* consume whatever's left in the input buffer */
         if (*strm).avail_in != 0 && gz_comp(state, Z_NO_FLUSH) == -1 {
-            return -1;
+            return 0;
         }
 
         /* directly compress user buffer to file */
@@ -216,7 +216,7 @@ pub unsafe extern "C" fn gzwrite(file: gzFile, mut buf: voidpc, mut len: c_uint)
         (*strm).next_in = buf as *mut Bytef;
         (*state).pos += len as z_off64_t;
         if gz_comp(state, Z_NO_FLUSH) == -1 {
-            return -1;
+            return 0;
         }
     }
 
@@ -274,8 +274,13 @@ pub unsafe extern "C" fn gzputc(file: gzFile, c: c_int) -> c_int {
 /* -- see zlib.rs -- */
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn gzputs(file: gzFile, str: *const c_char) -> c_int {
+    let ret: c_int;
+    let len: c_uint;
+
     /* write string */
-    gzwrite(file, str as voidpc, strlen(str) as c_uint)
+    len = strlen(str) as c_uint;
+    ret = gzwrite(file, str as voidpc, len);
+    if ret == 0 && len != 0 { -1 } else { ret }
 }
 
 /* -- see zlib.rs -- */
@@ -442,7 +447,7 @@ pub unsafe extern "C" fn gzsetparams(file: gzFile, level: c_int, strategy: c_int
 /* -- see zlib.rs -- */
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn gzclose_w(file: gzFile) -> c_int {
-    let mut ret: c_int;
+    let mut ret: c_int = 0;
     let state: gz_statep;
 
     /* get internal structure */
@@ -459,13 +464,11 @@ pub unsafe extern "C" fn gzclose_w(file: gzFile) -> c_int {
     /* check for seek request */
     if (*state).seek != 0 {
         (*state).seek = 0;
-        if gz_zero(state, (*state).skip as z_off_t) == -1 {
-            return -1;
-        }
+        ret += gz_zero(state, (*state).skip as z_off_t);
     }
 
     /* flush, free memory, and close file */
-    ret = gz_comp(state, Z_FINISH);
+    ret += gz_comp(state, Z_FINISH);
     deflateEnd(&raw mut (*state).strm);
     free((*state).out as voidp);
     free((*state).r#in as voidp);
