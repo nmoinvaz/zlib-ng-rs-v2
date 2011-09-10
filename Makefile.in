@@ -23,7 +23,7 @@ LDSHARED=$(CARGO) rustc --crate-type cdylib
 
 STATICLIB=libz.a
 SHAREDLIB=libz.so
-SHAREDLIBV=libz.so.1.2.3.7
+SHAREDLIBV=libz.so.1.2.3.8
 SHAREDLIBM=libz.so.1
 LIBS=$(STATICLIB) $(SHAREDLIB) $(SHAREDLIBV)
 
@@ -54,12 +54,10 @@ check: test
 test: all teststatic
 
 teststatic: static
-	@echo hello world | ./minigzip | ./minigzip -d || \
-	  echo '		*** minigzip test FAILED ***' ; \
-	if ./example; then \
+	@if echo hello world | ./minigzip | ./minigzip -d && ./example; then \
 	  echo '		*** zlib test OK ***'; \
 	else \
-	  echo '		*** zlib test FAILED ***'; \
+	  echo '		*** zlib test FAILED ***'; false; \
 	fi
 	-@rm -f foo.gz
 
@@ -122,7 +120,7 @@ maintainer-clean: distclean
 distclean:	clean
 	rm -f zlib.pc .DS_Store
 	-@printf 'all:\n\t-@echo "Use ./configure first.  Thank you."\n' > Makefile
-	-@ touch -r Makefile.in Makefile
+	-@touch -r Makefile.in Makefile
 
 tags:
 	etags *.rs

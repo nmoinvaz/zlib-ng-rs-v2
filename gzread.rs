@@ -338,18 +338,18 @@ unsafe fn gz_make(state: gz_statep) -> c_int {
 }
 
 /* Skip len uncompressed bytes of output.  Return -1 on error, 0 on success. */
-unsafe fn gz_skip(state: gz_statep, mut len: z_off_t) -> c_int {
+unsafe fn gz_skip(state: gz_statep, mut len: z_off64_t) -> c_int {
     let mut n: c_uint;
 
     /* skip over len bytes or reach end-of-file, whichever comes first */
     while len != 0 {
         /* skip over whatever is in output buffer */
         if (*state).have != 0 {
-            n = if (*state).have as z_off_t > len { len as c_uint } else { (*state).have };
+            n = if GT_OFF!((*state).have) || (*state).have as z_off64_t > len { len as c_uint } else { (*state).have };
             (*state).have -= n;
             (*state).next = (*state).next.add(n as usize);
             (*state).pos += n as z_off64_t;
-            len -= n as z_off_t;
+            len -= n as z_off64_t;
         }
 
         /* output buffer empty -- return if we're at the end of the input */
@@ -403,7 +403,7 @@ pub unsafe extern "C" fn gzread(file: gzFile, mut buf: voidp, mut len: c_uint) -
     /* process a skip request */
     if (*state).seek != 0 {
         (*state).seek = 0;
-        if gz_skip(state, (*state).skip as z_off_t) == -1 {
+        if gz_skip(state, (*state).skip) == -1 {
             return -1;
         }
     }
@@ -518,7 +518,7 @@ pub unsafe extern "C" fn gzungetc(c: c_int, file: gzFile) -> c_int {
     /* process a skip request */
     if (*state).seek != 0 {
         (*state).seek = 0;
-        if gz_skip(state, (*state).skip as z_off_t) == -1 {
+        if gz_skip(state, (*state).skip) == -1 {
             return -1;
         }
     }
@@ -584,7 +584,7 @@ pub unsafe extern "C" fn gzgets(file: gzFile, mut buf: *mut c_char, len: c_int) 
     /* process a skip request */
     if (*state).seek != 0 {
         (*state).seek = 0;
-        if gz_skip(state, (*state).skip as z_off_t) == -1 {
+        if gz_skip(state, (*state).skip) == -1 {
             return null_mut();
         }
     }
