@@ -20,6 +20,7 @@ const EOF: c_int = -1;
 const ESPIPE: c_int = 29;
 
 unsafe extern "C" {
+    fn clearerr(file: *mut FILE);
     fn fclose(file: *mut FILE) -> c_int;
     #[cfg(not(target_vendor = "apple"))]
     #[cfg_attr(windows, link_name = "_fdopen")]
@@ -36,7 +37,6 @@ unsafe extern "C" {
     fn fwrite(ptr: voidp, size: usize, nitems: usize, file: *mut FILE) -> usize;
     fn getc(file: *mut FILE) -> c_int;
     fn malloc(size: usize) -> voidp;
-    fn rewind(file: *mut FILE);
     fn sprintf(s: *mut c_char, format: *const c_char, ...) -> c_int;
     fn strcat(dest: *mut c_char, source: *const c_char) -> *mut c_char;
     fn strcpy(dest: *mut c_char, source: *const c_char) -> *mut c_char;
@@ -85,6 +85,8 @@ struct gz_stream {
     transparent: c_int, /* 1 if input file is not a .gz file */
     mode: Byte,         /* 'w' or 'r' */
     startpos: c_long,   /* start of compressed data in file (header skipped) */
+    back: c_int,        /* one character push-back */
+    last: c_int,        /* true if push-back is last character */
 }
 
 
@@ -127,6 +129,7 @@ unsafe fn gz_open(path: *const c_char, mode: *const c_char, fd: c_int) -> gzFile
     (*s).file = null_mut();
     (*s).z_err = Z_OK;
     (*s).z_eof = 0;
+    (*s).back = EOF;
     (*s).crc = crc32(0, null_mut(), 0);
     (*s).msg = null_mut();
     (*s).transparent = 0;
@@ -452,6 +455,19 @@ pub unsafe extern "C" fn gzread(file: gzFile, buf: voidp, mut len: c_uint) -> c_
     (*s).stream.next_out = next_out;
     (*s).stream.avail_out = len;
 
+    if (*s).stream.avail_out != 0 && (*s).back != EOF {
+        *next_out = (*s).back as Byte;
+        next_out = next_out.add(1);
+        (*s).stream.next_out = (*s).stream.next_out.add(1);
+        (*s).stream.avail_out -= 1;
+        (*s).back = EOF;
+        (*s).stream.total_out = (*s).stream.total_out.wrapping_add(1);
+        if (*s).last != 0 {
+            (*s).z_err = Z_STREAM_END;
+            return 1;
+        }
+    }
+
     while (*s).stream.avail_out != 0 {
 
         if (*s).transparent != 0 {
@@ -542,6 +558,26 @@ pub unsafe extern "C" fn gzgetc(file: gzFile) -> c_int {
 }
 
 /* ===========================================================================
+      Push one byte back onto the stream.
+*/
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn gzungetc(c: c_int, file: gzFile) -> c_int {
+    let s = file as *mut gz_stream;
+
+    if s.is_null() || (*s).mode != b'r' || c == EOF || (*s).back != EOF {
+        return EOF;
+    }
+    (*s).back = c;
+    (*s).stream.total_out = (*s).stream.total_out.wrapping_sub(1);
+    (*s).last = ((*s).z_err == Z_STREAM_END) as c_int;
+    if (*s).z_eof != 0 {
+        (*s).z_eof = 0;
+    }
+    c
+}
+
+
+/* ===========================================================================
       Reads bytes from the compressed file until len-1 characters are
    read, or a newline character is read and transferred to buf, or an
    end-of-file condition is encountered.  The string is then terminated
@@ -617,24 +653,25 @@ pub unsafe extern "C" fn gzwrite(file: gzFile, buf: voidpc, len: c_uint) -> c_in
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn gzprintf(file: gzFile, format: *const c_char, va: ...) -> c_int {
     let mut buf: [c_char; Z_PRINTF_BUFSIZE] = [0; Z_PRINTF_BUFSIZE];
-    let len: c_int;
+    let mut len: c_int = 0;
 
+    buf[size_of_val(&buf) - 1] = 0;
     #[cfg(feature = "no_vsnprintf")]
     {
         #[cfg(feature = "has_vsprintf_void")]
         {
             vsprintf(buf.as_mut_ptr(), format, va);
-            len = strlen(buf.as_ptr()) as c_int; /* some *sprintf don't return the nb of bytes written */
-            if len <= 0 {
-                return 0;
+            len = 0;
+            while (len as usize) < size_of_val(&buf) {
+                if buf[len as usize] == 0 {
+                    break;
+                }
+                len += 1;
             }
         }
         #[cfg(not(feature = "has_vsprintf_void"))]
         {
             len = vsprintf(buf.as_mut_ptr(), format, va);
-            if len <= 0 || len as usize >= size_of_val(&buf) {
-                return 0;
-            }
         }
     }
     #[cfg(not(feature = "no_vsnprintf"))]
@@ -643,19 +680,15 @@ pub unsafe extern "C" fn gzprintf(file: gzFile, format: *const c_char, va: ...) 
         {
             vsnprintf(buf.as_mut_ptr(), size_of_val(&buf), format, va);
             len = strlen(buf.as_ptr()) as c_int;
-            if len <= 0 {
-                return 0;
-            }
         }
         #[cfg(not(feature = "has_vsnprintf_void"))]
         {
             len = vsnprintf(buf.as_mut_ptr(), size_of_val(&buf), format, va);
-            if len <= 0 || len as usize >= size_of_val(&buf) {
-                return 0;
-            }
         }
     }
-
+    if len <= 0 || len as usize >= size_of_val(&buf) || buf[size_of_val(&buf) - 1] != 0 {
+        return 0;
+    }
     gzwrite(file, buf.as_ptr() as voidpc, len as c_uint)
 }
 
@@ -812,6 +845,7 @@ pub unsafe extern "C" fn gzseek(file: gzFile, mut offset: z_off_t, whence: c_int
 
     if (*s).transparent != 0 {
         /* map to fseek */
+        (*s).back = EOF;
         (*s).stream.avail_in = 0;
         (*s).stream.next_in = (*s).inbuf;
         if fseek((*s).file, offset, SEEK_SET) < 0 {
@@ -835,6 +869,14 @@ pub unsafe extern "C" fn gzseek(file: gzFile, mut offset: z_off_t, whence: c_int
         (*s).outbuf = ALLOC!(Z_BUFSIZE) as *mut Byte;
         if (*s).outbuf.is_null() {
             return -1;
+        }
+    }
+    if offset != 0 && (*s).back != EOF {
+        let _ = (*s).back == EOF;
+        (*s).stream.total_out = (*s).stream.total_out.wrapping_add(1);
+        offset -= 1;
+        if (*s).last != 0 {
+            (*s).z_err = Z_STREAM_END;
         }
     }
     while offset > 0 {
@@ -865,12 +907,13 @@ pub unsafe extern "C" fn gzrewind(file: gzFile) -> c_int {
 
     (*s).z_err = Z_OK;
     (*s).z_eof = 0;
+    (*s).back = EOF;
     (*s).stream.avail_in = 0;
     (*s).stream.next_in = (*s).inbuf;
     (*s).crc = crc32(0, null_mut(), 0);
 
     if (*s).startpos == 0 { /* not a compressed file */
-        rewind((*s).file);
+        fseek((*s).file, 0, SEEK_SET); /* rewind() is not always available */
         return 0;
     }
 
@@ -994,4 +1037,21 @@ pub unsafe extern "C" fn gzerror(file: gzFile, errnum: *mut c_int) -> *const c_c
     strcat((*s).msg, c": ".as_ptr());
     strcat((*s).msg, m);
     (*s).msg
+}
+
+/* ===========================================================================
+     Clear the error and end-of-file flags, and do the same for the real file.
+*/
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn gzclearerr(file: gzFile) {
+    let s = file as *mut gz_stream;
+
+    if s.is_null() {
+        return;
+    }
+    if (*s).z_err != Z_STREAM_END {
+        (*s).z_err = Z_OK;
+    }
+    (*s).z_eof = 0;
+    clearerr((*s).file);
 }

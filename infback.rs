@@ -263,7 +263,7 @@ pub unsafe extern "C" fn inflateBack(
     left = (*state).wsize;
 
     /* Inflate until end of block marked as last */
-    'leave: loop {
+    'inf_leave: loop {
         /* Assure that some input is available.  If input is requested, but denied,
            then return a Z_BUF_ERROR from inflateBack(). */
         macro_rules! PULL {
@@ -273,7 +273,7 @@ pub unsafe extern "C" fn inflateBack(
                     if have == 0 {
                         next = null_mut();
                         ret = Z_BUF_ERROR;
-                        break 'leave;
+                        break 'inf_leave;
                     }
                 }
             };
@@ -312,7 +312,7 @@ pub unsafe extern "C" fn inflateBack(
                     left = (*state).wsize;
                     if out.unwrap()(out_desc, put, left) != 0 {
                         ret = Z_BUF_ERROR;
-                        break 'leave;
+                        break 'inf_leave;
                     }
                 }
             };
@@ -651,17 +651,17 @@ pub unsafe extern "C" fn inflateBack(
                         ret = Z_BUF_ERROR;
                     }
                 }
-                break 'leave;
+                break 'inf_leave;
             }
 
             BAD => {
                 ret = Z_DATA_ERROR;
-                break 'leave;
+                break 'inf_leave;
             }
 
             _ => { /* can't happen, but makes compilers happy */
                 ret = Z_STREAM_ERROR;
-                break 'leave;
+                break 'inf_leave;
             }
         }
     }
