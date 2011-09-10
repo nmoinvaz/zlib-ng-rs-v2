@@ -101,7 +101,7 @@ pub unsafe fn inflate_codes_new(
 pub unsafe fn inflate_codes(s: *mut inflate_blocks_state, z: *mut z_stream, mut r: c_int) -> c_int {
     let mut j: uInt;              /* temporary storage */
     let mut t: *mut inflate_huft; /* temporary pointer */
-    let mut e: c_int;             /* extra bits or operation */
+    let mut e: uInt;              /* extra bits or operation */
     let mut b: uLong;             /* bit buffer */
     let mut k: uInt;              /* bits in bit buffer */
     let mut p: *mut Byte;         /* input data pointer */
@@ -109,7 +109,7 @@ pub unsafe fn inflate_codes(s: *mut inflate_blocks_state, z: *mut z_stream, mut 
     let mut q: *mut Byte;         /* output window write pointer */
     let mut m: uInt;              /* bytes to end of window or read pointer */
     let mut f: *mut Byte;         /* pointer to copy strings from */
-    let c: *mut inflate_codes_state = (*s).sub.codes; /* codes state */
+    let c: *mut inflate_codes_state = (*s).sub.decode.codes; /* codes state */
 
     infutil_defines!($, s, z, r, b, k, p, n, q, m);
 
@@ -139,34 +139,34 @@ pub unsafe fn inflate_codes(s: *mut inflate_blocks_state, z: *mut z_stream, mut 
                 NEEDBITS!(j);
                 t = (*c).sub.code.tree.add((b as uInt & inflate_mask[j as usize]) as usize);
                 DUMPBITS!((*t).word.what.Bits as uInt);
-                e = (*t).word.what.Exop as c_int;
-                if e < 0 {
-                    if e == -128 { /* invalid code */
-                        (*c).mode = BADCODE;
-                        (*z).msg = c"invalid literal/length code".as_ptr().cast_mut();
-                        r = Z_DATA_ERROR;
-                        LEAVE!()
-                    }
-                    e = -e;
-                    if e & 64 != 0 { /* end of block */
-                        Tracevv!("inflate:         end of block\n");
-                        (*c).mode = WASH;
-                        continue;
-                    }
-                    (*c).sub.code.need = e as uInt;
-                    (*c).sub.code.tree = (*t).more.Next;
-                    continue;
-                }
-                if e & 16 != 0 { /* literal */
+                e = (*t).word.what.Exop as uInt;
+                if e == 0 { /* literal */
                     (*c).sub.lit = (*t).more.Base;
                     Tracecv!((*t).more.Base >= 0x20 && (*t).more.Base < 0x7f, "inflate:         literal '{}'\n", (*t).more.Base as u8 as char);
                     Tracecv!((*t).more.Base < 0x20 || (*t).more.Base >= 0x7f, "inflate:         literal 0x{:02x}\n", (*t).more.Base);
                     (*c).mode = LIT;
                     continue;
                 }
-                (*c).sub.copy.get = e as uInt;
-                (*c).len = (*t).more.Base;
-                (*c).mode = LENEXT;
+                if e & 16 != 0 { /* length */
+                    (*c).sub.copy.get = e & 15;
+                    (*c).len = (*t).more.Base;
+                    (*c).mode = LENEXT;
+                    continue;
+                }
+                if e & 64 == 0 { /* next table */
+                    (*c).sub.code.need = e;
+                    (*c).sub.code.tree = (*t).more.Next;
+                    continue;
+                }
+                if e & 32 != 0 { /* end of block */
+                    Tracevv!("inflate:         end of block\n");
+                    (*c).mode = WASH;
+                    continue;
+                }
+                (*c).mode = BADCODE; /* invalid code */
+                (*z).msg = c"invalid literal/length code".as_ptr().cast_mut();
+                r = Z_DATA_ERROR;
+                LEAVE!()
             }
             LENEXT => { /* i: getting length extra (have base) */
                 j = (*c).sub.copy.get;
@@ -183,21 +183,22 @@ pub unsafe fn inflate_codes(s: *mut inflate_blocks_state, z: *mut z_stream, mut 
                 NEEDBITS!(j);
                 t = (*c).sub.code.tree.add((b as uInt & inflate_mask[j as usize]) as usize);
                 DUMPBITS!((*t).word.what.Bits as uInt);
-                e = (*t).word.what.Exop as c_int;
-                if e < 0 {
-                    if e == -128 {
-                        (*c).mode = BADCODE;
-                        (*z).msg = c"invalid distance code".as_ptr().cast_mut();
-                        r = Z_DATA_ERROR;
-                        LEAVE!()
-                    }
-                    (*c).sub.code.need = -e as uInt;
+                e = (*t).word.what.Exop as uInt;
+                if e & 16 != 0 { /* distance */
+                    (*c).sub.copy.get = e & 15;
+                    (*c).sub.copy.dist = (*t).more.Base;
+                    (*c).mode = DISTEXT;
+                    continue;
+                }
+                if e & 64 == 0 { /* next table */
+                    (*c).sub.code.need = e;
                     (*c).sub.code.tree = (*t).more.Next;
                     continue;
                 }
-                (*c).sub.copy.dist = (*t).more.Base;
-                (*c).sub.copy.get = e as uInt;
-                (*c).mode = DISTEXT;
+                (*c).mode = BADCODE; /* invalid code */
+                (*z).msg = c"invalid distance code".as_ptr().cast_mut();
+                r = Z_DATA_ERROR;
+                LEAVE!()
             }
             DISTEXT => { /* i: getting distance extra */
                 j = (*c).sub.copy.get;
@@ -250,8 +251,6 @@ pub unsafe fn inflate_codes(s: *mut inflate_blocks_state, z: *mut z_stream, mut 
 
 
 pub unsafe fn inflate_codes_free(c: *mut inflate_codes_state, z: *mut z_stream) {
-    inflate_trees_free((*c).dtree, z);
-    inflate_trees_free((*c).ltree, z);
     ZFREE!(z, c);
     Tracev!("inflate:       codes free\n");
 }
