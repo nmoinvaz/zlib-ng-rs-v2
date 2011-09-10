@@ -947,7 +947,17 @@ pub unsafe extern "C" fn gztell(file: gzFile) -> z_off_t {
 pub unsafe extern "C" fn gzeof(file: gzFile) -> c_int {
     let s = file as *mut gz_stream;
 
-    if s.is_null() || (*s).mode != b'r' { 0 } else { (*s).z_eof }
+    /* With concatenated compressed files that can have embedded
+     * crc trailers, z_eof is no longer the only/best indicator of EOF
+     * on a gz_stream. Handle end-of-stream error explicitly here.
+     */
+    if s.is_null() || (*s).mode != b'r' {
+        return 0;
+    }
+    if (*s).z_eof != 0 {
+        return 1;
+    }
+    ((*s).z_err == Z_STREAM_END) as c_int
 }
 
 /* ===========================================================================
