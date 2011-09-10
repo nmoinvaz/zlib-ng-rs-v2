@@ -131,7 +131,7 @@ pub static inflate_mask: [uInt; 17] = [
 
 
 /* copy as much as possible from the sliding window to the output area */
-pub unsafe fn inflate_flush(s: *mut inflate_blocks_statef, z: *mut z_stream, mut r: c_int) -> c_int {
+pub unsafe fn inflate_flush(s: *mut inflate_blocks_statef, z: z_streamp, mut r: c_int) -> c_int {
     let mut n: uInt;
     let (mut p, mut q): (*mut Bytef, *mut Bytef);
 

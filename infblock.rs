@@ -74,7 +74,7 @@ static border: [usize; 19] = [ /* Order of the bit length code lengths */
 
 pub unsafe fn inflate_blocks_reset(
     s: *mut inflate_blocks_statef,
-    z: *mut z_stream,
+    z: z_streamp,
     c: *mut uLongf, /* check value on output */
 ) {
     if (*s).checkfn.is_some() {
@@ -102,7 +102,7 @@ pub unsafe fn inflate_blocks_reset(
 
 
 pub unsafe fn inflate_blocks_new(
-    z: *mut z_stream,
+    z: z_streamp,
     c: check_func, /* check function */
     w: uInt,       /* window size */
 ) -> *mut inflate_blocks_statef {
@@ -128,7 +128,7 @@ pub unsafe fn inflate_blocks_new(
 
 pub unsafe fn inflate_blocks(
     s: *mut inflate_blocks_statef,
-    z: *mut z_stream,
+    z: z_streamp,
     mut r: c_int, /* initial return code */
 ) -> c_int {
     let mut t: uInt;      /* temporary storage */
@@ -437,7 +437,7 @@ pub unsafe fn inflate_blocks(
 
 pub unsafe fn inflate_blocks_free(
     s: *mut inflate_blocks_statef,
-    z: *mut z_stream,
+    z: z_streamp,
     c: *mut uLongf, /* check value on output */
 ) -> c_int {
     inflate_blocks_reset(s, z, c);
