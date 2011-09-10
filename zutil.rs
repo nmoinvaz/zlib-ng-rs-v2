@@ -1,5 +1,5 @@
 /* zutil.rs -- internal interface and configuration of the compression library
- * Copyright (C) 1995-2006 Jean-loup Gailly.
+ * Copyright (C) 1995-2010 Jean-loup Gailly.
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -98,6 +98,14 @@ pub unsafe fn errno() -> *mut c_int {
         fn errno_location() -> *mut c_int;
     }
     errno_location()
+}
+
+pub unsafe fn zseterrno(err: c_int) {
+    *errno() = err;
+}
+
+pub unsafe fn zerrno() -> c_int {
+    *errno()
 }
 
 pub unsafe fn zmemcpy(dest: *mut Byte, source: *const Byte, len: uInt) {
