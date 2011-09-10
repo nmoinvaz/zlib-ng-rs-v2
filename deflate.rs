@@ -356,7 +356,7 @@ macro_rules! _tr_tally_dist {
 }
 
 /* deflate.rs -- compress data using the deflation algorithm
- * Copyright (C) 1995-2009 Jean-loup Gailly.
+ * Copyright (C) 1995-2010 Jean-loup Gailly and Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -407,7 +407,7 @@ macro_rules! _tr_tally_dist {
 /* @(#) $Id$ */
 
 #[used]
-pub static deflate_copyright: [u8; 55] = *b" deflate 1.2.3.4 Copyright 1995-2009 Jean-loup Gailly \0";
+pub static deflate_copyright: [u8; 70] = *b" deflate 1.2.3.5 Copyright 1995-2010 Jean-loup Gailly and Mark Adler \0";
 /*
   If you use the zlib library in a product, an acknowledgment is welcome
   in the documentation of your product. If for some reason you cannot
@@ -778,9 +778,10 @@ pub unsafe extern "C" fn deflateParams(strm: z_streamp, mut level: c_int, strate
     }
     func = configuration_table[(*s).level as usize].func;
 
-    if func as usize != configuration_table[level as usize].func as usize && (*strm).total_in != 0 {
+    if (strategy != (*s).strategy || func as usize != configuration_table[level as usize].func as usize) &&
+        (*strm).total_in != 0 {
         /* Flush the last buffer: */
-        err = deflate(strm, Z_PARTIAL_FLUSH);
+        err = deflate(strm, Z_BLOCK);
     }
     if (*s).level != level {
         (*s).level = level;
@@ -899,7 +900,8 @@ pub unsafe extern "C" fn deflateBound(strm: z_streamp, sourceLen: uLong) -> uLon
     }
 
     /* default settings: return tight bound for that case */
-    compressBound(sourceLen).wrapping_sub(6).wrapping_add(wraplen)
+    sourceLen.wrapping_add(sourceLen >> 12).wrapping_add(sourceLen >> 14)
+        .wrapping_add(sourceLen >> 25).wrapping_add(13 - 6).wrapping_add(wraplen)
 }
 
 /* =========================================================================
@@ -1201,7 +1203,13 @@ pub unsafe extern "C" fn deflate(strm: z_streamp, flush: c_int) -> c_int {
         (flush != Z_NO_FLUSH && (*s).status != FINISH_STATE) {
         let bstate: block_state;
 
-        bstate = (configuration_table[(*s).level as usize].func)(s, flush);
+        bstate = if (*s).strategy == Z_HUFFMAN_ONLY {
+            deflate_huff(s, flush)
+        } else if (*s).strategy == Z_RLE {
+            deflate_rle(s, flush)
+        } else {
+            (configuration_table[(*s).level as usize].func)(s, flush)
+        };
 
         if bstate == finish_started || bstate == finish_done {
             (*s).status = FINISH_STATE;
@@ -1626,9 +1634,10 @@ unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos /* current ma
 }
 
 /* ---------------------------------------------------------------------------
- * Optimized version for level == 1 or strategy == Z_RLE only
+ * Optimized version for FASTEST only
  */
-unsafe fn longest_match_fast(s: *mut deflate_state, cur_match: IPos /* current match */) -> uInt {
+#[cfg(feature = "fastest")]
+unsafe fn longest_match(s: *mut deflate_state, cur_match: IPos /* current match */) -> uInt {
     let mut scan: *mut Bytef = (*s).window.add((*s).strstart as usize); /* current string */
     let mut r#match: *mut Bytef;                                      /* matched string */
     let len: c_int;                                                   /* length of current match */
@@ -1768,7 +1777,6 @@ unsafe fn fill_window(s: *mut deflate_state) {
                later. (Using level 0 permanently is not an optimal usage of
                zlib, so we don't care about this pathological case.)
              */
-            /* %%% avoid this when Z_RLE */
             n = (*s).hash_size;
             p = (*s).head.add(n as usize);
             loop {
@@ -1979,7 +1987,7 @@ unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state {
  * matches. It is used only for the fast compression options.
  */
 unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
-    let mut hash_head: IPos = NIL; /* head of the hash chain */
+    let mut hash_head: IPos;       /* head of the hash chain */
     let mut bflush: c_int;       /* set if current block must be flushed */
 
     loop {
@@ -2001,6 +2009,7 @@ unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
         /* Insert the string window[strstart .. strstart+2] in the
          * dictionary, and set hash_head to the head of the hash chain:
          */
+        hash_head = NIL;
         if (*s).lookahead >= MIN_MATCH {
             INSERT_STRING!(s, (*s).strstart, hash_head);
         }
@@ -2008,23 +2017,13 @@ unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
         /* Find the longest match, discarding those <= prev_length.
          * At this point we have always match_length < MIN_MATCH
          */
-        if hash_head != NIL && (*s).strstart.wrapping_sub(hash_head) <= MAX_DIST!(s) {
+        if hash_head != NIL && (*s).strstart - hash_head <= MAX_DIST!(s) {
             /* To simplify the code, we prevent matches with the string
              * of window index 0 (in particular we have to avoid a match
              * of the string with itself at the start of the input file).
              */
-            #[cfg(feature = "fastest")]
-            if ((*s).strategy != Z_HUFFMAN_ONLY && (*s).strategy != Z_RLE) ||
-                ((*s).strategy == Z_RLE && (*s).strstart - hash_head == 1) {
-                (*s).match_length = longest_match_fast(s, hash_head);
-            }
-            #[cfg(not(feature = "fastest"))]
-            if (*s).strategy != Z_HUFFMAN_ONLY && (*s).strategy != Z_RLE {
-                (*s).match_length = longest_match(s, hash_head);
-            } else if (*s).strategy == Z_RLE && (*s).strstart - hash_head == 1 {
-                (*s).match_length = longest_match_fast(s, hash_head);
-            }
-            /* longest_match() or longest_match_fast() sets match_start */
+            (*s).match_length = longest_match(s, hash_head);
+            /* longest_match() sets match_start */
         }
         if (*s).match_length >= MIN_MATCH {
             check_match(s, (*s).strstart, (*s).match_start, (*s).match_length as c_int);
@@ -2089,7 +2088,7 @@ unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
  */
 #[cfg(not(feature = "fastest"))]
 unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
-    let mut hash_head: IPos = NIL; /* head of hash chain */
+    let mut hash_head: IPos;    /* head of hash chain */
     let mut bflush: c_int;       /* set if current block must be flushed */
 
     /* Process the input block. */
@@ -2112,6 +2111,7 @@ unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
         /* Insert the string window[strstart .. strstart+2] in the
          * dictionary, and set hash_head to the head of the hash chain:
          */
+        hash_head = NIL;
         if (*s).lookahead >= MIN_MATCH {
             INSERT_STRING!(s, (*s).strstart, hash_head);
         }
@@ -2123,17 +2123,13 @@ unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
         (*s).match_length = MIN_MATCH - 1;
 
         if hash_head != NIL && (*s).prev_length < (*s).max_lazy_match &&
-            (*s).strstart.wrapping_sub(hash_head) <= MAX_DIST!(s) {
+            (*s).strstart - hash_head <= MAX_DIST!(s) {
             /* To simplify the code, we prevent matches with the string
              * of window index 0 (in particular we have to avoid a match
              * of the string with itself at the start of the input file).
              */
-            if (*s).strategy != Z_HUFFMAN_ONLY && (*s).strategy != Z_RLE {
-                (*s).match_length = longest_match(s, hash_head);
-            } else if (*s).strategy == Z_RLE && (*s).strstart - hash_head == 1 {
-                (*s).match_length = longest_match_fast(s, hash_head);
-            }
-            /* longest_match() or longest_match_fast() sets match_start */
+            (*s).match_length = longest_match(s, hash_head);
+            /* longest_match() sets match_start */
 
             if (*s).match_length <= 5 && ((*s).strategy == Z_FILTERED ||
                 (TOO_FAR <= 32767 && (*s).match_length == MIN_MATCH &&
@@ -2220,18 +2216,16 @@ unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
     if flush == Z_FINISH { finish_done } else { block_done }
 }
 
-#[cfg(any())]
 /* ===========================================================================
  * For Z_RLE, simply look for runs of bytes, generate matches only of distance
  * one.  Do not maintain a hash table.  (It will be regenerated if this run of
  * deflate switches away from Z_RLE.)
  */
 unsafe fn deflate_rle(s: *mut deflate_state, flush: c_int) -> block_state {
-    let mut bflush: c_int;    /* set if current block must be flushed */
-    let mut run: uInt;        /* length of run */
-    let mut max: uInt;        /* maximum length of run */
-    let mut prev: uInt;       /* byte at distance one to match */
-    let mut scan: *mut Bytef; /* scan for end of run */
+    let mut bflush: c_int;      /* set if current block must be flushed */
+    let mut prev: uInt;         /* byte at distance one to match */
+    let mut scan: *mut Bytef;   /* scan goes up to strend for length of run */
+    let mut strend: *mut Bytef;
 
     loop {
         /* Make sure that we always have enough lookahead, except
@@ -2249,30 +2243,39 @@ unsafe fn deflate_rle(s: *mut deflate_state, flush: c_int) -> block_state {
         }
 
         /* See how many times the previous byte repeats */
-        run = 0;
-        if (*s).strstart > 0 { /* if there is a previous byte, that is */
-            max = if (*s).lookahead < MAX_MATCH { (*s).lookahead } else { MAX_MATCH };
+        (*s).match_length = 0;
+        if (*s).lookahead >= MIN_MATCH && (*s).strstart > 0 {
             scan = (*s).window.add((*s).strstart as usize - 1);
             prev = *scan as uInt;
-            scan = scan.add(1);
-            loop {
-                if *scan as uInt != prev {
-                    break;
-                }
-                scan = scan.add(1);
-                run += 1;
-                if run >= max {
-                    break;
+            macro_rules! next_equal {
+                () => {{
+                    scan = scan.add(1);
+                    prev == *scan as uInt
+                }};
+            }
+            if next_equal!() && next_equal!() && next_equal!() {
+                strend = (*s).window.add((*s).strstart as usize).add(MAX_MATCH as usize);
+                while next_equal!() && next_equal!() &&
+                    next_equal!() && next_equal!() &&
+                    next_equal!() && next_equal!() &&
+                    next_equal!() && next_equal!() &&
+                    scan < strend {}
+                (*s).match_length = MAX_MATCH - strend.offset_from(scan) as uInt;
+                if (*s).match_length > (*s).lookahead {
+                    (*s).match_length = (*s).lookahead;
                 }
             }
         }
 
         /* Emit match if have run of MIN_MATCH or longer, else emit literal */
-        if run >= MIN_MATCH {
-            check_match(s, (*s).strstart, (*s).strstart - 1, run as c_int);
-            _tr_tally_dist!(s, 1, run - MIN_MATCH, bflush);
-            (*s).lookahead -= run;
-            (*s).strstart += run;
+        if (*s).match_length >= MIN_MATCH {
+            check_match(s, (*s).strstart, (*s).strstart - 1, (*s).match_length as c_int);
+
+            _tr_tally_dist!(s, 1, (*s).match_length - MIN_MATCH, bflush);
+
+            (*s).lookahead -= (*s).match_length;
+            (*s).strstart += (*s).match_length;
+            (*s).match_length = 0;
         } else {
             /* No match, output a literal byte */
             Tracevv!("{}", *(*s).window.add((*s).strstart as usize) as char);
@@ -2280,6 +2283,39 @@ unsafe fn deflate_rle(s: *mut deflate_state, flush: c_int) -> block_state {
             (*s).lookahead -= 1;
             (*s).strstart += 1;
         }
+        if bflush != 0 {
+            FLUSH_BLOCK!(s, false);
+        }
+    }
+    FLUSH_BLOCK!(s, flush == Z_FINISH);
+    if flush == Z_FINISH { finish_done } else { block_done }
+}
+
+/* ===========================================================================
+ * For Z_HUFFMAN_ONLY, do not look for matches.  Do not maintain a hash table.
+ * (It will be regenerated if this run of deflate switches away from Huffman.)
+ */
+unsafe fn deflate_huff(s: *mut deflate_state, flush: c_int) -> block_state {
+    let mut bflush: c_int;      /* set if current block must be flushed */
+
+    loop {
+        /* Make sure that we have a literal to write. */
+        if (*s).lookahead == 0 {
+            fill_window(s);
+            if (*s).lookahead == 0 {
+                if flush == Z_NO_FLUSH {
+                    return need_more;
+                }
+                break;          /* flush the current block */
+            }
+        }
+
+        /* Output a literal byte */
+        (*s).match_length = 0;
+        Tracevv!("{}", *(*s).window.add((*s).strstart as usize) as char);
+        _tr_tally_lit!(s, *(*s).window.add((*s).strstart as usize), bflush);
+        (*s).lookahead -= 1;
+        (*s).strstart += 1;
         if bflush != 0 {
             FLUSH_BLOCK!(s, false);
         }
