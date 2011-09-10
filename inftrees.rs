@@ -40,12 +40,12 @@ pub union inflate_huft_more {
 }
 
 /* inftrees.rs -- generate Huffman trees for efficient decoding
- * Copyright (C) 1995-1996 Mark Adler
+ * Copyright (C) 1995-1998 Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
 #[used]
-pub static inflate_copyright: [u8; 47] = *b" inflate 1.0.4 Copyright 1995-1996 Mark Adler \0";
+pub static inflate_copyright: [u8; 47] = *b" inflate 1.0.5 Copyright 1995-1998 Mark Adler \0";
 /*
   If you use the zlib library in a product, an acknowledgment is welcome
   in the documentation of your product. If for some reason you cannot
@@ -62,10 +62,10 @@ const inflate_huft_zero: inflate_huft = inflate_huft {
 static cplens: [uInt; 31] = [ /* Copy lengths for literal codes 257..285 */
         3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31,
         35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258, 0, 0];
-        /* actually lengths - 2; also see note #13 above about 258 */
+        /* see note #13 above about 258 */
 static cplext: [uInt; 31] = [ /* Extra bits for literal codes 257..285 */
         0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2,
-        3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0, 192, 192]; /* 192==invalid */
+        3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0, 112, 112]; /* 112==invalid */
 static cpdist: [uInt; 30] = [ /* Copy offsets for distance codes 0..29 */
         1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193,
         257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145,
@@ -118,11 +118,11 @@ pub static mut inflate_hufts: uInt = 0;
 /* Given a list of code lengths and a maximum table size, make a set of
    tables to decode that set of codes.  Return Z_OK on success, Z_BUF_ERROR
    if the given code set is incomplete (the tables are still built in this
-   case), Z_DATA_ERROR if the input is invalid (all zero length codes or an
-   over-subscribed set of lengths), or Z_MEM_ERROR if not enough memory. */
+   case), Z_DATA_ERROR if the input is invalid (an over-subscribed set of
+   lengths), or Z_MEM_ERROR if not enough memory. */
 unsafe fn huft_build(
     b: *const uIntf,            /* code lengths in bits (all assumed <= BMAX) */
-    n: uInt,                    /* number of codes (assumed <= N_MAX) */
+    mut n: uInt,                  /* number of codes (assumed <= N_MAX) */
     s: uInt,                    /* number of simple-valued codes (0..s-1) */
     d: *const uIntf,            /* list of base values for non-simple codes */
     e: *const uIntf,            /* list of extra bits for non-simple codes */
@@ -241,6 +241,7 @@ unsafe fn huft_build(
             break;
         }
     }
+    n = x[g as usize]; /* set n to length of v */
 
 
     /* Generate the Huffman codes and for each, make the table entries */
@@ -374,7 +375,7 @@ pub unsafe fn inflate_trees_bits(
     r = huft_build(c, 19, 19, core::ptr::null(), core::ptr::null(), tb, bb, z);
     if r == Z_DATA_ERROR {
         (*z).msg = c"oversubscribed dynamic bit lengths tree".as_ptr().cast_mut();
-    } else if r == Z_BUF_ERROR {
+    } else if r == Z_BUF_ERROR || *bb == 0 {
         inflate_trees_free(*tb, z);
         (*z).msg = c"incomplete dynamic bit lengths tree".as_ptr().cast_mut();
         r = Z_DATA_ERROR;
@@ -397,10 +398,10 @@ pub unsafe fn inflate_trees_dynamic(
 
     /* build literal/length tree */
     r = huft_build(c, nl, 257, cplens.as_ptr(), cplext.as_ptr(), tl, bl, z);
-    if r != Z_OK {
+    if r != Z_OK || *bl == 0 {
         if r == Z_DATA_ERROR {
             (*z).msg = c"oversubscribed literal/length tree".as_ptr().cast_mut();
-        } else if r == Z_BUF_ERROR {
+        } else if r != Z_MEM_ERROR {
             inflate_trees_free(*tl, z);
             (*z).msg = c"incomplete literal/length tree".as_ptr().cast_mut();
             r = Z_DATA_ERROR;
@@ -410,9 +411,9 @@ pub unsafe fn inflate_trees_dynamic(
 
     /* build distance tree */
     r = huft_build(c.add(nl as usize), nd, 0, cpdist.as_ptr(), cpdext.as_ptr(), td, bd, z);
-    if r != Z_OK {
+    if r != Z_OK || (*bd == 0 && nl > 257) {
         if r == Z_DATA_ERROR {
-            (*z).msg = c"oversubscribed literal/length tree".as_ptr().cast_mut();
+            (*z).msg = c"oversubscribed distance tree".as_ptr().cast_mut();
         } else if r == Z_BUF_ERROR {
             #[cfg(feature = "pkzip_bug_workaround")]
             {
@@ -421,7 +422,13 @@ pub unsafe fn inflate_trees_dynamic(
             #[cfg(not(feature = "pkzip_bug_workaround"))]
             {
                 inflate_trees_free(*td, z);
-                (*z).msg = c"incomplete literal/length tree".as_ptr().cast_mut();
+                (*z).msg = c"incomplete distance tree".as_ptr().cast_mut();
+                r = Z_DATA_ERROR;
+            }
+        } else if r != Z_MEM_ERROR {
+            #[cfg(not(feature = "pkzip_bug_workaround"))]
+            {
+                (*z).msg = c"empty distance tree with lengths".as_ptr().cast_mut();
                 r = Z_DATA_ERROR;
             }
         }
