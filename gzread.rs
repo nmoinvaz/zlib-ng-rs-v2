@@ -7,7 +7,7 @@
 
 use crate::gzguts::*;
 use core::ffi::{c_char, c_int, c_uchar, c_uint};
-use core::ptr::{copy_nonoverlapping, null_mut};
+use core::ptr::{copy_nonoverlapping, null, null_mut};
 
 /* Use read() to load a buffer -- return -1 on error, otherwise 0.  Read from
    state->fd, and update state->eof, state->err, and state->msg as appropriate.
@@ -72,8 +72,8 @@ macro_rules! NEXT {
     };
 }
 
-/* Get a four-byte little-endian integer and return 0 on success and the
-   value in *ret.  Otherwise -1 is returned and *ret is not modified. */
+/* Get a four-byte little-endian integer and return 0 on success and the value
+   in *ret.  Otherwise -1 is returned and *ret is not modified. */
 unsafe fn gz_next4(state: gz_statep, ret: *mut uLong) -> c_int {
     let ch: c_int;
     let mut val: uLong;
@@ -94,7 +94,7 @@ unsafe fn gz_next4(state: gz_statep, ret: *mut uLong) -> c_int {
 /* Look for gzip header, set up for inflate or copy.  state->have must be zero.
    If this is the first time in, allocate required memory.  state->how will be
    left unchanged if there is no more input data available, will be set to 1 if
-   there is no gzip header and direct copying will be performned, or it will be
+   there is no gzip header and direct copying will be performed, or it will be
    set to 2 for decompression, and the gzip header will be skipped so that the
    next available input data is the raw deflate stream.  If direct copying,
    then leftover input data from the input buffer will be copied to the output
@@ -119,7 +119,7 @@ unsafe fn gz_head(state: gz_statep) -> c_int {
             if !(*state).r#in.is_null() {
                 free((*state).r#in as voidp);
             }
-            gz_error(state, Z_MEM_ERROR, c"out of memory".as_ptr().cast_mut());
+            gz_error(state, Z_MEM_ERROR, c"out of memory".as_ptr());
             return -1;
         }
         (*state).size = (*state).want;
@@ -134,7 +134,7 @@ unsafe fn gz_head(state: gz_statep) -> c_int {
             free((*state).out as voidp);
             free((*state).r#in as voidp);
             (*state).size = 0;
-            gz_error(state, Z_MEM_ERROR, c"out of memory".as_ptr().cast_mut());
+            gz_error(state, Z_MEM_ERROR, c"out of memory".as_ptr());
             return -1;
         }
     }
@@ -163,12 +163,12 @@ unsafe fn gz_head(state: gz_statep) -> c_int {
 
             /* skip rest of header */
             if NEXT!(state, strm) != 8 { /* compression method */
-                gz_error(state, Z_DATA_ERROR, c"unknown compression method".as_ptr().cast_mut());
+                gz_error(state, Z_DATA_ERROR, c"unknown compression method".as_ptr());
                 return -1;
             }
             flags = NEXT!(state, strm);
             if flags & 0xe0 != 0 { /* reserved flag bits */
-                gz_error(state, Z_DATA_ERROR, c"unknown header flags set".as_ptr().cast_mut());
+                gz_error(state, Z_DATA_ERROR, c"unknown header flags set".as_ptr());
                 return -1;
             }
             NEXT!(state, strm);                 /* modification time */
@@ -197,6 +197,8 @@ unsafe fn gz_head(state: gz_statep) -> c_int {
                 NEXT!(state, strm);
                 NEXT!(state, strm);
             }
+            /* an unexpected end of file is not checked for here -- it will be
+               noticed on the first request for uncompressed data */
 
             /* set up for decompression */
             inflateReset(strm);
@@ -212,7 +214,7 @@ unsafe fn gz_head(state: gz_statep) -> c_int {
 
     /* doing raw i/o, save start of raw data for seeking, copy any leftover
        input to output -- this assumes that the output buffer is larger than
-       the input buffer */
+       the input buffer, which also assures space for gzungetc() */
     (*state).raw = (*state).pos;
     (*state).next = (*state).out;
     if (*strm).avail_in != 0 {
@@ -226,10 +228,10 @@ unsafe fn gz_head(state: gz_statep) -> c_int {
 
 /* Decompress from input to the provided next_out and avail_out in the state.
    If the end of the compressed data is reached, then verify the gzip trailer
-   check value and length (modulo 2^32).  state->have and state->next are
-   set to point to the just decompressed data, and the crc is updated.  If the
+   check value and length (modulo 2^32).  state->have and state->next are set
+   to point to the just decompressed data, and the crc is updated.  If the
    trailer is verified, state->how is reset to zero to look for the next gzip
-   stream or raw data, once state->have is depleted. Returns 0 on success, -1
+   stream or raw data, once state->have is depleted.  Returns 0 on success, -1
    on failure.  Failures may include invalid compressed data or a failed gzip
    trailer verification. */
 unsafe fn gz_decomp(state: gz_statep) -> c_int {
@@ -247,7 +249,7 @@ unsafe fn gz_decomp(state: gz_statep) -> c_int {
             return -1;
         }
         if (*strm).avail_in == 0 {
-            gz_error(state, Z_DATA_ERROR, c"unexpected end of file".as_ptr().cast_mut());
+            gz_error(state, Z_DATA_ERROR, c"unexpected end of file".as_ptr());
             return -1;
         }
 
@@ -255,16 +257,16 @@ unsafe fn gz_decomp(state: gz_statep) -> c_int {
         ret = inflate(strm, Z_NO_FLUSH);
         if ret == Z_STREAM_ERROR || ret == Z_NEED_DICT {
             gz_error(state, Z_STREAM_ERROR,
-                     c"internal error: inflate stream corrupt".as_ptr().cast_mut());
+                     c"internal error: inflate stream corrupt".as_ptr());
             return -1;
         }
         if ret == Z_MEM_ERROR {
-            gz_error(state, Z_MEM_ERROR, c"out of memory".as_ptr().cast_mut());
+            gz_error(state, Z_MEM_ERROR, c"out of memory".as_ptr());
             return -1;
         }
         if ret == Z_DATA_ERROR { /* deflate stream invalid */
             gz_error(state, Z_DATA_ERROR,
-                     if (*strm).msg.is_null() { c"compressed data error".as_ptr().cast_mut() } else { (*strm).msg });
+                     if (*strm).msg.is_null() { c"compressed data error".as_ptr() } else { (*strm).msg });
             return -1;
         }
         if !((*strm).avail_out != 0 && ret != Z_STREAM_END) {
@@ -280,15 +282,15 @@ unsafe fn gz_decomp(state: gz_statep) -> c_int {
     /* check gzip trailer if at end of deflate stream */
     if ret == Z_STREAM_END {
         if gz_next4(state, &mut crc) == -1 || gz_next4(state, &mut len) == -1 {
-            gz_error(state, Z_DATA_ERROR, c"unexpected end of file".as_ptr().cast_mut());
+            gz_error(state, Z_DATA_ERROR, c"unexpected end of file".as_ptr());
             return -1;
         }
         if crc != (*strm).adler {
-            gz_error(state, Z_DATA_ERROR, c"incorrect data check".as_ptr().cast_mut());
+            gz_error(state, Z_DATA_ERROR, c"incorrect data check".as_ptr());
             return -1;
         }
         if len != ((*strm).total_out & 0xffffffff) {
-            gz_error(state, Z_DATA_ERROR, c"incorrect length check".as_ptr().cast_mut());
+            gz_error(state, Z_DATA_ERROR, c"incorrect length check".as_ptr());
             return -1;
         }
         (*state).how = 0;       /* ready for next stream, once have is 0 */
@@ -382,6 +384,18 @@ pub unsafe extern "C" fn gzread(file: gzFile, mut buf: voidp, mut len: c_uint) -
         return -1;
     }
 
+    /* since an int is returned, make sure len fits in one, otherwise return
+       with an error (this avoids the flaw in the interface) */
+    if (len as c_int) < 0 {
+        gz_error(state, Z_BUF_ERROR, c"requested length does not fit in int".as_ptr());
+        return -1;
+    }
+
+    /* if len is zero, avoid unnecessary operations */
+    if len == 0 {
+        return 0;
+    }
+
     /* process a skip request */
     if (*state).seek != 0 {
         (*state).seek = 0;
@@ -392,8 +406,7 @@ pub unsafe extern "C" fn gzread(file: gzFile, mut buf: voidp, mut len: c_uint) -
 
     /* get len bytes to buf, or less than len if at the end */
     got = 0;
-    while len != 0 {
-
+    loop {
         /* first just try copying data from the output buffer */
         if (*state).have != 0 {
             n = if (*state).have > len { len } else { (*state).have };
@@ -415,6 +428,8 @@ pub unsafe extern "C" fn gzread(file: gzFile, mut buf: voidp, mut len: c_uint) -
                 return -1;
             }
             continue;       /* no progress yet -- go back to memcpy() above */
+            /* the copy above assures that we will leave with space in the
+               output buffer, allowing at least one gzungetc() to succeed */
         }
 
         /* large len -- read directly into user buffer */
@@ -440,10 +455,13 @@ pub unsafe extern "C" fn gzread(file: gzFile, mut buf: voidp, mut len: c_uint) -
         buf = buf.add(n as usize);
         got += n;
         (*state).pos += n as z_off64_t;
+        if len == 0 {
+            break;
+        }
     }
 
-    /* return number of bytes read into user buffer */
-    got as c_int            /* len had better fit in int -- interface flaw */
+    /* return number of bytes read into user buffer (will fit in int) */
+    got as c_int
 }
 
 /* -- see zlib.rs -- */
@@ -464,7 +482,7 @@ pub unsafe extern "C" fn gzgetc(file: gzFile) -> c_int {
         return -1;
     }
 
-    /* try output buffer */
+    /* try output buffer (no need to check for skip request) */
     if (*state).have != 0 {
         (*state).have -= 1;
         (*state).pos += 1;
@@ -515,8 +533,9 @@ pub unsafe extern "C" fn gzungetc(c: c_int, file: gzFile) -> c_int {
         return c;
     }
 
-    /* if no room, give up (must have already done a gz_ungetc()) */
+    /* if no room, give up (must have already done a gzungetc()) */
     if (*state).have == ((*state).size << 1) {
+        gz_error(state, Z_BUF_ERROR, c"out of room to push characters".as_ptr());
         return -1;
     }
 
@@ -656,7 +675,7 @@ pub unsafe extern "C" fn gzclose_r(file: gzFile) -> c_int {
         free((*state).out as voidp);
         free((*state).r#in as voidp);
     }
-    gz_error(state, Z_OK, null_mut());
+    gz_error(state, Z_OK, null());
     close((*state).fd);
     free(state as voidp);
     Z_OK

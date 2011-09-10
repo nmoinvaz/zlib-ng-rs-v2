@@ -30,13 +30,13 @@ unsafe fn gz_reset(state: gz_statep) {
         (*state).eof = 0;           /* not at end of file */
     }
     (*state).seek = 0;              /* no seek request pending */
-    gz_error(state, Z_OK, null_mut()); /* clear error */
+    gz_error(state, Z_OK, null()); /* clear error */
     (*state).pos = 0;               /* no uncompressed data yet */
     (*state).strm.avail_in = 0;     /* no input data yet */
 }
 
 /* Open a gzip file either by name or file descriptor. */
-unsafe fn gz_open(path: *const c_char, fd: c_int, mut mode: *const c_char, use64: c_int) -> gzFile {
+unsafe fn gz_open(path: *const c_char, fd: c_int, mut mode: *const c_char, large: c_int) -> gzFile {
     let state: gz_statep;
 
     /* allocate gzFile structure to return */
@@ -85,7 +85,7 @@ unsafe fn gz_open(path: *const c_char, fd: c_int, mut mode: *const c_char, use64
         fd
     } else {
         open(path,
-             (if use64 != 0 { O_LARGEFILE } else { 0 }) |
+             (if large != 0 { O_LARGEFILE } else { 0 }) |
              O_BINARY |
              (if (*state).mode == GZ_READ {
                  O_RDONLY
@@ -136,14 +136,16 @@ pub unsafe extern "C" fn gzopen64(path: *const c_char, mode: *const c_char) -> g
 /* -- see zlib.rs -- */
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn gzdopen(fd: c_int, mode: *const c_char) -> gzFile {
-    let mut path: [c_char; 46] = [0; 46]; /* allow up to 128-bit integers, so don't worry --
-                                             the sprintf() is safe */
+    let mut path: [c_char; 46] = [0; 46]; /* identifier for error messages */
 
     if fd < 0 {
         return null_mut();
     }
-    sprintf(path.as_mut_ptr(), c"<fd:%d>".as_ptr(), fd); /* for error messages */
-    gz_open(path.as_ptr(), fd, mode, 1)
+    #[cfg(feature = "no_snprintf")]
+    sprintf(path.as_mut_ptr(), c"<fd:%d>".as_ptr(), fd); /* big enough for 128-bit integers */
+    #[cfg(not(feature = "no_snprintf"))]
+    snprintf(path.as_mut_ptr(), size_of_val(&path), c"<fd:%d>".as_ptr(), fd);
+    gz_open(path.as_ptr(), fd, mode, 0)
 }
 
 /* -- see zlib.rs -- */
@@ -238,7 +240,7 @@ pub unsafe extern "C" fn gzseek64(file: gzFile, mut offset: z_off64_t, whence: c
         (*state).have = 0;
         (*state).eof = 0;
         (*state).seek = 0;
-        gz_error(state, Z_OK, null_mut());
+        gz_error(state, Z_OK, null());
         (*state).strm.avail_in = 0;
         (*state).pos += offset;
         return (*state).pos;
@@ -258,7 +260,7 @@ pub unsafe extern "C" fn gzseek64(file: gzFile, mut offset: z_off64_t, whence: c
         }
     }
 
-    /* if reading, skip what's in output buffer (one less gz_getc() check) */
+    /* if reading, skip what's in output buffer (one less gzgetc() check) */
     if (*state).mode == GZ_READ {
         n = if (*state).have as z_off64_t > offset { offset as c_uint } else { (*state).have };
         (*state).have -= n;
@@ -353,11 +355,11 @@ pub unsafe extern "C" fn gzeof(file: gzFile) -> c_int {
 
     /* get internal structure and check integrity */
     if file.is_null() {
-        return -1;
+        return 0;
     }
     state = file as gz_statep;
     if (*state).mode != GZ_READ && (*state).mode != GZ_WRITE {
-        return -1;
+        return 0;
     }
 
     /* return end-of-file state */
@@ -401,17 +403,17 @@ pub unsafe extern "C" fn gzclearerr(file: gzFile) {
     if (*state).mode == GZ_READ {
         (*state).eof = 0;
     }
-    gz_error(state, Z_OK, null_mut());
+    gz_error(state, Z_OK, null());
 }
 
 /* Create an error message in allocated memory and set state->err and
-   state->msg accordingly. Free any previous error message already there.  Do
+   state->msg accordingly.  Free any previous error message already there.  Do
    not try to free or allocate space if the error is Z_MEM_ERROR (out of
-   memory).  Simply save the error message as a static string.  If there is
-   an allocation failure constructing the error message, then convert the
-   error to out of memory. */
+   memory).  Simply save the error message as a static string.  If there is an
+   allocation failure constructing the error message, then convert the error to
+   out of memory. */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn gz_error(state: gz_statep, err: c_int, msg: *mut c_char) {
+pub unsafe extern "C" fn gz_error(state: gz_statep, err: c_int, msg: *const c_char) {
     /* free previously allocated message and clear */
     if !(*state).msg.is_null() {
         if (*state).err != Z_MEM_ERROR {
@@ -428,7 +430,7 @@ pub unsafe extern "C" fn gz_error(state: gz_statep, err: c_int, msg: *mut c_char
 
     /* for an out of memory error, save as static string */
     if err == Z_MEM_ERROR {
-        (*state).msg = msg;
+        (*state).msg = msg.cast_mut();
         return;
     }
 
