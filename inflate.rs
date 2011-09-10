@@ -3,6 +3,7 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
+use crate::adler32::adler32;
 use crate::infblock::*;
 use crate::infutil::inflate_blocks_state;
 use crate::zutil::*;
@@ -31,12 +32,12 @@ struct inflate_state {
     /* mode */
     mode: inflate_mode, /* current inflate mode */
 
-    no_header: c_int,
-    w_size: uInt, /* LZ77 window size (32K by default) */
-    w_bits: uInt, /* log2(w_size)  (8..16) */
-
     /* mode dependent information */
     sub: inflate_sub, /* submode */
+
+    /* mode independent information */
+    nowrap: c_int, /* flag for no wrapper */
+    wbits: uInt,   /* log2(window size)  (8..15, defaults to 15) */
 }
 
 #[repr(C)]
@@ -55,12 +56,14 @@ struct inflate_check {
 
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn inflateInit(strm: *mut z_stream) -> c_int {
-    inflateInit2(strm, WBITS)
+pub unsafe extern "C" fn inflateInit(z: *mut z_stream) -> c_int {
+    inflateInit2(z, WBITS)
 }
 
+
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn inflateInit2(z: *mut z_stream, mut windowBits: c_int) -> c_int {
+pub unsafe extern "C" fn inflateInit2(z: *mut z_stream, mut w: c_int) -> c_int {
+    /* initialize state */
     if z.is_null() {
         return Z_STREAM_ERROR;
     }
@@ -80,19 +83,20 @@ pub unsafe extern "C" fn inflateInit2(z: *mut z_stream, mut windowBits: c_int) -
     let state = (*z).state as *mut inflate_state;
     (*state).mode = METHOD;
 
-    (*state).no_header = 0;
-    if windowBits < 0 { /* undocumented feature: no zlib header */
-        windowBits = -windowBits;
-        (*state).no_header = 1;
-        (*state).sub.method = DEFLATED as uInt;
+    /* handle undocumented nowrap option (no zlib header or check) */
+    (*state).nowrap = 0;
+    if w < 0 {
+        w = -w;
+        (*state).nowrap = 1;
         (*state).mode = START;
     }
-    if windowBits < 8 || windowBits > 15 {
+
+    /* set window size */
+    if w < 8 || w > 15 {
         inflateEnd(z);
         return Z_STREAM_ERROR;
     }
-    (*state).w_bits = windowBits as uInt;
-    (*state).w_size = 1 << windowBits;
+    (*state).wbits = w as uInt;
     Z_OK
 }
 
@@ -130,7 +134,7 @@ pub unsafe extern "C" fn inflate(z: *mut z_stream, f: c_int) -> c_int {
                     (*z).msg = c"unknown compression method".as_ptr().cast_mut();
                     return Z_DATA_ERROR;
                 }
-                if ((*state).sub.method >> 4) > (*state).w_bits {
+                if ((*state).sub.method >> 4) + 8 > (*state).wbits {
                     (*state).mode = ERROR;
                     (*z).msg = c"invalid window size".as_ptr().cast_mut();
                     return Z_DATA_ERROR;
@@ -156,7 +160,11 @@ pub unsafe extern "C" fn inflate(z: *mut z_stream, f: c_int) -> c_int {
                 (*state).mode = START;
             }
             START => {
-                (*state).sub.blocks = inflate_blocks_new(z, (*state).w_size);
+                (*state).sub.blocks = inflate_blocks_new(
+                    z,
+                    if (*state).nowrap != 0 { None } else { Some(adler32) },
+                    1 << (*state).wbits,
+                );
                 if (*state).sub.blocks.is_null() {
                     return Z_MEM_ERROR;
                 }
@@ -168,9 +176,12 @@ pub unsafe extern "C" fn inflate(z: *mut z_stream, f: c_int) -> c_int {
                     return r;
                 }
                 inflate_blocks_free((*state).sub.blocks, z, &mut c, &mut r);
-                if (*state).no_header != 0 {
-                    (*state).mode = DONE;
-                    return Z_STREAM_END;
+                if (*state).nowrap != 0 {
+                    if r != -1 {
+                        (*z).msg = c"inflate bug--took one too many bytes".as_ptr().cast_mut();
+                    }
+                    (*state).mode = if r == -1 { DONE } else { ERROR };
+                    continue;
                 }
                 (*state).sub.check.was = c;
                 if r != -1 {

@@ -3,7 +3,7 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-/* $Id: example.c,v 1.4 1995/04/14 13:32:49 jloup Exp $ */
+/* $Id: example.c,v 1.5 1995/04/14 20:35:56 jloup Exp $ */
 
 use gz::zlib::*;
 use std::ffi::{CStr, CString, c_int, c_uint};
@@ -65,7 +65,7 @@ unsafe fn test_gzio(
     r#in: &CStr,  /* input file */
 ) {
     let mut uncompr: [Byte; BUFLEN] = [0; BUFLEN];
-    let mut uncomprLen: uLong = uncompr.len() as uLong;
+    let mut uncomprLen: c_int = uncompr.len() as c_int;
     let mut err: c_int = 0;
     let len: c_int = hello.count_bytes() as c_int + 1;
     let mut file: gzFile;
@@ -87,8 +87,8 @@ unsafe fn test_gzio(
     }
     strcpy(&mut uncompr, c"garbage");
 
-    uncomprLen = gzread(file, uncompr.as_mut_ptr() as voidp, uncomprLen as c_uint) as uLong;
-    if uncomprLen != len as uLong {
+    uncomprLen = gzread(file, uncompr.as_mut_ptr() as voidp, uncomprLen as c_uint);
+    if uncomprLen != len {
         eprintln!("gzread err: {}", CStr::from_ptr(gzerror(file, &mut err)).to_string_lossy());
     }
     gzclose(file);
