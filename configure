@@ -19,13 +19,15 @@
 # an error.
 
 LIBS=libz.a
-SHAREDLIB=libz.so
 VER=`sed -n -e '/ZLIB_VERSION:/s/.*"\(.*\)".*/\1/p' < zlib.rs`
+VER2=`sed -n -e '/ZLIB_VERSION:/s/.*"\([0-9]*\\.[0-9]*\)\\..*/\1/p' < zlib.rs`
+VER1=`sed -n -e '/ZLIB_VERSION:/s/.*"\([0-9]*\)\\..*/\1/p' < zlib.rs`
 prefix=${prefix-/usr/local}
 exec_prefix=${exec_prefix-'${prefix}'}
 libdir=${libdir-'${exec_prefix}/lib'}
 includedir=${includedir-'${prefix}/include'}
 mandir=${mandir-'${prefix}/share/man'}
+shared_ext='.so'
 shared=0
 old_cargo="$CARGO"
 old_cargoflags="$CARGOFLAGS"
@@ -55,14 +57,25 @@ CARGOFLAGS=${CARGOFLAGS-"--release"}
 TARGET=${TARGET-"target/release"}
 case `(uname -s || echo unknown) 2>/dev/null` in
 Linux | linux) LDSHARED=${LDSHARED-"env RUSTFLAGS=-Clink-arg=-Wl,-soname,libz.so.1 $CARGO rustc --crate-type cdylib"};;
+Darwin*)   shared_ext='.dylib'
+           SHAREDLIB=libz$shared_ext
+           SHAREDLIBV=libz.$VER$shared_ext
+           SHAREDLIBM=libz.$VER1$shared_ext
+           LDSHARED=${LDSHARED-"env RUSTFLAGS=-Clink-arg=-Wl,-install_name,/usr/lib/$SHAREDLIBV,-compatibility_version,$VER2,-current_version,$VER $CARGO rustc --crate-type cdylib"}
+           libdir='/usr/lib'
+           includedir='/usr/include';;
 *)             LDSHARED=${LDSHARED-"$CARGO rustc --crate-type cdylib"};;
 esac
+
+SHAREDLIB=${SHAREDLIB-"libz$shared_ext"}
+SHAREDLIBV=${SHAREDLIBV-"libz$shared_ext.$VER"}
+SHAREDLIBM=${SHAREDLIBM-"libz$shared_ext.$VER1"}
 
 if test $shared -eq 1; then
   echo Checking for shared library support...
   if test "`($LDSHARED $CARGOFLAGS --quiet --lib) 2>&1`" = ""; then
-    LIBS="$SHAREDLIB.$VER"
-    echo Building shared library $SHAREDLIB.$VER with $CARGO.
+    LIBS="$SHAREDLIBV"
+    echo Building shared library $SHAREDLIBV with $CARGO.
   elif test -z "$old_cargo" -a -z "$old_cargoflags"; then
     echo No shared library support.
     shared=0;
@@ -118,16 +131,17 @@ rm -f ztest$$.rs ztest$$
 
 # udpate Makefile
 sed < Makefile.in "
-/^CARGO *=/s%=.*%=$CARGO%
-/^CARGOFLAGS *=/s%=.*%=$CARGOFLAGS%
-/^TARGET *=/s%=.*%=$TARGET%
-/^LDSHARED *=/s%=.*%=$LDSHARED%
-/^LIBS *=/s%=.*%=$LIBS%
-/^SHAREDLIB *=/s%=.*%=$SHAREDLIB%
-/^VER *=/s%=.*%=$VER%
-/^prefix *=/s%=.*%=$prefix%
-/^exec_prefix *=/s%=.*%=$exec_prefix%
-/^libdir *=/s%=.*%=$libdir%
-/^includedir *=/s%=.*%=$includedir%
-/^mandir *=/s%=.*%=$mandir%
+/^CARGO *=/s#=.*#=$CARGO#
+/^CARGOFLAGS *=/s#=.*#=$CARGOFLAGS#
+/^TARGET *=/s#=.*#=$TARGET#
+/^LDSHARED *=/s#=.*#=$LDSHARED#
+/^LIBS *=/s#=.*#=$LIBS#
+/^SHAREDLIB *=/s#=.*#=$SHAREDLIB#
+/^SHAREDLIBV *=/s#=.*#=$SHAREDLIBV#
+/^SHAREDLIBM *=/s#=.*#=$SHAREDLIBM#
+/^prefix *=/s#=.*#=$prefix#
+/^exec_prefix *=/s#=.*#=$exec_prefix#
+/^libdir *=/s#=.*#=$libdir#
+/^includedir *=/s#=.*#=$includedir#
+/^mandir *=/s#=.*#=$mandir#
 " > Makefile
