@@ -334,7 +334,7 @@ pub unsafe extern "C" fn gzprintf(file: gzFile, format: *const c_char, va: ...) 
         {
             vsprintf((*state).r#in as *mut c_char, format, va);
             len = 0;
-            while (len as usize) < (*state).r#in as usize {
+            while len < size {
                 if *(*state).r#in.add(len as usize) == 0 {
                     break;
                 }
