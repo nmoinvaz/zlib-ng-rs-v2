@@ -64,3 +64,9 @@ pub const SEEK_SET: c_int = 0; /* Seek from beginning of file.  */
 pub const SEEK_CUR: c_int = 1; /* Seek from current position.  */
 pub const SEEK_END: c_int = 2; /* Set file pointer to EOF plus "offset" */
 pub type z_off_t = c_long;
+
+/* Only some C libraries have functions that take off64_t. */
+#[cfg(all(feature = "_largefile64_source", any(target_os = "linux", target_os = "android")))]
+pub type off64_t = i64;
+#[cfg(not(feature = "_largefile64_source"))]
+pub type off64_t = z_off_t;

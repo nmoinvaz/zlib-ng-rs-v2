@@ -8,7 +8,7 @@
 /* @(#) $Id$ */
 
 use crate::zutil::*;
-use core::ffi::{c_char, c_int, c_long, c_uint};
+use core::ffi::{c_char, c_int, c_uint};
 
 #[cfg(not(target_os = "cygwin"))]
 use core::ffi::VaList;
@@ -26,6 +26,12 @@ struct FILE {
 const EOF: c_int = -1;
 const ESPIPE: c_int = 29;
 
+/* 32-bit C libraries differ in the size of off_t. */
+#[cfg(any(target_env = "gnu", target_env = "uclibc", target_os = "android"))]
+type off_t = core::ffi::c_long;
+#[cfg(not(any(target_env = "gnu", target_env = "uclibc", target_os = "android")))]
+type off_t = i64;
+
 unsafe extern "C" {
     fn clearerr(file: *mut FILE);
     fn fclose(file: *mut FILE) -> c_int;
@@ -36,12 +42,22 @@ unsafe extern "C" {
     fn ferror(file: *mut FILE) -> c_int;
     fn fflush(file: *mut FILE) -> c_int;
     fn fopen(path: *const c_char, mode: *const c_char) -> *mut FILE;
+    #[cfg(feature = "_largefile64_source")]
+    fn fopen64(path: *const c_char, mode: *const c_char) -> *mut FILE;
     fn fprintf(file: *mut FILE, format: *const c_char, ...) -> c_int;
     fn fputc(c: c_int, file: *mut FILE) -> c_int;
     fn fread(ptr: voidp, size: usize, nitems: usize, file: *mut FILE) -> usize;
     fn free(ptr: voidp);
-    fn fseek(file: *mut FILE, offset: c_long, whence: c_int) -> c_int;
-    fn ftell(file: *mut FILE) -> c_long;
+    #[cfg(feature = "no_fseeko")]
+    fn fseek(file: *mut FILE, offset: core::ffi::c_long, whence: c_int) -> c_int;
+    #[cfg(not(feature = "no_fseeko"))]
+    fn fseeko(file: *mut FILE, offset: off_t, whence: c_int) -> c_int;
+    #[cfg(feature = "_largefile64_source")]
+    fn fseeko64(file: *mut FILE, offset: off64_t, whence: c_int) -> c_int;
+    #[cfg(feature = "no_fseeko")]
+    fn ftell(file: *mut FILE) -> core::ffi::c_long;
+    #[cfg(not(feature = "no_fseeko"))]
+    fn ftello(file: *mut FILE) -> off_t;
     fn fwrite(ptr: voidp, size: usize, nitems: usize, file: *mut FILE) -> usize;
     fn getc(file: *mut FILE) -> c_int;
     fn malloc(size: usize) -> voidp;
@@ -56,6 +72,31 @@ unsafe extern "C" {
 
 const Z_BUFSIZE: uInt = if cfg!(feature = "maxseg_64k") { 4096 /* minimize memory usage for 16-bit DOS */ } else { 16384 };
 const Z_PRINTF_BUFSIZE: usize = 4096;
+
+#[cfg(feature = "no_fseeko")]
+macro_rules! FSEEK {
+    ($file:expr, $offset:expr, $whence:expr) => {
+        fseek($file, $offset as core::ffi::c_long, $whence)
+    };
+}
+#[cfg(feature = "no_fseeko")]
+macro_rules! FTELL {
+    ($file:expr) => {
+        ftell($file)
+    };
+}
+#[cfg(not(feature = "no_fseeko"))]
+macro_rules! FSEEK {
+    ($file:expr, $offset:expr, $whence:expr) => {
+        fseeko($file, $offset as off_t, $whence)
+    };
+}
+#[cfg(not(feature = "no_fseeko"))]
+macro_rules! FTELL {
+    ($file:expr) => {
+        ftello($file)
+    };
+}
 
 macro_rules! ALLOC {
     ($size:expr) => {
@@ -93,9 +134,9 @@ struct gz_stream {
     path: *mut c_char,  /* path name for debugging only */
     transparent: c_int, /* 1 if input file is not a .gz file */
     mode: Byte,         /* 'w' or 'r' */
-    start: z_off_t,     /* start of compressed data in file (header skipped) */
-    r#in: z_off_t,      /* bytes into deflate or inflate */
-    out: z_off_t,       /* bytes out of deflate or inflate */
+    start: off64_t,     /* start of compressed data in file (header skipped) */
+    r#in: off64_t,      /* bytes into deflate or inflate */
+    out: off64_t,       /* bytes out of deflate or inflate */
     back: c_int,        /* one character push-back */
     last: c_int,        /* true if push-back is last character */
 }
@@ -110,7 +151,7 @@ struct gz_stream {
    can be checked to distinguish the two cases (if errno is zero, the
    zlib error is Z_MEM_ERROR).
 */
-unsafe fn gz_open(path: *const c_char, mode: *const c_char, fd: c_int) -> gzFile {
+unsafe fn gz_open(path: *const c_char, mode: *const c_char, fd: c_int, use64: c_int) -> gzFile {
     let err: c_int;
     let mut level: c_int = Z_DEFAULT_COMPRESSION; /* compression level */
     let mut strategy: c_int = Z_DEFAULT_STRATEGY; /* compression strategy */
@@ -207,12 +248,7 @@ unsafe fn gz_open(path: *const c_char, mode: *const c_char, fd: c_int) -> gzFile
         (*s).stream.next_in = (*s).inbuf;
 
         err = inflateInit2(&raw mut (*s).stream, -MAX_WBITS);
-        /* windowBits is passed < 0 to tell that there is no zlib header.
-         * Note that in this case inflate *requires* an extra "dummy" byte
-         * after the compressed stream in order to complete decompression and
-         * return Z_STREAM_END. Here the gzip CRC32 ensures that 4 bytes are
-         * present after the compressed stream.
-         */
+        /* windowBits is passed < 0 to tell that there is no zlib header */
         if err != Z_OK || (*s).inbuf.is_null() {
             destroy(s);
             return null_mut();
@@ -221,7 +257,11 @@ unsafe fn gz_open(path: *const c_char, mode: *const c_char, fd: c_int) -> gzFile
     (*s).stream.avail_out = Z_BUFSIZE;
 
     *errno() = 0;
-    (*s).file = if fd < 0 { fopen(path, fmode.as_ptr()) } else { fdopen(fd, fmode.as_ptr()) };
+    (*s).file = if fd < 0 {
+        if use64 != 0 { F_OPEN64!(path, fmode.as_ptr()) } else { fopen(path, fmode.as_ptr()) }
+    } else {
+        fdopen(fd, fmode.as_ptr())
+    };
 
     if (*s).file.is_null() {
         destroy(s);
@@ -243,7 +283,7 @@ unsafe fn gz_open(path: *const c_char, mode: *const c_char, fd: c_int) -> gzFile
          */
     } else {
         check_header(s); /* skip the .gz header */
-        (*s).start = ftell((*s).file) as z_off_t - (*s).stream.avail_in as z_off_t;
+        (*s).start = FTELL!((*s).file) as off64_t - (*s).stream.avail_in as off64_t;
     }
 
     s as gzFile
@@ -254,7 +294,15 @@ unsafe fn gz_open(path: *const c_char, mode: *const c_char, fd: c_int) -> gzFile
 */
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn gzopen(path: *const c_char, mode: *const c_char) -> gzFile {
-    gz_open(path, mode, -1)
+    gz_open(path, mode, -1, 0)
+}
+
+/* ===========================================================================
+     Opens a gzip (.gz) file for reading or writing for 64-bit offsets
+*/
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn gzopen64(path: *const c_char, mode: *const c_char) -> gzFile {
+    gz_open(path, mode, -1, 1)
 }
 
 /* ===========================================================================
@@ -270,7 +318,7 @@ pub unsafe extern "C" fn gzdopen(fd: c_int, mode: *const c_char) -> gzFile {
     }
     sprintf(name.as_mut_ptr(), c"<fd:%d>".as_ptr(), fd); /* for debugging */
 
-    gz_open(name.as_ptr(), mode, fd)
+    gz_open(name.as_ptr(), mode, fd, 0)
 }
 
 /* ===========================================================================
@@ -509,8 +557,8 @@ pub unsafe extern "C" fn gzread(file: gzFile, buf: voidp, mut len: c_uint) -> c_
                                                (*s).file) as uInt;
             }
             len -= (*s).stream.avail_out;
-            (*s).r#in += len as z_off_t;
-            (*s).out += len as z_off_t;
+            (*s).r#in += len as off64_t;
+            (*s).out += len as off64_t;
             if len == 0 {
                 (*s).z_eof = 1;
             }
@@ -529,11 +577,11 @@ pub unsafe extern "C" fn gzread(file: gzFile, buf: voidp, mut len: c_uint) -> c_
             }
             (*s).stream.next_in = (*s).inbuf;
         }
-        (*s).r#in += (*s).stream.avail_in as z_off_t;
-        (*s).out += (*s).stream.avail_out as z_off_t;
+        (*s).r#in += (*s).stream.avail_in as off64_t;
+        (*s).out += (*s).stream.avail_out as off64_t;
         (*s).z_err = inflate(&raw mut (*s).stream, Z_NO_FLUSH);
-        (*s).r#in -= (*s).stream.avail_in as z_off_t;
-        (*s).out -= (*s).stream.avail_out as z_off_t;
+        (*s).r#in -= (*s).stream.avail_in as off64_t;
+        (*s).out -= (*s).stream.avail_out as off64_t;
 
         if (*s).z_err == Z_STREAM_END {
             /* Check CRC and original size */
@@ -657,11 +705,11 @@ pub unsafe extern "C" fn gzwrite(file: gzFile, buf: voidpc, len: c_uint) -> c_in
             }
             (*s).stream.avail_out = Z_BUFSIZE;
         }
-        (*s).r#in += (*s).stream.avail_in as z_off_t;
-        (*s).out += (*s).stream.avail_out as z_off_t;
+        (*s).r#in += (*s).stream.avail_in as off64_t;
+        (*s).out += (*s).stream.avail_out as off64_t;
         (*s).z_err = deflate(&raw mut (*s).stream, Z_NO_FLUSH);
-        (*s).r#in -= (*s).stream.avail_in as z_off_t;
-        (*s).out -= (*s).stream.avail_out as z_off_t;
+        (*s).r#in -= (*s).stream.avail_in as off64_t;
+        (*s).out -= (*s).stream.avail_out as off64_t;
 
         if (*s).z_err != Z_OK {
             break;
@@ -777,9 +825,9 @@ unsafe fn do_flush(file: gzFile, flush: c_int) -> c_int {
         if done {
             break;
         }
-        (*s).out += (*s).stream.avail_out as z_off_t;
+        (*s).out += (*s).stream.avail_out as off64_t;
         (*s).z_err = deflate(&raw mut (*s).stream, flush);
-        (*s).out -= (*s).stream.avail_out as z_off_t;
+        (*s).out -= (*s).stream.avail_out as off64_t;
 
         /* Ignore the second of two consecutive flushes: */
         if len == 0 && (*s).z_err == Z_BUF_ERROR {
@@ -819,8 +867,7 @@ pub unsafe extern "C" fn gzflush(file: gzFile, flush: c_int) -> c_int {
       SEEK_END is not implemented, returns error.
       In this version of the library, gzseek can be extremely slow.
 */
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn gzseek(file: gzFile, mut offset: z_off_t, whence: c_int) -> z_off_t {
+unsafe fn gz_seek(file: gzFile, mut offset: off64_t, whence: c_int, use64: c_int) -> off64_t {
     let s = file as *mut gz_stream;
 
     if s.is_null() || whence == SEEK_END || (*s).z_err == Z_ERRNO || (*s).z_err == Z_DATA_ERROR {
@@ -851,7 +898,7 @@ pub unsafe extern "C" fn gzseek(file: gzFile, mut offset: z_off_t, whence: c_int
             }
             while offset > 0 {
                 let mut size: uInt = Z_BUFSIZE;
-                if offset < Z_BUFSIZE as z_off_t {
+                if offset < Z_BUFSIZE as off64_t {
                     size = offset as uInt;
                 }
 
@@ -860,7 +907,7 @@ pub unsafe extern "C" fn gzseek(file: gzFile, mut offset: z_off_t, whence: c_int
                     return -1;
                 }
 
-                offset -= size as z_off_t;
+                offset -= size as off64_t;
             }
             return (*s).r#in;
         }
@@ -880,7 +927,12 @@ pub unsafe extern "C" fn gzseek(file: gzFile, mut offset: z_off_t, whence: c_int
         (*s).back = EOF;
         (*s).stream.avail_in = 0;
         (*s).stream.next_in = (*s).inbuf;
-        if fseek((*s).file, offset, SEEK_SET) < 0 {
+        #[cfg(feature = "_largefile64_source")]
+        if (if use64 != 0 { fseeko64((*s).file, offset, SEEK_SET) } else { FSEEK!((*s).file, offset, SEEK_SET) }) < 0 {
+            return -1;
+        }
+        #[cfg(not(feature = "_largefile64_source"))]
+        if FSEEK!((*s).file, offset, SEEK_SET) < 0 {
             return -1;
         }
 
@@ -913,7 +965,7 @@ pub unsafe extern "C" fn gzseek(file: gzFile, mut offset: z_off_t, whence: c_int
     }
     while offset > 0 {
         let mut size: c_int = Z_BUFSIZE as c_int;
-        if offset < Z_BUFSIZE as z_off_t {
+        if offset < Z_BUFSIZE as off64_t {
             size = offset as c_int;
         }
 
@@ -921,9 +973,22 @@ pub unsafe extern "C" fn gzseek(file: gzFile, mut offset: z_off_t, whence: c_int
         if size <= 0 {
             return -1;
         }
-        offset -= size as z_off_t;
+        offset -= size as off64_t;
     }
     (*s).out
+}
+
+/* ===========================================================================
+    Define external functions gzseek() and gzseek64() using local gz_seek().
+*/
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn gzseek(file: gzFile, offset: z_off_t, whence: c_int) -> z_off_t {
+    gz_seek(file, offset as off64_t, whence, 0) as z_off_t
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn gzseek64(file: gzFile, offset: off64_t, whence: c_int) -> off64_t {
+    gz_seek(file, offset, whence, cfg!(feature = "_largefile64_source") as c_int)
 }
 
 /* ===========================================================================
@@ -948,7 +1013,7 @@ pub unsafe extern "C" fn gzrewind(file: gzFile) -> c_int {
     }
     (*s).r#in = 0;
     (*s).out = 0;
-    fseek((*s).file, (*s).start as c_long, SEEK_SET)
+    FSEEK!((*s).file, (*s).start, SEEK_SET)
 }
 
 /* ===========================================================================
@@ -959,6 +1024,14 @@ pub unsafe extern "C" fn gzrewind(file: gzFile) -> c_int {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn gztell(file: gzFile) -> z_off_t {
     gzseek(file, 0, SEEK_CUR)
+}
+
+/* ===========================================================================
+     64-bit version
+*/
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn gztell64(file: gzFile) -> off64_t {
+    gzseek64(file, 0, SEEK_CUR)
 }
 
 /* ===========================================================================

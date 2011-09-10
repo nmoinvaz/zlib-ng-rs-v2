@@ -125,10 +125,11 @@ pub struct inflate_state {
     pub lens: [c_ushort; 320],  /* temporary storage for code lengths */
     pub work: [c_ushort; 288],  /* work area for code table building */
     pub codes: [code; ENOUGH],  /* space for code tables */
+    pub sane: c_int,            /* if false, allow invalid distance too far */
 }
 
 /* inflate.rs -- zlib decompression
- * Copyright (C) 1995-2005 Mark Adler
+ * Copyright (C) 1995-2006 Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -235,6 +236,7 @@ pub unsafe extern "C" fn inflateReset(strm: z_streamp) -> c_int {
     (*state).next = &raw mut (*state).codes as *mut code;
     (*state).distcode = (*state).next;
     (*state).lencode = (*state).next;
+    (*state).sane = 1;
     Tracev!("inflate: reset\n");
     Z_OK
 }
@@ -641,7 +643,7 @@ pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
     let mut out: c_uint;        /* save starting available output */
     let mut copy: c_uint;       /* number of stored or match bytes to copy */
     let mut from: *mut c_uchar; /* where to copy match bytes from */
-    let mut this: code;         /* current decoding table entry */
+    let mut here: code;         /* current decoding table entry */
     let mut last: code;         /* parent table entry */
     let mut len: c_uint;        /* length to copy for repeats, bits to drop */
     let mut ret: c_int;         /* return code */
@@ -1119,21 +1121,21 @@ pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
             CODELENS => {
                 while (*state).have < (*state).nlen + (*state).ndist {
                     loop {
-                        this = *(*state).lencode.add(BITS!((*state).lenbits) as usize);
-                        if this.bits as c_uint <= bits {
+                        here = *(*state).lencode.add(BITS!((*state).lenbits) as usize);
+                        if here.bits as c_uint <= bits {
                             break;
                         }
                         PULLBYTE!();
                     }
-                    if this.val < 16 {
-                        NEEDBITS!(this.bits);
-                        DROPBITS!(this.bits);
-                        (*state).lens[(*state).have as usize] = this.val;
+                    if here.val < 16 {
+                        NEEDBITS!(here.bits);
+                        DROPBITS!(here.bits);
+                        (*state).lens[(*state).have as usize] = here.val;
                         (*state).have += 1;
                     } else {
-                        if this.val == 16 {
-                            NEEDBITS!(this.bits + 2);
-                            DROPBITS!(this.bits);
+                        if here.val == 16 {
+                            NEEDBITS!(here.bits + 2);
+                            DROPBITS!(here.bits);
                             if (*state).have == 0 {
                                 (*strm).msg = c"invalid bit length repeat".as_ptr().cast_mut();
                                 (*state).mode = BAD;
@@ -1142,15 +1144,15 @@ pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
                             len = (*state).lens[(*state).have as usize - 1] as c_uint;
                             copy = 3 + BITS!(2);
                             DROPBITS!(2);
-                        } else if this.val == 17 {
-                            NEEDBITS!(this.bits + 3);
-                            DROPBITS!(this.bits);
+                        } else if here.val == 17 {
+                            NEEDBITS!(here.bits + 3);
+                            DROPBITS!(here.bits);
                             len = 0;
                             copy = 3 + BITS!(3);
                             DROPBITS!(3);
                         } else {
-                            NEEDBITS!(this.bits + 7);
-                            DROPBITS!(this.bits);
+                            NEEDBITS!(here.bits + 7);
+                            DROPBITS!(here.bits);
                             len = 0;
                             copy = 11 + BITS!(7);
                             DROPBITS!(7);
@@ -1204,43 +1206,43 @@ pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
                     continue;
                 }
                 loop {
-                    this = *(*state).lencode.add(BITS!((*state).lenbits) as usize);
-                    if this.bits as c_uint <= bits {
+                    here = *(*state).lencode.add(BITS!((*state).lenbits) as usize);
+                    if here.bits as c_uint <= bits {
                         break;
                     }
                     PULLBYTE!();
                 }
-                if this.op != 0 && (this.op & 0xf0) == 0 {
-                    last = this;
+                if here.op != 0 && (here.op & 0xf0) == 0 {
+                    last = here;
                     loop {
-                        this = *(*state).lencode.add(last.val as usize +
+                        here = *(*state).lencode.add(last.val as usize +
                                                      (BITS!(last.bits + last.op) >> last.bits) as usize);
-                        if last.bits as c_uint + this.bits as c_uint <= bits {
+                        if last.bits as c_uint + here.bits as c_uint <= bits {
                             break;
                         }
                         PULLBYTE!();
                     }
                     DROPBITS!(last.bits);
                 }
-                DROPBITS!(this.bits);
-                (*state).length = this.val as c_uint;
-                if this.op == 0 {
-                    Tracecv!(this.val >= 0x20 && this.val < 0x7f, "inflate:         literal '{}'\n", this.val as u8 as char);
-                    Tracecv!(this.val < 0x20 || this.val >= 0x7f, "inflate:         literal 0x{:02x}\n", this.val);
+                DROPBITS!(here.bits);
+                (*state).length = here.val as c_uint;
+                if here.op == 0 {
+                    Tracecv!(here.val >= 0x20 && here.val < 0x7f, "inflate:         literal '{}'\n", here.val as u8 as char);
+                    Tracecv!(here.val < 0x20 || here.val >= 0x7f, "inflate:         literal 0x{:02x}\n", here.val);
                     (*state).mode = LIT;
                     continue;
                 }
-                if this.op & 32 != 0 {
+                if here.op & 32 != 0 {
                     Tracevv!("inflate:         end of block\n");
                     (*state).mode = TYPE;
                     continue;
                 }
-                if this.op & 64 != 0 {
+                if here.op & 64 != 0 {
                     (*strm).msg = c"invalid literal/length code".as_ptr().cast_mut();
                     (*state).mode = BAD;
                     continue;
                 }
-                (*state).extra = this.op as c_uint & 15;
+                (*state).extra = here.op as c_uint & 15;
                 (*state).mode = LENEXT;
             }
             LENEXT => {
@@ -1254,32 +1256,32 @@ pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
             }
             DIST => {
                 loop {
-                    this = *(*state).distcode.add(BITS!((*state).distbits) as usize);
-                    if this.bits as c_uint <= bits {
+                    here = *(*state).distcode.add(BITS!((*state).distbits) as usize);
+                    if here.bits as c_uint <= bits {
                         break;
                     }
                     PULLBYTE!();
                 }
-                if (this.op & 0xf0) == 0 {
-                    last = this;
+                if (here.op & 0xf0) == 0 {
+                    last = here;
                     loop {
-                        this = *(*state).distcode.add(last.val as usize +
+                        here = *(*state).distcode.add(last.val as usize +
                                                       (BITS!(last.bits + last.op) >> last.bits) as usize);
-                        if last.bits as c_uint + this.bits as c_uint <= bits {
+                        if last.bits as c_uint + here.bits as c_uint <= bits {
                             break;
                         }
                         PULLBYTE!();
                     }
                     DROPBITS!(last.bits);
                 }
-                DROPBITS!(this.bits);
-                if this.op & 64 != 0 {
+                DROPBITS!(here.bits);
+                if here.op & 64 != 0 {
                     (*strm).msg = c"invalid distance code".as_ptr().cast_mut();
                     (*state).mode = BAD;
                     continue;
                 }
-                (*state).offset = this.val as c_uint;
-                (*state).extra = this.op as c_uint & 15;
+                (*state).offset = here.val as c_uint;
+                (*state).extra = here.op as c_uint & 15;
                 (*state).mode = DISTEXT;
             }
             DISTEXT => {
@@ -1294,11 +1296,6 @@ pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
                     (*state).mode = BAD;
                     continue;
                 }
-                if (*state).offset > (*state).whave + out - left {
-                    (*strm).msg = c"invalid distance too far back".as_ptr().cast_mut();
-                    (*state).mode = BAD;
-                    continue;
-                }
                 Tracevv!("inflate:         distance {}\n", (*state).offset);
                 (*state).mode = MATCH;
             }
@@ -1309,6 +1306,38 @@ pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
                 copy = out - left;
                 if (*state).offset > copy { /* copy from window */
                     copy = (*state).offset - copy;
+                    if copy > (*state).whave {
+                        if (*state).sane != 0 {
+                            (*strm).msg = c"invalid distance too far back".as_ptr().cast_mut();
+                            (*state).mode = BAD;
+                            continue;
+                        }
+                        #[cfg(feature = "inflate_allow_invalid_distance_toofar_arrr")]
+                        {
+                            Trace!("inflate.rs too far\n");
+                            copy -= (*state).whave;
+                            if copy > (*state).length {
+                                copy = (*state).length;
+                            }
+                            if copy > left {
+                                copy = left;
+                            }
+                            left -= copy;
+                            (*state).length -= copy;
+                            loop {
+                                *put = 0;
+                                put = put.add(1);
+                                copy -= 1;
+                                if copy == 0 {
+                                    break;
+                                }
+                            }
+                            if (*state).length == 0 {
+                                (*state).mode = LEN;
+                            }
+                            continue;
+                        }
+                    }
                     if copy > (*state).write {
                         copy -= (*state).write;
                         from = (*state).window.wrapping_add(((*state).wsize - copy) as usize);
@@ -1663,4 +1692,24 @@ pub unsafe extern "C" fn inflateCopy(dest: z_streamp, source: z_streamp) -> c_in
     (*copy).window = window;
     (*dest).state = copy as *mut internal_state;
     Z_OK
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn inflateUndermine(strm: z_streamp, subvert: c_int) -> c_int {
+    let state: *mut inflate_state;
+
+    if strm.is_null() || (*strm).state.is_null() {
+        return Z_STREAM_ERROR;
+    }
+    state = (*strm).state as *mut inflate_state;
+    #[cfg(feature = "inflate_allow_invalid_distance_toofar_arrr")]
+    {
+        (*state).sane = (subvert == 0) as c_int;
+        Z_OK
+    }
+    #[cfg(not(feature = "inflate_allow_invalid_distance_toofar_arrr"))]
+    {
+        (*state).sane = 1;
+        Z_DATA_ERROR
+    }
 }
