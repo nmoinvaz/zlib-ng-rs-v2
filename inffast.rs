@@ -1,5 +1,5 @@
 /* inffast.rs -- header to use inffast.rs
- * Copyright (C) 1995-2003 Mark Adler
+ * Copyright (C) 1995-2003, 2010 Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -9,7 +9,7 @@
  */
 
 /* inffast.rs -- fast decoding
- * Copyright (C) 1995-2008 Mark Adler
+ * Copyright (C) 1995-2008, 2010 Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
