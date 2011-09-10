@@ -239,7 +239,7 @@ pub unsafe extern "C" fn zlibCompileFlags() -> uLong {
     if cfg!(feature = "no_deflate") {
         flags += 1 << 16;
     }
-    if cfg!(feature = "no_gunzip") {
+    if cfg!(feature = "no_gzip") {
         flags += 1 << 17;
     }
     if cfg!(feature = "pkzip_bug_workaround") {
