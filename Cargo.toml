@@ -1,6 +1,6 @@
 [package]
 name = "zlib"
-version = "1.1.1"
+version = "1.1.2"
 edition = "2024"
 license = "Zlib"
 description = "Rust translation of the zlib general purpose compression library"
@@ -27,6 +27,7 @@ test = false
 
 # Each feature is the C macro of the same name in upper case.
 [features]
+buildfixed = []
 debug = []
 dump_bl_tree = ["debug"]
 dynamic_crc_table = []
