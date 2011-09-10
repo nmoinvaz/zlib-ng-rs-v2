@@ -21,7 +21,7 @@ TARGET=target/release
 
 LDSHARED=$(CARGO) rustc --crate-type cdylib
 
-VER=1.0.8
+VER=1.0.9
 LIBS=libz.a
 SHAREDLIB=libz.so
 
@@ -39,7 +39,7 @@ DISTFILES = README INDEX ChangeLog configure Make*[a-z0-9] Cargo.toml *.rs descr
   algorithm.txt zlib.3 msdos/Make*[a-z0-9] msdos/zlib.def msdos/zlib.rc \
   nt/Makefile.nt nt/zlib.dnt  contrib/README.contrib contrib/*.txt \
   contrib/asm386/*.asm contrib/asm386/*.c \
-  contrib/asm386/*.bat contrib/asm386/*.mak contrib/iostream/*.cpp \
+  contrib/asm386/*.bat contrib/asm386/zlibvc.d?? contrib/iostream/*.cpp \
   contrib/iostream/*.h  contrib/iostream2/*.h contrib/iostream2/*.cpp \
   contrib/untgz/Makefile contrib/untgz/*.c contrib/untgz/*.w32
 
@@ -75,9 +75,9 @@ minigzip: minigzip.rs $(LIBS)
 	cp $(TARGET)/$@ $@
 
 install: $(LIBS)
-	-@if [ ! $(exec_prefix)/lib ]; then mkdir $(exec_prefix)/lib; fi
+	-@if [ ! -d $(exec_prefix)/lib ]; then mkdir $(exec_prefix)/lib; fi
 	cp $(LIBS) $(exec_prefix)/lib
-	cd $(exec_prefix)/lib; chmod 644 $(LIBS)
+	cd $(exec_prefix)/lib; chmod 755 $(LIBS)
 	cd $(exec_prefix)/lib; if test -f $(SHAREDLIB).$(VER); then \
 	  rm -f $(SHAREDLIB) $(SHAREDLIB).1; \
 	  ln -s $(SHAREDLIB).$(VER) $(SHAREDLIB); \
@@ -100,12 +100,14 @@ distclean:	clean
 
 zip:
 	mv Makefile Makefile~; cp -p Makefile.in Makefile
+	rm -f test.rs ztest*.rs
 	v=`sed -n -e 's/\.//g' -e '/ZLIB_VERSION:/s/.*"\(.*\)".*/\1/p' < zlib.rs`;\
 	zip -ul9 zlib$$v $(DISTFILES)
 	mv Makefile~ Makefile
 
 dist:
 	mv Makefile Makefile~; cp -p Makefile.in Makefile
+	rm -f test.rs ztest*.rs
 	d=zlib-`sed -n '/ZLIB_VERSION:/s/.*"\(.*\)".*/\1/p' < zlib.rs`;\
 	rm -f $$d.tar.gz; \
 	if test ! -d ../$$d; then rm -f ../$$d; ln -s `pwd` ../$$d; fi; \

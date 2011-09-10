@@ -157,7 +157,7 @@ pub unsafe extern "C" fn inflateInit_(z: z_streamp, version: *const c_char, stre
 
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn inflate(z: z_streamp, f: c_int) -> c_int {
+pub unsafe extern "C" fn inflate(z: z_streamp, mut f: c_int) -> c_int {
     let mut r: c_int;
     let mut b: uInt;
 
@@ -166,9 +166,7 @@ pub unsafe extern "C" fn inflate(z: z_streamp, f: c_int) -> c_int {
             if (*z).avail_in == 0 {
                 return r;
             }
-            if f != Z_FINISH {
-                r = Z_OK;
-            }
+            r = f;
         };
     }
     macro_rules! NEXTBYTE {
@@ -180,10 +178,11 @@ pub unsafe extern "C" fn inflate(z: z_streamp, f: c_int) -> c_int {
         }};
     }
 
-    if z.is_null() || (*z).state.is_null() || (*z).next_in.is_null() || f < 0 {
+    if z.is_null() || (*z).state.is_null() || (*z).next_in.is_null() {
         return Z_STREAM_ERROR;
     }
     let state = (*z).state as *mut inflate_state;
+    f = if f == Z_FINISH { Z_BUF_ERROR } else { Z_OK };
     r = Z_BUF_ERROR;
     loop {
         match (*state).mode {
@@ -255,19 +254,18 @@ pub unsafe extern "C" fn inflate(z: z_streamp, f: c_int) -> c_int {
                     (*state).sub.marker = 0; /* can try inflateSync */
                     continue;
                 }
-                if r != Z_STREAM_END {
-                    return if f == Z_FINISH && r == Z_OK { Z_BUF_ERROR } else { r };
+                if r == Z_OK {
+                    r = f;
                 }
-                r = Z_OK;
+                if r != Z_STREAM_END {
+                    return r;
+                }
                 inflate_blocks_reset((*state).blocks, z, &raw mut (*state).sub.check.was);
                 if (*state).nowrap != 0 {
                     (*state).mode = DONE;
                     continue;
                 }
                 (*state).mode = CHECK4;
-                if f == Z_FINISH {
-                    r = Z_BUF_ERROR;
-                }
             }
             CHECK4 => {
                 NEEDBYTE!();
@@ -356,8 +354,7 @@ pub unsafe extern "C" fn inflateSync(z: z_streamp) -> c_int {
 
     /* search */
     while n != 0 && m < 4 {
-        static mark: [Byte; 4] = [0, 0, 0xff, 0xff];
-        if *p == mark[m as usize] {
+        if *p == (if m < 2 { 0 } else { 0xff }) {
             m += 1;
         } else if *p != 0 {
             m = 0;
