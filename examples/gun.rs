@@ -1,7 +1,7 @@
 /* gun.rs -- simple gunzip to give an example of the use of inflateBack()
  * Copyright (C) 2003, 2005 Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
-   Version 1.2  20 March 2005  Mark Adler */
+   Version 1.3  12 June 2005  Mark Adler */
 
 /* Version history:
    1.0  16 Feb 2003  First version for testing of inflateBack()
@@ -14,6 +14,7 @@
                      Add a bunch of comments
    1.2  20 Mar 2005  Add Unix compress (LZW) decompression
                      Copy file attributes from input file to output file
+   1.3  12 Jun 2005  Add casts for error messages [Oberhumer]
  */
 
 /*
@@ -719,7 +720,7 @@ fn main() {
         let mut argv = std::env::args_os().skip(1).peekable();
         test = false;
         if argv.peek().is_some_and(|arg| arg == "-h") {
-            eprintln!("gun 1.2 (20 Mar 2005)");
+            eprintln!("gun 1.3 (12 Jun 2005)");
             eprintln!("Copyright (c) 2005 Mark Adler");
             eprintln!("usage: gun [-t] [file1.gz [file2.Z ...]]");
             return;

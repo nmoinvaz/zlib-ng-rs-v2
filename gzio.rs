@@ -25,7 +25,6 @@ unsafe extern "C" {
     #[cfg(not(target_vendor = "apple"))]
     #[cfg_attr(windows, link_name = "_fdopen")]
     fn fdopen(fd: c_int, mode: *const c_char) -> *mut FILE;
-    fn feof(file: *mut FILE) -> c_int;
     fn ferror(file: *mut FILE) -> c_int;
     fn fflush(file: *mut FILE) -> c_int;
     fn fopen(path: *const c_char, mode: *const c_char) -> *mut FILE;
@@ -548,6 +547,10 @@ pub unsafe extern "C" fn gzread(file: gzFile, buf: voidp, mut len: c_uint) -> c_
     }
     (*s).crc = crc32((*s).crc, start, (*s).stream.next_out.offset_from(start) as uInt);
 
+    if len == (*s).stream.avail_out &&
+        ((*s).z_err == Z_DATA_ERROR || (*s).z_err == Z_ERRNO) {
+        return -1;
+    }
     (len - (*s).stream.avail_out) as c_int
 }
 
@@ -1036,9 +1039,9 @@ pub unsafe extern "C" fn gzclose(file: gzFile) -> c_int {
 }
 
 /* ===========================================================================
-     Returns the error message for the last error which occured on the
+     Returns the error message for the last error which occurred on the
    given compressed file. errnum is set to zlib error number. If an
-   error occured in the file system and not in the compression library,
+   error occurred in the file system and not in the compression library,
    errnum is set to Z_ERRNO and the application may consult errno
    to get the exact error code.
 */

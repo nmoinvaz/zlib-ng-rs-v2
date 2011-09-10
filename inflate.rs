@@ -16,7 +16,7 @@ use crate::inffast::*;
 use crate::inffixed::*;
 use crate::inftrees::{codetype::*, *};
 use crate::zutil::*;
-use core::ffi::{c_char, c_int, c_uchar, c_uint, c_ulong, c_ushort};
+use core::ffi::{c_char, c_int, c_long, c_uchar, c_uint, c_ulong, c_ushort};
 use core::ptr::null_mut;
 use inflate_mode::*;
 
@@ -229,12 +229,30 @@ pub unsafe extern "C" fn inflateReset(strm: z_streamp) -> c_int {
     (*state).head = null_mut();
     (*state).wsize = 0;
     (*state).whave = 0;
+    (*state).write = 0;
     (*state).hold = 0;
     (*state).bits = 0;
     (*state).next = &raw mut (*state).codes as *mut code;
     (*state).distcode = (*state).next;
     (*state).lencode = (*state).next;
     Tracev!("inflate: reset\n");
+    Z_OK
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn inflatePrime(strm: z_streamp, bits: c_int, mut value: c_int) -> c_int {
+    let state: *mut inflate_state;
+
+    if strm.is_null() || (*strm).state.is_null() {
+        return Z_STREAM_ERROR;
+    }
+    state = (*strm).state as *mut inflate_state;
+    if bits > 16 || (*state).bits.wrapping_add(bits as c_uint) > 32 {
+        return Z_STREAM_ERROR;
+    }
+    value &= (1 as c_long).wrapping_shl(bits as c_uint).wrapping_sub(1) as c_int;
+    (*state).hold = (*state).hold.wrapping_add(value.wrapping_shl((*state).bits) as c_ulong);
+    (*state).bits = (*state).bits.wrapping_add(bits as c_uint);
     Z_OK
 }
 
@@ -1405,7 +1423,7 @@ pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
             return Z_MEM_ERROR;
         }
     }
-    r#in -= (*strm).avail_in;
+    r#in = r#in.wrapping_sub((*strm).avail_in);
     out -= (*strm).avail_out;
     (*strm).total_in += r#in as uLong;
     (*strm).total_out += out as uLong;
@@ -1604,6 +1622,7 @@ pub unsafe extern "C" fn inflateCopy(dest: z_streamp, source: z_streamp) -> c_in
     let state: *mut inflate_state;
     let copy: *mut inflate_state;
     let mut window: *mut c_uchar;
+    let wsize: c_uint;
 
     /* check input */
     if dest.is_null() || source.is_null() || (*source).state.is_null() ||
@@ -1638,7 +1657,8 @@ pub unsafe extern "C" fn inflateCopy(dest: z_streamp, source: z_streamp) -> c_in
     }
     (*copy).next = copied.wrapping_add(((*state).next as usize).wrapping_sub(codes)) as *mut code;
     if !window.is_null() {
-        zmemcpy(window, (*state).window, 1 << (*state).wbits);
+        wsize = 1 << (*state).wbits;
+        zmemcpy(window, (*state).window, wsize);
     }
     (*copy).window = window;
     (*dest).state = copy as *mut internal_state;
