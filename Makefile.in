@@ -21,7 +21,7 @@ TARGET=target/release
 
 LDSHARED=$(CARGO) rustc --crate-type cdylib
 
-VER=1.2.0.5
+VER=1.2.0.6
 LIBS=libz.a
 SHAREDLIB=libz.so
 
@@ -111,7 +111,7 @@ mostlyclean: clean
 clean:
 	$(CARGO) clean
 	rm -f *~ example minigzip libz.a libz.so* foo.gz so_locations \
-	   maketree
+	   maketree contrib/infback9/*.o
 
 maintainer-clean: distclean
 distclean:	clean
