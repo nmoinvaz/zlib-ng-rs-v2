@@ -1,6 +1,6 @@
 [package]
 name = "zlib"
-version = "0.9.1"
+version = "0.9.2"
 edition = "2024"
 license = "Zlib"
 description = "Rust translation of the zlib general purpose compression library"
@@ -23,11 +23,6 @@ test = false
 [[bin]]
 name = "minigzip"
 path = "minigzip.rs"
-test = false
-
-[[bin]]
-name = "inftest"
-path = "inftest.rs"
 test = false
 
 # Each feature is the C macro of the same name in upper case.

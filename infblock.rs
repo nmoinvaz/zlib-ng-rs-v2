@@ -193,20 +193,32 @@ pub unsafe fn inflate_blocks(
                     r = Z_DATA_ERROR;
                     LEAVE!()
                 }
-                k = 0; /* dump bits */
                 (*s).sub.left = b as uInt & 0xffff;
+                b = 0; /* dump bits */
+                k = 0;
                 Tracev!("inflate:       stored length {}\n", (*s).sub.left);
                 (*s).mode = if (*s).sub.left != 0 { STORED } else { TYPE };
             }
             STORED => {
-                loop {
-                    NEEDBYTE!();
-                    NEEDOUT!();
-                    OUTBYTE!(NEXTBYTE!());
-                    (*s).sub.left -= 1;
-                    if (*s).sub.left == 0 {
-                        break;
-                    }
+                if n == 0 {
+                    LEAVE!()
+                }
+                NEEDOUT!();
+                t = (*s).sub.left;
+                if t > n {
+                    t = n;
+                }
+                if t > m {
+                    t = m;
+                }
+                zmemcpy(q, p, t);
+                p = p.add(t as usize);
+                n -= t;
+                q = q.add(t as usize);
+                m -= t;
+                (*s).sub.left -= t;
+                if (*s).sub.left != 0 {
+                    continue;
                 }
                 Tracev!(
                     "inflate:       stored end, {} total out\n",

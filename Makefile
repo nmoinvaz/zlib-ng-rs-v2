@@ -14,7 +14,7 @@ SRCS = lib.rs adler32.rs compress.rs crc32.rs gzio.rs uncompr.rs deflate.rs tree
        zutil.rs inflate.rs infblock.rs inftrees.rs infcodes.rs infutil.rs inffast.rs \
        zconf.rs zlib.rs
 
-all: example minigzip inftest
+all: example minigzip
 
 test: all
 	./example
@@ -37,13 +37,9 @@ minigzip: minigzip.rs libgz.a
 	$(CARGO) build $(CARGOFLAGS) --bin $@
 	cp $(TARGET)/$@ $@
 
-inftest: inftest.rs libgz.a
-	$(CARGO) build $(CARGOFLAGS) --bin $@
-	cp $(TARGET)/$@ $@
-
 clean:
 	$(CARGO) clean
-	rm -f example minigzip inftest libgz.a foo.gz
+	rm -f example minigzip libgz.a foo.gz
 
 zip:
 	zip -ul9 zlib README ChangeLog Makefile Makefile.??? Makefile.?? Cargo.toml *.rs
