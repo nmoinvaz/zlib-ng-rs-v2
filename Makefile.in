@@ -21,7 +21,7 @@ TARGET=target/release
 
 LDSHARED=$(CARGO) rustc --crate-type cdylib
 
-VER=1.1.0
+VER=1.1.1
 LIBS=libz.a
 SHAREDLIB=libz.so
 

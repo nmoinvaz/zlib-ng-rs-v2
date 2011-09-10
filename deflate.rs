@@ -326,11 +326,11 @@ macro_rules! _tr_tally_dist {
 }
 #[cfg(feature = "debug")]
 macro_rules! _tr_tally_lit {
-    ($s:expr, $c:expr, $flush:ident) => { _tr_tally($s, 0, $c, $flush) };
+    ($s:expr, $c:expr, $flush:ident) => { $flush = _tr_tally($s, 0, $c as c_uint) };
 }
 #[cfg(feature = "debug")]
 macro_rules! _tr_tally_dist {
-    ($s:expr, $distance:expr, $length:expr, $flush:ident) => { _tr_tally($s, $distance, $length, $flush) };
+    ($s:expr, $distance:expr, $length:expr, $flush:ident) => { $flush = _tr_tally($s, $distance, $length) };
 }
 
 /* deflate.rs -- compress data using the deflation algorithm
@@ -385,7 +385,7 @@ macro_rules! _tr_tally_dist {
 /* @(#) $Id$ */
 
 #[used]
-pub static deflate_copyright: [u8; 53] = *b" deflate 1.1.0 Copyright 1995-1998 Jean-loup Gailly \0";
+pub static deflate_copyright: [u8; 53] = *b" deflate 1.1.1 Copyright 1995-1998 Jean-loup Gailly \0";
 /*
   If you use the zlib library in a product, an acknowledgment is welcome
   in the documentation of your product. If for some reason you cannot
@@ -1716,10 +1716,11 @@ unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
 
             check_match(s, (*s).strstart - 1, (*s).prev_match, (*s).prev_length as c_int);
 
-            bflush = _tr_tally(
+            _tr_tally_dist!(
                 s,
                 ((*s).strstart - 1).wrapping_sub((*s).prev_match),
                 (*s).prev_length - MIN_MATCH,
+                bflush
             );
 
             /* Insert in hash table all strings up to the end of the match.
