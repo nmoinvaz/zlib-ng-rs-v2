@@ -1,5 +1,5 @@
 /* deflate.rs -- internal compression state
- * Copyright (C) 1995-2005 Jean-loup Gailly
+ * Copyright (C) 1995-2009 Jean-loup Gailly
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -252,6 +252,13 @@ pub struct deflate_state {
     /* Number of valid bits in bi_buf.  All bits above the last valid bit
      * are always zero.
      */
+
+    pub high_water: ulg,
+    /* High water mark offset in window for initialized bytes -- bytes above
+     * this are set to zero in order to avoid memory check warnings when
+     * longest match routines access bytes past the input.  This is then
+     * updated to the new high water mark.
+     */
 }
 
 impl deflate_state {
@@ -294,6 +301,10 @@ pub(crate) use MAX_DIST;
 /* In order to simplify the code, particularly on 16 bit machines, match
  * distances are limited to MAX_DIST instead of WSIZE.
  */
+
+pub const WIN_INIT: uInt = MAX_MATCH;
+/* Number of bytes after end of data in window to initialize in order to avoid
+   memory checker errors from longest match routines */
 
 macro_rules! d_code {
     ($dist:expr) => {
@@ -345,7 +356,7 @@ macro_rules! _tr_tally_dist {
 }
 
 /* deflate.rs -- compress data using the deflation algorithm
- * Copyright (C) 1995-2006 Jean-loup Gailly.
+ * Copyright (C) 1995-2009 Jean-loup Gailly.
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -396,7 +407,7 @@ macro_rules! _tr_tally_dist {
 /* @(#) $Id$ */
 
 #[used]
-pub static deflate_copyright: [u8; 55] = *b" deflate 1.2.3.3 Copyright 1995-2006 Jean-loup Gailly \0";
+pub static deflate_copyright: [u8; 55] = *b" deflate 1.2.3.4 Copyright 1995-2009 Jean-loup Gailly \0";
 /*
   If you use the zlib library in a product, an acknowledgment is welcome
   in the documentation of your product. If for some reason you cannot
@@ -611,6 +622,8 @@ pub unsafe extern "C" fn deflateInit2_(
     (*s).prev = ZALLOC!(strm, (*s).w_size, size_of::<Pos>()) as *mut Posf;
     (*s).head = ZALLOC!(strm, (*s).hash_size, size_of::<Pos>()) as *mut Posf;
 
+    (*s).high_water = 0; /* nothing written to s->window yet */
+
     (*s).lit_bufsize = 1 << (memLevel + 6); /* 16K elements by default */
 
     overlay = ZALLOC!(strm, (*s).lit_bufsize, size_of::<ush>() + 2) as *mut ushf;
@@ -659,8 +672,8 @@ pub unsafe extern "C" fn deflateSetDictionary(
     if length < MIN_MATCH {
         return Z_OK;
     }
-    if length > MAX_DIST!(s) {
-        length = MAX_DIST!(s);
+    if length > (*s).w_size {
+        length = (*s).w_size;
         dictionary = dictionary.add((dictLength - length) as usize); /* use the tail of the dictionary */
     }
     zmemcpy((*s).window, dictionary, length);
@@ -934,7 +947,7 @@ pub unsafe extern "C" fn deflate(strm: z_streamp, flush: c_int) -> c_int {
     let s: *mut deflate_state;
 
     if strm.is_null() || (*strm).state.is_null() ||
-        flush > Z_FINISH || flush < 0 {
+        flush > Z_BLOCK || flush < 0 {
         return Z_STREAM_ERROR;
     }
     s = (*strm).state as *mut deflate_state;
@@ -1209,13 +1222,17 @@ pub unsafe extern "C" fn deflate(strm: z_streamp, flush: c_int) -> c_int {
         if bstate == block_done {
             if flush == Z_PARTIAL_FLUSH {
                 _tr_align(s);
-            } else { /* FULL_FLUSH or SYNC_FLUSH */
+            } else if flush != Z_BLOCK { /* FULL_FLUSH or SYNC_FLUSH */
                 _tr_stored_block(s, core::ptr::null_mut(), 0, 0);
                 /* For a full flush, this empty block will be recognized
                  * as a special marker by inflate_sync().
                  */
                 if flush == Z_FULL_FLUSH {
                     CLEAR_HASH!(s); /* forget history */
+                    if (*s).lookahead == 0 {
+                        (*s).strstart = 0;
+                        (*s).block_start = 0;
+                    }
                 }
             }
             flush_pending(strm);
@@ -1820,6 +1837,41 @@ unsafe fn fill_window(s: *mut deflate_state) {
 
         if !((*s).lookahead < MIN_LOOKAHEAD && (*(*s).strm).avail_in != 0) {
             break;
+        }
+    }
+
+    /* If the WIN_INIT bytes after the end of the current data have never been
+     * written, then zero those bytes in order to avoid memory check reports of
+     * the use of uninitialized (or uninitialised as Julian writes) bytes by
+     * the longest match routines.  Update the high water mark for the next
+     * time through here.  WIN_INIT is set to MAX_MATCH since the longest match
+     * routines allow scanning to strstart + MAX_MATCH, ignoring lookahead.
+     */
+    if (*s).high_water < (*s).window_size {
+        let curr: ulg = (*s).strstart as ulg + (*s).lookahead as ulg;
+        let mut init: ulg;
+
+        if (*s).high_water < curr {
+            /* Previous high water mark below current data -- zero WIN_INIT
+             * bytes or up to end of window, whichever is less.
+             */
+            init = (*s).window_size - curr;
+            if init > WIN_INIT as ulg {
+                init = WIN_INIT as ulg;
+            }
+            zmemzero((*s).window.add(curr as usize), init as c_uint);
+            (*s).high_water = curr + init;
+        } else if (*s).high_water < curr + WIN_INIT as ulg {
+            /* High water mark at or above current data, but below current data
+             * plus WIN_INIT -- zero out to current data plus WIN_INIT, or up
+             * to end of window, whichever is less.
+             */
+            init = curr + WIN_INIT as ulg - (*s).high_water;
+            if init > (*s).window_size - (*s).high_water {
+                init = (*s).window_size - (*s).high_water;
+            }
+            zmemzero((*s).window.add((*s).high_water as usize), init as c_uint);
+            (*s).high_water += init;
         }
     }
 }

@@ -1,5 +1,5 @@
 /* trees.rs -- output deflated data using Huffman coding
- * Copyright (C) 1995-2006 Jean-loup Gailly
+ * Copyright (C) 1995-2009 Jean-loup Gailly
  * detect_data_type() function provided freely by Cosmin Truta, 2006
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
@@ -334,12 +334,12 @@ unsafe fn send_bits(
      * unused bits in value.
      */
     if (*s).bi_valid > Buf_size - length {
-        (*s).bi_buf |= (value << (*s).bi_valid) as ush;
+        (*s).bi_buf |= ((value as ush as c_int) << (*s).bi_valid) as ush;
         put_short!(s, (*s).bi_buf);
         (*s).bi_buf = (value as ush as c_int >> (Buf_size - (*s).bi_valid)) as ush;
         (*s).bi_valid += length - Buf_size;
     } else {
-        (*s).bi_buf |= (value << (*s).bi_valid) as ush;
+        (*s).bi_buf |= ((value as ush as c_int) << (*s).bi_valid) as ush;
         (*s).bi_valid += length;
     }
 }

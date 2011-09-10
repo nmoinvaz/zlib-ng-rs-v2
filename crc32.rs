@@ -29,7 +29,7 @@ type u4 = u32;
 #[cfg(not(feature = "nobyfour"))]
 macro_rules! REV {
     ($w:expr) => {
-        (($w) >> 24) + ((($w) >> 8) & 0xff00) +
+        ((($w) >> 24) & 0xff) + ((($w) >> 8) & 0xff00) +
             ((($w) & 0xff00) << 8) + ((($w) & 0xff) << 24)
     };
 }
@@ -771,13 +771,13 @@ unsafe fn gf2_matrix_square(square: *mut c_ulong, mat: *const c_ulong) {
 }
 
 /* ========================================================================= */
-unsafe fn crc32_combine_(mut crc1: uLong, crc2: uLong, mut len2: off64_t) -> uLong {
+unsafe fn crc32_combine_(mut crc1: uLong, crc2: uLong, mut len2: z_off64_t) -> uLong {
     let mut row: c_ulong;
     let mut even: [c_ulong; GF2_DIM] = [0; GF2_DIM]; /* even-power-of-two zeros operator */
     let mut odd: [c_ulong; GF2_DIM] = [0; GF2_DIM];  /* odd-power-of-two zeros operator */
 
-    /* degenerate case */
-    if len2 == 0 {
+    /* degenerate case (also disallow negative lengths) */
+    if len2 <= 0 {
         return crc1;
     }
 
@@ -831,10 +831,10 @@ unsafe fn crc32_combine_(mut crc1: uLong, crc2: uLong, mut len2: off64_t) -> uLo
 /* ========================================================================= */
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn crc32_combine(crc1: uLong, crc2: uLong, len2: z_off_t) -> uLong {
-    crc32_combine_(crc1, crc2, len2 as off64_t)
+    crc32_combine_(crc1, crc2, len2 as z_off64_t)
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn crc32_combine64(crc1: uLong, crc2: uLong, len2: off64_t) -> uLong {
+pub unsafe extern "C" fn crc32_combine64(crc1: uLong, crc2: uLong, len2: z_off64_t) -> uLong {
     crc32_combine_(crc1, crc2, len2)
 }

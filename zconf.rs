@@ -1,5 +1,5 @@
 /* zconf.rs -- configuration of the zlib compression library
- * Copyright (C) 1995-2006 Jean-loup Gailly.
+ * Copyright (C) 1995-2007 Jean-loup Gailly.
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -65,8 +65,6 @@ pub const SEEK_CUR: c_int = 1; /* Seek from current position.  */
 pub const SEEK_END: c_int = 2; /* Set file pointer to EOF plus "offset" */
 pub type z_off_t = c_long;
 
-/* Only some C libraries have functions that take off64_t. */
+/* Only some C libraries have this. */
 #[cfg(all(feature = "_largefile64_source", any(target_os = "linux", target_os = "android")))]
 pub type off64_t = i64;
-#[cfg(not(feature = "_largefile64_source"))]
-pub type off64_t = z_off_t;
