@@ -31,6 +31,8 @@
 
 /* @(#) $Id$ */
 
+/* #define GEN_TREES_H */
+
 use crate::deflate::*;
 use crate::zutil::*;
 use core::ffi::{c_int, c_long, c_uint};
@@ -78,38 +80,182 @@ const Buf_size: c_int = 8 * 2;
  * Local data. These are initialized only once.
  */
 
-const ct_data_zero: ct_data = ct_data { fc: ct_data_fc { freq: 0 }, dl: ct_data_dl { dad: 0 } };
+const DIST_CODE_LEN: usize = 512; /* see definition of array dist_code below */
 
-static mut static_ltree: [ct_data; L_CODES + 2] = [ct_data_zero; L_CODES + 2];
+const fn ct(code: ush, len: ush) -> ct_data {
+    ct_data { fc: ct_data_fc { code }, dl: ct_data_dl { len } }
+}
+
+#[cfg(feature = "gen_trees_h")]
+static mut static_ltree: [ct_data; L_CODES + 2] = [ct(0, 0); L_CODES + 2];
 /* The static literal tree. Since the bit lengths are imposed, there is no
  * need for the L_CODES extra codes used during heap construction. However
  * The codes 286 and 287 are needed to build a canonical tree (see _tr_init
  * below).
  */
 
-static mut static_dtree: [ct_data; D_CODES] = [ct_data_zero; D_CODES];
+#[cfg(feature = "gen_trees_h")]
+static mut static_dtree: [ct_data; D_CODES] = [ct(0, 0); D_CODES];
 /* The static distance tree. (Actually a trivial tree since all codes use
  * 5 bits.)
  */
 
-static mut dist_code: [uch; 512] = [0; 512];
-/* distance codes. The first 256 values correspond to the distances
+#[cfg(feature = "gen_trees_h")]
+static mut dist_code: [uch; DIST_CODE_LEN] = [0; DIST_CODE_LEN];
+/* Distance codes. The first 256 values correspond to the distances
  * 3 .. 258, the last 256 values correspond to the top 8 bits of
  * the 15 bit distances.
  */
 
+#[cfg(feature = "gen_trees_h")]
 static mut length_code: [uch; (MAX_MATCH - MIN_MATCH + 1) as usize] = [0; (MAX_MATCH - MIN_MATCH + 1) as usize];
 /* length code for each normalized match length (0 == MIN_MATCH) */
 
+#[cfg(feature = "gen_trees_h")]
 static mut base_length: [c_int; LENGTH_CODES] = [0; LENGTH_CODES];
 /* First normalized length for each code (0 = MIN_MATCH) */
 
+#[cfg(feature = "gen_trees_h")]
 static mut base_dist: [c_int; D_CODES] = [0; D_CODES];
 /* First normalized distance for each code (0 = distance of 1) */
 
+/* header created automatically with -DGEN_TREES_H */
+
+#[cfg(not(feature = "gen_trees_h"))]
+static static_ltree: [ct_data; L_CODES + 2] = [
+ct( 12,   8), ct(140,   8), ct( 76,   8), ct(204,   8), ct( 44,   8),
+ct(172,   8), ct(108,   8), ct(236,   8), ct( 28,   8), ct(156,   8),
+ct( 92,   8), ct(220,   8), ct( 60,   8), ct(188,   8), ct(124,   8),
+ct(252,   8), ct(  2,   8), ct(130,   8), ct( 66,   8), ct(194,   8),
+ct( 34,   8), ct(162,   8), ct( 98,   8), ct(226,   8), ct( 18,   8),
+ct(146,   8), ct( 82,   8), ct(210,   8), ct( 50,   8), ct(178,   8),
+ct(114,   8), ct(242,   8), ct( 10,   8), ct(138,   8), ct( 74,   8),
+ct(202,   8), ct( 42,   8), ct(170,   8), ct(106,   8), ct(234,   8),
+ct( 26,   8), ct(154,   8), ct( 90,   8), ct(218,   8), ct( 58,   8),
+ct(186,   8), ct(122,   8), ct(250,   8), ct(  6,   8), ct(134,   8),
+ct( 70,   8), ct(198,   8), ct( 38,   8), ct(166,   8), ct(102,   8),
+ct(230,   8), ct( 22,   8), ct(150,   8), ct( 86,   8), ct(214,   8),
+ct( 54,   8), ct(182,   8), ct(118,   8), ct(246,   8), ct( 14,   8),
+ct(142,   8), ct( 78,   8), ct(206,   8), ct( 46,   8), ct(174,   8),
+ct(110,   8), ct(238,   8), ct( 30,   8), ct(158,   8), ct( 94,   8),
+ct(222,   8), ct( 62,   8), ct(190,   8), ct(126,   8), ct(254,   8),
+ct(  1,   8), ct(129,   8), ct( 65,   8), ct(193,   8), ct( 33,   8),
+ct(161,   8), ct( 97,   8), ct(225,   8), ct( 17,   8), ct(145,   8),
+ct( 81,   8), ct(209,   8), ct( 49,   8), ct(177,   8), ct(113,   8),
+ct(241,   8), ct(  9,   8), ct(137,   8), ct( 73,   8), ct(201,   8),
+ct( 41,   8), ct(169,   8), ct(105,   8), ct(233,   8), ct( 25,   8),
+ct(153,   8), ct( 89,   8), ct(217,   8), ct( 57,   8), ct(185,   8),
+ct(121,   8), ct(249,   8), ct(  5,   8), ct(133,   8), ct( 69,   8),
+ct(197,   8), ct( 37,   8), ct(165,   8), ct(101,   8), ct(229,   8),
+ct( 21,   8), ct(149,   8), ct( 85,   8), ct(213,   8), ct( 53,   8),
+ct(181,   8), ct(117,   8), ct(245,   8), ct( 13,   8), ct(141,   8),
+ct( 77,   8), ct(205,   8), ct( 45,   8), ct(173,   8), ct(109,   8),
+ct(237,   8), ct( 29,   8), ct(157,   8), ct( 93,   8), ct(221,   8),
+ct( 61,   8), ct(189,   8), ct(125,   8), ct(253,   8), ct( 19,   9),
+ct(275,   9), ct(147,   9), ct(403,   9), ct( 83,   9), ct(339,   9),
+ct(211,   9), ct(467,   9), ct( 51,   9), ct(307,   9), ct(179,   9),
+ct(435,   9), ct(115,   9), ct(371,   9), ct(243,   9), ct(499,   9),
+ct( 11,   9), ct(267,   9), ct(139,   9), ct(395,   9), ct( 75,   9),
+ct(331,   9), ct(203,   9), ct(459,   9), ct( 43,   9), ct(299,   9),
+ct(171,   9), ct(427,   9), ct(107,   9), ct(363,   9), ct(235,   9),
+ct(491,   9), ct( 27,   9), ct(283,   9), ct(155,   9), ct(411,   9),
+ct( 91,   9), ct(347,   9), ct(219,   9), ct(475,   9), ct( 59,   9),
+ct(315,   9), ct(187,   9), ct(443,   9), ct(123,   9), ct(379,   9),
+ct(251,   9), ct(507,   9), ct(  7,   9), ct(263,   9), ct(135,   9),
+ct(391,   9), ct( 71,   9), ct(327,   9), ct(199,   9), ct(455,   9),
+ct( 39,   9), ct(295,   9), ct(167,   9), ct(423,   9), ct(103,   9),
+ct(359,   9), ct(231,   9), ct(487,   9), ct( 23,   9), ct(279,   9),
+ct(151,   9), ct(407,   9), ct( 87,   9), ct(343,   9), ct(215,   9),
+ct(471,   9), ct( 55,   9), ct(311,   9), ct(183,   9), ct(439,   9),
+ct(119,   9), ct(375,   9), ct(247,   9), ct(503,   9), ct( 15,   9),
+ct(271,   9), ct(143,   9), ct(399,   9), ct( 79,   9), ct(335,   9),
+ct(207,   9), ct(463,   9), ct( 47,   9), ct(303,   9), ct(175,   9),
+ct(431,   9), ct(111,   9), ct(367,   9), ct(239,   9), ct(495,   9),
+ct( 31,   9), ct(287,   9), ct(159,   9), ct(415,   9), ct( 95,   9),
+ct(351,   9), ct(223,   9), ct(479,   9), ct( 63,   9), ct(319,   9),
+ct(191,   9), ct(447,   9), ct(127,   9), ct(383,   9), ct(255,   9),
+ct(511,   9), ct(  0,   7), ct( 64,   7), ct( 32,   7), ct( 96,   7),
+ct( 16,   7), ct( 80,   7), ct( 48,   7), ct(112,   7), ct(  8,   7),
+ct( 72,   7), ct( 40,   7), ct(104,   7), ct( 24,   7), ct( 88,   7),
+ct( 56,   7), ct(120,   7), ct(  4,   7), ct( 68,   7), ct( 36,   7),
+ct(100,   7), ct( 20,   7), ct( 84,   7), ct( 52,   7), ct(116,   7),
+ct(  3,   8), ct(131,   8), ct( 67,   8), ct(195,   8), ct( 35,   8),
+ct(163,   8), ct( 99,   8), ct(227,   8)
+];
+
+#[cfg(not(feature = "gen_trees_h"))]
+static static_dtree: [ct_data; D_CODES] = [
+ct( 0,  5), ct(16,  5), ct( 8,  5), ct(24,  5), ct( 4,  5),
+ct(20,  5), ct(12,  5), ct(28,  5), ct( 2,  5), ct(18,  5),
+ct(10,  5), ct(26,  5), ct( 6,  5), ct(22,  5), ct(14,  5),
+ct(30,  5), ct( 1,  5), ct(17,  5), ct( 9,  5), ct(25,  5),
+ct( 5,  5), ct(21,  5), ct(13,  5), ct(29,  5), ct( 3,  5),
+ct(19,  5), ct(11,  5), ct(27,  5), ct( 7,  5), ct(23,  5)
+];
+
+#[cfg(not(feature = "gen_trees_h"))]
+static dist_code: [uch; DIST_CODE_LEN] = [
+ 0,  1,  2,  3,  4,  4,  5,  5,  6,  6,  6,  6,  7,  7,  7,  7,  8,  8,  8,  8,
+ 8,  8,  8,  8,  9,  9,  9,  9,  9,  9,  9,  9, 10, 10, 10, 10, 10, 10, 10, 10,
+10, 10, 10, 10, 10, 10, 10, 10, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11,
+11, 11, 11, 11, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12,
+12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 13, 13, 13, 13,
+13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13, 13,
+13, 13, 13, 13, 13, 13, 13, 13, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14,
+14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14,
+14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14,
+14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14, 15, 15, 15, 15, 15, 15, 15, 15,
+15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15,
+15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15,
+15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15,  0,  0, 16, 17,
+18, 18, 19, 19, 20, 20, 20, 20, 21, 21, 21, 21, 22, 22, 22, 22, 22, 22, 22, 22,
+23, 23, 23, 23, 23, 23, 23, 23, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24,
+24, 24, 24, 24, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25,
+26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26,
+26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 27, 27, 27, 27, 27, 27, 27, 27,
+27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27,
+27, 27, 27, 27, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28,
+28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28,
+28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28,
+28, 28, 28, 28, 28, 28, 28, 28, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29,
+29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29,
+29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29,
+29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29
+];
+
+#[cfg(not(feature = "gen_trees_h"))]
+static length_code: [uch; (MAX_MATCH - MIN_MATCH + 1) as usize] = [
+ 0,  1,  2,  3,  4,  5,  6,  7,  8,  8,  9,  9, 10, 10, 11, 11, 12, 12, 12, 12,
+13, 13, 13, 13, 14, 14, 14, 14, 15, 15, 15, 15, 16, 16, 16, 16, 16, 16, 16, 16,
+17, 17, 17, 17, 17, 17, 17, 17, 18, 18, 18, 18, 18, 18, 18, 18, 19, 19, 19, 19,
+19, 19, 19, 19, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20,
+21, 21, 21, 21, 21, 21, 21, 21, 21, 21, 21, 21, 21, 21, 21, 21, 22, 22, 22, 22,
+22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 22, 23, 23, 23, 23, 23, 23, 23, 23,
+23, 23, 23, 23, 23, 23, 23, 23, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24,
+24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24,
+25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25,
+25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 25, 26, 26, 26, 26, 26, 26, 26, 26,
+26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26, 26,
+26, 26, 26, 26, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27,
+27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 28
+];
+
+#[cfg(not(feature = "gen_trees_h"))]
+static base_length: [c_int; LENGTH_CODES] = [
+0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 14, 16, 20, 24, 28, 32, 40, 48, 56,
+64, 80, 96, 112, 128, 160, 192, 224, 0
+];
+
+#[cfg(not(feature = "gen_trees_h"))]
+static base_dist: [c_int; D_CODES] = [
+    0,     1,     2,     3,     4,     6,     8,    12,    16,    24,
+   32,    48,    64,    96,   128,   192,   256,   384,   512,   768,
+ 1024,  1536,  2048,  3072,  4096,  6144,  8192, 12288, 16384, 24576
+];
+
 #[repr(C)]
 pub struct static_tree_desc {
-    static_tree: *mut ct_data, /* static tree or NULL */
+    static_tree: *const ct_data, /* static tree or NULL */
     extra_bits: *const intf,   /* extra bits for each code or NULL */
     extra_base: c_int,         /* base index for extra_bits */
     elems: c_int,              /* max number of elements in the tree */
@@ -117,7 +263,7 @@ pub struct static_tree_desc {
 }
 
 static mut static_l_desc: static_tree_desc = static_tree_desc {
-    static_tree: &raw mut static_ltree as *mut ct_data,
+    static_tree: &raw const static_ltree as *const ct_data,
     extra_bits: extra_lbits.as_ptr(),
     extra_base: LITERALS as c_int + 1,
     elems: L_CODES as c_int,
@@ -125,7 +271,7 @@ static mut static_l_desc: static_tree_desc = static_tree_desc {
 };
 
 static mut static_d_desc: static_tree_desc = static_tree_desc {
-    static_tree: &raw mut static_dtree as *mut ct_data,
+    static_tree: &raw const static_dtree as *const ct_data,
     extra_bits: extra_dbits.as_ptr(),
     extra_base: 0,
     elems: D_CODES as c_int,
@@ -133,7 +279,7 @@ static mut static_d_desc: static_tree_desc = static_tree_desc {
 };
 
 static mut static_bl_desc: static_tree_desc = static_tree_desc {
-    static_tree: core::ptr::null_mut(),
+    static_tree: core::ptr::null(),
     extra_bits: extra_blbits.as_ptr(),
     extra_base: 0,
     elems: BL_CODES as c_int,
@@ -215,101 +361,163 @@ macro_rules! MAX {
 /* the arguments must not have side effects */
 
 /* ===========================================================================
- * Initialize the various 'constant' tables. In a multi-threaded environment,
- * this function may be called by two threads concurrently, but this is
- * harmless since both invocations do exactly the same thing.
+ * Initialize the various 'constant' tables.
  */
 unsafe fn tr_static_init() {
-    static mut static_init_done: bool = false;
-    let mut n: c_int;      /* iterates over tree elements */
-    let mut length: usize; /* length value */
-    let mut code: usize;   /* code value */
-    let mut dist: usize;   /* distance index */
-    let mut bl_count: [ush; MAX_BITS + 1] = [0; MAX_BITS + 1];
-    /* number of codes at each bit length for an optimal tree */
+    #[cfg(feature = "gen_trees_h")]
+    {
+        static mut static_init_done: bool = false;
+        let mut n: c_int;      /* iterates over tree elements */
+        let mut length: usize; /* length value */
+        let mut code: usize;   /* code value */
+        let mut dist: usize;   /* distance index */
+        let mut bl_count: [ush; MAX_BITS + 1] = [0; MAX_BITS + 1];
+        /* number of codes at each bit length for an optimal tree */
 
-    if static_init_done {
-        return;
-    }
-
-    /* Initialize the mapping length (0..255) -> length code (0..28) */
-    length = 0;
-    code = 0;
-    while code < LENGTH_CODES - 1 {
-        base_length[code] = length as c_int;
-        for _ in 0..1 << extra_lbits[code] {
-            length_code[length] = code as uch;
-            length += 1;
+        if static_init_done {
+            return;
         }
-        code += 1;
-    }
-    Assert!(length == 256, c"tr_static_init: length != 256");
-    /* Note that the length 255 (match length 258) can be represented
-     * in two different ways: code 284 + 5 bits or code 285, so we
-     * overwrite length_code[255] to use the best encoding:
-     */
-    length_code[length - 1] = code as uch;
 
-    /* Initialize the mapping dist (0..32K) -> dist code (0..29) */
-    dist = 0;
-    code = 0;
-    while code < 16 {
-        base_dist[code] = dist as c_int;
-        for _ in 0..1 << extra_dbits[code] {
-            dist_code[dist] = code as uch;
-            dist += 1;
+        /* Initialize the mapping length (0..255) -> length code (0..28) */
+        length = 0;
+        code = 0;
+        while code < LENGTH_CODES - 1 {
+            base_length[code] = length as c_int;
+            for _ in 0..1 << extra_lbits[code] {
+                length_code[length] = code as uch;
+                length += 1;
+            }
+            code += 1;
         }
-        code += 1;
-    }
-    Assert!(dist == 256, c"tr_static_init: dist != 256");
-    dist >>= 7; /* from now on, all distances are divided by 128 */
-    while code < D_CODES {
-        base_dist[code] = (dist << 7) as c_int;
-        for _ in 0..1 << (extra_dbits[code] - 7) {
-            dist_code[256 + dist] = code as uch;
-            dist += 1;
+        Assert!(length == 256, c"tr_static_init: length != 256");
+        /* Note that the length 255 (match length 258) can be represented
+         * in two different ways: code 284 + 5 bits or code 285, so we
+         * overwrite length_code[255] to use the best encoding:
+         */
+        length_code[length - 1] = code as uch;
+
+        /* Initialize the mapping dist (0..32K) -> dist code (0..29) */
+        dist = 0;
+        code = 0;
+        while code < 16 {
+            base_dist[code] = dist as c_int;
+            for _ in 0..1 << extra_dbits[code] {
+                dist_code[dist] = code as uch;
+                dist += 1;
+            }
+            code += 1;
         }
-        code += 1;
-    }
-    Assert!(dist == 256, c"tr_static_init: 256+dist != 512");
+        Assert!(dist == 256, c"tr_static_init: dist != 256");
+        dist >>= 7; /* from now on, all distances are divided by 128 */
+        while code < D_CODES {
+            base_dist[code] = (dist << 7) as c_int;
+            for _ in 0..1 << (extra_dbits[code] - 7) {
+                dist_code[256 + dist] = code as uch;
+                dist += 1;
+            }
+            code += 1;
+        }
+        Assert!(dist == 256, c"tr_static_init: 256+dist != 512");
 
-    /* Construct the codes of the static literal tree */
-    for bits in 0..=MAX_BITS {
-        bl_count[bits] = 0;
-    }
-    n = 0;
-    while n <= 143 {
-        static_ltree[n as usize].dl.len = 8;
-        n += 1;
-        bl_count[8] += 1;
-    }
-    while n <= 255 {
-        static_ltree[n as usize].dl.len = 9;
-        n += 1;
-        bl_count[9] += 1;
-    }
-    while n <= 279 {
-        static_ltree[n as usize].dl.len = 7;
-        n += 1;
-        bl_count[7] += 1;
-    }
-    while n <= 287 {
-        static_ltree[n as usize].dl.len = 8;
-        n += 1;
-        bl_count[8] += 1;
-    }
-    /* Codes 286 and 287 do not exist, but we must include them in the
-     * tree construction to get a canonical Huffman tree (longest code
-     * all ones)
-     */
-    gen_codes(&raw mut static_ltree as *mut ct_data, L_CODES as c_int + 1, bl_count.as_mut_ptr());
+        /* Construct the codes of the static literal tree */
+        for bits in 0..=MAX_BITS {
+            bl_count[bits] = 0;
+        }
+        n = 0;
+        while n <= 143 {
+            static_ltree[n as usize].dl.len = 8;
+            n += 1;
+            bl_count[8] += 1;
+        }
+        while n <= 255 {
+            static_ltree[n as usize].dl.len = 9;
+            n += 1;
+            bl_count[9] += 1;
+        }
+        while n <= 279 {
+            static_ltree[n as usize].dl.len = 7;
+            n += 1;
+            bl_count[7] += 1;
+        }
+        while n <= 287 {
+            static_ltree[n as usize].dl.len = 8;
+            n += 1;
+            bl_count[8] += 1;
+        }
+        /* Codes 286 and 287 do not exist, but we must include them in the
+         * tree construction to get a canonical Huffman tree (longest code
+         * all ones)
+         */
+        gen_codes(&raw mut static_ltree as *mut ct_data, L_CODES as c_int + 1, bl_count.as_mut_ptr());
 
-    /* The static distance tree is trivial: */
-    for n in 0..D_CODES {
-        static_dtree[n].dl.len = 5;
-        static_dtree[n].fc.code = bi_reverse(n as c_uint, 5) as ush;
+        /* The static distance tree is trivial: */
+        for n in 0..D_CODES {
+            static_dtree[n].dl.len = 5;
+            static_dtree[n].fc.code = bi_reverse(n as c_uint, 5) as ush;
+        }
+        static_init_done = true;
+
+        gen_trees_header();
     }
-    static_init_done = true;
+}
+
+/* ===========================================================================
+ * Genererate the file trees.h describing the static trees.
+ */
+#[cfg(feature = "gen_trees_h")]
+macro_rules! SEPARATOR {
+    ($i:expr, $last:expr, $width:expr) => {
+        if $i == $last {
+            "\n];\n\n"
+        } else if $i % $width == $width - 1 {
+            ",\n"
+        } else {
+            ", "
+        }
+    };
+}
+
+#[cfg(feature = "gen_trees_h")]
+unsafe fn gen_trees_header() {
+    use std::io::Write;
+    let header = std::fs::File::create("trees.h");
+
+    Assert!(header.is_ok(), c"Can't open trees.h");
+    let mut header = header.unwrap();
+    macro_rules! print {
+        ($($x:tt)*) => { write!(header, $($x)*).unwrap() };
+    }
+    print!("/* header created automatically with -DGEN_TREES_H */\n\n");
+
+    print!("#[cfg(not(feature = \"gen_trees_h\"))]\nstatic static_ltree: [ct_data; L_CODES + 2] = [\n");
+    for i in 0..L_CODES + 2 {
+        print!("ct({:3}, {:3}){}", { static_ltree[i].fc.code }, { static_ltree[i].dl.len }, SEPARATOR!(i, L_CODES + 1, 5));
+    }
+
+    print!("#[cfg(not(feature = \"gen_trees_h\"))]\nstatic static_dtree: [ct_data; D_CODES] = [\n");
+    for i in 0..D_CODES {
+        print!("ct({:2}, {:2}){}", { static_dtree[i].fc.code }, { static_dtree[i].dl.len }, SEPARATOR!(i, D_CODES - 1, 5));
+    }
+
+    print!("#[cfg(not(feature = \"gen_trees_h\"))]\nstatic dist_code: [uch; DIST_CODE_LEN] = [\n");
+    for i in 0..DIST_CODE_LEN {
+        print!("{:2}{}", { dist_code[i] }, SEPARATOR!(i, DIST_CODE_LEN - 1, 20));
+    }
+
+    print!("#[cfg(not(feature = \"gen_trees_h\"))]\nstatic length_code: [uch; (MAX_MATCH - MIN_MATCH + 1) as usize] = [\n");
+    for i in 0..(MAX_MATCH - MIN_MATCH + 1) as usize {
+        print!("{:2}{}", { length_code[i] }, SEPARATOR!(i, (MAX_MATCH - MIN_MATCH) as usize, 20));
+    }
+
+    print!("#[cfg(not(feature = \"gen_trees_h\"))]\nstatic base_length: [c_int; LENGTH_CODES] = [\n");
+    for i in 0..LENGTH_CODES {
+        print!("{:1}{}", { base_length[i] }, SEPARATOR!(i, LENGTH_CODES - 1, 20));
+    }
+
+    print!("#[cfg(not(feature = \"gen_trees_h\"))]\nstatic base_dist: [c_int; D_CODES] = [\n");
+    for i in 0..D_CODES {
+        print!("{:5}{}", { base_dist[i] }, SEPARATOR!(i, D_CODES - 1, 10));
+    }
 }
 
 /* ===========================================================================
@@ -441,7 +649,7 @@ unsafe fn gen_bitlen(
 ) {
     let tree: *mut ct_data = (*desc).dyn_tree;
     let max_code: c_int = (*desc).max_code;
-    let stree: *mut ct_data = (*(*desc).stat_desc).static_tree;
+    let stree: *const ct_data = (*(*desc).stat_desc).static_tree;
     let extra: *const intf = (*(*desc).stat_desc).extra_bits;
     let base: c_int = (*(*desc).stat_desc).extra_base;
     let max_length: c_int = (*(*desc).stat_desc).max_length;
@@ -584,7 +792,7 @@ unsafe fn gen_codes(
         next_code[len as usize] = next_code[len as usize].wrapping_add(1);
 
         Tracecv!(
-            tree != &raw mut static_ltree as *mut ct_data,
+            tree.cast_const() != &raw const static_ltree as *const ct_data,
             "\nn {:3} {} l {:2} c {:4x} ({:x}) ",
             n,
             if n < 256 && (n as u8).is_ascii_graphic() { n as u8 as char } else { ' ' },
@@ -608,7 +816,7 @@ unsafe fn build_tree(
     desc: *mut tree_desc, /* the tree descriptor */
 ) {
     let tree: *mut ct_data = (*desc).dyn_tree;
-    let stree: *mut ct_data = (*(*desc).stat_desc).static_tree;
+    let stree: *const ct_data = (*(*desc).stat_desc).static_tree;
     let elems: c_int = (*(*desc).stat_desc).elems;
     let (mut n, mut m): (c_int, c_int); /* iterate over heap elements */
     let mut max_code: c_int = -1; /* largest code with non zero frequency */
@@ -934,7 +1142,7 @@ pub unsafe fn _tr_stored_block(
  */
 pub unsafe fn _tr_align(s: *mut deflate_state) {
     send_bits(s, STATIC_TREES << 1, 3);
-    send_code!(s, END_BLOCK, (&raw mut static_ltree as *mut ct_data));
+    send_code!(s, END_BLOCK, (&raw const static_ltree as *const ct_data));
     (*s).compressed_len += 10; /* 3 for block type, 7 for EOB */
     bi_flush(s);
     /* Of the 10 bits for the empty block, we have already sent
@@ -944,7 +1152,7 @@ pub unsafe fn _tr_align(s: *mut deflate_state) {
      */
     if 1 + (*s).last_eob_len + 10 - (*s).bi_valid < 9 {
         send_bits(s, STATIC_TREES << 1, 3);
-        send_code!(s, END_BLOCK, (&raw mut static_ltree as *mut ct_data));
+        send_code!(s, END_BLOCK, (&raw const static_ltree as *const ct_data));
         (*s).compressed_len += 10;
         bi_flush(s);
     }
@@ -1020,7 +1228,7 @@ pub unsafe fn _tr_flush_block(
 
     } else if cfg!(feature = "force_static") || static_lenb == opt_lenb {
         send_bits(s, (STATIC_TREES << 1) + eof, 3);
-        compress_block(s, &raw mut static_ltree as *mut ct_data, &raw mut static_dtree as *mut ct_data);
+        compress_block(s, &raw const static_ltree as *mut ct_data, &raw const static_dtree as *mut ct_data);
         (*s).compressed_len += 3 + (*s).static_len;
     } else {
         send_bits(s, (DYN_TREES << 1) + eof, 3);

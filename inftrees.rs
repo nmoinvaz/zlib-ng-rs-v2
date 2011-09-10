@@ -45,7 +45,7 @@ pub union inflate_huft_more {
  */
 
 #[used]
-pub static inflate_copyright: [u8; 47] = *b" inflate 1.0.7 Copyright 1995-1998 Mark Adler \0";
+pub static inflate_copyright: [u8; 47] = *b" inflate 1.0.8 Copyright 1995-1998 Mark Adler \0";
 /*
   If you use the zlib library in a product, an acknowledgment is welcome
   in the documentation of your product. If for some reason you cannot
