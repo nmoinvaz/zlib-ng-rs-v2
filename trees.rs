@@ -1,5 +1,5 @@
 /* trees.rs -- output deflated data using Huffman coding
- * Copyright (C) 1995-2004 Jean-loup Gailly
+ * Copyright (C) 1995-2005 Jean-loup Gailly
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -1365,7 +1365,7 @@ unsafe fn compress_block(
             } /* literal or match pair ? */
 
             /* Check that the overlay between pending_buf and d_buf+l_buf is ok: */
-            Assert!(((*s).pending as uInt) < (*s).lit_bufsize + 2 * lx, c"pendingBuf overflow");
+            Assert!((*s).pending < (*s).lit_bufsize + 2 * lx, c"pendingBuf overflow");
 
             if !(lx < (*s).last_lit) {
                 break;
