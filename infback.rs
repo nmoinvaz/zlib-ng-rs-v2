@@ -1,5 +1,5 @@
 /* infback.rs -- inflate using a call-back interface
- * Copyright (C) 1995-2006 Mark Adler
+ * Copyright (C) 1995-2008 Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -488,7 +488,16 @@ pub unsafe extern "C" fn inflateBack(
                     continue;
                 }
 
-                /* build code tables */
+                /* check for end-of-block code (better have one) */
+                if (*state).lens[256] == 0 {
+                    (*strm).msg = c"invalid code -- missing end-of-block".as_ptr().cast_mut();
+                    (*state).mode = BAD;
+                    continue;
+                }
+
+                /* build code tables -- note: do not change the lenbits or distbits
+                   values here (9 and 6) without reading the comments in inftrees.rs
+                   concerning the ENOUGH constants, which depend on those values */
                 (*state).next = &raw mut (*state).codes as *mut code;
                 (*state).lencode = (*state).next;
                 (*state).lenbits = 9;
