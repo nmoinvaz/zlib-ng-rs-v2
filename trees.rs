@@ -1269,23 +1269,26 @@ pub unsafe fn _tr_tally(
         (*s).dyn_dtree[d_code!(dist) as usize].fc.freq += 1;
     }
 
-    /* Try to guess if it is profitable to stop the current block here */
-    if (*s).level > 2 && ((*s).last_lit & 0xfff) == 0 {
-        /* Compute an upper bound for the compressed length */
-        let mut out_length: ulg = (*s).last_lit as ulg * 8;
-        let in_length: ulg = ((*s).strstart as c_long - (*s).block_start) as ulg;
-        for dcode in 0..D_CODES {
-            out_length += (*s).dyn_dtree[dcode].fc.freq as ulg *
-                (5 + extra_dbits[dcode]) as ulg;
-        }
-        out_length >>= 3;
-        Tracev!(
-            "\nlast_lit {}, in {}, out ~{}({}%) ",
-            (*s).last_lit, in_length, out_length,
-            100 - (out_length * 100 / in_length) as c_long
-        );
-        if (*s).matches < (*s).last_lit / 2 && out_length < in_length / 2 {
-            return 1;
+    #[cfg(feature = "truncate_block")]
+    {
+        /* Try to guess if it is profitable to stop the current block here */
+        if ((*s).last_lit & 0x1fff) == 0 && (*s).level > 2 {
+            /* Compute an upper bound for the compressed length */
+            let mut out_length: ulg = (*s).last_lit as ulg * 8;
+            let in_length: ulg = ((*s).strstart as c_long - (*s).block_start) as ulg;
+            for dcode in 0..D_CODES {
+                out_length += (*s).dyn_dtree[dcode].fc.freq as ulg *
+                    (5 + extra_dbits[dcode]) as ulg;
+            }
+            out_length >>= 3;
+            Tracev!(
+                "\nlast_lit {}, in {}, out ~{}({}%) ",
+                (*s).last_lit, in_length, out_length,
+                100 - (out_length * 100 / in_length) as c_long
+            );
+            if (*s).matches < (*s).last_lit / 2 && out_length < in_length / 2 {
+                return 1;
+            }
         }
     }
     ((*s).last_lit == (*s).lit_bufsize - 1) as c_int
