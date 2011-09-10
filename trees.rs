@@ -166,6 +166,48 @@ macro_rules! d_code {
  * used.
  */
 
+/* ===========================================================================
+ * Output a short LSB first on the stream.
+ * IN assertion: there is enough room in pendingBuf.
+ */
+macro_rules! put_short {
+    ($s:expr, $w:expr) => {
+        put_byte!($s, ($w & 0xff) as uch);
+        put_byte!($s, ($w as ush >> 8) as uch);
+    };
+}
+
+/* ===========================================================================
+ * Send a value on a given number of bits.
+ * IN assertion: length <= 16 and value fits in length bits.
+ */
+#[cfg_attr(not(feature = "debug"), inline(always))]
+unsafe fn send_bits(
+    s: *mut deflate_state,
+    value: c_int,  /* value to send */
+    length: c_int, /* number of bits */
+) {
+    #[cfg(feature = "debug")]
+    {
+        Tracev!(" l {:2} v {:4x} ", length, value);
+        Assert!(length > 0 && length <= 15, c"invalid length");
+        (*s).bits_sent += length as ulg;
+    }
+    /* If not enough room in bi_buf, use (valid) bits from bi_buf and
+     * (16 - bi_valid) bits from value, leaving (width - (16-bi_valid))
+     * unused bits in value.
+     */
+    if (*s).bi_valid > Buf_size - length {
+        (*s).bi_buf |= (value << (*s).bi_valid) as ush;
+        put_short!(s, (*s).bi_buf);
+        (*s).bi_buf = (value as ush as c_int >> (Buf_size - (*s).bi_valid)) as ush;
+        (*s).bi_valid += length - Buf_size;
+    } else {
+        (*s).bi_buf |= (value << (*s).bi_valid) as ush;
+        (*s).bi_valid += length;
+    }
+}
+
 macro_rules! MAX {
     ($a:expr, $b:expr) => {
         if $a >= $b { $a } else { $b }
@@ -285,6 +327,7 @@ pub unsafe fn ct_init(s: *mut deflate_state) {
 
     (*s).bi_buf = 0;
     (*s).bi_valid = 0;
+    (*s).last_eob_len = 8; /* enough lookahead for inflate */
     #[cfg(feature = "debug")]
     {
         (*s).bits_sent = 0;
@@ -875,12 +918,29 @@ pub unsafe fn ct_stored_block(
 }
 
 /* ===========================================================================
- * Send one empty static block to give enough lookahead for inflate
+ * Send one empty static block to give enough lookahead for inflate.
+ * This takes 10 bits, of which 7 may remain in the bit buffer.
+ * The current inflate code requires 9 bits of lookahead. If the EOB
+ * code for the previous block was coded on 5 bits or less, inflate
+ * may have only 5+3 bits of lookahead to decode this EOB.
+ * (There are no problems if the previous block is stored or fixed.)
  */
 pub unsafe fn ct_align(s: *mut deflate_state) {
     send_bits(s, STATIC_TREES << 1, 3);
     send_code!(s, END_BLOCK, (&raw mut static_ltree as *mut ct_data));
     (*s).compressed_len += 10; /* 3 for block type, 7 for EOB */
+    bi_flush(s);
+    /* Of the 10 bits for the empty block, we have already sent
+     * (10 - bi_valid) bits. The lookahead for the EOB of the previous
+     * block was thus its length plus what we have just sent.
+     */
+    if (*s).last_eob_len + 10 - (*s).bi_valid < 9 {
+        send_bits(s, STATIC_TREES << 1, 3);
+        send_code!(s, END_BLOCK, (&raw mut static_ltree as *mut ct_data));
+        (*s).compressed_len += 10;
+        bi_flush(s);
+    }
+    (*s).last_eob_len = 7;
 }
 
 /* ===========================================================================
@@ -1073,6 +1133,7 @@ unsafe fn compress_block(
     }
 
     send_code!(s, END_BLOCK, ltree);
+    (*s).last_eob_len = (*ltree.add(END_BLOCK as usize)).dl.len as c_int;
 }
 
 /* ===========================================================================
@@ -1101,47 +1162,6 @@ unsafe fn set_data_type(s: *mut deflate_state) {
 }
 
 /* ===========================================================================
- * Output a short LSB first on the stream.
- * IN assertion: there is enough room in pendingBuf.
- */
-macro_rules! put_short {
-    ($s:expr, $w:expr) => {
-        put_byte!($s, ($w & 0xff) as uch);
-        put_byte!($s, ($w as ush >> 8) as uch);
-    };
-}
-
-/* ===========================================================================
- * Send a value on a given number of bits.
- * IN assertion: length <= 16 and value fits in length bits.
- */
-unsafe fn send_bits(
-    s: *mut deflate_state,
-    value: c_int,  /* value to send */
-    length: c_int, /* number of bits */
-) {
-    #[cfg(feature = "debug")]
-    {
-        Tracev!(" l {:2} v {:4x} ", length, value);
-        Assert!(length > 0 && length <= 15, c"invalid length");
-        (*s).bits_sent += length as ulg;
-    }
-    /* If not enough room in bi_buf, use (valid) bits from bi_buf and
-     * (16 - bi_valid) bits from value, leaving (width - (16-bi_valid))
-     * unused bits in value.
-     */
-    if (*s).bi_valid > Buf_size - length {
-        (*s).bi_buf |= (value << (*s).bi_valid) as ush;
-        put_short!(s, (*s).bi_buf);
-        (*s).bi_buf = (value as ush as c_int >> (Buf_size - (*s).bi_valid)) as ush;
-        (*s).bi_valid += length - Buf_size;
-    } else {
-        (*s).bi_buf |= (value << (*s).bi_valid) as ush;
-        (*s).bi_valid += length;
-    }
-}
-
-/* ===========================================================================
  * Reverse the first len bits of a code, using straightforward code (a faster
  * method would use a table)
  * IN assertion: 1 <= len <= 15
@@ -1164,7 +1184,22 @@ unsafe fn bi_reverse(
 }
 
 /* ===========================================================================
- * Write out any remaining bits in an incomplete byte.
+ * Flush the bit buffer, keeping at most 7 bits in it.
+ */
+unsafe fn bi_flush(s: *mut deflate_state) {
+    if (*s).bi_valid == 16 {
+        put_short!(s, (*s).bi_buf);
+        (*s).bi_buf = 0;
+        (*s).bi_valid = 0;
+    } else if (*s).bi_valid >= 8 {
+        put_byte!(s, (*s).bi_buf as Byte);
+        (*s).bi_buf >>= 8;
+        (*s).bi_valid -= 8;
+    }
+}
+
+/* ===========================================================================
+ * Flush the bit buffer and align the output on a byte boundary
  */
 unsafe fn bi_windup(s: *mut deflate_state) {
     if (*s).bi_valid > 8 {
@@ -1190,7 +1225,8 @@ unsafe fn copy_block(
     mut len: c_uint,    /* its length */
     header: c_int,      /* true if block header must be written */
 ) {
-    bi_windup(s); /* align on byte boundary */
+    bi_windup(s);          /* align on byte boundary */
+    (*s).last_eob_len = 8; /* enough lookahead for inflate */
 
     if header != 0 {
         put_short!(s, len as ush);

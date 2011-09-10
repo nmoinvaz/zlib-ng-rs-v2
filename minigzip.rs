@@ -67,7 +67,7 @@ unsafe fn gz_compress(mut r#in: impl Read, out: gzFile) {
             break;
         }
 
-        if gzwrite(out, buf.as_mut_ptr() as voidnp, len as c_uint) != len as c_int {
+        if gzwrite(out, buf.as_mut_ptr() as voidp, len as c_uint) != len as c_int {
             error(&gzerror_string(out));
         }
     }
@@ -85,7 +85,7 @@ unsafe fn gz_uncompress(r#in: gzFile, mut out: impl Write) {
     let mut len: c_int;
 
     loop {
-        len = gzread(r#in, buf.as_mut_ptr() as voidnp, buf.len() as c_uint);
+        len = gzread(r#in, buf.as_mut_ptr() as voidp, buf.len() as c_uint);
         if len < 0 {
             error(&gzerror_string(r#in));
         }
