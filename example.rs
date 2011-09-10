@@ -66,17 +66,16 @@ unsafe fn test_compress(compr: &mut [Byte], uncompr: &mut [Byte]) {
  * Test read/write of .gz files
  */
 unsafe fn test_gzio(
-    out: &CStr,   /* compressed output file */
-    r#in: &CStr,  /* compressed input file */
+    fname: &CStr, /* compressed file name */
     uncompr: &mut [Byte],
 ) {
-    let mut uncomprLen: c_int = uncompr.len() as c_int;
+    let uncomprLen: uLong = uncompr.len() as uLong;
     let mut err: c_int = 0;
     let len: c_int = hello.count_bytes() as c_int + 1;
     let mut file: gzFile;
     let pos: z_off_t;
 
-    file = gzopen(out.as_ptr(), c"wb".as_ptr());
+    file = gzopen(fname.as_ptr(), c"wb".as_ptr());
     if file.is_null() {
         eprintln!("gzopen error");
         exit(1);
@@ -93,14 +92,14 @@ unsafe fn test_gzio(
     gzseek(file, 1, SEEK_CUR); /* add one zero byte */
     gzclose(file);
 
-    file = gzopen(r#in.as_ptr(), c"rb".as_ptr());
+    file = gzopen(fname.as_ptr(), c"rb".as_ptr());
     if file.is_null() {
         eprintln!("gzopen error");
+        exit(1);
     }
     strcpy(uncompr, c"garbage");
 
-    uncomprLen = gzread(file, uncompr.as_mut_ptr() as voidp, uncomprLen as c_uint);
-    if uncomprLen != len {
+    if gzread(file, uncompr.as_mut_ptr() as voidp, uncomprLen as c_uint) != len {
         eprintln!("gzread err: {}", CStr::from_ptr(gzerror(file, &mut err)).to_string_lossy());
         exit(1);
     }
@@ -127,9 +126,8 @@ unsafe fn test_gzio(
         exit(1);
     }
 
-    gzgets(file, uncompr.as_mut_ptr() as *mut c_char, uncomprLen);
-    uncomprLen = string(uncompr).count_bytes() as c_int;
-    if uncomprLen != 7 { /* " hello!" */
+    gzgets(file, uncompr.as_mut_ptr() as *mut c_char, uncomprLen as c_int);
+    if string(uncompr).count_bytes() != 7 { /* " hello!" */
         eprintln!("gzgets err after gzseek: {}", CStr::from_ptr(gzerror(file, &mut err)).to_string_lossy());
         exit(1);
     }
@@ -506,7 +504,6 @@ fn main() {
 
         test_gzio(
             argv.get(1).map_or(TESTFILE, |arg| arg),
-            argv.get(2).map_or(TESTFILE, |arg| arg),
             &mut uncompr,
         );
 

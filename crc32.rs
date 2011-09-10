@@ -5,15 +5,15 @@
  * Thanks to Rodney Brown <rbrown64@csc.com.au> for his contribution of faster
  * CRC methods: exclusive-oring 32 bits of data at a time, and pre-computing
  * tables for updating the shift register in one step with three exclusive-ors
- * instead of four steps with four exclusive-ors.  This results about a 50%
- * increase in speed on a Power PC using gcc -O3.
+ * instead of four steps with four exclusive-ors.  This results about a factor
+ * of two increase in speed on a Power PC G4 (PPC7455) using gcc -O3.
  */
 
 /* @(#) $Id$ */
 
 use crate::zutil::*;
 #[cfg_attr(feature = "nobyfour", allow(unused_imports))]
-use core::ffi::{c_uchar, c_uint, c_ulong};
+use core::ffi::{c_uchar, c_uint, c_ulong, c_void};
 
 /* Definitions for doing the crc four data bytes at a time. */
 #[cfg(not(feature = "nobyfour"))]
@@ -597,7 +597,7 @@ pub unsafe extern "C" fn get_crc_table() -> *const uLongf {
 
 /* ========================================================================= */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn crc32(crc: uLong, buf: *const Bytef, len: uInt) -> uLong {
+pub unsafe extern "C" fn crc32(mut crc: uLong, mut buf: *const Bytef, mut len: uInt) -> uLong {
     if buf.is_null() {
         return 0;
     }
@@ -608,37 +608,33 @@ pub unsafe extern "C" fn crc32(crc: uLong, buf: *const Bytef, len: uInt) -> uLon
     }
 
     #[cfg(not(feature = "nobyfour"))]
-    {
+    if size_of::<*const c_void>() == size_of::<isize>() {
         let endian: u4 = 1;
         if *(&raw const endian as *const c_uchar) != 0 {
-            crc32_little(crc, buf, len)
+            return crc32_little(crc, buf, len);
         } else {
-            crc32_big(crc, buf, len)
+            return crc32_big(crc, buf, len);
         }
     }
-    #[cfg(feature = "nobyfour")]
-    {
-        let (mut crc, mut buf, mut len) = (crc, buf, len);
 
-        macro_rules! DO1 {
-            () => {
-                crc = crc_table[0][((crc ^ *buf as uLong) & 0xff) as usize] ^ (crc >> 8);
-                buf = buf.add(1);
-            };
-        }
-        macro_rules! DO8 { () => { DO1!(); DO1!(); DO1!(); DO1!(); DO1!(); DO1!(); DO1!(); DO1!(); }; }
-
-        crc = crc ^ 0xffffffff;
-        while len >= 8 {
-            DO8!();
-            len -= 8;
-        }
-        while len != 0 {
-            DO1!();
-            len -= 1;
-        }
-        crc ^ 0xffffffff
+    macro_rules! DO1 {
+        () => {
+            crc = crc_table[0][((crc ^ *buf as uLong) & 0xff) as usize] ^ (crc >> 8);
+            buf = buf.add(1);
+        };
     }
+    macro_rules! DO8 { () => { DO1!(); DO1!(); DO1!(); DO1!(); DO1!(); DO1!(); DO1!(); DO1!(); }; }
+
+    crc = crc ^ 0xffffffff;
+    while len >= 8 {
+        DO8!();
+        len -= 8;
+    }
+    while len != 0 {
+        DO1!();
+        len -= 1;
+    }
+    crc ^ 0xffffffff
 }
 
 /* ========================================================================= */

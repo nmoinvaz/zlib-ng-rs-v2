@@ -49,6 +49,7 @@ pub enum inflate_mode {
     DICTID,     /* i: waiting for dictionary check value */
     DICT,       /* waiting for inflateSetDictionary() call */
         TYPE,       /* i: waiting for type bits, including last-flag bit */
+        TYPEDO,     /* i: same, but skip check to exit inflate on new block */
         STORED,     /* i: waiting for stored size (length and complement) */
         COPY,       /* i/o: waiting for input or output to copy stored block */
         TABLE,      /* i: waiting for dynamic block table lengths */
@@ -717,6 +718,9 @@ pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
     }
 
     state = (*strm).state as *mut inflate_state;
+    if (*state).mode == TYPE {
+        (*state).mode = TYPEDO; /* skip check */
+    }
     LOAD!();
     r#in = have;
     out = left;
@@ -939,7 +943,10 @@ pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
                 (*strm).adler = (*state).check;
                 (*state).mode = TYPE;
             }
-            TYPE => {
+            TYPE | TYPEDO => {
+                if (*state).mode == TYPE && flush == Z_BLOCK {
+                    break 'inf_leave;
+                }
                 if (*state).last != 0 {
                     BYTEBITS!();
                     (*state).mode = CHECK;
@@ -1350,6 +1357,8 @@ pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
         (*state).check = UPDATE!(state, (*state).check, (*strm).next_out.sub(out as usize), out);
         (*strm).adler = (*state).check;
     }
+    (*strm).data_type = (*state).bits as c_int + (if (*state).last != 0 { 8 } else { 0 }) +
+        (if (*state).mode == TYPE { 16 } else { 0 });
     if ((r#in == 0 && out == 0) || flush == Z_FINISH) && ret == Z_OK {
         ret = Z_BUF_ERROR;
     }
