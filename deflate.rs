@@ -1,5 +1,5 @@
 /* deflate.rs -- internal compression state
- * Copyright (C) 1995-1996 Jean-loup Gailly
+ * Copyright (C) 1995-1998 Jean-loup Gailly
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -8,11 +8,11 @@
    subject to change. Applications should only use zlib.rs.
  */
 
-/* $Id: deflate.h,v 1.10 1996/07/02 12:41:00 me Exp $ */
+/* @(#) $Id$ */
 
 use crate::trees::*;
 use crate::zutil::*;
-use core::ffi::{c_char, c_int, c_long, c_uint};
+use core::ffi::{CStr, c_char, c_int, c_long, c_uint};
 
 /* ===========================================================================
  * Internal compression state.
@@ -84,6 +84,7 @@ pub struct deflate_state {
     pub strm: z_streamp,    /* pointer back to this zlib stream */
     pub status: c_int,          /* as the name implies */
     pub pending_buf: *mut Bytef, /* output still pending */
+    pub pending_buf_size: ulg,  /* size of pending_buf */
     pub pending_out: *mut Bytef, /* next pending byte to output to the stream */
     pub pending: c_int,         /* nb of bytes in the pending buffer */
     pub noheader: c_int,        /* suppress zlib header and adler32 */
@@ -321,8 +322,8 @@ pub(crate) use MAX_DIST;
  *
  *  REFERENCES
  *
- *      Deutsch, L.P.,"'Deflate' Compressed Data Format Specification".
- *      Available in ftp.uu.net:/pub/archiving/zip/doc/deflate-1.1.doc
+ *      Deutsch, L.P.,"DEFLATE Compressed Data Format Specification".
+ *      Available in ftp://ds.internic.net/rfc/rfc1951.txt
  *
  *      A description of the Rabin and Karp algorithm is given in the book
  *         "Algorithms" by R. Sedgewick, Addison-Wesley, p252.
@@ -332,9 +333,10 @@ pub(crate) use MAX_DIST;
  *
  */
 
+/* @(#) $Id$ */
 
 #[used]
-pub static deflate_copyright: [u8; 53] = *b" deflate 1.0.5 Copyright 1995-1998 Jean-loup Gailly \0";
+pub static deflate_copyright: [u8; 53] = *b" deflate 1.0.7 Copyright 1995-1998 Jean-loup Gailly \0";
 /*
   If you use the zlib library in a product, an acknowledgment is welcome
   in the documentation of your product. If for some reason you cannot
@@ -462,13 +464,14 @@ pub unsafe extern "C" fn deflateInit2_(
 ) -> c_int {
     let s: *mut deflate_state;
     let mut noheader: c_int = 0;
+    static my_version: &CStr = ZLIB_VERSION;
 
     let overlay: *mut ushf;
     /* We overlay pending_buf and d_buf+l_buf. This works since the average
      * output size for (length,distance) codes is <= 24 bits.
      */
 
-    if version.is_null() || *version != *ZLIB_VERSION.as_ptr() ||
+    if version.is_null() || *version != *my_version.as_ptr() ||
         stream_size != size_of::<z_stream>() as c_int {
         return Z_VERSION_ERROR;
     }
@@ -523,6 +526,7 @@ pub unsafe extern "C" fn deflateInit2_(
 
     overlay = ZALLOC!(strm, (*s).lit_bufsize, size_of::<ush>() + 2) as *mut ushf;
     (*s).pending_buf = overlay as *mut uchf;
+    (*s).pending_buf_size = (*s).lit_bufsize as ulg * (size_of::<ush>() as ulg + 2);
 
     if (*s).window.is_null() || (*s).prev.is_null() || (*s).head.is_null() ||
         (*s).pending_buf.is_null() {
@@ -544,7 +548,7 @@ pub unsafe extern "C" fn deflateInit2_(
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn deflateSetDictionary(
     strm: z_streamp,
-    mut dictionary: *const Bytef,
+    #[cfg_attr(feature = "use_dict_head", allow(unused_mut))] mut dictionary: *const Bytef,
     dictLength: uInt,
 ) -> c_int {
     let s: *mut deflate_state;
@@ -564,7 +568,10 @@ pub unsafe extern "C" fn deflateSetDictionary(
     }
     if length > MAX_DIST!(s) {
         length = MAX_DIST!(s);
-        dictionary = dictionary.add((dictLength - length) as usize);
+        #[cfg(not(feature = "use_dict_head"))]
+        {
+            dictionary = dictionary.add((dictLength - length) as usize); /* use the tail of the dictionary */
+        }
     }
     zmemcpy((*s).window, dictionary, length);
     (*s).strstart = length;
@@ -838,27 +845,83 @@ pub unsafe extern "C" fn deflateEnd(strm: z_streamp) -> c_int {
     }
     let state = (*strm).state as *mut deflate_state;
 
+    status = (*state).status;
+    if status != INIT_STATE && status != BUSY_STATE &&
+        status != FINISH_STATE {
+        return Z_STREAM_ERROR;
+    }
+
     /* Deallocate in reverse order of allocations: */
     TRY_FREE!(strm, (*state).pending_buf);
     TRY_FREE!(strm, (*state).head);
     TRY_FREE!(strm, (*state).prev);
     TRY_FREE!(strm, (*state).window);
 
-    status = (*state).status;
     ZFREE!(strm, state);
     (*strm).state = core::ptr::null_mut();
 
     if status == BUSY_STATE { Z_DATA_ERROR } else { Z_OK }
 }
 
-/* ========================================================================= */
+/* =========================================================================
+ * Copy the source state to the destination state.
+ * To simplify the source, this is not supported for 16-bit MSDOS (which
+ * doesn't have enough memory anyway to duplicate compression states).
+ */
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn deflateCopy(dest: z_streamp, source: z_streamp) -> c_int {
-    if source.is_null() || dest.is_null() || (*source).state.is_null() {
-        return Z_STREAM_ERROR;
+    #[cfg(feature = "maxseg_64k")]
+    {
+        Z_STREAM_ERROR
     }
-    *dest = *source;
-    Z_STREAM_ERROR /* to be implemented */
+    #[cfg(not(feature = "maxseg_64k"))]
+    {
+        let ds: *mut deflate_state;
+        let ss: *mut deflate_state;
+        let overlay: *mut ushf;
+
+        ss = (*source).state as *mut deflate_state;
+
+        if source.is_null() || dest.is_null() || ss.is_null() {
+            return Z_STREAM_ERROR;
+        }
+        *dest = *source;
+
+        ds = ZALLOC!(dest, 1, size_of::<deflate_state>()) as *mut deflate_state;
+        if ds.is_null() {
+            return Z_MEM_ERROR;
+        }
+        (*dest).state = ds as *mut internal_state;
+        core::ptr::copy_nonoverlapping(ss, ds, 1);
+        (*ds).strm = dest;
+
+        (*ds).window = ZALLOC!(dest, (*ds).w_size, 2 * size_of::<Byte>()) as *mut Bytef;
+        (*ds).prev = ZALLOC!(dest, (*ds).w_size, size_of::<Pos>()) as *mut Posf;
+        (*ds).head = ZALLOC!(dest, (*ds).hash_size, size_of::<Pos>()) as *mut Posf;
+        overlay = ZALLOC!(dest, (*ds).lit_bufsize, size_of::<ush>() + 2) as *mut ushf;
+        (*ds).pending_buf = overlay as *mut uchf;
+
+        if (*ds).window.is_null() || (*ds).prev.is_null() || (*ds).head.is_null() ||
+            (*ds).pending_buf.is_null() {
+            deflateEnd(dest);
+            return Z_MEM_ERROR;
+        }
+        /* following zmemcpy do not work for 16-bit MSDOS */
+        zmemcpy((*ds).window, (*ss).window, (*ds).w_size * 2 * size_of::<Byte>() as uInt);
+        zmemcpy((*ds).prev as *mut Bytef, (*ss).prev as *mut Bytef, (*ds).w_size * size_of::<Pos>() as uInt);
+        zmemcpy((*ds).head as *mut Bytef, (*ss).head as *mut Bytef, (*ds).hash_size * size_of::<Pos>() as uInt);
+        zmemcpy((*ds).pending_buf, (*ss).pending_buf, (*ds).pending_buf_size as uInt);
+
+        (*ds).pending_out = (*ds).pending_buf.offset((*ss).pending_out.offset_from((*ss).pending_buf));
+        (*ds).d_buf = overlay.add((*ds).lit_bufsize as usize / size_of::<ush>());
+        (*ds).l_buf = (*ds).pending_buf.add((1 + size_of::<ush>()) * (*ds).lit_bufsize as usize);
+
+        (*ds).l_desc.dyn_tree = &raw mut (*ds).dyn_ltree as *mut ct_data;
+        (*ds).d_desc.dyn_tree = &raw mut (*ds).dyn_dtree as *mut ct_data;
+        (*ds).bl_desc.dyn_tree = &raw mut (*ds).bl_tree as *mut ct_data;
+
+        Z_OK
+    }
 }
 
 /* ===========================================================================
@@ -1128,7 +1191,7 @@ unsafe fn check_match(s: *mut deflate_state, mut start: IPos, mut r#match: IPos,
         }
         z_error(c"invalid match");
     }
-    if verbose > 1 {
+    if z_verbose > 1 {
         eprint!("\\[{},{}]", start - r#match, length);
         while length != 0 {
             eprint!("{}", *(*s).window.add(start as usize) as char);
@@ -1181,7 +1244,10 @@ unsafe fn fill_window(s: *mut deflate_state) {
             (*s).block_start -= wsize as c_long;
 
             /* Slide the hash table (could be avoided with 32 bit values
-               at the expense of memory usage):
+               at the expense of memory usage). We slide even when level == 0
+               to keep the hash table consistent if we switch back to level > 0
+               later. (Using level 0 permanently is not an optimal usage of
+               zlib, so we don't care about this pathological case.)
              */
             n = (*s).hash_size;
             p = (*s).head.add(n as usize);
@@ -1290,9 +1356,21 @@ macro_rules! FLUSH_BLOCK {
  * This function does not insert new strings in the dictionary since
  * uncompressible data is probably not useful. This function is used
  * only for the level=0 compression option.
- * NOTE: this function should be optimized to avoid extra copying.
+ * NOTE: this function should be optimized to avoid extra copying from
+ * window to pending_buf.
  */
 unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state {
+    /* Stored blocks are limited to 0xffff bytes, pending_buf is limited
+     * to pending_buf_size, and each stored block has a 5 byte header:
+     */
+    let mut max_block_size: ulg = 0xffff;
+    let mut max_start: ulg;
+
+    if max_block_size > (*s).pending_buf_size - 5 {
+        max_block_size = (*s).pending_buf_size - 5;
+    }
+
+    /* Copy as much as possible from input to output: */
     loop {
         /* Fill the window as much as possible: */
         if (*s).lookahead <= 1 {
@@ -1316,14 +1394,17 @@ unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state {
         (*s).strstart += (*s).lookahead;
         (*s).lookahead = 0;
 
-        /* Stored blocks are limited to 0xffff bytes: */
-        if (*s).strstart == 0 || (*s).strstart > 0xfffe {
+        /* Emit a stored block if pending_buf will be full: */
+        max_start = ((*s).block_start as ulg).wrapping_add(max_block_size);
+        if (*s).strstart == 0 || (*s).strstart as ulg >= max_start {
             /* strstart == 0 is possible when wraparound on 16-bit machine */
-            (*s).lookahead = (*s).strstart.wrapping_sub(0xffff);
-            (*s).strstart = 0xffff;
+            (*s).lookahead = ((*s).strstart as ulg).wrapping_sub(max_start) as uInt;
+            (*s).strstart = max_start as uInt;
+            FLUSH_BLOCK!(s, false);
         }
-
-        /* Emit a stored block if it is large enough: */
+        /* Flush if we may have to slide, otherwise block_start may become
+         * negative and the data will be gone:
+         */
         if (*s).strstart.wrapping_sub((*s).block_start as uInt) >= MAX_DIST!(s) {
             FLUSH_BLOCK!(s, false);
         }

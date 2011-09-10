@@ -1,5 +1,5 @@
 /* infblock.rs -- header to use infblock.rs
- * Copyright (C) 1995-1996 Mark Adler
+ * Copyright (C) 1995-1998 Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -77,7 +77,7 @@ pub unsafe fn inflate_blocks_reset(
     z: z_streamp,
     c: *mut uLongf, /* check value on output */
 ) {
-    if (*s).checkfn.is_some() {
+    if !c.is_null() {
         *c = (*s).check;
     }
     if (*s).mode == BTREE || (*s).mode == DTREE {
@@ -121,7 +121,7 @@ pub unsafe fn inflate_blocks_new(
     (*s).checkfn = c;
     (*s).mode = TYPE;
     Trace!("inflate:   blocks allocated\n");
-    inflate_blocks_reset(s, z, &raw mut (*s).check);
+    inflate_blocks_reset(s, z, core::ptr::null_mut());
     s
 }
 
@@ -438,9 +438,8 @@ pub unsafe fn inflate_blocks(
 pub unsafe fn inflate_blocks_free(
     s: *mut inflate_blocks_statef,
     z: z_streamp,
-    c: *mut uLongf, /* check value on output */
 ) -> c_int {
-    inflate_blocks_reset(s, z, c);
+    inflate_blocks_reset(s, z, core::ptr::null_mut());
     ZFREE!(z, (*s).window);
     ZFREE!(z, s);
     Trace!("inflate:   blocks freed\n");
@@ -456,4 +455,13 @@ pub unsafe fn inflate_set_dictionary(
     zmemcpy((*s).window, d, n);
     (*s).write = (*s).window.add(n as usize);
     (*s).read = (*s).write;
+}
+
+
+/* Returns true if inflate is currently at the end of a block generated
+ * by Z_SYNC_FLUSH or Z_FULL_FLUSH.
+ * IN assertion: s != Z_NULL
+ */
+pub unsafe fn inflate_blocks_sync_point(s: *mut inflate_blocks_statef) -> c_int {
+    ((*s).mode == LENS) as c_int
 }

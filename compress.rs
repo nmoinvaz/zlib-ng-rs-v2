@@ -1,9 +1,9 @@
 /* compress.rs -- compress a memory buffer
- * Copyright (C) 1995-1996 Jean-loup Gailly.
+ * Copyright (C) 1995-1998 Jean-loup Gailly.
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-/* $Id: compress.c,v 1.10 1996/05/23 16:51:12 me Exp $ */
+/* @(#) $Id$ */
 
 use crate::zlib::*;
 use core::ffi::c_int;

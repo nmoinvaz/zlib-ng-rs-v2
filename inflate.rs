@@ -1,5 +1,5 @@
 /* inflate.rs -- zlib interface to inflate modules
- * Copyright (C) 1995-1996 Mark Adler
+ * Copyright (C) 1995-1998 Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -61,8 +61,6 @@ struct inflate_check {
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn inflateReset(z: z_streamp) -> c_int {
-    let mut c: uLong = 0;
-
     if z.is_null() || (*z).state.is_null() {
         return Z_STREAM_ERROR;
     }
@@ -71,26 +69,24 @@ pub unsafe extern "C" fn inflateReset(z: z_streamp) -> c_int {
     (*z).total_in = 0;
     (*z).msg = core::ptr::null_mut();
     (*state).mode = if (*state).nowrap != 0 { BLOCKS } else { METHOD };
-    inflate_blocks_reset((*state).blocks, z, &mut c);
-    Trace!("inflate: reset\n");
+    inflate_blocks_reset((*state).blocks, z, core::ptr::null_mut());
+    Tracev!("inflate: reset\n");
     Z_OK
 }
 
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn inflateEnd(z: z_streamp) -> c_int {
-    let mut c: uLong = 0;
-
     if z.is_null() || (*z).state.is_null() || (*z).zfree.is_none() {
         return Z_STREAM_ERROR;
     }
     let state = (*z).state as *mut inflate_state;
     if !(*state).blocks.is_null() {
-        inflate_blocks_free((*state).blocks, z, &mut c);
+        inflate_blocks_free((*state).blocks, z);
     }
     ZFREE!(z, state);
     (*z).state = core::ptr::null_mut();
-    Trace!("inflate: end\n");
+    Tracev!("inflate: end\n");
     Z_OK
 }
 
@@ -146,7 +142,7 @@ pub unsafe extern "C" fn inflateInit2_(
         inflateEnd(z);
         return Z_MEM_ERROR;
     }
-    Trace!("inflate: allocated\n");
+    Tracev!("inflate: allocated\n");
 
     /* reset state */
     inflateReset(z);
@@ -170,7 +166,9 @@ pub unsafe extern "C" fn inflate(z: z_streamp, f: c_int) -> c_int {
             if (*z).avail_in == 0 {
                 return r;
             }
-            r = Z_OK;
+            if f != Z_FINISH {
+                r = Z_OK;
+            }
         };
     }
     macro_rules! NEXTBYTE {
@@ -215,7 +213,7 @@ pub unsafe extern "C" fn inflate(z: z_streamp, f: c_int) -> c_int {
                     (*state).sub.marker = 5; /* can't try inflateSync */
                     continue;
                 }
-                Trace!("inflate: zlib header ok\n");
+                Tracev!("inflate: zlib header ok\n");
                 if b & PRESET_DICT == 0 {
                     (*state).mode = BLOCKS;
                     continue;
@@ -258,7 +256,7 @@ pub unsafe extern "C" fn inflate(z: z_streamp, f: c_int) -> c_int {
                     continue;
                 }
                 if r != Z_STREAM_END {
-                    return r;
+                    return if f == Z_FINISH && r == Z_OK { Z_BUF_ERROR } else { r };
                 }
                 r = Z_OK;
                 inflate_blocks_reset((*state).blocks, z, &raw mut (*state).sub.check.was);
@@ -267,6 +265,9 @@ pub unsafe extern "C" fn inflate(z: z_streamp, f: c_int) -> c_int {
                     continue;
                 }
                 (*state).mode = CHECK4;
+                if f == Z_FINISH {
+                    r = Z_BUF_ERROR;
+                }
             }
             CHECK4 => {
                 NEEDBYTE!();
@@ -293,7 +294,7 @@ pub unsafe extern "C" fn inflate(z: z_streamp, f: c_int) -> c_int {
                     (*state).sub.marker = 5; /* can't try inflateSync */
                     continue;
                 }
-                Trace!("inflate: zlib check ok\n");
+                Tracev!("inflate: zlib check ok\n");
                 (*state).mode = DONE;
             }
             DONE => return Z_STREAM_END,
@@ -383,4 +384,20 @@ pub unsafe extern "C" fn inflateSync(z: z_streamp) -> c_int {
     (*z).total_out = w;
     (*state).mode = BLOCKS;
     Z_OK
+}
+
+
+/* Returns true if inflate is currently at the end of a block generated
+ * by Z_SYNC_FLUSH or Z_FULL_FLUSH. This function is used by one PPP
+ * implementation to provide an additional safety check. PPP uses Z_SYNC_FLUSH
+ * but removes the length bytes of the resulting empty stored block. When
+ * decompressing, PPP checks that at the end of input packet, inflate is
+ * waiting for these length bytes.
+ */
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn inflateSyncPoint(z: z_streamp) -> c_int {
+    if z.is_null() || (*z).state.is_null() || (*((*z).state as *mut inflate_state)).blocks.is_null() {
+        return Z_STREAM_ERROR;
+    }
+    inflate_blocks_sync_point((*((*z).state as *mut inflate_state)).blocks)
 }

@@ -1,9 +1,9 @@
 /* adler32.rs -- compute the Adler-32 checksum of a data stream
- * Copyright (C) 1995-1996 Mark Adler
+ * Copyright (C) 1995-1998 Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-/* $Id: adler32.c,v 1.10 1996/05/22 11:52:18 me Exp $ */
+/* @(#) $Id$ */
 
 use crate::zlib::*;
 use core::ffi::{c_int, c_ulong};
