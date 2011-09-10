@@ -332,10 +332,10 @@ pub(crate) use MAX_DIST;
  *
  */
 
-/* $Id: deflate.c,v 1.12 1996/01/30 21:59:11 me Exp $ */
+/* $Id: deflate.c,v 1.13 1996/05/22 11:52:21 me Exp $ */
 
 #[used]
-pub static deflate_copyright: [u8; 53] = *b" deflate 1.0.1 Copyright 1995-1996 Jean-loup Gailly \0";
+pub static deflate_copyright: [u8; 53] = *b" deflate 1.0.2 Copyright 1995-1996 Jean-loup Gailly \0";
 /*
   If you use the zlib library in a product, an acknowledgment is welcome
   in the documentation of your product. If for some reason you cannot
