@@ -25,7 +25,7 @@ pub enum inflate_block_mode {
     CODES,  /* processing fixed or dynamic block */
     DRY,    /* output remaining window bytes */
     DONE,   /* finished last block, done */
-    ERROR,  /* got a data error--stuck here */
+    INF_ERROR, /* got a data error--stuck here */
 }
 
 /* inflate blocks semi-private state */

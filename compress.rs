@@ -3,7 +3,7 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-/* $Id: compress.c,v 1.4 1995/04/10 15:52:04 jloup Exp $ */
+/* $Id: compress.c,v 1.5 1995/04/29 17:18:43 jloup Exp $ */
 
 use crate::zlib::*;
 use core::ffi::c_int;
@@ -47,9 +47,9 @@ pub unsafe extern "C" fn compress(dest: *mut Byte, destLen: *mut uLong, source: 
     }
 
     err = deflate(&mut stream, Z_FINISH);
-    if err != Z_OK {
+    if err != Z_STREAM_END {
         deflateEnd(&mut stream);
-        return err;
+        return if err == Z_OK { Z_BUF_ERROR } else { err };
     }
     *destLen = stream.total_out;
 

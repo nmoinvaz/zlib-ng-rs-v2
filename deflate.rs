@@ -335,7 +335,7 @@ pub(crate) use MAX_DIST;
  *
  */
 
-/* $Id: deflate.c,v 1.4 1995/04/14 19:49:46 jloup Exp $ */
+/* $Id: deflate.c,v 1.5 1995/04/29 16:52:05 jloup Exp $ */
 
 #[used]
 pub static copyright: [u8; 42] = *b" deflate Copyright 1995 Jean-loup Gailly \0";
@@ -635,8 +635,11 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: c_int) -> c_int {
     }
     Assert!((*strm).avail_out > 0, c"bug2");
 
-    if flush != Z_FINISH || (*state).noheader != 0 {
+    if flush != Z_FINISH {
         return Z_OK;
+    }
+    if (*state).noheader != 0 {
+        return Z_STREAM_END;
     }
 
     /* Write the zlib trailer (adler32) */
@@ -647,7 +650,7 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: c_int) -> c_int {
      * to flush the rest.
      */
     (*state).noheader = 1; /* write the trailer only once! */
-    Z_OK
+    if (*state).pending != 0 { Z_OK } else { Z_STREAM_END }
 }
 
 /* ========================================================================= */
