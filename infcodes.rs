@@ -144,21 +144,21 @@ pub unsafe fn inflate_codes(s: *mut inflate_blocks_statef, z: z_streamp, mut r: 
                 DUMPBITS!((*t).word.what.Bits as uInt);
                 e = (*t).word.what.Exop as uInt;
                 if e == 0 { /* literal */
-                    (*c).sub.lit = (*t).more.Base;
-                    Tracecv!((*t).more.Base >= 0x20 && (*t).more.Base < 0x7f, "inflate:         literal '{}'\n", (*t).more.Base as u8 as char);
-                    Tracecv!((*t).more.Base < 0x20 || (*t).more.Base >= 0x7f, "inflate:         literal 0x{:02x}\n", (*t).more.Base);
+                    (*c).sub.lit = (*t).base;
+                    Tracecv!((*t).base >= 0x20 && (*t).base < 0x7f, "inflate:         literal '{}'\n", (*t).base as u8 as char);
+                    Tracecv!((*t).base < 0x20 || (*t).base >= 0x7f, "inflate:         literal 0x{:02x}\n", (*t).base);
                     (*c).mode = LIT;
                     continue;
                 }
                 if e & 16 != 0 { /* length */
                     (*c).sub.copy.get = e & 15;
-                    (*c).len = (*t).more.Base;
+                    (*c).len = (*t).base;
                     (*c).mode = LENEXT;
                     continue;
                 }
                 if e & 64 == 0 { /* next table */
                     (*c).sub.code.need = e;
-                    (*c).sub.code.tree = (*t).more.Next;
+                    (*c).sub.code.tree = t.add((*t).base as usize);
                     continue;
                 }
                 if e & 32 != 0 { /* end of block */
@@ -189,13 +189,13 @@ pub unsafe fn inflate_codes(s: *mut inflate_blocks_statef, z: z_streamp, mut r: 
                 e = (*t).word.what.Exop as uInt;
                 if e & 16 != 0 { /* distance */
                     (*c).sub.copy.get = e & 15;
-                    (*c).sub.copy.dist = (*t).more.Base;
+                    (*c).sub.copy.dist = (*t).base;
                     (*c).mode = DISTEXT;
                     continue;
                 }
                 if e & 64 == 0 { /* next table */
                     (*c).sub.code.need = e;
-                    (*c).sub.code.tree = (*t).more.Next;
+                    (*c).sub.code.tree = t.add((*t).base as usize);
                     continue;
                 }
                 (*c).mode = BADCODE; /* invalid code */

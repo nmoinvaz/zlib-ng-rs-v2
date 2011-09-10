@@ -17,14 +17,15 @@ use core::ffi::c_int;
 #[derive(Clone, Copy)]
 pub struct inflate_huft {
     pub word: inflate_huft_word,
-    pub more: inflate_huft_more,
+    pub base: uInt, /* literal, length base, distance base,
+                       or table offset */
 }
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub union inflate_huft_word {
     pub what: inflate_huft_what,
-    pub pad: *mut Bytef, /* pad structure to a power of 2 (4 bytes for
-                            16-bit, 8 bytes for 32-bit machines) */
+    pub pad: uInt, /* pad structure to a power of 2 (4 bytes for
+                      16-bit, 8 bytes for 32-bit int's) */
 }
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -32,16 +33,14 @@ pub struct inflate_huft_what {
     pub Exop: Byte, /* number of extra bits or operation */
     pub Bits: Byte, /* number of bits in this code or subcode */
 }
-#[repr(C)]
-#[derive(Clone, Copy)]
-pub union inflate_huft_more {
-    pub Base: uInt,              /* literal, length base, or distance base */
-    pub Next: *mut inflate_huft, /* pointer to next level of table */
+
+pub const fn huft(Exop: Byte, Bits: Byte, base: uInt) -> inflate_huft {
+    inflate_huft { word: inflate_huft_word { what: inflate_huft_what { Exop, Bits } }, base }
 }
 
 /* Maximum size of dynamic tree.  The maximum found in a long but non-
-   exhaustive search was 1041 huft structures (875 for length/literals
-   and 166 for distances, the latter actually the result of an
+   exhaustive search was 1004 huft structures (850 for length/literals
+   and 154 for distances, the latter actually the result of an
    exhaustive search).  The actual maximum is not known, but the
    value below is more than safe. */
 pub const MANY: usize = 1440;
@@ -52,7 +51,7 @@ pub const MANY: usize = 1440;
  */
 
 #[used]
-pub static inflate_copyright: [u8; 47] = *b" inflate 1.1.1 Copyright 1995-1998 Mark Adler \0";
+pub static inflate_copyright: [u8; 47] = *b" inflate 1.1.2 Copyright 1995-1998 Mark Adler \0";
 /*
   If you use the zlib library in a product, an acknowledgment is welcome
   in the documentation of your product. If for some reason you cannot
@@ -60,10 +59,7 @@ pub static inflate_copyright: [u8; 47] = *b" inflate 1.1.1 Copyright 1995-1998 M
   copyright string in the executable of your product.
  */
 
-const inflate_huft_zero: inflate_huft = inflate_huft {
-    word: inflate_huft_word { pad: core::ptr::null_mut() },
-    more: inflate_huft_more { Next: core::ptr::null_mut() },
-};
+const inflate_huft_zero: inflate_huft = huft(0, 0, 0);
 
 /* Tables for deflate from PKZIP's appnote.txt. */
 static cplens: [uInt; 31] = [ /* Copy lengths for literal codes 257..285 */
@@ -129,7 +125,7 @@ unsafe fn huft_build(
     s: uInt,                    /* number of simple-valued codes (0..s-1) */
     d: *const uIntf,            /* list of base values for non-simple codes */
     e: *const uIntf,            /* list of extra bits for non-simple codes */
-    mut t: *mut *mut inflate_huft, /* result: starting table */
+    t: *mut *mut inflate_huft, /* result: starting table */
     m: *mut uIntf,              /* maximum lookup bits, returns actual */
     hp: *mut inflate_huft,      /* space for trees */
     hn: *mut uInt,              /* hufts used in space */
@@ -302,19 +298,17 @@ unsafe fn huft_build(
                 q = hp.add(*hn as usize);
                 u[h as usize] = q;
                 *hn += z;
-                if !t.is_null() { /* first table is returned result */
-                    *t = q;
-                    t = core::ptr::null_mut();
-                }
 
                 /* connect to last table, if there is one */
                 if h != 0 {
                     x[h as usize] = i;               /* save pattern for backing up */
                     r.word.what.Bits = l as Byte;    /* bits to dump before this table */
                     r.word.what.Exop = j as Byte;    /* bits in this table */
-                    r.more.Next = q;                 /* pointer to this table */
-                    j = i >> (w - l);                /* (get around Turbo C bug) */
+                    j = i >> (w - l);
+                    r.base = q.offset_from(u[h as usize - 1].add(j as usize)) as uInt; /* offset to this table */
                     *u[h as usize - 1].add(j as usize) = r; /* connect to last table */
+                } else {
+                    *t = q; /* first table is returned result */
                 }
             }
 
@@ -324,11 +318,11 @@ unsafe fn huft_build(
                 r.word.what.Exop = 128 + 64; /* out of values--invalid code */
             } else if *p < s {
                 r.word.what.Exop = if *p < 256 { 0 } else { 32 + 64 }; /* 256 is end-of-block */
-                r.more.Base = *p; /* simple code is just the value */
+                r.base = *p; /* simple code is just the value */
                 p = p.add(1);
             } else {
                 r.word.what.Exop = (*e.add((*p - s) as usize) + 16 + 64) as Byte; /* non-simple--look up in lists */
-                r.more.Base = *d.add((*p - s) as usize);
+                r.base = *d.add((*p - s) as usize);
                 p = p.add(1);
             }
 
@@ -462,13 +456,22 @@ pub unsafe fn inflate_trees_dynamic(
 
 
 /* build fixed tables only once--keep them here */
+#[cfg(feature = "buildfixed")]
 static mut fixed_built: c_int = 0;
-const FIXEDH: usize = 424; /* number of hufts used by fixed tables */
+#[cfg(feature = "buildfixed")]
+const FIXEDH: usize = 544; /* number of hufts used by fixed tables */
+#[cfg(feature = "buildfixed")]
 static mut fixed_mem: [inflate_huft; FIXEDH] = [inflate_huft_zero; FIXEDH];
+#[cfg(feature = "buildfixed")]
 static mut fixed_bl: uInt = 0;
+#[cfg(feature = "buildfixed")]
 static mut fixed_bd: uInt = 0;
+#[cfg(feature = "buildfixed")]
 static mut fixed_tl: *mut inflate_huft = core::ptr::null_mut();
+#[cfg(feature = "buildfixed")]
 static mut fixed_td: *mut inflate_huft = core::ptr::null_mut();
+#[cfg(not(feature = "buildfixed"))]
+use crate::inffixed::*;
 
 
 pub unsafe fn inflate_trees_fixed(
@@ -478,60 +481,71 @@ pub unsafe fn inflate_trees_fixed(
     td: *mut *mut inflate_huft, /* distance tree result */
     z: z_streamp,               /* for memory allocation */
 ) -> c_int {
-    /* build fixed tables if not already (multiple overlapped executions ok) */
-    if fixed_built == 0 {
-        let mut f: uInt = 0; /* number of hufts used in fixed_mem */
-        let c: *mut uIntf;   /* length list for huft_build */
-        let v: *mut uIntf;   /* work area for huft_build */
+    #[cfg(feature = "buildfixed")]
+    {
+        /* build fixed tables if not already */
+        if fixed_built == 0 {
+            let mut f: uInt = 0; /* number of hufts used in fixed_mem */
+            let c: *mut uIntf;   /* length list for huft_build */
+            let v: *mut uIntf;   /* work area for huft_build */
 
-        /* allocate memory */
-        c = ZALLOC!(z, 288, size_of::<uInt>()) as *mut uIntf;
-        if c.is_null() {
-            return Z_MEM_ERROR;
-        }
-        v = ZALLOC!(z, 288, size_of::<uInt>()) as *mut uIntf;
-        if v.is_null() {
+            /* allocate memory */
+            c = ZALLOC!(z, 288, size_of::<uInt>()) as *mut uIntf;
+            if c.is_null() {
+                return Z_MEM_ERROR;
+            }
+            v = ZALLOC!(z, 288, size_of::<uInt>()) as *mut uIntf;
+            if v.is_null() {
+                ZFREE!(z, c);
+                return Z_MEM_ERROR;
+            }
+
+            /* literal table */
+            for k in 0..144 {
+                *c.add(k) = 8;
+            }
+            for k in 144..256 {
+                *c.add(k) = 9;
+            }
+            for k in 256..280 {
+                *c.add(k) = 7;
+            }
+            for k in 280..288 {
+                *c.add(k) = 8;
+            }
+            fixed_bl = 9;
+            huft_build(
+                c, 288, 257, cplens.as_ptr(), cplext.as_ptr(), &raw mut fixed_tl, &raw mut fixed_bl,
+                &raw mut fixed_mem as *mut inflate_huft, &mut f, v,
+            );
+
+            /* distance table */
+            for k in 0..30 {
+                *c.add(k) = 5;
+            }
+            fixed_bd = 5;
+            huft_build(
+                c, 30, 0, cpdist.as_ptr(), cpdext.as_ptr(), &raw mut fixed_td, &raw mut fixed_bd,
+                &raw mut fixed_mem as *mut inflate_huft, &mut f, v,
+            );
+
+            /* done */
+            ZFREE!(z, v);
             ZFREE!(z, c);
-            return Z_MEM_ERROR;
+            fixed_built = 1;
         }
-
-        /* literal table */
-        for k in 0..144 {
-            *c.add(k) = 8;
-        }
-        for k in 144..256 {
-            *c.add(k) = 9;
-        }
-        for k in 256..280 {
-            *c.add(k) = 7;
-        }
-        for k in 280..288 {
-            *c.add(k) = 8;
-        }
-        fixed_bl = 7;
-        huft_build(
-            c, 288, 257, cplens.as_ptr(), cplext.as_ptr(), &raw mut fixed_tl, &raw mut fixed_bl,
-            &raw mut fixed_mem as *mut inflate_huft, &mut f, v,
-        );
-
-        /* distance table */
-        for k in 0..30 {
-            *c.add(k) = 5;
-        }
-        fixed_bd = 5;
-        huft_build(
-            c, 30, 0, cpdist.as_ptr(), cpdext.as_ptr(), &raw mut fixed_td, &raw mut fixed_bd,
-            &raw mut fixed_mem as *mut inflate_huft, &mut f, v,
-        );
-
-        /* done */
-        ZFREE!(z, v);
-        ZFREE!(z, c);
-        fixed_built = 1;
     }
     *bl = fixed_bl;
     *bd = fixed_bd;
-    *tl = fixed_tl;
-    *td = fixed_td;
+    #[cfg(feature = "buildfixed")]
+    {
+        *tl = fixed_tl;
+        *td = fixed_td;
+    }
+    #[cfg(not(feature = "buildfixed"))]
+    {
+        *tl = fixed_tl.as_ptr().cast_mut();
+        *td = fixed_td.as_ptr().cast_mut();
+    }
     Z_OK
 }
