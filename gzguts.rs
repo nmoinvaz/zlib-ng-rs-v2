@@ -3,8 +3,6 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-#![cfg(not(feature = "old_gzio"))]
-
 use core::ffi::{VaList, c_char, c_int, c_uchar, c_uint};
 
 pub use crate::zlib::*;
@@ -31,9 +29,6 @@ unsafe extern "C" {
     pub fn open(path: *const c_char, oflag: c_int, ...) -> c_int;
     #[cfg_attr(windows, link_name = "_read")]
     pub fn read(fd: c_int, buf: voidp, count: usize) -> isize;
-    #[cfg(not(feature = "no_snprintf"))]
-    pub fn snprintf(s: *mut c_char, n: usize, format: *const c_char, ...) -> c_int;
-    #[cfg(feature = "no_snprintf")]
     pub fn sprintf(s: *mut c_char, format: *const c_char, ...) -> c_int;
     pub fn strcat(dest: *mut c_char, source: *const c_char) -> *mut c_char;
     pub fn strcpy(dest: *mut c_char, source: *const c_char) -> *mut c_char;
