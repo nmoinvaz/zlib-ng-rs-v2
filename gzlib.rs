@@ -429,8 +429,7 @@ pub unsafe extern "C" fn gzclearerr(file: gzFile) {
    memory).  Simply save the error message as a static string.  If there is an
    allocation failure constructing the error message, then convert the error to
    out of memory. */
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn gz_error(state: gz_statep, err: c_int, msg: *const c_char) {
+pub unsafe fn gz_error(state: gz_statep, err: c_int, msg: *const c_char) {
     /* free previously allocated message and clear */
     if !(*state).msg.is_null() {
         if (*state).err != Z_MEM_ERROR {
