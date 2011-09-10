@@ -1,0 +1,1294 @@
+/* deflate.rs -- internal compression state
+ * Copyright (C) 1995 Jean-loup Gailly
+ * For conditions of distribution and use, see copyright notice in zlib.rs
+ */
+
+/* WARNING: this file should *not* be used by applications. It is
+   part of the implementation of the compression library and is
+   subject to change. Applications should only use zlib.rs.
+ */
+
+/* $Id: deflate.h,v 1.3 1995/04/14 12:39:45 jloup Exp $ */
+
+use crate::trees::*;
+use crate::zutil::*;
+use core::ffi::{c_int, c_long, c_uint};
+
+/* ===========================================================================
+ * Internal compression state.
+ */
+
+/* Data type */
+pub const BINARY: Byte = 0;
+pub const ASCII: Byte = 1;
+pub const UNKNOWN: Byte = 2;
+
+pub const LENGTH_CODES: usize = 29;
+/* number of length codes, not counting the special END_BLOCK code */
+
+pub const LITERALS: usize = 256;
+/* number of literal bytes 0..255 */
+
+pub const L_CODES: usize = LITERALS + 1 + LENGTH_CODES;
+/* number of Literal or Length codes, including the END_BLOCK code */
+
+pub const D_CODES: usize = 30;
+/* number of distance codes */
+
+pub const BL_CODES: usize = 19;
+/* number of codes used to transfer the bit lengths */
+
+pub const HEAP_SIZE: usize = 2 * L_CODES + 1;
+/* maximum heap size */
+
+pub const MAX_BITS: usize = 15;
+/* All codes must not exceed MAX_BITS bits */
+
+pub const INIT_STATE: c_int = 42;
+pub const BUSY_STATE: c_int = 113;
+pub const FINISH_STATE: c_int = 666;
+/* Stream status */
+
+
+/* Data structure describing a single value and its code string. */
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct ct_data {
+    pub fc: ct_data_fc,
+    pub dl: ct_data_dl,
+}
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub union ct_data_fc {
+    pub freq: ush, /* frequency count */
+    pub code: ush, /* bit string */
+}
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub union ct_data_dl {
+    pub dad: ush, /* father node in Huffman tree */
+    pub len: ush, /* length of bit string */
+}
+
+#[repr(C)]
+pub struct tree_desc {
+    pub dyn_tree: *mut ct_data,           /* the dynamic tree */
+    pub max_code: c_int,                  /* largest code with non zero frequency */
+    pub stat_desc: *mut static_tree_desc, /* the corresponding static tree */
+}
+
+pub type Pos = ush;
+pub type IPos = c_uint;
+/* A Pos is an index in the character window. We use short instead of int to
+ * save space in the various tables. IPos is used only for parameter passing.
+ */
+
+#[repr(C)]
+pub struct deflate_state {
+    pub strm: *mut z_stream,    /* pointer back to this zlib stream */
+    pub status: c_int,          /* as the name implies */
+    pub pending_buf: *mut Byte, /* output still pending */
+    pub pending_out: *mut Byte, /* next pending byte to output to the stream */
+    pub pending: c_int,         /* nb of bytes in the pending buffer */
+    pub adler: uLong,           /* adler32 of uncompressed data */
+    pub noheader: c_int,        /* suppress zlib header and adler32 */
+    pub data_type: Byte,        /* UNKNOWN, BINARY or ASCII */
+    pub method: Byte,           /* STORED (for zip only) or DEFLATED */
+
+                /* used by deflate.rs: */
+
+    pub w_size: uInt,           /* LZ77 window size (32K by default) */
+    pub w_bits: uInt,           /* log2(w_size)  (8..16) */
+    pub w_mask: uInt,           /* w_size - 1 */
+
+    pub window: *mut Byte,
+    /* Sliding window. Input bytes are read into the second half of the window,
+     * and move to the first half later to keep a dictionary of at least wSize
+     * bytes. With this organization, matches are limited to a distance of
+     * wSize-MAX_MATCH bytes, but this ensures that IO is always
+     * performed with a length multiple of the block size. Also, it limits
+     * the window size to 64K, which is quite useful on MSDOS.
+     * To do: use the user input buffer as sliding window.
+     */
+
+    pub window_size: ulg,
+    /* Actual size of window: 2*wSize, except when the user input buffer
+     * is directly used as sliding window.
+     */
+
+    pub prev: *mut Pos,
+    /* Link to older string with same hash index. To limit the size of this
+     * array to 64K, this link is maintained only for the last 32K strings.
+     * An index in this array is thus a window index modulo 32K.
+     */
+
+    pub head: *mut Pos, /* Heads of the hash chains or NIL. */
+
+    pub ins_h: uInt,     /* hash index of string to be inserted */
+    pub hash_size: uInt, /* number of elements in hash table */
+    pub hash_bits: uInt, /* log2(hash_size) */
+    pub hash_mask: uInt, /* hash_size-1 */
+
+    pub hash_shift: uInt,
+    /* Number of bits by which ins_h must be shifted at each input
+     * step. It must be such that after MIN_MATCH steps, the oldest
+     * byte no longer takes part in the hash key, that is:
+     *   hash_shift * MIN_MATCH >= hash_bits
+     */
+
+    pub block_start: c_long,
+    /* Window position at the beginning of the current output block. Gets
+     * negative when the window is moved backwards.
+     */
+
+    pub match_length: uInt,     /* length of best match */
+    pub prev_match: IPos,       /* previous match */
+    pub match_available: c_int, /* set if previous match exists */
+    pub strstart: uInt,         /* start of string to insert */
+    pub match_start: uInt,      /* start of matching string */
+    pub lookahead: uInt,        /* number of valid bytes ahead in window */
+
+    pub prev_length: uInt,
+    /* Length of the best match at previous step. Matches not greater than this
+     * are discarded. This is used in the lazy match evaluation.
+     */
+
+    pub max_chain_length: uInt,
+    /* To speed up deflation, hash chains are never searched beyond this
+     * length.  A higher limit improves compression ratio but degrades the
+     * speed.
+     */
+
+    pub max_lazy_match: uInt,
+    /* Attempt to find a better match only when the current match is strictly
+     * smaller than this value. This mechanism is used only for compression
+     * levels >= 4.
+     */
+
+    pub level: c_int,    /* compression level (1..9) */
+    pub strategy: c_int, /* favor or force Huffman coding*/
+
+    pub good_match: uInt,
+    /* Use a faster search when the previous match is longer than this */
+
+    pub nice_match: c_int, /* Stop searching when current match exceeds this */
+
+                /* used by trees.rs: */
+
+    pub dyn_ltree: [ct_data; HEAP_SIZE],       /* literal and length tree */
+    pub dyn_dtree: [ct_data; 2 * D_CODES + 1], /* distance tree */
+    pub bl_tree: [ct_data; 2 * BL_CODES + 1],  /* Huffman tree for the bit lengths */
+
+    pub l_desc: tree_desc,  /* descriptor for literal tree */
+    pub d_desc: tree_desc,  /* descriptor for distance tree */
+    pub bl_desc: tree_desc, /* descriptor for bit length tree */
+
+    pub bl_count: [ush; MAX_BITS + 1],
+    /* number of codes at each bit length for an optimal tree */
+
+    pub heap: [c_int; 2 * L_CODES + 1], /* heap used to build the Huffman trees */
+    pub heap_len: c_int,                /* number of elements in the heap */
+    pub heap_max: c_int,                /* element of largest frequency */
+    /* The sons of heap[n] are heap[2*n] and heap[2*n+1]. heap[0] is not used.
+     * The same heap array is used to build all trees.
+     */
+
+    pub depth: [uch; 2 * L_CODES + 1],
+    /* Depth of each subtree used as tie breaker for trees of equal frequency
+     */
+
+    pub l_buf: *mut uch, /* buffer for literals or lengths */
+
+    pub lit_bufsize: uInt,
+    /* Size of match buffer for literals/lengths.  There are 4 reasons for
+     * limiting lit_bufsize to 64K:
+     *   - frequencies can be kept in 16 bit counters
+     *   - if compression is not successful for the first block, all input
+     *     data is still in the window so we can still emit a stored block even
+     *     when input comes from standard input.  (This can also be done for
+     *     all blocks if lit_bufsize is not greater than 32K.)
+     *   - if compression is not successful for a file smaller than 64K, we can
+     *     even emit a stored file instead of a stored block (saving 5 bytes).
+     *     This is applicable only for zip (not gzip or zlib).
+     *   - creating new Huffman trees less frequently may not provide fast
+     *     adaptation to changes in the input data statistics. (Take for
+     *     example a binary file with poorly compressible code followed by
+     *     a highly compressible string table.) Smaller buffer sizes give
+     *     fast adaptation but have of course the overhead of transmitting
+     *     trees more frequently.
+     *   - I can't count above 4
+     */
+
+    pub last_lit: uInt, /* running index in l_buf */
+
+    pub d_buf: *mut ush,
+    /* Buffer for distances. To simplify the code, d_buf and l_buf have
+     * the same number of elements. To use different lengths, an extra flag
+     * array would be necessary.
+     */
+
+    pub opt_len: ulg,        /* bit length of current block with optimal trees */
+    pub static_len: ulg,     /* bit length of current block with static trees */
+    pub compressed_len: ulg, /* total bit length of compressed file */
+    pub matches: uInt,       /* number of string matches in current block */
+
+    #[cfg(feature = "debug")]
+    pub bits_sent: ulg, /* bit length of the compressed data */
+
+    pub bi_buf: ush,
+    /* Output buffer. bits are inserted starting at the bottom (least
+     * significant bits).
+     */
+    pub bi_valid: c_int,
+    /* Number of valid bits in bi_buf.  All bits above the last valid bit
+     * are always zero.
+     */
+}
+
+impl deflate_state {
+    pub fn max_insert_length(&self) -> uInt {
+        self.max_lazy_match
+    }
+    /* Insert new strings in the hash table only if the match length is not
+     * greater than this length. This saves time but degrades compression.
+     * max_insert_length is used only for compression levels <= 3.
+     */
+}
+
+
+/* Output a byte on the stream.
+ * IN assertion: there is enough room in pending_buf.
+ */
+macro_rules! put_byte {
+    ($s:expr, $c:expr) => {
+        let c = $c as $crate::zconf::Byte;
+        let pending = (*$s).pending;
+        (*$s).pending += 1;
+        *(*$s).pending_buf.offset(pending as isize) = c;
+    };
+}
+pub(crate) use put_byte;
+
+
+pub const MIN_LOOKAHEAD: uInt = MAX_MATCH + MIN_MATCH + 1;
+/* Minimum amount of lookahead, except at the end of the input file.
+ * See deflate.rs for comments about the MIN_MATCH+1.
+ */
+
+macro_rules! MAX_DIST {
+    ($s:expr) => {
+        ((*$s).w_size - $crate::deflate::MIN_LOOKAHEAD)
+    };
+}
+#[cfg(feature = "debug")]
+pub(crate) use MAX_DIST;
+/* In order to simplify the code, particularly on 16 bit machines, match
+ * distances are limited to MAX_DIST instead of WSIZE.
+ */
+
+/* deflate.rs -- compress data using the deflation algorithm
+ * Copyright (C) 1995 Jean-loup Gailly.
+ * For conditions of distribution and use, see copyright notice in zlib.rs
+ */
+
+/*
+ *  ALGORITHM
+ *
+ *      The "deflation" process depends on being able to identify portions
+ *      of the input text which are identical to earlier input (within a
+ *      sliding window trailing behind the input currently being processed).
+ *
+ *      The most straightforward technique turns out to be the fastest for
+ *      most input files: try all possible matches and select the longest.
+ *      The key feature of this algorithm is that insertions into the string
+ *      dictionary are very simple and thus fast, and deletions are avoided
+ *      completely. Insertions are performed at each input character, whereas
+ *      string matches are performed only when the previous match ends. So it
+ *      is preferable to spend more time in matches to allow very fast string
+ *      insertions and avoid deletions. The matching algorithm for small
+ *      strings is inspired from that of Rabin & Karp. A brute force approach
+ *      is used to find longer strings when a small match has been found.
+ *      A similar algorithm is used in comic (by Jan-Mark Wams) and freeze
+ *      (by Leonid Broukhis).
+ *         A previous version of this file used a more sophisticated algorithm
+ *      (by Fiala and Greene) which is guaranteed to run in linear amortized
+ *      time, but has a larger average cost, uses more memory and is patented.
+ *      However the F&G algorithm may be faster for some highly redundant
+ *      files if the parameter max_chain_length (described below) is too large.
+ *
+ *  ACKNOWLEDGEMENTS
+ *
+ *      The idea of lazy evaluation of matches is due to Jan-Mark Wams, and
+ *      I found it in 'freeze' written by Leonid Broukhis.
+ *      Thanks to many people for bug reports and testing.
+ *
+ *  REFERENCES
+ *
+ *      Deutsch, L.P.,"'Deflate' Compressed Data Format Specification".
+ *      Available in ftp.uu.net:/pub/archiving/zip/doc/deflate-1.1.doc
+ *
+ *      A description of the Rabin and Karp algorithm is given in the book
+ *         "Algorithms" by R. Sedgewick, Addison-Wesley, p252.
+ *
+ *      Fiala,E.R., and Greene,D.H.
+ *         Data Compression with Finite Windows, Comm.ACM, 32,4 (1989) 490-595
+ *
+ */
+
+/* $Id: deflate.c,v 1.3 1995/04/10 16:03:45 jloup Exp $ */
+
+#[used]
+pub static copyright: [u8; 42] = *b" deflate Copyright 1995 Jean-loup Gailly \0";
+/*
+  If you use the zlib library in a product, an acknowledgment is welcome
+  in the documentation of your product. If for some reason you cannot
+  include such an acknowledgment, I would appreciate that you keep this
+  copyright string in the executable of your product.
+ */
+
+const NIL: IPos = 0;
+/* Tail of hash chains */
+
+const TOO_FAR: uInt = 4096;
+/* Matches of length 3 are discarded if their distance exceeds TOO_FAR */
+
+/* Values for max_lazy_match, good_match and max_chain_length, depending on
+ * the desired pack level (0..9). The values given below have been tuned to
+ * exclude worst case performance for pathological files. Better values may be
+ * found for specific files.
+ */
+
+struct config {
+    good_length: ush, /* reduce lazy search above this match length */
+    max_lazy: ush,    /* do not perform lazy search above this match length */
+    nice_length: ush, /* quit search above this match length */
+    max_chain: ush,
+}
+
+const fn config(good_length: ush, max_lazy: ush, nice_length: ush, max_chain: ush) -> config {
+    config { good_length, max_lazy, nice_length, max_chain }
+}
+
+static configuration_table: [config; 10] = [
+/*             good lazy nice chain */
+/* 0 */ config(0,    0,  0,    0),  /* store only */
+/* 1 */ config(4,    4,  8,    4),  /* maximum speed, no lazy matches */
+/* 2 */ config(4,    5, 16,    8),
+/* 3 */ config(4,    6, 32,   32),
+
+/* 4 */ config(4,    4, 16,   16),  /* lazy matches */
+/* 5 */ config(8,   16, 32,   32),
+/* 6 */ config(8,   16, 128, 128),
+/* 7 */ config(8,   32, 128, 256),
+/* 8 */ config(32, 128, 258, 1024),
+/* 9 */ config(32, 258, 258, 4096)]; /* maximum compression */
+
+/* Note: the deflate() code requires max_lazy >= MIN_MATCH and max_chain >= 4
+ * For deflate_fast() (levels <= 3) good is ignored and lazy has a different
+ * meaning.
+ */
+
+/* ===========================================================================
+ * Update a hash value with the given input byte
+ * IN  assertion: all calls to to UPDATE_HASH are made with consecutive
+ *    input characters, so that a running hash key can be computed from the
+ *    previous key instead of complete recalculation each time.
+ */
+macro_rules! UPDATE_HASH {
+    ($s:expr, $h:expr, $c:expr) => {
+        $h = (($h << (*$s).hash_shift) ^ $c as uInt) & (*$s).hash_mask
+    };
+}
+
+/* ===========================================================================
+ * Insert string str in the dictionary and set match_head to the previous head
+ * of the hash chain (the most recent string with same hash key). Return
+ * the previous length of the hash chain.
+ * IN  assertion: all calls to to INSERT_STRING are made with consecutive
+ *    input characters and the first MIN_MATCH bytes of str are valid
+ *    (except for the last MIN_MATCH-1 bytes of the input file).
+ */
+macro_rules! INSERT_STRING {
+    ($s:expr, $str:expr, $match_head:expr) => {
+        UPDATE_HASH!($s, (*$s).ins_h, *(*$s).window.add(($str + MIN_MATCH - 1) as usize));
+        $match_head = *(*$s).head.add((*$s).ins_h as usize) as IPos;
+        *(*$s).prev.add(($str & (*$s).w_mask) as usize) = $match_head as Pos;
+        *(*$s).head.add((*$s).ins_h as usize) = $str as Pos;
+    };
+}
+
+/* ========================================================================= */
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn deflateInit(strm: *mut z_stream, level: c_int) -> c_int {
+    deflateInit2(strm, level, DEFLATED, WBITS, MEM_LEVEL, 0)
+    /* To do: ignore strm->next_in if we use it as window */
+}
+
+/* ========================================================================= */
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn deflateInit2(
+    strm: *mut z_stream,
+    mut level: c_int,
+    method: c_int,
+    mut windowBits: c_int,
+    memLevel: c_int,
+    strategy: c_int,
+) -> c_int {
+    let s: *mut deflate_state;
+    let mut noheader: c_int = 0;
+
+    if strm.is_null() {
+        return Z_STREAM_ERROR;
+    }
+
+    (*strm).msg = core::ptr::null_mut();
+    if (*strm).zalloc.is_none() {
+        (*strm).zalloc = Some(zcalloc);
+    }
+    if (*strm).zfree.is_none() {
+        (*strm).zfree = Some(zcfree);
+    }
+
+    if level == Z_DEFAULT_COMPRESSION {
+        level = 6;
+    }
+
+    if windowBits < 0 { /* undocumented feature: suppress zlib header */
+        noheader = 1;
+        windowBits = -windowBits;
+    }
+    if memLevel < 1 || memLevel > MAX_MEM_LEVEL || method != DEFLATED ||
+        windowBits < 8 || windowBits > 15 || level < 1 || level > 9 {
+        return Z_STREAM_ERROR;
+    }
+    s = ZALLOC!(strm, 1, size_of::<deflate_state>()) as *mut deflate_state;
+    if s.is_null() {
+        return Z_MEM_ERROR;
+    }
+    (*strm).state = s as *mut internal_state;
+    (*s).strm = strm;
+
+    (*s).noheader = noheader;
+    (*s).w_bits = windowBits as uInt;
+    (*s).w_size = 1 << (*s).w_bits;
+
+    (*s).hash_bits = (memLevel + 7) as uInt;
+    (*s).hash_size = 1 << (*s).hash_bits;
+    (*s).hash_shift = ((*s).hash_bits + MIN_MATCH - 1) / MIN_MATCH;
+
+    (*s).window = ZALLOC!(strm, (*s).w_size, 2 * size_of::<Byte>()) as *mut Byte;
+    (*s).prev = ZALLOC!(strm, (*s).w_size, size_of::<Pos>()) as *mut Pos;
+    (*s).head = ZALLOC!(strm, (*s).hash_size, size_of::<Pos>()) as *mut Pos;
+
+    (*s).lit_bufsize = 1 << (memLevel + 6); /* 16K elements by default */
+
+    (*s).pending_buf = ZALLOC!(strm, (*s).lit_bufsize, 2 * size_of::<ush>()) as *mut uch;
+
+    if (*s).window.is_null() || (*s).prev.is_null() || (*s).head.is_null() ||
+        (*s).pending_buf.is_null() {
+        (*strm).msg = z_errmsg[(1 - Z_MEM_ERROR) as usize];
+        deflateEnd(strm);
+        return Z_MEM_ERROR;
+    }
+    (*s).d_buf = (*s).pending_buf.add((*s).lit_bufsize as usize) as *mut ush;
+    (*s).l_buf = (*s).pending_buf.add(3 * (*s).lit_bufsize as usize);
+    /* We overlay pending_buf and d_buf+l_buf. This works since the average
+     * output size for (length,distance) codes is <= 32 bits (worst case
+     * is 15+15+13=33).
+     */
+
+    (*s).level = level;
+    (*s).strategy = strategy;
+    (*s).method = method as Byte;
+
+    deflateReset(strm)
+}
+
+/* ========================================================================= */
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn deflateReset(strm: *mut z_stream) -> c_int {
+    let s: *mut deflate_state;
+
+    if strm.is_null() || (*strm).state.is_null() ||
+        (*strm).zalloc.is_none() || (*strm).zfree.is_none() {
+        return Z_STREAM_ERROR;
+    }
+
+    (*strm).total_out = 0;
+    (*strm).total_in = 0;
+    (*strm).msg = core::ptr::null_mut(); /* use zfree if we ever allocate msg dynamically */
+    (*strm).data_type = Z_UNKNOWN;
+
+    s = (*strm).state as *mut deflate_state;
+    (*s).pending = 0;
+    (*s).pending_out = (*s).pending_buf;
+
+    (*s).status = if (*s).noheader != 0 { BUSY_STATE } else { INIT_STATE };
+    (*s).adler = 1;
+
+    ct_init(s);
+    lm_init(s);
+
+    Z_OK
+}
+
+/* =========================================================================
+ * Put a short the pending_out buffer. The 16-bit value is put in MSB order.
+ * IN assertion: the stream state is correct and there is enough room in
+ * the pending_out buffer.
+ */
+unsafe fn putShortMSB(s: *mut deflate_state, b: uInt) {
+    put_byte!(s, b >> 8);
+    put_byte!(s, b & 0xff);
+}
+
+/* =========================================================================
+ * Flush as much pending output as possible.
+ */
+unsafe fn flush_pending(strm: *mut z_stream) {
+    let state = (*strm).state as *mut deflate_state;
+    let mut len: c_uint = (*state).pending as c_uint;
+
+    if len > (*strm).avail_out {
+        len = (*strm).avail_out;
+    }
+    if len == 0 {
+        return;
+    }
+
+    zmemcpy((*strm).next_out, (*state).pending_out, len);
+    (*strm).next_out = (*strm).next_out.add(len as usize);
+    (*state).pending_out = (*state).pending_out.add(len as usize);
+    (*strm).total_out += len as uLong;
+    (*strm).avail_out -= len;
+    (*state).pending -= len as c_int;
+    if (*state).pending == 0 {
+        (*state).pending_out = (*state).pending_buf;
+    }
+}
+
+/* ========================================================================= */
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: c_int) -> c_int {
+    if strm.is_null() || (*strm).state.is_null() {
+        return Z_STREAM_ERROR;
+    }
+    let state = (*strm).state as *mut deflate_state;
+
+    if (*strm).next_out.is_null() || (*strm).next_in.is_null() {
+        ERR_RETURN!(strm, Z_STREAM_ERROR);
+    }
+    if (*strm).avail_out == 0 {
+        ERR_RETURN!(strm, Z_BUF_ERROR);
+    }
+
+    (*state).strm = strm; /* just in case */
+
+    /* Write the zlib header */
+    if (*state).status == INIT_STATE {
+
+        let mut header: uInt = (DEFLATED as uInt + (((*state).w_bits - 8) << 4)) << 8;
+        let mut level_flags: uInt = ((*state).level - 1) as uInt >> 1;
+
+        if level_flags > 3 {
+            level_flags = 3;
+        }
+        header |= level_flags << 6;
+        header += 31 - (header % 31);
+
+        (*state).status = BUSY_STATE;
+        putShortMSB(state, header);
+    }
+
+    /* Flush as much pending output as possible */
+    if (*state).pending != 0 {
+        flush_pending(strm);
+        if (*strm).avail_out == 0 {
+            return Z_OK;
+        }
+    }
+
+    /* User must not provide more input after the first FINISH: */
+    if (*state).status == FINISH_STATE && (*strm).avail_in != 0 {
+        ERR_RETURN!(strm, Z_BUF_ERROR);
+    }
+
+    /* Start a new block or continue the current one.
+     */
+    if (*strm).avail_in != 0 ||
+        (flush == Z_FINISH && (*state).status != FINISH_STATE) {
+
+        if flush == Z_FINISH {
+            (*state).status = FINISH_STATE;
+        }
+        if (*state).level <= 3 {
+            if deflate_fast(state, flush) != 0 {
+                return Z_OK;
+            }
+        } else {
+            if deflate_slow(state, flush) != 0 {
+                return Z_OK;
+            }
+        }
+    }
+    Assert!((*strm).avail_out > 0, c"bug2");
+
+    if flush != Z_FINISH || (*state).noheader != 0 {
+        return Z_OK;
+    }
+
+    /* Write the zlib trailer (adler32) */
+    putShortMSB(state, ((*state).adler >> 16) as uInt);
+    putShortMSB(state, ((*state).adler & 0xffff) as uInt);
+    flush_pending(strm);
+    /* If avail_out is zero, the application will call deflate again
+     * to flush the rest.
+     */
+    (*state).noheader = 1; /* write the trailer only once! */
+    Z_OK
+}
+
+/* ========================================================================= */
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn deflateEnd(strm: *mut z_stream) -> c_int {
+    if strm.is_null() || (*strm).state.is_null() {
+        return Z_STREAM_ERROR;
+    }
+    let state = (*strm).state as *mut deflate_state;
+
+    TRY_FREE!(strm, (*state).window);
+    TRY_FREE!(strm, (*state).prev);
+    TRY_FREE!(strm, (*state).head);
+    TRY_FREE!(strm, (*state).pending_buf);
+
+    ZFREE!(strm, state);
+    (*strm).state = core::ptr::null_mut();
+
+    Z_OK
+}
+
+/* ========================================================================= */
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn deflateCopy(dest: *mut z_stream, source: *mut z_stream) -> c_int {
+    if source.is_null() || dest.is_null() || (*source).state.is_null() {
+        return Z_STREAM_ERROR;
+    }
+    *dest = *source;
+    Z_STREAM_ERROR /* to be implemented */
+}
+
+/* ===========================================================================
+ * Read a new buffer from the current input stream, update the adler32
+ * and total number of bytes read.
+ */
+unsafe fn read_buf(strm: *mut z_stream, buf: *mut Byte, size: c_uint) -> c_int {
+    let state = (*strm).state as *mut deflate_state;
+    let mut len: c_uint = (*strm).avail_in;
+
+    if len > size {
+        len = size;
+    }
+    if len == 0 {
+        return 0;
+    }
+
+    (*strm).avail_in -= len;
+
+    if (*state).noheader == 0 {
+        (*state).adler = adler32((*state).adler, (*strm).next_in, len);
+    }
+    zmemcpy(buf, (*strm).next_in, len);
+    (*strm).next_in = (*strm).next_in.add(len as usize);
+    (*strm).total_in += len as uLong;
+
+    len as c_int
+}
+
+/* ===========================================================================
+ * Initialize the "longest match" routines for a new zlib stream
+ */
+unsafe fn lm_init(s: *mut deflate_state) {
+    (*s).window_size = 2 * (*s).w_size as ulg;
+
+
+    /* Initialize the hash table (avoiding 64K overflow for 16 bit systems).
+     * prev[] will be initialized on the fly.
+     */
+    *(*s).head.add(((*s).hash_size - 1) as usize) = NIL as Pos;
+    zmemzero((*s).head as *mut Byte, ((*s).hash_size - 1) * size_of::<Pos>() as uInt);
+
+    /* Set the default configuration parameters:
+     */
+    (*s).max_lazy_match = configuration_table[(*s).level as usize].max_lazy as uInt;
+    (*s).good_match = configuration_table[(*s).level as usize].good_length as uInt;
+    (*s).nice_match = configuration_table[(*s).level as usize].nice_length as c_int;
+    (*s).max_chain_length = configuration_table[(*s).level as usize].max_chain as uInt;
+
+    (*s).strstart = 0;
+    (*s).block_start = 0;
+    (*s).lookahead = 0;
+    (*s).match_length = MIN_MATCH - 1;
+    (*s).match_available = 0;
+
+    (*s).ins_h = 0;
+    for j in 0..MIN_MATCH - 1 {
+        UPDATE_HASH!(s, (*s).ins_h, *(*s).window.add(j as usize));
+    }
+    /* If lookahead < MIN_MATCH, ins_h is garbage, but this is
+     * not important since only literal bytes will be emitted.
+     */
+}
+
+/* ===========================================================================
+ * Set match_start to the longest match starting at the given string and
+ * return its length. Matches shorter or equal to prev_length are discarded,
+ * in which case the result is equal to prev_length and match_start is
+ * garbage.
+ * IN assertions: cur_match is the head of the hash chain for the current
+ *   string (strstart) and its distance is <= MAX_DIST, and prev_length >= 1
+ */
+unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos /* current match */) -> c_int {
+    let mut chain_length: c_uint = (*s).max_chain_length;             /* max hash chain length */
+    let mut scan: *mut Byte = (*s).window.add((*s).strstart as usize); /* current string */
+    let mut r#match: *mut Byte;                                       /* matched string */
+    let mut len: c_int;                                               /* length of current match */
+    let mut best_len: c_int = (*s).prev_length as c_int;              /* best match length so far */
+    let limit: IPos = if (*s).strstart > MAX_DIST!(s) {
+        (*s).strstart - MAX_DIST!(s)
+    } else {
+        NIL
+    };
+    /* Stop when cur_match becomes <= limit. To simplify the code,
+     * we prevent matches with the string of window index 0.
+     */
+
+    macro_rules! ushf {
+        ($p:expr) => {
+            ($p as *const ush).read_unaligned()
+        };
+    }
+
+    /* Compare two bytes at a time. Note: this is not always beneficial.
+     * Try with and without -DUNALIGNED_OK to check.
+     */
+    #[cfg(feature = "unaligned_ok")]
+    let strend: *mut Byte = (*s).window.add((*s).strstart as usize).add(MAX_MATCH as usize - 1);
+    #[cfg(feature = "unaligned_ok")]
+    let scan_start: ush = ushf!(scan);
+    #[cfg(feature = "unaligned_ok")]
+    let mut scan_end: ush = ushf!(scan.offset(best_len as isize - 1));
+
+    #[cfg(not(feature = "unaligned_ok"))]
+    let strend: *mut Byte = (*s).window.add((*s).strstart as usize).add(MAX_MATCH as usize);
+    #[cfg(not(feature = "unaligned_ok"))]
+    let mut scan_end1: Byte = *scan.offset(best_len as isize - 1);
+    #[cfg(not(feature = "unaligned_ok"))]
+    let mut scan_end: Byte = *scan.offset(best_len as isize);
+
+    /* The code is optimized for HASH_BITS >= 8 and MAX_MATCH-2 multiple of 16.
+     * It is easy to get rid of this optimization if necessary.
+     */
+    Assert!((*s).hash_bits >= 8 && MAX_MATCH == 258, c"Code too clever");
+
+    /* Do not waste too much time if we already have a good match: */
+    if (*s).prev_length >= (*s).good_match {
+        chain_length >>= 2;
+    }
+    Assert!((*s).strstart as ulg <= (*s).window_size - MIN_LOOKAHEAD as ulg, c"need lookahead");
+
+    'search: loop {
+        'next: {
+            Assert!(cur_match < (*s).strstart, c"no future");
+            r#match = (*s).window.add(cur_match as usize);
+
+            /* Skip to next match if the match length cannot increase
+             * or if the match length is less than 2:
+             */
+            #[cfg(feature = "unaligned_ok")]
+            {
+                /* This code assumes sizeof(unsigned short) == 2. Do not use
+                 * UNALIGNED_OK if your compiler uses a different size.
+                 */
+                if ushf!(r#match.offset(best_len as isize - 1)) != scan_end ||
+                    ushf!(r#match) != scan_start {
+                    break 'next;
+                }
+
+                /* It is not necessary to compare scan[2] and match[2] since they are
+                 * always equal when the other bytes match, given that the hash keys
+                 * are equal and that HASH_BITS >= 8. Compare 2 bytes at a time at
+                 * strstart+3, +5, ... up to strstart+257. We check for insufficient
+                 * lookahead only every 4th comparison; the 128th check will be made
+                 * at strstart+257. If MAX_MATCH-2 is not a multiple of 8, it is
+                 * necessary to put more guard bytes at the end of the window, or
+                 * to check more often for insufficient lookahead.
+                 */
+                macro_rules! next2_equal {
+                    () => {{
+                        scan = scan.add(2);
+                        r#match = r#match.add(2);
+                        ushf!(scan) == ushf!(r#match)
+                    }};
+                }
+                scan = scan.add(1);
+                r#match = r#match.add(1);
+                while next2_equal!() && next2_equal!() && next2_equal!() && next2_equal!() &&
+                    scan < strend {}
+
+                /* Here, scan <= window+strstart+257 */
+                Assert!(scan <= (*s).window.add((*s).window_size as usize - 1), c"wild scan");
+                if *scan == *r#match {
+                    scan = scan.add(1);
+                }
+
+                len = (MAX_MATCH - 1) as c_int - strend.offset_from(scan) as c_int;
+                scan = strend.sub(MAX_MATCH as usize - 1);
+            }
+
+            #[cfg(not(feature = "unaligned_ok"))]
+            {
+                if *r#match.offset(best_len as isize) != scan_end ||
+                    *r#match.offset(best_len as isize - 1) != scan_end1 ||
+                    *r#match != *scan {
+                    break 'next;
+                }
+                r#match = r#match.add(1);
+                if *r#match != *scan.add(1) {
+                    break 'next;
+                }
+
+                /* The check at best_len-1 can be removed because it will be made
+                 * again later. (This heuristic is not always a win.)
+                 * It is not necessary to compare scan[2] and match[2] since they
+                 * are always equal when the other bytes match, given that
+                 * the hash keys are equal and that HASH_BITS >= 8.
+                 */
+                macro_rules! next_equal {
+                    () => {{
+                        scan = scan.add(1);
+                        r#match = r#match.add(1);
+                        *scan == *r#match
+                    }};
+                }
+                scan = scan.add(2);
+                r#match = r#match.add(1);
+
+                /* We check for insufficient lookahead only every 8th comparison;
+                 * the 256th check will be made at strstart+258.
+                 */
+                while next_equal!() && next_equal!() && next_equal!() && next_equal!() &&
+                    next_equal!() && next_equal!() && next_equal!() && next_equal!() &&
+                    scan < strend {}
+
+                Assert!(scan <= (*s).window.add((*s).window_size as usize - 1), c"wild scan");
+
+                len = MAX_MATCH as c_int - strend.offset_from(scan) as c_int;
+                scan = strend.sub(MAX_MATCH as usize);
+            }
+
+            if len > best_len {
+                (*s).match_start = cur_match;
+                best_len = len;
+                if len >= (*s).nice_match {
+                    break 'search;
+                }
+                #[cfg(feature = "unaligned_ok")]
+                {
+                    scan_end = ushf!(scan.offset(best_len as isize - 1));
+                }
+                #[cfg(not(feature = "unaligned_ok"))]
+                {
+                    scan_end1 = *scan.offset(best_len as isize - 1);
+                    scan_end = *scan.offset(best_len as isize);
+                }
+            }
+        }
+        cur_match = *(*s).prev.add((cur_match & (*s).w_mask) as usize) as IPos;
+        if cur_match <= limit {
+            break;
+        }
+        chain_length -= 1;
+        if chain_length == 0 {
+            break;
+        }
+    }
+
+    best_len
+}
+
+/* ===========================================================================
+ * Check that the match at match_start is indeed a match.
+ */
+#[cfg(feature = "debug")]
+unsafe fn check_match(s: *mut deflate_state, mut start: IPos, r#match: IPos, mut length: c_int) {
+    /* check that the match is indeed a match */
+    if core::slice::from_raw_parts((*s).window.add(r#match as usize), length as usize) !=
+        core::slice::from_raw_parts((*s).window.add(start as usize), length as usize) {
+        eprintln!(" start {}, match {}, length {}", start, r#match, length);
+        z_error(c"invalid match");
+    }
+    if verbose > 1 {
+        eprint!("\\[{},{}]", start - r#match, length);
+        while length != 0 {
+            eprint!("{}", *(*s).window.add(start as usize) as char);
+            start += 1;
+            length -= 1;
+        }
+    }
+}
+#[cfg(not(feature = "debug"))]
+unsafe fn check_match(s: *mut deflate_state, start: IPos, r#match: IPos, length: c_int) {}
+
+/* ===========================================================================
+ * Fill the window when the lookahead becomes insufficient.
+ * Updates strstart and lookahead.
+ *
+ * IN assertion: lookahead < MIN_LOOKAHEAD
+ * OUT assertions: strstart <= window_size-MIN_LOOKAHEAD
+ *    At least one byte has been read, or avail_in == 0; reads are
+ *    performed for at least two bytes (required for the zip translate_eol
+ *    option -- not supported here).
+ */
+unsafe fn fill_window(s: *mut deflate_state) {
+    let (mut n, mut m): (c_uint, c_uint);
+    let mut more: c_uint; /* Amount of free space at the end of the window. */
+
+    loop {
+        more = ((*s).window_size - (*s).lookahead as ulg - (*s).strstart as ulg) as c_uint;
+
+        /* Deal with !@#$% 64K limit: */
+        if more == 0 && (*s).strstart == 0 && (*s).lookahead == 0 {
+            more = (*s).w_size;
+        } else if more == c_uint::MAX {
+            /* Very unlikely, but possible on 16 bit machine if strstart == 0
+             * and lookahead == 1 (input done one byte at time)
+             */
+            more -= 1;
+
+        /* If the window is almost full and there is insufficient lookahead,
+         * move the upper half to the lower one to make room in the upper half.
+         */
+        } else if (*s).strstart >= (*s).w_size + MAX_DIST!(s) {
+
+            /* By the IN assertion, the window is not empty so we can't confuse
+             * more == 0 with more == 64K on a 16 bit machine.
+             */
+            zmemcpy((*s).window, (*s).window.add((*s).w_size as usize), (*s).w_size);
+            (*s).match_start = (*s).match_start.wrapping_sub((*s).w_size);
+            (*s).strstart -= (*s).w_size; /* we now have strstart >= MAX_DIST */
+
+            (*s).block_start -= (*s).w_size as c_long;
+
+            n = 0;
+            while n < (*s).hash_size {
+                m = *(*s).head.add(n as usize) as c_uint;
+                *(*s).head.add(n as usize) = if m >= (*s).w_size { m - (*s).w_size } else { NIL } as Pos;
+                n += 1;
+            }
+            n = 0;
+            while n < (*s).w_size {
+                m = *(*s).prev.add(n as usize) as c_uint;
+                *(*s).prev.add(n as usize) = if m >= (*s).w_size { m - (*s).w_size } else { NIL } as Pos;
+                /* If n is not on any hash chain, prev[n] is garbage but
+                 * its value will never be used.
+                 */
+                n += 1;
+            }
+            more += (*s).w_size;
+        }
+        if (*(*s).strm).avail_in == 0 {
+            return;
+        }
+
+        /* If there was no sliding:
+         *    strstart <= WSIZE+MAX_DIST-1 && lookahead <= MIN_LOOKAHEAD - 1 &&
+         *    more == window_size - lookahead - strstart
+         * => more >= window_size - (MIN_LOOKAHEAD-1 + WSIZE + MAX_DIST-1)
+         * => more >= window_size - 2*WSIZE + 2
+         * In the BIG_MEM or MMAP case (not yet supported),
+         *   window_size == input_size + MIN_LOOKAHEAD  &&
+         *   strstart + s->lookahead <= input_size => more >= MIN_LOOKAHEAD.
+         * Otherwise, window_size == 2*WSIZE so more >= 2.
+         * If there was sliding, more >= WSIZE. So in all cases, more >= 2.
+         */
+        Assert!(more >= 2, c"more < 2");
+
+        n = read_buf(
+            (*s).strm,
+            (*s).window.add((*s).strstart as usize + (*s).lookahead as usize),
+            more,
+        ) as c_uint;
+        (*s).lookahead += n;
+
+        if !((*s).lookahead < MIN_LOOKAHEAD && (*(*s).strm).avail_in != 0) {
+            break;
+        }
+    }
+}
+
+/* ===========================================================================
+ * Flush the current block, with given end-of-file flag.
+ * IN assertion: strstart is set to the end of the current match.
+ */
+macro_rules! FLUSH_BLOCK_ONLY {
+    ($s:expr, $eof:expr) => {
+        ct_flush_block(
+            $s,
+            if (*$s).block_start >= 0 {
+                (*$s).window.add((*$s).block_start as usize)
+            } else {
+                core::ptr::null_mut()
+            },
+            ((*$s).strstart as c_long - (*$s).block_start) as ulg,
+            $eof as c_int,
+        );
+        (*$s).block_start = (*$s).strstart as c_long;
+        flush_pending((*$s).strm);
+    };
+}
+
+/* Same but force premature exit if necessary. */
+macro_rules! FLUSH_BLOCK {
+    ($s:expr, $eof:expr) => {
+        FLUSH_BLOCK_ONLY!($s, $eof);
+        if (*(*$s).strm).avail_out == 0 {
+            return 1;
+        }
+    };
+}
+
+/* ===========================================================================
+ * Compress as much as possible from the input stream, return true if
+ * processing was terminated prematurely (no more input or output space).
+ * This function does not perform lazy evaluationof matches and inserts
+ * new strings in the dictionary only for unmatched strings or for short
+ * matches. It is used only for the fast compression options.
+ */
+unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> c_int {
+    let mut hash_head: IPos; /* head of the hash chain */
+    let mut bflush: c_int;   /* set if current block must be flushed */
+
+    (*s).prev_length = MIN_MATCH - 1;
+
+    loop {
+        /* Make sure that we always have enough lookahead, except
+         * at the end of the input file. We need MAX_MATCH bytes
+         * for the next match, plus MIN_MATCH bytes to insert the
+         * string following the next match.
+         */
+        if (*s).lookahead < MIN_LOOKAHEAD {
+            fill_window(s);
+            if (*s).lookahead < MIN_LOOKAHEAD && flush == Z_NO_FLUSH {
+                return 1;
+            }
+
+            if (*s).lookahead == 0 {
+                break; /* flush the current block */
+            }
+        }
+
+        /* Insert the string window[strstart .. strstart+2] in the
+         * dictionary, and set hash_head to the head of the hash chain:
+         */
+        INSERT_STRING!(s, (*s).strstart, hash_head);
+
+        /* Find the longest match, discarding those <= prev_length.
+         * At this point we have always match_length < MIN_MATCH
+         */
+        if hash_head != NIL && (*s).strstart.wrapping_sub(hash_head) <= MAX_DIST!(s) {
+            /* To simplify the code, we prevent matches with the string
+             * of window index 0 (in particular we have to avoid a match
+             * of the string with itself at the start of the input file).
+             */
+            if (*s).strategy != Z_HUFFMAN_ONLY {
+                (*s).match_length = longest_match(s, hash_head) as uInt;
+            }
+            /* longest_match() sets match_start */
+
+            if (*s).match_length > (*s).lookahead {
+                (*s).match_length = (*s).lookahead;
+            }
+        }
+        if (*s).match_length >= MIN_MATCH {
+            check_match(s, (*s).strstart, (*s).match_start, (*s).match_length as c_int);
+
+            bflush = ct_tally(
+                s,
+                ((*s).strstart - (*s).match_start) as c_int,
+                ((*s).match_length - MIN_MATCH) as c_int,
+            );
+
+            (*s).lookahead -= (*s).match_length;
+
+            /* Insert new strings in the hash table only if the match length
+             * is not too large. This saves time but degrades compression.
+             */
+            if (*s).match_length <= (*s).max_insert_length() {
+                (*s).match_length -= 1; /* string at strstart already in hash table */
+                loop {
+                    (*s).strstart += 1;
+                    INSERT_STRING!(s, (*s).strstart, hash_head);
+                    /* strstart never exceeds WSIZE-MAX_MATCH, so there are
+                     * always MIN_MATCH bytes ahead. If lookahead < MIN_MATCH
+                     * these bytes are garbage, but it does not matter since
+                     * the next lookahead bytes will be emitted as literals.
+                     */
+                    (*s).match_length -= 1;
+                    if (*s).match_length == 0 {
+                        break;
+                    }
+                }
+                (*s).strstart += 1;
+            } else {
+                (*s).strstart += (*s).match_length;
+                (*s).match_length = 0;
+                (*s).ins_h = *(*s).window.add((*s).strstart as usize) as uInt;
+                UPDATE_HASH!(s, (*s).ins_h, *(*s).window.add((*s).strstart as usize + 1));
+                const _: () = assert!(MIN_MATCH == 3, "Call UPDATE_HASH() MIN_MATCH-3 more times");
+            }
+        } else {
+            /* No match, output a literal byte */
+            Tracevv!("{}", *(*s).window.add((*s).strstart as usize) as char);
+            bflush = ct_tally(s, 0, *(*s).window.add((*s).strstart as usize) as c_int);
+            (*s).lookahead -= 1;
+            (*s).strstart += 1;
+        }
+        if bflush != 0 {
+            FLUSH_BLOCK!(s, 0);
+        }
+    }
+    FLUSH_BLOCK!(s, flush == Z_FINISH);
+    0 /* normal exit */
+}
+
+/* ===========================================================================
+ * Same as above, but achieves better compression. We use a lazy
+ * evaluation for matches: a match is finally adopted only if there is
+ * no better match at the next window position.
+ */
+unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> c_int {
+    let mut hash_head: IPos; /* head of hash chain */
+    let mut bflush: c_int;   /* set if current block must be flushed */
+
+    /* Process the input block. */
+    loop {
+        /* Make sure that we always have enough lookahead, except
+         * at the end of the input file. We need MAX_MATCH bytes
+         * for the next match, plus MIN_MATCH bytes to insert the
+         * string following the next match.
+         */
+        if (*s).lookahead < MIN_LOOKAHEAD {
+            fill_window(s);
+            if (*s).lookahead < MIN_LOOKAHEAD && flush == Z_NO_FLUSH {
+                return 1;
+            }
+
+            if (*s).lookahead == 0 {
+                break; /* flush the current block */
+            }
+        }
+
+        /* Insert the string window[strstart .. strstart+2] in the
+         * dictionary, and set hash_head to the head of the hash chain:
+         */
+        INSERT_STRING!(s, (*s).strstart, hash_head);
+
+        /* Find the longest match, discarding those <= prev_length.
+         */
+        (*s).prev_length = (*s).match_length;
+        (*s).prev_match = (*s).match_start;
+        (*s).match_length = MIN_MATCH - 1;
+
+        if hash_head != NIL && (*s).prev_length < (*s).max_lazy_match &&
+            (*s).strstart.wrapping_sub(hash_head) <= MAX_DIST!(s) {
+            /* To simplify the code, we prevent matches with the string
+             * of window index 0 (in particular we have to avoid a match
+             * of the string with itself at the start of the input file).
+             */
+            if (*s).strategy != Z_HUFFMAN_ONLY {
+                (*s).match_length = longest_match(s, hash_head) as uInt;
+            }
+            /* longest_match() sets match_start */
+            if (*s).match_length > (*s).lookahead {
+                (*s).match_length = (*s).lookahead;
+            }
+
+            if (*s).match_length <= 5 && ((*s).strategy == Z_FILTERED ||
+                ((*s).match_length == MIN_MATCH &&
+                    (*s).strstart.wrapping_sub((*s).match_start) > TOO_FAR)) {
+
+                /* If prev_match is also MIN_MATCH, match_start is garbage
+                 * but we will ignore the current match anyway.
+                 */
+                (*s).match_length = MIN_MATCH - 1;
+            }
+        }
+        /* If there was a match at the previous step and the current
+         * match is not better, output the previous match:
+         */
+        if (*s).prev_length >= MIN_MATCH && (*s).match_length <= (*s).prev_length {
+
+            check_match(s, (*s).strstart - 1, (*s).prev_match, (*s).prev_length as c_int);
+
+            bflush = ct_tally(
+                s,
+                ((*s).strstart - 1).wrapping_sub((*s).prev_match) as c_int,
+                ((*s).prev_length - MIN_MATCH) as c_int,
+            );
+
+            /* Insert in hash table all strings up to the end of the match.
+             * strstart-1 and strstart are already inserted.
+             */
+            (*s).lookahead -= (*s).prev_length - 1;
+            (*s).prev_length -= 2;
+            loop {
+                (*s).strstart += 1;
+                INSERT_STRING!(s, (*s).strstart, hash_head);
+                /* strstart never exceeds WSIZE-MAX_MATCH, so there are
+                 * always MIN_MATCH bytes ahead. If lookahead < MIN_MATCH
+                 * these bytes are garbage, but it does not matter since the
+                 * next lookahead bytes will always be emitted as literals.
+                 */
+                (*s).prev_length -= 1;
+                if (*s).prev_length == 0 {
+                    break;
+                }
+            }
+            (*s).match_available = 0;
+            (*s).match_length = MIN_MATCH - 1;
+            (*s).strstart += 1;
+
+            if bflush != 0 {
+                FLUSH_BLOCK!(s, 0);
+            }
+
+        } else if (*s).match_available != 0 {
+            /* If there was no match at the previous position, output a
+             * single literal. If there was a match but the current match
+             * is longer, truncate the previous match to a single literal.
+             */
+            Tracevv!("{}", *(*s).window.add((*s).strstart as usize - 1) as char);
+            if ct_tally(s, 0, *(*s).window.add((*s).strstart as usize - 1) as c_int) != 0 {
+                FLUSH_BLOCK_ONLY!(s, 0);
+            }
+            (*s).strstart += 1;
+            (*s).lookahead -= 1;
+            if (*(*s).strm).avail_out == 0 {
+                return 1;
+            }
+        } else {
+            /* There is no previous match to compare with, wait for
+             * the next step to decide.
+             */
+            (*s).match_available = 1;
+            (*s).strstart += 1;
+            (*s).lookahead -= 1;
+        }
+    }
+    if (*s).match_available != 0 {
+        ct_tally(s, 0, *(*s).window.add((*s).strstart as usize - 1) as c_int);
+    }
+
+    FLUSH_BLOCK!(s, flush == Z_FINISH);
+    0
+}

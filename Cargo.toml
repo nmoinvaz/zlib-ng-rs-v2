@@ -1,0 +1,60 @@
+[package]
+name = "zlib"
+version = "0.7.1"
+edition = "2024"
+license = "Zlib"
+description = "Rust translation of the zlib general purpose compression library"
+publish = false
+autobins = false
+autoexamples = false
+
+[lib]
+name = "gz"
+path = "lib.rs"
+crate-type = ["rlib", "staticlib"]
+test = false
+doctest = false
+
+[[bin]]
+name = "example"
+path = "example.rs"
+test = false
+
+[[bin]]
+name = "minigzip"
+path = "minigzip.rs"
+test = false
+
+[[bin]]
+name = "inftest"
+path = "inftest.rs"
+test = false
+
+# Each feature is the C macro of the same name in upper case.
+[features]
+debug = []
+dump_bl_tree = ["debug"]
+have_strerror = []
+maxseg_64k = []
+pkzip_bug_workaround = []
+unaligned_ok = []
+
+[profile.dev]
+panic = "abort"
+
+[profile.release]
+panic = "abort"
+
+# The sources keep the names and the shape of the C sources.
+[lints.rust]
+dead_code = "allow"
+non_camel_case_types = "allow"
+non_snake_case = "allow"
+non_upper_case_globals = "allow"
+unsafe_op_in_unsafe_fn = "allow"
+unused_assignments = "allow"
+unused_macros = "allow"
+unused_variables = "allow"
+
+[lints.clippy]
+all = "allow"

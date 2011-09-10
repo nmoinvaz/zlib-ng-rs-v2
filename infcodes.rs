@@ -1,0 +1,239 @@
+/* infcodes.rs -- header to use infcodes.rs
+ * Copyright (C) 1995 Mark Adler
+ * For conditions of distribution and use, see copyright notice in zlib.rs
+ */
+
+/* WARNING: this file should *not* be used by applications. It is
+   part of the implementation of the compression library and is
+   subject to change. Applications should only use zlib.rs.
+ */
+
+/* infcodes.rs -- process literals and length/distance pairs
+ * Copyright (C) 1995 Mark Adler
+ * For conditions of distribution and use, see copyright notice in zlib.rs
+ */
+
+use crate::inftrees::*;
+use crate::infutil::*;
+use crate::zutil::*;
+use core::ffi::c_int;
+use inflate_codes_mode::*;
+
+#[repr(C)]
+#[derive(Clone, Copy, PartialEq)]
+enum inflate_codes_mode { /* waiting for "i:"=input, "o:"=output, "x:"=nothing */
+    START,   /* x: set up for LEN */
+    LEN,     /* i: get length/literal/eob next */
+    LENEXT,  /* i: getting length extra (have base) */
+    DIST,    /* i: get distance next */
+    DISTEXT, /* i: getting distance extra */
+    COPY,    /* o: copying bytes in window, waiting for space */
+    LIT,     /* o: got literal, waiting for output space */
+    WASH,    /* o: got eob, possibly still output waiting */
+    END,     /* x: got eob and all data flushed */
+    BAD,     /* x: got error */
+}
+
+/* inflate codes private state */
+#[repr(C)]
+pub struct inflate_codes_state {
+
+    /* mode */
+    mode: inflate_codes_mode, /* current inflate_codes mode */
+
+    /* mode dependent information */
+    len: uInt,
+    sub: inflate_codes_sub, /* submode */
+
+    /* mode independent information */
+    lbits: Byte,              /* ltree bits decoded per branch */
+    dbits: Byte,              /* dtree bits decoder per branch */
+    ltree: *mut inflate_huft, /* literal/length/eob tree */
+    dtree: *mut inflate_huft, /* distance tree */
+}
+
+#[repr(C)]
+union inflate_codes_sub {
+    code: inflate_codes_code, /* if LEN or DIST, where in tree */
+    lit: uInt,                /* if LIT, literal */
+    copy: inflate_codes_copy, /* if EXT or COPY, where and how much */
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct inflate_codes_code {
+    tree: *mut inflate_huft, /* pointer into tree */
+    need: uInt,              /* bits needed */
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct inflate_codes_copy {
+    get: uInt,  /* bits to get for extra */
+    dist: uInt, /* distance back to copy from */
+}
+
+
+pub unsafe fn inflate_codes_new(
+    bl: uInt,
+    bd: uInt,
+    tl: *mut inflate_huft,
+    td: *mut inflate_huft,
+    z: *mut z_stream,
+) -> *mut inflate_codes_state {
+    let c: *mut inflate_codes_state;
+
+    c = ZALLOC!(z, 1, size_of::<inflate_codes_state>()) as *mut inflate_codes_state;
+    if !c.is_null() {
+        (*c).mode = START;
+        (*c).lbits = bl as Byte;
+        (*c).dbits = bd as Byte;
+        (*c).ltree = tl;
+        (*c).dtree = td;
+    }
+    c
+}
+
+
+pub unsafe fn inflate_codes(s: *mut inflate_blocks_state, z: *mut z_stream, mut r: c_int) -> c_int {
+    let mut j: uInt;              /* temporary storage */
+    let mut t: *mut inflate_huft; /* temporary pointer */
+    let mut e: c_int;             /* extra bits or operation */
+    let mut b: uLong;             /* bit buffer */
+    let mut k: uInt;              /* bits in bit buffer */
+    let mut p: *mut Byte;         /* input data pointer */
+    let mut n: uInt;              /* bytes available there */
+    let mut q: *mut Byte;         /* output window write pointer */
+    let mut m: uInt;              /* bytes to end of window or read pointer */
+    let mut f: *mut Byte;         /* pointer to copy strings from */
+    let c: *mut inflate_codes_state = (*s).sub.codes; /* codes state */
+
+    infutil_defines!($, s, z, r, b, k, p, n, q, m);
+
+    /* copy input/output information to locals (UPDATE macro restores) */
+    LOAD!();
+
+    /* process input and output based on current state */
+    loop {
+        match (*c).mode { /* waiting for "i:"=input, "o:"=output, "x:"=nothing */
+            START => { /* x: set up for LEN */
+                /* %%% check for avail in and out to do fast loop %%% */
+                (*c).sub.code.need = (*c).lbits as uInt;
+                (*c).sub.code.tree = (*c).ltree;
+                (*c).mode = LEN;
+            }
+            LEN => { /* i: get length/literal/eob next */
+                j = (*c).sub.code.need;
+                NEEDBITS!(j);
+                t = (*c).sub.code.tree.add((b as uInt & inflate_mask[j as usize]) as usize);
+                DUMPBITS!((*t).word.what.Bits as uInt);
+                e = (*t).word.what.Exop as c_int;
+                if e < 0 {
+                    if e == -128 { /* invalid code */
+                        (*c).mode = BAD;
+                        (*z).msg = c"invalid huffman code".as_ptr().cast_mut();
+                        r = Z_DATA_ERROR;
+                        LEAVE!()
+                    }
+                    e = -e;
+                    if e & 64 != 0 { /* end of block */
+                        (*c).mode = END;
+                        continue;
+                    }
+                    (*c).sub.code.need = e as uInt;
+                    (*c).sub.code.tree = (*t).more.Next;
+                    continue;
+                }
+                if e & 16 != 0 { /* literal */
+                    (*c).sub.lit = (*t).more.Base;
+                    (*c).mode = LIT;
+                    continue;
+                }
+                (*c).sub.copy.get = e as uInt;
+                (*c).len = (*t).more.Base;
+                (*c).mode = LENEXT;
+            }
+            LENEXT => { /* i: getting length extra (have base) */
+                j = (*c).sub.copy.get;
+                NEEDBITS!(j);
+                (*c).len += b as uInt & inflate_mask[j as usize];
+                DUMPBITS!(j);
+                (*c).sub.code.need = (*c).dbits as uInt;
+                (*c).sub.code.tree = (*c).dtree;
+                (*c).mode = DIST;
+            }
+            DIST => { /* i: get distance next */
+                j = (*c).sub.code.need;
+                NEEDBITS!(j);
+                t = (*c).sub.code.tree.add((b as uInt & inflate_mask[j as usize]) as usize);
+                DUMPBITS!((*t).word.what.Bits as uInt);
+                e = (*t).word.what.Exop as c_int;
+                if e < 0 {
+                    if e == -128 {
+                        (*c).mode = BAD;
+                        (*z).msg = c"invalid huffman code".as_ptr().cast_mut();
+                        r = Z_DATA_ERROR;
+                        LEAVE!()
+                    }
+                    (*c).sub.code.need = -e as uInt;
+                    (*c).sub.code.tree = (*t).more.Next;
+                    continue;
+                }
+                (*c).sub.copy.dist = (*t).more.Base;
+                (*c).sub.copy.get = e as uInt;
+                (*c).mode = DISTEXT;
+            }
+            DISTEXT => { /* i: getting distance extra */
+                j = (*c).sub.copy.get;
+                NEEDBITS!(j);
+                (*c).sub.copy.dist += b as uInt & inflate_mask[j as usize];
+                DUMPBITS!(j);
+                (*c).mode = COPY;
+            }
+            COPY => { /* o: copying bytes in window, waiting for space */
+                f = if (q.offset_from((*s).window) as usize) < (*c).sub.copy.dist as usize {
+                    (*s).end.offset(-((*c).sub.copy.dist as isize - q.offset_from((*s).window)))
+                } else {
+                    q.sub((*c).sub.copy.dist as usize)
+                };
+                while (*c).len != 0 {
+                    NEEDOUT!();
+                    OUTBYTE!(*f);
+                    f = f.add(1);
+                    if f == (*s).end {
+                        f = (*s).window;
+                    }
+                    (*c).len -= 1;
+                }
+                (*c).mode = START;
+            }
+            LIT => { /* o: got literal, waiting for output space */
+                NEEDOUT!();
+                OUTBYTE!((*c).sub.lit);
+                (*c).mode = START;
+            }
+            WASH => { /* o: got eob, possibly more output */
+                FLUSH!();
+                if (*s).read != (*s).write {
+                    LEAVE!()
+                }
+                (*c).mode = END;
+            }
+            END => {
+                r = Z_STREAM_END;
+                LEAVE!()
+            }
+            BAD => { /* x: got error */
+                r = Z_DATA_ERROR;
+                LEAVE!()
+            }
+        }
+    }
+}
+
+
+pub unsafe fn inflate_codes_free(c: *mut inflate_codes_state, z: *mut z_stream) {
+    inflate_trees_free((*c).dtree, z);
+    inflate_trees_free((*c).ltree, z);
+    ZFREE!(z, c);
+}
