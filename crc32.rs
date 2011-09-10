@@ -772,7 +772,7 @@ unsafe fn gf2_matrix_square(square: *mut c_ulong, mat: *const c_ulong) {
 
 /* ========================================================================= */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn crc32_combine(mut crc1: uLong, crc2: uLong, mut len2: uLong) -> uLong {
+pub unsafe extern "C" fn crc32_combine(mut crc1: uLong, crc2: uLong, mut len2: z_off_t) -> uLong {
     let mut row: c_ulong;
     let mut even: [c_ulong; GF2_DIM] = [0; GF2_DIM]; /* even-power-of-two zeros operator */
     let mut odd: [c_ulong; GF2_DIM] = [0; GF2_DIM];  /* odd-power-of-two zeros operator */
