@@ -8,7 +8,7 @@
    subject to change. Applications should only use zlib.rs.
  */
 
-/* $Id: deflate.h,v 1.9 1996/01/30 21:59:13 me Exp $ */
+/* $Id: deflate.h,v 1.10 1996/07/02 12:41:00 me Exp $ */
 
 use crate::trees::*;
 use crate::zutil::*;
@@ -81,7 +81,7 @@ pub type IPos = c_uint;
 
 #[repr(C)]
 pub struct deflate_state {
-    pub strm: *mut z_stream,    /* pointer back to this zlib stream */
+    pub strm: z_streamp,    /* pointer back to this zlib stream */
     pub status: c_int,          /* as the name implies */
     pub pending_buf: *mut Bytef, /* output still pending */
     pub pending_out: *mut Bytef, /* next pending byte to output to the stream */
@@ -332,10 +332,10 @@ pub(crate) use MAX_DIST;
  *
  */
 
-/* $Id: deflate.c,v 1.13 1996/05/22 11:52:21 me Exp $ */
+/* $Id: deflate.c,v 1.15 1996/07/24 13:40:58 me Exp $ */
 
 #[used]
-pub static deflate_copyright: [u8; 53] = *b" deflate 1.0.2 Copyright 1995-1996 Jean-loup Gailly \0";
+pub static deflate_copyright: [u8; 53] = *b" deflate 1.0.4 Copyright 1995-1996 Jean-loup Gailly \0";
 /*
   If you use the zlib library in a product, an acknowledgment is welcome
   in the documentation of your product. If for some reason you cannot
@@ -343,14 +343,23 @@ pub static deflate_copyright: [u8; 53] = *b" deflate 1.0.2 Copyright 1995-1996 J
   copyright string in the executable of your product.
  */
 
+#[derive(Clone, Copy, PartialEq)]
+enum block_state {
+    need_more,      /* block not completed, need more input or more output */
+    block_done,     /* block flush performed */
+    finish_started, /* finish started, need only more output at next deflate */
+    finish_done,    /* finish done, accept no more input or output */
+}
+use block_state::*;
+
+type compress_func = unsafe fn(s: *mut deflate_state, flush: c_int) -> block_state;
+/* Compression function. Returns the block state after the call. */
+
 const NIL: IPos = 0;
 /* Tail of hash chains */
 
 const TOO_FAR: uInt = 4096;
 /* Matches of length 3 are discarded if their distance exceeds TOO_FAR */
-
-type compress_func = unsafe fn(s: *mut deflate_state, flush: c_int) -> c_int;
-/* Compressing function */
 
 /* Values for max_lazy_match, good_match and max_chain_length, depending on
  * the desired pack level (0..9). The values given below have been tuned to
@@ -431,7 +440,7 @@ macro_rules! CLEAR_HASH {
 /* ========================================================================= */
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn deflateInit_(
-    strm: *mut z_stream,
+    strm: z_streamp,
     level: c_int,
     version: *const c_char,
     stream_size: c_int,
@@ -443,7 +452,7 @@ pub unsafe extern "C" fn deflateInit_(
 /* ========================================================================= */
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn deflateInit2_(
-    strm: *mut z_stream,
+    strm: z_streamp,
     mut level: c_int,
     method: c_int,
     mut windowBits: c_int,
@@ -518,7 +527,7 @@ pub unsafe extern "C" fn deflateInit2_(
 
     if (*s).window.is_null() || (*s).prev.is_null() || (*s).head.is_null() ||
         (*s).pending_buf.is_null() {
-        (*strm).msg = ERR_MSG!(Z_MEM_ERROR);
+        (*strm).msg = ERR_MSG!(Z_MEM_ERROR).cast_mut();
         deflateEnd(strm);
         return Z_MEM_ERROR;
     }
@@ -535,7 +544,7 @@ pub unsafe extern "C" fn deflateInit2_(
 /* ========================================================================= */
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn deflateSetDictionary(
-    strm: *mut z_stream,
+    strm: z_streamp,
     mut dictionary: *const Bytef,
     dictLength: uInt,
 ) -> c_int {
@@ -576,7 +585,7 @@ pub unsafe extern "C" fn deflateSetDictionary(
 
 /* ========================================================================= */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn deflateReset(strm: *mut z_stream) -> c_int {
+pub unsafe extern "C" fn deflateReset(strm: z_streamp) -> c_int {
     let s: *mut deflate_state;
 
     if strm.is_null() || (*strm).state.is_null() ||
@@ -608,7 +617,7 @@ pub unsafe extern "C" fn deflateReset(strm: *mut z_stream) -> c_int {
 
 /* ========================================================================= */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn deflateParams(strm: *mut z_stream, mut level: c_int, strategy: c_int) -> c_int {
+pub unsafe extern "C" fn deflateParams(strm: z_streamp, mut level: c_int, strategy: c_int) -> c_int {
     let s: *mut deflate_state;
     let func: compress_func;
     let mut err: c_int = Z_OK;
@@ -657,7 +666,7 @@ unsafe fn putShortMSB(s: *mut deflate_state, b: uInt) {
  * to avoid allocating a large strm->next_out buffer and copying into it.
  * (See also read_buf()).
  */
-unsafe fn flush_pending(strm: *mut z_stream) {
+unsafe fn flush_pending(strm: z_streamp) {
     let state = (*strm).state as *mut deflate_state;
     let mut len: c_uint = (*state).pending as c_uint;
 
@@ -681,14 +690,14 @@ unsafe fn flush_pending(strm: *mut z_stream) {
 
 /* ========================================================================= */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: c_int) -> c_int {
+pub unsafe extern "C" fn deflate(strm: z_streamp, flush: c_int) -> c_int {
     let old_flush: c_int; /* value of flush param for previous deflate call */
     let s: *mut deflate_state;
 
-    if strm.is_null() || (*strm).state.is_null() {
+    if strm.is_null() || (*strm).state.is_null() ||
+        flush > Z_FINISH || flush < 0 {
         return Z_STREAM_ERROR;
     }
-
     s = (*strm).state as *mut deflate_state;
 
     if (*strm).next_out.is_null() ||
@@ -726,14 +735,21 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: c_int) -> c_int {
         if (*s).strstart != 0 {
             putShortMSB(s, ((*strm).adler >> 16) as uInt);
             putShortMSB(s, ((*strm).adler & 0xffff) as uInt);
-            (*strm).adler = 1;
         }
+        (*strm).adler = 1;
     }
 
     /* Flush as much pending output as possible */
     if (*s).pending != 0 {
         flush_pending(strm);
         if (*strm).avail_out == 0 {
+            /* Since avail_out is 0, deflate will be called again with
+             * more output space, but possibly with both pending and
+             * avail_in equal to zero. There won't be anything to do,
+             * but this is not an error situation so make sure we
+             * return OK instead of BUF_ERROR at next call of deflate:
+             */
+            (*s).last_flush = -1;
             return Z_OK;
         }
 
@@ -754,24 +770,27 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: c_int) -> c_int {
      */
     if (*strm).avail_in != 0 || (*s).lookahead != 0 ||
         (flush != Z_NO_FLUSH && (*s).status != FINISH_STATE) {
-        let quit: c_int;
+        let bstate: block_state;
 
-        if flush == Z_FINISH {
+        bstate = (configuration_table[(*s).level as usize].func)(s, flush);
+
+        if bstate == finish_started || bstate == finish_done {
             (*s).status = FINISH_STATE;
         }
-        quit = (configuration_table[(*s).level as usize].func)(s, flush);
-
-        if quit != 0 || (*strm).avail_out == 0 {
+        if bstate == need_more || bstate == finish_started {
+            if (*strm).avail_out == 0 {
+                (*s).last_flush = -1; /* avoid BUF_ERROR next call, see above */
+            }
             return Z_OK;
+            /* If flush != Z_NO_FLUSH && avail_out == 0, the next call
+             * of deflate should use the same flush parameter to make sure
+             * that the flush is complete. So we don't have to output an
+             * empty block here, this will be done at next call. This also
+             * ensures that for a very small output buffer, we emit at most
+             * one empty block.
+             */
         }
-        /* If flush != Z_NO_FLUSH && avail_out == 0, the next call
-         * of deflate should use the same flush parameter to make sure
-         * that the flush is complete. So we don't have to output an
-         * empty block here, this will be done at next call. This also
-         * ensures that for a very small output buffer, we emit at most
-         * one empty block.
-         */
-        if flush != Z_NO_FLUSH && flush != Z_FINISH {
+        if bstate == block_done {
             if flush == Z_PARTIAL_FLUSH {
                 _tr_align(s);
             } else { /* FULL_FLUSH or SYNC_FLUSH */
@@ -785,6 +804,7 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: c_int) -> c_int {
             }
             flush_pending(strm);
             if (*strm).avail_out == 0 {
+                (*s).last_flush = -1; /* avoid BUF_ERROR at next call, see above */
                 return Z_OK;
             }
         }
@@ -811,7 +831,7 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: c_int) -> c_int {
 
 /* ========================================================================= */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn deflateEnd(strm: *mut z_stream) -> c_int {
+pub unsafe extern "C" fn deflateEnd(strm: z_streamp) -> c_int {
     let status: c_int;
 
     if strm.is_null() || (*strm).state.is_null() {
@@ -834,7 +854,7 @@ pub unsafe extern "C" fn deflateEnd(strm: *mut z_stream) -> c_int {
 
 /* ========================================================================= */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn deflateCopy(dest: *mut z_stream, source: *mut z_stream) -> c_int {
+pub unsafe extern "C" fn deflateCopy(dest: z_streamp, source: z_streamp) -> c_int {
     if source.is_null() || dest.is_null() || (*source).state.is_null() {
         return Z_STREAM_ERROR;
     }
@@ -849,7 +869,7 @@ pub unsafe extern "C" fn deflateCopy(dest: *mut z_stream, source: *mut z_stream)
  * allocating a large strm->next_in buffer and copying from it.
  * (See also flush_pending()).
  */
-unsafe fn read_buf(strm: *mut z_stream, buf: *mut Bytef, size: c_uint) -> c_int {
+unsafe fn read_buf(strm: z_streamp, buf: *mut Bytef, size: c_uint) -> c_int {
     let state = (*strm).state as *mut deflate_state;
     let mut len: c_uint = (*strm).avail_in;
 
@@ -859,7 +879,6 @@ unsafe fn read_buf(strm: *mut z_stream, buf: *mut Bytef, size: c_uint) -> c_int 
     if len == 0 {
         return 0;
     }
-
 
     (*strm).avail_in -= len;
 
@@ -1261,20 +1280,20 @@ macro_rules! FLUSH_BLOCK {
     ($s:expr, $eof:expr) => {
         FLUSH_BLOCK_ONLY!($s, $eof);
         if (*(*$s).strm).avail_out == 0 {
-            return 1;
+            return if $eof { finish_started } else { need_more };
         }
     };
 }
 
 /* ===========================================================================
  * Copy without compression as much as possible from the input stream, return
- * true if processing was terminated prematurely (no more input or output
- * space).  This function does not insert new strings in the dictionary
- * since uncompressible data is probably not useful. This function is used
+ * the current block state.
+ * This function does not insert new strings in the dictionary since
+ * uncompressible data is probably not useful. This function is used
  * only for the level=0 compression option.
  * NOTE: this function should be optimized to avoid extra copying.
  */
-unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> c_int {
+unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state {
     loop {
         /* Fill the window as much as possible: */
         if (*s).lookahead <= 1 {
@@ -1286,7 +1305,7 @@ unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> c_int {
 
             fill_window(s);
             if (*s).lookahead == 0 && flush == Z_NO_FLUSH {
-                return 1;
+                return need_more;
             }
 
             if (*s).lookahead == 0 {
@@ -1307,21 +1326,21 @@ unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> c_int {
 
         /* Emit a stored block if it is large enough: */
         if (*s).strstart.wrapping_sub((*s).block_start as uInt) >= MAX_DIST!(s) {
-            FLUSH_BLOCK!(s, 0);
+            FLUSH_BLOCK!(s, false);
         }
     }
     FLUSH_BLOCK!(s, flush == Z_FINISH);
-    0 /* normal exit */
+    if flush == Z_FINISH { finish_done } else { block_done }
 }
 
 /* ===========================================================================
- * Compress as much as possible from the input stream, return true if
- * processing was terminated prematurely (no more input or output space).
+ * Compress as much as possible from the input stream, return the current
+ * block state.
  * This function does not perform lazy evaluation of matches and inserts
  * new strings in the dictionary only for unmatched strings or for short
  * matches. It is used only for the fast compression options.
  */
-unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> c_int {
+unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
     let mut hash_head: IPos = NIL; /* head of the hash chain */
     let mut bflush: c_int;       /* set if current block must be flushed */
 
@@ -1334,9 +1353,8 @@ unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> c_int {
         if (*s).lookahead < MIN_LOOKAHEAD {
             fill_window(s);
             if (*s).lookahead < MIN_LOOKAHEAD && flush == Z_NO_FLUSH {
-                return 1;
+                return need_more;
             }
-
             if (*s).lookahead == 0 {
                 break; /* flush the current block */
             }
@@ -1409,11 +1427,11 @@ unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> c_int {
             (*s).strstart += 1;
         }
         if bflush != 0 {
-            FLUSH_BLOCK!(s, 0);
+            FLUSH_BLOCK!(s, false);
         }
     }
     FLUSH_BLOCK!(s, flush == Z_FINISH);
-    0 /* normal exit */
+    if flush == Z_FINISH { finish_done } else { block_done }
 }
 
 /* ===========================================================================
@@ -1421,7 +1439,7 @@ unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> c_int {
  * evaluation for matches: a match is finally adopted only if there is
  * no better match at the next window position.
  */
-unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> c_int {
+unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
     let mut hash_head: IPos = NIL; /* head of hash chain */
     let mut bflush: c_int;       /* set if current block must be flushed */
 
@@ -1435,9 +1453,8 @@ unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> c_int {
         if (*s).lookahead < MIN_LOOKAHEAD {
             fill_window(s);
             if (*s).lookahead < MIN_LOOKAHEAD && flush == Z_NO_FLUSH {
-                return 1;
+                return need_more;
             }
-
             if (*s).lookahead == 0 {
                 break; /* flush the current block */
             }
@@ -1514,7 +1531,7 @@ unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> c_int {
             (*s).strstart += 1;
 
             if bflush != 0 {
-                FLUSH_BLOCK!(s, 0);
+                FLUSH_BLOCK!(s, false);
             }
 
         } else if (*s).match_available != 0 {
@@ -1529,7 +1546,7 @@ unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> c_int {
             (*s).strstart += 1;
             (*s).lookahead -= 1;
             if (*(*s).strm).avail_out == 0 {
-                return 1;
+                return need_more;
             }
         } else {
             /* There is no previous match to compare with, wait for
@@ -1547,5 +1564,5 @@ unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> c_int {
         (*s).match_available = 0;
     }
     FLUSH_BLOCK!(s, flush == Z_FINISH);
-    0
+    if flush == Z_FINISH { finish_done } else { block_done }
 }

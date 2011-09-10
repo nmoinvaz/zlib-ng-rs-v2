@@ -1,5 +1,5 @@
 /* zlib.rs -- interface of the 'zlib' general purpose compression library
-  version 1.0.2, May 23rd, 1996.
+  version 1.0.4, Jul 24th, 1996.
 
   Copyright (C) 1995-1996 Jean-loup Gailly and Mark Adler
 
@@ -32,7 +32,7 @@ use core::ffi::{CStr, c_char, c_int};
 
 pub use crate::zconf::*;
 
-pub const ZLIB_VERSION: &CStr = c"1.0.2";
+pub const ZLIB_VERSION: &CStr = c"1.0.4";
 
 /*
      The 'zlib' compression library provides in-memory compression and
@@ -83,6 +83,8 @@ pub struct z_stream {
     pub adler: uLong,        /* adler32 value of the uncompressed data */
     pub reserved: uLong,     /* reserved for future use */
 }
+
+pub type z_streamp = *mut z_stream;
 
 /*
    The application must update next_in and avail_in when avail_in has
@@ -155,7 +157,7 @@ pub const Z_DEFLATED: c_int = 8;
 /* The deflate compression method (the only one supported in this version) */
 
 #[inline]
-pub unsafe fn zlib_version() -> *mut c_char {
+pub unsafe fn zlib_version() -> *const c_char {
     zlibVersion()
 }
 /* for compatibility with versions < 1.0.2 */
@@ -170,7 +172,7 @@ pub use crate::zutil::zlibVersion;
  */
 
 /*
-   pub unsafe fn deflateInit(strm: *mut z_stream, level: c_int) -> c_int;
+   pub unsafe fn deflateInit(strm: z_streamp, level: c_int) -> c_int;
 
      Initializes the internal stream state for compression. The fields
    zalloc, zfree and opaque must be initialized before by the caller.
@@ -235,8 +237,8 @@ pub use crate::deflate::deflate;
   parameter and more output space (updated avail_out), until the flush is
   complete (deflate returns with non-zero avail_out).
 
-    If the parameter flush is set to Z_FINISH, all pending input is processed,
-  all pending output is flushed and deflate returns with Z_STREAM_END if there
+    If the parameter flush is set to Z_FINISH, pending input is processed,
+  pending output is flushed and deflate returns with Z_STREAM_END if there
   was enough output space; if deflate returns with Z_OK, this function must be
   called again with Z_FINISH and more output space (updated avail_out) but no
   more input data, until it returns with Z_STREAM_END or an error. After
@@ -276,7 +278,7 @@ pub use crate::deflate::deflateEnd;
 
 
 /*
-   pub unsafe fn inflateInit(strm: *mut z_stream) -> c_int;
+   pub unsafe fn inflateInit(strm: z_streamp) -> c_int;
 
      Initializes the internal stream state for decompression. The fields
    zalloc, zfree and opaque must be initialized before by the caller.  If
@@ -364,7 +366,7 @@ pub use crate::inflate::inflateEnd;
 */
 
 /*
-   pub unsafe fn deflateInit2(strm: *mut z_stream, level: c_int, method: c_int,
+   pub unsafe fn deflateInit2(strm: z_streamp, level: c_int, method: c_int,
                               windowBits: c_int, memLevel: c_int, strategy: c_int) -> c_int;
 
      This is another version of deflateInit with more compression options. The
@@ -498,7 +500,7 @@ pub use crate::deflate::deflateParams;
 */
 
 /*
-   pub unsafe fn inflateInit2(strm: *mut z_stream, windowBits: c_int) -> c_int;
+   pub unsafe fn inflateInit2(strm: z_streamp, windowBits: c_int) -> c_int;
 
      This is another version of inflateInit with more compression options. The
    fields next_out, zalloc, zfree and opaque must be initialized before by
@@ -734,19 +736,19 @@ pub use crate::deflate::{deflateInit_, deflateInit2_};
 pub use crate::inflate::{inflateInit_, inflateInit2_};
 
 #[inline]
-pub unsafe fn deflateInit(strm: *mut z_stream, level: c_int) -> c_int {
+pub unsafe fn deflateInit(strm: z_streamp, level: c_int) -> c_int {
     deflateInit_(strm, level, ZLIB_VERSION.as_ptr(), size_of::<z_stream>() as c_int)
 }
 #[inline]
-pub unsafe fn inflateInit(strm: *mut z_stream) -> c_int {
+pub unsafe fn inflateInit(strm: z_streamp) -> c_int {
     inflateInit_(strm, ZLIB_VERSION.as_ptr(), size_of::<z_stream>() as c_int)
 }
 #[inline]
-pub unsafe fn deflateInit2(strm: *mut z_stream, level: c_int, method: c_int, windowBits: c_int, memLevel: c_int, strategy: c_int) -> c_int {
+pub unsafe fn deflateInit2(strm: z_streamp, level: c_int, method: c_int, windowBits: c_int, memLevel: c_int, strategy: c_int) -> c_int {
     deflateInit2_(strm, level, method, windowBits, memLevel, strategy, ZLIB_VERSION.as_ptr(), size_of::<z_stream>() as c_int)
 }
 #[inline]
-pub unsafe fn inflateInit2(strm: *mut z_stream, windowBits: c_int) -> c_int {
+pub unsafe fn inflateInit2(strm: z_streamp, windowBits: c_int) -> c_int {
     inflateInit2_(strm, windowBits, ZLIB_VERSION.as_ptr(), size_of::<z_stream>() as c_int)
 }
 

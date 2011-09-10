@@ -30,7 +30,7 @@ pub unsafe fn inflate_fast(
     tl: *mut inflate_huft,
     td: *mut inflate_huft,
     s: *mut inflate_blocks_statef,
-    z: *mut z_stream,
+    z: z_streamp,
 ) -> c_int {
     let mut t: *mut inflate_huft; /* temporary pointer */
     let mut e: uInt;              /* extra bits or operation */

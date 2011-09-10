@@ -84,7 +84,7 @@ pub unsafe fn inflate_codes_new(
     bd: uInt,
     tl: *mut inflate_huft,
     td: *mut inflate_huft,
-    z: *mut z_stream,
+    z: z_streamp,
 ) -> *mut inflate_codes_statef {
     let c: *mut inflate_codes_statef;
 
@@ -101,7 +101,7 @@ pub unsafe fn inflate_codes_new(
 }
 
 
-pub unsafe fn inflate_codes(s: *mut inflate_blocks_statef, z: *mut z_stream, mut r: c_int) -> c_int {
+pub unsafe fn inflate_codes(s: *mut inflate_blocks_statef, z: z_streamp, mut r: c_int) -> c_int {
     let mut j: uInt;              /* temporary storage */
     let mut t: *mut inflate_huft; /* temporary pointer */
     let mut e: uInt;              /* extra bits or operation */
@@ -253,7 +253,7 @@ pub unsafe fn inflate_codes(s: *mut inflate_blocks_statef, z: *mut z_stream, mut
 }
 
 
-pub unsafe fn inflate_codes_free(c: *mut inflate_codes_statef, z: *mut z_stream) {
+pub unsafe fn inflate_codes_free(c: *mut inflate_codes_statef, z: z_streamp) {
     ZFREE!(z, c);
     Tracev!("inflate:       codes free\n");
 }
