@@ -13,38 +13,9 @@
 # If you have problems, try without defining CARGO and CARGOFLAGS before reporting
 # an error.
 
-# make sure we are running under a compatible shell (stolen from ffmpeg and libnfo,
-# except their's wasn't portable enough due to ! usage, so this is better)
-if test "0$ZLIB_CONFIGURE_EXEC" -lt 1; then
-  unset foo
-  try=0
-  (: ${foo%%bar}) 2>/dev/null
-  if test "$?" -ne 0; then
-    try=1
-  else
-    (: ${foo?}) 2>/dev/null
-    if test "$?" -eq 0; then
-      try=1
-    fi
-  fi
-  if test "$try" -eq 1; then
-    ZLIB_CONFIGURE_EXEC=1
-    export ZLIB_CONFIGURE_EXEC
-    type "bash" > /dev/null 2>&1 && exec bash "$0" "$@"
-    type "ksh" > /dev/null 2>&1 && exec ksh "$0" "$@"
-    if test -x /usr/xpg4/bin/sh; then
-      exec /usr/xpg4/bin/sh "$0" "$@"
-    fi
-#    echo "No compatible shell script interpreter found."
-#    exit 1
-# we could give up here, but go ahead and give their old sh a try
-  fi
-  unset try
-fi
-
 # set the target of the Rust compiler for cross-compilation
 if [ -n "${CHOST}" ]; then
-  uname="$(echo "${CHOST}" | sed 's/.*-.*-\(.*\)-.*/\1/')"
+  uname="$(echo "${CHOST}" | sed -e 's/.*-.*-\(.*\)-.*$/\1/' -e 's/.*-\(.*\)-.*/\1/' -e 's/.*-\(.*\)$/\1/')"
   case "$CHOST" in
     *-mingw32*) RUST_TARGET=${CHOST%%-*}-pc-windows-gnu;;
     *-*-*-*) RUST_TARGET=${CHOST%%-*}-unknown-${CHOST#*-*-};;
@@ -82,11 +53,13 @@ case "$1" in
     -h* | --help)
       echo 'usage:'
       echo '  configure [--prefix=PREFIX]  [--eprefix=EXPREFIX]'
-      echo '    [--static] [--64] [--libdir=LIBDIR] [--includedir=INCLUDEDIR]'
+      echo '    [--static] [--64] [--libdir=LIBDIR] [--sharedlibdir=LIBDIR]'
+      echo '    [--includedir=INCLUDEDIR]'
         exit 0;;
     -p*=* | --prefix=*) prefix=`echo $1 | sed 's/.*=//'`; shift;;
     -e*=* | --eprefix=*) exec_prefix=`echo $1 | sed 's/.*=//'`; shift;;
     -l*=* | --libdir=*) libdir=`echo $1 | sed 's/.*=//'`; shift;;
+    --sharedlibdir=*) sharedlibdir=`echo $1 | sed 's/.*=//'`; shift;;
     -i*=* | --includedir=*) includedir=`echo $1 | sed 's/.*=//'`;shift;;
     -u*=* | --uname=*) uname=`echo $1 | sed 's/.*=//'`;shift;;
     -p* | --prefix) prefix="$2"; shift; shift;;
@@ -110,7 +83,7 @@ if test -z "$uname"; then
 fi
 case "$uname" in
 Linux* | linux* | GNU | GNU/* | *BSD | DragonFly) LDSHARED=${LDSHARED-"env RUSTFLAGS=-Clinker=`pwd`/ldshared-gcc $CARGO rustc --crate-type cdylib"};;
-CYGWIN* | Cygwin* | cygwin* | OS/2* | MINGW*)
+CYGWIN* | Cygwin* | cygwin* | OS/2* | MINGW* | mingw*)
            EXE='.exe';;
 Darwin*)   shared_ext='.dylib'
            SHAREDLIB=libz$shared_ext
@@ -228,6 +201,7 @@ sed < Makefile.in "
 /^prefix *=/s#=.*#=$prefix#
 /^exec_prefix *=/s#=.*#=$exec_prefix#
 /^libdir *=/s#=.*#=$libdir#
+/^sharedlibdir *=/s#=.*#=$sharedlibdir#
 /^includedir *=/s#=.*#=$includedir#
 /^mandir *=/s#=.*#=$mandir#
 /^all: */s#:.*#: $ALL#
@@ -238,6 +212,7 @@ sed < zlib.pc.in "
 /^prefix *=/s#=.*#=$prefix#
 /^exec_prefix *=/s#=.*#=$exec_prefix#
 /^libdir *=/s#=.*#=$libdir#
+/^sharedlibdir *=/s#=.*#=$sharedlibdir#
 /^includedir *=/s#=.*#=$includedir#
 s/\@VERSION\@/$VER/g;
 " > zlib.pc
