@@ -102,6 +102,7 @@ unsafe fn gz_open(path: *const c_char, fd: c_int, mut mode: *const c_char) -> gz
              0o666 as c_int)
     };
     if (*state).fd == -1 {
+        free((*state).path as voidp);
         free(state as voidp);
         return null_mut();
     }
@@ -373,7 +374,11 @@ pub unsafe extern "C" fn gzeof(file: gzFile) -> c_int {
     }
 
     /* return end-of-file state */
-    if (*state).mode == GZ_READ { ((*state).eof != 0 && (*state).have == 0) as c_int } else { 0 }
+    if (*state).mode == GZ_READ {
+        ((*state).eof != 0 && (*state).strm.avail_in == 0 && (*state).have == 0) as c_int
+    } else {
+        0
+    }
 }
 
 /* -- see zlib.rs -- */
