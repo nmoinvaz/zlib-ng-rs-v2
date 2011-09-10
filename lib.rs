@@ -13,6 +13,7 @@ mod deflate;
 mod gzio;
 mod infblock;
 mod infcodes;
+mod inffast;
 mod inflate;
 mod inftrees;
 mod trees;

@@ -13,6 +13,8 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
+#[cfg(not(feature = "slow"))]
+use crate::inffast::*;
 use crate::inftrees::*;
 use crate::infutil::*;
 use crate::zutil::*;
@@ -117,7 +119,16 @@ pub unsafe fn inflate_codes(s: *mut inflate_blocks_state, z: *mut z_stream, mut 
     loop {
         match (*c).mode { /* waiting for "i:"=input, "o:"=output, "x:"=nothing */
             START => { /* x: set up for LEN */
-                /* %%% check for avail in and out to do fast loop %%% */
+                #[cfg(not(feature = "slow"))]
+                if m >= 258 && n >= 10 {
+                    UPDATE!();
+                    r = inflate_fast((*c).lbits as uInt, (*c).dbits as uInt, (*c).ltree, (*c).dtree, s, z);
+                    LOAD!();
+                    if r != Z_OK {
+                        (*c).mode = if r == Z_STREAM_END { WASH } else { BAD };
+                        continue;
+                    }
+                }
                 (*c).sub.code.need = (*c).lbits as uInt;
                 (*c).sub.code.tree = (*c).ltree;
                 (*c).mode = LEN;
@@ -131,13 +142,13 @@ pub unsafe fn inflate_codes(s: *mut inflate_blocks_state, z: *mut z_stream, mut 
                 if e < 0 {
                     if e == -128 { /* invalid code */
                         (*c).mode = BAD;
-                        (*z).msg = c"invalid huffman code".as_ptr().cast_mut();
+                        (*z).msg = c"invalid literal/length code".as_ptr().cast_mut();
                         r = Z_DATA_ERROR;
                         LEAVE!()
                     }
                     e = -e;
                     if e & 64 != 0 { /* end of block */
-                        (*c).mode = END;
+                        (*c).mode = WASH;
                         continue;
                     }
                     (*c).sub.code.need = e as uInt;
@@ -171,7 +182,7 @@ pub unsafe fn inflate_codes(s: *mut inflate_blocks_state, z: *mut z_stream, mut 
                 if e < 0 {
                     if e == -128 {
                         (*c).mode = BAD;
-                        (*z).msg = c"invalid huffman code".as_ptr().cast_mut();
+                        (*z).msg = c"invalid distance code".as_ptr().cast_mut();
                         r = Z_DATA_ERROR;
                         LEAVE!()
                     }

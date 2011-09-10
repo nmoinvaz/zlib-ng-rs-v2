@@ -335,7 +335,7 @@ pub(crate) use MAX_DIST;
  *
  */
 
-/* $Id: deflate.c,v 1.3 1995/04/10 16:03:45 jloup Exp $ */
+/* $Id: deflate.c,v 1.4 1995/04/14 19:49:46 jloup Exp $ */
 
 #[used]
 pub static copyright: [u8; 42] = *b" deflate Copyright 1995 Jean-loup Gailly \0";
@@ -471,9 +471,11 @@ pub unsafe extern "C" fn deflateInit2(
     (*s).noheader = noheader;
     (*s).w_bits = windowBits as uInt;
     (*s).w_size = 1 << (*s).w_bits;
+    (*s).w_mask = (*s).w_size - 1;
 
     (*s).hash_bits = (memLevel + 7) as uInt;
     (*s).hash_size = 1 << (*s).hash_bits;
+    (*s).hash_mask = (*s).hash_size - 1;
     (*s).hash_shift = ((*s).hash_bits + MIN_MATCH - 1) / MIN_MATCH;
 
     (*s).window = ZALLOC!(strm, (*s).w_size, 2 * size_of::<Byte>()) as *mut Byte;

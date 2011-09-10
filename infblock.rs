@@ -69,14 +69,18 @@ static border: [usize; 19] = [ /* Order of the bit length code lengths */
       the two sets of lengths.
  */
 
-pub unsafe fn inflate_blocks_new(z: *mut z_stream, wsize: uInt /* window size */) -> *mut inflate_blocks_state {
+pub unsafe fn inflate_blocks_new(
+    z: *mut z_stream,
+    c: check_func, /* check function */
+    w: uInt,       /* window size */
+) -> *mut inflate_blocks_state {
     let s: *mut inflate_blocks_state;
 
     s = ZALLOC!(z, 1, size_of::<inflate_blocks_state>()) as *mut inflate_blocks_state;
     if s.is_null() {
         return s;
     }
-    (*s).window = ZALLOC!(z, 1, wsize) as *mut Byte;
+    (*s).window = ZALLOC!(z, 1, w) as *mut Byte;
     if (*s).window.is_null() {
         ZFREE!(z, s);
         return core::ptr::null_mut();
@@ -85,8 +89,11 @@ pub unsafe fn inflate_blocks_new(z: *mut z_stream, wsize: uInt /* window size */
     (*s).bitk = 0;
     (*s).write = (*s).window;
     (*s).read = (*s).window;
-    (*s).end = (*s).window.add(wsize as usize);
-    (*s).check = 1;
+    (*s).end = (*s).window.add(w as usize);
+    (*s).checkfn = c;
+    if let Some(checkfn) = (*s).checkfn {
+        (*s).check = checkfn(0, core::ptr::null_mut(), 0);
+    }
     s
 }
 
@@ -349,7 +356,9 @@ pub unsafe fn inflate_blocks_free(
     e: *mut c_int, /* possible leftover byte to return */
 ) -> c_int {
     *e = if (*s).bitk > 7 { ((*s).bitb >> ((*s).bitk & 7)) as c_int & 0xff } else { -1 };
-    *c = (*s).check;
+    if (*s).checkfn.is_some() {
+        *c = (*s).check;
+    }
     if (*s).mode == BTREE || (*s).mode == DTREE {
         ZFREE!(z, (*s).sub.trees.blens);
     }
