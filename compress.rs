@@ -3,7 +3,7 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-/* $Id: compress.c,v 1.9 1996/01/30 21:59:09 me Exp $ */
+/* $Id: compress.c,v 1.10 1996/05/23 16:51:12 me Exp $ */
 
 use crate::zlib::*;
 use core::ffi::c_int;
@@ -27,11 +27,13 @@ pub unsafe extern "C" fn compress(dest: *mut Bytef, destLen: *mut uLongf, source
 
     stream.next_in = source.cast_mut();
     stream.avail_in = sourceLen as uInt;
-    /* Check for source > 64K on 16-bit machine: */
-    if stream.avail_in as uLong != sourceLen {
-        return Z_BUF_ERROR;
+    #[cfg(feature = "maxseg_64k")]
+    {
+        /* Check for source > 64K on 16-bit machine: */
+        if stream.avail_in as uLong != sourceLen {
+            return Z_BUF_ERROR;
+        }
     }
-
     stream.next_out = dest;
     stream.avail_out = *destLen as uInt;
     if stream.avail_out as uLong != *destLen {

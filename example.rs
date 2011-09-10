@@ -3,7 +3,7 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-/* $Id: example.c,v 1.13 1996/01/30 21:59:13 me Exp $ */
+/* $Id: example.c,v 1.16 1996/05/23 17:11:28 me Exp $ */
 
 use z::zlib::*;
 use std::ffi::{CStr, CString, c_int, c_uint};
@@ -432,14 +432,17 @@ fn main() {
     const comprLen: usize = 10000 * size_of::<c_int>(); /* don't overflow on MSDOS */
     const uncomprLen: usize = comprLen;
     let mut compr: Vec<Byte> = vec![0; comprLen];
-    let mut uncompr: Vec<Byte> = vec![0; uncomprLen]; /* must be cleared */
+    let mut uncompr: Vec<Byte> = vec![0; uncomprLen];
+    /* compr and uncompr are cleared to avoid reading uninitialized
+     * data and to ensure that uncompr compresses well.
+     */
 
     unsafe {
-        if *zlib_version != ZLIB_VERSION.as_ptr().read() {
+        if *zlibVersion() != ZLIB_VERSION.as_ptr().read() {
             eprintln!("incompatible zlib version");
             exit(1);
 
-        } else if CStr::from_ptr(zlib_version) != ZLIB_VERSION {
+        } else if CStr::from_ptr(zlibVersion()) != ZLIB_VERSION {
             eprintln!("warning: different zlib version");
         }
         test_compress(&mut compr, &mut uncompr);
