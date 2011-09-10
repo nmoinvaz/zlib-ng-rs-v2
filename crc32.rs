@@ -12,11 +12,11 @@
 /* @(#) $Id$ */
 
 /*
-  Note on the use of DYNAMIC_CRC_TABLE: there is no mutex or semaphore protection
-  on the static variables used to control the first-use generation of the crc
-  tables.  Therefore if you #define DYNAMIC_CRC_TABLE, you should first call
-  get_crc_table() to initialize the tables before allowing more than on thread
-  to use crc32().
+  Note on the use of DYNAMIC_CRC_TABLE: there is no mutex or semaphore
+  protection on the static variables used to control the first-use generation
+  of the crc tables.  Therefore, if you #define DYNAMIC_CRC_TABLE, you should
+  first call get_crc_table() to initialize the tables before allowing more than
+  one thread to use crc32().
  */
 
 use crate::zutil::*;
@@ -115,7 +115,7 @@ unsafe fn make_crc_table() {
 
         (&raw mut crc_table_empty).write_volatile(false);
     } else { /* not first */
-        /* wait for the other guy to finish (not exactly efficient, but rare) */
+        /* wait for the other guy to finish (not efficient, but rare) */
         while (&raw const crc_table_empty).read_volatile() {}
     }
 
