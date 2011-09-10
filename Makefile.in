@@ -23,9 +23,9 @@ LDSHARED=$(CARGO) rustc --crate-type cdylib
 
 STATICLIB=libz.a
 SHAREDLIB=libz.so
-SHAREDLIBV=libz.so.1.2.3.4
+SHAREDLIBV=libz.so.1.2.3.5
 SHAREDLIBM=libz.so.1
-LIBS=$(STATICLIB) $(SHAREDLIB)
+LIBS=$(STATICLIB) $(SHAREDLIB) $(SHAREDLIBV)
 
 TAR=tar
 SHELL=/bin/sh
@@ -39,9 +39,9 @@ mandir = ${prefix}/share/man
 man3dir = ${mandir}/man3
 pkgconfigdir = ${libdir}/pkgconfig
 
-SRCS = lib.rs adler32.rs compress.rs crc32.rs gzio.rs uncompr.rs deflate.rs trees.rs \
-       zutil.rs inflate.rs infback.rs inftrees.rs inffast.rs \
-       inffixed.rs zconf.rs zlib.rs
+SRCS = lib.rs adler32.rs compress.rs crc32.rs deflate.rs gzclose.rs gzguts.rs gzio.rs gzlib.rs gzread.rs \
+	gzwrite.rs infback.rs inffast.rs inffixed.rs inflate.rs inftrees.rs trees.rs uncompr.rs zconf.rs \
+	zlib.rs zutil.rs
 
 all: static shared
 
