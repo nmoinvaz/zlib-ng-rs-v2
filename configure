@@ -22,14 +22,15 @@ LIBS=libz.a
 SHAREDLIB=libz.so
 VER=`sed -n -e '/ZLIB_VERSION:/s/.*"\(.*\)".*/\1/p' < zlib.rs`
 prefix=${prefix-/usr/local}
-exec_prefix=${exec_prefix-$prefix}
 shared=0
 old_cargo="$CARGO"
 old_cargoflags="$CARGOFLAGS"
 
 case "$1" in
+  -h* | --h*) echo 'syntax: configure [ --shared ] [--prefix PREFIX]'; exit 0;;
+  -p*=* | --p*=*) prefix=`echo $1 | sed 's/[-a-z_]*=//'`; shift;;
+  -p* | --p*) prefix="$2"; shift; shift;;
   -s* | --s*) shared=1; shift;;
-  -h* | --h*) echo 'syntax: configure [ --shared ]'; exit 0;;
 esac
 
 CARGO=${CARGO-cargo}
@@ -85,5 +86,4 @@ sed < Makefile.in "
 /^SHAREDLIB *=/s%=.*%=$SHAREDLIB%
 /^VER *=/s%=.*%=$VER%
 /^prefix *=/s%=.*%=$prefix%
-/^exec_prefix *=/s%=.*%=$exec_prefix%
 " > Makefile

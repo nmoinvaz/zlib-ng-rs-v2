@@ -59,10 +59,11 @@ pub unsafe fn inflate_fast(
     }
     macro_rules! UNGRAB {
         () => {
-            c = k >> 3;
+            c = (*z).avail_in - n;
+            c = if (k >> 3) < c { k >> 3 } else { c };
             n += c;
             p = p.sub(c as usize);
-            k &= 7;
+            k -= c << 3;
         };
     }
     macro_rules! COPYBYTE {
@@ -89,9 +90,9 @@ pub unsafe fn inflate_fast(
             e = (*t).word.what.Exop as uInt;
             if e == 0 {
                 DUMPBITS!((*t).word.what.Bits as uInt);
-                Tracecv!((*t).more.Base >= 0x20 && (*t).more.Base < 0x7f, "inflate:         * literal '{}'\n", (*t).more.Base as u8 as char);
-                Tracecv!((*t).more.Base < 0x20 || (*t).more.Base >= 0x7f, "inflate:         * literal 0x{:02x}\n", (*t).more.Base);
-                *q = (*t).more.Base as Byte;
+                Tracecv!((*t).base >= 0x20 && (*t).base < 0x7f, "inflate:         * literal '{}'\n", (*t).base as u8 as char);
+                Tracecv!((*t).base < 0x20 || (*t).base >= 0x7f, "inflate:         * literal 0x{:02x}\n", (*t).base);
+                *q = (*t).base as Byte;
                 q = q.add(1);
                 m -= 1;
                 break 'symbol;
@@ -101,7 +102,7 @@ pub unsafe fn inflate_fast(
                 if e & 16 != 0 {
                     /* get extra bits for length */
                     e &= 15;
-                    c = (*t).more.Base + (b as uInt & inflate_mask[e as usize]);
+                    c = (*t).base + (b as uInt & inflate_mask[e as usize]);
                     DUMPBITS!(e);
                     Tracevv!("inflate:         * length {}\n", c);
 
@@ -115,7 +116,7 @@ pub unsafe fn inflate_fast(
                             /* get extra bits to add to distance base */
                             e &= 15;
                             GRABBITS!(e); /* get extra bits (up to 13) */
-                            d = (*t).more.Base + (b as uInt & inflate_mask[e as usize]);
+                            d = (*t).base + (b as uInt & inflate_mask[e as usize]);
                             DUMPBITS!(e);
                             Tracevv!("inflate:         * distance {}\n", d);
 
@@ -152,7 +153,8 @@ pub unsafe fn inflate_fast(
                             }
                             break;
                         } else if e & 64 == 0 {
-                            t = (*t).more.Next.add((b as uInt & inflate_mask[e as usize]) as usize);
+                            t = t.add((*t).base as usize);
+                            t = t.add((b as uInt & inflate_mask[e as usize]) as usize);
                             e = (*t).word.what.Exop as uInt;
                         } else {
                             (*z).msg = c"invalid distance code".as_ptr().cast_mut();
@@ -164,13 +166,14 @@ pub unsafe fn inflate_fast(
                     break;
                 }
                 if e & 64 == 0 {
-                    t = (*t).more.Next.add((b as uInt & inflate_mask[e as usize]) as usize);
+                    t = t.add((*t).base as usize);
+                    t = t.add((b as uInt & inflate_mask[e as usize]) as usize);
                     e = (*t).word.what.Exop as uInt;
                     if e == 0 {
                         DUMPBITS!((*t).word.what.Bits as uInt);
-                        Tracecv!((*t).more.Base >= 0x20 && (*t).more.Base < 0x7f, "inflate:         * literal '{}'\n", (*t).more.Base as u8 as char);
-                        Tracecv!((*t).more.Base < 0x20 || (*t).more.Base >= 0x7f, "inflate:         * literal 0x{:02x}\n", (*t).more.Base);
-                        *q = (*t).more.Base as Byte;
+                        Tracecv!((*t).base >= 0x20 && (*t).base < 0x7f, "inflate:         * literal '{}'\n", (*t).base as u8 as char);
+                        Tracecv!((*t).base < 0x20 || (*t).base >= 0x7f, "inflate:         * literal 0x{:02x}\n", (*t).base);
+                        *q = (*t).base as Byte;
                         q = q.add(1);
                         m -= 1;
                         break;

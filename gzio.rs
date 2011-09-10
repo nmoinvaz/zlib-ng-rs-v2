@@ -46,7 +46,7 @@ unsafe extern "C" {
     fn vsprintf(s: *mut c_char, format: *const c_char, va: VaList) -> c_int;
 }
 
-const Z_BUFSIZE: uInt = 16384;
+const Z_BUFSIZE: uInt = if cfg!(feature = "maxseg_64k") { 4096 /* minimize memory usage for 16-bit DOS */ } else { 16384 };
 const Z_PRINTF_BUFSIZE: usize = 4096;
 
 macro_rules! ALLOC {
@@ -190,8 +190,12 @@ unsafe fn gz_open(path: *const c_char, mode: *const c_char, fd: c_int) -> gzFile
         (*s).stream.next_in = (*s).inbuf;
 
         err = inflateInit2(&raw mut (*s).stream, -MAX_WBITS);
-        /* windowBits is passed < 0 to tell that there is no zlib header */
-
+        /* windowBits is passed < 0 to tell that there is no zlib header.
+         * Note that in this case inflate *requires* an extra "dummy" byte
+         * after the compressed stream in order to complete decompression and
+         * return Z_STREAM_END. Here the gzip CRC32 ensures that 4 bytes are
+         * present after the compressed stream.
+         */
         if err != Z_OK || (*s).inbuf.is_null() {
             destroy(s);
             return null_mut();
@@ -456,6 +460,9 @@ pub unsafe extern "C" fn gzread(file: gzFile, buf: voidp, mut len: c_uint) -> c_
             len -= (*s).stream.avail_out;
             (*s).stream.total_in = (*s).stream.total_in.wrapping_add(len as uLong);
             (*s).stream.total_out = (*s).stream.total_out.wrapping_add(len as uLong);
+            if len == 0 {
+                (*s).z_eof = 1;
+            }
             return len as c_int;
         }
         if (*s).stream.avail_in == 0 && (*s).z_eof == 0 {
