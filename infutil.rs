@@ -8,7 +8,8 @@
    subject to change. Applications should only use zlib.rs.
  */
 
-use crate::infcodes::inflate_codes_state;
+use crate::infblock::inflate_blocks_statef;
+use crate::infcodes::inflate_codes_statef;
 use crate::inftrees::inflate_huft;
 use crate::zutil::*;
 use core::ffi::c_int;
@@ -42,10 +43,10 @@ pub struct inflate_blocks_state {
     /* mode independent information */
     pub bitk: uInt,        /* bits in bit buffer */
     pub bitb: uLong,       /* bit buffer */
-    pub window: *mut Byte, /* sliding window */
-    pub end: *mut Byte,    /* one byte after sliding window */
-    pub read: *mut Byte,   /* window read pointer */
-    pub write: *mut Byte,  /* window write pointer */
+    pub window: *mut Bytef, /* sliding window */
+    pub end: *mut Bytef,   /* one byte after sliding window */
+    pub read: *mut Bytef,  /* window read pointer */
+    pub write: *mut Bytef, /* window write pointer */
     pub checkfn: check_func, /* check function */
     pub check: uLong,      /* check on output */
 }
@@ -62,7 +63,7 @@ pub union inflate_blocks_sub {
 pub struct inflate_blocks_trees {
     pub table: uInt,           /* table lengths (14 bits) */
     pub index: uInt,           /* index into blens (or border) */
-    pub blens: *mut uInt,      /* bit lengths of codes */
+    pub blens: *mut uIntf,     /* bit lengths of codes */
     pub bb: uInt,              /* bit length tree depth */
     pub tb: *mut inflate_huft, /* bit length decoding tree */
 }
@@ -72,7 +73,7 @@ pub struct inflate_blocks_trees {
 pub struct inflate_blocks_decode {
     pub tl: *mut inflate_huft, /* trees to free */
     pub td: *mut inflate_huft,
-    pub codes: *mut inflate_codes_state,
+    pub codes: *mut inflate_codes_statef,
 }
 
 /* Define the macros for inflate input/output over the given local variables. The first
@@ -130,9 +131,9 @@ pub static inflate_mask: [uInt; 17] = [
 
 
 /* copy as much as possible from the sliding window to the output area */
-pub unsafe fn inflate_flush(s: *mut inflate_blocks_state, z: *mut z_stream, mut r: c_int) -> c_int {
+pub unsafe fn inflate_flush(s: *mut inflate_blocks_statef, z: *mut z_stream, mut r: c_int) -> c_int {
     let mut n: uInt;
-    let (mut p, mut q): (*mut Byte, *mut Byte);
+    let (mut p, mut q): (*mut Bytef, *mut Bytef);
 
     /* local copies of source and destination pointers */
     p = (*z).next_out;

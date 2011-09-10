@@ -21,7 +21,7 @@ use core::ffi::c_int;
    buffer.
 */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn compress(dest: *mut Byte, destLen: *mut uLong, source: *mut Byte, sourceLen: uLong) -> c_int {
+pub unsafe extern "C" fn compress(dest: *mut Bytef, destLen: *mut uLongf, source: *mut Bytef, sourceLen: uLong) -> c_int {
     let mut stream: z_stream = core::mem::zeroed();
     let mut err: c_int;
 

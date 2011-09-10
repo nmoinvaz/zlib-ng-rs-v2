@@ -3,7 +3,7 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-/* $Id: crc32.c,v 1.5 1995/05/01 13:55:46 jloup Exp $ */
+/* $Id: crc32.c,v 1.4 1995/04/14 14:55:12 jloup Exp $ */
 
 use crate::zlib::*;
 
@@ -91,7 +91,7 @@ static crc_table: [uLong; 256] = [
 
 /* ========================================================================= */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn crc32(mut crc: uLong, mut buf: *mut Byte, mut len: uInt) -> uLong {
+pub unsafe extern "C" fn crc32(mut crc: uLong, mut buf: *mut Bytef, mut len: uInt) -> uLong {
     macro_rules! DO1 {
         () => {
             crc = crc_table[((crc ^ *buf as uLong) & 0xff) as usize] ^ (crc >> 8);

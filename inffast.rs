@@ -13,6 +13,7 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
+use crate::infblock::*;
 use crate::inftrees::*;
 use crate::infutil::*;
 use crate::zutil::*;
@@ -28,22 +29,22 @@ pub unsafe fn inflate_fast(
     bd: uInt,
     tl: *mut inflate_huft,
     td: *mut inflate_huft,
-    s: *mut inflate_blocks_state,
+    s: *mut inflate_blocks_statef,
     z: *mut z_stream,
 ) -> c_int {
     let mut t: *mut inflate_huft; /* temporary pointer */
     let mut e: uInt;              /* extra bits or operation */
     let mut b: uLong;             /* bit buffer */
     let mut k: uInt;              /* bits in bit buffer */
-    let mut p: *mut Byte;         /* input data pointer */
+    let mut p: *mut Bytef;        /* input data pointer */
     let mut n: uInt;              /* bytes available there */
-    let mut q: *mut Byte;         /* output window write pointer */
+    let mut q: *mut Bytef;        /* output window write pointer */
     let mut m: uInt;              /* bytes to end of window or read pointer */
     let ml: uInt;                 /* mask for literal/length tree */
     let md: uInt;                 /* mask for distance tree */
     let mut c: uInt;              /* bytes to copy */
     let mut d: uInt;              /* distance back to copy from */
-    let mut r: *mut Byte;         /* copy source pointer */
+    let mut r: *mut Bytef;        /* copy source pointer */
 
     infutil_defines!($, s, z, r, b, k, p, n, q, m);
 
