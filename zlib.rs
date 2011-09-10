@@ -1,5 +1,5 @@
 /* zlib.rs -- interface of the 'zlib' general purpose compression library
-  version 1.0, Jan 27th, 1996.
+  version 1.0, Jan 14th, 1996.
 
   Copyright (C) 1995-1996 Jean-loup Gailly and Mark Adler
 
@@ -46,11 +46,6 @@ pub const ZLIB_VERSION: &CStr = c"1.0";
   repeated calls of the compression function.  In the latter case, the
   application must provide more input and/or consume the output
   (providing more output space) before each call.
-
-     The library does not install any signal handler. It is recommended to
-  add at least a handler for SIGSEGV when decompressing; the library checks
-  the consistency of the input data whenever possible but may go nuts
-  for some forms of corrupted input.
 */
 
 pub type alloc_func = Option<unsafe extern "C" fn(opaque: voidpf, items: uInt, size: uInt) -> voidpf>;
@@ -74,9 +69,8 @@ pub struct z_stream {
     pub zfree: free_func,    /* used to free the internal state */
     pub opaque: voidpf,      /* private data object passed to zalloc and zfree */
 
-    pub data_type: c_int,    /* best guess about the data type: ascii or binary */
-    pub adler: uLong,        /* adler32 value of the uncompressed data */
-    pub reserved: uLong,     /* reserved for future use */
+    pub data_type: Byte,     /* best guess about the data type: ascii or binary */
+
 }
 
 /*
@@ -119,16 +113,12 @@ pub const Z_FINISH: c_int = 4;
 
 pub const Z_OK: c_int = 0;
 pub const Z_STREAM_END: c_int = 1;
-pub const Z_NEED_DICT: c_int = 2;
 pub const Z_ERRNO: c_int = -1;
 pub const Z_STREAM_ERROR: c_int = -2;
 pub const Z_DATA_ERROR: c_int = -3;
 pub const Z_MEM_ERROR: c_int = -4;
 pub const Z_BUF_ERROR: c_int = -5;
-pub const Z_VERSION_ERROR: c_int = -6;
-/* Return codes for the compression/decompression functions. Negative
- * values are errors, positive values are used for special but normal events.
- */
+/* error codes for the compression/decompression functions */
 
 pub const Z_NO_COMPRESSION: c_int = 0;
 pub const Z_BEST_SPEED: c_int = 1;
@@ -139,12 +129,11 @@ pub const Z_DEFAULT_COMPRESSION: c_int = -1;
 pub const Z_FILTERED: c_int = 1;
 pub const Z_HUFFMAN_ONLY: c_int = 2;
 pub const Z_DEFAULT_STRATEGY: c_int = 0;
-/* compression strategy; see deflateInit2() below for details */
 
 pub const Z_BINARY: c_int = 0;
 pub const Z_ASCII: c_int = 1;
 pub const Z_UNKNOWN: c_int = 2;
-/* Possible values of the data_type field */
+/* Used to set the data_type field */
 
 pub const Z_DEFLATED: c_int = 8;
 /* The deflate compression method (the only one supported in this version) */
@@ -157,9 +146,8 @@ pub use crate::zutil::zlib_version;
 
                         /* basic functions */
 
+pub use crate::deflate::deflateInit;
 /*
-   pub unsafe fn deflateInit(strm: *mut z_stream, level: c_int) -> c_int;
-
      Initializes the internal stream state for compression. The fields
    zalloc, zfree and opaque must be initialized before by the caller.
    If zalloc and zfree are set to Z_NULL, deflateInit updates them to
@@ -172,9 +160,7 @@ pub use crate::zutil::zlib_version;
    compression (currently equivalent to level 6).
 
      deflateInit returns Z_OK if success, Z_MEM_ERROR if there was not
-   enough memory, Z_STREAM_ERROR if level is not a valid compression level,
-   Z_VERSION_ERROR if the zlib library version (zlib_version) is incompatible
-   with the version assumed by the caller (ZLIB_VERSION).
+   enough memory, Z_STREAM_ERROR if level is not a valid compression level.
    msg is set to null if there is no error message.  deflateInit does not
    perform any compression: this will be done by deflate().
 */
@@ -254,26 +240,22 @@ pub use crate::deflate::deflateEnd;
    pending output.
 
      deflateEnd returns Z_OK if success, Z_STREAM_ERROR if the
-   stream state was inconsistent, Z_DATA_ERROR if the stream was freed
-   prematurely (some input or output was discarded). In the error case,
-   msg may be set but then points to a static string (which must not be
-   deallocated).
+   stream state was inconsistent. In the error case, msg may be set
+   but then points to a static string (which must not be deallocated).
 */
 
 
+pub use crate::inflate::inflateInit;
 /*
-   pub unsafe fn inflateInit(strm: *mut z_stream) -> c_int;
-
      Initializes the internal stream state for decompression. The fields
    zalloc, zfree and opaque must be initialized before by the caller.  If
    zalloc and zfree are set to Z_NULL, inflateInit updates them to use default
    allocation functions.
 
      inflateInit returns Z_OK if success, Z_MEM_ERROR if there was not
-   enough memory, Z_VERSION_ERROR if the zlib library version is incompatible
-   with the version assumed by the caller.  msg is set to null if there is no
-   error message. inflateInit does not perform any decompression: this will be
-   done by inflate().
+   enough memory.  msg is set to null if there is no error message.
+   inflateInit does not perform any decompression: this will be done by
+   inflate().
 */
 
 
@@ -317,15 +299,12 @@ pub use crate::inflate::inflate;
     inflate() returns Z_OK if some progress has been made (more input
   processed or more output produced), Z_STREAM_END if the end of the
   compressed data has been reached and all uncompressed output has been
-  produced, Z_NEED_DICT if a preset dictionary is needed at this point (see
-  inflateSetDictionary below), Z_DATA_ERROR if the input data was corrupted,
-  Z_STREAM_ERROR if the stream structure was inconsistent (for example if
-  next_in or next_out was NULL), Z_MEM_ERROR if there was not enough memory,
-  Z_BUF_ERROR if no progress is possible or if there was not enough room in
-  the output buffer when Z_FINISH is used. In the Z_DATA_ERROR case, the
-  application may then call inflateSync to look for a good compression block.
-  In the Z_NEED_DICT case, strm->adler is set to the Adler32 value of the
-  dictionary chosen by the compressor.
+  produced, Z_DATA_ERROR if the input data was corrupted, Z_STREAM_ERROR if
+  the stream structure was inconsistent (for example if next_in or next_out
+  was NULL), Z_MEM_ERROR if there was not enough memory, Z_BUF_ERROR if no
+  progress is possible or if there was not enough room in the output buffer
+  when Z_FINISH is used. In the Z_DATA_ERROR case, the application may then
+  call inflateSync to look for a good compression block.
 */
 
 
@@ -340,16 +319,14 @@ pub use crate::inflate::inflateEnd;
    static string (which must not be deallocated).
 */
 
-                        /* Advanced functions */
+                        /* advanced functions */
 
 /*
     The following functions are needed only in some special applications.
 */
 
+pub use crate::deflate::deflateInit2;
 /*
-   pub unsafe fn deflateInit2(strm: *mut z_stream, level: c_int, method: c_int,
-                              windowBits: c_int, memLevel: c_int, strategy: c_int) -> c_int;
-
      This is another version of deflateInit with more compression options. The
    fields next_in, zalloc, zfree and opaque must be initialized before by
    the caller.
@@ -364,22 +341,20 @@ pub use crate::inflate::inflateEnd;
    values of this parameter result in better compression at the expense of
    memory usage. The default value is 15 if deflateInit is used instead.
 
-     The memLevel parameter specifies how much memory should be allocated
+    The memLevel parameter specifies how much memory should be allocated
    for the internal compression state. memLevel=1 uses minimum memory but
    is slow and reduces compression ratio; memLevel=9 uses maximum memory
    for optimal speed. The default value is 8. See zconf.rs for total memory
    usage as a function of windowBits and memLevel.
 
-     The strategy parameter is used to tune the compression algorithm. Use the
-   value Z_DEFAULT_STRATEGY for normal data, Z_FILTERED for data produced by a
-   filter (or predictor), or Z_HUFFMAN_ONLY to force Huffman encoding only (no
-   string match).  Filtered data consists mostly of small values with a
-   somewhat random distribution. In this case, the compression algorithm is
-   tuned to compress them better. The effect of Z_FILTERED is to force more
-   Huffman coding and less string matching; it is somewhat intermediate
-   between Z_DEFAULT and Z_HUFFMAN_ONLY. The strategy parameter only affects
-   the compression ratio but not the correctness of the compressed output even
-   if it is not set appropriately.
+     The strategy parameter is used to tune the compression algorithm. Use
+   the value Z_DEFAULT_STRATEGY for normal data, Z_FILTERED for data
+   produced by a filter (or predictor), or Z_HUFFMAN_ONLY to force Huffman
+   encoding only (no string match).  Filtered data consists mostly of small
+   values with a somewhat random distribution. In this case, the
+   compression algorithm is tuned to compress them better. The strategy
+   parameter only affects the compression ratio but not the correctness of
+   the compressed output even if it is not set appropriately.
 
      If next_in is not null, the library will use this buffer to hold also
    some history information; the buffer must either hold the entire input
@@ -402,33 +377,6 @@ pub use crate::inflate::inflateEnd;
    deflate().
 */
 
-pub use crate::deflate::deflateSetDictionary;
-/*
-     Initializes the compression dictionary (history buffer) from the given
-   byte sequence without producing any compressed output. This function must
-   be called immediately after deflateInit or deflateInit2, before any call
-   of deflate. The compressor and decompressor must use exactly the same
-   dictionary (see inflateSetDictionary).
-     The dictionary should consist of strings (byte sequences) that are likely
-   to be encountered later in the data to be compressed, with the most commonly
-   used strings preferably put towards the end of the dictionary. Using a
-   dictionary is most useful when the data to be compressed is short and
-   can be predicted with good accuracy; the data can then be compressed better
-   than with the default empty dictionary. In this version of the library,
-   only the last 32K bytes of the dictionary are used.
-     Upon return of this function, strm->adler is set to the Adler32 value
-   of the dictionary; the decompressor may later use this value to determine
-   which dictionary has been used by the compressor. (The Adler32 value
-   applies to the whole dictionary even if only a subset of the dictionary is
-   actually used by the compressor.)
-
-     deflateSetDictionary returns Z_OK if success, or Z_STREAM_ERROR if a
-   parameter is invalid (such as NULL dictionary) or the stream state
-   is inconsistent (for example if deflate has already been called for this
-   stream). deflateSetDictionary does not perform any compression: this will
-   be done by deflate().
-*/
-
 pub use crate::deflate::deflateCopy;
 /*
      Sets the destination stream as a complete copy of the source stream.  If
@@ -438,14 +386,14 @@ pub use crate::deflate::deflateCopy;
    application to provide the correct values of next_out and avail_out for the
    next call of deflate.
 
-     This function can be useful when several compression strategies will be
+     This function is useful when several compression strategies will be
    tried, for example when there are several ways of pre-processing the input
    data with a filter. The streams that will be discarded should then be freed
    by calling deflateEnd.  Note that deflateCopy duplicates the internal
    compression state which can be quite large, so this strategy is slow and
    can consume lots of memory.
 
-     deflateCopy returns Z_OK if success, Z_MEM_ERROR if there was not
+      deflateCopy returns Z_OK if success, Z_MEM_ERROR if there was not
    enough memory, Z_STREAM_ERROR if the source stream state was inconsistent
    (such as zalloc being NULL). msg is left unchanged in both source and
    destination.
@@ -475,9 +423,8 @@ pub use crate::deflate::deflateParams;
    stream state was inconsistent or if a parameter was invalid.
 */
 
+pub use crate::inflate::inflateInit2;
 /*
-   pub unsafe fn inflateInit2(strm: *mut z_stream, windowBits: c_int) -> c_int;
-
      This is another version of inflateInit with more compression options. The
    fields next_out, zalloc, zfree and opaque must be initialized before by
    the caller.
@@ -506,23 +453,6 @@ pub use crate::deflate::deflateParams;
    not enough memory, Z_STREAM_ERROR if a parameter is invalid (such as
    windowBits < 8). msg is set to null if there is no error message.
    inflateInit2 does not perform any decompression: this will be done by
-   inflate().
-*/
-
-pub use crate::inflate::inflateSetDictionary;
-/*
-     Initializes the decompression dictionary (history buffer) from the given
-   uncompressed byte sequence. This function must be called immediately after
-   a call of inflate if this call returned Z_NEED_DICT. The dictionary chosen
-   by the compressor can be determined from the Adler32 value returned by this
-   call of inflate. The compressor and decompressor must use exactly the same
-   dictionary (see deflateSetDictionary).
-
-     inflateSetDictionary returns Z_OK if success, Z_STREAM_ERROR if a
-   parameter is invalid (such as NULL dictionary) or the stream state is
-   inconsistent, Z_DATA_ERROR if the given dictionary doesn't match the
-   expected one (incorrect Adler32 value). inflateSetDictionary does not
-   perform any decompression: this will be done by subsequent calls of
    inflate().
 */
 
@@ -614,9 +544,6 @@ pub use crate::gzio::gzdopen;
    descriptors are obtained from calls like open, dup, creat, pipe or
    fileno (in the file has been previously opened with fopen).
    The mode parameter is as in fopen ("rb" or "wb").
-     The next call of gzclose on the returned gzFile will also close the
-   file descriptor fd, just like fclose(fdopen(fd), mode) closes the file
-   descriptor fd. If you want to keep fd open, use gzdopen(dup(fd), mode).
      gzdopen returns NULL if there was insufficient memory to allocate
    the (de)compression state.
 */
@@ -702,35 +629,7 @@ pub use crate::crc32::crc32;
      if (crc != original_crc) error();
 */
 
-
-                        /* various hacks, don't look :) */
-
-/* deflateInit and inflateInit are macros to allow checking the zlib version
- * and the compiler's view of z_stream:
- */
-pub use crate::deflate::{deflateInit_, deflateInit2_};
-pub use crate::inflate::{inflateInit_, inflateInit2_};
-
-#[inline]
-pub unsafe fn deflateInit(strm: *mut z_stream, level: c_int) -> c_int {
-    deflateInit_(strm, level, ZLIB_VERSION.as_ptr(), size_of::<z_stream>() as c_int)
-}
-#[inline]
-pub unsafe fn inflateInit(strm: *mut z_stream) -> c_int {
-    inflateInit_(strm, ZLIB_VERSION.as_ptr(), size_of::<z_stream>() as c_int)
-}
-#[inline]
-pub unsafe fn deflateInit2(strm: *mut z_stream, level: c_int, method: c_int, windowBits: c_int, memLevel: c_int, strategy: c_int) -> c_int {
-    deflateInit2_(strm, level, method, windowBits, memLevel, strategy, ZLIB_VERSION.as_ptr(), size_of::<z_stream>() as c_int)
-}
-#[inline]
-pub unsafe fn inflateInit2(strm: *mut z_stream, windowBits: c_int) -> c_int {
-    inflateInit2_(strm, windowBits, ZLIB_VERSION.as_ptr(), size_of::<z_stream>() as c_int)
-}
-
 #[repr(C)]
 pub struct internal_state {
     dummy: c_int,
 }
-
-pub use crate::crc32::get_crc_table; /* can be used by asm versions of crc32() */

@@ -1,5 +1,5 @@
 /* uncompr.rs -- decompress a memory buffer
- * Copyright (C) 1995-1996 Jean-loup Gailly.
+ * Copyright (C) 1995 Jean-loup Gailly.
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -24,11 +24,11 @@ use core::ffi::c_int;
    buffer, or Z_DATA_ERROR if the input data was corrupted.
 */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn uncompress(dest: *mut Bytef, destLen: *mut uLongf, source: *const Bytef, sourceLen: uLong) -> c_int {
+pub unsafe extern "C" fn uncompress(dest: *mut Bytef, destLen: *mut uLongf, source: *mut Bytef, sourceLen: uLong) -> c_int {
     let mut stream: z_stream = core::mem::zeroed();
     let mut err: c_int;
 
-    stream.next_in = source.cast_mut();
+    stream.next_in = source;
     stream.avail_in = sourceLen as uInt;
     /* Check for source > 64K on 16-bit machine: */
     if stream.avail_in as uLong != sourceLen {

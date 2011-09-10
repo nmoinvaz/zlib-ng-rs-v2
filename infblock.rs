@@ -1,5 +1,5 @@
 /* infblock.rs -- header to use infblock.rs
- * Copyright (C) 1995-1996 Mark Adler
+ * Copyright (C) 1995 Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -9,7 +9,7 @@
  */
 
 /* infblock.rs -- interpret and process block types to last block
- * Copyright (C) 1995-1996 Mark Adler
+ * Copyright (C) 1995 Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -94,8 +94,7 @@ pub unsafe fn inflate_blocks_reset(
     (*s).write = (*s).window;
     (*s).read = (*s).window;
     if let Some(checkfn) = (*s).checkfn {
-        (*s).check = checkfn(0, core::ptr::null(), 0);
-        (*z).adler = (*s).check;
+        (*s).check = checkfn(0, core::ptr::null_mut(), 0);
     }
     Trace!("inflate:   blocks reset\n");
 }
@@ -438,16 +437,4 @@ pub unsafe fn inflate_blocks_free(
     ZFREE!(z, s);
     Trace!("inflate:   blocks freed\n");
     Z_OK
-}
-
-
-pub unsafe fn inflate_set_dictionary(
-    s: *mut inflate_blocks_statef,
-    z: *mut z_stream,
-    d: *const Bytef, /* dictionary */
-    n: uInt,         /* dictionary length */
-) {
-    zmemcpy((*s).window, d, n);
-    (*s).write = (*s).window.add(n as usize);
-    (*s).read = (*s).write;
 }
