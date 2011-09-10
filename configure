@@ -57,7 +57,7 @@ CARGO=${CARGO-cargo}
 CARGOFLAGS=${CARGOFLAGS-"--release"}
 TARGET=${TARGET-"target/release"}
 case `(uname -s || echo unknown) 2>/dev/null` in
-Linux | linux) LDSHARED=${LDSHARED-"env RUSTFLAGS=-Clink-arg=-Wl,-soname,libz.so.1 $CARGO rustc --crate-type cdylib"};;
+Linux | linux | GNU | GNU/*) LDSHARED=${LDSHARED-"env RUSTFLAGS=-Clink-arg=-Wl,-soname,libz.so.1 $CARGO rustc --crate-type cdylib"};;
 CYGWIN* | Cygwin* | cygwin* )
            EXE='.exe';;
 Darwin*)   shared_ext='.dylib'
