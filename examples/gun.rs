@@ -1,7 +1,7 @@
 /* gun.rs -- simple gunzip to give an example of the use of inflateBack()
- * Copyright (C) 2003, 2005 Mark Adler
+ * Copyright (C) 2003, 2005, 2008, 2010 Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
-   Version 1.3  12 June 2005  Mark Adler */
+   Version 1.6  17 January 2010  Mark Adler */
 
 /* Version history:
    1.0  16 Feb 2003  First version for testing of inflateBack()
@@ -15,6 +15,9 @@
    1.2  20 Mar 2005  Add Unix compress (LZW) decompression
                      Copy file attributes from input file to output file
    1.3  12 Jun 2005  Add casts for error messages [Oberhumer]
+   1.4   8 Dec 2006  LZW decompression speed improvements
+   1.5   9 Feb 2008  Avoid warning in latest version of gcc
+   1.6  17 Jan 2010  Avoid signed/unsigned comparison warnings
  */
 
 /*
@@ -248,7 +251,7 @@ unsafe fn lunpipe(mut have: c_uint, mut next: *mut u8, indp: *mut ind,
     let mut code: c_uint;    /* code, table traversal index */
     let mut mask: c_uint;    /* mask for current bits codes */
     let mut max: c_int;      /* maximum bits per code for this stream */
-    let mut flags: c_int;    /* compress flags, then block compress flag */
+    let mut flags: c_uint;   /* compress flags, then block compress flag */
     let mut end: c_uint;     /* last valid entry in prefix/suffix tables */
     let mut temp: c_uint;    /* current code */
     let mut prev: c_uint;    /* previous code */
@@ -256,12 +259,13 @@ unsafe fn lunpipe(mut have: c_uint, mut next: *mut u8, indp: *mut ind,
     let mut stack: usize;    /* next position for reversed string */
     let mut outcnt: usize;   /* bytes in output buffer */
     let mut outd: outd;      /* output structure */
+    let mut p: *mut u8;
 
     /* set up output */
     outd = outd { outfile, check: false, crc: 0, total: 0 };
 
     /* process remainder of compress header -- a flags byte */
-    flags = NEXT!(have, next, last, indp);
+    flags = NEXT!(have, next, last, indp) as c_uint;
     if last == -1 {
         return Z_BUF_ERROR;
     }
@@ -269,7 +273,7 @@ unsafe fn lunpipe(mut have: c_uint, mut next: *mut u8, indp: *mut ind,
         (*strm).msg = c"unknown lzw flags set".as_ptr().cast_mut();
         return Z_DATA_ERROR;
     }
-    max = flags & 0x1f;
+    max = (flags & 0x1f) as c_int;
     if max < 9 || max > 16 {
         (*strm).msg = c"lzw bits out of range".as_ptr().cast_mut();
         return Z_DATA_ERROR;
@@ -373,11 +377,13 @@ unsafe fn lunpipe(mut have: c_uint, mut next: *mut u8, indp: *mut ind,
         }
 
         /* walk through linked list to generate output in reverse order */
+        p = (&raw mut r#match as *mut u8).add(stack);
         while code >= 256 {
-            r#match[stack] = suffix[code as usize];
-            stack += 1;
+            *p = suffix[code as usize];
+            p = p.add(1);
             code = prefix[code as usize] as c_uint;
         }
+        stack = p.offset_from(&raw const r#match as *const u8) as usize;
         r#match[stack] = code as u8;
         stack += 1;
         r#final = code;
@@ -405,14 +411,16 @@ unsafe fn lunpipe(mut have: c_uint, mut next: *mut u8, indp: *mut ind,
             }
             outcnt = 0;
         }
+        p = (&raw mut r#match as *mut u8).add(stack);
         loop {
-            stack -= 1;
-            outbuf[outcnt] = r#match[stack];
+            p = p.sub(1);
+            outbuf[outcnt] = *p;
             outcnt += 1;
-            if stack == 0 {
+            if p <= &raw mut r#match as *mut u8 {
                 break;
             }
         }
+        stack = 0;
 
         /* loop for next code with final and prev as the last match, rem and
            left provide the first 0..7 bits of the next code, end is the last
@@ -720,8 +728,8 @@ fn main() {
         let mut argv = std::env::args_os().skip(1).peekable();
         test = false;
         if argv.peek().is_some_and(|arg| arg == "-h") {
-            eprintln!("gun 1.3 (12 Jun 2005)");
-            eprintln!("Copyright (c) 2005 Mark Adler");
+            eprintln!("gun 1.6 (17 Jan 2010)");
+            eprintln!("Copyright (C) 2003-2010 Mark Adler");
             eprintln!("usage: gun [-t] [file1.gz [file2.Z ...]]");
             return;
         }
