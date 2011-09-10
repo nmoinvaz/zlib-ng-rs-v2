@@ -1,0 +1,212 @@
+/* example.rs -- usage example of the zlib compression library
+ * Copyright (C) 1995 Jean-loup Gailly.
+ * For conditions of distribution and use, see copyright notice in zlib.rs
+ */
+
+/* $Id: example.c,v 1.4 1995/04/14 13:32:49 jloup Exp $ */
+
+use gz::zlib::*;
+use std::ffi::{CStr, CString, c_int, c_uint};
+use std::process::exit;
+
+const BUFLEN: usize = 4096;
+
+macro_rules! CHECK_ERR {
+    ($err:expr, $msg:expr) => {
+        if $err != Z_OK {
+            eprintln!("{} error: {}", $msg, $err);
+            exit(1);
+        }
+    };
+}
+
+static hello: &CStr = c"hello world";
+
+fn strcpy(dest: &mut [Byte], source: &CStr) {
+    let source = source.to_bytes_with_nul();
+    dest[..source.len()].copy_from_slice(source);
+}
+
+fn string(s: &[Byte]) -> &CStr {
+    CStr::from_bytes_until_nul(s).unwrap()
+}
+
+/* ===========================================================================
+ * Test compress() and uncompress()
+ */
+unsafe fn test_compress() {
+    let mut compr: [Byte; BUFLEN] = [0; BUFLEN];
+    let mut comprLen: uLong = compr.len() as uLong;
+    let mut uncompr: [Byte; BUFLEN] = [0; BUFLEN];
+    let mut uncomprLen: uLong = uncompr.len() as uLong;
+    let mut err: c_int;
+    let len: uLong = hello.count_bytes() as uLong + 1;
+
+    err = compress(compr.as_mut_ptr(), &mut comprLen, hello.as_ptr() as *mut Byte, len);
+    CHECK_ERR!(err, "compress");
+
+    strcpy(&mut uncompr, c"garbage");
+
+    err = uncompress(uncompr.as_mut_ptr(), &mut uncomprLen, compr.as_mut_ptr(), comprLen);
+    CHECK_ERR!(err, "uncompress");
+
+    if string(&uncompr) != hello {
+        eprintln!("bad uncompress");
+    } else {
+        println!("uncompress(): {}", string(&uncompr).to_string_lossy());
+    }
+}
+
+/* ===========================================================================
+ * Test read/write of .gz files
+ */
+unsafe fn test_gzio(
+    out: &CStr,   /* output file */
+    r#in: &CStr,  /* input file */
+) {
+    let mut uncompr: [Byte; BUFLEN] = [0; BUFLEN];
+    let mut uncomprLen: uLong = uncompr.len() as uLong;
+    let mut err: c_int = 0;
+    let len: c_int = hello.count_bytes() as c_int + 1;
+    let mut file: gzFile;
+
+    file = gzopen(out.as_ptr(), c"wb".as_ptr());
+    if file.is_null() {
+        eprintln!("gzopen error");
+        exit(1);
+    }
+
+    if gzwrite(file, hello.as_ptr() as voidp, len as c_uint) != len {
+        eprintln!("gzwrite err: {}", CStr::from_ptr(gzerror(file, &mut err)).to_string_lossy());
+    }
+    gzclose(file);
+
+    file = gzopen(r#in.as_ptr(), c"rb".as_ptr());
+    if file.is_null() {
+        eprintln!("gzopen error");
+    }
+    strcpy(&mut uncompr, c"garbage");
+
+    uncomprLen = gzread(file, uncompr.as_mut_ptr() as voidp, uncomprLen as c_uint) as uLong;
+    if uncomprLen != len as uLong {
+        eprintln!("gzread err: {}", CStr::from_ptr(gzerror(file, &mut err)).to_string_lossy());
+    }
+    gzclose(file);
+
+    if string(&uncompr) != hello {
+        eprintln!("bad gzread");
+    } else {
+        println!("gzread(): {}", string(&uncompr).to_string_lossy());
+    }
+}
+
+/* ===========================================================================
+ * Test deflate() with small buffers, return the compressed length.
+ */
+unsafe fn test_deflate(compr: &mut [Byte]) -> uLong {
+    let mut c_stream: z_stream = std::mem::zeroed(); /* compression stream */
+    let mut err: c_int;
+    let len: uLong = hello.count_bytes() as uLong + 1;
+
+    c_stream.zalloc = None;
+    c_stream.zfree = None;
+
+    err = deflateInit(&mut c_stream, Z_DEFAULT_COMPRESSION);
+    CHECK_ERR!(err, "deflateInit");
+
+    c_stream.next_in = hello.as_ptr() as *mut Byte;
+    c_stream.next_out = compr.as_mut_ptr();
+
+    while c_stream.total_in != len {
+        c_stream.avail_out = 1; /* force small buffers */
+        c_stream.avail_in = 1;
+        err = deflate(&mut c_stream, Z_NO_FLUSH);
+        CHECK_ERR!(err, "deflate");
+    }
+    /* Finish the stream, still forcing small buffers: */
+    loop {
+        c_stream.avail_out = 1;
+        err = deflate(&mut c_stream, Z_FINISH);
+        CHECK_ERR!(err, "deflate");
+        if c_stream.avail_out != 0 {
+            break;
+        }
+    }
+
+    err = deflateEnd(&mut c_stream);
+    CHECK_ERR!(err, "deflateEnd");
+
+    c_stream.total_out
+}
+
+/* ===========================================================================
+ * Test inflate() with small buffers
+ */
+unsafe fn test_inflate(compr: &mut [Byte]) {
+    let mut uncompr: [Byte; BUFLEN] = [0; BUFLEN];
+    let mut err: c_int;
+    let mut d_stream: z_stream = std::mem::zeroed(); /* decompression stream */
+
+    strcpy(&mut uncompr, c"garbage");
+
+    d_stream.zalloc = None;
+    d_stream.zfree = None;
+
+    err = inflateInit(&mut d_stream);
+    CHECK_ERR!(err, "inflateInit");
+
+    d_stream.next_in = compr.as_mut_ptr();
+    d_stream.next_out = uncompr.as_mut_ptr();
+
+    loop {
+        d_stream.avail_out = 1; /* force small buffers */
+        d_stream.avail_in = 1;
+        err = inflate(&mut d_stream, Z_NO_FLUSH);
+        if err == Z_STREAM_END {
+            break;
+        }
+        CHECK_ERR!(err, "inflate");
+    }
+
+    err = inflateEnd(&mut d_stream);
+    CHECK_ERR!(err, "inflateEnd");
+
+    if string(&uncompr) != hello {
+        eprintln!("bad inflate");
+    } else {
+        println!("inflate(): {}", string(&uncompr).to_string_lossy());
+    }
+}
+
+/* ===========================================================================
+ * Usage:  example [output.gz  [input.gz]]
+ */
+
+fn main() {
+    let argv: Vec<CString> = std::env::args_os()
+        .map(|arg| CString::new(arg.into_encoded_bytes()).unwrap())
+        .collect();
+    let mut compr: [Byte; BUFLEN] = [0; BUFLEN];
+
+    unsafe {
+        if *zlib_version != ZLIB_VERSION.as_ptr().read() {
+            eprintln!("incompatible zlib version");
+            exit(1);
+
+        } else if CStr::from_ptr(zlib_version) != ZLIB_VERSION {
+            eprintln!("warning: different zlib version");
+        }
+        test_compress();
+
+        test_gzio(
+            argv.get(1).map_or(c"foo.gz", |arg| arg),
+            argv.get(2).map_or(c"foo.gz", |arg| arg),
+        );
+
+        test_deflate(&mut compr);
+
+        test_inflate(&mut compr);
+    }
+
+    exit(0);
+}
