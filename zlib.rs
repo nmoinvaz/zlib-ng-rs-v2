@@ -1,5 +1,5 @@
 /* zlib.rs -- interface of the 'zlib' general purpose compression library
-  version 1.2.3.2, September 3rd, 2006
+  version 1.2.3.3, October 2nd, 2006
 
   Copyright (C) 1995-2006 Jean-loup Gailly and Mark Adler
 
@@ -32,8 +32,8 @@ use core::ffi::{CStr, c_char, c_int, c_uchar, c_uint};
 
 pub use crate::zconf::*;
 
-pub const ZLIB_VERSION: &CStr = c"1.2.3.2";
-pub const ZLIB_VERNUM: c_int = 0x1232;
+pub const ZLIB_VERSION: &CStr = c"1.2.3.3";
+pub const ZLIB_VERNUM: c_int = 0x1233;
 pub const ZLIB_VER_MAJOR: c_int = 1;
 pub const ZLIB_VER_MINOR: c_int = 2;
 pub const ZLIB_VER_REVISION: c_int = 3;
@@ -1045,8 +1045,9 @@ pub use crate::uncompr::uncompress;
 
 pub type gzFile = voidp;
 
-pub use crate::gzio::gzopen;
 /*
+pub unsafe extern "C" fn gzopen(path: *const c_char, mode: *const c_char) -> gzFile;
+
      Opens a gzip (.gz) file for reading or writing. The mode parameter
    is as in fopen ("rb" or "wb") but can also include a compression level
    ("wb9") or a strategy: 'f' for filtered data as in "wb6f", 'h' for
@@ -1164,8 +1165,9 @@ pub use crate::gzio::gzflush;
    degrade compression.
 */
 
-pub use crate::gzio::gzseek;
 /*
+pub unsafe extern "C" fn gzseek(file: gzFile, offset: z_off_t, whence: c_int) -> z_off_t;
+
       Sets the starting position for the next gzread or gzwrite on the
    given compressed file. The offset represents a number of bytes in the
    uncompressed data stream. The whence parameter is defined as in lseek(2);
@@ -1188,8 +1190,9 @@ pub use crate::gzio::gzrewind;
    gzrewind(file) is equivalent to (int)gzseek(file, 0L, SEEK_SET)
 */
 
-pub use crate::gzio::gztell;
 /*
+pub unsafe extern "C" fn gztell(file: gzFile) -> z_off_t;
+
      Returns the starting position for the next gzread or gzwrite on the
    given compressed file. This position represents a number of bytes in the
    uncompressed data stream.
@@ -1260,8 +1263,9 @@ pub use crate::adler32::adler32;
      if (adler != original_adler) error();
 */
 
-pub use crate::adler32::adler32_combine;
 /*
+pub unsafe extern "C" fn adler32_combine(adler1: uLong, adler2: uLong, len2: z_off_t) -> uLong;
+
      Combine two Adler-32 checksums into one.  For two sequences of bytes, seq1
    and seq2 with lengths len1 and len2, Adler-32 checksums were calculated for
    each, adler1 and adler2.  adler32_combine() returns the Adler-32 checksum of
@@ -1284,8 +1288,9 @@ pub use crate::crc32::crc32;
      if (crc != original_crc) error();
 */
 
-pub use crate::crc32::crc32_combine;
 /*
+pub unsafe extern "C" fn crc32_combine(crc1: uLong, crc2: uLong, len2: z_off_t) -> uLong;
+
      Combine two CRC-32 check values into one.  For two sequences of bytes,
    seq1 and seq2 with lengths len1 and len2, CRC-32 check values were
    calculated for each, crc1 and crc2.  crc32_combine() returns the CRC-32
@@ -1324,6 +1329,17 @@ pub unsafe fn inflateBackInit(strm: *mut z_stream, windowBits: c_int, window: *m
     inflateBackInit_(strm, windowBits, window, ZLIB_VERSION.as_ptr(), size_of::<z_stream>() as c_int)
 }
 
+#[cfg(feature = "_largefile64_source")]
+pub use crate::gzio::{gzopen64, gzseek64, gztell64};
+#[cfg(feature = "_largefile64_source")]
+pub use crate::adler32::adler32_combine64;
+#[cfg(feature = "_largefile64_source")]
+pub use crate::crc32::crc32_combine64;
+
+pub use crate::gzio::{gzopen, gzseek, gztell};
+pub use crate::adler32::adler32_combine;
+pub use crate::crc32::crc32_combine;
+
 #[repr(C)]
 pub struct internal_state {
     dummy: c_int,
@@ -1332,3 +1348,4 @@ pub struct internal_state {
 pub use crate::zutil::zError;
 pub use crate::inflate::inflateSyncPoint;
 pub use crate::crc32::get_crc_table;
+pub use crate::inflate::inflateUndermine;

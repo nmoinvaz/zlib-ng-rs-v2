@@ -69,6 +69,19 @@ pub const OS_CODE: c_int = 0x0b;
 #[cfg(not(any(windows, target_vendor = "apple")))]
 pub const OS_CODE: c_int = 0x03; /* assume Unix */
 
+#[cfg(feature = "_largefile64_source")]
+macro_rules! F_OPEN64 {
+    ($name:expr, $mode:expr) => {
+        fopen64($name, $mode)
+    };
+}
+#[cfg(not(feature = "_largefile64_source"))]
+macro_rules! F_OPEN64 {
+    ($name:expr, $mode:expr) => {
+        fopen($name, $mode)
+    };
+}
+
          /* functions */
 
 pub unsafe fn errno() -> *mut c_int {

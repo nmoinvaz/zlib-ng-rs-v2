@@ -9,7 +9,7 @@
  */
 
 /* inffast.rs -- fast decoding
- * Copyright (C) 1995-2004 Mark Adler
+ * Copyright (C) 1995-2006 Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -106,7 +106,7 @@ pub unsafe fn inflate_fast(
     let dcode: *const code;     /* local strm->distcode */
     let lmask: c_uint;          /* mask for first level of length codes */
     let dmask: c_uint;          /* mask for first level of distance codes */
-    let mut this: code;         /* retrieved table entry */
+    let mut here: code;         /* retrieved table entry */
     let mut op: c_uint;         /* code bits, operation, extra bits, or */
                                 /*  window position, window bytes to copy */
     let mut len: c_uint;        /* match length, unused bytes */
@@ -144,18 +144,18 @@ pub unsafe fn inflate_fast(
             hold += (*PUP!(r#in) as c_ulong) << bits;
             bits += 8;
         }
-        this = *lcode.add((hold & lmask as c_ulong) as usize);
+        here = *lcode.add((hold & lmask as c_ulong) as usize);
         'dolen: loop {
-            op = this.bits as c_uint;
+            op = here.bits as c_uint;
             hold >>= op;
             bits -= op;
-            op = this.op as c_uint;
+            op = here.op as c_uint;
             if op == 0 { /* literal */
-                Tracecv!(this.val >= 0x20 && this.val < 0x7f, "inflate:         literal '{}'\n", this.val as u8 as char);
-                Tracecv!(this.val < 0x20 || this.val >= 0x7f, "inflate:         literal 0x{:02x}\n", this.val);
-                *PUP!(out) = this.val as c_uchar;
+                Tracecv!(here.val >= 0x20 && here.val < 0x7f, "inflate:         literal '{}'\n", here.val as u8 as char);
+                Tracecv!(here.val < 0x20 || here.val >= 0x7f, "inflate:         literal 0x{:02x}\n", here.val);
+                *PUP!(out) = here.val as c_uchar;
             } else if op & 16 != 0 { /* length base */
-                len = this.val as c_uint;
+                len = here.val as c_uint;
                 op &= 15; /* number of extra bits */
                 if op != 0 {
                     if bits < op {
@@ -173,14 +173,14 @@ pub unsafe fn inflate_fast(
                     hold += (*PUP!(r#in) as c_ulong) << bits;
                     bits += 8;
                 }
-                this = *dcode.add((hold & dmask as c_ulong) as usize);
+                here = *dcode.add((hold & dmask as c_ulong) as usize);
                 'dodist: loop {
-                    op = this.bits as c_uint;
+                    op = here.bits as c_uint;
                     hold >>= op;
                     bits -= op;
-                    op = this.op as c_uint;
+                    op = here.op as c_uint;
                     if op & 16 != 0 { /* distance base */
-                        dist = this.val as c_uint;
+                        dist = here.val as c_uint;
                         op &= 15; /* number of extra bits */
                         if bits < op {
                             hold += (*PUP!(r#in) as c_ulong) << bits;
@@ -204,9 +204,43 @@ pub unsafe fn inflate_fast(
                         if dist > op { /* see if copy from window */
                             op = dist - op; /* distance back in window */
                             if op > whave {
-                                (*strm).msg = c"invalid distance too far back".as_ptr().cast_mut();
-                                (*state).mode = BAD;
-                                break 'decode;
+                                if (*state).sane != 0 {
+                                    (*strm).msg = c"invalid distance too far back".as_ptr().cast_mut();
+                                    (*state).mode = BAD;
+                                    break 'decode;
+                                }
+                                #[cfg(feature = "inflate_allow_invalid_distance_toofar_arrr")]
+                                {
+                                    if len <= op - whave {
+                                        loop {
+                                            *PUP!(out) = 0;
+                                            len -= 1;
+                                            if len == 0 {
+                                                break;
+                                            }
+                                        }
+                                        break 'dolen;
+                                    }
+                                    len -= op - whave;
+                                    loop {
+                                        *PUP!(out) = 0;
+                                        op -= 1;
+                                        if op <= whave {
+                                            break;
+                                        }
+                                    }
+                                    if op == 0 {
+                                        from = out.wrapping_sub(dist as usize);
+                                        loop {
+                                            *PUP!(out) = *PUP!(from);
+                                            len -= 1;
+                                            if len == 0 {
+                                                break;
+                                            }
+                                        }
+                                        break 'dolen;
+                                    }
+                                }
                             }
                             from = window.wrapping_sub(OFF);
                             if write == 0 { /* very common case */
@@ -293,7 +327,7 @@ pub unsafe fn inflate_fast(
                             }
                         }
                     } else if op & 64 == 0 { /* 2nd level distance code */
-                        this = *dcode.add(this.val as usize + (hold & ((1 << op) - 1)) as usize);
+                        here = *dcode.add(here.val as usize + (hold & ((1 << op) - 1)) as usize);
                         continue 'dodist;
                     } else {
                         (*strm).msg = c"invalid distance code".as_ptr().cast_mut();
@@ -303,7 +337,7 @@ pub unsafe fn inflate_fast(
                     break;
                 }
             } else if op & 64 == 0 { /* 2nd level length code */
-                this = *lcode.add(this.val as usize + (hold & ((1 << op) - 1)) as usize);
+                here = *lcode.add(here.val as usize + (hold & ((1 << op) - 1)) as usize);
                 continue 'dolen;
             } else if op & 32 != 0 { /* end-of-block */
                 Tracevv!("inflate:         end of block\n");
