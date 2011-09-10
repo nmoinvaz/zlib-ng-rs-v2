@@ -1,5 +1,5 @@
 /* inftrees.rs -- header to use inftrees.rs
- * Copyright (C) 1995-1998 Mark Adler
+ * Copyright (C) 1995-2002 Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -46,12 +46,12 @@ pub const fn huft(Exop: Byte, Bits: Byte, base: uInt) -> inflate_huft {
 pub const MANY: usize = 1440;
 
 /* inftrees.rs -- generate Huffman trees for efficient decoding
- * Copyright (C) 1995-1998 Mark Adler
+ * Copyright (C) 1995-2002 Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
 #[used]
-pub static inflate_copyright: [u8; 47] = *b" inflate 1.1.3 Copyright 1995-1998 Mark Adler \0";
+pub static inflate_copyright: [u8; 47] = *b" inflate 1.1.4 Copyright 1995-2002 Mark Adler \0";
 /*
   If you use the zlib library in a product, an acknowledgment is welcome
   in the documentation of your product. If for some reason you cannot
@@ -117,8 +117,7 @@ const BMAX: usize = 15;   /* maximum bit length of any code */
 /* Given a list of code lengths and a maximum table size, make a set of
    tables to decode that set of codes.  Return Z_OK on success, Z_BUF_ERROR
    if the given code set is incomplete (the tables are still built in this
-   case), Z_DATA_ERROR if the input is invalid (an over-subscribed set of
-   lengths), or Z_MEM_ERROR if not enough memory. */
+   case), or Z_DATA_ERROR if the input is invalid. */
 unsafe fn huft_build(
     b: *const uIntf,            /* code lengths in bits (all assumed <= BMAX) */
     mut n: uInt,                  /* number of codes (assumed <= 288) */
@@ -293,7 +292,7 @@ unsafe fn huft_build(
 
                 /* allocate new table */
                 if *hn + z > MANY as uInt { /* (note: doesn't matter for fixed) */
-                    return Z_MEM_ERROR; /* not enough memory */
+                    return Z_DATA_ERROR; /* overflow of MANY */
                 }
                 q = hp.add(*hn as usize);
                 u[h as usize] = q;
