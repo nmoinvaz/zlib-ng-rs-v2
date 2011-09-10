@@ -1,0 +1,46 @@
+# Makefile for (static) zlib -- Microsoft (Visual) C.
+# Author: Cosmin Truta, 11-Mar-2003.
+#
+# Usage: nmake -f win32/Makefile.msc
+
+LOC =
+CARGO = cargo
+CP = copy /y
+!if "$(VSCMD_ARG_TGT_ARCH)" == "x86"
+TARGET = i686-pc-windows-msvc
+MACHINE = x86
+!else
+TARGET = x86_64-pc-windows-msvc
+MACHINE = x64
+!endif
+CARGOFLAGS = --release --target $(TARGET) --target-dir target
+FEATURES =
+
+# targets
+all: zlib.lib example.exe minigzip.exe
+
+zlib.lib: FORCE
+	$(CARGO) build $(CARGOFLAGS) --features "$(LOC) $(FEATURES)" --lib
+	$(CP) target\$(TARGET)\release\z.lib $@
+
+example.exe: FORCE
+	$(CARGO) build $(CARGOFLAGS) --features "$(LOC) $(FEATURES)" --bin example
+	$(CP) target\$(TARGET)\release\example.exe $@
+
+minigzip.exe: FORCE
+	$(CARGO) build $(CARGOFLAGS) --features "$(LOC) $(FEATURES)" --bin minigzip
+	$(CP) target\$(TARGET)\release\minigzip.exe $@
+
+FORCE:
+
+# testing
+test: example.exe minigzip.exe
+	example
+	echo hello world | minigzip | minigzip -d
+
+# cleanup
+clean:
+	-del zlib.lib
+	-del *.exp
+	-del *.exe
+	-rd /s /q target
