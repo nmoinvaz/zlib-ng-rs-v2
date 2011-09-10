@@ -14,6 +14,11 @@ use crate::trees::*;
 use crate::zutil::*;
 use core::ffi::{CStr, c_char, c_int, c_long, c_uint};
 
+/* define the no_gzip feature when compiling if you want to disable gzip header and
+   trailer creation by deflate().  no_gzip would be used to avoid linking in
+   the crc code when it is not needed.  For shared libraries, gzip encoding
+   should be left enabled. */
+
 /* ===========================================================================
  * Internal compression state.
  */
@@ -87,7 +92,7 @@ pub struct deflate_state {
     pub pending_buf_size: ulg,  /* size of pending_buf */
     pub pending_out: *mut Bytef, /* next pending byte to output to the stream */
     pub pending: c_int,         /* nb of bytes in the pending buffer */
-    pub noheader: c_int,        /* suppress zlib header and adler32 */
+    pub wrap: c_int,            /* bit 0 true for zlib, bit 1 true for gzip */
     pub data_type: Byte,        /* UNKNOWN, BINARY or ASCII */
     pub method: Byte,           /* STORED (for zip only) or DEFLATED */
     pub last_flush: c_int,      /* value of flush param for previous deflate call */
@@ -386,7 +391,7 @@ macro_rules! _tr_tally_dist {
 /* @(#) $Id$ */
 
 #[used]
-pub static deflate_copyright: [u8; 55] = *b" deflate 1.2.0.3 Copyright 1995-2003 Jean-loup Gailly \0";
+pub static deflate_copyright: [u8; 55] = *b" deflate 1.2.0.4 Copyright 1995-2003 Jean-loup Gailly \0";
 /*
   If you use the zlib library in a product, an acknowledgment is welcome
   in the documentation of your product. If for some reason you cannot
@@ -433,12 +438,12 @@ const fn config(good_length: ush, max_lazy: ush, nice_length: ush, max_chain: us
 static configuration_table: [config; 2] = [
 /*             good lazy nice chain */
 /* 0 */ config(0,    0,  0,    0, deflate_stored),  /* store only */
-/* 1 */ config(4,    4,  8,    4, deflate_fast)]; /* maximum speed, no lazy matches */
+/* 1 */ config(4,    4,  8,    4, deflate_fast)]; /* max speed, no lazy matches */
 #[cfg(not(feature = "fastest"))]
 static configuration_table: [config; 10] = [
 /*             good lazy nice chain */
 /* 0 */ config(0,    0,  0,    0, deflate_stored),  /* store only */
-/* 1 */ config(4,    4,  8,    4, deflate_fast), /* maximum speed, no lazy matches */
+/* 1 */ config(4,    4,  8,    4, deflate_fast), /* max speed, no lazy matches */
 /* 2 */ config(4,    5, 16,    8, deflate_fast),
 /* 3 */ config(4,    6, 32,   32, deflate_fast),
 
@@ -447,7 +452,7 @@ static configuration_table: [config; 10] = [
 /* 6 */ config(8,   16, 128, 128, deflate_slow),
 /* 7 */ config(8,   32, 128, 256, deflate_slow),
 /* 8 */ config(32, 128, 258, 1024, deflate_slow),
-/* 9 */ config(32, 258, 258, 4096, deflate_slow)]; /* maximum compression */
+/* 9 */ config(32, 258, 258, 4096, deflate_slow)]; /* max compression */
 
 /* Note: the deflate() code requires max_lazy >= MIN_MATCH and max_chain >= 4
  * For deflate_fast() (levels <= 3) good is ignored and lazy has a different
@@ -530,7 +535,7 @@ pub unsafe extern "C" fn deflateInit2_(
     stream_size: c_int,
 ) -> c_int {
     let s: *mut deflate_state;
-    let mut noheader: c_int = 0;
+    let mut wrap: c_int = 1;
     static my_version: &CStr = ZLIB_VERSION;
 
     let overlay: *mut ushf;
@@ -564,9 +569,12 @@ pub unsafe extern "C" fn deflateInit2_(
         level = 6;
     }
 
-    if windowBits < 0 { /* undocumented feature: suppress zlib header */
-        noheader = 1;
-        windowBits = -windowBits;
+    if windowBits < 0 { /* suppress zlib wrapper */
+        wrap = 0;
+        windowBits = windowBits.wrapping_neg();
+    } else if cfg!(not(feature = "no_gzip")) && windowBits > 15 {
+        wrap = 2; /* write gzip wrapper instead */
+        windowBits -= 16;
     }
     if memLevel < 1 || memLevel > MAX_MEM_LEVEL || method != Z_DEFLATED ||
         windowBits < 8 || windowBits > 15 || level < 0 || level > 9 ||
@@ -583,7 +591,7 @@ pub unsafe extern "C" fn deflateInit2_(
     (*strm).state = s as *mut internal_state;
     (*s).strm = strm;
 
-    (*s).noheader = noheader;
+    (*s).wrap = wrap;
     (*s).w_bits = windowBits as uInt;
     (*s).w_size = 1 << (*s).w_bits;
     (*s).w_mask = (*s).w_size - 1;
@@ -632,12 +640,13 @@ pub unsafe extern "C" fn deflateSetDictionary(
     let mut hash_head: IPos = 0;
 
     if strm.is_null() || (*strm).state.is_null() || dictionary.is_null() ||
-        ((*((*strm).state as *mut deflate_state)).noheader == 0 && (*((*strm).state as *mut deflate_state)).status != INIT_STATE) {
+        (*((*strm).state as *mut deflate_state)).wrap == 2 ||
+        ((*((*strm).state as *mut deflate_state)).wrap == 1 && (*((*strm).state as *mut deflate_state)).status != INIT_STATE) {
         return Z_STREAM_ERROR;
     }
 
     s = (*strm).state as *mut deflate_state;
-    if (*s).noheader == 0 {
+    if (*s).wrap != 0 {
         (*strm).adler = adler32((*strm).adler, dictionary, dictLength);
     }
 
@@ -686,11 +695,15 @@ pub unsafe extern "C" fn deflateReset(strm: z_streamp) -> c_int {
     (*s).pending = 0;
     (*s).pending_out = (*s).pending_buf;
 
-    if (*s).noheader < 0 {
-        (*s).noheader = 0; /* was set to -1 by deflate(..., Z_FINISH); */
+    if (*s).wrap < 0 {
+        (*s).wrap = -(*s).wrap; /* was made negative by deflate(..., Z_FINISH); */
     }
-    (*s).status = if (*s).noheader != 0 { BUSY_STATE } else { INIT_STATE };
-    (*strm).adler = 1;
+    (*s).status = if (*s).wrap != 0 { INIT_STATE } else { BUSY_STATE };
+    (*strm).adler = if cfg!(not(feature = "no_gzip")) && (*s).wrap == 2 {
+        crc32(0, core::ptr::null_mut(), 0)
+    } else {
+        adler32(0, core::ptr::null_mut(), 0)
+    };
     (*s).last_flush = Z_NO_FLUSH;
 
     _tr_init(s);
@@ -752,7 +765,7 @@ pub unsafe extern "C" fn deflateParams(strm: z_streamp, mut level: c_int, strate
  * can emit on compressed data for some combinations of the parameters.
  *
  * This function could be more sophisticated to provide closer upper bounds
- * for every combination of windowBits and memLevel, as well as noheader.
+ * for every combination of windowBits and memLevel, as well as wrap.
  * But even the conservative upper bound of about 14% expansion does not
  * seem onerous for output buffer allocation.
  */
@@ -843,36 +856,56 @@ pub unsafe extern "C" fn deflate(strm: z_streamp, flush: c_int) -> c_int {
     old_flush = (*s).last_flush;
     (*s).last_flush = flush;
 
-    /* Write the zlib header */
+    /* Write the header */
     if (*s).status == INIT_STATE {
-
-        let mut header: uInt = (Z_DEFLATED as uInt + (((*s).w_bits - 8) << 4)) << 8;
-        let level_flags: uInt;
-
-        if (*s).strategy >= Z_HUFFMAN_ONLY || (*s).level < 2 {
-            level_flags = 0;
-        } else if (*s).level < 6 {
-            level_flags = 1;
-        } else if (*s).level == 6 {
-            level_flags = 2;
+        if cfg!(not(feature = "no_gzip")) && (*s).wrap == 2 {
+            put_byte!(s, 31);
+            put_byte!(s, 139);
+            put_byte!(s, 8);
+            put_byte!(s, 0);
+            put_byte!(s, 0);
+            put_byte!(s, 0);
+            put_byte!(s, 0);
+            put_byte!(s, 0);
+            put_byte!(s, if (*s).level == 9 {
+                2
+            } else if (*s).strategy >= Z_HUFFMAN_ONLY || (*s).level < 2 {
+                4
+            } else {
+                0
+            });
+            put_byte!(s, 255);
+            (*s).status = BUSY_STATE;
+            (*strm).adler = crc32(0, core::ptr::null_mut(), 0);
         } else {
-            level_flags = 3;
-        }
-        header |= level_flags << 6;
-        if (*s).strstart != 0 {
-            header |= PRESET_DICT;
-        }
-        header += 31 - (header % 31);
+            let mut header: uInt = (Z_DEFLATED as uInt + (((*s).w_bits - 8) << 4)) << 8;
+            let level_flags: uInt;
 
-        (*s).status = BUSY_STATE;
-        putShortMSB(s, header);
+            if (*s).strategy >= Z_HUFFMAN_ONLY || (*s).level < 2 {
+                level_flags = 0;
+            } else if (*s).level < 6 {
+                level_flags = 1;
+            } else if (*s).level == 6 {
+                level_flags = 2;
+            } else {
+                level_flags = 3;
+            }
+            header |= level_flags << 6;
+            if (*s).strstart != 0 {
+                header |= PRESET_DICT;
+            }
+            header += 31 - (header % 31);
 
-        /* Save the adler32 of the preset dictionary: */
-        if (*s).strstart != 0 {
-            putShortMSB(s, ((*strm).adler >> 16) as uInt);
-            putShortMSB(s, ((*strm).adler & 0xffff) as uInt);
+            (*s).status = BUSY_STATE;
+            putShortMSB(s, header);
+
+            /* Save the adler32 of the preset dictionary: */
+            if (*s).strstart != 0 {
+                putShortMSB(s, ((*strm).adler >> 16) as uInt);
+                putShortMSB(s, ((*strm).adler & 0xffff) as uInt);
+            }
+            (*strm).adler = adler32(0, core::ptr::null_mut(), 0);
         }
-        (*strm).adler = 1;
     }
 
     /* Flush as much pending output as possible */
@@ -950,18 +983,31 @@ pub unsafe extern "C" fn deflate(strm: z_streamp, flush: c_int) -> c_int {
     if flush != Z_FINISH {
         return Z_OK;
     }
-    if (*s).noheader != 0 {
+    if (*s).wrap <= 0 {
         return Z_STREAM_END;
     }
 
-    /* Write the zlib trailer (adler32) */
-    putShortMSB(s, ((*strm).adler >> 16) as uInt);
-    putShortMSB(s, ((*strm).adler & 0xffff) as uInt);
+    /* Write the trailer */
+    if cfg!(not(feature = "no_gzip")) && (*s).wrap == 2 {
+        put_byte!(s, (*strm).adler & 0xff);
+        put_byte!(s, ((*strm).adler >> 8) & 0xff);
+        put_byte!(s, ((*strm).adler >> 16) & 0xff);
+        put_byte!(s, ((*strm).adler >> 24) & 0xff);
+        put_byte!(s, (*strm).total_in & 0xff);
+        put_byte!(s, ((*strm).total_in >> 8) & 0xff);
+        put_byte!(s, ((*strm).total_in >> 16) & 0xff);
+        put_byte!(s, ((*strm).total_in >> 24) & 0xff);
+    } else {
+        putShortMSB(s, ((*strm).adler >> 16) as uInt);
+        putShortMSB(s, ((*strm).adler & 0xffff) as uInt);
+    }
     flush_pending(strm);
     /* If avail_out is zero, the application will call deflate again
      * to flush the rest.
      */
-    (*s).noheader = -1; /* write the trailer only once! */
+    if (*s).wrap > 0 {
+        (*s).wrap = -(*s).wrap; /* write the trailer only once! */
+    }
     if (*s).pending != 0 { Z_OK } else { Z_STREAM_END }
 }
 
@@ -1075,8 +1121,10 @@ unsafe fn read_buf(strm: z_streamp, buf: *mut Bytef, size: c_uint) -> c_int {
 
     (*strm).avail_in -= len;
 
-    if (*state).noheader == 0 {
+    if (*state).wrap == 1 {
         (*strm).adler = adler32((*strm).adler, (*strm).next_in, len);
+    } else if cfg!(not(feature = "no_gzip")) && (*state).wrap == 2 {
+        (*strm).adler = crc32((*strm).adler, (*strm).next_in, len);
     }
     zmemcpy(buf, (*strm).next_in, len);
     (*strm).next_in = (*strm).next_in.add(len as usize);
@@ -1423,7 +1471,7 @@ unsafe fn fill_window(s: *mut deflate_state) {
 
             } else if more == c_uint::MAX {
                 /* Very unlikely, but possible on 16 bit machine if
-                 * strstart == 0 && lookahead == 1 (input done one byte at time)
+                 * strstart == 0 && lookahead == 1 (input done a byte at time)
                  */
                 more -= 1;
             }
@@ -1686,7 +1734,7 @@ unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
             if cfg!(not(feature = "fastest")) &&
                 (*s).match_length <= (*s).max_insert_length() &&
                 (*s).lookahead >= MIN_MATCH {
-                (*s).match_length -= 1; /* string at strstart already in hash table */
+                (*s).match_length -= 1; /* string at strstart already in table */
                 loop {
                     (*s).strstart += 1;
                     INSERT_STRING!(s, (*s).strstart, hash_head);

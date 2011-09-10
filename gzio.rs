@@ -687,7 +687,7 @@ pub unsafe extern "C" fn gzprintf(file: gzFile, format: *const c_char, va: ...) 
             len = vsnprintf(buf.as_mut_ptr(), size_of_val(&buf), format, va);
         }
     }
-    if len <= 0 || len as usize >= size_of_val(&buf) || buf[size_of_val(&buf) - 1] != 0 {
+    if len <= 0 || len >= size_of_val(&buf) as c_int || buf[size_of_val(&buf) - 1] != 0 {
         return 0;
     }
     gzwrite(file, buf.as_ptr() as voidpc, len as c_uint)
