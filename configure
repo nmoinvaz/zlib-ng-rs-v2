@@ -64,7 +64,7 @@ Darwin*)   shared_ext='.dylib'
            SHAREDLIB=libz$shared_ext
            SHAREDLIBV=libz.$VER$shared_ext
            SHAREDLIBM=libz.$VER1$shared_ext
-           LDSHARED=${LDSHARED-"env RUSTFLAGS=-Clink-arg=-Wl,-install_name,$libdir/$SHAREDLIBV,-compatibility_version,$VER2,-current_version,$VER $CARGO rustc --crate-type cdylib"};;
+           LDSHARED=${LDSHARED-"env RUSTFLAGS=-Clink-arg=-Wl,-install_name,$libdir/$SHAREDLIBM,-compatibility_version,$VER1,-current_version,$VER $CARGO rustc --crate-type cdylib"};;
 *)             LDSHARED=${LDSHARED-"$CARGO rustc --crate-type cdylib"};;
 esac
 

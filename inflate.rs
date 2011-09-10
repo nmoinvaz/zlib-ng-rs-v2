@@ -93,6 +93,7 @@ pub struct inflate_state {
     pub wrap: c_int,            /* bit 0 true for zlib, bit 1 true for gzip */
     pub havedict: c_int,        /* true if dictionary provided */
     pub flags: c_int,           /* gzip header method and flags (0 if zlib) */
+    pub dmax: c_uint,           /* zlib header max distance (inflate_strict) */
     pub check: c_ulong,         /* protected copy of check value */
     pub total: c_ulong,         /* protected copy of output count */
     pub head: gz_headerp,       /* where to save gzip header information */
@@ -224,6 +225,7 @@ pub unsafe extern "C" fn inflateReset(strm: z_streamp) -> c_int {
     (*state).mode = HEAD;
     (*state).last = 0;
     (*state).havedict = 0;
+    (*state).dmax = 32768;
     (*state).head = null_mut();
     (*state).wsize = 0;
     (*state).whave = 0;
@@ -777,11 +779,13 @@ pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
                     continue;
                 }
                 DROPBITS!(4);
-                if BITS!(4) + 8 > (*state).wbits {
+                len = BITS!(4) + 8;
+                if len > (*state).wbits {
                     (*strm).msg = c"invalid window size".as_ptr().cast_mut();
                     (*state).mode = BAD;
                     continue;
                 }
+                (*state).dmax = 1 << len;
                 Tracev!("inflate:   zlib header ok\n");
                 (*state).check = adler32(0, null_mut(), 0);
                 (*strm).adler = (*state).check;
@@ -1266,6 +1270,12 @@ pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
                     (*state).offset += BITS!((*state).extra);
                     DROPBITS!((*state).extra);
                 }
+                #[cfg(feature = "inflate_strict")]
+                if (*state).offset > (*state).dmax {
+                    (*strm).msg = c"invalid distance too far back".as_ptr().cast_mut();
+                    (*state).mode = BAD;
+                    continue;
+                }
                 if (*state).offset > (*state).whave + out - left {
                     (*strm).msg = c"invalid distance too far back".as_ptr().cast_mut();
                     (*state).mode = BAD;
@@ -1617,8 +1627,8 @@ pub unsafe extern "C" fn inflateCopy(dest: z_streamp, source: z_streamp) -> c_in
     }
 
     /* copy state */
-    *dest = *source;
-    *copy = *state;
+    zmemcpy(dest as *mut Bytef, source as *const Bytef, size_of::<z_stream>() as uInt);
+    zmemcpy(copy as *mut Bytef, state as *const Bytef, size_of::<inflate_state>() as uInt);
     let codes = &raw const (*state).codes as usize;
     let copied = &raw mut (*copy).codes as *mut u8;
     (*copy).lencode = copied.wrapping_add(((*state).lencode as usize).wrapping_sub(codes)) as *const code;
