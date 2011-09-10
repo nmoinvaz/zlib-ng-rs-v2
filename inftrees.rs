@@ -69,7 +69,7 @@ pub enum codetype {
 const MAXBITS: usize = 15;
 
 #[unsafe(no_mangle)]
-pub static inflate_copyright: [u8; 49] = *b" inflate 1.2.3.2 Copyright 1995-2006 Mark Adler \0";
+pub static inflate_copyright: [u8; 49] = *b" inflate 1.2.3.3 Copyright 1995-2006 Mark Adler \0";
 /*
   If you use the zlib library in a product, an acknowledgment is welcome
   in the documentation of your product. If for some reason you cannot
@@ -111,7 +111,7 @@ pub unsafe fn inflate_table(
     let mut fill: c_uint;         /* index for replicating entries */
     let mut low: c_uint;          /* low bits for current root entry */
     let mask: c_uint;             /* mask for low root bits */
-    let mut this: code = code(0, 0, 0); /* table entry for duplication */
+    let mut here: code = code(0, 0, 0); /* table entry for duplication */
     let mut next: *mut code;      /* next available space in table */
     let mut base: *const c_ushort;  /* base value table to use */
     let mut extra: *const c_ushort; /* extra bits table to use */
@@ -123,7 +123,7 @@ pub unsafe fn inflate_table(
         35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258, 0, 0];
     static lext: [c_ushort; 31] = [ /* Length codes 257..285 extra */
         16, 16, 16, 16, 16, 16, 16, 16, 17, 17, 17, 17, 18, 18, 18, 18,
-        19, 19, 19, 19, 20, 20, 20, 20, 21, 21, 21, 21, 16, 192, 204];
+        19, 19, 19, 19, 20, 20, 20, 20, 21, 21, 21, 21, 16, 201, 203];
     static dbase: [c_ushort; 32] = [ /* Distance codes 0..29 base */
         1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193,
         257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145,
@@ -185,12 +185,12 @@ pub unsafe fn inflate_table(
         root = max;
     }
     if max == 0 { /* no symbols to code at all */
-        this.op = 64; /* invalid code marker */
-        this.bits = 1;
-        this.val = 0;
-        **table = this; /* make a table to force an error */
+        here.op = 64; /* invalid code marker */
+        here.bits = 1;
+        here.val = 0;
+        **table = here; /* make a table to force an error */
         *table = (*table).add(1);
-        **table = this;
+        **table = here;
         *table = (*table).add(1);
         *bits = 1;
         return 0; /* no symbols, but wait for decoding to report error */
@@ -306,17 +306,17 @@ pub unsafe fn inflate_table(
     /* process all codes and make table entries */
     loop {
         /* create table entry */
-        this.bits = (len - drop) as c_uchar;
+        here.bits = (len - drop) as c_uchar;
         let symbol = *work.add(sym as usize);
         if (symbol as c_int) < end {
-            this.op = 0;
-            this.val = symbol;
+            here.op = 0;
+            here.val = symbol;
         } else if symbol as c_int > end {
-            this.op = *extra.wrapping_add(symbol as usize) as c_uchar;
-            this.val = *base.wrapping_add(symbol as usize);
+            here.op = *extra.wrapping_add(symbol as usize) as c_uchar;
+            here.val = *base.wrapping_add(symbol as usize);
         } else {
-            this.op = 32 + 64; /* end of block */
-            this.val = 0;
+            here.op = 32 + 64; /* end of block */
+            here.val = 0;
         }
 
         /* replicate for those indices with low len bits equal to huff */
@@ -325,7 +325,7 @@ pub unsafe fn inflate_table(
         min = fill; /* save offset to next table */
         loop {
             fill -= incr;
-            *next.add(((huff >> drop) + fill) as usize) = this;
+            *next.add(((huff >> drop) + fill) as usize) = here;
             if fill == 0 {
                 break;
             }
@@ -396,20 +396,20 @@ pub unsafe fn inflate_table(
        through high index bits.  When the current sub-table is filled, the loop
        drops back to the root table to fill in any remaining entries there.
      */
-    this.op = 64; /* invalid code marker */
-    this.bits = (len - drop) as c_uchar;
-    this.val = 0;
+    here.op = 64; /* invalid code marker */
+    here.bits = (len - drop) as c_uchar;
+    here.val = 0;
     while huff != 0 {
         /* when done with sub-table, drop back to root table */
         if drop != 0 && (huff & mask) != low {
             drop = 0;
             len = root;
             next = *table;
-            this.bits = len as c_uchar;
+            here.bits = len as c_uchar;
         }
 
         /* put invalid code marker in table */
-        *next.add((huff >> drop) as usize) = this;
+        *next.add((huff >> drop) as usize) = here;
 
         /* backwards increment the len-bit code huff */
         incr = 1 << (len - 1);

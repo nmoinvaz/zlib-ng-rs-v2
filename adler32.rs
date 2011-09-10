@@ -1,5 +1,5 @@
 /* adler32.rs -- compute the Adler-32 checksum of a data stream
- * Copyright (C) 1995-2004 Mark Adler
+ * Copyright (C) 1995-2006 Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -202,14 +202,17 @@ pub unsafe extern "C" fn adler32(mut adler: uLong, mut buf: *const Bytef, mut le
 }
 
 /* ========================================================================= */
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn adler32_combine(adler1: uLong, adler2: uLong, len2: z_off_t) -> uLong {
+unsafe fn adler32_combine_(adler1: uLong, adler2: uLong, len2: off64_t) -> uLong {
     let mut sum1: c_ulong;
     let mut sum2: c_ulong;
     let rem: c_uint;
 
     /* the derivation of this formula is left as an exercise for the reader */
-    rem = (len2 as c_ulong % BASE) as c_uint;
+    rem = if size_of::<off64_t>() > size_of::<c_ulong>() {
+        (len2 % BASE as off64_t) as c_uint
+    } else {
+        (len2 as c_ulong % BASE) as c_uint
+    };
     sum1 = adler1 & 0xffff;
     sum2 = rem as c_ulong * sum1;
     MOD!(sum2);
@@ -228,4 +231,15 @@ pub unsafe extern "C" fn adler32_combine(adler1: uLong, adler2: uLong, len2: z_o
         sum2 -= BASE;
     }
     sum1 | (sum2 << 16)
+}
+
+/* ========================================================================= */
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn adler32_combine(adler1: uLong, adler2: uLong, len2: z_off_t) -> uLong {
+    adler32_combine_(adler1, adler2, len2 as off64_t)
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn adler32_combine64(adler1: uLong, adler2: uLong, len2: off64_t) -> uLong {
+    adler32_combine_(adler1, adler2, len2)
 }
