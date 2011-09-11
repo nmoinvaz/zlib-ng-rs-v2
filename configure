@@ -37,7 +37,7 @@ case "$1" in
       echo 'usage:'
       echo '  configure [--prefix=PREFIX]  [--eprefix=EXPREFIX]'
       echo '    [--static] [--64] [--libdir=LIBDIR] [--sharedlibdir=LIBDIR]'
-      echo '    [--includedir=INCLUDEDIR]'
+      echo '    [--includedir=INCLUDEDIR] [--archs="-arch i386 -arch x86_64"]'
         exit 0;;
     -p*=* | --prefix=*) prefix=`echo $1 | sed 's/.*=//'`; shift;;
     -e*=* | --eprefix=*) exec_prefix=`echo $1 | sed 's/.*=//'`; shift;;
@@ -52,6 +52,7 @@ case "$1" in
     -s* | --shared | --enable-shared) shared=1; shift;;
     -t | --static) shared=0; shift;;
     -6* | --64) echo "ignored option: --64"; shift;;
+    -a*=* | --archs=*) echo "ignored option: --archs"; shift;;
     --sysconfdir=*) echo "ignored option: --sysconfdir"; shift;;
     --localstatedir=*) echo "ignored option: --localstatedir"; shift;;
     *) echo "unknown option: $1"; echo "$0 --help for help"; exit 1;;
@@ -65,10 +66,11 @@ if test -z "$uname"; then
   uname=`(uname -s || echo unknown) 2>/dev/null`
 fi
 case "$uname" in
-Linux* | linux* | GNU | GNU/* | *BSD | DragonFly) LDSHARED=${LDSHARED-"env RUSTFLAGS=-Clink-arg=-Wl,-soname,libz.so.1 $CARGO rustc --crate-type cdylib"};;
+Linux* | linux* | GNU | GNU/* | *BSD | *bsd* | DragonFly | solaris*) LDSHARED=${LDSHARED-"env RUSTFLAGS=-Clink-arg=-Wl,-soname,libz.so.1 $CARGO rustc --crate-type cdylib"};;
 CYGWIN* | Cygwin* | cygwin* | OS/2* | MINGW* | mingw*)
            EXE='.exe';;
-Darwin*)   shared_ext='.dylib'
+Darwin* | darwin*)
+           shared_ext='.dylib'
            SHAREDLIB=libz$shared_ext
            SHAREDLIBV=libz.$VER$shared_ext
            SHAREDLIBM=libz.$VER1$shared_ext
