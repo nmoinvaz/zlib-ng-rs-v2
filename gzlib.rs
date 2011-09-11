@@ -38,6 +38,11 @@ unsafe fn gz_reset(state: gz_statep) {
 unsafe fn gz_open(path: *const c_char, fd: c_int, mut mode: *const c_char) -> gzFile {
     let state: gz_statep;
 
+    /* check input */
+    if path.is_null() {
+        return null_mut();
+    }
+
     /* allocate gzFile structure to return */
     state = malloc(size_of::<gz_state>()) as gz_statep;
     if state.is_null() {
