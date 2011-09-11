@@ -1,5 +1,5 @@
 /* adler32.rs -- compute the Adler-32 checksum of a data stream
- * Copyright (C) 1995-2007 Mark Adler
+ * Copyright (C) 1995-2011 Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -31,80 +31,48 @@ macro_rules! DO16 {
     ($buf:ident, $($s:ident),*) => { DO8!($buf, 0, $($s),*); DO8!($buf, 8, $($s),*); };
 }
 
-/* use NO_DIVIDE if your processor does not do division in hardware */
+/* use NO_DIVIDE if your processor does not do division in hardware --
+   try it both ways to see which is faster */
+/* note that this assumes BASE is 65521, where 65536 % 65521 == 15
+   (thank you to John Reiser for pointing this out) */
 #[cfg(feature = "no_divide")]
-macro_rules! MOD {
+macro_rules! CHOP {
     ($a:ident) => {
-        if $a >= (BASE << 16) {
-            $a -= BASE << 16;
-        }
-        if $a >= (BASE << 15) {
-            $a -= BASE << 15;
-        }
-        if $a >= (BASE << 14) {
-            $a -= BASE << 14;
-        }
-        if $a >= (BASE << 13) {
-            $a -= BASE << 13;
-        }
-        if $a >= (BASE << 12) {
-            $a -= BASE << 12;
-        }
-        if $a >= (BASE << 11) {
-            $a -= BASE << 11;
-        }
-        if $a >= (BASE << 10) {
-            $a -= BASE << 10;
-        }
-        if $a >= (BASE << 9) {
-            $a -= BASE << 9;
-        }
-        if $a >= (BASE << 8) {
-            $a -= BASE << 8;
-        }
-        if $a >= (BASE << 7) {
-            $a -= BASE << 7;
-        }
-        if $a >= (BASE << 6) {
-            $a -= BASE << 6;
-        }
-        if $a >= (BASE << 5) {
-            $a -= BASE << 5;
-        }
-        if $a >= (BASE << 4) {
-            $a -= BASE << 4;
-        }
-        if $a >= (BASE << 3) {
-            $a -= BASE << 3;
-        }
-        if $a >= (BASE << 2) {
-            $a -= BASE << 2;
-        }
-        if $a >= (BASE << 1) {
-            $a -= BASE << 1;
-        }
+        let tmp = $a >> 16;
+        $a &= 0xffff;
+        $a += (tmp << 4) - tmp;
+    };
+}
+#[cfg(feature = "no_divide")]
+macro_rules! MOD28 {
+    ($a:ident) => {
+        CHOP!($a);
         if $a >= BASE {
             $a -= BASE;
         }
     };
 }
 #[cfg(feature = "no_divide")]
-macro_rules! MOD4 {
+macro_rules! MOD {
     ($a:ident) => {
-        if $a >= (BASE << 4) {
-            $a -= BASE << 4;
-        }
-        if $a >= (BASE << 3) {
-            $a -= BASE << 3;
-        }
-        if $a >= (BASE << 2) {
-            $a -= BASE << 2;
-        }
-        if $a >= (BASE << 1) {
-            $a -= BASE << 1;
-        }
-        if $a >= BASE {
-            $a -= BASE;
+        CHOP!($a);
+        MOD28!($a);
+    };
+}
+#[cfg(feature = "no_divide")]
+macro_rules! MOD63 {
+    ($a:ident) => { /* this assumes a is not negative */
+        let mut tmp: z_off64_t = $a >> 32;
+        $a &= 0xffffffff;
+        $a += (tmp << 8) - (tmp << 5) + tmp;
+        tmp = $a >> 16;
+        $a &= 0xffff;
+        $a += (tmp << 4) - tmp;
+        tmp = $a >> 16;
+        $a &= 0xffff;
+        $a += (tmp << 4) - tmp;
+        if $a >= BASE as z_off64_t {
+            $a -= BASE as z_off64_t;
         }
     };
 }
@@ -115,9 +83,15 @@ macro_rules! MOD {
     };
 }
 #[cfg(not(feature = "no_divide"))]
-macro_rules! MOD4 {
+macro_rules! MOD28 {
     ($a:ident) => {
         $a %= BASE;
+    };
+}
+#[cfg(not(feature = "no_divide"))]
+macro_rules! MOD63 {
+    ($a:ident) => {
+        $a %= BASE as z_off64_t;
     };
 }
 
@@ -160,7 +134,7 @@ pub unsafe extern "C" fn adler32(mut adler: uLong, mut buf: *const Bytef, mut le
         if adler >= BASE {
             adler -= BASE;
         }
-        MOD4!(sum2); /* only added so many BASE's */
+        MOD28!(sum2); /* only added so many BASE's */
         return adler | (sum2 << 16);
     }
 
@@ -202,17 +176,19 @@ pub unsafe extern "C" fn adler32(mut adler: uLong, mut buf: *const Bytef, mut le
 }
 
 /* ========================================================================= */
-unsafe fn adler32_combine_(adler1: uLong, adler2: uLong, len2: z_off64_t) -> uLong {
+unsafe fn adler32_combine_(adler1: uLong, adler2: uLong, mut len2: z_off64_t) -> uLong {
     let mut sum1: c_ulong;
     let mut sum2: c_ulong;
     let rem: c_uint;
 
+    /* for negative len, return invalid adler32 as a clue for debugging */
+    if len2 < 0 {
+        return 0xffffffff;
+    }
+
     /* the derivation of this formula is left as an exercise for the reader */
-    rem = if size_of::<z_off64_t>() > size_of::<c_ulong>() {
-        (len2 % BASE as z_off64_t) as c_uint
-    } else {
-        (len2 as c_ulong % BASE) as c_uint
-    };
+    MOD63!(len2); /* assumes len2 >= 0 */
+    rem = len2 as c_uint;
     sum1 = adler1 & 0xffff;
     sum2 = rem as c_ulong * sum1;
     MOD!(sum2);
