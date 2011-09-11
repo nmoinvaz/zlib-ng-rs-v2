@@ -1,5 +1,5 @@
 /* crc32.rs -- compute the CRC-32 of a data stream
- * Copyright (C) 1995-2006, 2010 Mark Adler
+ * Copyright (C) 1995-2006, 2010, 2011 Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
  *
  * Thanks to Rodney Brown <rbrown64@csc.com.au> for his contribution of faster
@@ -17,6 +17,8 @@
   of the crc tables.  Therefore, if you #define DYNAMIC_CRC_TABLE, you should
   first call get_crc_table() to initialize the tables before allowing more than
   one thread to use crc32().
+
+  DYNAMIC_CRC_TABLE and MAKECRCH can be #defined to write out crc32.rs.
  */
 
 use crate::zutil::*;
@@ -26,6 +28,10 @@ use core::ffi::{c_uchar, c_uint, c_ulong, c_void};
 /* Definitions for doing the crc four data bytes at a time. */
 #[cfg(not(feature = "nobyfour"))]
 type u4 = u32;
+#[cfg(not(feature = "nobyfour"))]
+type crc_table_t = u4;
+#[cfg(feature = "nobyfour")]
+type crc_table_t = c_ulong;
 #[cfg(not(feature = "nobyfour"))]
 macro_rules! REV {
     ($w:expr) => {
@@ -41,7 +47,7 @@ const TBLS: usize = 1;
 #[cfg(feature = "dynamic_crc_table")]
 static mut crc_table_empty: bool = true;
 #[cfg(feature = "dynamic_crc_table")]
-static mut crc_table: [[c_ulong; 256]; TBLS] = [[0; 256]; TBLS];
+static mut crc_table: [[crc_table_t; 256]; TBLS] = [[0; 256]; TBLS];
 
 /*
   Generate tables for a byte-wise 32-bit CRC calculation on the polynomial:
@@ -71,8 +77,8 @@ static mut crc_table: [[c_ulong; 256]; TBLS] = [[0; 256]; TBLS];
 */
 #[cfg(feature = "dynamic_crc_table")]
 unsafe fn make_crc_table() {
-    let mut c: c_ulong;
-    let mut poly: c_ulong; /* polynomial exclusive-or pattern */
+    let mut c: crc_table_t;
+    let mut poly: crc_table_t; /* polynomial exclusive-or pattern */
     /* terms of polynomial defining this crc (except x^32): */
     static mut first: bool = true; /* flag to limit concurrent making */
     static p: [c_uchar; 14] = [0, 1, 2, 4, 5, 7, 8, 10, 11, 12, 16, 22, 23, 26];
@@ -91,7 +97,7 @@ unsafe fn make_crc_table() {
 
         /* generate a crc for every 8-bit value */
         for n in 0..256 {
-            c = n as c_ulong;
+            c = n as crc_table_t;
             for _ in 0..8 {
                 c = if c & 1 != 0 { poly ^ (c >> 1) } else { c >> 1 };
             }
@@ -130,7 +136,7 @@ unsafe fn make_crc_table() {
         write!(out, "/* crc32.rs -- tables for rapid CRC calculation\n").unwrap();
         write!(out, " * Generated automatically by crc32.rs\n */\n\n").unwrap();
         write!(out, "#[cfg(not(feature = \"dynamic_crc_table\"))]\n").unwrap();
-        write!(out, "static crc_table: [[c_ulong; 256]; TBLS] = [\n  [\n").unwrap();
+        write!(out, "static crc_table: [[crc_table_t; 256]; TBLS] = [\n  [\n").unwrap();
         write_table(&mut out, &*(&raw const crc_table[0]));
         #[cfg(not(feature = "nobyfour"))]
         for k in 1..8 {
@@ -142,7 +148,7 @@ unsafe fn make_crc_table() {
 }
 
 #[cfg(feature = "makecrch")]
-fn write_table(out: &mut std::fs::File, table: &[c_ulong; 256]) {
+fn write_table(out: &mut std::fs::File, table: &[crc_table_t; 256]) {
     use std::io::Write;
 
     for n in 0..256 {
@@ -160,7 +166,7 @@ fn write_table(out: &mut std::fs::File, table: &[c_ulong; 256]) {
  */
 
 #[cfg(not(feature = "dynamic_crc_table"))]
-static crc_table: [[c_ulong; 256]; TBLS] = [
+static crc_table: [[crc_table_t; 256]; TBLS] = [
   [
     0x00000000, 0x77073096, 0xee0e612c, 0x990951ba, 0x076dc419,
     0x706af48f, 0xe963a535, 0x9e6495a3, 0x0edb8832, 0x79dcb8a4,
@@ -638,7 +644,7 @@ pub unsafe extern "C" fn crc32(mut crc: uLong, mut buf: *const Bytef, mut len: u
 
     macro_rules! DO1 {
         () => {
-            crc = crc_table[0][((crc ^ *buf as uLong) & 0xff) as usize] ^ (crc >> 8);
+            crc = crc_table[0][((crc ^ *buf as uLong) & 0xff) as usize] as uLong ^ (crc >> 8);
             buf = buf.add(1);
         };
     }
@@ -666,8 +672,8 @@ unsafe fn crc32_little(crc: c_ulong, mut buf: *const c_uchar, mut len: c_uint) -
         () => {
             c ^= *buf4;
             buf4 = buf4.add(1);
-            c = crc_table[3][(c & 0xff) as usize] as u4 ^ crc_table[2][((c >> 8) & 0xff) as usize] as u4 ^
-                crc_table[1][((c >> 16) & 0xff) as usize] as u4 ^ crc_table[0][(c >> 24) as usize] as u4;
+            c = crc_table[3][(c & 0xff) as usize] ^ crc_table[2][((c >> 8) & 0xff) as usize] ^
+                crc_table[1][((c >> 16) & 0xff) as usize] ^ crc_table[0][(c >> 24) as usize];
         };
     }
     macro_rules! DOLIT32 { () => { DOLIT4!(); DOLIT4!(); DOLIT4!(); DOLIT4!(); DOLIT4!(); DOLIT4!(); DOLIT4!(); DOLIT4!(); }; }
@@ -675,7 +681,7 @@ unsafe fn crc32_little(crc: c_ulong, mut buf: *const c_uchar, mut len: c_uint) -
     c = crc as u4;
     c = !c;
     while len != 0 && buf as usize & 3 != 0 {
-        c = crc_table[0][((c ^ *buf as u4) & 0xff) as usize] as u4 ^ (c >> 8);
+        c = crc_table[0][((c ^ *buf as u4) & 0xff) as usize] ^ (c >> 8);
         buf = buf.add(1);
         len -= 1;
     }
@@ -692,7 +698,7 @@ unsafe fn crc32_little(crc: c_ulong, mut buf: *const c_uchar, mut len: c_uint) -
     buf = buf4 as *const c_uchar;
 
     while len != 0 {
-        c = crc_table[0][((c ^ *buf as u4) & 0xff) as usize] as u4 ^ (c >> 8);
+        c = crc_table[0][((c ^ *buf as u4) & 0xff) as usize] ^ (c >> 8);
         buf = buf.add(1);
         len -= 1;
     }
@@ -710,8 +716,8 @@ unsafe fn crc32_big(crc: c_ulong, mut buf: *const c_uchar, mut len: c_uint) -> c
         () => {
             buf4 = buf4.wrapping_add(1);
             c ^= *buf4;
-            c = crc_table[4][(c & 0xff) as usize] as u4 ^ crc_table[5][((c >> 8) & 0xff) as usize] as u4 ^
-                crc_table[6][((c >> 16) & 0xff) as usize] as u4 ^ crc_table[7][(c >> 24) as usize] as u4;
+            c = crc_table[4][(c & 0xff) as usize] ^ crc_table[5][((c >> 8) & 0xff) as usize] ^
+                crc_table[6][((c >> 16) & 0xff) as usize] ^ crc_table[7][(c >> 24) as usize];
         };
     }
     macro_rules! DOBIG32 { () => { DOBIG4!(); DOBIG4!(); DOBIG4!(); DOBIG4!(); DOBIG4!(); DOBIG4!(); DOBIG4!(); DOBIG4!(); }; }
@@ -719,7 +725,7 @@ unsafe fn crc32_big(crc: c_ulong, mut buf: *const c_uchar, mut len: c_uint) -> c
     c = REV!(crc as u4);
     c = !c;
     while len != 0 && buf as usize & 3 != 0 {
-        c = crc_table[4][((c >> 24) ^ *buf as u4) as usize] as u4 ^ (c << 8);
+        c = crc_table[4][((c >> 24) ^ *buf as u4) as usize] ^ (c << 8);
         buf = buf.add(1);
         len -= 1;
     }
@@ -738,7 +744,7 @@ unsafe fn crc32_big(crc: c_ulong, mut buf: *const c_uchar, mut len: c_uint) -> c
     buf = buf4 as *const c_uchar;
 
     while len != 0 {
-        c = crc_table[4][((c >> 24) ^ *buf as u4) as usize] as u4 ^ (c << 8);
+        c = crc_table[4][((c >> 24) ^ *buf as u4) as usize] ^ (c << 8);
         buf = buf.add(1);
         len -= 1;
     }
