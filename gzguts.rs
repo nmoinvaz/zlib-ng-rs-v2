@@ -25,8 +25,9 @@ unsafe extern "C" {
     #[cfg_attr(windows, link_name = "_close")]
     pub fn close(fd: c_int) -> c_int;
     pub fn free(ptr: voidp);
-    #[cfg(not(all(feature = "_largefile64_source", any(target_os = "linux", target_os = "android"))))]
-    #[cfg_attr(windows, link_name = "_lseek")]
+    #[cfg(windows)]
+    pub fn _lseeki64(fd: c_int, offset: i64, whence: c_int) -> i64;
+    #[cfg(not(any(windows, all(feature = "_largefile64_source", any(target_os = "linux", target_os = "android")))))]
     pub fn lseek(fd: c_int, offset: off_t, whence: c_int) -> off_t;
     #[cfg(all(feature = "_largefile64_source", any(target_os = "linux", target_os = "android")))]
     pub fn lseek64(fd: c_int, offset: off64_t, whence: c_int) -> off64_t;
