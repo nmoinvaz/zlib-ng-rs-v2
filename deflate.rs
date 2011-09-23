@@ -1755,6 +1755,8 @@ unsafe fn fill_window(s: *mut deflate_state) {
     let mut more: c_uint; /* Amount of free space at the end of the window. */
     let wsize: uInt = (*s).w_size;
 
+    Assert!((*s).lookahead < MIN_LOOKAHEAD, c"already enough lookahead");
+
     loop {
         more = ((*s).window_size - (*s).lookahead as ulg - (*s).strstart as ulg) as c_uint;
 
@@ -1893,6 +1895,9 @@ unsafe fn fill_window(s: *mut deflate_state) {
             (*s).high_water += init;
         }
     }
+
+    Assert!((*s).strstart as ulg <= (*s).window_size - MIN_LOOKAHEAD as ulg,
+            c"not enough room for search");
 }
 
 /* ===========================================================================
