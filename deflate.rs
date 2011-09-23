@@ -1821,7 +1821,7 @@ unsafe fn fill_window(s: *mut deflate_state) {
             more += wsize;
         }
         if (*(*s).strm).avail_in == 0 {
-            return;
+            break;
         }
 
         /* If there was no sliding:
