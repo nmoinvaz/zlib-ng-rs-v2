@@ -594,16 +594,16 @@ pub unsafe extern "C" fn gzgets(file: gzFile, mut buf: *mut c_char, len: c_int) 
     left = len as c_uint - 1;
     while left != 0 {
         /* assure that something is in the output buffer */
-        if (*state).have == 0 {
+        while (*state).have == 0 && ((*state).strm.avail_in != 0 || (*state).eof == 0) {
             if gz_make(state) == -1 {
                 return null_mut();      /* error */
             }
-            if (*state).have == 0 {     /* end of file */
-                if buf == str {         /* got bupkus */
-                    return null_mut();
-                }
-                break;                  /* got something -- return it */
+        }
+        if (*state).have == 0 {         /* end of file */
+            if buf == str {             /* got bupkus */
+                return null_mut();
             }
+            break;                      /* got something -- return it */
         }
 
         /* look for end-of-line in current output buffer */
