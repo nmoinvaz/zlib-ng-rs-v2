@@ -163,7 +163,7 @@ pub unsafe extern "C" fn gzdopen(fd: c_int, mode: *const c_char) -> gzFile {
 
 /* -- see zlib.rs -- */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn gzbuffer(file: gzFile, size: c_uint) -> c_int {
+pub unsafe extern "C" fn gzbuffer(file: gzFile, mut size: c_uint) -> c_int {
     let state: gz_statep;
 
     /* get internal structure and check integrity */
@@ -181,8 +181,8 @@ pub unsafe extern "C" fn gzbuffer(file: gzFile, size: c_uint) -> c_int {
     }
 
     /* check and set requested size */
-    if size == 0 {
-        return -1;
+    if size < 2 {
+        size = 2; /* need two bytes to check magic header */
     }
     (*state).want = size;
     0
