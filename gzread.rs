@@ -5,7 +5,7 @@
 
 use crate::gzguts::*;
 use core::ffi::{c_char, c_int, c_uchar, c_uint};
-use core::ptr::{copy_nonoverlapping, null, null_mut};
+use core::ptr::{copy, copy_nonoverlapping, null, null_mut};
 
 /* Use read() to load a buffer -- return -1 on error, otherwise 0.  Read from
    state->fd, and update state->eof, state->err, and state->msg as appropriate.
@@ -39,53 +39,27 @@ unsafe fn gz_load(state: gz_statep, buf: *mut c_uchar, len: c_uint, have: *mut c
    error, 0 otherwise.  Note that the eof flag is set when the end of the input
    file is reached, even though there may be unused data in the buffer.  Once
    that data has been used, no more attempts will be made to read the file.
-   gz_avail() assumes that strm->avail_in == 0. */
+   If strm->avail_in != 0, then the current data is moved to the beginning of
+   the input buffer, and then the remainder of the buffer is loaded with the
+   available data from the input file. */
 unsafe fn gz_avail(state: gz_statep) -> c_int {
+    let mut got: c_uint = 0;
     let strm: z_streamp = &raw mut (*state).strm;
 
-    if (*state).err != Z_OK {
+    if (*state).err != Z_OK && (*state).err != Z_BUF_ERROR {
         return -1;
     }
     if (*state).eof == 0 {
-        if gz_load(state, (*state).r#in, (*state).size, &raw mut (*strm).avail_in) == -1 {
+        if (*strm).avail_in != 0 {
+            copy((*strm).next_in, (*state).r#in, (*strm).avail_in as usize);
+        }
+        if gz_load(state, (*state).r#in.add((*strm).avail_in as usize),
+                   (*state).size - (*strm).avail_in, &mut got) == -1 {
             return -1;
         }
+        (*strm).avail_in += got;
         (*strm).next_in = (*state).r#in;
     }
-    0
-}
-
-/* Get next byte from input, or -1 if end or error. */
-macro_rules! NEXT {
-    ($state:expr, $strm:expr) => {
-        if (*$strm).avail_in == 0 && gz_avail($state) == -1 {
-            -1
-        } else if (*$strm).avail_in == 0 {
-            -1
-        } else {
-            (*$strm).avail_in -= 1;
-            (*$strm).next_in = (*$strm).next_in.add(1);
-            *(*$strm).next_in.sub(1) as c_int
-        }
-    };
-}
-
-/* Get a four-byte little-endian integer and return 0 on success and the value
-   in *ret.  Otherwise -1 is returned and *ret is not modified. */
-unsafe fn gz_next4(state: gz_statep, ret: *mut uLong) -> c_int {
-    let ch: c_int;
-    let mut val: uLong;
-    let strm: z_streamp = &raw mut (*state).strm;
-
-    val = NEXT!(state, strm) as uLong;
-    val = val.wrapping_add(((NEXT!(state, strm) as c_uint) << 8) as uLong);
-    val = val.wrapping_add((NEXT!(state, strm) as uLong) << 16);
-    ch = NEXT!(state, strm);
-    if ch == -1 {
-        return -1;
-    }
-    val = val.wrapping_add((ch as uLong) << 24);
-    *ret = val;
     0
 }
 
@@ -93,18 +67,13 @@ unsafe fn gz_next4(state: gz_statep, ret: *mut uLong) -> c_int {
    If this is the first time in, allocate required memory.  state->how will be
    left unchanged if there is no more input data available, will be set to COPY
    if there is no gzip header and direct copying will be performed, or it will
-   be set to GZIP for decompression, and the gzip header will be skipped so
-   that the next available input data is the raw deflate stream.  If direct
-   copying, then leftover input data from the input buffer will be copied to
-   the output buffer.  In that case, all further file reads will be directly to
-   either the output buffer or a user buffer.  If decompressing, the inflate
-   state and the check value will be initialized.  gz_head() will return 0 on
-   success or -1 on failure.  Failures may include read errors or gzip header
-   errors.  */
-unsafe fn gz_head(state: gz_statep) -> c_int {
+   be set to GZIP for decompression.  If direct copying, then leftover input
+   data from the input buffer will be copied to the output buffer.  In that
+   case, all further file reads will be directly to either the output buffer or
+   a user buffer.  If decompressing, the inflate state will be initialized.
+   gz_look() will return 0 on success or -1 on failure. */
+unsafe fn gz_look(state: gz_statep) -> c_int {
     let strm: z_streamp = &raw mut (*state).strm;
-    let flags: c_int;
-    let mut len: c_uint;
 
     /* allocate read buffers and inflate memory */
     if (*state).size == 0 {
@@ -129,7 +98,7 @@ unsafe fn gz_head(state: gz_statep) -> c_int {
         (*state).strm.opaque = null_mut();
         (*state).strm.avail_in = 0;
         (*state).strm.next_in = null_mut();
-        if inflateInit2(&raw mut (*state).strm, -15) != Z_OK { /* raw inflate */
+        if inflateInit2(&raw mut (*state).strm, 15 + 16) != Z_OK { /* gunzip */
             free((*state).out as voidp);
             free((*state).r#in as voidp);
             (*state).size = 0;
@@ -138,8 +107,8 @@ unsafe fn gz_head(state: gz_statep) -> c_int {
         }
     }
 
-    /* get some data in the input buffer */
-    if (*strm).avail_in == 0 {
+    /* get at least the magic bytes in the input buffer */
+    if (*strm).avail_in < 2 {
         if gz_avail(state) == -1 {
             return -1;
         }
@@ -148,68 +117,19 @@ unsafe fn gz_head(state: gz_statep) -> c_int {
         }
     }
 
-    /* look for the gzip magic header bytes 31 and 139 */
-    if *(*strm).next_in == 31 {
-        (*strm).avail_in -= 1;
-        (*strm).next_in = (*strm).next_in.add(1);
-        if (*strm).avail_in == 0 && gz_avail(state) == -1 {
-            return -1;
-        }
-        if (*strm).avail_in != 0 && *(*strm).next_in == 139 {
-            /* we have a gzip header, woo hoo! */
-            (*strm).avail_in -= 1;
-            (*strm).next_in = (*strm).next_in.add(1);
-
-            /* skip rest of header */
-            if NEXT!(state, strm) != 8 { /* compression method */
-                gz_error(state, Z_DATA_ERROR, c"unknown compression method".as_ptr());
-                return -1;
-            }
-            flags = NEXT!(state, strm);
-            if flags & 0xe0 != 0 { /* reserved flag bits */
-                gz_error(state, Z_DATA_ERROR, c"unknown header flags set".as_ptr());
-                return -1;
-            }
-            NEXT!(state, strm);                 /* modification time */
-            NEXT!(state, strm);
-            NEXT!(state, strm);
-            NEXT!(state, strm);
-            NEXT!(state, strm);                 /* extra flags */
-            NEXT!(state, strm);                 /* operating system */
-            if flags & 4 != 0 {                 /* extra field */
-                len = NEXT!(state, strm) as c_uint;
-                len = len.wrapping_add((NEXT!(state, strm) as c_uint) << 8);
-                while len != 0 {
-                    len -= 1;
-                    if NEXT!(state, strm) < 0 {
-                        break;
-                    }
-                }
-            }
-            if flags & 8 != 0 {                 /* file name */
-                while NEXT!(state, strm) > 0 {}
-            }
-            if flags & 16 != 0 {                /* comment */
-                while NEXT!(state, strm) > 0 {}
-            }
-            if flags & 2 != 0 {                 /* header crc */
-                NEXT!(state, strm);
-                NEXT!(state, strm);
-            }
-            /* an unexpected end of file is not checked for here -- it will be
-               noticed on the first request for uncompressed data */
-
-            /* set up for decompression */
-            inflateReset(strm);
-            (*strm).adler = crc32(0, null_mut(), 0);
-            (*state).how = GZIP;
-            (*state).direct = 0;
-            return 0;
-        } else {
-            /* not a gzip file -- save first byte (31) and fall to raw i/o */
-            *(*state).out = 31;
-            (*state).have = 1;
-        }
+    /* look for gzip magic bytes -- if there, do gzip decoding (note: there is
+       a logical dilemma here when considering the case of a partially written
+       gzip file, to wit, if a single 31 byte is written, then we cannot tell
+       whether this is a single-byte file, or just a partially written gzip
+       file -- for here we assume that if a gzip file is being written, then
+       the header will be written in a single operation, so that reading a
+       single byte is sufficient indication that it is not a gzip file) */
+    if (*strm).avail_in > 1 &&
+        *(*strm).next_in == 31 && *(*strm).next_in.add(1) == 139 {
+        inflateReset(strm);
+        (*state).how = GZIP;
+        (*state).direct = 0;
+        return 0;
     }
 
     /* no gzip header -- if we were decoding gzip before, then this is trailing
@@ -227,8 +147,8 @@ unsafe fn gz_head(state: gz_statep) -> c_int {
     (*state).raw = (*state).pos;
     (*state).next = (*state).out;
     if (*strm).avail_in != 0 {
-        copy_nonoverlapping((*strm).next_in, (*state).next.add((*state).have as usize), (*strm).avail_in as usize);
-        (*state).have += (*strm).avail_in;
+        copy_nonoverlapping((*strm).next_in, (*state).next, (*strm).avail_in as usize);
+        (*state).have = (*strm).avail_in;
         (*strm).avail_in = 0;
     }
     (*state).how = COPY;
@@ -237,18 +157,13 @@ unsafe fn gz_head(state: gz_statep) -> c_int {
 }
 
 /* Decompress from input to the provided next_out and avail_out in the state.
-   If the end of the compressed data is reached, then verify the gzip trailer
-   check value and length (modulo 2^32).  state->have and state->next are set
-   to point to the just decompressed data, and the crc is updated.  If the
-   trailer is verified, state->how is reset to LOOK to look for the next gzip
-   stream or raw data, once state->have is depleted.  Returns 0 on success, -1
-   on failure.  Failures may include invalid compressed data or a failed gzip
-   trailer verification. */
+   state->have and state->next are set to point to the just decompressed data,
+   If the gzip stream completes, state->how is reset to LOOK to look for the
+   next gzip stream or raw data, once state->have is depleted.  Returns 0 on
+   success, -1 on failure. */
 unsafe fn gz_decomp(state: gz_statep) -> c_int {
-    let mut ret: c_int;
+    let mut ret: c_int = Z_OK;
     let had: c_uint;
-    let mut crc: uLong = 0;
-    let mut len: uLong = 0;
     let strm: z_streamp = &raw mut (*state).strm;
 
     /* fill output buffer up to end of deflate stream */
@@ -259,8 +174,8 @@ unsafe fn gz_decomp(state: gz_statep) -> c_int {
             return -1;
         }
         if (*strm).avail_in == 0 {
-            gz_error(state, Z_DATA_ERROR, c"unexpected end of file".as_ptr());
-            return -1;
+            gz_error(state, Z_BUF_ERROR, c"unexpected end of file".as_ptr());
+            break;
         }
 
         /* decompress and handle errors */
@@ -284,61 +199,56 @@ unsafe fn gz_decomp(state: gz_statep) -> c_int {
         }
     }
 
-    /* update available output and crc check value */
+    /* update available output */
     (*state).have = had - (*strm).avail_out;
     (*state).next = (*strm).next_out.sub((*state).have as usize);
-    (*strm).adler = crc32((*strm).adler, (*state).next, (*state).have);
 
-    /* check gzip trailer if at end of deflate stream */
+    /* if the gzip stream completed successfully, look for another */
     if ret == Z_STREAM_END {
-        if gz_next4(state, &mut crc) == -1 || gz_next4(state, &mut len) == -1 {
-            gz_error(state, Z_DATA_ERROR, c"unexpected end of file".as_ptr());
-            return -1;
-        }
-        if crc != (*strm).adler {
-            gz_error(state, Z_DATA_ERROR, c"incorrect data check".as_ptr());
-            return -1;
-        }
-        if len != ((*strm).total_out & 0xffffffff) {
-            gz_error(state, Z_DATA_ERROR, c"incorrect length check".as_ptr());
-            return -1;
-        }
-        (*state).how = LOOK;    /* ready for next stream, once have is 0 (leave
-                                   state->direct unchanged to remember how) */
+        (*state).how = LOOK;
     }
 
     /* good decompression */
     0
 }
 
-/* Make data and put in the output buffer.  Assumes that state->have == 0.
+/* Fetch data and put it in the output buffer.  Assumes that state->have == 0.
    Data is either copied from the input file or decompressed from the input
    file depending on state->how.  If state->how is LOOK, then a gzip header is
-   looked for (and skipped if found) to discern whether to copy or decompress.
-   Returns -1 on error, otherwise 0.  gz_make() will leave state->how as COPY
-   or GZIP unless the end of the input file has been reached and all data has
-   been processed.  */
-unsafe fn gz_make(state: gz_statep) -> c_int {
+   looked for to determine whether to copy or decompress.  Returns -1 on error,
+   otherwise 0.  gz_fetch() will leave state->how as COPY or GZIP unless the
+   end of the input file has been reached and all data has been processed.  */
+unsafe fn gz_fetch(state: gz_statep) -> c_int {
     let strm: z_streamp = &raw mut (*state).strm;
 
-    if (*state).how == LOOK {           /* look for gzip header */
-        if gz_head(state) == -1 {
-            return -1;
+    loop {
+        match (*state).how {
+            LOOK => {   /* -> LOOK, COPY (only if never GZIP), or GZIP */
+                if gz_look(state) == -1 {
+                    return -1;
+                }
+                if (*state).how == LOOK {
+                    return 0;
+                }
+            }
+            COPY => {   /* -> COPY */
+                if gz_load(state, (*state).out, (*state).size << 1, &raw mut (*state).have) == -1 {
+                    return -1;
+                }
+                (*state).next = (*state).out;
+                return 0;
+            }
+            GZIP => {   /* -> GZIP or LOOK (if end of gzip stream) */
+                (*strm).avail_out = (*state).size << 1;
+                (*strm).next_out = (*state).out;
+                if gz_decomp(state) == -1 {
+                    return -1;
+                }
+            }
+            _ => {}
         }
-        if (*state).have != 0 {         /* got some data from gz_head() */
-            return 0;
-        }
-    }
-    if (*state).how == COPY {           /* straight copy */
-        if gz_load(state, (*state).out, (*state).size << 1, &raw mut (*state).have) == -1 {
-            return -1;
-        }
-        (*state).next = (*state).out;
-    } else if (*state).how == GZIP {    /* decompress */
-        (*strm).avail_out = (*state).size << 1;
-        (*strm).next_out = (*state).out;
-        if gz_decomp(state) == -1 {
-            return -1;
+        if (*state).have != 0 {
+            break;
         }
     }
     0
@@ -367,7 +277,7 @@ unsafe fn gz_skip(state: gz_statep, mut len: z_off64_t) -> c_int {
         /* need more data to skip -- load up output buffer */
         else {
             /* get more output, looking for header if required */
-            if gz_make(state) == -1 {
+            if gz_fetch(state) == -1 {
                 return -1;
             }
         }
@@ -390,8 +300,9 @@ pub unsafe extern "C" fn gzread(file: gzFile, mut buf: voidp, mut len: c_uint) -
     state = file as gz_statep;
     strm = &raw mut (*state).strm;
 
-    /* check that we're reading and that there's no error */
-    if (*state).mode != GZ_READ || (*state).err != Z_OK {
+    /* check that we're reading and that there's no (serious) error */
+    if (*state).mode != GZ_READ ||
+        ((*state).err != Z_OK && (*state).err != Z_BUF_ERROR) {
         return -1;
     }
 
@@ -435,7 +346,7 @@ pub unsafe extern "C" fn gzread(file: gzFile, mut buf: voidp, mut len: c_uint) -
            buffer */
         else if (*state).how == LOOK || len < ((*state).size << 1) {
             /* get more output, looking for header if required */
-            if gz_make(state) == -1 {
+            if gz_fetch(state) == -1 {
                 return -1;
             }
             continue;       /* no progress yet -- go back to memcpy() above */
@@ -488,8 +399,9 @@ pub unsafe extern "C" fn gzgetc(file: gzFile) -> c_int {
     }
     state = file as gz_statep;
 
-    /* check that we're reading and that there's no error */
-    if (*state).mode != GZ_READ || (*state).err != Z_OK {
+    /* check that we're reading and that there's no (serious) error */
+    if (*state).mode != GZ_READ ||
+        ((*state).err != Z_OK && (*state).err != Z_BUF_ERROR) {
         return -1;
     }
 
@@ -517,8 +429,9 @@ pub unsafe extern "C" fn gzungetc(c: c_int, file: gzFile) -> c_int {
     }
     state = file as gz_statep;
 
-    /* check that we're reading and that there's no error */
-    if (*state).mode != GZ_READ || (*state).err != Z_OK {
+    /* check that we're reading and that there's no (serious) error */
+    if (*state).mode != GZ_READ ||
+        ((*state).err != Z_OK && (*state).err != Z_BUF_ERROR) {
         return -1;
     }
 
@@ -583,8 +496,9 @@ pub unsafe extern "C" fn gzgets(file: gzFile, mut buf: *mut c_char, len: c_int) 
     }
     state = file as gz_statep;
 
-    /* check that we're reading and that there's no error */
-    if (*state).mode != GZ_READ || (*state).err != Z_OK {
+    /* check that we're reading and that there's no (serious) error */
+    if (*state).mode != GZ_READ ||
+        ((*state).err != Z_OK && (*state).err != Z_BUF_ERROR) {
         return null_mut();
     }
 
@@ -603,10 +517,8 @@ pub unsafe extern "C" fn gzgets(file: gzFile, mut buf: *mut c_char, len: c_int) 
     left = len as c_uint - 1;
     while left != 0 {
         /* assure that something is in the output buffer */
-        while (*state).have == 0 && ((*state).strm.avail_in != 0 || (*state).eof == 0) {
-            if gz_make(state) == -1 {
-                return null_mut();      /* error */
-            }
+        if (*state).have == 0 && gz_fetch(state) == -1 {
+            return null_mut();          /* error */
         }
         if (*state).have == 0 {         /* end of file */
             if buf == str {             /* got bupkus */
@@ -658,7 +570,7 @@ pub unsafe extern "C" fn gzdirect(file: gzFile) -> c_int {
     /* if the state is not known, but we can find out, then do so (this is
        mainly for right after a gzopen() or gzdopen()) */
     if (*state).how == LOOK && (*state).have == 0 {
-        gz_head(state);
+        gz_look(state);
     }
 
     /* return 1 if reading direct, 0 if decompressing a gzip stream */
