@@ -113,18 +113,20 @@ pub const GZIP: c_int = 2;      /* decompress a gzip stream */
 /* internal gzip file state data structure */
 #[repr(C)]
 pub struct gz_state {
+        /* exposed contents for gzgetc() */
+    pub x: gzFile_s,        /* "x" for exposed */
+                            /* x.have: number of bytes available at x.next */
+                            /* x.next: next output data to deliver or write */
+                            /* x.pos: current position in uncompressed data */
         /* used for both reading and writing */
     pub mode: c_int,        /* see gzip modes above */
     pub fd: c_int,          /* file descriptor */
     pub path: *mut c_char,  /* path or fd for error messages */
-    pub pos: z_off64_t,     /* current position in uncompressed data */
     pub size: c_uint,       /* buffer size, zero if not allocated yet */
     pub want: c_uint,       /* requested buffer size, default is GZBUFSIZE */
     pub r#in: *mut c_uchar, /* input buffer */
     pub out: *mut c_uchar,  /* output buffer (double-sized when reading) */
-    pub next: *mut c_uchar, /* next output data to deliver or write */
         /* just for reading */
-    pub have: c_uint,       /* amount of output data unused at next */
     pub eof: c_int,         /* true if end of input file reached */
     pub start: z_off64_t,   /* where the gzip data started, for rewinding */
     pub how: c_int,         /* 0: get header, 1: copy, 2: decompress */
