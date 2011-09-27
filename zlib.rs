@@ -1151,7 +1151,7 @@ pub use crate::uncompr::uncompress;
    wrapper, documented in RFC 1952, wrapped around a deflate stream.
 */
 
-pub type gzFile = voidp; /* opaque gzip file descriptor */
+pub type gzFile = *mut gzFile_s;    /* semi-opaque gzip file descriptor */
 
 use crate::{gzclose, gzlib, gzread, gzwrite};
 
@@ -1288,10 +1288,13 @@ pub use gzwrite::gzputc;
    returns the value that was written, or -1 in case of error.
 */
 
-pub use gzread::gzgetc;
 /*
+pub unsafe fn gzgetc(file: gzFile) -> c_int;
      Reads one byte from the compressed file.  gzgetc returns this byte or -1
-   in case of end of file or error.
+   in case of end of file or error.  This is implemented inline for speed.
+   As such, it does not do all of the checking the other functions do.  I.e.
+   it does not check to see if file is NULL, nor whether the structure file
+   points to has been clobbered or not.
 */
 
 pub use gzread::gzungetc;
@@ -1542,6 +1545,32 @@ pub unsafe fn inflateInit2(strm: z_streamp, windowBits: c_int) -> c_int {
 #[inline]
 pub unsafe fn inflateBackInit(strm: *mut z_stream, windowBits: c_int, window: *mut c_uchar) -> c_int {
     inflateBackInit_(strm, windowBits, window, ZLIB_VERSION.as_ptr(), size_of::<z_stream>() as c_int)
+}
+
+/* gzgetc() and its supporting function and exposed data structure.  Note
+ * that the real internal state is much larger than the exposed structure.
+ * This abbreviated structure exposes just enough for gzgetc().  The
+ * user should not mess with these exposed elements, since their names or
+ * behavior could change in the future, perhaps even capriciously.  They can
+ * only be used by gzgetc().  You have been warned.
+ */
+#[repr(C)]
+pub struct gzFile_s {
+    pub have: c_uint,
+    pub next: *mut c_uchar,
+    pub pos: z_off64_t,
+}
+pub use gzread::gzgetc_;
+#[inline(always)]
+pub unsafe fn gzgetc(g: gzFile) -> c_int {
+    if (*g).have != 0 {
+        (*g).have -= 1;
+        (*g).pos += 1;
+        (*g).next = (*g).next.add(1);
+        *(*g).next.sub(1) as c_int
+    } else {
+        gzgetc_(g)
+    }
 }
 
 #[cfg(all(feature = "_largefile64_source", any(target_os = "linux", target_os = "android")))]
