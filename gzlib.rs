@@ -22,15 +22,15 @@ macro_rules! LSEEK {
 
 /* Reset gzip file state */
 unsafe fn gz_reset(state: gz_statep) {
+    (*state).x.have = 0;            /* no output data available */
     if (*state).mode == GZ_READ {   /* for reading ... */
-        (*state).have = 0;          /* no output data available */
         (*state).eof = 0;           /* not at end of file */
         (*state).how = LOOK;        /* look for gzip header */
         (*state).direct = 1;        /* default for empty file */
     }
     (*state).seek = 0;              /* no seek request pending */
     gz_error(state, Z_OK, null()); /* clear error */
-    (*state).pos = 0;               /* no uncompressed data yet */
+    (*state).x.pos = 0;             /* no uncompressed data yet */
     (*state).strm.avail_in = 0;     /* no input data yet */
 }
 
@@ -241,7 +241,7 @@ pub unsafe extern "C" fn gzseek64(file: gzFile, mut offset: z_off64_t, whence: c
 
     /* normalize offset to a SEEK_CUR specification */
     if whence == SEEK_SET {
-        offset -= (*state).pos;
+        offset -= (*state).x.pos;
     } else if (*state).seek != 0 {
         offset += (*state).skip;
     }
@@ -249,18 +249,18 @@ pub unsafe extern "C" fn gzseek64(file: gzFile, mut offset: z_off64_t, whence: c
 
     /* if within raw area while reading, just go there */
     if (*state).mode == GZ_READ && (*state).how == COPY &&
-        (*state).pos + offset >= 0 {
-        ret = LSEEK!((*state).fd, offset - (*state).have as z_off64_t, SEEK_CUR);
+        (*state).x.pos + offset >= 0 {
+        ret = LSEEK!((*state).fd, offset - (*state).x.have as z_off64_t, SEEK_CUR);
         if ret == -1 {
             return -1;
         }
-        (*state).have = 0;
+        (*state).x.have = 0;
         (*state).eof = 0;
         (*state).seek = 0;
         gz_error(state, Z_OK, null());
         (*state).strm.avail_in = 0;
-        (*state).pos += offset;
-        return (*state).pos;
+        (*state).x.pos += offset;
+        return (*state).x.pos;
     }
 
     /* calculate skip amount, rewinding if needed for back seek when reading */
@@ -268,7 +268,7 @@ pub unsafe extern "C" fn gzseek64(file: gzFile, mut offset: z_off64_t, whence: c
         if (*state).mode != GZ_READ {       /* writing -- can't go backwards */
             return -1;
         }
-        offset += (*state).pos;
+        offset += (*state).x.pos;
         if offset < 0 {                     /* before start of file! */
             return -1;
         }
@@ -279,10 +279,10 @@ pub unsafe extern "C" fn gzseek64(file: gzFile, mut offset: z_off64_t, whence: c
 
     /* if reading, skip what's in output buffer (one less gzgetc() check) */
     if (*state).mode == GZ_READ {
-        n = if GT_OFF!((*state).have) || (*state).have as z_off64_t > offset { offset as c_uint } else { (*state).have };
-        (*state).have -= n;
-        (*state).next = (*state).next.wrapping_add(n as usize);
-        (*state).pos += n as z_off64_t;
+        n = if GT_OFF!((*state).x.have) || (*state).x.have as z_off64_t > offset { offset as c_uint } else { (*state).x.have };
+        (*state).x.have -= n;
+        (*state).x.next = (*state).x.next.wrapping_add(n as usize);
+        (*state).x.pos += n as z_off64_t;
         offset -= n as z_off64_t;
     }
 
@@ -291,7 +291,7 @@ pub unsafe extern "C" fn gzseek64(file: gzFile, mut offset: z_off64_t, whence: c
         (*state).seek = 1;
         (*state).skip = offset;
     }
-    (*state).pos + offset
+    (*state).x.pos + offset
 }
 
 /* -- see zlib.rs -- */
@@ -318,7 +318,7 @@ pub unsafe extern "C" fn gztell64(file: gzFile) -> z_off64_t {
     }
 
     /* return position */
-    (*state).pos + if (*state).seek != 0 { (*state).skip } else { 0 }
+    (*state).x.pos + if (*state).seek != 0 { (*state).skip } else { 0 }
 }
 
 /* -- see zlib.rs -- */
@@ -381,7 +381,7 @@ pub unsafe extern "C" fn gzeof(file: gzFile) -> c_int {
 
     /* return end-of-file state */
     if (*state).mode == GZ_READ {
-        ((*state).eof != 0 && (*state).strm.avail_in == 0 && (*state).have == 0) as c_int
+        ((*state).eof != 0 && (*state).strm.avail_in == 0 && (*state).x.have == 0) as c_int
     } else {
         0
     }
@@ -442,6 +442,11 @@ pub unsafe fn gz_error(state: gz_statep, err: c_int, msg: *const c_char) {
             free((*state).msg as voidp);
         }
         (*state).msg = null_mut();
+    }
+
+    /* if fatal, set state->x.have to 0 so that gzgetc() fails */
+    if err != Z_OK && err != Z_BUF_ERROR {
+        (*state).x.have = 0;
     }
 
     /* set error code, and if no message, then done */
