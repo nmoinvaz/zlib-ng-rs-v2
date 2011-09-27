@@ -141,10 +141,9 @@ unsafe fn gz_look(state: gz_statep) -> c_int {
         return 0;
     }
 
-    /* doing raw i/o, save start of raw data for seeking, copy any leftover
-       input to output -- this assumes that the output buffer is larger than
-       the input buffer, which also assures space for gzungetc() */
-    (*state).raw = (*state).pos;
+    /* doing raw i/o, copy any leftover input to output -- this assumes that
+       the output buffer is larger than the input buffer, which also assures
+       space for gzungetc() */
     (*state).next = (*state).out;
     if (*strm).avail_in != 0 {
         copy_nonoverlapping((*strm).next_in, (*state).next, (*strm).avail_in as usize);
