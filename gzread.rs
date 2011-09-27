@@ -63,7 +63,7 @@ unsafe fn gz_avail(state: gz_statep) -> c_int {
     0
 }
 
-/* Look for gzip header, set up for inflate or copy.  state->have must be zero.
+/* Look for gzip header, set up for inflate or copy.  state->x.have must be 0.
    If this is the first time in, allocate required memory.  state->how will be
    left unchanged if there is no more input data available, will be set to COPY
    if there is no gzip header and direct copying will be performed, or it will
@@ -137,17 +137,17 @@ unsafe fn gz_look(state: gz_statep) -> c_int {
     if (*state).direct == 0 {
         (*strm).avail_in = 0;
         (*state).eof = 1;
-        (*state).have = 0;
+        (*state).x.have = 0;
         return 0;
     }
 
     /* doing raw i/o, copy any leftover input to output -- this assumes that
        the output buffer is larger than the input buffer, which also assures
        space for gzungetc() */
-    (*state).next = (*state).out;
+    (*state).x.next = (*state).out;
     if (*strm).avail_in != 0 {
-        copy_nonoverlapping((*strm).next_in, (*state).next, (*strm).avail_in as usize);
-        (*state).have = (*strm).avail_in;
+        copy_nonoverlapping((*strm).next_in, (*state).x.next, (*strm).avail_in as usize);
+        (*state).x.have = (*strm).avail_in;
         (*strm).avail_in = 0;
     }
     (*state).how = COPY;
@@ -156,10 +156,10 @@ unsafe fn gz_look(state: gz_statep) -> c_int {
 }
 
 /* Decompress from input to the provided next_out and avail_out in the state.
-   state->have and state->next are set to point to the just decompressed data,
-   If the gzip stream completes, state->how is reset to LOOK to look for the
-   next gzip stream or raw data, once state->have is depleted.  Returns 0 on
-   success, -1 on failure. */
+   On return, state->x.have and state->x.next point to the just decompressed
+   data.  If the gzip stream completes, state->how is reset to LOOK to look for
+   the next gzip stream or raw data, once state->x.have is depleted.  Returns 0
+   on success, -1 on failure. */
 unsafe fn gz_decomp(state: gz_statep) -> c_int {
     let mut ret: c_int = Z_OK;
     let had: c_uint;
@@ -199,8 +199,8 @@ unsafe fn gz_decomp(state: gz_statep) -> c_int {
     }
 
     /* update available output */
-    (*state).have = had - (*strm).avail_out;
-    (*state).next = (*strm).next_out.sub((*state).have as usize);
+    (*state).x.have = had - (*strm).avail_out;
+    (*state).x.next = (*strm).next_out.sub((*state).x.have as usize);
 
     /* if the gzip stream completed successfully, look for another */
     if ret == Z_STREAM_END {
@@ -211,7 +211,7 @@ unsafe fn gz_decomp(state: gz_statep) -> c_int {
     0
 }
 
-/* Fetch data and put it in the output buffer.  Assumes that state->have == 0.
+/* Fetch data and put it in the output buffer.  Assumes state->x.have is 0.
    Data is either copied from the input file or decompressed from the input
    file depending on state->how.  If state->how is LOOK, then a gzip header is
    looked for to determine whether to copy or decompress.  Returns -1 on error,
@@ -231,10 +231,10 @@ unsafe fn gz_fetch(state: gz_statep) -> c_int {
                 }
             }
             COPY => {   /* -> COPY */
-                if gz_load(state, (*state).out, (*state).size << 1, &raw mut (*state).have) == -1 {
+                if gz_load(state, (*state).out, (*state).size << 1, &raw mut (*state).x.have) == -1 {
                     return -1;
                 }
-                (*state).next = (*state).out;
+                (*state).x.next = (*state).out;
                 return 0;
             }
             GZIP => {   /* -> GZIP or LOOK (if end of gzip stream) */
@@ -246,7 +246,7 @@ unsafe fn gz_fetch(state: gz_statep) -> c_int {
             }
             _ => {}
         }
-        if (*state).have != 0 {
+        if (*state).x.have != 0 {
             break;
         }
     }
@@ -260,11 +260,11 @@ unsafe fn gz_skip(state: gz_statep, mut len: z_off64_t) -> c_int {
     /* skip over len bytes or reach end-of-file, whichever comes first */
     while len != 0 {
         /* skip over whatever is in output buffer */
-        if (*state).have != 0 {
-            n = if GT_OFF!((*state).have) || (*state).have as z_off64_t > len { len as c_uint } else { (*state).have };
-            (*state).have -= n;
-            (*state).next = (*state).next.add(n as usize);
-            (*state).pos += n as z_off64_t;
+        if (*state).x.have != 0 {
+            n = if GT_OFF!((*state).x.have) || (*state).x.have as z_off64_t > len { len as c_uint } else { (*state).x.have };
+            (*state).x.have -= n;
+            (*state).x.next = (*state).x.next.add(n as usize);
+            (*state).x.pos += n as z_off64_t;
             len -= n as z_off64_t;
         }
 
@@ -329,11 +329,11 @@ pub unsafe extern "C" fn gzread(file: gzFile, mut buf: voidp, mut len: c_uint) -
     got = 0;
     loop {
         /* first just try copying data from the output buffer */
-        if (*state).have != 0 {
-            n = if (*state).have > len { len } else { (*state).have };
-            copy_nonoverlapping((*state).next, buf as *mut c_uchar, n as usize);
-            (*state).next = (*state).next.add(n as usize);
-            (*state).have -= n;
+        if (*state).x.have != 0 {
+            n = if (*state).x.have > len { len } else { (*state).x.have };
+            copy_nonoverlapping((*state).x.next, buf as *mut c_uchar, n as usize);
+            (*state).x.next = (*state).x.next.add(n as usize);
+            (*state).x.have -= n;
         }
 
         /* output buffer empty -- return if we're at the end of the input */
@@ -367,15 +367,15 @@ pub unsafe extern "C" fn gzread(file: gzFile, mut buf: voidp, mut len: c_uint) -
             if gz_decomp(state) == -1 {
                 return -1;
             }
-            n = (*state).have;
-            (*state).have = 0;
+            n = (*state).x.have;
+            (*state).x.have = 0;
         }
 
         /* update progress */
         len -= n;
         buf = buf.add(n as usize);
         got += n;
-        (*state).pos += n as z_off64_t;
+        (*state).x.pos += n as z_off64_t;
         if len == 0 {
             break;
         }
@@ -387,7 +387,7 @@ pub unsafe extern "C" fn gzread(file: gzFile, mut buf: voidp, mut len: c_uint) -
 
 /* -- see zlib.rs -- */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn gzgetc(file: gzFile) -> c_int {
+pub unsafe extern "C" fn gzgetc_(file: gzFile) -> c_int {
     let ret: c_int;
     let mut buf: [c_uchar; 1] = [0];
     let state: gz_statep;
@@ -404,12 +404,15 @@ pub unsafe extern "C" fn gzgetc(file: gzFile) -> c_int {
         return -1;
     }
 
-    /* try output buffer (no need to check for skip request) */
-    if (*state).have != 0 {
-        (*state).have -= 1;
-        (*state).pos += 1;
-        (*state).next = (*state).next.add(1);
-        return *(*state).next.sub(1) as c_int;
+    /* try output buffer (no need to check for skip request) -- while
+       this check really isn't required since gzgetc() has
+       already determined that x.have is zero, we leave it in for
+       completeness. */
+    if (*state).x.have != 0 {
+        (*state).x.have -= 1;
+        (*state).x.pos += 1;
+        (*state).x.next = (*state).x.next.add(1);
+        return *(*state).x.next.sub(1) as c_int;
     }
 
     /* nothing there -- try gzread() */
@@ -448,35 +451,35 @@ pub unsafe extern "C" fn gzungetc(c: c_int, file: gzFile) -> c_int {
     }
 
     /* if output buffer empty, put byte at end (allows more pushing) */
-    if (*state).have == 0 {
-        (*state).have = 1;
-        (*state).next = (*state).out.wrapping_add(((*state).size << 1) as usize).wrapping_sub(1);
-        *(*state).next = c as c_uchar;
-        (*state).pos -= 1;
+    if (*state).x.have == 0 {
+        (*state).x.have = 1;
+        (*state).x.next = (*state).out.wrapping_add(((*state).size << 1) as usize).wrapping_sub(1);
+        *(*state).x.next = c as c_uchar;
+        (*state).x.pos -= 1;
         return c;
     }
 
     /* if no room, give up (must have already done a gzungetc()) */
-    if (*state).have == ((*state).size << 1) {
+    if (*state).x.have == ((*state).size << 1) {
         gz_error(state, Z_BUF_ERROR, c"out of room to push characters".as_ptr());
         return -1;
     }
 
     /* slide output data if needed and insert byte before existing data */
-    if (*state).next == (*state).out {
-        let mut src: *mut c_uchar = (*state).out.add((*state).have as usize);
+    if (*state).x.next == (*state).out {
+        let mut src: *mut c_uchar = (*state).out.add((*state).x.have as usize);
         let mut dest: *mut c_uchar = (*state).out.add(((*state).size << 1) as usize);
         while src > (*state).out {
             dest = dest.sub(1);
             src = src.sub(1);
             *dest = *src;
         }
-        (*state).next = dest;
+        (*state).x.next = dest;
     }
-    (*state).have += 1;
-    (*state).next = (*state).next.sub(1);
-    *(*state).next = c as c_uchar;
-    (*state).pos -= 1;
+    (*state).x.have += 1;
+    (*state).x.next = (*state).x.next.sub(1);
+    *(*state).x.next = c as c_uchar;
+    (*state).x.pos -= 1;
     c
 }
 
@@ -516,10 +519,10 @@ pub unsafe extern "C" fn gzgets(file: gzFile, mut buf: *mut c_char, len: c_int) 
     left = len as c_uint - 1;
     while left != 0 {
         /* assure that something is in the output buffer */
-        if (*state).have == 0 && gz_fetch(state) == -1 {
+        if (*state).x.have == 0 && gz_fetch(state) == -1 {
             return null_mut();          /* error */
         }
-        if (*state).have == 0 {         /* end of file */
+        if (*state).x.have == 0 {         /* end of file */
             if buf == str {             /* got bupkus */
                 return null_mut();
             }
@@ -527,17 +530,17 @@ pub unsafe extern "C" fn gzgets(file: gzFile, mut buf: *mut c_char, len: c_int) 
         }
 
         /* look for end-of-line in current output buffer */
-        n = if (*state).have > left { left } else { (*state).have };
-        eol = memchr((*state).next as voidpc, b'\n' as c_int, n as usize) as *mut c_uchar;
+        n = if (*state).x.have > left { left } else { (*state).x.have };
+        eol = memchr((*state).x.next as voidpc, b'\n' as c_int, n as usize) as *mut c_uchar;
         if !eol.is_null() {
-            n = eol.offset_from((*state).next) as c_uint + 1;
+            n = eol.offset_from((*state).x.next) as c_uint + 1;
         }
 
         /* copy through end-of-line, or remainder if not found */
-        copy_nonoverlapping((*state).next, buf as *mut c_uchar, n as usize);
-        (*state).have -= n;
-        (*state).next = (*state).next.add(n as usize);
-        (*state).pos += n as z_off64_t;
+        copy_nonoverlapping((*state).x.next, buf as *mut c_uchar, n as usize);
+        (*state).x.have -= n;
+        (*state).x.next = (*state).x.next.add(n as usize);
+        (*state).x.pos += n as z_off64_t;
         left -= n;
         buf = buf.add(n as usize);
         if !eol.is_null() {
@@ -568,7 +571,7 @@ pub unsafe extern "C" fn gzdirect(file: gzFile) -> c_int {
 
     /* if the state is not known, but we can find out, then do so (this is
        mainly for right after a gzopen() or gzdopen()) */
-    if (*state).how == LOOK && (*state).have == 0 {
+    if (*state).how == LOOK && (*state).x.have == 0 {
         gz_look(state);
     }
 

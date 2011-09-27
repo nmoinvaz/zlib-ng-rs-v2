@@ -45,7 +45,7 @@ unsafe fn gz_init(state: gz_statep) -> c_int {
     /* initialize write buffer */
     (*strm).avail_out = (*state).size;
     (*strm).next_out = (*state).out;
-    (*state).next = (*strm).next_out;
+    (*state).x.next = (*strm).next_out;
     0
 }
 
@@ -71,9 +71,9 @@ unsafe fn gz_comp(state: gz_statep, flush: c_int) -> c_int {
            doing Z_FINISH then don't write until we get to Z_STREAM_END */
         if (*strm).avail_out == 0 || (flush != Z_NO_FLUSH &&
             (flush != Z_FINISH || ret == Z_STREAM_END)) {
-            have = (*strm).next_out.offset_from((*state).next) as c_uint;
+            have = (*strm).next_out.offset_from((*state).x.next) as c_uint;
             if have != 0 {
-                got = write((*state).fd, (*state).next as voidpc, have as usize) as c_int;
+                got = write((*state).fd, (*state).x.next as voidpc, have as usize) as c_int;
                 if got < 0 || got as c_uint != have {
                     gz_error(state, Z_ERRNO, zstrerror());
                     return -1;
@@ -83,7 +83,7 @@ unsafe fn gz_comp(state: gz_statep, flush: c_int) -> c_int {
                 (*strm).avail_out = (*state).size;
                 (*strm).next_out = (*state).out;
             }
-            (*state).next = (*strm).next_out;
+            (*state).x.next = (*strm).next_out;
         }
 
         /* compress */
@@ -130,7 +130,7 @@ unsafe fn gz_zero(state: gz_statep, mut len: z_off64_t) -> c_int {
         }
         (*strm).avail_in = n;
         (*strm).next_in = (*state).r#in;
-        (*state).pos += n as z_off64_t;
+        (*state).x.pos += n as z_off64_t;
         if gz_comp(state, Z_NO_FLUSH) == -1 {
             return -1;
         }
@@ -197,7 +197,7 @@ pub unsafe extern "C" fn gzwrite(file: gzFile, mut buf: voidpc, mut len: c_uint)
             }
             copy_nonoverlapping(buf as *const c_uchar, (*strm).next_in.add((*strm).avail_in as usize), n as usize);
             (*strm).avail_in += n;
-            (*state).pos += n as z_off64_t;
+            (*state).x.pos += n as z_off64_t;
             buf = buf.add(n as usize);
             len -= n;
             if len == 0 {
@@ -216,7 +216,7 @@ pub unsafe extern "C" fn gzwrite(file: gzFile, mut buf: voidpc, mut len: c_uint)
         /* directly compress user buffer to file */
         (*strm).avail_in = len;
         (*strm).next_in = buf as *mut Bytef;
-        (*state).pos += len as z_off64_t;
+        (*state).x.pos += len as z_off64_t;
         if gz_comp(state, Z_NO_FLUSH) == -1 {
             return 0;
         }
@@ -261,7 +261,7 @@ pub unsafe extern "C" fn gzputc(file: gzFile, c: c_int) -> c_int {
         }
         *(*strm).next_in.add((*strm).avail_in as usize) = c as Bytef;
         (*strm).avail_in += 1;
-        (*state).pos += 1;
+        (*state).x.pos += 1;
         return c;
     }
 
@@ -367,7 +367,7 @@ pub unsafe extern "C" fn gzprintf(file: gzFile, format: *const c_char, va: ...) 
     /* update buffer and position, defer compression until needed */
     (*strm).avail_in = len as c_uint;
     (*strm).next_in = (*state).r#in;
-    (*state).pos += len as z_off64_t;
+    (*state).x.pos += len as z_off64_t;
     len
 }
 
