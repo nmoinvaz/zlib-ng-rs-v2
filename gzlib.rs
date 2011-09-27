@@ -249,7 +249,7 @@ pub unsafe extern "C" fn gzseek64(file: gzFile, mut offset: z_off64_t, whence: c
 
     /* if within raw area while reading, just go there */
     if (*state).mode == GZ_READ && (*state).how == COPY &&
-        (*state).pos + offset >= (*state).raw {
+        (*state).pos + offset >= 0 {
         ret = LSEEK!((*state).fd, offset - (*state).have as z_off64_t, SEEK_CUR);
         if ret == -1 {
             return -1;
