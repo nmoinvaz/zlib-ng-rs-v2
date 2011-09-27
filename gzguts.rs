@@ -127,7 +127,6 @@ pub struct gz_state {
     pub have: c_uint,       /* amount of output data unused at next */
     pub eof: c_int,         /* true if end of input file reached */
     pub start: z_off64_t,   /* where the gzip data started, for rewinding */
-    pub raw: z_off64_t,     /* where the raw data started, for seeking */
     pub how: c_int,         /* 0: get header, 1: copy, 2: decompress */
     pub direct: c_int,      /* true if last read direct, false if gzip */
         /* just for writing */
