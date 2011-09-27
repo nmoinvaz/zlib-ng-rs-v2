@@ -200,7 +200,8 @@ pub unsafe extern "C" fn gzrewind(file: gzFile) -> c_int {
     state = file as gz_statep;
 
     /* check that we're reading and that there's no error */
-    if (*state).mode != GZ_READ || (*state).err != Z_OK {
+    if (*state).mode != GZ_READ ||
+        ((*state).err != Z_OK && (*state).err != Z_BUF_ERROR) {
         return -1;
     }
 
@@ -229,7 +230,7 @@ pub unsafe extern "C" fn gzseek64(file: gzFile, mut offset: z_off64_t, whence: c
     }
 
     /* check that there's no error */
-    if (*state).err != Z_OK {
+    if (*state).err != Z_OK && (*state).err != Z_BUF_ERROR {
         return -1;
     }
 
