@@ -452,7 +452,7 @@ pub unsafe extern "C" fn gzsetparams(file: gzFile, level: c_int, strategy: c_int
 /* -- see zlib.rs -- */
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn gzclose_w(file: gzFile) -> c_int {
-    let mut ret: c_int = 0;
+    let mut ret: c_int = Z_OK;
     let state: gz_statep;
 
     /* get internal structure */
@@ -469,17 +469,23 @@ pub unsafe extern "C" fn gzclose_w(file: gzFile) -> c_int {
     /* check for seek request */
     if (*state).seek != 0 {
         (*state).seek = 0;
-        ret += gz_zero(state, (*state).skip);
+        if gz_zero(state, (*state).skip) == -1 {
+            ret = (*state).err;
+        }
     }
 
     /* flush, free memory, and close file */
-    ret += gz_comp(state, Z_FINISH);
+    if gz_comp(state, Z_FINISH) == -1 {
+        ret = (*state).err;
+    }
     deflateEnd(&raw mut (*state).strm);
     free((*state).out as voidp);
     free((*state).r#in as voidp);
     gz_error(state, Z_OK, null());
     free((*state).path as voidp);
-    ret += close((*state).fd);
+    if close((*state).fd) == -1 {
+        ret = Z_ERRNO;
+    }
     free(state as voidp);
-    if ret != 0 { Z_ERRNO } else { Z_OK }
+    ret
 }
