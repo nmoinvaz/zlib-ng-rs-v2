@@ -1593,3 +1593,4 @@ pub use crate::zutil::zError;
 pub use crate::inflate::inflateSyncPoint;
 pub use crate::crc32::get_crc_table;
 pub use crate::inflate::inflateUndermine;
+pub use gzwrite::gzflags;
