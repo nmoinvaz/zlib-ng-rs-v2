@@ -4,7 +4,7 @@
  */
 
 use crate::gzguts::*;
-use core::ffi::{c_char, c_int, c_uchar, c_uint};
+use core::ffi::{c_char, c_int, c_uchar, c_uint, c_ulong};
 use core::ptr::{copy_nonoverlapping, null, null_mut, write_bytes};
 
 /* Initialize state for writing a gzip file.  Mark initialization by setting
@@ -486,4 +486,20 @@ pub unsafe extern "C" fn gzclose_w(file: gzFile) -> c_int {
     }
     free(state as voidp);
     ret
+}
+
+/* used by zlibVersion() to get the vsnprintf story from the horse's mouth */
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn gzflags() -> c_ulong {
+    let mut flags: c_ulong = 0;
+
+    if cfg!(feature = "no_vsnprintf") {
+        flags += 1 << 25;
+        if cfg!(feature = "has_vsprintf_void") {
+            flags += 1 << 26;
+        }
+    } else if cfg!(feature = "has_vsnprintf_void") {
+        flags += 1 << 26;
+    }
+    flags
 }
