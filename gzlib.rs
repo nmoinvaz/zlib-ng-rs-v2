@@ -32,7 +32,6 @@ unsafe fn gz_reset(state: gz_statep) {
     if (*state).mode == GZ_READ {   /* for reading ... */
         (*state).eof = 0;           /* not at end of file */
         (*state).how = LOOK;        /* look for gzip header */
-        (*state).direct = 1;        /* default for empty file */
     }
     (*state).seek = 0;              /* no seek request pending */
     gz_error(state, Z_OK, null()); /* clear error */
@@ -62,6 +61,7 @@ unsafe fn gz_open(path: *const c_char, fd: c_int, mut mode: *const c_char) -> gz
     (*state).mode = GZ_NONE;
     (*state).level = Z_DEFAULT_COMPRESSION;
     (*state).strategy = Z_DEFAULT_STRATEGY;
+    (*state).direct = 0;
     while *mode != 0 {
         match *mode as u8 {
             b'0'..=b'9' => (*state).level = *mode as c_int - b'0' as c_int,
@@ -78,7 +78,11 @@ unsafe fn gz_open(path: *const c_char, fd: c_int, mut mode: *const c_char) -> gz
             b'f' => (*state).strategy = Z_FILTERED,
             b'h' => (*state).strategy = Z_HUFFMAN_ONLY,
             b'R' => (*state).strategy = Z_RLE,
-            b'F' => (*state).strategy = Z_FIXED,
+            b'F' => {
+                (*state).strategy = Z_FIXED;
+                (*state).direct = 1;
+            }
+            b'T' => (*state).direct = 1,
             _ => {}                 /* could consider as an error, but just ignore */
         }
         mode = mode.add(1);
@@ -88,6 +92,15 @@ unsafe fn gz_open(path: *const c_char, fd: c_int, mut mode: *const c_char) -> gz
     if (*state).mode == GZ_NONE {
         free(state as voidp);
         return null_mut();
+    }
+
+    /* can't force transparent read */
+    if (*state).mode == GZ_READ {
+        if (*state).direct != 0 {
+            free(state as voidp);
+            return null_mut();
+        }
+        (*state).direct = 1;        /* for empty file */
     }
 
     /* save the path name for error messages */

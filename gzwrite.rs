@@ -13,46 +13,55 @@ unsafe fn gz_init(state: gz_statep) -> c_int {
     let ret: c_int;
     let strm: z_streamp = &raw mut (*state).strm;
 
-    /* allocate input and output buffers */
+    /* allocate input buffer */
     (*state).r#in = malloc((*state).want as usize) as *mut c_uchar;
-    (*state).out = malloc((*state).want as usize) as *mut c_uchar;
-    if (*state).r#in.is_null() || (*state).out.is_null() {
-        if !(*state).out.is_null() {
-            free((*state).out as voidp);
-        }
-        if !(*state).r#in.is_null() {
-            free((*state).r#in as voidp);
-        }
+    if (*state).r#in.is_null() {
         gz_error(state, Z_MEM_ERROR, c"out of memory".as_ptr());
         return -1;
     }
 
-    /* allocate deflate memory, set up for gzip compression */
-    (*strm).zalloc = None;
-    (*strm).zfree = None;
-    (*strm).opaque = null_mut();
-    ret = deflateInit2(strm, (*state).level, Z_DEFLATED,
-                       15 + 16, 8, (*state).strategy);
-    if ret != Z_OK {
-        free((*state).r#in as voidp);
-        gz_error(state, Z_MEM_ERROR, c"out of memory".as_ptr());
-        return -1;
+    /* only need output buffer and deflate state if compressing */
+    if (*state).direct == 0 {
+        /* allocate output buffer */
+        (*state).out = malloc((*state).want as usize) as *mut c_uchar;
+        if (*state).out.is_null() {
+            free((*state).r#in as voidp);
+            gz_error(state, Z_MEM_ERROR, c"out of memory".as_ptr());
+            return -1;
+        }
+
+        /* allocate deflate memory, set up for gzip compression */
+        (*strm).zalloc = None;
+        (*strm).zfree = None;
+        (*strm).opaque = null_mut();
+        ret = deflateInit2(strm, (*state).level, Z_DEFLATED,
+                           15 + 16, 8, (*state).strategy);
+        if ret != Z_OK {
+            free((*state).out as voidp);
+            free((*state).r#in as voidp);
+            gz_error(state, Z_MEM_ERROR, c"out of memory".as_ptr());
+            return -1;
+        }
     }
 
     /* mark state as initialized */
     (*state).size = (*state).want;
 
-    /* initialize write buffer */
-    (*strm).avail_out = (*state).size;
-    (*strm).next_out = (*state).out;
-    (*state).x.next = (*strm).next_out;
+    /* initialize write buffer if compressing */
+    if (*state).direct == 0 {
+        (*strm).avail_out = (*state).size;
+        (*strm).next_out = (*state).out;
+        (*state).x.next = (*strm).next_out;
+    }
     0
 }
 
 /* Compress whatever is at avail_in and next_in and write to the output file.
    Return -1 if there is an error writing to the output file, otherwise 0.
    flush is assumed to be a valid deflate() flush value.  If flush is Z_FINISH,
-   then the deflate() state is reset to start a new gzip stream. */
+   then the deflate() state is reset to start a new gzip stream.  If gz->direct
+   is true, then simply write to the output file without compressing, and
+   ignore flush. */
 unsafe fn gz_comp(state: gz_statep, flush: c_int) -> c_int {
     let mut ret: c_int;
     let mut got: c_int;
@@ -62,6 +71,17 @@ unsafe fn gz_comp(state: gz_statep, flush: c_int) -> c_int {
     /* allocate memory if this is the first time through */
     if (*state).size == 0 && gz_init(state) == -1 {
         return -1;
+    }
+
+    /* write directly if requested */
+    if (*state).direct != 0 {
+        got = write((*state).fd, (*strm).next_in as voidpc, (*strm).avail_in as usize) as c_int;
+        if got < 0 || got as c_uint != (*strm).avail_in {
+            gz_error(state, Z_ERRNO, zstrerror());
+            return -1;
+        }
+        (*strm).avail_in = 0;
+        return 0;
     }
 
     /* run deflate() on provided input until it produces no more output */
@@ -478,8 +498,10 @@ pub unsafe extern "C" fn gzclose_w(file: gzFile) -> c_int {
     if gz_comp(state, Z_FINISH) == -1 {
         ret = (*state).err;
     }
-    deflateEnd(&raw mut (*state).strm);
-    free((*state).out as voidp);
+    if (*state).direct == 0 {
+        deflateEnd(&raw mut (*state).strm);
+        free((*state).out as voidp);
+    }
     free((*state).r#in as voidp);
     gz_error(state, Z_OK, null());
     free((*state).path as voidp);
