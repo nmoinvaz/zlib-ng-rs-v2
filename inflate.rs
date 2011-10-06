@@ -470,7 +470,7 @@ pub unsafe extern "C" fn makefixed() {
             print!("\n    ");
         }
         let this = *state.lencode.add(low as usize);
-        print!("code({},{},{})", this.op, this.bits, this.val);
+        print!("code({},{},{})", if (low & 127) == 99 { 64 } else { this.op }, this.bits, this.val);
         low += 1;
         if low == size {
             break;
