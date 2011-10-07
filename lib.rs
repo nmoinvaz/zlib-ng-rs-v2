@@ -5,13 +5,19 @@
 pub mod zutil;
 
 mod adler32;
+#[cfg(not(feature = "z_solo"))]
 mod compress;
 mod crc32;
 mod deflate;
+#[cfg(not(feature = "z_solo"))]
 mod gzclose;
+#[cfg(not(feature = "z_solo"))]
 mod gzguts;
+#[cfg(not(feature = "z_solo"))]
 mod gzlib;
+#[cfg(not(feature = "z_solo"))]
 mod gzread;
+#[cfg(not(feature = "z_solo"))]
 mod gzwrite;
 mod infback;
 mod inffast;
@@ -19,6 +25,7 @@ mod inffixed;
 mod inflate;
 mod inftrees;
 mod trees;
+#[cfg(not(feature = "z_solo"))]
 mod uncompr;
 pub mod zconf;
 pub mod zlib;

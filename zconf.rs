@@ -60,8 +60,11 @@ pub type voidpc = *const c_void;
 pub type voidpf = *mut c_void;
 pub type voidp = *mut c_void;
 
+#[cfg(not(feature = "z_solo"))]
 pub const SEEK_SET: c_int = 0; /* Seek from beginning of file.  */
+#[cfg(not(feature = "z_solo"))]
 pub const SEEK_CUR: c_int = 1; /* Seek from current position.  */
+#[cfg(not(feature = "z_solo"))]
 pub const SEEK_END: c_int = 2; /* Set file pointer to EOF plus "offset" */
 pub type z_off_t = c_long;
 
