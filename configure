@@ -27,6 +27,7 @@ includedir=${includedir-'${prefix}/include'}
 mandir=${mandir-'${prefix}/share/man'}
 shared_ext='.so'
 shared=1
+solo=0
 old_cargo="$CARGO"
 old_cargoflags="$CARGOFLAGS"
 
@@ -51,6 +52,7 @@ case "$1" in
     -i* | --includedir) includedir="$2"; shift; shift;;
     -s* | --shared | --enable-shared) shared=1; shift;;
     -t | --static) shared=0; shift;;
+    --solo) solo=1; shift;;
     -6* | --64) echo "ignored option: --64"; shift;;
     -a*=* | --archs=*) echo "ignored option: --archs"; shift;;
     --sysconfdir=*) echo "ignored option: --sysconfdir"; shift;;
@@ -61,6 +63,9 @@ done
 
 CARGO=${CARGO-cargo}
 CARGOFLAGS=${CARGOFLAGS-"--release"}
+if test $solo -eq 1; then
+  CARGOFLAGS="$CARGOFLAGS --features z_solo"
+fi
 TARGET=${TARGET-"target/release"}
 if test -z "$uname"; then
   uname=`(uname -s || echo unknown) 2>/dev/null`
