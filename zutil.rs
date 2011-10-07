@@ -235,7 +235,10 @@ pub unsafe extern "C" fn zlibCompileFlags() -> uLong {
     if cfg!(feature = "fastest") {
         flags += 1 << 21;
     }
-    flags + gzflags()
+    #[cfg(feature = "z_solo")]
+    return flags;
+    #[cfg(not(feature = "z_solo"))]
+    return flags + gzflags();
 }
 
 #[cfg(feature = "debug")]
@@ -258,6 +261,7 @@ pub unsafe extern "C" fn zError(err: c_int) -> *const c_char {
 }
 
 
+#[cfg(not(feature = "z_solo"))]
 pub unsafe extern "C" fn zcalloc(opaque: voidpf, items: uInt, size: uInt) -> voidpf {
     unsafe extern "C" {
         fn malloc(size: usize) -> voidp;
@@ -266,6 +270,7 @@ pub unsafe extern "C" fn zcalloc(opaque: voidpf, items: uInt, size: uInt) -> voi
     if size_of::<uInt>() > 2 { malloc(items.wrapping_mul(size) as usize) } else { calloc(items as usize, size as usize) }
 }
 
+#[cfg(not(feature = "z_solo"))]
 pub unsafe extern "C" fn zcfree(opaque: voidpf, ptr: voidpf) {
     unsafe extern "C" {
         fn free(ptr: voidp);
