@@ -57,6 +57,7 @@ slow = []
 truncate_block = []
 unaligned_ok = []
 use_mmap = []
+z_solo = []
 
 [profile.dev]
 panic = "abort"
