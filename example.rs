@@ -31,15 +31,42 @@ fn strcpy(dest: &mut [Byte], source: &CStr) {
     dest[..source.len()].copy_from_slice(source);
 }
 
+#[cfg(not(feature = "z_solo"))]
 const TESTFILE: &CStr = c"foo.gz";
 
 fn string(s: &[Byte]) -> &CStr {
     CStr::from_bytes_until_nul(s).unwrap()
 }
 
+#[cfg(feature = "z_solo")]
+unsafe extern "C" fn myalloc(q: voidpf, n: c_uint, m: c_uint) -> voidpf {
+    unsafe extern "C" {
+        fn calloc(n: usize, m: usize) -> voidpf;
+    }
+    calloc(n as usize, m as usize)
+}
+
+#[cfg(feature = "z_solo")]
+unsafe extern "C" fn myfree(q: voidpf, p: voidpf) {
+    unsafe extern "C" {
+        fn free(p: voidpf);
+    }
+    free(p);
+}
+
+#[cfg(feature = "z_solo")]
+static zalloc: alloc_func = Some(myalloc);
+#[cfg(feature = "z_solo")]
+static zfree: free_func = Some(myfree);
+#[cfg(not(feature = "z_solo"))]
+static zalloc: alloc_func = None;
+#[cfg(not(feature = "z_solo"))]
+static zfree: free_func = None;
+
 /* ===========================================================================
  * Test compress() and uncompress()
  */
+#[cfg(not(feature = "z_solo"))]
 unsafe fn test_compress(compr: &mut [Byte], uncompr: &mut [Byte]) {
     let mut comprLen: uLong = compr.len() as uLong;
     let mut uncomprLen: uLong = uncompr.len() as uLong;
@@ -65,6 +92,7 @@ unsafe fn test_compress(compr: &mut [Byte], uncompr: &mut [Byte]) {
 /* ===========================================================================
  * Test read/write of .gz files
  */
+#[cfg(not(feature = "z_solo"))]
 unsafe fn test_gzio(
     fname: &CStr, /* compressed file name */
     uncompr: &mut [Byte],
@@ -154,8 +182,8 @@ unsafe fn test_deflate(compr: &mut [Byte]) {
     let mut err: c_int;
     let len: uLong = hello.count_bytes() as uLong + 1;
 
-    c_stream.zalloc = None;
-    c_stream.zfree = None;
+    c_stream.zalloc = zalloc;
+    c_stream.zfree = zfree;
     c_stream.opaque = std::ptr::null_mut();
 
     err = deflateInit(&mut c_stream, Z_DEFAULT_COMPRESSION);
@@ -193,8 +221,8 @@ unsafe fn test_inflate(compr: &mut [Byte], uncompr: &mut [Byte]) {
 
     strcpy(uncompr, c"garbage");
 
-    d_stream.zalloc = None;
-    d_stream.zfree = None;
+    d_stream.zalloc = zalloc;
+    d_stream.zfree = zfree;
     d_stream.opaque = std::ptr::null_mut();
 
     d_stream.next_in = compr.as_mut_ptr();
@@ -232,8 +260,8 @@ unsafe fn test_large_deflate(compr: &mut [Byte], uncompr: &mut [Byte]) {
     let mut c_stream: z_stream = std::mem::zeroed(); /* compression stream */
     let mut err: c_int;
 
-    c_stream.zalloc = None;
-    c_stream.zfree = None;
+    c_stream.zalloc = zalloc;
+    c_stream.zfree = zfree;
     c_stream.opaque = std::ptr::null_mut();
 
     err = deflateInit(&mut c_stream, Z_BEST_SPEED);
@@ -286,8 +314,8 @@ unsafe fn test_large_inflate(compr: &mut [Byte], uncompr: &mut [Byte]) {
 
     strcpy(uncompr, c"garbage");
 
-    d_stream.zalloc = None;
-    d_stream.zfree = None;
+    d_stream.zalloc = zalloc;
+    d_stream.zfree = zfree;
     d_stream.opaque = std::ptr::null_mut();
 
     d_stream.next_in = compr.as_mut_ptr();
@@ -325,8 +353,8 @@ unsafe fn test_flush(compr: &mut [Byte], comprLen: &mut usize) {
     let mut err: c_int;
     let len: c_int = hello.count_bytes() as c_int + 1;
 
-    c_stream.zalloc = None;
-    c_stream.zfree = None;
+    c_stream.zalloc = zalloc;
+    c_stream.zfree = zfree;
     c_stream.opaque = std::ptr::null_mut();
 
     err = deflateInit(&mut c_stream, Z_DEFAULT_COMPRESSION);
@@ -361,8 +389,8 @@ unsafe fn test_sync(compr: &mut [Byte], uncompr: &mut [Byte]) {
 
     strcpy(uncompr, c"garbage");
 
-    d_stream.zalloc = None;
-    d_stream.zfree = None;
+    d_stream.zalloc = zalloc;
+    d_stream.zfree = zfree;
     d_stream.opaque = std::ptr::null_mut();
 
     d_stream.next_in = compr.as_mut_ptr();
@@ -400,8 +428,8 @@ unsafe fn test_dict_deflate(compr: &mut [Byte]) {
     let mut c_stream: z_stream = std::mem::zeroed(); /* compression stream */
     let mut err: c_int;
 
-    c_stream.zalloc = None;
-    c_stream.zfree = None;
+    c_stream.zalloc = zalloc;
+    c_stream.zfree = zfree;
     c_stream.opaque = std::ptr::null_mut();
 
     err = deflateInit(&mut c_stream, Z_BEST_COMPRESSION);
@@ -436,8 +464,8 @@ unsafe fn test_dict_inflate(compr: &mut [Byte], uncompr: &mut [Byte]) {
 
     strcpy(uncompr, c"garbage");
 
-    d_stream.zalloc = None;
-    d_stream.zfree = None;
+    d_stream.zalloc = zalloc;
+    d_stream.zfree = zfree;
     d_stream.opaque = std::ptr::null_mut();
 
     d_stream.next_in = compr.as_mut_ptr();
@@ -505,12 +533,15 @@ fn main() {
         println!("zlib version {} = 0x{:04x}, compile flags = 0x{:x}",
             ZLIB_VERSION.to_string_lossy(), ZLIB_VERNUM, zlibCompileFlags());
 
-        test_compress(&mut compr, &mut uncompr);
+        #[cfg(not(feature = "z_solo"))]
+        {
+            test_compress(&mut compr, &mut uncompr);
 
-        test_gzio(
-            argv.get(1).map_or(TESTFILE, |arg| arg),
-            &mut uncompr,
-        );
+            test_gzio(
+                argv.get(1).map_or(TESTFILE, |arg| arg),
+                &mut uncompr,
+            );
+        }
 
         test_deflate(&mut compr);
         test_inflate(&mut compr, &mut uncompr);
