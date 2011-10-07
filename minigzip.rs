@@ -1,5 +1,5 @@
 /* minigzip.rs -- simulate gzip using the zlib compression library
- * Copyright (C) 1995-2006, 2010 Jean-loup Gailly.
+ * Copyright (C) 1995-2006, 2010, 2011 Jean-loup Gailly.
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -52,6 +52,173 @@ const SUFFIX_LEN: usize = GZ_SUFFIX.count_bytes();
 
 const BUFLEN: usize = 16384;
 const MAX_NAME_LEN: usize = 1024;
+
+/* for Z_SOLO, create simplified gz* functions using deflate and inflate */
+#[cfg(feature = "z_solo")]
+mod solo {
+    use super::*;
+    use std::io::{BufReader, Read};
+    use std::ptr::{null, null_mut};
+
+    unsafe extern "C" fn myalloc(q: voidpf, n: c_uint, m: c_uint) -> voidpf {
+        unsafe extern "C" {
+            fn calloc(n: usize, m: usize) -> voidpf;
+        }
+        calloc(n as usize, m as usize)
+    }
+
+    unsafe extern "C" fn myfree(q: voidpf, p: voidpf) {
+        unsafe extern "C" {
+            fn free(p: voidpf);
+        }
+        free(p);
+    }
+
+    pub struct gzFile_s {
+        file: BufReader<File>,
+        write: bool,
+        err: c_int,
+        msg: *const c_char,
+        strm: z_stream,
+    }
+    pub type gzFile = *mut gzFile_s;
+
+    pub unsafe fn gzopen(path: *const c_char, mode: *const c_char) -> gzFile {
+        gz_open(path, -1, mode)
+    }
+
+    pub unsafe fn gzdopen(fd: c_int, mode: *const c_char) -> gzFile {
+        gz_open(null(), fd, mode)
+    }
+
+    unsafe fn gz_open(path: *const c_char, fd: c_int, mode: *const c_char) -> gzFile {
+        let write = CStr::from_ptr(mode).to_bytes().contains(&b'w');
+        let mut strm: z_stream = std::mem::zeroed();
+        let ret: c_int;
+
+        strm.zalloc = Some(myalloc);
+        strm.zfree = Some(myfree);
+        /* the stream must not move once it is initialized */
+        let file = if path.is_null() {
+            #[cfg(windows)]
+            {
+                unsafe extern "C" {
+                    fn _get_osfhandle(fd: c_int) -> isize;
+                }
+                File::from_raw_handle(_get_osfhandle(fd) as _)
+            }
+            #[cfg(not(windows))]
+            File::from_raw_fd(fd)
+        } else {
+            let path = OsStr::from_encoded_bytes_unchecked(CStr::from_ptr(path).to_bytes());
+            match if write { File::create(path) } else { File::open(path) } {
+                Ok(file) => file,
+                Err(_) => return null_mut(),
+            }
+        };
+        let gz = Box::into_raw(Box::new(gzFile_s { file: BufReader::new(file), write, err: 0, msg: c"".as_ptr(), strm }));
+        if write {
+            ret = deflateInit2(&raw mut (*gz).strm, -1, 8, 15 + 16, 8, 0);
+        } else {
+            ret = inflateInit2(&raw mut (*gz).strm, 15 + 16);
+        }
+        if ret != Z_OK {
+            drop(Box::from_raw(gz));
+            return null_mut();
+        }
+        gz
+    }
+
+    pub unsafe fn gzwrite(gz: gzFile, buf: voidp, len: c_uint) -> c_int {
+        let mut out: [Byte; BUFLEN] = [0; BUFLEN];
+
+        if gz.is_null() || !(*gz).write {
+            return 0;
+        }
+        let strm = &raw mut (*gz).strm;
+        (*strm).next_in = buf as *mut Bytef;
+        (*strm).avail_in = len;
+        loop {
+            (*strm).next_out = out.as_mut_ptr();
+            (*strm).avail_out = BUFLEN as uInt;
+            deflate(strm, Z_NO_FLUSH);
+            let _ = (*gz).file.get_mut().write_all(&out[..BUFLEN - (*strm).avail_out as usize]);
+            if (*strm).avail_out != 0 {
+                break;
+            }
+        }
+        len as c_int
+    }
+
+    pub unsafe fn gzread(gz: gzFile, buf: voidp, len: c_uint) -> c_int {
+        let mut ret: c_int;
+        let mut r#in: [Byte; 1] = [0];
+
+        if gz.is_null() || (*gz).write {
+            return 0;
+        }
+        if (*gz).err != 0 {
+            return 0;
+        }
+        let strm = &raw mut (*gz).strm;
+        (*strm).next_out = buf as *mut Bytef;
+        (*strm).avail_out = len;
+        loop {
+            if (*gz).file.read(&mut r#in).unwrap_or(0) == 0 {
+                break;
+            }
+            (*strm).next_in = r#in.as_mut_ptr();
+            (*strm).avail_in = 1;
+            ret = inflate(strm, Z_NO_FLUSH);
+            if ret == Z_DATA_ERROR {
+                (*gz).err = Z_DATA_ERROR;
+                (*gz).msg = (*strm).msg;
+                return 0;
+            }
+            if ret == Z_STREAM_END {
+                inflateReset(strm);
+            }
+            if (*strm).avail_out == 0 {
+                break;
+            }
+        }
+        (len - (*strm).avail_out) as c_int
+    }
+
+    pub unsafe fn gzclose(gz: gzFile) -> c_int {
+        let mut out: [Byte; BUFLEN] = [0; BUFLEN];
+
+        if gz.is_null() {
+            return Z_STREAM_ERROR;
+        }
+        let strm = &raw mut (*gz).strm;
+        if (*gz).write {
+            (*strm).next_in = null_mut();
+            (*strm).avail_in = 0;
+            loop {
+                (*strm).next_out = out.as_mut_ptr();
+                (*strm).avail_out = BUFLEN as uInt;
+                deflate(strm, Z_FINISH);
+                let _ = (*gz).file.get_mut().write_all(&out[..BUFLEN - (*strm).avail_out as usize]);
+                if (*strm).avail_out != 0 {
+                    break;
+                }
+            }
+            deflateEnd(strm);
+        } else {
+            inflateEnd(strm);
+        }
+        drop(Box::from_raw(gz));
+        Z_OK
+    }
+
+    pub unsafe fn gzerror(gz: gzFile, err: *mut c_int) -> *const c_char {
+        *err = (*gz).err;
+        (*gz).msg
+    }
+}
+#[cfg(feature = "z_solo")]
+use solo::*;
 
 static prog: OnceLock<String> = OnceLock::new();
 
