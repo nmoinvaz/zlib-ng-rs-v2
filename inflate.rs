@@ -217,7 +217,7 @@ pub struct inflate_state {
  */
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn inflateReset(strm: z_streamp) -> c_int {
+pub unsafe extern "C" fn inflateResetKeep(strm: z_streamp) -> c_int {
     let state: *mut inflate_state;
 
     if strm.is_null() || (*strm).state.is_null() {
@@ -234,9 +234,6 @@ pub unsafe extern "C" fn inflateReset(strm: z_streamp) -> c_int {
     (*state).havedict = 0;
     (*state).dmax = 32768;
     (*state).head = null_mut();
-    (*state).wsize = 0;
-    (*state).whave = 0;
-    (*state).wnext = 0;
     (*state).hold = 0;
     (*state).bits = 0;
     (*state).next = &raw mut (*state).codes as *mut code;
@@ -246,6 +243,20 @@ pub unsafe extern "C" fn inflateReset(strm: z_streamp) -> c_int {
     (*state).back = -1;
     Tracev!("inflate: reset\n");
     Z_OK
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn inflateReset(strm: z_streamp) -> c_int {
+    let state: *mut inflate_state;
+
+    if strm.is_null() || (*strm).state.is_null() {
+        return Z_STREAM_ERROR;
+    }
+    state = (*strm).state as *mut inflate_state;
+    (*state).wsize = 0;
+    (*state).whave = 0;
+    (*state).wnext = 0;
+    inflateResetKeep(strm)
 }
 
 #[unsafe(no_mangle)]
