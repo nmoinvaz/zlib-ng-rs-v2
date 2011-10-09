@@ -46,6 +46,7 @@ mandir=${mandir-'${prefix}/share/man'}
 shared_ext='.so'
 shared=1
 solo=0
+cover=0
 old_cargo="$CARGO"
 old_cargoflags="$CARGOFLAGS"
 
@@ -71,6 +72,7 @@ case "$1" in
     -s* | --shared | --enable-shared) shared=1; shift;;
     -t | --static) shared=0; shift;;
     --solo) solo=1; shift;;
+    --cover) cover=1; shift;;
     -6* | --64) echo "ignored option: --64"; shift;;
     -a*=* | --archs=*) echo "ignored option: --archs"; shift;;
     --sysconfdir=*) echo "ignored option: --sysconfdir"; shift;;
@@ -135,6 +137,10 @@ if test $shared -eq 0; then
 else
   ALL="static shared"
   TEST="all teststatic"
+fi
+
+if test $cover -eq 1; then
+  CARGO="env RUSTFLAGS=-Cinstrument-coverage $CARGO"
 fi
 
 cat > ztest$$.rs <<EOF
