@@ -114,10 +114,10 @@ endif()
 # Example binaries
 #============================================================================
 
-add_executable(example example.rs)
+add_executable(example examples/example.rs)
 target_link_libraries(example zlibcrate)
 add_test(example example)
 
-add_executable(minigzip minigzip.rs)
+add_executable(minigzip examples/minigzip.rs)
 target_link_libraries(minigzip zlibcrate)
 
