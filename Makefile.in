@@ -127,6 +127,7 @@ clean:
 	rm -f *~ example$(EXE) minigzip$(EXE) \
 	   libz.* foo.gz so_locations \
 	   maketree contrib/infback9/*.o
+	rm -f *.profraw *.profdata
 
 maintainer-clean: distclean
 distclean:	clean docs
