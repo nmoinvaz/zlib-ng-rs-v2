@@ -9,6 +9,9 @@
 *.o
 *.dylib
 
+*.profraw
+*.profdata
+
 /example
 /example64
 /examplesh
