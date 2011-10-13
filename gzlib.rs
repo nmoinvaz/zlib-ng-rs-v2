@@ -31,6 +31,7 @@ unsafe fn gz_reset(state: gz_statep) {
     (*state).x.have = 0;            /* no output data available */
     if (*state).mode == GZ_READ {   /* for reading ... */
         (*state).eof = 0;           /* not at end of file */
+        (*state).past = 0;          /* have not read past end yet */
         (*state).how = LOOK;        /* look for gzip header */
     }
     (*state).seek = 0;              /* no seek request pending */
@@ -275,6 +276,7 @@ pub unsafe extern "C" fn gzseek64(file: gzFile, mut offset: z_off64_t, whence: c
         }
         (*state).x.have = 0;
         (*state).eof = 0;
+        (*state).past = 0;
         (*state).seek = 0;
         gz_error(state, Z_OK, null());
         (*state).strm.avail_in = 0;
@@ -399,11 +401,7 @@ pub unsafe extern "C" fn gzeof(file: gzFile) -> c_int {
     }
 
     /* return end-of-file state */
-    if (*state).mode == GZ_READ {
-        ((*state).eof != 0 && (*state).strm.avail_in == 0 && (*state).x.have == 0) as c_int
-    } else {
-        0
-    }
+    if (*state).mode == GZ_READ { (*state).past } else { 0 }
 }
 
 /* -- see zlib.rs -- */
@@ -444,6 +442,7 @@ pub unsafe extern "C" fn gzclearerr(file: gzFile) {
     /* clear error and end-of-file */
     if (*state).mode == GZ_READ {
         (*state).eof = 0;
+        (*state).past = 0;
     }
     gz_error(state, Z_OK, null());
 }
