@@ -165,9 +165,10 @@ pub struct gz_state {
     pub out: *mut c_uchar,  /* output buffer (double-sized when reading) */
     pub direct: c_int,      /* 0 if processing gzip, 1 if transparent */
         /* just for reading */
-    pub eof: c_int,         /* true if end of input file reached */
-    pub start: z_off64_t,   /* where the gzip data started, for rewinding */
     pub how: c_int,         /* 0: get header, 1: copy, 2: decompress */
+    pub start: z_off64_t,   /* where the gzip data started, for rewinding */
+    pub eof: c_int,         /* true if end of input file reached */
+    pub past: c_int,        /* true if read requested past end */
         /* just for writing */
     pub level: c_int,       /* compression level */
     pub strategy: c_int,    /* compression strategy */
