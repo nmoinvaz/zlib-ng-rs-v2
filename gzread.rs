@@ -338,6 +338,7 @@ pub unsafe extern "C" fn gzread(file: gzFile, mut buf: voidp, mut len: c_uint) -
 
         /* output buffer empty -- return if we're at the end of the input */
         else if (*state).eof != 0 && (*strm).avail_in == 0 {
+            (*state).past = 1;          /* tried to read past end */
             break;
         }
 
@@ -456,6 +457,7 @@ pub unsafe extern "C" fn gzungetc(c: c_int, file: gzFile) -> c_int {
         (*state).x.next = (*state).out.wrapping_add(((*state).size << 1) as usize).wrapping_sub(1);
         *(*state).x.next = c as c_uchar;
         (*state).x.pos -= 1;
+        (*state).past = 0;
         return c;
     }
 
@@ -480,6 +482,7 @@ pub unsafe extern "C" fn gzungetc(c: c_int, file: gzFile) -> c_int {
     (*state).x.next = (*state).x.next.sub(1);
     *(*state).x.next = c as c_uchar;
     (*state).x.pos -= 1;
+    (*state).past = 0;
     c
 }
 
@@ -523,10 +526,8 @@ pub unsafe extern "C" fn gzgets(file: gzFile, mut buf: *mut c_char, len: c_int) 
             return null_mut();          /* error */
         }
         if (*state).x.have == 0 {         /* end of file */
-            if buf == str {             /* got bupkus */
-                return null_mut();
-            }
-            break;                      /* got something -- return it */
+            (*state).past = 1;          /* read past end */
+            break;                      /* return what we have */
         }
 
         /* look for end-of-line in current output buffer */
@@ -548,7 +549,10 @@ pub unsafe extern "C" fn gzgets(file: gzFile, mut buf: *mut c_char, len: c_int) 
         }
     }
 
-    /* found end-of-line or out of space -- terminate string and return it */
+    /* return terminated string, or if nothing, end of file */
+    if buf == str {
+        return null_mut();
+    }
     *buf = 0;
     str
 }
