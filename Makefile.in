@@ -63,6 +63,16 @@ teststatic: static
 	fi
 	-@rm -f foo.gz
 
+infcover: test/infcover.rs $(STATICLIB)
+	$(CARGO) build $(CARGOFLAGS) --bin infcover
+	cp $(TARGET)/$@ $@
+
+cover: infcover
+	rm -f *.profraw
+	./infcover
+	llvm-profdata merge -o infcover.profdata *.profraw
+	llvm-cov show ./infcover -instr-profile=infcover.profdata inf*.rs
+
 libz.a: $(SRCS) Cargo.toml
 	$(CARGO) build $(CARGOFLAGS) --lib
 	cp $(TARGET)/$@ $@
@@ -125,6 +135,7 @@ mostlyclean: clean
 clean:
 	$(CARGO) clean
 	rm -f *~ example$(EXE) minigzip$(EXE) \
+	   infcover \
 	   libz.* foo.gz so_locations \
 	   maketree contrib/infback9/*.o
 	rm -f *.profraw *.profdata

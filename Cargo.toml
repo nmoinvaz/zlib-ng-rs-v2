@@ -25,6 +25,11 @@ name = "minigzip"
 path = "test/minigzip.rs"
 test = false
 
+[[bin]]
+name = "infcover"
+path = "test/infcover.rs"
+test = false
+
 # Each feature is the C macro of the same name in upper case.
 [features]
 _largefile64_source = []
