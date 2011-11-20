@@ -451,7 +451,6 @@ pub unsafe extern "C" fn inflateBack(
                         PULLBYTE!();
                     }
                     if here.val < 16 {
-                        NEEDBITS!(here.bits);
                         DROPBITS!(here.bits);
                         (*state).lens[(*state).have as usize] = here.val;
                         (*state).have += 1;
