@@ -1199,7 +1199,6 @@ pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
                         PULLBYTE!();
                     }
                     if here.val < 16 {
-                        NEEDBITS!(here.bits);
                         DROPBITS!(here.bits);
                         (*state).lens[(*state).have as usize] = here.val;
                         (*state).have += 1;
