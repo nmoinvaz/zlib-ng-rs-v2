@@ -22,8 +22,10 @@ mod gzwrite;
 mod infback;
 mod inffast;
 mod inffixed;
-mod inflate;
-mod inftrees;
+#[doc(hidden)]
+pub mod inflate;
+#[doc(hidden)]
+pub mod inftrees;
 mod trees;
 #[cfg(not(feature = "z_solo"))]
 mod uncompr;
