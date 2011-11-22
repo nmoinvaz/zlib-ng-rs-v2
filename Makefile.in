@@ -74,11 +74,11 @@ $(SHAREDLIBV): $(SRCS) Cargo.toml
 	ln -s $@ $(SHAREDLIB)
 	ln -s $@ $(SHAREDLIBM)
 
-example$(EXE): examples/example.rs $(STATICLIB)
+example$(EXE): test/example.rs $(STATICLIB)
 	$(CARGO) build $(CARGOFLAGS) --bin example
 	cp $(TARGET)/$@ $@
 
-minigzip$(EXE): examples/minigzip.rs $(STATICLIB)
+minigzip$(EXE): test/minigzip.rs $(STATICLIB)
 	$(CARGO) build $(CARGOFLAGS) --bin minigzip
 	cp $(TARGET)/$@ $@
 

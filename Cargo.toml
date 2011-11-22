@@ -17,12 +17,12 @@ doctest = false
 
 [[bin]]
 name = "example"
-path = "examples/example.rs"
+path = "test/example.rs"
 test = false
 
 [[bin]]
 name = "minigzip"
-path = "examples/minigzip.rs"
+path = "test/minigzip.rs"
 test = false
 
 # Each feature is the C macro of the same name in upper case.
