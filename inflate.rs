@@ -1543,7 +1543,7 @@ pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
        Note: a memory error from inflate() is non-recoverable.
      */
     RESTORE!();
-    if (*state).wsize != 0 || ((*state).mode < CHECK && out != (*strm).avail_out) {
+    if (*state).wsize != 0 || ((*state).mode < BAD && out != (*strm).avail_out) {
         if updatewindow(strm, out) != 0 {
             (*state).mode = MEM;
             return Z_MEM_ERROR;
@@ -1587,6 +1587,9 @@ pub unsafe extern "C" fn inflateEnd(strm: z_streamp) -> c_int {
 pub unsafe extern "C" fn inflateSetDictionary(strm: z_streamp, dictionary: *const Bytef, dictLength: uInt) -> c_int {
     let state: *mut inflate_state;
     let mut id: c_ulong;
+    let next: *mut c_uchar;
+    let avail: c_uint;
+    let ret: c_int;
 
     /* check state */
     if strm.is_null() || (*strm).state.is_null() {
@@ -1606,17 +1609,18 @@ pub unsafe extern "C" fn inflateSetDictionary(strm: z_streamp, dictionary: *cons
         }
     }
 
-    /* copy dictionary to window */
-    if updatewindow(strm, (*strm).avail_out) != 0 {
+    /* copy dictionary to window using updatewindow(), which will amend the
+       existing dictionary if appropriate */
+    next = (*strm).next_out;
+    avail = (*strm).avail_out;
+    (*strm).next_out = dictionary.wrapping_add(dictLength as usize) as *mut Bytef;
+    (*strm).avail_out = 0;
+    ret = updatewindow(strm, dictLength);
+    (*strm).avail_out = avail;
+    (*strm).next_out = next;
+    if ret != 0 {
         (*state).mode = MEM;
         return Z_MEM_ERROR;
-    }
-    if dictLength > (*state).wsize {
-        zmemcpy((*state).window, dictionary.add((dictLength - (*state).wsize) as usize), (*state).wsize);
-        (*state).whave = (*state).wsize;
-    } else {
-        zmemcpy((*state).window.add(((*state).wsize - dictLength) as usize), dictionary, dictLength);
-        (*state).whave = dictLength;
     }
     (*state).havedict = 1;
     Tracev!("inflate:   dictionary set\n");
