@@ -12,7 +12,7 @@
 
 use crate::trees::*;
 use crate::zutil::*;
-use core::ffi::{CStr, c_char, c_int, c_long, c_uint};
+use core::ffi::{CStr, c_char, c_int, c_long, c_uchar, c_uint};
 
 /* define the no_gzip feature when compiling if you want to disable gzip header and
    trailer creation by deflate().  no_gzip would be used to avoid linking in
@@ -662,49 +662,82 @@ pub unsafe extern "C" fn deflateInit2_(
 pub unsafe extern "C" fn deflateSetDictionary(
     strm: z_streamp,
     mut dictionary: *const Bytef,
-    dictLength: uInt,
+    mut dictLength: uInt,
 ) -> c_int {
     let s: *mut deflate_state;
-    let mut length: uInt = dictLength;
-    let mut hash_head: IPos = 0;
+    let mut str: uInt;
+    let mut n: uInt;
+    let wrap: c_int;
+    let avail: c_uint;
+    let next: *mut c_uchar;
 
-    if strm.is_null() || (*strm).state.is_null() || dictionary.is_null() ||
-        (*((*strm).state as *mut deflate_state)).wrap == 2 ||
-        ((*((*strm).state as *mut deflate_state)).wrap == 1 && (*((*strm).state as *mut deflate_state)).status != INIT_STATE) {
+    if strm.is_null() || (*strm).state.is_null() || dictionary.is_null() {
+        return Z_STREAM_ERROR;
+    }
+    s = (*strm).state as *mut deflate_state;
+    wrap = (*s).wrap;
+    if wrap == 2 || (wrap == 1 && (*s).status != INIT_STATE) || (*s).lookahead != 0 {
         return Z_STREAM_ERROR;
     }
 
-    s = (*strm).state as *mut deflate_state;
-    if (*s).wrap != 0 {
+    /* when using zlib wrappers, compute Adler-32 for provided dictionary */
+    if wrap == 1 {
         (*strm).adler = adler32((*strm).adler, dictionary, dictLength);
     }
+    (*s).wrap = 0;                  /* avoid computing Adler-32 in read_buf */
 
-    if length < MIN_MATCH {
-        return Z_OK;
+    /* if dictionary would fill window, just replace the history */
+    if dictLength >= (*s).w_size {
+        if wrap == 0 {              /* already empty otherwise */
+            CLEAR_HASH!(s);
+            (*s).strstart = 0;
+            (*s).block_start = 0;
+        }
+        dictionary = dictionary.add((dictLength - (*s).w_size) as usize); /* use the tail */
+        dictLength = (*s).w_size;
     }
-    if length > (*s).w_size {
-        length = (*s).w_size;
-        dictionary = dictionary.add((dictLength - length) as usize); /* use the tail of the dictionary */
-    }
-    zmemcpy((*s).window, dictionary, length);
-    (*s).strstart = length;
-    (*s).block_start = length as c_long;
 
-    /* Insert all strings in the hash table (except for the last two bytes).
-     * s->lookahead stays null, so s->ins_h will be recomputed at the next
-     * call of fill_window.
-     */
-    (*s).ins_h = *(*s).window as uInt;
-    UPDATE_HASH!(s, (*s).ins_h, *(*s).window.add(1));
-    for n in 0..=length - MIN_MATCH {
-        INSERT_STRING!(s, n, hash_head);
+    /* insert dictionary into window and hash */
+    avail = (*strm).avail_in;
+    next = (*strm).next_in;
+    (*strm).avail_in = dictLength;
+    (*strm).next_in = dictionary as *mut Bytef;
+    fill_window(s);
+    while (*s).lookahead >= MIN_MATCH {
+        str = (*s).strstart;
+        n = (*s).lookahead - (MIN_MATCH - 1);
+        loop {
+            UPDATE_HASH!(s, (*s).ins_h, *(*s).window.add((str + MIN_MATCH - 1) as usize));
+            #[cfg(not(feature = "fastest"))]
+            {
+                *(*s).prev.add((str & (*s).w_mask) as usize) = *(*s).head.add((*s).ins_h as usize);
+            }
+            *(*s).head.add((*s).ins_h as usize) = str as Pos;
+            str += 1;
+            n -= 1;
+            if n == 0 {
+                break;
+            }
+        }
+        (*s).strstart = str;
+        (*s).lookahead = MIN_MATCH - 1;
+        fill_window(s);
     }
+    (*s).strstart += (*s).lookahead;
+    (*s).block_start = (*s).strstart as c_long;
+    (*s).lookahead = 0;
+    (*s).prev_length = MIN_MATCH - 1;
+    (*s).match_length = (*s).prev_length;
+    (*s).match_available = 0;
+    (*strm).next_in = next;
+    (*strm).avail_in = avail;
+    (*s).wrap = wrap;
     Z_OK
 }
 
 /* ========================================================================= */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn deflateReset(strm: z_streamp) -> c_int {
+pub unsafe extern "C" fn deflateResetKeep(strm: z_streamp) -> c_int {
     let s: *mut deflate_state;
 
     if strm.is_null() || (*strm).state.is_null() ||
@@ -733,9 +766,20 @@ pub unsafe extern "C" fn deflateReset(strm: z_streamp) -> c_int {
     (*s).last_flush = Z_NO_FLUSH;
 
     _tr_init(s);
-    lm_init(s);
 
     Z_OK
+}
+
+/* ========================================================================= */
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn deflateReset(strm: z_streamp) -> c_int {
+    let ret: c_int;
+
+    ret = deflateResetKeep(strm);
+    if ret == Z_OK {
+        lm_init((*strm).state as *mut deflate_state);
+    }
+    ret
 }
 
 /* ========================================================================= */
