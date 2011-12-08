@@ -35,7 +35,7 @@ unsafe fn gz_init(state: gz_statep) -> c_int {
         (*strm).zfree = None;
         (*strm).opaque = null_mut();
         ret = deflateInit2(strm, (*state).level, Z_DEFLATED,
-                           15 + 16, 8, (*state).strategy);
+                           MAX_WBITS + 16, DEF_MEM_LEVEL, (*state).strategy);
         if ret != Z_OK {
             free((*state).out as voidp);
             free((*state).r#in as voidp);

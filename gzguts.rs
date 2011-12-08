@@ -130,6 +130,9 @@ pub unsafe fn zstrerror() -> *mut c_char {
     strerror(*errno())
 }
 
+/* default memLevel */
+pub const DEF_MEM_LEVEL: c_int = if MAX_MEM_LEVEL >= 8 { 8 } else { MAX_MEM_LEVEL };
+
 /* default i/o buffer size -- double this for output when reading */
 pub const GZBUFSIZE: c_uint = 8192;
 
