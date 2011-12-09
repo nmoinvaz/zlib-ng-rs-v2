@@ -1543,7 +1543,8 @@ pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
        Note: a memory error from inflate() is non-recoverable.
      */
     RESTORE!();
-    if (*state).wsize != 0 || ((*state).mode < BAD && out != (*strm).avail_out) {
+    if (*state).wsize != 0 || (out != (*strm).avail_out && (*state).mode < BAD &&
+            ((*state).mode < CHECK || flush != Z_FINISH)) {
         if updatewindow(strm, out) != 0 {
             (*state).mode = MEM;
             return Z_MEM_ERROR;
