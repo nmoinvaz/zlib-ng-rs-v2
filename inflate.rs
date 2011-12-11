@@ -228,7 +228,9 @@ pub unsafe extern "C" fn inflateResetKeep(strm: z_streamp) -> c_int {
     (*strm).total_out = 0;
     (*strm).total_in = 0;
     (*strm).msg = null_mut();
-    (*strm).adler = 1; /* to support ill-conceived Java test suite */
+    if (*state).wrap != 0 { /* to support ill-conceived Java test suite */
+        (*strm).adler = ((*state).wrap & 1) as uLong;
+    }
     (*state).mode = HEAD;
     (*state).last = 0;
     (*state).havedict = 0;
