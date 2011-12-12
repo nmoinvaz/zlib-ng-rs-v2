@@ -246,7 +246,7 @@ unsafe fn gz_fetch(state: gz_statep) -> c_int {
             }
             _ => {}
         }
-        if (*state).x.have != 0 {
+        if (*state).x.have != 0 || ((*state).eof != 0 && (*strm).avail_in == 0) {
             break;
         }
     }
