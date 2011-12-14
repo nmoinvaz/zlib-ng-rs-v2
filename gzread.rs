@@ -582,6 +582,7 @@ pub unsafe extern "C" fn gzdirect(file: gzFile) -> c_int {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn gzclose_r(file: gzFile) -> c_int {
     let ret: c_int;
+    let err: c_int;
     let state: gz_statep;
 
     /* get internal structure */
@@ -601,9 +602,10 @@ pub unsafe extern "C" fn gzclose_r(file: gzFile) -> c_int {
         free((*state).out as voidp);
         free((*state).r#in as voidp);
     }
+    err = if (*state).err == Z_BUF_ERROR { Z_BUF_ERROR } else { Z_OK };
     gz_error(state, Z_OK, null());
     free((*state).path as voidp);
     ret = close((*state).fd);
     free(state as voidp);
-    if ret != 0 { Z_ERRNO } else { Z_OK }
+    if ret != 0 { Z_ERRNO } else { err }
 }
