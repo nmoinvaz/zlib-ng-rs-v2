@@ -182,7 +182,7 @@ pub unsafe extern "C" fn gzwrite(file: gzFile, mut buf: voidpc, mut len: c_uint)
     /* since an int is returned, make sure len fits in one, otherwise return
        with an error (this avoids the flaw in the interface) */
     if (len as c_int) < 0 {
-        gz_error(state, Z_BUF_ERROR, c"requested length does not fit in int".as_ptr());
+        gz_error(state, Z_DATA_ERROR, c"requested length does not fit in int".as_ptr());
         return 0;
     }
 
