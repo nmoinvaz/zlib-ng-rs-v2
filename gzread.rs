@@ -308,7 +308,7 @@ pub unsafe extern "C" fn gzread(file: gzFile, mut buf: voidp, mut len: c_uint) -
     /* since an int is returned, make sure len fits in one, otherwise return
        with an error (this avoids the flaw in the interface) */
     if (len as c_int) < 0 {
-        gz_error(state, Z_BUF_ERROR, c"requested length does not fit in int".as_ptr());
+        gz_error(state, Z_DATA_ERROR, c"requested length does not fit in int".as_ptr());
         return -1;
     }
 
@@ -463,7 +463,7 @@ pub unsafe extern "C" fn gzungetc(c: c_int, file: gzFile) -> c_int {
 
     /* if no room, give up (must have already done a gzungetc()) */
     if (*state).x.have == ((*state).size << 1) {
-        gz_error(state, Z_BUF_ERROR, c"out of room to push characters".as_ptr());
+        gz_error(state, Z_DATA_ERROR, c"out of room to push characters".as_ptr());
         return -1;
     }
 
