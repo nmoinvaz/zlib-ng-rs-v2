@@ -405,10 +405,7 @@ pub unsafe extern "C" fn gzgetc_(file: gzFile) -> c_int {
         return -1;
     }
 
-    /* try output buffer (no need to check for skip request) -- while
-       this check really isn't required since gzgetc() has
-       already determined that x.have is zero, we leave it in for
-       completeness. */
+    /* try output buffer (no need to check for skip request) */
     if (*state).x.have != 0 {
         (*state).x.have -= 1;
         (*state).x.pos += 1;
@@ -419,6 +416,12 @@ pub unsafe extern "C" fn gzgetc_(file: gzFile) -> c_int {
     /* nothing there -- try gzread() */
     ret = gzread(file, buf.as_mut_ptr() as voidp, 1);
     if ret < 1 { -1 } else { buf[0] as c_int }
+}
+
+/* The function that gzgetc() in zlib.rs stands in for. */
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn gzgetc(file: gzFile) -> c_int {
+    gzgetc_(file)
 }
 
 /* -- see zlib.rs -- */
