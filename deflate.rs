@@ -2052,8 +2052,14 @@ unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state {
             FLUSH_BLOCK!(s, false);
         }
     }
-    FLUSH_BLOCK!(s, flush == Z_FINISH);
-    if flush == Z_FINISH { finish_done } else { block_done }
+    if flush == Z_FINISH {
+        FLUSH_BLOCK!(s, true);
+        return finish_done;
+    }
+    if (*s).strstart as c_long > (*s).block_start {
+        FLUSH_BLOCK!(s, false);
+    }
+    block_done
 }
 
 /* ===========================================================================
@@ -2154,8 +2160,14 @@ unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
             FLUSH_BLOCK!(s, false);
         }
     }
-    FLUSH_BLOCK!(s, flush == Z_FINISH);
-    if flush == Z_FINISH { finish_done } else { block_done }
+    if flush == Z_FINISH {
+        FLUSH_BLOCK!(s, true);
+        return finish_done;
+    }
+    if (*s).last_lit != 0 {
+        FLUSH_BLOCK!(s, false);
+    }
+    block_done
 }
 
 /* ===========================================================================
@@ -2289,8 +2301,14 @@ unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
         _tr_tally_lit!(s, *(*s).window.add((*s).strstart as usize - 1), bflush);
         (*s).match_available = 0;
     }
-    FLUSH_BLOCK!(s, flush == Z_FINISH);
-    if flush == Z_FINISH { finish_done } else { block_done }
+    if flush == Z_FINISH {
+        FLUSH_BLOCK!(s, true);
+        return finish_done;
+    }
+    if (*s).last_lit != 0 {
+        FLUSH_BLOCK!(s, false);
+    }
+    block_done
 }
 
 /* ===========================================================================
@@ -2365,8 +2383,14 @@ unsafe fn deflate_rle(s: *mut deflate_state, flush: c_int) -> block_state {
             FLUSH_BLOCK!(s, false);
         }
     }
-    FLUSH_BLOCK!(s, flush == Z_FINISH);
-    if flush == Z_FINISH { finish_done } else { block_done }
+    if flush == Z_FINISH {
+        FLUSH_BLOCK!(s, true);
+        return finish_done;
+    }
+    if (*s).last_lit != 0 {
+        FLUSH_BLOCK!(s, false);
+    }
+    block_done
 }
 
 /* ===========================================================================
@@ -2398,6 +2422,12 @@ unsafe fn deflate_huff(s: *mut deflate_state, flush: c_int) -> block_state {
             FLUSH_BLOCK!(s, false);
         }
     }
-    FLUSH_BLOCK!(s, flush == Z_FINISH);
-    if flush == Z_FINISH { finish_done } else { block_done }
+    if flush == Z_FINISH {
+        FLUSH_BLOCK!(s, true);
+        return finish_done;
+    }
+    if (*s).last_lit != 0 {
+        FLUSH_BLOCK!(s, false);
+    }
+    block_done
 }
