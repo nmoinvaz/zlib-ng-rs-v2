@@ -809,8 +809,12 @@ pub unsafe extern "C" fn deflatePending(strm: z_streamp, pending: *mut c_uint, b
     if strm.is_null() || (*strm).state.is_null() {
         return Z_STREAM_ERROR;
     }
-    *pending = (*((*strm).state as *mut deflate_state)).pending;
-    *bits = (*((*strm).state as *mut deflate_state)).bi_valid;
+    if !pending.is_null() {
+        *pending = (*((*strm).state as *mut deflate_state)).pending;
+    }
+    if !bits.is_null() {
+        *bits = (*((*strm).state as *mut deflate_state)).bi_valid;
+    }
     Z_OK
 }
 
