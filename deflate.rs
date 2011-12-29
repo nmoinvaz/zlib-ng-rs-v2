@@ -1018,9 +1018,11 @@ unsafe fn putShortMSB(s: *mut deflate_state, b: uInt) {
  * (See also read_buf()).
  */
 unsafe fn flush_pending(strm: z_streamp) {
-    let state = (*strm).state as *mut deflate_state;
-    let mut len: c_uint = (*state).pending;
+    let mut len: c_uint;
+    let s = (*strm).state as *mut deflate_state;
 
+    _tr_flush_bits(s);
+    len = (*s).pending;
     if len > (*strm).avail_out {
         len = (*strm).avail_out;
     }
@@ -1028,14 +1030,14 @@ unsafe fn flush_pending(strm: z_streamp) {
         return;
     }
 
-    zmemcpy((*strm).next_out, (*state).pending_out, len);
+    zmemcpy((*strm).next_out, (*s).pending_out, len);
     (*strm).next_out = (*strm).next_out.add(len as usize);
-    (*state).pending_out = (*state).pending_out.add(len as usize);
+    (*s).pending_out = (*s).pending_out.add(len as usize);
     (*strm).total_out += len as uLong;
     (*strm).avail_out -= len;
-    (*state).pending -= len;
-    if (*state).pending == 0 {
-        (*state).pending_out = (*state).pending_buf;
+    (*s).pending -= len;
+    if (*s).pending == 0 {
+        (*s).pending_out = (*s).pending_buf;
     }
 }
 
