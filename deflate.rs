@@ -475,6 +475,13 @@ static configuration_table: [config; 10] = [
  * meaning.
  */
 
+/* rank Z_BLOCK between Z_NO_FLUSH and Z_PARTIAL_FLUSH */
+macro_rules! RANK {
+    ($f:expr) => {
+        ($f << 1) - if $f > 4 { 9 } else { 0 }
+    };
+}
+
 /* ===========================================================================
  * Update a hash value with the given input byte
  * IN  assertion: all calls to to UPDATE_HASH are made with consecutive
@@ -1253,7 +1260,7 @@ pub unsafe extern "C" fn deflate(strm: z_streamp, flush: c_int) -> c_int {
      * flushes. For repeated and useless calls with Z_FINISH, we keep
      * returning Z_STREAM_END instead of Z_BUF_ERROR.
      */
-    } else if (*strm).avail_in == 0 && flush <= old_flush && flush != Z_FINISH {
+    } else if (*strm).avail_in == 0 && RANK!(flush) <= RANK!(old_flush) && flush != Z_FINISH {
         ERR_RETURN!(strm, Z_BUF_ERROR);
     }
 
