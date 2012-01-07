@@ -1,5 +1,5 @@
 /* trees.rs -- output deflated data using Huffman coding
- * Copyright (C) 1995-2010 Jean-loup Gailly
+ * Copyright (C) 1995-2012 Jean-loup Gailly
  * detect_data_type() function provided freely by Cosmin Truta, 2006
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
@@ -70,11 +70,6 @@ static bl_order: [uch; BL_CODES]
    = [16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15];
 /* The lengths of the bit length codes are sent in order of decreasing
  * probability, to avoid transmitting the lengths for unused bit length codes.
- */
-
-const Buf_size: c_int = 8 * 2;
-/* Number of bits used within bi_buf. (bi_buf might be implemented on
- * more than 16 bits on some systems.)
  */
 
 /* ===========================================================================
@@ -1129,6 +1124,13 @@ pub unsafe fn _tr_stored_block(
         (*s).compressed_len += (stored_len + 4) << 3;
     }
     copy_block(s, buf, stored_len as c_uint, 1); /* with header */
+}
+
+/* ===========================================================================
+ * Flush the bits in the bit buffer to pending output (leaves at most 7 bits)
+ */
+pub unsafe fn _tr_flush_bits(s: *mut deflate_state) {
+    bi_flush(s);
 }
 
 /* ===========================================================================
