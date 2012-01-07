@@ -1,5 +1,5 @@
 /* deflate.rs -- internal compression state
- * Copyright (C) 1995-2010 Jean-loup Gailly
+ * Copyright (C) 1995-2012 Jean-loup Gailly
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -43,6 +43,9 @@ pub const HEAP_SIZE: usize = 2 * L_CODES + 1;
 
 pub const MAX_BITS: usize = 15;
 /* All codes must not exceed MAX_BITS bits */
+
+pub const Buf_size: c_int = 16;
+/* size of bit buffer in bi_buf */
 
 pub const INIT_STATE: c_int = 42;
 pub const EXTRA_STATE: c_int = 69;
@@ -356,7 +359,7 @@ macro_rules! _tr_tally_dist {
 }
 
 /* deflate.rs -- compress data using the deflation algorithm
- * Copyright (C) 1995-2011 Jean-loup Gailly and Mark Adler
+ * Copyright (C) 1995-2012 Jean-loup Gailly and Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -407,7 +410,7 @@ macro_rules! _tr_tally_dist {
 /* @(#) $Id$ */
 
 #[used]
-pub static deflate_copyright: [u8; 70] = *b" deflate 1.2.5.3 Copyright 1995-2011 Jean-loup Gailly and Mark Adler \0";
+pub static deflate_copyright: [u8; 70] = *b" deflate 1.2.5.3 Copyright 1995-2012 Jean-loup Gailly and Mark Adler \0";
 /*
   If you use the zlib library in a product, an acknowledgment is welcome
   in the documentation of your product. If for some reason you cannot
@@ -820,12 +823,31 @@ pub unsafe extern "C" fn deflatePending(strm: z_streamp, pending: *mut c_uint, b
 
 /* ========================================================================= */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn deflatePrime(strm: z_streamp, bits: c_int, value: c_int) -> c_int {
+pub unsafe extern "C" fn deflatePrime(strm: z_streamp, mut bits: c_int, mut value: c_int) -> c_int {
+    let s: *mut deflate_state;
+    let mut put: c_int;
+
     if strm.is_null() || (*strm).state.is_null() {
         return Z_STREAM_ERROR;
     }
-    (*((*strm).state as *mut deflate_state)).bi_valid = bits;
-    (*((*strm).state as *mut deflate_state)).bi_buf = (value & 1i32.wrapping_shl(bits as u32).wrapping_sub(1)) as ush;
+    s = (*strm).state as *mut deflate_state;
+    if ((*s).d_buf as *mut Bytef) < (*s).pending_out.wrapping_add((Buf_size as usize + 7) >> 3) {
+        return Z_BUF_ERROR;
+    }
+    loop {
+        put = Buf_size - (*s).bi_valid;
+        if put > bits {
+            put = bits;
+        }
+        (*s).bi_buf |= (value & 1i32.wrapping_shl(put as u32).wrapping_sub(1)).wrapping_shl((*s).bi_valid as u32) as ush;
+        (*s).bi_valid += put;
+        _tr_flush_bits(s);
+        value = value.wrapping_shr(put as u32);
+        bits -= put;
+        if bits == 0 {
+            break;
+        }
+    }
     Z_OK
 }
 
