@@ -2098,6 +2098,7 @@ unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state {
             FLUSH_BLOCK!(s, false);
         }
     }
+    (*s).insert = 0;
     if flush == Z_FINISH {
         FLUSH_BLOCK!(s, true);
         return finish_done;
@@ -2431,6 +2432,7 @@ unsafe fn deflate_rle(s: *mut deflate_state, flush: c_int) -> block_state {
             FLUSH_BLOCK!(s, false);
         }
     }
+    (*s).insert = 0;
     if flush == Z_FINISH {
         FLUSH_BLOCK!(s, true);
         return finish_done;
@@ -2470,6 +2472,7 @@ unsafe fn deflate_huff(s: *mut deflate_state, flush: c_int) -> block_state {
             FLUSH_BLOCK!(s, false);
         }
     }
+    (*s).insert = 0;
     if flush == Z_FINISH {
         FLUSH_BLOCK!(s, true);
         return finish_done;
