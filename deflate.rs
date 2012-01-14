@@ -240,6 +240,7 @@ pub struct deflate_state {
     pub opt_len: ulg,        /* bit length of current block with optimal trees */
     pub static_len: ulg,     /* bit length of current block with static trees */
     pub matches: uInt,       /* number of string matches in current block */
+    pub insert: uInt,        /* bytes at end of window left to insert */
 
     #[cfg(feature = "debug")]
     pub compressed_len: ulg, /* total bit length of compressed file mod 2^32 */
@@ -701,6 +702,7 @@ pub unsafe extern "C" fn deflateSetDictionary(
             CLEAR_HASH!(s);
             (*s).strstart = 0;
             (*s).block_start = 0;
+            (*s).insert = 0;
         }
         dictionary = dictionary.add((dictLength - (*s).w_size) as usize); /* use the tail */
         dictLength = (*s).w_size;
@@ -734,6 +736,7 @@ pub unsafe extern "C" fn deflateSetDictionary(
     }
     (*s).strstart += (*s).lookahead;
     (*s).block_start = (*s).strstart as c_long;
+    (*s).insert = (*s).lookahead;
     (*s).lookahead = 0;
     (*s).prev_length = MIN_MATCH - 1;
     (*s).match_length = (*s).prev_length;
@@ -1339,6 +1342,7 @@ pub unsafe extern "C" fn deflate(strm: z_streamp, flush: c_int) -> c_int {
                     if (*s).lookahead == 0 {
                         (*s).strstart = 0;
                         (*s).block_start = 0;
+                        (*s).insert = 0;
                     }
                 }
             }
@@ -1527,6 +1531,7 @@ unsafe fn lm_init(s: *mut deflate_state) {
     (*s).strstart = 0;
     (*s).block_start = 0;
     (*s).lookahead = 0;
+    (*s).insert = 0;
     (*s).prev_length = MIN_MATCH - 1;
     (*s).match_length = (*s).prev_length;
     (*s).match_available = 0;
@@ -1935,10 +1940,24 @@ unsafe fn fill_window(s: *mut deflate_state) {
         (*s).lookahead += n;
 
         /* Initialize the hash value now that we have some input: */
-        if (*s).lookahead >= MIN_MATCH {
-            (*s).ins_h = *(*s).window.add((*s).strstart as usize) as uInt;
-            UPDATE_HASH!(s, (*s).ins_h, *(*s).window.add((*s).strstart as usize + 1));
+        if (*s).lookahead + (*s).insert >= MIN_MATCH {
+            let mut str: uInt = (*s).strstart - (*s).insert;
+            (*s).ins_h = *(*s).window.add(str as usize) as uInt;
+            UPDATE_HASH!(s, (*s).ins_h, *(*s).window.add(str as usize + 1));
             const _: () = assert!(MIN_MATCH == 3, "Call UPDATE_HASH() MIN_MATCH-3 more times");
+            while (*s).insert != 0 {
+                UPDATE_HASH!(s, (*s).ins_h, *(*s).window.add((str + MIN_MATCH - 1) as usize));
+                #[cfg(not(feature = "fastest"))]
+                {
+                    *(*s).prev.add((str & (*s).w_mask) as usize) = *(*s).head.add((*s).ins_h as usize);
+                }
+                *(*s).head.add((*s).ins_h as usize) = str as Pos;
+                str += 1;
+                (*s).insert -= 1;
+                if (*s).lookahead + (*s).insert < MIN_MATCH {
+                    break;
+                }
+            }
         }
         /* If the whole input has less than MIN_MATCH bytes, ins_h is garbage,
          * but this is not important since only literal bytes will be emitted.
@@ -2187,6 +2206,7 @@ unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
             FLUSH_BLOCK!(s, false);
         }
     }
+    (*s).insert = if (*s).strstart < MIN_MATCH - 1 { (*s).strstart } else { MIN_MATCH - 1 };
     if flush == Z_FINISH {
         FLUSH_BLOCK!(s, true);
         return finish_done;
@@ -2328,6 +2348,7 @@ unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
         _tr_tally_lit!(s, *(*s).window.add((*s).strstart as usize - 1), bflush);
         (*s).match_available = 0;
     }
+    (*s).insert = if (*s).strstart < MIN_MATCH - 1 { (*s).strstart } else { MIN_MATCH - 1 };
     if flush == Z_FINISH {
         FLUSH_BLOCK!(s, true);
         return finish_done;
