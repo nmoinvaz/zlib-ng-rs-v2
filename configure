@@ -107,6 +107,21 @@ SHAREDLIB=${SHAREDLIB-"libz$shared_ext"}
 SHAREDLIBV=${SHAREDLIBV-"libz$shared_ext.$VER"}
 SHAREDLIBM=${SHAREDLIBM-"libz$shared_ext.$VER1"}
 
+cat > ztest$$.rs <<EOF
+compile_error!("error");
+EOF
+if (${RUSTC-rustc} ztest$$.rs) 2>/dev/null; then
+  try()
+  {
+    test "`( $* ) 2>&1`" = ""
+  }
+else
+  try()
+  {
+    ( $* ) 2>/dev/null
+  }
+fi
+
 case "$LDSHARED" in
 *ldshared*)
   sed < tools/ldshared.in -e "s#@MAP@#`pwd`/zlib.map#" -e "s#@CC@#${linker-${CC-cc}}#" > ldshared-gcc
@@ -115,7 +130,7 @@ esac
 
 if test $shared -eq 1; then
   echo Checking for shared library support...
-  if test "`($LDSHARED $CARGOFLAGS --quiet --lib) 2>&1`" = ""; then
+  if try $LDSHARED $CARGOFLAGS --quiet --lib; then
     echo Building shared library $SHAREDLIBV with $CARGO.
   elif test -z "$old_cargo" -a -z "$old_cargoflags"; then
     echo No shared library support.
@@ -152,7 +167,7 @@ fn main() {
     unsafe { fseeko64(std::ptr::null_mut(), 0, 0) };
 }
 EOF
-if test "`(${RUSTC-rustc} ztest$$.rs) 2>&1`" = ""; then
+if try ${RUSTC-rustc} ztest$$.rs; then
   CARGOFLAGS="$CARGOFLAGS --features _largefile64_source"
   echo "Checking for off64_t... Yes."
   echo "Checking for fseeko... Yes."
@@ -167,7 +182,7 @@ fn main() {
     unsafe { fseeko(std::ptr::null_mut(), 0, 0) };
 }
 EOF
-  if test "`(${RUSTC-rustc} ztest$$.rs) 2>&1`" = ""; then
+  if try ${RUSTC-rustc} ztest$$.rs; then
     echo "Checking for fseeko... Yes."
   else
     CARGOFLAGS="$CARGOFLAGS --features no_fseeko"
@@ -188,7 +203,7 @@ fn main() {
     unsafe { mytest(c"Hello%d\\n".as_ptr(), 1) };
 }
 EOF
-if test "`(${RUSTC-rustc} --edition 2024 ztest$$.rs) 2>&1`" = ""; then
+if try ${RUSTC-rustc} --edition 2024 ztest$$.rs; then
   echo Checking for vsnprintf... Yes.
 else
   CARGOFLAGS="$CARGOFLAGS --features no_vsnprintf"
