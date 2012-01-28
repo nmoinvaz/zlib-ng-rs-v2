@@ -13,6 +13,10 @@
 # If you have problems, try without defining CARGO and CARGOFLAGS before reporting
 # an error.
 
+echo -------------------- >> configure.log
+echo $0 $* >> configure.log
+date >> configure.log
+
 STATICLIB=libz.a
 VER=`sed -n -e '/ZLIB_VERSION:/s/.*"\(.*\)".*/\1/p' < zlib.rs`
 VER3=`sed -n -e '/ZLIB_VERSION:/s/.*"\([0-9]*\\.[0-9]*\\.[0-9]*\).*/\1/p' < zlib.rs`
@@ -36,10 +40,10 @@ while test $# -ge 1
 do
 case "$1" in
     -h* | --help)
-      echo 'usage:'
-      echo '  configure [--prefix=PREFIX]  [--eprefix=EXPREFIX]'
-      echo '    [--static] [--64] [--libdir=LIBDIR] [--sharedlibdir=LIBDIR]'
-      echo '    [--includedir=INCLUDEDIR] [--archs="-arch i386 -arch x86_64"]'
+      echo 'usage:' | tee -a configure.log
+      echo '  configure [--prefix=PREFIX]  [--eprefix=EXPREFIX]' | tee -a configure.log
+      echo '    [--static] [--64] [--libdir=LIBDIR] [--sharedlibdir=LIBDIR]' | tee -a configure.log
+      echo '    [--includedir=INCLUDEDIR] [--archs="-arch i386 -arch x86_64"]' | tee -a configure.log
         exit 0;;
     -p*=* | --prefix=*) prefix=`echo $1 | sed 's/.*=//'`; shift;;
     -e*=* | --eprefix=*) exec_prefix=`echo $1 | sed 's/.*=//'`; shift;;
@@ -55,11 +59,11 @@ case "$1" in
     -t | --static) shared=0; shift;;
     --solo) solo=1; shift;;
     --cover) cover=1; shift;;
-    -6* | --64) echo "ignored option: --64"; shift;;
-    -a*=* | --archs=*) echo "ignored option: --archs"; shift;;
-    --sysconfdir=*) echo "ignored option: --sysconfdir"; shift;;
-    --localstatedir=*) echo "ignored option: --localstatedir"; shift;;
-    *) echo "unknown option: $1"; echo "$0 --help for help"; exit 1;;
+    -6* | --64) echo "ignored option: --64" | tee -a configure.log; shift;;
+    -a*=* | --archs=*) echo "ignored option: --archs" | tee -a configure.log; shift;;
+    --sysconfdir=*) echo "ignored option: --sysconfdir" | tee -a configure.log; shift;;
+    --localstatedir=*) echo "ignored option: --localstatedir" | tee -a configure.log; shift;;
+    *) echo "unknown option: $1"; echo "$0 --help for help" | tee -a configure.log; exit 1;;
     esac
 done
 
@@ -89,32 +93,51 @@ SHAREDLIB=${SHAREDLIB-"libz$shared_ext"}
 SHAREDLIBV=${SHAREDLIBV-"libz$shared_ext.$VER"}
 SHAREDLIBM=${SHAREDLIBM-"libz$shared_ext.$VER1"}
 
+show()
+{
+  case "$*" in
+    *ztest$$.rs*)
+      echo === ztest$$.rs === >> configure.log
+      cat ztest$$.rs >> configure.log
+      echo === >> configure.log;;
+  esac
+  echo $* >> configure.log
+}
+
 cat > ztest$$.rs <<EOF
 compile_error!("error");
 EOF
 if (${RUSTC-rustc} ztest$$.rs) 2>/dev/null; then
   try()
   {
-    test "`( $* ) 2>&1`" = ""
+    show $*
+    test "`( $* ) 2>&1 | tee -a configure.log`" = ""
   }
+  echo - using any output from compiler to indicate an error >> configure.log
 else
   try()
   {
-    ( $* ) 2>/dev/null
+    show $*
+    ( $* ) >> configure.log 2>&1
+    ret=$?
+    if test $ret -ne 0; then
+      echo "(exit code "$ret")" >> configure.log
+    fi
+    return $ret
   }
 fi
 
+echo >> configure.log
+
 if test $shared -eq 1; then
-  echo Checking for shared library support...
+  echo Checking for shared library support... | tee -a configure.log
   if try $LDSHARED $CARGOFLAGS --quiet --lib; then
-    echo Building shared library $SHAREDLIBV with $CARGO.
+    echo Building shared library $SHAREDLIBV with $CARGO. | tee -a configure.log
   elif test -z "$old_cargo" -a -z "$old_cargoflags"; then
-    echo No shared library support.
+    echo No shared library support. | tee -a configure.log
     shared=0;
   else
-    echo Tested $LDSHARED $CARGOFLAGS --lib
-    $LDSHARED $CARGOFLAGS --lib
-    echo 'No shared library support; try without defining CARGO and CARGOFLAGS'
+    echo 'No shared library support; try without defining CARGO and CARGOFLAGS' | tee -a configure.log
     shared=0;
   fi
 fi
@@ -124,11 +147,13 @@ if test $shared -eq 0; then
   SHAREDLIB=""
   SHAREDLIBV=""
   SHAREDLIBM=""
-  echo Building static library $STATICLIB version $VER with $CARGO.
+  echo Building static library $STATICLIB version $VER with $CARGO. | tee -a configure.log
 else
   ALL="static shared"
   TEST="all teststatic"
 fi
+
+echo >> configure.log
 
 if test $cover -eq 1; then
   CARGO="env RUSTFLAGS=-Cinstrument-coverage $CARGO"
@@ -145,10 +170,11 @@ fn main() {
 EOF
 if try ${RUSTC-rustc} ztest$$.rs; then
   CARGOFLAGS="$CARGOFLAGS --features _largefile64_source"
-  echo "Checking for off64_t... Yes."
-  echo "Checking for fseeko... Yes."
+  echo "Checking for off64_t... Yes." | tee -a configure.log
+  echo "Checking for fseeko... Yes." | tee -a configure.log
 else
-  echo "Checking for off64_t... No."
+  echo "Checking for off64_t... No." | tee -a configure.log
+  echo >> configure.log
   cat > ztest$$.rs <<EOF
 use std::ffi::{c_int, c_void};
 unsafe extern "C" {
@@ -159,12 +185,14 @@ fn main() {
 }
 EOF
   if try ${RUSTC-rustc} ztest$$.rs; then
-    echo "Checking for fseeko... Yes."
+    echo "Checking for fseeko... Yes." | tee -a configure.log
   else
     CARGOFLAGS="$CARGOFLAGS --features no_fseeko"
-    echo "Checking for fseeko... No."
+    echo "Checking for fseeko... No." | tee -a configure.log
   fi
 fi
+
+echo >> configure.log
 
 cat > ztest$$.rs <<EOF
 use std::ffi::{c_char, c_int};
@@ -180,16 +208,41 @@ fn main() {
 }
 EOF
 if try ${RUSTC-rustc} --edition 2024 ztest$$.rs; then
-  echo Checking for vsnprintf... Yes.
+  echo Checking for vsnprintf... Yes. | tee -a configure.log
 else
   CARGOFLAGS="$CARGOFLAGS --features no_vsnprintf"
-  echo Checking for vsnprintf... No.
-  echo "  WARNING: vsnprintf() not found, falling back to vsprintf(). zlib"
-  echo "  can build but will be open to possible buffer-overflow security"
-  echo "  vulnerabilities."
+  echo Checking for vsnprintf... No. | tee -a configure.log
+  echo "  WARNING: vsnprintf() not found, falling back to vsprintf(). zlib" | tee -a configure.log
+  echo "  can build but will be open to possible buffer-overflow security" | tee -a configure.log
+  echo "  vulnerabilities." | tee -a configure.log
 fi
 
 rm -f ztest$$.rs ztest$$
+
+# show the results in the log
+echo >> configure.log
+echo ALL = $ALL >> configure.log
+echo CARGO = $CARGO >> configure.log
+echo CARGOFLAGS = $CARGOFLAGS >> configure.log
+echo EXE = $EXE >> configure.log
+echo LDCONFIG = $LDCONFIG >> configure.log
+echo LDSHARED = $LDSHARED >> configure.log
+echo SHAREDLIB = $SHAREDLIB >> configure.log
+echo SHAREDLIBM = $SHAREDLIBM >> configure.log
+echo SHAREDLIBV = $SHAREDLIBV >> configure.log
+echo STATICLIB = $STATICLIB >> configure.log
+echo TARGET = $TARGET >> configure.log
+echo TEST = $TEST >> configure.log
+echo exec_prefix = $exec_prefix >> configure.log
+echo includedir = $includedir >> configure.log
+echo libdir = $libdir >> configure.log
+echo mandir = $mandir >> configure.log
+echo prefix = $prefix >> configure.log
+echo sharedlibdir = $sharedlibdir >> configure.log
+echo uname = $uname >> configure.log
+echo -------------------- >> configure.log
+echo >> configure.log
+echo >> configure.log
 
 # udpate Makefile
 sed < Makefile.in "
