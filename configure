@@ -95,7 +95,11 @@ if test -z "$uname"; then
   uname=`(uname -s || echo unknown) 2>/dev/null`
 fi
 case "$uname" in
-Linux* | linux* | GNU | GNU/* | *BSD | *bsd* | DragonFly | solaris*) LDSHARED=${LDSHARED-"env RUSTFLAGS=-Clinker=`pwd`/ldshared-gcc $CARGO rustc --crate-type cdylib"};;
+Linux* | linux* | GNU | GNU/* | solaris*)
+           LDSHARED=${LDSHARED-"env RUSTFLAGS=-Clinker=`pwd`/ldshared-gcc $CARGO rustc --crate-type cdylib"};;
+*BSD | *bsd* | DragonFly)
+           LDSHARED=${LDSHARED-"env RUSTFLAGS=-Clinker=`pwd`/ldshared-gcc $CARGO rustc --crate-type cdylib"}
+           LDCONFIG="ldconfig -m";;
 CYGWIN* | Cygwin* | cygwin* | OS/2* | MINGW* | mingw*)
            EXE='.exe';;
 Darwin* | darwin*)
