@@ -282,7 +282,7 @@ pub unsafe extern "C" fn gzputc(file: gzFile, c: c_int) -> c_int {
         *(*strm).next_in.add((*strm).avail_in as usize) = c as Bytef;
         (*strm).avail_in += 1;
         (*state).x.pos += 1;
-        return c;
+        return c & 0xff;
     }
 
     /* no room in buffer or not initialized, use gz_write() */
@@ -290,7 +290,7 @@ pub unsafe extern "C" fn gzputc(file: gzFile, c: c_int) -> c_int {
     if gzwrite(file, buf.as_ptr() as voidpc, 1) != 1 {
         return -1;
     }
-    c
+    c & 0xff
 }
 
 /* -- see zlib.rs -- */
