@@ -1589,7 +1589,7 @@ pub unsafe extern "C" fn inflateEnd(strm: z_streamp) -> c_int {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn inflateSetDictionary(strm: z_streamp, dictionary: *const Bytef, dictLength: uInt) -> c_int {
     let state: *mut inflate_state;
-    let mut id: c_ulong;
+    let mut dictid: c_ulong;
     let next: *mut c_uchar;
     let avail: c_uint;
     let ret: c_int;
@@ -1603,11 +1603,11 @@ pub unsafe extern "C" fn inflateSetDictionary(strm: z_streamp, dictionary: *cons
         return Z_STREAM_ERROR;
     }
 
-    /* check for correct dictionary id */
+    /* check for correct dictionary identifier */
     if (*state).mode == DICT {
-        id = adler32(0, null_mut(), 0);
-        id = adler32(id, dictionary, dictLength);
-        if id != (*state).check {
+        dictid = adler32(0, null_mut(), 0);
+        dictid = adler32(dictid, dictionary, dictLength);
+        if dictid != (*state).check {
             return Z_DATA_ERROR;
         }
     }
