@@ -235,10 +235,15 @@ pub unsafe extern "C" fn zlibCompileFlags() -> uLong {
     if cfg!(feature = "fastest") {
         flags += 1 << 21;
     }
-    #[cfg(feature = "z_solo")]
-    return flags;
-    #[cfg(not(feature = "z_solo"))]
-    return flags + gzflags();
+    if cfg!(feature = "no_vsnprintf") {
+        flags += 1 << 25;
+        if cfg!(feature = "has_vsprintf_void") {
+            flags += 1 << 26;
+        }
+    } else if cfg!(feature = "has_vsnprintf_void") {
+        flags += 1 << 26;
+    }
+    flags
 }
 
 #[cfg(feature = "debug")]
