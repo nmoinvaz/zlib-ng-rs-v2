@@ -22,26 +22,26 @@
  */
 
 use crate::zutil::*;
-#[cfg_attr(feature = "nobyfour", allow(unused_imports))]
+#[cfg_attr(any(feature = "nobyfour", feature = "z_solo"), allow(unused_imports))]
 use core::ffi::{c_uchar, c_uint, c_ulong, c_void};
 
 /* Definitions for doing the crc four data bytes at a time. */
-#[cfg(not(feature = "nobyfour"))]
+#[cfg(not(any(feature = "nobyfour", feature = "z_solo")))]
 type u4 = u32;
-#[cfg(not(feature = "nobyfour"))]
+#[cfg(not(any(feature = "nobyfour", feature = "z_solo")))]
 type crc_table_t = u4;
-#[cfg(feature = "nobyfour")]
+#[cfg(any(feature = "nobyfour", feature = "z_solo"))]
 type crc_table_t = c_ulong;
-#[cfg(not(feature = "nobyfour"))]
+#[cfg(not(any(feature = "nobyfour", feature = "z_solo")))]
 macro_rules! REV {
     ($w:expr) => {
         ((($w) >> 24) & 0xff) + ((($w) >> 8) & 0xff00) +
             ((($w) & 0xff00) << 8) + ((($w) & 0xff) << 24)
     };
 }
-#[cfg(not(feature = "nobyfour"))]
+#[cfg(not(any(feature = "nobyfour", feature = "z_solo")))]
 const TBLS: usize = 8;
-#[cfg(feature = "nobyfour")]
+#[cfg(any(feature = "nobyfour", feature = "z_solo"))]
 const TBLS: usize = 1;
 
 #[cfg(feature = "dynamic_crc_table")]
@@ -104,7 +104,7 @@ unsafe fn make_crc_table() {
             crc_table[0][n] = c;
         }
 
-        #[cfg(not(feature = "nobyfour"))]
+        #[cfg(not(any(feature = "nobyfour", feature = "z_solo")))]
         {
             /* generate crc for each value followed by one, two, and three zeros, and
                then the byte reversal of those as well as the first table */
@@ -138,9 +138,9 @@ unsafe fn make_crc_table() {
         write!(out, "#[cfg(not(feature = \"dynamic_crc_table\"))]\n").unwrap();
         write!(out, "static crc_table: [[crc_table_t; 256]; TBLS] = [\n  [\n").unwrap();
         write_table(&mut out, &*(&raw const crc_table[0]));
-        #[cfg(not(feature = "nobyfour"))]
+        #[cfg(not(any(feature = "nobyfour", feature = "z_solo")))]
         for k in 1..8 {
-            write!(out, "  ],\n  #[cfg(not(feature = \"nobyfour\"))]\n  [\n").unwrap();
+            write!(out, "  ],\n  #[cfg(not(any(feature = \"nobyfour\", feature = \"z_solo\")))]\n  [\n").unwrap();
             write_table(&mut out, &*(&raw const crc_table[k]));
         }
         write!(out, "  ]\n];\n").unwrap();
@@ -221,7 +221,7 @@ static crc_table: [[crc_table_t; 256]; TBLS] = [
     0x5d681b02, 0x2a6f2b94, 0xb40bbe37, 0xc30c8ea1, 0x5a05df1b,
     0x2d02ef8d
   ],
-  #[cfg(not(feature = "nobyfour"))]
+  #[cfg(not(any(feature = "nobyfour", feature = "z_solo")))]
   [
     0x00000000, 0x191b3141, 0x32366282, 0x2b2d53c3, 0x646cc504,
     0x7d77f445, 0x565aa786, 0x4f4196c7, 0xc8d98a08, 0xd1c2bb49,
@@ -276,7 +276,7 @@ static crc_table: [[crc_table_t; 256]; TBLS] = [
     0xee530937, 0xf7483876, 0xb809aeb1, 0xa1129ff0, 0x8a3fcc33,
     0x9324fd72
   ],
-  #[cfg(not(feature = "nobyfour"))]
+  #[cfg(not(any(feature = "nobyfour", feature = "z_solo")))]
   [
     0x00000000, 0x01c26a37, 0x0384d46e, 0x0246be59, 0x0709a8dc,
     0x06cbc2eb, 0x048d7cb2, 0x054f1685, 0x0e1351b8, 0x0fd13b8f,
@@ -331,7 +331,7 @@ static crc_table: [[crc_table_t; 256]; TBLS] = [
     0xb853f606, 0xb9919c31, 0xbcde8ab4, 0xbd1ce083, 0xbf5a5eda,
     0xbe9834ed
   ],
-  #[cfg(not(feature = "nobyfour"))]
+  #[cfg(not(any(feature = "nobyfour", feature = "z_solo")))]
   [
     0x00000000, 0xb8bc6765, 0xaa09c88b, 0x12b5afee, 0x8f629757,
     0x37def032, 0x256b5fdc, 0x9dd738b9, 0xc5b428ef, 0x7d084f8a,
@@ -386,7 +386,7 @@ static crc_table: [[crc_table_t; 256]; TBLS] = [
     0xe9dbf6c3, 0x516791a6, 0xccb0a91f, 0x740cce7a, 0x66b96194,
     0xde0506f1
   ],
-  #[cfg(not(feature = "nobyfour"))]
+  #[cfg(not(any(feature = "nobyfour", feature = "z_solo")))]
   [
     0x00000000, 0x96300777, 0x2c610eee, 0xba510999, 0x19c46d07,
     0x8ff46a70, 0x35a563e9, 0xa395649e, 0x3288db0e, 0xa4b8dc79,
@@ -441,7 +441,7 @@ static crc_table: [[crc_table_t; 256]; TBLS] = [
     0x021b685d, 0x942b6f2a, 0x37be0bb4, 0xa18e0cc3, 0x1bdf055a,
     0x8def022d
   ],
-  #[cfg(not(feature = "nobyfour"))]
+  #[cfg(not(any(feature = "nobyfour", feature = "z_solo")))]
   [
     0x00000000, 0x41311b19, 0x82623632, 0xc3532d2b, 0x04c56c64,
     0x45f4777d, 0x86a75a56, 0xc796414f, 0x088ad9c8, 0x49bbc2d1,
@@ -496,7 +496,7 @@ static crc_table: [[crc_table_t; 256]; TBLS] = [
     0x370953ee, 0x763848f7, 0xb1ae09b8, 0xf09f12a1, 0x33cc3f8a,
     0x72fd2493
   ],
-  #[cfg(not(feature = "nobyfour"))]
+  #[cfg(not(any(feature = "nobyfour", feature = "z_solo")))]
   [
     0x00000000, 0x376ac201, 0x6ed48403, 0x59be4602, 0xdca80907,
     0xebc2cb06, 0xb27c8d04, 0x85164f05, 0xb851130e, 0x8f3bd10f,
@@ -551,7 +551,7 @@ static crc_table: [[crc_table_t; 256]; TBLS] = [
     0x06f653b8, 0x319c91b9, 0xb48adebc, 0x83e01cbd, 0xda5e5abf,
     0xed3498be
   ],
-  #[cfg(not(feature = "nobyfour"))]
+  #[cfg(not(any(feature = "nobyfour", feature = "z_solo")))]
   [
     0x00000000, 0x6567bcb8, 0x8bc809aa, 0xeeafb512, 0x5797628f,
     0x32f0de37, 0xdc5f6b25, 0xb938d79d, 0xef28b4c5, 0x8a4f087d,
@@ -632,7 +632,7 @@ pub unsafe extern "C" fn crc32(mut crc: uLong, mut buf: *const Bytef, mut len: u
         make_crc_table();
     }
 
-    #[cfg(not(feature = "nobyfour"))]
+    #[cfg(not(any(feature = "nobyfour", feature = "z_solo")))]
     if size_of::<*const c_void>() == size_of::<isize>() {
         let endian: u4 = 1;
         if *(&raw const endian as *const c_uchar) != 0 {
@@ -663,7 +663,7 @@ pub unsafe extern "C" fn crc32(mut crc: uLong, mut buf: *const Bytef, mut len: u
 }
 
 /* ========================================================================= */
-#[cfg(not(feature = "nobyfour"))]
+#[cfg(not(any(feature = "nobyfour", feature = "z_solo")))]
 unsafe fn crc32_little(crc: c_ulong, mut buf: *const c_uchar, mut len: c_uint) -> c_ulong {
     let mut c: u4;
     let mut buf4: *const u4;
@@ -707,7 +707,7 @@ unsafe fn crc32_little(crc: c_ulong, mut buf: *const c_uchar, mut len: c_uint) -
 }
 
 /* ========================================================================= */
-#[cfg(not(feature = "nobyfour"))]
+#[cfg(not(any(feature = "nobyfour", feature = "z_solo")))]
 unsafe fn crc32_big(crc: c_ulong, mut buf: *const c_uchar, mut len: c_uint) -> c_ulong {
     let mut c: u4;
     let mut buf4: *const u4;
