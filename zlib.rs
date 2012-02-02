@@ -1675,5 +1675,3 @@ pub use crate::crc32::get_crc_table;
 pub use crate::inflate::inflateUndermine;
 pub use crate::inflate::inflateResetKeep;
 pub use crate::deflate::deflateResetKeep;
-#[cfg(not(feature = "z_solo"))]
-pub use gzwrite::gzflags;
