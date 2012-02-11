@@ -601,14 +601,6 @@ macro_rules! UPDATE {
     };
 }
 
-/* Reverse the bytes in a 32-bit value */
-macro_rules! REVERSE {
-    ($q:expr) => {
-        ((($q) >> 24) & 0xff) + ((($q) >> 8) & 0xff00) +
-            ((($q) & 0xff00) << 8) + ((($q) & 0xff) << 24)
-    };
-}
-
 /*
    inflate() uses a state machine to process as much input data and generate as
    much output data as possible before returning.  The state machine is
@@ -1056,7 +1048,7 @@ pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
             }
             DICTID => {
                 NEEDBITS!(32);
-                (*state).check = REVERSE!(hold);
+                (*state).check = ZSWAP32!(hold) as c_ulong;
                 (*strm).adler = (*state).check;
                 INITBITS!();
                 (*state).mode = DICT;
@@ -1491,7 +1483,7 @@ pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
                     if (if cfg!(not(feature = "no_gzip")) && (*state).flags != 0 {
                         hold
                     } else {
-                        REVERSE!(hold)
+                        ZSWAP32!(hold) as c_ulong
                     }) != (*state).check {
                         (*strm).msg = c"incorrect data check".as_ptr().cast_mut();
                         (*state).mode = BAD;
