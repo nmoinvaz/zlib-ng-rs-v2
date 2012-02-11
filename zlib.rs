@@ -1635,7 +1635,6 @@ pub struct gzFile_s {
     pub pos: z_off64_t,
 }
 #[cfg(not(feature = "z_solo"))]
-pub use gzread::gzgetc_;
 #[cfg(not(feature = "z_solo"))]
 #[inline(always)]
 pub unsafe fn gzgetc(g: gzFile) -> c_int {
@@ -1645,7 +1644,7 @@ pub unsafe fn gzgetc(g: gzFile) -> c_int {
         (*g).next = (*g).next.add(1);
         *(*g).next.sub(1) as c_int
     } else {
-        gzgetc_(g)
+        gzread::gzgetc(g)
     }
 }
 
