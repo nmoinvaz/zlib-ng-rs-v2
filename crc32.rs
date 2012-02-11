@@ -33,13 +33,6 @@ type crc_table_t = u4;
 #[cfg(any(feature = "nobyfour", feature = "z_solo"))]
 type crc_table_t = c_ulong;
 #[cfg(not(any(feature = "nobyfour", feature = "z_solo")))]
-macro_rules! REV {
-    ($w:expr) => {
-        ((($w) >> 24) & 0xff) + ((($w) >> 8) & 0xff00) +
-            ((($w) & 0xff00) << 8) + ((($w) & 0xff) << 24)
-    };
-}
-#[cfg(not(any(feature = "nobyfour", feature = "z_solo")))]
 const TBLS: usize = 8;
 #[cfg(any(feature = "nobyfour", feature = "z_solo"))]
 const TBLS: usize = 1;
@@ -110,11 +103,11 @@ unsafe fn make_crc_table() {
                then the byte reversal of those as well as the first table */
             for n in 0..256 {
                 c = crc_table[0][n];
-                crc_table[4][n] = REV!(c);
+                crc_table[4][n] = ZSWAP32!(c);
                 for k in 1..4 {
                     c = crc_table[0][(c & 0xff) as usize] ^ (c >> 8);
                     crc_table[k][n] = c;
-                    crc_table[k + 4][n] = REV!(c);
+                    crc_table[k + 4][n] = ZSWAP32!(c);
                 }
             }
         }
@@ -722,7 +715,7 @@ unsafe fn crc32_big(crc: c_ulong, mut buf: *const c_uchar, mut len: c_uint) -> c
     }
     macro_rules! DOBIG32 { () => { DOBIG4!(); DOBIG4!(); DOBIG4!(); DOBIG4!(); DOBIG4!(); DOBIG4!(); DOBIG4!(); DOBIG4!(); }; }
 
-    c = REV!(crc as u4);
+    c = ZSWAP32!(crc as u4);
     c = !c;
     while len != 0 && buf as usize & 3 != 0 {
         c = crc_table[4][((c >> 24) ^ *buf as u4) as usize] ^ (c << 8);
@@ -749,7 +742,7 @@ unsafe fn crc32_big(crc: c_ulong, mut buf: *const c_uchar, mut len: c_uint) -> c
         len -= 1;
     }
     c = !c;
-    REV!(c) as c_ulong
+    ZSWAP32!(c) as c_ulong
 }
 
 const GF2_DIM: usize = 32; /* dimension of GF(2) vectors (length of CRC) */
