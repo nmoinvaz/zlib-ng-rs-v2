@@ -159,6 +159,13 @@ macro_rules! TRY_FREE {
     };
 }
 
+/* Reverse the bytes in a 64-bit or 32-bit or 16-bit value */
+macro_rules! ZSWAP32 {
+    ($q:expr) => {
+        ($q as u32).swap_bytes()
+    };
+}
+
 /* zutil.rs -- target dependent utility functions for the compression library
  * Copyright (C) 1995-2005, 2010, 2011 Jean-loup Gailly.
  * For conditions of distribution and use, see copyright notice in zlib.rs
