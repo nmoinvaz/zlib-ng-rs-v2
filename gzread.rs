@@ -388,7 +388,7 @@ pub unsafe extern "C" fn gzread(file: gzFile, mut buf: voidp, mut len: c_uint) -
 
 /* -- see zlib.rs -- */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn gzgetc_(file: gzFile) -> c_int {
+pub unsafe extern "C" fn gzgetc(file: gzFile) -> c_int {
     let ret: c_int;
     let mut buf: [c_uchar; 1] = [0];
     let state: gz_statep;
@@ -416,12 +416,6 @@ pub unsafe extern "C" fn gzgetc_(file: gzFile) -> c_int {
     /* nothing there -- try gzread() */
     ret = gzread(file, buf.as_mut_ptr() as voidp, 1);
     if ret < 1 { -1 } else { buf[0] as c_int }
-}
-
-/* The function that gzgetc() in zlib.rs stands in for. */
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn gzgetc(file: gzFile) -> c_int {
-    gzgetc_(file)
 }
 
 /* -- see zlib.rs -- */
