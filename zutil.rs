@@ -159,10 +159,18 @@ macro_rules! TRY_FREE {
     };
 }
 
-/* Reverse the bytes in a 64-bit or 32-bit or 16-bit value */
+/* Reverse the bytes in a 32-bit value */
+#[cfg(not(feature = "z_solo"))]
 macro_rules! ZSWAP32 {
     ($q:expr) => {
         ($q as u32).swap_bytes()
+    };
+}
+#[cfg(feature = "z_solo")]
+macro_rules! ZSWAP32 {
+    ($q:expr) => {
+        ((($q) >> 24) & 0xff) + ((($q) >> 8) & 0xff00) +
+            ((($q) & 0xff00) << 8) + ((($q) & 0xff) << 24)
     };
 }
 
