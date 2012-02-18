@@ -1634,6 +1634,8 @@ pub struct gzFile_s {
     pub pos: z_off64_t,
 }
 #[cfg(not(feature = "z_solo"))]
+pub use gzread::gzgetc_; /* backward compatibility */
+#[cfg(not(feature = "z_solo"))]
 #[cfg(not(feature = "z_solo"))]
 #[inline(always)]
 pub unsafe fn gzgetc(g: gzFile) -> c_int {
