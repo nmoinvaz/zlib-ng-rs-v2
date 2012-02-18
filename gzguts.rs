@@ -6,6 +6,7 @@
 use core::ffi::{VaList, c_char, c_int, c_uchar, c_uint};
 
 pub use crate::zlib::*;
+#[cfg(not(feature = "no_strerror"))]
 use crate::zutil::errno;
 
 /* 32-bit C libraries differ in the size of off_t. */
@@ -93,8 +94,13 @@ pub const O_LARGEFILE: c_int = if cfg!(all(feature = "_largefile64_source", targ
 };
 
 /* get errno and strerror definition */
+#[cfg(not(feature = "no_strerror"))]
 pub unsafe fn zstrerror() -> *mut c_char {
     strerror(*errno())
+}
+#[cfg(feature = "no_strerror")]
+pub unsafe fn zstrerror() -> *mut c_char {
+    c"stdio error (consult errno)".as_ptr().cast_mut()
 }
 
 /* default memLevel */
