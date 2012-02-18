@@ -225,6 +225,24 @@ echo >> configure.log
 cat > ztest$$.rs <<EOF
 use std::ffi::{c_char, c_int};
 unsafe extern "C" {
+    fn strerror(errnum: c_int) -> *mut c_char;
+}
+fn main() {
+    unsafe { strerror(0) };
+}
+EOF
+if try ${RUSTC-rustc} ztest$$.rs; then
+  echo "Checking for strerror... Yes." | tee -a configure.log
+else
+  CARGOFLAGS="$CARGOFLAGS --features no_strerror"
+  echo "Checking for strerror... No." | tee -a configure.log
+fi
+
+echo >> configure.log
+
+cat > ztest$$.rs <<EOF
+use std::ffi::{c_char, c_int};
+unsafe extern "C" {
     fn vsnprintf(s: *mut c_char, n: usize, format: *const c_char, va: std::ffi::VaList) -> c_int;
 }
 unsafe extern "C" fn mytest(format: *const c_char, va: ...) -> c_int {
