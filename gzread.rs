@@ -429,6 +429,11 @@ pub unsafe extern "C" fn gzgetc(file: gzFile) -> c_int {
     if ret < 1 { -1 } else { buf[0] as c_int }
 }
 
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn gzgetc_(file: gzFile) -> c_int {
+    gzgetc(file)
+}
+
 /* -- see zlib.rs -- */
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn gzungetc(c: c_int, file: gzFile) -> c_int {
