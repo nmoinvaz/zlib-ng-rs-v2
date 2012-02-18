@@ -5,7 +5,7 @@
 
 use crate::gzguts::*;
 use core::ffi::{c_char, c_int, c_uchar, c_uint};
-use core::ptr::{copy, copy_nonoverlapping, null, null_mut};
+use core::ptr::{copy_nonoverlapping, null, null_mut};
 
 /* Use read() to load a buffer -- return -1 on error, otherwise 0.  Read from
    state->fd, and update state->eof, state->err, and state->msg as appropriate.
@@ -50,8 +50,19 @@ unsafe fn gz_avail(state: gz_statep) -> c_int {
         return -1;
     }
     if (*state).eof == 0 {
-        if (*strm).avail_in != 0 {
-            copy((*strm).next_in, (*state).r#in, (*strm).avail_in as usize);
+        if (*strm).avail_in != 0 {      /* copy what's there to the start */
+            let mut p: *mut c_uchar = (*state).r#in;
+            let mut q: *mut c_uchar = (*strm).next_in;
+            let mut n: c_uint = (*strm).avail_in;
+            loop {
+                *p = *q;
+                p = p.add(1);
+                q = q.add(1);
+                n -= 1;
+                if n == 0 {
+                    break;
+                }
+            }
         }
         if gz_load(state, (*state).r#in.add((*strm).avail_in as usize),
                    (*state).size - (*strm).avail_in, &mut got) == -1 {
@@ -349,7 +360,7 @@ pub unsafe extern "C" fn gzread(file: gzFile, mut buf: voidp, mut len: c_uint) -
             if gz_fetch(state) == -1 {
                 return -1;
             }
-            continue;       /* no progress yet -- go back to memcpy() above */
+            continue;       /* no progress yet -- go back to copy above */
             /* the copy above assures that we will leave with space in the
                output buffer, allowing at least one gzungetc() to succeed */
         }
