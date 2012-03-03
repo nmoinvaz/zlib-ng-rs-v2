@@ -43,6 +43,8 @@ unsafe fn gz_reset(state: gz_statep) {
 /* Open a gzip file either by name or file descriptor. */
 unsafe fn gz_open(path: *const c_char, fd: c_int, mut mode: *const c_char) -> gzFile {
     let state: gz_statep;
+    let mut cloexec: c_int = 0;
+    let mut exclusive: c_int = 0;
 
     /* check input */
     if path.is_null() {
@@ -76,6 +78,8 @@ unsafe fn gz_open(path: *const c_char, fd: c_int, mut mode: *const c_char) -> gz
                 return null_mut();
             }
             b'b' => {}              /* ignore -- will request binary anyway */
+            b'e' => cloexec = 1,
+            b'x' => exclusive = 1,
             b'f' => (*state).strategy = Z_FILTERED,
             b'h' => (*state).strategy = Z_HUFFMAN_ONLY,
             b'R' => (*state).strategy = Z_RLE,
@@ -119,10 +123,12 @@ unsafe fn gz_open(path: *const c_char, fd: c_int, mut mode: *const c_char) -> gz
         open(path,
              O_LARGEFILE |
              O_BINARY |
+             (if cloexec != 0 { O_CLOEXEC } else { 0 }) |
              (if (*state).mode == GZ_READ {
                  O_RDONLY
              } else {
-                 O_WRONLY | O_CREAT | if (*state).mode == GZ_WRITE { O_TRUNC } else { O_APPEND }
+                 O_WRONLY | O_CREAT | (if exclusive != 0 { O_EXCL } else { 0 }) |
+                     if (*state).mode == GZ_WRITE { O_TRUNC } else { O_APPEND }
              }),
              0o666 as c_int)
     };
