@@ -495,14 +495,16 @@ pub unsafe extern "C" fn gzclose_w(file: gzFile) -> c_int {
     }
 
     /* flush, free memory, and close file */
-    if gz_comp(state, Z_FINISH) == -1 {
-        ret = (*state).err;
+    if (*state).size != 0 {
+        if gz_comp(state, Z_FINISH) == -1 {
+            ret = (*state).err;
+        }
+        if (*state).direct == 0 {
+            deflateEnd(&raw mut (*state).strm);
+            free((*state).out as voidp);
+        }
+        free((*state).r#in as voidp);
     }
-    if (*state).direct == 0 {
-        deflateEnd(&raw mut (*state).strm);
-        free((*state).out as voidp);
-    }
-    free((*state).r#in as voidp);
     gz_error(state, Z_OK, null());
     free((*state).path as voidp);
     if close((*state).fd) == -1 {
