@@ -73,24 +73,41 @@ mod flags {
     pub const O_APPEND: i32 = 0x8;
     pub const O_CREAT: i32 = 0x200;
     pub const O_TRUNC: i32 = 0x400;
+    pub const O_EXCL: i32 = 0x800;
+    #[cfg(target_vendor = "apple")]
+    pub const O_CLOEXEC: i32 = 0x1000000;
+    #[cfg(target_os = "freebsd")]
+    pub const O_CLOEXEC: i32 = 0x100000;
+    #[cfg(target_os = "openbsd")]
+    pub const O_CLOEXEC: i32 = 0x10000;
+    #[cfg(target_os = "netbsd")]
+    pub const O_CLOEXEC: i32 = 0x400000;
+    #[cfg(target_os = "dragonfly")]
+    pub const O_CLOEXEC: i32 = 0x20000;
 }
 #[cfg(all(any(target_os = "linux", target_os = "android", target_os = "emscripten"), not(any(target_arch = "mips", target_arch = "mips32r6", target_arch = "mips64", target_arch = "mips64r6", target_arch = "sparc", target_arch = "sparc64"))))]
 mod flags {
     pub const O_APPEND: i32 = 0x400;
     pub const O_CREAT: i32 = 0x40;
     pub const O_TRUNC: i32 = 0x200;
+    pub const O_EXCL: i32 = 0x80;
+    pub const O_CLOEXEC: i32 = 0x80000;
 }
 #[cfg(all(target_os = "linux", any(target_arch = "mips", target_arch = "mips32r6", target_arch = "mips64", target_arch = "mips64r6")))]
 mod flags {
     pub const O_APPEND: i32 = 0x8;
     pub const O_CREAT: i32 = 0x100;
     pub const O_TRUNC: i32 = 0x200;
+    pub const O_EXCL: i32 = 0x400;
+    pub const O_CLOEXEC: i32 = 0x80000;
 }
 #[cfg(all(target_os = "linux", any(target_arch = "sparc", target_arch = "sparc64")))]
 mod flags {
     pub const O_APPEND: i32 = 0x8;
     pub const O_CREAT: i32 = 0x200;
     pub const O_TRUNC: i32 = 0x400;
+    pub const O_EXCL: i32 = 0x800;
+    pub const O_CLOEXEC: i32 = 0x400000;
 }
 #[cfg(target_os = "cygwin")]
 mod flags {
@@ -106,6 +123,9 @@ mod flags {
     pub const O_APPEND: i32 = 0x8;
     pub const O_CREAT: i32 = 0x100;
     pub const O_TRUNC: i32 = 0x200;
+    pub const O_EXCL: i32 = 0x400;
+    /* Windows has no such mode. */
+    pub const O_CLOEXEC: i32 = 0;
 }
 pub use flags::*;
 /* These two are 0 on systems that do not need them. */
