@@ -10,6 +10,8 @@ project(zlib C Rust)
 
 include(cmake/rust.cmake)
 
+set(VERSION "1.2.7")
+
 set(INSTALL_BIN_DIR "${CMAKE_INSTALL_PREFIX}/bin" CACHE PATH "Installation directory for executables")
 set(INSTALL_LIB_DIR "${CMAKE_INSTALL_PREFIX}/lib" CACHE PATH "Installation directory for libraries")
 set(INSTALL_INC_DIR "${CMAKE_INSTALL_PREFIX}/include" CACHE PATH "Installation directory for headers")
@@ -89,6 +91,13 @@ add_library(zlibstatic STATIC ${ZLIB_ROOT} ${ZLIB_SRCS} ${ZLIB_PUBLIC_HDRS} ${ZL
 # The programs and tests use this.
 add_crate(zlibstatic zlib)
 set_target_properties(zlib PROPERTIES SOVERSION 1)
+
+if(UNIX AND NOT APPLE AND NOT CYGWIN)
+    set(MAP ${CMAKE_CURRENT_SOURCE_DIR}/zlib.map)
+    set(CC ${CMAKE_C_COMPILER})
+    configure_file(${CMAKE_CURRENT_SOURCE_DIR}/tools/ldshared.in ${CMAKE_CURRENT_BINARY_DIR}/ldshared-gcc @ONLY)
+    target_link_options(zlib PRIVATE "SHELL:-C linker=${CMAKE_CURRENT_BINARY_DIR}/ldshared-gcc")
+endif()
 
 if(NOT CYGWIN)
     # This property causes shared libraries on Linux to have the full version
