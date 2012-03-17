@@ -4,7 +4,7 @@
  */
 
 use crate::gzguts::*;
-use core::ffi::{c_char, c_int, c_uint};
+use core::ffi::{c_char, c_int, c_uint, c_void};
 use core::ptr::{null, null_mut};
 
 #[cfg(windows)]
@@ -41,8 +41,9 @@ unsafe fn gz_reset(state: gz_statep) {
 }
 
 /* Open a gzip file either by name or file descriptor. */
-unsafe fn gz_open(path: *const c_char, fd: c_int, mut mode: *const c_char) -> gzFile {
+unsafe fn gz_open(path: *const c_void, fd: c_int, mut mode: *const c_char) -> gzFile {
     let state: gz_statep;
+    let oflag: c_int;
     let mut cloexec: c_int = 0;
     let mut exclusive: c_int = 0;
 
@@ -109,28 +110,36 @@ unsafe fn gz_open(path: *const c_char, fd: c_int, mut mode: *const c_char) -> gz
     }
 
     /* save the path name for error messages */
-    (*state).path = malloc(strlen(path) + 1) as *mut c_char;
+    (*state).path = malloc(strlen(path as *const c_char) + 1) as *mut c_char;
     if (*state).path.is_null() {
         free(state as voidp);
         return null_mut();
     }
-    strcpy((*state).path, path);
+    strcpy((*state).path, path as *const c_char);
 
-    /* open the file with the appropriate mode (or just use fd) */
-    (*state).fd = if fd != -1 {
+    /* compute the flags for open() */
+    oflag = O_LARGEFILE |
+        O_BINARY |
+        (if cloexec != 0 { O_CLOEXEC } else { 0 }) |
+        (if (*state).mode == GZ_READ {
+            O_RDONLY
+        } else {
+            O_WRONLY | O_CREAT | (if exclusive != 0 { O_EXCL } else { 0 }) |
+                if (*state).mode == GZ_WRITE { O_TRUNC } else { O_APPEND }
+        });
+
+    /* open the file with the appropriate flags (or just use fd) */
+    (*state).fd = if fd > -1 {
         fd
     } else {
-        open(path,
-             O_LARGEFILE |
-             O_BINARY |
-             (if cloexec != 0 { O_CLOEXEC } else { 0 }) |
-             (if (*state).mode == GZ_READ {
-                 O_RDONLY
-             } else {
-                 O_WRONLY | O_CREAT | (if exclusive != 0 { O_EXCL } else { 0 }) |
-                     if (*state).mode == GZ_WRITE { O_TRUNC } else { O_APPEND }
-             }),
-             0o666 as c_int)
+        #[cfg(windows)]
+        if fd == -2 {
+            _wopen(path as *const u16, oflag, 0o666 as c_int)
+        } else {
+            open(path as *const c_char, oflag, 0o666 as c_int)
+        }
+        #[cfg(not(windows))]
+        open(path as *const c_char, oflag, 0o666 as c_int)
     };
     if (*state).fd == -1 {
         free((*state).path as voidp);
@@ -159,13 +168,13 @@ unsafe fn gz_open(path: *const c_char, fd: c_int, mut mode: *const c_char) -> gz
 /* -- see zlib.rs -- */
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn gzopen(path: *const c_char, mode: *const c_char) -> gzFile {
-    gz_open(path, -1, mode)
+    gz_open(path as *const c_void, -1, mode)
 }
 
 /* -- see zlib.rs -- */
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn gzopen64(path: *const c_char, mode: *const c_char) -> gzFile {
-    gz_open(path, -1, mode)
+    gz_open(path as *const c_void, -1, mode)
 }
 
 /* -- see zlib.rs -- */
@@ -182,9 +191,16 @@ pub unsafe extern "C" fn gzdopen(fd: c_int, mode: *const c_char) -> gzFile {
         return null_mut();
     }
     sprintf(path, c"<fd:%d>".as_ptr(), fd); /* for debugging */
-    gz = gz_open(path, fd, mode);
+    gz = gz_open(path as *const c_void, fd, mode);
     free(path as voidp);
     gz
+}
+
+/* -- see zlib.rs -- */
+#[cfg(windows)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn gzopen_w(path: *const u16, mode: *const c_char) -> gzFile {
+    gz_open(path as *const c_void, -2, mode)
 }
 
 /* -- see zlib.rs -- */
