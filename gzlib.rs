@@ -4,7 +4,7 @@
  */
 
 use crate::gzguts::*;
-use core::ffi::{c_char, c_int, c_uint, c_void};
+use core::ffi::{CStr, c_char, c_int, c_uint, c_void};
 use core::ptr::{null, null_mut};
 
 #[cfg(windows)]
@@ -110,12 +110,13 @@ unsafe fn gz_open(path: *const c_void, fd: c_int, mut mode: *const c_char) -> gz
     }
 
     /* save the path name for error messages */
-    (*state).path = malloc(strlen(path as *const c_char) + 1) as *mut c_char;
+    const WPATH: &CStr = c"<widepath>";
+    (*state).path = malloc(strlen(if fd == -2 { WPATH.as_ptr() } else { path as *const c_char }) + 1) as *mut c_char;
     if (*state).path.is_null() {
         free(state as voidp);
         return null_mut();
     }
-    strcpy((*state).path, path as *const c_char);
+    strcpy((*state).path, if fd == -2 { WPATH.as_ptr() } else { path as *const c_char });
 
     /* compute the flags for open() */
     oflag = O_LARGEFILE |
