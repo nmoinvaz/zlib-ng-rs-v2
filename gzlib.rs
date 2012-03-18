@@ -4,7 +4,7 @@
  */
 
 use crate::gzguts::*;
-use core::ffi::{CStr, c_char, c_int, c_uint, c_void};
+use core::ffi::{c_char, c_int, c_uint, c_void};
 use core::ptr::{null, null_mut};
 
 #[cfg(windows)]
@@ -43,6 +43,7 @@ unsafe fn gz_reset(state: gz_statep) {
 /* Open a gzip file either by name or file descriptor. */
 unsafe fn gz_open(path: *const c_void, fd: c_int, mut mode: *const c_char) -> gzFile {
     let state: gz_statep;
+    let len: usize;
     let oflag: c_int;
     let mut cloexec: c_int = 0;
     let mut exclusive: c_int = 0;
@@ -110,13 +111,34 @@ unsafe fn gz_open(path: *const c_void, fd: c_int, mut mode: *const c_char) -> gz
     }
 
     /* save the path name for error messages */
-    const WPATH: &CStr = c"<widepath>";
-    (*state).path = malloc(strlen(if fd == -2 { WPATH.as_ptr() } else { path as *const c_char }) + 1) as *mut c_char;
+    #[cfg(windows)]
+    if fd == -2 {
+        let n = wcstombs(null_mut(), path as *const u16, 0);
+        len = if n == usize::MAX { 0 } else { n };
+    } else {
+        len = strlen(path as *const c_char);
+    }
+    #[cfg(not(windows))]
+    {
+        len = strlen(path as *const c_char);
+    }
+    (*state).path = malloc(len + 1) as *mut c_char;
     if (*state).path.is_null() {
         free(state as voidp);
         return null_mut();
     }
-    strcpy((*state).path, if fd == -2 { WPATH.as_ptr() } else { path as *const c_char });
+    #[cfg(windows)]
+    if fd == -2 {
+        if len != 0 {
+            wcstombs((*state).path, path as *const u16, len + 1);
+        } else {
+            *(*state).path = 0;
+        }
+    } else {
+        strcpy((*state).path, path as *const c_char);
+    }
+    #[cfg(not(windows))]
+    strcpy((*state).path, path as *const c_char);
 
     /* compute the flags for open() */
     oflag = O_LARGEFILE |
