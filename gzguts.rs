@@ -31,6 +31,8 @@ unsafe extern "C" {
     pub fn open(path: *const c_char, oflag: c_int, ...) -> c_int;
     #[cfg(windows)]
     pub fn _wopen(path: *const u16, oflag: c_int, ...) -> c_int;
+    #[cfg(windows)]
+    pub fn wcstombs(dest: *mut c_char, source: *const u16, count: usize) -> usize;
     #[cfg_attr(windows, link_name = "_read")]
     pub fn read(fd: c_int, buf: voidp, count: usize) -> isize;
     pub fn sprintf(s: *mut c_char, format: *const c_char, ...) -> c_int;
