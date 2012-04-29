@@ -27,12 +27,6 @@ use core::ffi::{c_uchar, c_uint, c_ulong, c_void};
 
 /* Definitions for doing the crc four data bytes at a time. */
 #[cfg(not(any(feature = "nobyfour", feature = "z_solo")))]
-type u4 = u32;
-#[cfg(not(any(feature = "nobyfour", feature = "z_solo")))]
-type crc_table_t = u4;
-#[cfg(any(feature = "nobyfour", feature = "z_solo"))]
-type crc_table_t = c_ulong;
-#[cfg(not(any(feature = "nobyfour", feature = "z_solo")))]
 const TBLS: usize = 8;
 #[cfg(any(feature = "nobyfour", feature = "z_solo"))]
 const TBLS: usize = 1;
@@ -40,7 +34,7 @@ const TBLS: usize = 1;
 #[cfg(feature = "dynamic_crc_table")]
 static mut crc_table_empty: bool = true;
 #[cfg(feature = "dynamic_crc_table")]
-static mut crc_table: [[crc_table_t; 256]; TBLS] = [[0; 256]; TBLS];
+static mut crc_table: [[z_crc_t; 256]; TBLS] = [[0; 256]; TBLS];
 
 /*
   Generate tables for a byte-wise 32-bit CRC calculation on the polynomial:
@@ -70,8 +64,8 @@ static mut crc_table: [[crc_table_t; 256]; TBLS] = [[0; 256]; TBLS];
 */
 #[cfg(feature = "dynamic_crc_table")]
 unsafe fn make_crc_table() {
-    let mut c: crc_table_t;
-    let mut poly: crc_table_t; /* polynomial exclusive-or pattern */
+    let mut c: z_crc_t;
+    let mut poly: z_crc_t; /* polynomial exclusive-or pattern */
     /* terms of polynomial defining this crc (except x^32): */
     static mut first: bool = true; /* flag to limit concurrent making */
     static p: [c_uchar; 14] = [0, 1, 2, 4, 5, 7, 8, 10, 11, 12, 16, 22, 23, 26];
@@ -90,7 +84,7 @@ unsafe fn make_crc_table() {
 
         /* generate a crc for every 8-bit value */
         for n in 0..256 {
-            c = n as crc_table_t;
+            c = n as z_crc_t;
             for _ in 0..8 {
                 c = if c & 1 != 0 { poly ^ (c >> 1) } else { c >> 1 };
             }
@@ -129,7 +123,7 @@ unsafe fn make_crc_table() {
         write!(out, "/* crc32.rs -- tables for rapid CRC calculation\n").unwrap();
         write!(out, " * Generated automatically by crc32.rs\n */\n\n").unwrap();
         write!(out, "#[cfg(not(feature = \"dynamic_crc_table\"))]\n").unwrap();
-        write!(out, "static crc_table: [[crc_table_t; 256]; TBLS] = [\n  [\n").unwrap();
+        write!(out, "static crc_table: [[z_crc_t; 256]; TBLS] = [\n  [\n").unwrap();
         write_table(&mut out, &*(&raw const crc_table[0]));
         #[cfg(not(any(feature = "nobyfour", feature = "z_solo")))]
         for k in 1..8 {
@@ -141,7 +135,7 @@ unsafe fn make_crc_table() {
 }
 
 #[cfg(feature = "makecrch")]
-fn write_table(out: &mut std::fs::File, table: &[crc_table_t; 256]) {
+fn write_table(out: &mut std::fs::File, table: &[z_crc_t; 256]) {
     use std::io::Write;
 
     for n in 0..256 {
@@ -159,7 +153,7 @@ fn write_table(out: &mut std::fs::File, table: &[crc_table_t; 256]) {
  */
 
 #[cfg(not(feature = "dynamic_crc_table"))]
-static crc_table: [[crc_table_t; 256]; TBLS] = [
+static crc_table: [[z_crc_t; 256]; TBLS] = [
   [
     0x00000000, 0x77073096, 0xee0e612c, 0x990951ba, 0x076dc419,
     0x706af48f, 0xe963a535, 0x9e6495a3, 0x0edb8832, 0x79dcb8a4,
@@ -605,12 +599,12 @@ static crc_table: [[crc_table_t; 256]; TBLS] = [
  * This function can be used by asm versions of crc32()
  */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn get_crc_table() -> *const uLongf {
+pub unsafe extern "C" fn get_crc_table() -> *const z_crc_t {
     #[cfg(feature = "dynamic_crc_table")]
     if (&raw const crc_table_empty).read_volatile() {
         make_crc_table();
     }
-    &raw const crc_table as *const uLongf
+    &raw const crc_table as *const z_crc_t
 }
 
 /* ========================================================================= */
@@ -627,7 +621,7 @@ pub unsafe extern "C" fn crc32(mut crc: uLong, mut buf: *const Bytef, mut len: u
 
     #[cfg(not(any(feature = "nobyfour", feature = "z_solo")))]
     if size_of::<*const c_void>() == size_of::<isize>() {
-        let endian: u4 = 1;
+        let endian: z_crc_t = 1;
         if *(&raw const endian as *const c_uchar) != 0 {
             return crc32_little(crc, buf, len);
         } else {
@@ -658,8 +652,8 @@ pub unsafe extern "C" fn crc32(mut crc: uLong, mut buf: *const Bytef, mut len: u
 /* ========================================================================= */
 #[cfg(not(any(feature = "nobyfour", feature = "z_solo")))]
 unsafe fn crc32_little(crc: c_ulong, mut buf: *const c_uchar, mut len: c_uint) -> c_ulong {
-    let mut c: u4;
-    let mut buf4: *const u4;
+    let mut c: z_crc_t;
+    let mut buf4: *const z_crc_t;
 
     macro_rules! DOLIT4 {
         () => {
@@ -671,15 +665,15 @@ unsafe fn crc32_little(crc: c_ulong, mut buf: *const c_uchar, mut len: c_uint) -
     }
     macro_rules! DOLIT32 { () => { DOLIT4!(); DOLIT4!(); DOLIT4!(); DOLIT4!(); DOLIT4!(); DOLIT4!(); DOLIT4!(); DOLIT4!(); }; }
 
-    c = crc as u4;
+    c = crc as z_crc_t;
     c = !c;
     while len != 0 && buf as usize & 3 != 0 {
-        c = crc_table[0][((c ^ *buf as u4) & 0xff) as usize] ^ (c >> 8);
+        c = crc_table[0][((c ^ *buf as z_crc_t) & 0xff) as usize] ^ (c >> 8);
         buf = buf.add(1);
         len -= 1;
     }
 
-    buf4 = buf as *const u4;
+    buf4 = buf as *const z_crc_t;
     while len >= 32 {
         DOLIT32!();
         len -= 32;
@@ -691,7 +685,7 @@ unsafe fn crc32_little(crc: c_ulong, mut buf: *const c_uchar, mut len: c_uint) -
     buf = buf4 as *const c_uchar;
 
     while len != 0 {
-        c = crc_table[0][((c ^ *buf as u4) & 0xff) as usize] ^ (c >> 8);
+        c = crc_table[0][((c ^ *buf as z_crc_t) & 0xff) as usize] ^ (c >> 8);
         buf = buf.add(1);
         len -= 1;
     }
@@ -702,8 +696,8 @@ unsafe fn crc32_little(crc: c_ulong, mut buf: *const c_uchar, mut len: c_uint) -
 /* ========================================================================= */
 #[cfg(not(any(feature = "nobyfour", feature = "z_solo")))]
 unsafe fn crc32_big(crc: c_ulong, mut buf: *const c_uchar, mut len: c_uint) -> c_ulong {
-    let mut c: u4;
-    let mut buf4: *const u4;
+    let mut c: z_crc_t;
+    let mut buf4: *const z_crc_t;
 
     macro_rules! DOBIG4 {
         () => {
@@ -715,15 +709,15 @@ unsafe fn crc32_big(crc: c_ulong, mut buf: *const c_uchar, mut len: c_uint) -> c
     }
     macro_rules! DOBIG32 { () => { DOBIG4!(); DOBIG4!(); DOBIG4!(); DOBIG4!(); DOBIG4!(); DOBIG4!(); DOBIG4!(); DOBIG4!(); }; }
 
-    c = ZSWAP32!(crc as u4);
+    c = ZSWAP32!(crc as z_crc_t);
     c = !c;
     while len != 0 && buf as usize & 3 != 0 {
-        c = crc_table[4][((c >> 24) ^ *buf as u4) as usize] ^ (c << 8);
+        c = crc_table[4][((c >> 24) ^ *buf as z_crc_t) as usize] ^ (c << 8);
         buf = buf.add(1);
         len -= 1;
     }
 
-    buf4 = buf as *const u4;
+    buf4 = buf as *const z_crc_t;
     buf4 = buf4.wrapping_sub(1);
     while len >= 32 {
         DOBIG32!();
@@ -737,7 +731,7 @@ unsafe fn crc32_big(crc: c_ulong, mut buf: *const c_uchar, mut len: c_uint) -> c
     buf = buf4 as *const c_uchar;
 
     while len != 0 {
-        c = crc_table[4][((c >> 24) ^ *buf as u4) as usize] ^ (c << 8);
+        c = crc_table[4][((c >> 24) ^ *buf as z_crc_t) as usize] ^ (c << 8);
         buf = buf.add(1);
         len -= 1;
     }
