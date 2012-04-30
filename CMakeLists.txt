@@ -81,7 +81,7 @@ set(ZLIB_SRCS ${ZLIB_SRCS}
 
 # parse the full version number from zlib.rs and include in ZLIB_FULL_VERSION
 file(READ ${CMAKE_CURRENT_SOURCE_DIR}/zlib.rs _zlib_h_contents)
-string(REGEX REPLACE ".*const ZLIB_VERSION: &CStr = c\"([0-9A-Za-z.]+)\".*"
+string(REGEX REPLACE ".*const ZLIB_VERSION: &CStr = c\"([-0-9A-Za-z.]+)\".*"
     "\\1" ZLIB_FULL_VERSION ${_zlib_h_contents})
 
 add_crate_root(${ZLIB_SRCS} ${ZLIB_PUBLIC_HDRS} ${ZLIB_PRIVATE_HDRS})
