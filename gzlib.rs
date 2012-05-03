@@ -135,9 +135,14 @@ unsafe fn gz_open(path: *const c_void, fd: c_int, mut mode: *const c_char) -> gz
             *(*state).path = 0;
         }
     } else {
+        #[cfg(not(feature = "no_vsnprintf"))]
+        snprintf((*state).path, len + 1, c"%s".as_ptr(), path as *const c_char);
+        #[cfg(feature = "no_vsnprintf")]
         strcpy((*state).path, path as *const c_char);
     }
-    #[cfg(not(windows))]
+    #[cfg(all(not(windows), not(feature = "no_vsnprintf")))]
+    snprintf((*state).path, len + 1, c"%s".as_ptr(), path as *const c_char);
+    #[cfg(all(not(windows), feature = "no_vsnprintf"))]
     strcpy((*state).path, path as *const c_char);
 
     /* compute the flags for open() */
@@ -213,6 +218,9 @@ pub unsafe extern "C" fn gzdopen(fd: c_int, mode: *const c_char) -> gzFile {
     if path.is_null() {
         return null_mut();
     }
+    #[cfg(not(feature = "no_vsnprintf"))]
+    snprintf(path, 7 + 3 * size_of::<c_int>(), c"<fd:%d>".as_ptr(), fd); /* for debugging */
+    #[cfg(feature = "no_vsnprintf")]
     sprintf(path, c"<fd:%d>".as_ptr(), fd); /* for debugging */
     gz = gz_open(path as *const c_void, fd, mode);
     free(path as voidp);
@@ -531,8 +539,14 @@ pub unsafe fn gz_error(state: gz_statep, err: c_int, msg: *const c_char) {
         (*state).msg = c"out of memory".as_ptr().cast_mut();
         return;
     }
-    strcpy((*state).msg, (*state).path);
-    strcat((*state).msg, c": ".as_ptr());
-    strcat((*state).msg, msg);
+    #[cfg(not(feature = "no_vsnprintf"))]
+    snprintf((*state).msg, strlen((*state).path) + strlen(msg) + 3,
+             c"%s%s%s".as_ptr(), (*state).path, c": ".as_ptr(), msg);
+    #[cfg(feature = "no_vsnprintf")]
+    {
+        strcpy((*state).msg, (*state).path);
+        strcat((*state).msg, c": ".as_ptr());
+        strcat((*state).msg, msg);
+    }
     return;
 }
