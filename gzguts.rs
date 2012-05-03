@@ -35,6 +35,8 @@ unsafe extern "C" {
     pub fn wcstombs(dest: *mut c_char, source: *const u16, count: usize) -> usize;
     #[cfg_attr(windows, link_name = "_read")]
     pub fn read(fd: c_int, buf: voidp, count: usize) -> isize;
+    #[cfg_attr(windows, link_name = "_snprintf")]
+    pub fn snprintf(s: *mut c_char, n: usize, format: *const c_char, ...) -> c_int;
     pub fn sprintf(s: *mut c_char, format: *const c_char, ...) -> c_int;
     pub fn strcat(dest: *mut c_char, source: *const c_char) -> *mut c_char;
     pub fn strcpy(dest: *mut c_char, source: *const c_char) -> *mut c_char;
