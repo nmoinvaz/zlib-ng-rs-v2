@@ -85,10 +85,7 @@ unsafe fn gz_open(path: *const c_void, fd: c_int, mut mode: *const c_char) -> gz
             b'f' => (*state).strategy = Z_FILTERED,
             b'h' => (*state).strategy = Z_HUFFMAN_ONLY,
             b'R' => (*state).strategy = Z_RLE,
-            b'F' => {
-                (*state).strategy = Z_FIXED;
-                (*state).direct = 1;
-            }
+            b'F' => (*state).strategy = Z_FIXED,
             b'T' => (*state).direct = 1,
             _ => {}                 /* could consider as an error, but just ignore */
         }
