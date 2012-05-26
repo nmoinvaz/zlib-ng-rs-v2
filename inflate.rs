@@ -1579,6 +1579,28 @@ pub unsafe extern "C" fn inflateEnd(strm: z_streamp) -> c_int {
 }
 
 #[unsafe(no_mangle)]
+pub unsafe extern "C" fn inflateGetDictionary(strm: z_streamp, dictionary: *mut Bytef, dictLength: *mut uInt) -> c_int {
+    let state: *mut inflate_state;
+
+    /* check state */
+    if strm.is_null() || (*strm).state.is_null() {
+        return Z_STREAM_ERROR;
+    }
+    state = (*strm).state as *mut inflate_state;
+
+    /* copy dictionary */
+    if (*state).whave != 0 && !dictionary.is_null() {
+        zmemcpy(dictionary, (*state).window.add((*state).wnext as usize), (*state).whave.wrapping_sub((*state).wnext));
+        zmemcpy(dictionary.wrapping_add((*state).whave as usize).wrapping_sub((*state).wnext as usize),
+                (*state).window, (*state).wnext);
+    }
+    if !dictLength.is_null() {
+        *dictLength = (*state).whave;
+    }
+    Z_OK
+}
+
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn inflateSetDictionary(strm: z_streamp, dictionary: *const Bytef, dictLength: uInt) -> c_int {
     let state: *mut inflate_state;
     let mut dictid: c_ulong;
