@@ -102,7 +102,7 @@ pub struct deflate_state {
     pub wrap: c_int,            /* bit 0 true for zlib, bit 1 true for gzip */
     pub gzhead: gz_headerp,     /* gzip header information to write */
     pub gzindex: uInt,          /* where in extra, name, or comment */
-    pub method: Byte,           /* STORED (for zip only) or DEFLATED */
+    pub method: Byte,           /* can only be DEFLATED */
     pub last_flush: c_int,      /* value of flush param for previous deflate call */
 
                 /* used by deflate.rs: */
