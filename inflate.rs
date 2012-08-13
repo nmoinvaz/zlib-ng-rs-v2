@@ -533,9 +533,8 @@ pub unsafe extern "C" fn makefixed() {
    output will fall in the output data, making match copies simpler and faster.
    The advantage may be dependent on the size of the processor's data caches.
  */
-unsafe fn updatewindow(strm: z_streamp, out: c_uint) -> c_int {
+unsafe fn updatewindow(strm: z_streamp, end: *const Bytef, mut copy: c_uint) -> c_int {
     let state: *mut inflate_state;
-    let mut copy: c_uint;
     let mut dist: c_uint;
 
     state = (*strm).state as *mut inflate_state;
@@ -556,9 +555,8 @@ unsafe fn updatewindow(strm: z_streamp, out: c_uint) -> c_int {
     }
 
     /* copy state->wsize or less output bytes into the circular window */
-    copy = out - (*strm).avail_out;
     if copy >= (*state).wsize {
-        zmemcpy((*state).window, (*strm).next_out.sub((*state).wsize as usize), (*state).wsize);
+        zmemcpy((*state).window, end.sub((*state).wsize as usize), (*state).wsize);
         (*state).wnext = 0;
         (*state).whave = (*state).wsize;
     } else {
@@ -566,10 +564,10 @@ unsafe fn updatewindow(strm: z_streamp, out: c_uint) -> c_int {
         if dist > copy {
             dist = copy;
         }
-        zmemcpy((*state).window.add((*state).wnext as usize), (*strm).next_out.wrapping_sub(copy as usize), dist);
+        zmemcpy((*state).window.add((*state).wnext as usize), end.wrapping_sub(copy as usize), dist);
         copy -= dist;
         if copy != 0 {
-            zmemcpy((*state).window, (*strm).next_out.sub(copy as usize), copy);
+            zmemcpy((*state).window, end.sub(copy as usize), copy);
             (*state).wnext = copy;
             (*state).whave = (*state).wsize;
         } else {
@@ -1539,7 +1537,7 @@ pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
     RESTORE!();
     if (*state).wsize != 0 || (out != (*strm).avail_out && (*state).mode < BAD &&
             ((*state).mode < CHECK || flush != Z_FINISH)) {
-        if updatewindow(strm, out) != 0 {
+        if updatewindow(strm, (*strm).next_out, out - (*strm).avail_out) != 0 {
             (*state).mode = MEM;
             return Z_MEM_ERROR;
         }
@@ -1604,8 +1602,6 @@ pub unsafe extern "C" fn inflateGetDictionary(strm: z_streamp, dictionary: *mut 
 pub unsafe extern "C" fn inflateSetDictionary(strm: z_streamp, dictionary: *const Bytef, dictLength: uInt) -> c_int {
     let state: *mut inflate_state;
     let mut dictid: c_ulong;
-    let next: *mut c_uchar;
-    let avail: c_uint;
     let ret: c_int;
 
     /* check state */
@@ -1628,13 +1624,7 @@ pub unsafe extern "C" fn inflateSetDictionary(strm: z_streamp, dictionary: *cons
 
     /* copy dictionary to window using updatewindow(), which will amend the
        existing dictionary if appropriate */
-    next = (*strm).next_out;
-    avail = (*strm).avail_out;
-    (*strm).next_out = dictionary.wrapping_add(dictLength as usize) as *mut Bytef;
-    (*strm).avail_out = 0;
-    ret = updatewindow(strm, dictLength);
-    (*strm).avail_out = avail;
-    (*strm).next_out = next;
+    ret = updatewindow(strm, dictionary.wrapping_add(dictLength as usize), dictLength);
     if ret != 0 {
         (*state).mode = MEM;
         return Z_MEM_ERROR;
