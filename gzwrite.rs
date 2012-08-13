@@ -163,7 +163,6 @@ unsafe fn gz_zero(state: gz_statep, mut len: z_off64_t) -> c_int {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn gzwrite(file: gzFile, mut buf: voidpc, mut len: c_uint) -> c_int {
     let put: c_uint = len;
-    let mut n: c_uint;
     let state: gz_statep;
     let strm: z_streamp;
 
@@ -208,18 +207,22 @@ pub unsafe extern "C" fn gzwrite(file: gzFile, mut buf: voidpc, mut len: c_uint)
     if len < (*state).size {
         /* copy to input buffer, compress when full */
         loop {
+            let have: c_uint;
+            let mut copy: c_uint;
+
             if (*strm).avail_in == 0 {
                 (*strm).next_in = (*state).r#in;
             }
-            n = (*state).size - (*strm).avail_in;
-            if n > len {
-                n = len;
+            have = (*strm).next_in.add((*strm).avail_in as usize).offset_from((*state).r#in) as c_uint;
+            copy = (*state).size - have;
+            if copy > len {
+                copy = len;
             }
-            copy_nonoverlapping(buf as *const c_uchar, (*strm).next_in.add((*strm).avail_in as usize), n as usize);
-            (*strm).avail_in += n;
-            (*state).x.pos += n as z_off64_t;
-            buf = buf.add(n as usize);
-            len -= n;
+            copy_nonoverlapping(buf as *const c_uchar, (*state).r#in.add(have as usize), copy as usize);
+            (*strm).avail_in += copy;
+            (*state).x.pos += copy as z_off64_t;
+            buf = buf.add(copy as usize);
+            len -= copy;
             if len == 0 {
                 break;
             }
@@ -249,6 +252,7 @@ pub unsafe extern "C" fn gzwrite(file: gzFile, mut buf: voidpc, mut len: c_uint)
 /* -- see zlib.rs -- */
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn gzputc(file: gzFile, c: c_int) -> c_int {
+    let have: c_uint;
     let mut buf: [c_uchar; 1] = [0];
     let state: gz_statep;
     let strm: z_streamp;
@@ -275,11 +279,12 @@ pub unsafe extern "C" fn gzputc(file: gzFile, c: c_int) -> c_int {
 
     /* try writing to input buffer for speed (state->size == 0 if buffer not
        initialized) */
-    if (*strm).avail_in < (*state).size {
-        if (*strm).avail_in == 0 {
-            (*strm).next_in = (*state).r#in;
-        }
-        *(*strm).next_in.add((*strm).avail_in as usize) = c as Bytef;
+    if (*strm).avail_in == 0 {
+        (*strm).next_in = (*state).r#in;
+    }
+    have = ((*strm).next_in as usize).wrapping_add((*strm).avail_in as usize).wrapping_sub((*state).r#in as usize) as c_uint;
+    if have < (*state).size {
+        *(*state).r#in.add(have as usize) = c as c_uchar;
         (*strm).avail_in += 1;
         (*state).x.pos += 1;
         return c & 0xff;
