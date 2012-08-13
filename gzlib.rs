@@ -472,7 +472,13 @@ pub unsafe extern "C" fn gzerror(file: gzFile, errnum: *mut c_int) -> *const c_c
     if !errnum.is_null() {
         *errnum = (*state).err;
     }
-    if (*state).msg.is_null() { c"".as_ptr() } else { (*state).msg }
+    if (*state).err == Z_MEM_ERROR {
+        c"out of memory".as_ptr()
+    } else if (*state).msg.is_null() {
+        c"".as_ptr()
+    } else {
+        (*state).msg
+    }
 }
 
 /* -- see zlib.rs -- */
@@ -523,9 +529,8 @@ pub unsafe fn gz_error(state: gz_statep, err: c_int, msg: *const c_char) {
         return;
     }
 
-    /* for an out of memory error, save as static string */
+    /* for an out of memory error, return literal string when requested */
     if err == Z_MEM_ERROR {
-        (*state).msg = msg.cast_mut();
         return;
     }
 
@@ -533,7 +538,6 @@ pub unsafe fn gz_error(state: gz_statep, err: c_int, msg: *const c_char) {
     (*state).msg = malloc(strlen((*state).path) + strlen(msg) + 3) as *mut c_char;
     if (*state).msg.is_null() {
         (*state).err = Z_MEM_ERROR;
-        (*state).msg = c"out of memory".as_ptr().cast_mut();
         return;
     }
     #[cfg(not(feature = "no_vsnprintf"))]
