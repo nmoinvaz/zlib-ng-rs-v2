@@ -279,15 +279,17 @@ pub unsafe extern "C" fn gzputc(file: gzFile, c: c_int) -> c_int {
 
     /* try writing to input buffer for speed (state->size == 0 if buffer not
        initialized) */
-    if (*strm).avail_in == 0 {
-        (*strm).next_in = (*state).r#in;
-    }
-    have = ((*strm).next_in as usize).wrapping_add((*strm).avail_in as usize).wrapping_sub((*state).r#in as usize) as c_uint;
-    if have < (*state).size {
-        *(*state).r#in.add(have as usize) = c as c_uchar;
-        (*strm).avail_in += 1;
-        (*state).x.pos += 1;
-        return c & 0xff;
+    if (*state).size != 0 {
+        if (*strm).avail_in == 0 {
+            (*strm).next_in = (*state).r#in;
+        }
+        have = (*strm).next_in.add((*strm).avail_in as usize).offset_from((*state).r#in) as c_uint;
+        if have < (*state).size {
+            *(*state).r#in.add(have as usize) = c as c_uchar;
+            (*strm).avail_in += 1;
+            (*state).x.pos += 1;
+            return c & 0xff;
+        }
     }
 
     /* no room in buffer or not initialized, use gz_write() */
