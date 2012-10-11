@@ -1,7 +1,7 @@
 /* gzappend -- command to append to a gzip file
 
   Copyright (C) 2003, 2012 Mark Adler, all rights reserved
-  version 1.2, 13 Aug 2012
+  version 1.2, 11 Oct 2012
 
   This software is provided 'as-is', without any express or implied
   warranty.  In no event will the author be held liable for any damages
@@ -39,7 +39,8 @@
  *                      - Keep gzip file clean on appended file read errors
  *                      - Use in-place rotate instead of auxiliary buffer
  *                        (Why you ask?  Because it was fun to write!)
- * 1.2  13 Aug 2012     - Fix for proper z_const usage
+ * 1.2  11 Oct 2012     - Fix for proper z_const usage
+ *                      - Check for input buffer malloc failure
  */
 
 /*
@@ -78,7 +79,7 @@
 
 use std::ffi::{OsStr, OsString, c_int, c_uint, c_ulong};
 use std::fs::{File, OpenOptions};
-use std::io::{Read, Seek, SeekFrom, Write, stdin};
+use std::io::{ErrorKind, Read, Seek, SeekFrom, Write, stdin};
 use std::process::exit;
 use z::zlib::*;
 
@@ -464,13 +465,13 @@ unsafe fn gztack(name: Option<&OsStr>, gd: &mut File, strm: &mut z_stream, last:
     }
 
     /* allocate buffers */
-    r#in = vec![0; if fd.is_none() { 0 } else { CHUNK as usize }];
+    r#in = vec![0; CHUNK as usize];
     out = vec![0; CHUNK as usize];
 
     /* compress input file and append to gzip file */
     loop {
         /* get more input */
-        len = match fd.as_mut().map_or(Ok(0), |fd| fd.read(&mut r#in)) {
+        len = match fd.as_mut().map_or(Err(ErrorKind::InvalidInput.into()), |fd| fd.read(&mut r#in)) {
             Ok(len) => len,
             Err(_) => {
                 eprintln!("gzappend warning: error reading {}, skipping rest ...",
@@ -538,7 +539,7 @@ fn main() {
 
     /* provide usage if no arguments */
     let Some(mut arg): Option<OsString> = argv.next() else {
-        println!("gzappend 1.1 (4 Nov 2003) Copyright (C) 2003 Mark Adler");
+        println!("gzappend 1.2 (11 Oct 2012) Copyright (C) 2003, 2012 Mark Adler");
         println!("usage: gzappend [-level] file.gz [ addthis [ andthis ... ]]");
         return;
     };
