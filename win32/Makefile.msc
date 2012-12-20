@@ -5,6 +5,10 @@
 #   nmake -f win32/Makefile.msc                          (standard build)
 #   nmake -f win32/Makefile.msc LOC=foo                  (nonstandard build)
 
+# The toplevel directory of the source tree.
+#
+TOP = .
+
 # optional features
 LOC =
 
@@ -23,12 +27,12 @@ MACHINE = x86
 TARGET = x86_64-pc-windows-msvc
 MACHINE = x64
 !endif
-CARGOFLAGS = --release --target $(TARGET) --target-dir target
+CARGOFLAGS = --release --target $(TARGET) --target-dir target --manifest-path $(TOP)/Cargo.toml
 FEATURES =
 ARFLAGS = -nologo
 
 # targets
-all: $(STATICLIB) $(SHAREDLIB) $(IMPLIB) example.exe minigzip.exe
+all: $(STATICLIB) $(SHAREDLIB) $(IMPLIB) minigzip.exe
 
 $(STATICLIB): FORCE
 	$(CARGO) build $(CARGOFLAGS) --features "$(LOC) $(FEATURES)" --lib
@@ -38,8 +42,8 @@ $(SHAREDLIB): FORCE
 	$(CARGO) rustc $(CARGOFLAGS) --features "$(LOC) $(FEATURES)" --lib --crate-type cdylib
 	$(CP) target\$(TARGET)\release\z.dll $@
 
-$(IMPLIB): $(SHAREDLIB) win32/zlib.def
-	$(AR) $(ARFLAGS) -def:win32/zlib.def -name:$(SHAREDLIB) -machine:$(MACHINE) -out:$@
+$(IMPLIB): $(SHAREDLIB) $(TOP)/win32/zlib.def
+	$(AR) $(ARFLAGS) -def:$(TOP)/win32/zlib.def -name:$(SHAREDLIB) -machine:$(MACHINE) -out:$@
 
 example.exe: FORCE
 	$(CARGO) build $(CARGOFLAGS) --features "$(LOC) $(FEATURES)" --bin example
@@ -57,9 +61,9 @@ test: example.exe minigzip.exe
 	echo hello world | minigzip | minigzip -d
 
 # The test programs contain the library, so this looks for all functions in the DLL
-testdll: $(SHAREDLIB) win32/zlib.def
+testdll: $(SHAREDLIB) $(TOP)/win32/zlib.def
 	dumpbin -nologo -exports $(SHAREDLIB) > exports.txt
-	for /f %%f in ('findstr /b /c:"    " win32\zlib.def') do @findstr /r /c:" %%f$$" /c:" %%f " exports.txt > nul || (echo $(SHAREDLIB) has no %%f & exit 1)
+	for /f %%f in ('findstr /b /c:"    " $(TOP)\win32\zlib.def') do @findstr /r /c:" %%f$$" /c:" %%f " exports.txt > nul || (echo $(SHAREDLIB) has no %%f & exit 1)
 
 # cleanup
 clean:
