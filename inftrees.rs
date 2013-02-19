@@ -305,8 +305,8 @@ pub unsafe fn inflate_table(
     mask = used - 1;      /* mask for comparing low */
 
     /* check available table space */
-    if (r#type == LENS && used as usize >= ENOUGH_LENS) ||
-        (r#type == DISTS && used as usize >= ENOUGH_DISTS) {
+    if (r#type == LENS && used as usize > ENOUGH_LENS) ||
+        (r#type == DISTS && used as usize > ENOUGH_DISTS) {
         return 1;
     }
 
@@ -384,8 +384,8 @@ pub unsafe fn inflate_table(
 
             /* check for enough space */
             used += 1 << curr;
-            if (r#type == LENS && used as usize >= ENOUGH_LENS) ||
-                (r#type == DISTS && used as usize >= ENOUGH_DISTS) {
+            if (r#type == LENS && used as usize > ENOUGH_LENS) ||
+                (r#type == DISTS && used as usize > ENOUGH_DISTS) {
                 return 1;
             }
 
