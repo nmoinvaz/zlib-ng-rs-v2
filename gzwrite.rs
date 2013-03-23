@@ -314,9 +314,7 @@ pub unsafe extern "C" fn gzputs(file: gzFile, str: *const c_char) -> c_int {
 
 /* -- see zlib.rs -- */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn gzprintf(file: gzFile, format: *const c_char, va: ...) -> c_int {
-    #[cfg(target_os = "cygwin")]
-    let va = *(&raw const va as *const VaList);
+pub unsafe extern "C" fn gzvprintf(file: gzFile, format: *const c_char, va: VaList) -> c_int {
     let size: c_int;
     let mut len: c_int = 0;
     let state: gz_statep;
@@ -396,6 +394,13 @@ pub unsafe extern "C" fn gzprintf(file: gzFile, format: *const c_char, va: ...) 
     (*strm).next_in = (*state).r#in;
     (*state).x.pos += len as z_off64_t;
     len
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn gzprintf(file: gzFile, format: *const c_char, va: ...) -> c_int {
+    #[cfg(target_os = "cygwin")]
+    let va = *(&raw const va as *const VaList);
+    gzvprintf(file, format, va)
 }
 
 /* -- see zlib.rs -- */
