@@ -4,7 +4,7 @@
  */
 
 use crate::gzguts::*;
-use core::ffi::{c_char, c_int, c_uchar, c_uint};
+use core::ffi::{VaList, c_char, c_int, c_uchar, c_uint};
 use core::ptr::{copy_nonoverlapping, null, null_mut, write_bytes};
 
 /* Initialize state for writing a gzip file.  Mark initialization by setting
@@ -314,7 +314,7 @@ pub unsafe extern "C" fn gzputs(file: gzFile, str: *const c_char) -> c_int {
 
 /* -- see zlib.rs -- */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn gzprintf(file: gzFile, format: *const c_char, va: ...) -> c_int {
+pub unsafe extern "C" fn gzvprintf(file: gzFile, format: *const c_char, va: VaList) -> c_int {
     let size: c_int;
     let mut len: c_int = 0;
     let state: gz_statep;
@@ -394,6 +394,11 @@ pub unsafe extern "C" fn gzprintf(file: gzFile, format: *const c_char, va: ...) 
     (*strm).next_in = (*state).r#in;
     (*state).x.pos += len as z_off64_t;
     len
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn gzprintf(file: gzFile, format: *const c_char, va: ...) -> c_int {
+    gzvprintf(file, format, va)
 }
 
 /* -- see zlib.rs -- */

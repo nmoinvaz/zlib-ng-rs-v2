@@ -1697,3 +1697,5 @@ pub use crate::inflate::inflateResetKeep;
 pub use crate::deflate::deflateResetKeep;
 #[cfg(all(windows, not(feature = "z_solo")))]
 pub use gzlib::gzopen_w;
+#[cfg(not(feature = "z_solo"))]
+pub use gzwrite::gzvprintf;
