@@ -90,7 +90,7 @@ pub unsafe fn inflate_fast(
 ) {
     let state: *mut inflate_state;
     let mut r#in: *mut c_uchar; /* local strm->next_in */
-    let last: *mut c_uchar;     /* while in < last, enough input available */
+    let last: *mut c_uchar;     /* have enough input while in < last */
     let mut out: *mut c_uchar;  /* local strm->next_out */
     let beg: *mut c_uchar;      /* inflate()'s initial strm->next_out */
     let end: *mut c_uchar;      /* while out < end, enough space available */
