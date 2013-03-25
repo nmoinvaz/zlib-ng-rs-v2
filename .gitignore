@@ -22,3 +22,5 @@
 /zlib.pc
 /target
 /Cargo.lock
+
+.DS_Store
