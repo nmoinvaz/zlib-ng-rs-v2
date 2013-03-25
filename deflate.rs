@@ -359,7 +359,7 @@ macro_rules! _tr_tally_dist {
 }
 
 /* deflate.rs -- compress data using the deflation algorithm
- * Copyright (C) 1995-2012 Jean-loup Gailly and Mark Adler
+ * Copyright (C) 1995-2013 Jean-loup Gailly and Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -410,7 +410,7 @@ macro_rules! _tr_tally_dist {
 /* @(#) $Id$ */
 
 #[used]
-pub static deflate_copyright: [u8; 70] = *b" deflate 1.2.7.1 Copyright 1995-2012 Jean-loup Gailly and Mark Adler \0";
+pub static deflate_copyright: [u8; 70] = *b" deflate 1.2.7.1 Copyright 1995-2013 Jean-loup Gailly and Mark Adler \0";
 /*
   If you use the zlib library in a product, an acknowledgment is welcome
   in the documentation of your product. If for some reason you cannot
