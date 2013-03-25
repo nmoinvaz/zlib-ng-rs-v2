@@ -882,6 +882,9 @@ pub unsafe extern "C" fn deflateParams(strm: z_streamp, mut level: c_int, strate
         (*strm).total_in != 0 {
         /* Flush the last buffer: */
         err = deflate(strm, Z_BLOCK);
+        if err == Z_BUF_ERROR && (*s).pending == 0 {
+            err = Z_OK;
+        }
     }
     if (*s).level != level {
         (*s).level = level;
