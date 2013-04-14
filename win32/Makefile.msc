@@ -32,7 +32,7 @@ FEATURES =
 ARFLAGS = -nologo
 
 # targets
-all: $(STATICLIB) $(SHAREDLIB) $(IMPLIB) minigzip.exe
+all: $(STATICLIB) $(SHAREDLIB) $(IMPLIB) example.exe minigzip.exe
 
 $(STATICLIB): FORCE
 	$(CARGO) build $(CARGOFLAGS) --features "$(LOC) $(FEATURES)" --lib
