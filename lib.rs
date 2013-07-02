@@ -9,6 +9,8 @@ mod adler32;
 mod compress;
 mod crc32;
 mod deflate;
+#[cfg(feature = "have_sse2")]
+mod fill_window_sse;
 #[cfg(not(feature = "z_solo"))]
 mod gzclose;
 #[cfg(not(feature = "z_solo"))]
