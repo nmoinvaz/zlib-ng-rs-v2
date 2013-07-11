@@ -10,6 +10,7 @@
 
 /* @(#) $Id$ */
 
+use crate::crc32::{copy_with_crc, crc_finalize, crc_reset};
 #[cfg(feature = "have_sse2")]
 use crate::fill_window_sse::fill_window_sse;
 use crate::trees::*;
@@ -95,6 +96,10 @@ pub type IPos = c_uint;
  * save space in the various tables. IPos is used only for parameter passing.
  */
 
+#[cfg(feature = "have_pclmulqdq")]
+#[repr(C, align(16))]
+pub struct aligned_crc0([c_uint; 4 * 5]);
+
 #[repr(C)]
 pub struct deflate_state {
     pub strm: z_streamp,    /* pointer back to this zlib stream */
@@ -108,6 +113,9 @@ pub struct deflate_state {
     pub gzindex: uInt,          /* where in extra, name, or comment */
     pub method: Byte,           /* can only be DEFLATED */
     pub last_flush: c_int,      /* value of flush param for previous deflate call */
+
+    #[cfg(feature = "have_pclmulqdq")]
+    pub crc0: aligned_crc0,
 
                 /* used by deflate.rs: */
 
@@ -611,6 +619,7 @@ pub unsafe extern "C" fn deflateInit2_(
     version: *const c_char,
     stream_size: c_int,
 ) -> c_int {
+    let window_padding: c_uint = if cfg!(feature = "have_pclmulqdq") { 8 } else { 0 };
     let s: *mut deflate_state;
     let mut wrap: c_int = 1;
     static my_version: &CStr = ZLIB_VERSION;
@@ -697,7 +706,7 @@ pub unsafe extern "C" fn deflateInit2_(
     (*s).hash_mask = (*s).hash_size - 1;
     (*s).hash_shift = ((*s).hash_bits + MIN_MATCH - 1) / MIN_MATCH;
 
-    (*s).window = ZALLOC!(strm, (*s).w_size, 2 * size_of::<Byte>()) as *mut Bytef;
+    (*s).window = ZALLOC!(strm, (*s).w_size + window_padding, 2 * size_of::<Byte>()) as *mut Bytef;
     (*s).prev = ZALLOC!(strm, (*s).w_size, size_of::<Pos>()) as *mut Posf;
     (*s).head = ZALLOC!(strm, (*s).hash_size, size_of::<Pos>()) as *mut Posf;
 
@@ -1134,7 +1143,7 @@ pub unsafe extern "C" fn deflate(strm: z_streamp, flush: c_int) -> c_int {
     /* Write the header */
     if (*s).status == INIT_STATE {
         if cfg!(not(feature = "no_gzip")) && (*s).wrap == 2 {
-            (*strm).adler = crc32(0, core::ptr::null_mut(), 0);
+            crc_reset(s);
             put_byte!(s, 31);
             put_byte!(s, 139);
             put_byte!(s, 8);
@@ -1426,6 +1435,7 @@ pub unsafe extern "C" fn deflate(strm: z_streamp, flush: c_int) -> c_int {
 
     /* Write the trailer */
     if cfg!(not(feature = "no_gzip")) && (*s).wrap == 2 {
+        crc_finalize(s);
         put_byte!(s, (*strm).adler & 0xff);
         put_byte!(s, ((*strm).adler >> 8) & 0xff);
         put_byte!(s, ((*strm).adler >> 16) & 0xff);
@@ -1563,11 +1573,13 @@ pub unsafe fn read_buf(strm: z_streamp, buf: *mut Bytef, size: c_uint) -> c_int 
 
     (*strm).avail_in -= len;
 
-    zmemcpy(buf, (*strm).next_in, len);
-    if (*state).wrap == 1 {
-        (*strm).adler = adler32((*strm).adler, buf, len);
-    } else if cfg!(not(feature = "no_gzip")) && (*state).wrap == 2 {
-        (*strm).adler = crc32((*strm).adler, buf, len);
+    if cfg!(not(feature = "no_gzip")) && (*state).wrap == 2 {
+        copy_with_crc(strm, buf, len as c_long);
+    } else {
+        zmemcpy(buf, (*strm).next_in, len);
+        if (*state).wrap == 1 {
+            (*strm).adler = adler32((*strm).adler, buf, len);
+        }
     }
     (*strm).next_in = (*strm).next_in.add(len as usize);
     (*strm).total_in += len as uLong;
