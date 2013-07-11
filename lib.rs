@@ -8,6 +8,8 @@ mod adler32;
 #[cfg(not(feature = "z_solo"))]
 mod compress;
 mod crc32;
+#[cfg(feature = "have_pclmulqdq")]
+mod crc_folding;
 mod deflate;
 #[cfg(feature = "have_sse2")]
 mod fill_window_sse;
