@@ -35,6 +35,7 @@ test = false
 _largefile64_source = []
 adler32_unroll_less = []
 buildfixed = []
+crc32_unroll_less = []
 debug = []
 dump_bl_tree = ["debug"]
 dynamic_crc_table = []
