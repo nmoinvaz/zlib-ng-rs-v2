@@ -33,6 +33,7 @@ test = false
 # Each feature is the C macro of the same name in upper case.
 [features]
 _largefile64_source = []
+adler32_unroll_less = []
 buildfixed = []
 debug = []
 dump_bl_tree = ["debug"]
