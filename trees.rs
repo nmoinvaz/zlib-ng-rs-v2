@@ -45,9 +45,6 @@ use core::ffi::{c_int, c_long, c_uint, c_ulong};
 const MAX_BL_BITS: usize = 7;
 /* Bit length codes must not exceed MAX_BL_BITS bits */
 
-const END_BLOCK: usize = 256;
-/* end of block literal code */
-
 const REP_3_6: usize = 16;
 /* repeat previous bit length 3-6 times (2 bits of repeat count) */
 
@@ -83,7 +80,7 @@ const fn ct(code: ush, len: ush) -> ct_data {
 }
 
 #[cfg(feature = "gen_trees_h")]
-static mut static_ltree: [ct_data; L_CODES + 2] = [ct(0, 0); L_CODES + 2];
+pub static mut static_ltree: [ct_data; L_CODES + 2] = [ct(0, 0); L_CODES + 2];
 /* The static literal tree. Since the bit lengths are imposed, there is no
  * need for the L_CODES extra codes used during heap construction. However
  * The codes 286 and 287 are needed to build a canonical tree (see _tr_init
@@ -118,7 +115,7 @@ static mut base_dist: [c_int; D_CODES] = [0; D_CODES];
 /* header created automatically with -DGEN_TREES_H */
 
 #[cfg(not(feature = "gen_trees_h"))]
-static static_ltree: [ct_data; L_CODES + 2] = [
+pub static static_ltree: [ct_data; L_CODES + 2] = [
 ct( 12,   8), ct(140,   8), ct( 76,   8), ct(204,   8), ct( 44,   8),
 ct(172,   8), ct(108,   8), ct(236,   8), ct( 28,   8), ct(156,   8),
 ct( 92,   8), ct(220,   8), ct( 60,   8), ct(188,   8), ct(124,   8),
@@ -286,65 +283,11 @@ static mut static_bl_desc: static_tree_desc = static_tree_desc {
  * Local (static) routines in this file.
  */
 
-macro_rules! send_code {
-    ($s:expr, $c:expr, $tree:expr) => {
-        #[cfg(feature = "debug")]
-        if z_verbose > 2 {
-            eprint!("\ncd {:3} ", $c);
-        }
-        send_bits($s, (*$tree.add($c as usize)).fc.code as c_int, (*$tree.add($c as usize)).dl.len as c_int);
-    };
-}
-   /* Send a code of the given tree. c and tree must not have side effects */
-
-/* ===========================================================================
- * Output a short LSB first on the stream.
- * IN assertion: there is enough room in pendingBuf.
- */
-macro_rules! put_short {
-    ($s:expr, $w:expr) => {
-        put_byte!($s, ($w & 0xff) as uch);
-        put_byte!($s, ($w as ush >> 8) as uch);
-    };
-}
-
-/* ===========================================================================
- * Send a value on a given number of bits.
- * IN assertion: length <= 16 and value fits in length bits.
- */
-#[cfg_attr(not(feature = "debug"), inline(always))]
-unsafe fn send_bits(
-    s: *mut deflate_state,
-    value: c_int,  /* value to send */
-    length: c_int, /* number of bits */
-) {
-    #[cfg(feature = "debug")]
-    {
-        Tracevv!(" l {:2} v {:4x} ", length, value);
-        Assert!(length > 0 && length <= 15, c"invalid length");
-        (*s).bits_sent += length as ulg;
-    }
-    /* If not enough room in bi_buf, use (valid) bits from bi_buf and
-     * (16 - bi_valid) bits from value, leaving (width - (16-bi_valid))
-     * unused bits in value.
-     */
-    if (*s).bi_valid > Buf_size - length {
-        (*s).bi_buf |= ((value as ush as c_int) << (*s).bi_valid) as ush;
-        put_short!(s, (*s).bi_buf);
-        (*s).bi_buf = (value as ush as c_int >> (Buf_size - (*s).bi_valid)) as ush;
-        (*s).bi_valid += length - Buf_size;
-    } else {
-        (*s).bi_buf |= ((value as ush as c_int) << (*s).bi_valid) as ush;
-        (*s).bi_valid += length;
-    }
-}
-
 macro_rules! MAX {
     ($a:expr, $b:expr) => {
         if $a >= $b { $a } else { $b }
     };
 }
-/* the arguments must not have side effects */
 
 /* ===========================================================================
  * Initialize the various 'constant' tables.
@@ -485,7 +428,7 @@ unsafe fn gen_trees_header() {
     }
     print!("/* header created automatically with -DGEN_TREES_H */\n\n");
 
-    print!("#[cfg(not(feature = \"gen_trees_h\"))]\nstatic static_ltree: [ct_data; L_CODES + 2] = [\n");
+    print!("#[cfg(not(feature = \"gen_trees_h\"))]\npub static static_ltree: [ct_data; L_CODES + 2] = [\n");
     for i in 0..L_CODES + 2 {
         print!("ct({:3}, {:3}){}", { static_ltree[i].fc.code }, { static_ltree[i].dl.len }, SEPARATOR!(i, L_CODES + 1, 5));
     }
@@ -1449,7 +1392,7 @@ unsafe fn bi_flush(s: *mut deflate_state) {
 /* ===========================================================================
  * Flush the bit buffer and align the output on a byte boundary
  */
-unsafe fn bi_windup(s: *mut deflate_state) {
+pub unsafe fn bi_windup(s: *mut deflate_state) {
     if (*s).bi_valid > 8 {
         put_short!(s, (*s).bi_buf);
     } else if (*s).bi_valid > 0 {
