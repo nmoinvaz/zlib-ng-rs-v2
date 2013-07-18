@@ -292,13 +292,13 @@ rm -f ztest$$.rs ztest$$
 # Set ARCH specific features
 case "$ARCH" in
 x86_64)
-  CARGOFLAGS="$CARGOFLAGS --features x86_64,unaligned_ok,adler32_unroll_less,crc32_unroll_less"
+  CARGOFLAGS="$CARGOFLAGS --features x86_64,unaligned_ok,adler32_unroll_less,crc32_unroll_less,use_sse4_2_crc_hash"
 
   if test $HAVE_SSE2_INTRIN -eq 1; then
     CARGOFLAGS="$CARGOFLAGS --features have_sse2"
   fi;;
 i386 | i486 | i586 | i686)
-  CARGOFLAGS="$CARGOFLAGS --features x86,unaligned_ok,adler32_unroll_less,crc32_unroll_less"
+  CARGOFLAGS="$CARGOFLAGS --features x86,unaligned_ok,adler32_unroll_less,crc32_unroll_less,use_sse4_2_crc_hash"
 
   if test $HAVE_SSE2_INTRIN -eq 1; then
     CARGOFLAGS="$CARGOFLAGS --features check_sse2,have_sse2"
