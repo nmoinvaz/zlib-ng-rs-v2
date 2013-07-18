@@ -577,9 +577,19 @@ static configuration_table: [config; 10] = [
 /* 2 */ config(4,    5, 16,    8, deflate_fast),
 /* 3 */ config(4,    6, 32,   32, deflate_fast),
 
+#[cfg(feature = "use_medium")]
+/* 4 */ config(4,    4, 16,   16, deflate_medium),  /* lazy matches */
+#[cfg(feature = "use_medium")]
+/* 5 */ config(8,   16, 32,   32, deflate_medium),
+#[cfg(feature = "use_medium")]
+/* 6 */ config(8,   16, 128, 128, deflate_medium),
+#[cfg(not(feature = "use_medium"))]
 /* 4 */ config(4,    4, 16,   16, deflate_slow),  /* lazy matches */
+#[cfg(not(feature = "use_medium"))]
 /* 5 */ config(8,   16, 32,   32, deflate_slow),
+#[cfg(not(feature = "use_medium"))]
 /* 6 */ config(8,   16, 128, 128, deflate_slow),
+
 /* 7 */ config(8,   32, 128, 256, deflate_slow),
 /* 8 */ config(32, 128, 258, 1024, deflate_slow),
 /* 9 */ config(32, 258, 258, 4096, deflate_slow)]; /* max compression */
@@ -2122,6 +2132,9 @@ unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
     }
     block_done
 }
+
+#[cfg(feature = "use_medium")]
+include!("deflate_medium.rs");
 
 /* ===========================================================================
  * Same as above, but achieves better compression. We use a lazy
