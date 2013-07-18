@@ -368,6 +368,24 @@ macro_rules! _tr_tally_dist {
  *    input characters, so that a running hash key can be computed from the
  *    previous key instead of complete recalculation each time.
  */
+#[cfg(feature = "use_sse4_2_crc_hash")]
+macro_rules! UPDATE_HASH {
+    ($s:expr, $h:expr, $i:expr) => {{
+        let i: uInt = $i;
+        let window = |n: uInt| *(*$s).window.add(i.wrapping_add(n) as usize) as uInt;
+        if (*$s).level < 6 {
+            $h = (3483 * window(0) +
+                  23081 * window(1) +
+                  6954 * window(2) +
+                  20947 * window(3)) & (*$s).hash_mask;
+        } else {
+            $h = (25881 * window(0) +
+                  24674 * window(1) +
+                  25811 * window(2)) & (*$s).hash_mask;
+        }
+    }};
+}
+#[cfg(not(feature = "use_sse4_2_crc_hash"))]
 macro_rules! UPDATE_HASH {
     ($s:expr, $h:expr, $i:expr) => {
         $h = (($h << (*$s).hash_shift) ^
@@ -514,22 +532,48 @@ macro_rules! RANK {
  *    input characters and the first MIN_MATCH bytes of str are valid
  *    (except for the last MIN_MATCH-1 bytes of the input file).
  */
-#[cfg(feature = "fastest")]
-macro_rules! INSERT_STRING {
-    ($s:expr, $str:expr, $match_head:expr) => {
-        UPDATE_HASH!($s, (*$s).ins_h, $str);
-        $match_head = *(*$s).head.add((*$s).ins_h as usize) as IPos;
-        *(*$s).head.add((*$s).ins_h as usize) = $str as Pos;
-    };
+#[cfg(feature = "use_sse4_2_crc_hash")]
+unsafe fn insert_string_sse(s: *mut deflate_state, str: Pos) -> Pos {
+    let ret: Pos;
+    let ip: *const c_uint;
+    let mut val: c_uint;
+    let mut h: c_uint = 0;
+
+    ip = (*s).window.add(str as usize) as *const c_uint;
+    val = ip.read_unaligned();
+
+    if (*s).level >= 6 {
+        val &= 0xFFFFFF;
+    }
+
+    core::arch::asm!("crc32 {0:e}, {1:e}", inout(reg) h, in(reg) val, options(nomem, nostack));
+
+    ret = *(*s).head.add((h & (*s).hash_mask) as usize);
+    *(*s).head.add((h & (*s).hash_mask) as usize) = str;
+    *(*s).prev.add((str as uInt & (*s).w_mask) as usize) = ret;
+    ret
 }
-#[cfg(not(feature = "fastest"))]
-macro_rules! INSERT_STRING {
-    ($s:expr, $str:expr, $match_head:expr) => {
-        UPDATE_HASH!($s, (*$s).ins_h, $str);
-        $match_head = *(*$s).head.add((*$s).ins_h as usize) as IPos;
-        *(*$s).prev.add(($str & (*$s).w_mask) as usize) = $match_head as Pos;
-        *(*$s).head.add((*$s).ins_h as usize) = $str as Pos;
-    };
+
+unsafe fn insert_string_c(s: *mut deflate_state, str: Pos) -> Pos {
+    let ret: Pos;
+
+    UPDATE_HASH!(s, (*s).ins_h, str as uInt);
+    ret = *(*s).head.add((*s).ins_h as usize);
+    #[cfg(not(feature = "fastest"))]
+    {
+        *(*s).prev.add((str as uInt & (*s).w_mask) as usize) = ret;
+    }
+    *(*s).head.add((*s).ins_h as usize) = str;
+
+    ret
+}
+
+unsafe fn insert_string(s: *mut deflate_state, str: Pos) -> Pos {
+    #[cfg(feature = "use_sse4_2_crc_hash")]
+    if x86_cpu_has_sse42 != 0 {
+        return insert_string_sse(s, str);
+    }
+    insert_string_c(s, str)
 }
 
 /* ===========================================================================
@@ -576,7 +620,7 @@ pub unsafe extern "C" fn deflateInit2_(
      * output size for (length,distance) codes is <= 24 bits.
      */
 
-    #[cfg(feature = "check_sse2")]
+    #[cfg(any(feature = "check_sse2", feature = "use_sse4_2_crc_hash"))]
     x86_check_features();
 
     if version.is_null() || *version != *my_version.as_ptr() ||
@@ -643,7 +687,12 @@ pub unsafe extern "C" fn deflateInit2_(
     (*s).w_size = 1 << (*s).w_bits;
     (*s).w_mask = (*s).w_size - 1;
 
-    (*s).hash_bits = (memLevel + 7) as uInt;
+    #[cfg(feature = "use_sse4_2_crc_hash")]
+    let hash_bits = if x86_cpu_has_sse42 != 0 { 15 } else { memLevel + 7 };
+    #[cfg(not(feature = "use_sse4_2_crc_hash"))]
+    let hash_bits = memLevel + 7;
+    (*s).hash_bits = hash_bits as uInt;
+
     (*s).hash_size = 1 << (*s).hash_bits;
     (*s).hash_mask = (*s).hash_size - 1;
     (*s).hash_shift = ((*s).hash_bits + MIN_MATCH - 1) / MIN_MATCH;
@@ -1706,7 +1755,9 @@ unsafe fn fill_window_c(s: *mut deflate_state) {
         if (*s).lookahead + (*s).insert >= MIN_MATCH {
             let mut str: uInt = (*s).strstart - (*s).insert;
             (*s).ins_h = *(*s).window.add(str as usize) as uInt;
-            UPDATE_HASH!(s, (*s).ins_h, (str + 1).wrapping_sub(MIN_MATCH - 1));
+            if str >= 1 {
+                UPDATE_HASH!(s, (*s).ins_h, str + 1 - (MIN_MATCH - 1));
+            }
             const _: () = assert!(MIN_MATCH == 3, "Call UPDATE_HASH() MIN_MATCH-3 more times");
             while (*s).insert != 0 {
                 UPDATE_HASH!(s, (*s).ins_h, str);
@@ -1904,7 +1955,7 @@ unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
          */
         hash_head = NIL;
         if (*s).lookahead >= MIN_MATCH {
-            INSERT_STRING!(s, (*s).strstart, hash_head);
+            hash_head = insert_string(s, (*s).strstart as Pos) as IPos;
         }
 
         /* Find the longest match, discarding those <= prev_length.
@@ -1939,7 +1990,7 @@ unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
                 (*s).match_length -= 1; /* string at strstart already in table */
                 loop {
                     (*s).strstart += 1;
-                    INSERT_STRING!(s, (*s).strstart, hash_head);
+                    hash_head = insert_string(s, (*s).strstart as Pos) as IPos;
                     /* strstart never exceeds WSIZE-MAX_MATCH, so there are
                      * always MIN_MATCH bytes ahead.
                      */
@@ -1953,7 +2004,7 @@ unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
                 (*s).strstart += (*s).match_length;
                 (*s).match_length = 0;
                 (*s).ins_h = *(*s).window.add((*s).strstart as usize) as uInt;
-                UPDATE_HASH!(s, (*s).ins_h, (*s).strstart + 1 - (MIN_MATCH - 1));
+                UPDATE_HASH!(s, (*s).ins_h, (*s).strstart + 2 - MIN_MATCH);
                 const _: () = assert!(MIN_MATCH == 3, "Call UPDATE_HASH() MIN_MATCH-3 more times");
                 /* If lookahead < MIN_MATCH, ins_h is garbage, but it does not
                  * matter since it will be recomputed at next deflate call.
@@ -2013,7 +2064,7 @@ unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
          */
         hash_head = NIL;
         if (*s).lookahead >= MIN_MATCH {
-            INSERT_STRING!(s, (*s).strstart, hash_head);
+            hash_head = insert_string(s, (*s).strstart as Pos) as IPos;
         }
 
         /* Find the longest match, discarding those <= prev_length.
@@ -2067,7 +2118,7 @@ unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
             loop {
                 (*s).strstart += 1;
                 if (*s).strstart <= max_insert {
-                    INSERT_STRING!(s, (*s).strstart, hash_head);
+                    hash_head = insert_string(s, (*s).strstart as Pos) as IPos;
                 }
                 (*s).prev_length -= 1;
                 if (*s).prev_length == 0 {
