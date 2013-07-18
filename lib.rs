@@ -11,6 +11,8 @@ mod crc32;
 #[cfg(feature = "have_pclmulqdq")]
 mod crc_folding;
 mod deflate;
+#[cfg(feature = "use_quick")]
+mod deflate_quick;
 #[cfg(feature = "have_sse2")]
 mod fill_window_sse;
 #[cfg(not(feature = "z_solo"))]

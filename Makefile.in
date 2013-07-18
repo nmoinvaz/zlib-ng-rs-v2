@@ -41,7 +41,7 @@ mandir = ${prefix}/share/man
 man3dir = ${mandir}/man3
 pkgconfigdir = ${libdir}/pkgconfig
 
-SRCS = lib.rs adler32.rs compress.rs crc32.rs crc_folding.rs deflate.rs fill_window_sse.rs gzclose.rs gzguts.rs gzlib.rs gzread.rs \
+SRCS = lib.rs adler32.rs compress.rs crc32.rs crc_folding.rs deflate.rs deflate_quick.rs fill_window_sse.rs gzclose.rs gzguts.rs gzlib.rs gzread.rs \
 	gzwrite.rs infback.rs inffast.rs inffixed.rs inflate.rs inftrees.rs match.rs trees.rs uncompr.rs \
 	x86.rs zconf.rs zlib.rs zutil.rs
 
