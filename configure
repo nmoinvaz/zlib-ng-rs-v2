@@ -249,9 +249,9 @@ rm -f ztest$$.rs ztest$$
 # Set ARCH specific features
 case "$ARCH" in
 x86_64)
-  CARGOFLAGS="$CARGOFLAGS --features x86_64";;
+  CARGOFLAGS="$CARGOFLAGS --features x86_64,unaligned_ok";;
 i386 | i486 | i586 | i686)
-  CARGOFLAGS="$CARGOFLAGS --features x86";;
+  CARGOFLAGS="$CARGOFLAGS --features x86,unaligned_ok";;
 esac
 
 # show the results in the log
