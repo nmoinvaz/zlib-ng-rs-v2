@@ -11,6 +11,8 @@
 /* @(#) $Id$ */
 
 use crate::crc32::{copy_with_crc, crc_finalize, crc_reset};
+#[cfg(feature = "use_quick")]
+use crate::deflate_quick::deflate_quick;
 #[cfg(feature = "have_sse2")]
 use crate::fill_window_sse::fill_window_sse;
 use crate::trees::*;
@@ -51,6 +53,9 @@ pub const MAX_BITS: usize = 15;
 
 pub const Buf_size: c_int = 16;
 /* size of bit buffer in bi_buf */
+
+pub const END_BLOCK: usize = 256;
+/* end of block literal code */
 
 pub const INIT_STATE: c_int = 42;
 pub const EXTRA_STATE: c_int = 69;
@@ -286,6 +291,13 @@ impl deflate_state {
      */
 }
 
+#[derive(Clone, Copy, PartialEq)]
+pub enum block_state {
+    need_more,      /* block not completed, need more input or more output */
+    block_done,     /* block flush performed */
+    finish_started, /* finish started, need only more output at next deflate */
+    finish_done,    /* finish done, accept no more input or output */
+}
 
 /* Output a byte on the stream.
  * IN assertion: there is enough room in pending_buf.
@@ -403,6 +415,61 @@ macro_rules! UPDATE_HASH {
 #[cfg(feature = "have_sse2")]
 pub(crate) use UPDATE_HASH;
 
+macro_rules! send_code {
+    ($s:expr, $c:expr, $tree:expr) => {
+        #[cfg(feature = "debug")]
+        if z_verbose > 2 {
+            eprint!("\ncd {:3} ", $c);
+        }
+        send_bits($s, (*$tree.add($c as usize)).fc.code as c_int, (*$tree.add($c as usize)).dl.len as c_int);
+    };
+}
+pub(crate) use send_code;
+   /* Send a code of the given tree. c and tree must not have side effects */
+
+/* ===========================================================================
+ * Output a short LSB first on the stream.
+ * IN assertion: there is enough room in pendingBuf.
+ */
+macro_rules! put_short {
+    ($s:expr, $w:expr) => {
+        put_byte!($s, ($w & 0xff) as uch);
+        put_byte!($s, ($w as ush >> 8) as uch);
+    };
+}
+pub(crate) use put_short;
+
+/* ===========================================================================
+ * Send a value on a given number of bits.
+ * IN assertion: length <= 16 and value fits in length bits.
+ */
+#[cfg_attr(not(feature = "debug"), inline(always))]
+pub unsafe fn send_bits(
+    s: *mut deflate_state,
+    value: c_int,  /* value to send */
+    length: c_int, /* number of bits */
+) {
+    #[cfg(feature = "debug")]
+    {
+        Tracevv!(" l {:2} v {:4x} ", length, value);
+        Assert!(length > 0 && length <= 15, c"invalid length");
+        (*s).bits_sent += length as ulg;
+    }
+    /* If not enough room in bi_buf, use (valid) bits from bi_buf and
+     * (16 - bi_valid) bits from value, leaving (width - (16-bi_valid))
+     * unused bits in value.
+     */
+    if (*s).bi_valid > Buf_size - length {
+        (*s).bi_buf |= ((value as ush as c_int) << (*s).bi_valid) as ush;
+        put_short!(s, (*s).bi_buf);
+        (*s).bi_buf = (value as ush as c_int >> (Buf_size - (*s).bi_valid)) as ush;
+        (*s).bi_valid += length - Buf_size;
+    } else {
+        (*s).bi_buf |= ((value as ush as c_int) << (*s).bi_valid) as ush;
+        (*s).bi_valid += length;
+    }
+}
+
 /* deflate.rs -- compress data using the deflation algorithm
  * Copyright (C) 1995-2013 Jean-loup Gailly and Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
@@ -463,13 +530,6 @@ pub static deflate_copyright: [u8; 68] = *b" deflate 1.2.8 Copyright 1995-2013 J
   copyright string in the executable of your product.
  */
 
-#[derive(Clone, Copy, PartialEq)]
-enum block_state {
-    need_more,      /* block not completed, need more input or more output */
-    block_done,     /* block flush performed */
-    finish_started, /* finish started, need only more output at next deflate */
-    finish_done,    /* finish done, accept no more input or output */
-}
 use block_state::*;
 
 type compress_func = unsafe fn(s: *mut deflate_state, flush: c_int) -> block_state;
@@ -507,7 +567,13 @@ static configuration_table: [config; 2] = [
 static configuration_table: [config; 10] = [
 /*             good lazy nice chain */
 /* 0 */ config(0,    0,  0,    0, deflate_stored),  /* store only */
+#[cfg(feature = "use_quick")]
+/* 1 */ config(4,    4,  8,    4, deflate_quick),
+#[cfg(feature = "use_quick")]
+/* 2 */ config(4,    4,  8,    4, deflate_fast), /* max speed, no lazy matches */
+#[cfg(not(feature = "use_quick"))]
 /* 1 */ config(4,    4,  8,    4, deflate_fast), /* max speed, no lazy matches */
+#[cfg(not(feature = "use_quick"))]
 /* 2 */ config(4,    5, 16,    8, deflate_fast),
 /* 3 */ config(4,    6, 32,   32, deflate_fast),
 
@@ -683,6 +749,12 @@ pub unsafe extern "C" fn deflateInit2_(
     if windowBits == 8 {
         windowBits = 9; /* until 256-byte window bug fixed */
     }
+
+    #[cfg(feature = "use_quick")]
+    if level == 1 {
+        windowBits = 13;
+    }
+
     s = ZALLOC!(strm, 1, size_of::<deflate_state>()) as *mut deflate_state;
     if s.is_null() {
         return Z_MEM_ERROR;
@@ -1091,7 +1163,7 @@ unsafe fn putShortMSB(s: *mut deflate_state, b: uInt) {
  * to avoid allocating a large strm->next_out buffer and copying into it.
  * (See also read_buf()).
  */
-unsafe fn flush_pending(strm: z_streamp) {
+pub unsafe fn flush_pending(strm: z_streamp) {
     let mut len: c_uint;
     let s = (*strm).state as *mut deflate_state;
 
@@ -1381,6 +1453,13 @@ pub unsafe extern "C" fn deflate(strm: z_streamp, flush: c_int) -> c_int {
         } else if (*s).strategy == Z_RLE {
             deflate_rle(s, flush)
         } else {
+            #[cfg(feature = "use_quick")]
+            if (*s).level == 1 && x86_cpu_has_sse42 == 0 {
+                deflate_fast(s, flush)
+            } else {
+                (configuration_table[(*s).level as usize].func)(s, flush)
+            }
+            #[cfg(not(feature = "use_quick"))]
             (configuration_table[(*s).level as usize].func)(s, flush)
         };
 
