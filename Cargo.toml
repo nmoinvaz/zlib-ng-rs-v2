@@ -63,6 +63,8 @@ slow = []
 truncate_block = []
 unaligned_ok = []
 use_mmap = []
+x86 = []
+x86_64 = []
 z_solo = []
 
 [profile.dev]
