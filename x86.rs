@@ -1,0 +1,36 @@
+/*
+ * x86 feature check
+ *
+ * Copyright (C) 2013 Intel Corporation. All rights reserved.
+ * Author:
+ *  Jim Kukunas
+ *
+ * For conditions of distribution and use, see copyright notice in zlib.rs
+ */
+
+ /* cpu.rs -- check for CPU features
+ * Copyright (C) 2013 Intel Corporation Jim Kukunas
+ * For conditions of distribution and use, see copyright notice in zlib.rs
+ */
+
+#[cfg(target_arch = "x86")]
+use core::arch::x86::{CpuidResult, __cpuid};
+#[cfg(target_arch = "x86_64")]
+use core::arch::x86_64::{CpuidResult, __cpuid};
+use core::ffi::c_int;
+
+#[unsafe(no_mangle)]
+pub static mut x86_cpu_has_sse2: c_int = 0;
+#[unsafe(no_mangle)]
+pub static mut x86_cpu_has_sse42: c_int = 0;
+#[unsafe(no_mangle)]
+pub static mut x86_cpu_has_pclmulqdq: c_int = 0;
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn x86_check_features() {
+    let CpuidResult { ecx, edx, .. } = __cpuid(1);
+
+    x86_cpu_has_sse2 = (edx & 0x4000000) as c_int;
+    x86_cpu_has_sse42 = (ecx & 0x100000) as c_int;
+    x86_cpu_has_pclmulqdq = (ecx & 0x2) as c_int;
+}
