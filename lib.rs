@@ -29,5 +29,7 @@ pub mod inftrees;
 mod trees;
 #[cfg(not(feature = "z_solo"))]
 mod uncompr;
+#[cfg(any(feature = "x86", feature = "x86_64"))]
+mod x86;
 pub mod zconf;
 pub mod zlib;
