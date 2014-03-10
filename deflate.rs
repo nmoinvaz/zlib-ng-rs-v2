@@ -1798,6 +1798,7 @@ unsafe fn fill_window_c(s: *mut deflate_state) {
              */
             n = (*s).hash_size;
             p = (*s).head.add(n as usize);
+            #[cfg(feature = "not_tweak_compiler")]
             loop {
                 p = p.sub(1);
                 let m = *p as c_uint;
@@ -1807,11 +1808,40 @@ unsafe fn fill_window_c(s: *mut deflate_state) {
                     break;
                 }
             }
+            /* As of I make this change, gcc (4.8.*) isn't able to vectorize
+             * this hot loop using saturated-subtraction on x86-64 architecture.
+             * To avoid this defect, we can change the loop such that
+             *    o. the pointer advance forward, and
+             *    o. demote the variable 'm' to be local to the loop, and
+             *       choose type "Pos" (instead of 'unsigned int') for the
+             *       variable to avoid unncessary zero-extension.
+             */
+            #[cfg(not(feature = "not_tweak_compiler"))]
+            {
+                let mut q = p.sub(n as usize);
+                for _ in 0..n {
+                    let m: Pos = *q;
+                    let t: Pos = wsize as Pos;
+                    *q = if m >= t { m - t } else { NIL as Pos };
+                    q = q.add(1);
+                }
+            }
 
+            /* The following two assignments are unnecessary as the variable
+             * p and n are dead at this point. The rationale for these
+             * statements is to ease the reader to verify the two loops are
+             * equivalent.
+             */
+            #[cfg(not(feature = "not_tweak_compiler"))]
+            {
+                p = p.sub(n as usize);
+                n = 0;
+            }
             n = wsize;
             #[cfg(not(feature = "fastest"))]
             {
                 p = (*s).prev.add(n as usize);
+                #[cfg(feature = "not_tweak_compiler")]
                 loop {
                     p = p.sub(1);
                     let m = *p as c_uint;
@@ -1823,6 +1853,18 @@ unsafe fn fill_window_c(s: *mut deflate_state) {
                     if n == 0 {
                         break;
                     }
+                }
+                #[cfg(not(feature = "not_tweak_compiler"))]
+                {
+                    let mut q = p.sub(n as usize);
+                    for _ in 0..n {
+                        let m: Pos = *q;
+                        let t: Pos = wsize as Pos;
+                        *q = if m >= t { m - t } else { NIL as Pos };
+                        q = q.add(1);
+                    }
+                    p = p.sub(n as usize);
+                    n = 0;
                 }
             }
 
