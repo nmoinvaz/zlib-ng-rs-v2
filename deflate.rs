@@ -470,6 +470,13 @@ pub unsafe fn send_bits(
     }
 }
 
+pub fn likely(x: bool) -> bool {
+    zlikely(x)
+}
+pub fn unlikely(x: bool) -> bool {
+    zunlikely(x)
+}
+
 /* deflate.rs -- compress data using the deflation algorithm
  * Copyright (C) 1995-2013 Jean-loup Gailly and Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
@@ -658,6 +665,14 @@ unsafe fn insert_string(s: *mut deflate_state, str: Pos) -> Pos {
         return insert_string_sse(s, str);
     }
     insert_string_c(s, str)
+}
+
+#[cfg(not(feature = "not_tweak_compiler"))]
+#[inline(always)]
+unsafe fn bulk_insert_str(s: *mut deflate_state, startpos: Pos, count: uInt) {
+    for idx in 0..count {
+        insert_string(s, (startpos as uInt).wrapping_add(idx) as Pos);
+    }
 }
 
 /* ===========================================================================
@@ -2250,20 +2265,38 @@ unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
              * the hash table.
              */
             (*s).lookahead -= (*s).prev_length - 1;
-            (*s).prev_length -= 2;
-            loop {
+
+            #[cfg(feature = "not_tweak_compiler")]
+            {
+                (*s).prev_length -= 2;
+                loop {
+                    (*s).strstart += 1;
+                    if (*s).strstart <= max_insert {
+                        hash_head = insert_string(s, (*s).strstart as Pos) as IPos;
+                    }
+                    (*s).prev_length -= 1;
+                    if (*s).prev_length == 0 {
+                        break;
+                    }
+                }
+                (*s).match_available = 0;
+                (*s).match_length = MIN_MATCH - 1;
                 (*s).strstart += 1;
-                if (*s).strstart <= max_insert {
-                    hash_head = insert_string(s, (*s).strstart as Pos) as IPos;
-                }
-                (*s).prev_length -= 1;
-                if (*s).prev_length == 0 {
-                    break;
-                }
             }
-            (*s).match_available = 0;
-            (*s).match_length = MIN_MATCH - 1;
-            (*s).strstart += 1;
+            #[cfg(not(feature = "not_tweak_compiler"))]
+            {
+                let mov_fwd: uInt = (*s).prev_length - 2;
+                let mut insert_cnt: uInt = mov_fwd;
+                if unlikely(insert_cnt > max_insert.wrapping_sub((*s).strstart)) {
+                    insert_cnt = max_insert - (*s).strstart;
+                }
+
+                bulk_insert_str(s, ((*s).strstart + 1) as Pos, insert_cnt);
+                (*s).prev_length = 0;
+                (*s).match_available = 0;
+                (*s).match_length = MIN_MATCH - 1;
+                (*s).strstart += mov_fwd + 1;
+            }
 
             if bflush != 0 {
                 FLUSH_BLOCK!(s, false);
