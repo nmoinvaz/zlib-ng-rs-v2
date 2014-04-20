@@ -312,6 +312,34 @@ macro_rules! put_byte {
 }
 pub(crate) use put_byte;
 
+/* ===========================================================================
+ * Output a short LSB first on the stream.
+ * IN assertion: there is enough room in pendingBuf.
+ */
+#[cfg(target_arch = "x86_64")]
+/* Compared to the else-clause's implementation, there are few advantages:
+ *  - s->pending is loaded only once (else-clause's implementation needs to
+ *    load s->pending twice due to the alias between s->pending and
+ *    s->pending_buf[].
+ *  - no instructions for extracting bytes from short.
+ *  - needs less registers
+ *  - stores to adjacent bytes are merged into a single store, albeit at the
+ *    cost of penalty of potentially unaligned access.
+ */
+macro_rules! put_short {
+    ($s:expr, $w:expr) => {
+        (*$s).pending += 2;
+        ((*$s).pending_buf.add((*$s).pending as usize - 2) as *mut ush).write_unaligned($w as ush);
+    };
+}
+#[cfg(not(target_arch = "x86_64"))]
+macro_rules! put_short {
+    ($s:expr, $w:expr) => {
+        put_byte!($s, ($w & 0xff) as uch);
+        put_byte!($s, ($w as ush >> 8) as uch);
+    };
+}
+
 
 pub const MIN_LOOKAHEAD: uInt = MAX_MATCH + MIN_MATCH + 1;
 /* Minimum amount of lookahead, except at the end of the input file.
