@@ -173,6 +173,7 @@ unsafe fn gz_open(path: *const c_void, fd: c_int, mut mode: *const c_char) -> gz
         return null_mut();
     }
     if (*state).mode == GZ_APPEND {
+        LSEEK!((*state).fd, 0, SEEK_END); /* so gzoffset() is correct */
         (*state).mode = GZ_WRITE;   /* simplify later checks */
     }
 
