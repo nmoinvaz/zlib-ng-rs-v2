@@ -1,5 +1,5 @@
 /* uncompr.rs -- decompress a memory buffer
- * Copyright (C) 1995-2003, 2010 Jean-loup Gailly.
+ * Copyright (C) 1995-2003, 2010, 2014 Jean-loup Gailly, Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -19,39 +19,68 @@ use core::ffi::{c_int, c_uchar};
 
      uncompress returns Z_OK if success, Z_MEM_ERROR if there was not
    enough memory, Z_BUF_ERROR if there was not enough room in the output
-   buffer, or Z_DATA_ERROR if the input data was corrupted.
+   buffer, or Z_DATA_ERROR if the input data was corrupted, including if the
+   input data is an incomplete zlib stream.
 */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn uncompress(dest: *mut c_uchar, destLen: *mut uLong, source: *const c_uchar, sourceLen: uLong) -> c_int {
+pub unsafe extern "C" fn uncompress(mut dest: *mut c_uchar, destLen: *mut uLong, source: *const c_uchar, mut sourceLen: uLong) -> c_int {
     let mut stream: z_stream = core::mem::zeroed();
     let mut err: c_int;
+    let max: uInt = uInt::MAX;
+    let mut left: uLong;
+    let mut buf: [Byte; 1] = [0]; /* for detection of incomplete stream when *destLen == 0 */
 
-    stream.next_in = source;
-    stream.avail_in = sourceLen as uInt;
-    stream.next_out = dest;
-    stream.avail_out = *destLen as uInt;
-    if stream.avail_out as uLong != *destLen {
-        return Z_BUF_ERROR;
+    if *destLen != 0 {
+        left = *destLen;
+        *destLen = 0;
+    } else {
+        left = 1;
+        dest = buf.as_mut_ptr();
     }
 
+    stream.next_in = source;
+    stream.avail_in = 0;
     stream.zalloc = None;
     stream.zfree = None;
+    stream.opaque = core::ptr::null_mut();
 
     err = inflateInit(&mut stream);
     if err != Z_OK {
         return err;
     }
 
-    err = inflate(&mut stream, Z_FINISH);
-    if err != Z_STREAM_END {
-        inflateEnd(&mut stream);
-        if err == Z_NEED_DICT || (err == Z_BUF_ERROR && stream.avail_in == 0) {
-            return Z_DATA_ERROR;
-        }
-        return err;
-    }
-    *destLen = stream.total_out;
+    stream.next_out = dest;
+    stream.avail_out = 0;
 
-    err = inflateEnd(&mut stream);
-    err
+    loop {
+        if stream.avail_out == 0 {
+            stream.avail_out = if left > max as uLong { max } else { left as uInt };
+            left -= stream.avail_out as uLong;
+        }
+        if stream.avail_in == 0 {
+            stream.avail_in = if sourceLen > max as uLong { max } else { sourceLen as uInt };
+            sourceLen -= stream.avail_in as uLong;
+        }
+        err = inflate(&mut stream, Z_NO_FLUSH);
+        if err != Z_OK {
+            break;
+        }
+    }
+
+    if dest != buf.as_mut_ptr() {
+        *destLen = stream.total_out;
+    } else if stream.total_out != 0 && err == Z_BUF_ERROR {
+        left = 1;
+    }
+
+    inflateEnd(&mut stream);
+    if err == Z_STREAM_END {
+        Z_OK
+    } else if err == Z_NEED_DICT {
+        Z_DATA_ERROR
+    } else if err == Z_BUF_ERROR && left + stream.avail_out as uLong != 0 {
+        Z_DATA_ERROR
+    } else {
+        err
+    }
 }
