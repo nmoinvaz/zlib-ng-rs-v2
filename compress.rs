@@ -1,5 +1,5 @@
 /* compress.rs -- compress a memory buffer
- * Copyright (C) 1995-2005 Jean-loup Gailly.
+ * Copyright (C) 1995-2005, 2014 Jean-loup Gailly, Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -24,19 +24,16 @@ pub unsafe extern "C" fn compress2(
     dest: *mut c_uchar,
     destLen: *mut uLong,
     source: *const c_uchar,
-    sourceLen: uLong,
+    mut sourceLen: uLong,
     level: c_int,
 ) -> c_int {
     let mut stream: z_stream = core::mem::zeroed();
     let mut err: c_int;
+    let max: uInt = uInt::MAX;
+    let mut left: uLong;
 
-    stream.next_in = source;
-    stream.avail_in = sourceLen as uInt;
-    stream.next_out = dest;
-    stream.avail_out = *destLen as uInt;
-    if stream.avail_out as uLong != *destLen {
-        return Z_BUF_ERROR;
-    }
+    left = *destLen;
+    *destLen = 0;
 
     stream.zalloc = None;
     stream.zfree = None;
@@ -47,15 +44,29 @@ pub unsafe extern "C" fn compress2(
         return err;
     }
 
-    err = deflate(&mut stream, Z_FINISH);
-    if err != Z_STREAM_END {
-        deflateEnd(&mut stream);
-        return if err == Z_OK { Z_BUF_ERROR } else { err };
-    }
-    *destLen = stream.total_out;
+    stream.next_out = dest;
+    stream.avail_out = 0;
+    stream.next_in = source;
+    stream.avail_in = 0;
 
-    err = deflateEnd(&mut stream);
-    err
+    loop {
+        if stream.avail_out == 0 {
+            stream.avail_out = if left > max as uLong { max } else { left as uInt };
+            left -= stream.avail_out as uLong;
+        }
+        if stream.avail_in == 0 {
+            stream.avail_in = if sourceLen > max as uLong { max } else { sourceLen as uInt };
+            sourceLen -= stream.avail_in as uLong;
+        }
+        err = deflate(&mut stream, if sourceLen != 0 { Z_NO_FLUSH } else { Z_FINISH });
+        if err != Z_OK {
+            break;
+        }
+    }
+
+    *destLen = stream.total_out;
+    deflateEnd(&mut stream);
+    if err == Z_STREAM_END { Z_OK } else { err }
 }
 
 /* ===========================================================================
