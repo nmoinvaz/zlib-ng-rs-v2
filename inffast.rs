@@ -49,6 +49,21 @@ macro_rules! PUP {
     }};
 }
 
+/* Return the low n bits of the bit accumulator (n < 16) */
+macro_rules! BITS {
+    ($hold:ident, $n:expr) => {
+        $hold as c_uint & ((1 << $n) - 1)
+    };
+}
+
+/* Remove n bits from the bit accumulator */
+macro_rules! DROPBITS {
+    ($hold:ident, $bits:ident, $n:expr) => {
+        $hold >>= $n;
+        $bits -= $n as c_uint;
+    };
+}
+
 /*
    Decode literal, length, and distance codes and write out the resulting
    literal and match bytes until either not enough input or output is
@@ -146,9 +161,7 @@ pub unsafe fn inflate_fast(
         }
         here = *lcode.add((hold & lmask as c_ulong) as usize);
         'dolen: loop {
-            op = here.bits as c_uint;
-            hold >>= op;
-            bits -= op;
+            DROPBITS!(hold, bits, here.bits);
             op = here.op as c_uint;
             if op == 0 { /* literal */
                 Tracecv!(here.val >= 0x20 && here.val < 0x7f, "inflate:         literal '{}'\n", here.val as u8 as char);
@@ -162,9 +175,8 @@ pub unsafe fn inflate_fast(
                         hold += (*PUP!(r#in) as c_ulong) << bits;
                         bits += 8;
                     }
-                    len += hold as c_uint & ((1 << op) - 1);
-                    hold >>= op;
-                    bits -= op;
+                    len += BITS!(hold, op);
+                    DROPBITS!(hold, bits, op);
                 }
                 Tracevv!("inflate:         length {}\n", len);
                 if bits < 15 {
@@ -175,9 +187,7 @@ pub unsafe fn inflate_fast(
                 }
                 here = *dcode.add((hold & dmask as c_ulong) as usize);
                 'dodist: loop {
-                    op = here.bits as c_uint;
-                    hold >>= op;
-                    bits -= op;
+                    DROPBITS!(hold, bits, here.bits);
                     op = here.op as c_uint;
                     if op & 16 != 0 { /* distance base */
                         dist = here.val as c_uint;
@@ -190,15 +200,14 @@ pub unsafe fn inflate_fast(
                                 bits += 8;
                             }
                         }
-                        dist += hold as c_uint & ((1 << op) - 1);
+                        dist += BITS!(hold, op);
                         #[cfg(feature = "inflate_strict")]
                         if dist > dmax {
                             (*strm).msg = c"invalid distance too far back".as_ptr().cast_mut();
                             (*state).mode = BAD;
                             break 'decode;
                         }
-                        hold >>= op;
-                        bits -= op;
+                        DROPBITS!(hold, bits, op);
                         Tracevv!("inflate:         distance {}\n", dist);
                         op = out.offset_from(beg) as c_uint; /* max distance in output */
                         if dist > op { /* see if copy from window */
@@ -327,7 +336,7 @@ pub unsafe fn inflate_fast(
                             }
                         }
                     } else if op & 64 == 0 { /* 2nd level distance code */
-                        here = *dcode.add(here.val as usize + (hold & ((1 << op) - 1)) as usize);
+                        here = *dcode.add(here.val as usize + BITS!(hold, op) as usize);
                         continue 'dodist;
                     } else {
                         (*strm).msg = c"invalid distance code".as_ptr().cast_mut();
@@ -337,7 +346,7 @@ pub unsafe fn inflate_fast(
                     break;
                 }
             } else if op & 64 == 0 { /* 2nd level length code */
-                here = *lcode.add(here.val as usize + (hold & ((1 << op) - 1)) as usize);
+                here = *lcode.add(here.val as usize + BITS!(hold, op) as usize);
                 continue 'dolen;
             } else if op & 32 != 0 { /* end-of-block */
                 Tracevv!("inflate:         end of block\n");
