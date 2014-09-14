@@ -159,11 +159,11 @@ macro_rules! TRY_FREE {
     };
 }
 
-/* Reverse the bytes in a 32-bit value */
+/* Reverse the bytes in a 32-bit value. Use compiler intrinsics when
+   possible to take advantage of hardware implementations. */
 macro_rules! ZSWAP32 {
     ($q:expr) => {
-        ((($q) >> 24) & 0xff) + ((($q) >> 8) & 0xff00) +
-            ((($q) & 0xff00) << 8) + ((($q) & 0xff) << 24)
+        (($q) as u32).swap_bytes()
     };
 }
 
@@ -289,21 +289,4 @@ pub unsafe extern "C" fn zcfree(opaque: voidpf, ptr: voidpf) {
         fn free(ptr: voidp);
     }
     free(ptr);
-}
-
-#[cold]
-fn cold() {}
-
-pub fn zlikely(x: bool) -> bool {
-    if !x {
-        cold();
-    }
-    x
-}
-
-pub fn zunlikely(x: bool) -> bool {
-    if x {
-        cold();
-    }
-    x
 }
