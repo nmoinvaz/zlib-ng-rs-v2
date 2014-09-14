@@ -88,10 +88,6 @@ done
 
 CARGO=${CARGO-cargo}
 CARGOFLAGS=${CARGOFLAGS-"--release"}
-case "$CARGOFLAGS" in
-*--target[\ =]*) ARCH=`echo "$CARGOFLAGS" | sed -e 's/.*--target[ =]*\([^-]*\)-.*/\1/'`;;
-*)              ARCH=`uname -m`;;
-esac
 if test $solo -eq 1; then
   CARGOFLAGS="$CARGOFLAGS --features z_solo"
 fi
@@ -269,73 +265,6 @@ else
 fi
 
 rm -f ztest$$.rs ztest$$
-
-# Check for SSE2 intrinsics
-cat > ztest$$.rs <<EOF
-#[cfg(target_arch = "x86")]
-use std::arch::x86::*;
-#[cfg(target_arch = "x86_64")]
-use std::arch::x86_64::*;
-fn main() {
-    let _zero = unsafe { _mm_setzero_si128() };
-}
-EOF
-if try ${RUSTC-rustc} ztest$$.rs; then
-  echo "Checking for SSE2 intrinsics ... Yes." | tee -a configure.log
-  HAVE_SSE2_INTRIN=1
-else
-  echo "Checking for SSE2 intrinsics ... No." | tee -a configure.log
-  HAVE_SSE2_INTRIN=0
-fi
-
-# Check for PCLMULQDQ intrinsics
-cat > ztest$$.rs <<EOF
-#[cfg(target_arch = "x86")]
-use std::arch::x86::*;
-#[cfg(target_arch = "x86_64")]
-use std::arch::x86_64::*;
-#[target_feature(enable = "pclmulqdq")]
-fn clmul() {
-    let a = _mm_setzero_si128();
-    let b = _mm_setzero_si128();
-    let _c = _mm_clmulepi64_si128::<0x10>(a, b);
-}
-fn main() {
-    unsafe { clmul() };
-}
-EOF
-if try ${RUSTC-rustc} ztest$$.rs; then
-  echo "Checking for PCLMULQDQ intrinsics ... Yes." | tee -a configure.log
-  HAVE_PCLMULQDQ_INTRIN=1
-else
-  echo "Checking for PCLMULQDQ intrinsics ... No." | tee -a configure.log
-  HAVE_PCLMULQDQ_INTRIN=0
-fi
-rm -f ztest$$.rs ztest$$
-
-# Set ARCH specific features
-case "$ARCH" in
-x86_64)
-  CARGOFLAGS="$CARGOFLAGS --features x86_64,unaligned_ok,adler32_unroll_less,crc32_unroll_less,use_sse4_2_crc_hash,use_quick,use_medium"
-
-  if test $HAVE_SSE2_INTRIN -eq 1; then
-    CARGOFLAGS="$CARGOFLAGS --features have_sse2"
-  fi
-
-  if test $HAVE_PCLMULQDQ_INTRIN -eq 1; then
-    CARGOFLAGS="$CARGOFLAGS --features have_pclmulqdq"
-  fi;;
-i386 | i486 | i586 | i686)
-  CARGOFLAGS="$CARGOFLAGS --features x86,unaligned_ok,adler32_unroll_less,crc32_unroll_less,use_sse4_2_crc_hash,use_quick,use_medium"
-
-  if test $HAVE_SSE2_INTRIN -eq 1; then
-    CARGOFLAGS="$CARGOFLAGS --features check_sse2,have_sse2"
-  fi
-
-  if test $HAVE_PCLMULQDQ_INTRIN -eq 1; then
-    CARGOFLAGS="$CARGOFLAGS --features have_pclmulqdq"
-  fi;;
-esac
 
 # show the results in the log
 echo >> configure.log

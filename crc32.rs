@@ -21,14 +21,9 @@
   DYNAMIC_CRC_TABLE and MAKECRCH can be #defined to write out crc32.rs.
  */
 
-#[cfg(feature = "have_pclmulqdq")]
-use crate::crc_folding::*;
-use crate::deflate::deflate_state;
-#[cfg(feature = "have_pclmulqdq")]
-use crate::x86::x86_cpu_has_pclmulqdq;
 use crate::zutil::*;
 #[cfg_attr(any(feature = "nobyfour", feature = "z_solo"), allow(unused_imports))]
-use core::ffi::{c_long, c_uchar, c_uint, c_ulong, c_void};
+use core::ffi::{c_uchar, c_uint, c_ulong, c_void};
 
 /* Definitions for doing the crc four data bytes at a time. */
 #[cfg(not(any(feature = "nobyfour", feature = "z_solo")))]
@@ -640,24 +635,13 @@ pub unsafe extern "C" fn crc32(mut crc: uLong, mut buf: *const Bytef, mut len: u
             buf = buf.add(1);
         };
     }
-    #[cfg(not(feature = "crc32_unroll_less"))]
     macro_rules! DO8 { () => { DO1!(); DO1!(); DO1!(); DO1!(); DO1!(); DO1!(); DO1!(); DO1!(); }; }
-    #[cfg(feature = "crc32_unroll_less")]
-    macro_rules! DO4 { () => { DO1!(); DO1!(); DO1!(); DO1!(); }; }
 
     crc = crc ^ 0xffffffff;
-
-    #[cfg(feature = "crc32_unroll_less")]
-    while len >= 4 {
-        DO4!();
-        len -= 4;
-    }
-    #[cfg(not(feature = "crc32_unroll_less"))]
     while len >= 8 {
         DO8!();
         len -= 8;
     }
-
     while len != 0 {
         DO1!();
         len -= 1;
@@ -679,7 +663,6 @@ unsafe fn crc32_little(crc: c_ulong, mut buf: *const c_uchar, mut len: c_uint) -
                 crc_table[1][((c >> 16) & 0xff) as usize] ^ crc_table[0][(c >> 24) as usize];
         };
     }
-    #[cfg(not(feature = "crc32_unroll_less"))]
     macro_rules! DOLIT32 { () => { DOLIT4!(); DOLIT4!(); DOLIT4!(); DOLIT4!(); DOLIT4!(); DOLIT4!(); DOLIT4!(); DOLIT4!(); }; }
 
     c = crc as z_crc_t;
@@ -691,13 +674,10 @@ unsafe fn crc32_little(crc: c_ulong, mut buf: *const c_uchar, mut len: c_uint) -
     }
 
     buf4 = buf as *const z_crc_t;
-
-    #[cfg(not(feature = "crc32_unroll_less"))]
     while len >= 32 {
         DOLIT32!();
         len -= 32;
     }
-
     while len >= 4 {
         DOLIT4!();
         len -= 4;
@@ -850,30 +830,4 @@ pub unsafe extern "C" fn crc32_combine(crc1: uLong, crc2: uLong, len2: z_off_t) 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn crc32_combine64(crc1: uLong, crc2: uLong, len2: z_off64_t) -> uLong {
     crc32_combine_(crc1, crc2, len2)
-}
-
-pub unsafe fn crc_reset(s: *mut deflate_state) {
-    #[cfg(feature = "have_pclmulqdq")]
-    if x86_cpu_has_pclmulqdq != 0 {
-        crc_fold_init(s);
-        return;
-    }
-    (*(*s).strm).adler = crc32(0, core::ptr::null(), 0);
-}
-
-pub unsafe fn crc_finalize(s: *mut deflate_state) {
-    #[cfg(feature = "have_pclmulqdq")]
-    if x86_cpu_has_pclmulqdq != 0 {
-        (*(*s).strm).adler = crc_fold_512to32(s) as uLong;
-    }
-}
-
-pub unsafe fn copy_with_crc(strm: z_streamp, dst: *mut Bytef, size: c_long) {
-    #[cfg(feature = "have_pclmulqdq")]
-    if x86_cpu_has_pclmulqdq != 0 {
-        crc_fold_copy((*strm).state as *mut deflate_state, dst, (*strm).next_in, size);
-        return;
-    }
-    zmemcpy(dst, (*strm).next_in, size as uInt);
-    (*strm).adler = crc32((*strm).adler, dst, size as uInt);
 }

@@ -8,13 +8,7 @@ mod adler32;
 #[cfg(not(feature = "z_solo"))]
 mod compress;
 mod crc32;
-#[cfg(feature = "have_pclmulqdq")]
-mod crc_folding;
 mod deflate;
-#[cfg(feature = "use_quick")]
-mod deflate_quick;
-#[cfg(feature = "have_sse2")]
-mod fill_window_sse;
 #[cfg(not(feature = "z_solo"))]
 mod gzclose;
 #[cfg(not(feature = "z_solo"))]
@@ -35,7 +29,5 @@ pub mod inftrees;
 mod trees;
 #[cfg(not(feature = "z_solo"))]
 mod uncompr;
-#[cfg(any(feature = "x86", feature = "x86_64"))]
-mod x86;
 pub mod zconf;
 pub mod zlib;
