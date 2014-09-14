@@ -2150,7 +2150,7 @@ unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
         /* Find the longest match, discarding those <= prev_length.
          * At this point we have always match_length < MIN_MATCH
          */
-        if hash_head != NIL && (*s).strstart - hash_head <= MAX_DIST!(s) {
+        if hash_head != NIL && (*s).strstart.wrapping_sub(hash_head) <= MAX_DIST!(s) {
             /* To simplify the code, we prevent matches with the string
              * of window index 0 (in particular we have to avoid a match
              * of the string with itself at the start of the input file).
@@ -2263,7 +2263,7 @@ unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
         (*s).match_length = MIN_MATCH - 1;
 
         if hash_head != NIL && (*s).prev_length < (*s).max_lazy_match &&
-            (*s).strstart - hash_head <= MAX_DIST!(s) {
+            (*s).strstart.wrapping_sub(hash_head) <= MAX_DIST!(s) {
             /* To simplify the code, we prevent matches with the string
              * of window index 0 (in particular we have to avoid a match
              * of the string with itself at the start of the input file).
