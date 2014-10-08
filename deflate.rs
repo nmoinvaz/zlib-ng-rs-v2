@@ -339,6 +339,7 @@ macro_rules! put_short {
         put_byte!($s, ($w as ush >> 8) as uch);
     };
 }
+pub(crate) use put_short;
 
 
 pub const MIN_LOOKAHEAD: uInt = MAX_MATCH + MIN_MATCH + 1;
@@ -454,18 +455,6 @@ macro_rules! send_code {
 }
 pub(crate) use send_code;
    /* Send a code of the given tree. c and tree must not have side effects */
-
-/* ===========================================================================
- * Output a short LSB first on the stream.
- * IN assertion: there is enough room in pendingBuf.
- */
-macro_rules! put_short {
-    ($s:expr, $w:expr) => {
-        put_byte!($s, ($w & 0xff) as uch);
-        put_byte!($s, ($w as ush >> 8) as uch);
-    };
-}
-pub(crate) use put_short;
 
 /* ===========================================================================
  * Send a value on a given number of bits.
