@@ -1827,16 +1827,6 @@ unsafe fn fill_window_c(s: *mut deflate_state) {
                 }
             }
 
-            /* The following two assignments are unnecessary as the variable
-             * p and n are dead at this point. The rationale for these
-             * statements is to ease the reader to verify the two loops are
-             * equivalent.
-             */
-            #[cfg(not(feature = "not_tweak_compiler"))]
-            {
-                p = p.sub(n as usize);
-                n = 0;
-            }
             n = wsize;
             #[cfg(not(feature = "fastest"))]
             {
