@@ -14,10 +14,6 @@ use core::ffi::{c_char, c_int, c_long, c_uint, c_ulong, c_void};
  * this permanently in zconf.h using "./configure --zprefix".
  */
 
-/*
- * Compile with the maxseg_64k feature if the alloc function cannot allocate more
- * than 64k bytes at a time (needed on systems with 16-bit int).
- */
 /* Maximum value for memLevel in deflateInit2 */
 #[cfg(feature = "maxseg_64k")]
 pub const MAX_MEM_LEVEL: c_int = 8;
