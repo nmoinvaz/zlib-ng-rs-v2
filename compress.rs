@@ -32,13 +32,6 @@ pub unsafe extern "C" fn compress2(
 
     stream.next_in = source.cast_mut();
     stream.avail_in = sourceLen as uInt;
-    #[cfg(feature = "maxseg_64k")]
-    {
-        /* Check for source > 64K on 16-bit machine: */
-        if stream.avail_in as uLong != sourceLen {
-            return Z_BUF_ERROR;
-        }
-    }
     stream.next_out = dest;
     stream.avail_out = *destLen as uInt;
     if stream.avail_out as uLong != *destLen {
