@@ -50,7 +50,7 @@ unsafe fn emit_match(s: *mut deflate_state, mut r#match: r#match, hash_head: IPo
 }
 
 unsafe fn insert_match(s: *mut deflate_state, mut r#match: r#match) {
-    if zunlikely((*s).lookahead <= r#match.match_length + MIN_MATCH) {
+    if unlikely((*s).lookahead <= r#match.match_length + MIN_MATCH) {
         return;
     }
 
@@ -77,7 +77,7 @@ unsafe fn insert_match(s: *mut deflate_state, mut r#match: r#match) {
         r#match.match_length -= 1; /* string at strstart already in table */
         loop {
             r#match.strstart += 1;
-            if zlikely(r#match.strstart >= r#match.orgstart) {
+            if likely(r#match.strstart >= r#match.orgstart) {
                 insert_string(s, r#match.strstart as Pos);
             }
             /* strstart never exceeds WSIZE-MAX_MATCH, so there are
@@ -118,7 +118,7 @@ unsafe fn fizzle_matches(s: *mut deflate_state, current: &mut r#match, next: &mu
     orig = (*s).window.wrapping_sub(current.match_length as usize).wrapping_add(1 + next.strstart as usize);
 
     /* quick exit check.. if this fails then don't bother with anything else */
-    if zlikely(*r#match != *orig) {
+    if likely(*r#match != *orig) {
         return;
     }
 
