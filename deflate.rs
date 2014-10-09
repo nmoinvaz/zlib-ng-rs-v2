@@ -1614,64 +1614,55 @@ pub unsafe extern "C" fn deflateEnd(strm: z_streamp) -> c_int {
 
 /* =========================================================================
  * Copy the source state to the destination state.
- * To simplify the source, this is not supported for 16-bit MSDOS (which
- * doesn't have enough memory anyway to duplicate compression states).
  */
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn deflateCopy(dest: z_streamp, source: z_streamp) -> c_int {
-    #[cfg(feature = "maxseg_64k")]
-    {
-        Z_STREAM_ERROR
+    let ds: *mut deflate_state;
+    let ss: *mut deflate_state;
+    let overlay: *mut ushf;
+
+    if source.is_null() || dest.is_null() || (*source).state.is_null() {
+        return Z_STREAM_ERROR;
     }
-    #[cfg(not(feature = "maxseg_64k"))]
-    {
-        let ds: *mut deflate_state;
-        let ss: *mut deflate_state;
-        let overlay: *mut ushf;
 
-        if source.is_null() || dest.is_null() || (*source).state.is_null() {
-            return Z_STREAM_ERROR;
-        }
+    ss = (*source).state as *mut deflate_state;
 
-        ss = (*source).state as *mut deflate_state;
+    zmemcpy(dest as *mut Bytef, source as *const Bytef, size_of::<z_stream>() as uInt);
 
-        zmemcpy(dest as *mut Bytef, source as *const Bytef, size_of::<z_stream>() as uInt);
-
-        ds = ZALLOC!(dest, 1, size_of::<deflate_state>()) as *mut deflate_state;
-        if ds.is_null() {
-            return Z_MEM_ERROR;
-        }
-        (*dest).state = ds as *mut internal_state;
-        zmemcpy(ds as *mut Bytef, ss as *const Bytef, size_of::<deflate_state>() as uInt);
-        (*ds).strm = dest;
-
-        (*ds).window = ZALLOC!(dest, (*ds).w_size, 2 * size_of::<Byte>()) as *mut Bytef;
-        (*ds).prev = ZALLOC!(dest, (*ds).w_size, size_of::<Pos>()) as *mut Posf;
-        (*ds).head = ZALLOC!(dest, (*ds).hash_size, size_of::<Pos>()) as *mut Posf;
-        overlay = ZALLOC!(dest, (*ds).lit_bufsize, size_of::<ush>() + 2) as *mut ushf;
-        (*ds).pending_buf = overlay as *mut uchf;
-
-        if (*ds).window.is_null() || (*ds).prev.is_null() || (*ds).head.is_null() ||
-            (*ds).pending_buf.is_null() {
-            deflateEnd(dest);
-            return Z_MEM_ERROR;
-        }
-        /* following zmemcpy do not work for 16-bit MSDOS */
-        zmemcpy((*ds).window, (*ss).window, (*ds).w_size * 2 * size_of::<Byte>() as uInt);
-        zmemcpy((*ds).prev as *mut Bytef, (*ss).prev as *mut Bytef, (*ds).w_size * size_of::<Pos>() as uInt);
-        zmemcpy((*ds).head as *mut Bytef, (*ss).head as *mut Bytef, (*ds).hash_size * size_of::<Pos>() as uInt);
-        zmemcpy((*ds).pending_buf, (*ss).pending_buf, (*ds).pending_buf_size as uInt);
-
-        (*ds).pending_out = (*ds).pending_buf.offset((*ss).pending_out.offset_from((*ss).pending_buf));
-        (*ds).d_buf = overlay.add((*ds).lit_bufsize as usize / size_of::<ush>());
-        (*ds).l_buf = (*ds).pending_buf.add((1 + size_of::<ush>()) * (*ds).lit_bufsize as usize);
-
-        (*ds).l_desc.dyn_tree = &raw mut (*ds).dyn_ltree as *mut ct_data;
-        (*ds).d_desc.dyn_tree = &raw mut (*ds).dyn_dtree as *mut ct_data;
-        (*ds).bl_desc.dyn_tree = &raw mut (*ds).bl_tree as *mut ct_data;
-
-        Z_OK
+    ds = ZALLOC!(dest, 1, size_of::<deflate_state>()) as *mut deflate_state;
+    if ds.is_null() {
+        return Z_MEM_ERROR;
     }
+    (*dest).state = ds as *mut internal_state;
+    zmemcpy(ds as *mut Bytef, ss as *const Bytef, size_of::<deflate_state>() as uInt);
+    (*ds).strm = dest;
+
+    (*ds).window = ZALLOC!(dest, (*ds).w_size, 2 * size_of::<Byte>()) as *mut Bytef;
+    (*ds).prev = ZALLOC!(dest, (*ds).w_size, size_of::<Pos>()) as *mut Posf;
+    (*ds).head = ZALLOC!(dest, (*ds).hash_size, size_of::<Pos>()) as *mut Posf;
+    overlay = ZALLOC!(dest, (*ds).lit_bufsize, size_of::<ush>() + 2) as *mut ushf;
+    (*ds).pending_buf = overlay as *mut uchf;
+
+    if (*ds).window.is_null() || (*ds).prev.is_null() || (*ds).head.is_null() ||
+        (*ds).pending_buf.is_null() {
+        deflateEnd(dest);
+        return Z_MEM_ERROR;
+    }
+
+    zmemcpy((*ds).window, (*ss).window, (*ds).w_size * 2 * size_of::<Byte>() as uInt);
+    zmemcpy((*ds).prev as *mut Bytef, (*ss).prev as *mut Bytef, (*ds).w_size * size_of::<Pos>() as uInt);
+    zmemcpy((*ds).head as *mut Bytef, (*ss).head as *mut Bytef, (*ds).hash_size * size_of::<Pos>() as uInt);
+    zmemcpy((*ds).pending_buf, (*ss).pending_buf, (*ds).pending_buf_size as uInt);
+
+    (*ds).pending_out = (*ds).pending_buf.offset((*ss).pending_out.offset_from((*ss).pending_buf));
+    (*ds).d_buf = overlay.add((*ds).lit_bufsize as usize / size_of::<ush>());
+    (*ds).l_buf = (*ds).pending_buf.add((1 + size_of::<ush>()) * (*ds).lit_bufsize as usize);
+
+    (*ds).l_desc.dyn_tree = &raw mut (*ds).dyn_ltree as *mut ct_data;
+    (*ds).d_desc.dyn_tree = &raw mut (*ds).dyn_dtree as *mut ct_data;
+    (*ds).bl_desc.dyn_tree = &raw mut (*ds).bl_tree as *mut ct_data;
+
+    Z_OK
 }
 
 /* ===========================================================================
