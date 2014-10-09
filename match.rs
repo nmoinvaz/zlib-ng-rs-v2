@@ -244,7 +244,7 @@ unsafe fn std2_longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_ui
              * is limited to the lookahead, so the output of deflate is not
              * affected by the uninitialized values.
              */
-            if zlikely(ushort!(r#match.offset(best_len as isize - 1)) != scan_end) {
+            if likely(ushort!(r#match.offset(best_len as isize - 1)) != scan_end) {
                 break 'next;
             }
             if ushort!(r#match) != scan_start {
