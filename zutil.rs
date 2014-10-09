@@ -294,14 +294,14 @@ pub unsafe extern "C" fn zcfree(opaque: voidpf, ptr: voidpf) {
 #[cold]
 fn cold() {}
 
-pub fn zlikely(x: bool) -> bool {
+pub fn likely(x: bool) -> bool {
     if !x {
         cold();
     }
     x
 }
 
-pub fn zunlikely(x: bool) -> bool {
+pub fn unlikely(x: bool) -> bool {
     if x {
         cold();
     }
