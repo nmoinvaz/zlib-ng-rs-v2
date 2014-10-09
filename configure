@@ -268,7 +268,7 @@ else
   echo "  vulnerabilities." | tee -a configure.log
 fi
 
-rm -f ztest$$.rs ztest$$
+trap 'rm -f ztest$$.rs ztest$$ ztest$$.exe' 0
 
 # Check for SSE2 intrinsics
 cat > ztest$$.rs <<EOF
@@ -311,7 +311,6 @@ else
   echo "Checking for PCLMULQDQ intrinsics ... No." | tee -a configure.log
   HAVE_PCLMULQDQ_INTRIN=0
 fi
-rm -f ztest$$.rs ztest$$
 
 # Set ARCH specific features
 case "$ARCH" in
