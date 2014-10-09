@@ -290,3 +290,20 @@ pub unsafe extern "C" fn zcfree(opaque: voidpf, ptr: voidpf) {
     }
     free(ptr);
 }
+
+#[cold]
+fn cold() {}
+
+pub fn zlikely(x: bool) -> bool {
+    if !x {
+        cold();
+    }
+    x
+}
+
+pub fn zunlikely(x: bool) -> bool {
+    if x {
+        cold();
+    }
+    x
+}

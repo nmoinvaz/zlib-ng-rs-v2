@@ -27,6 +27,7 @@ macro_rules! DO4 {
 macro_rules! DO8 {
     ($buf:ident, $i:expr, $($s:ident),*) => { DO4!($buf, $i, $($s),*); DO4!($buf, $i + 4, $($s),*); };
 }
+#[cfg(not(feature = "adler32_unroll_less"))]
 macro_rules! DO16 {
     ($buf:ident, $($s:ident),*) => { DO8!($buf, 0, $($s),*); DO8!($buf, 8, $($s),*); };
 }
@@ -141,10 +142,25 @@ pub unsafe extern "C" fn adler32(mut adler: uLong, mut buf: *const Bytef, mut le
     /* do length NMAX blocks -- requires just one modulo operation */
     while len >= NMAX {
         len -= NMAX;
-        n = NMAX / 16; /* NMAX is divisible by 16 */
+        #[cfg(not(feature = "adler32_unroll_less"))]
+        {
+            n = NMAX / 16; /* NMAX is divisible by 16 */
+        }
+        #[cfg(feature = "adler32_unroll_less")]
+        {
+            n = NMAX / 8; /* NMAX is divisible by 8 */
+        }
         loop {
-            DO16!(buf, adler, sum2); /* 16 sums unrolled */
-            buf = buf.add(16);
+            #[cfg(not(feature = "adler32_unroll_less"))]
+            {
+                DO16!(buf, adler, sum2); /* 16 sums unrolled */
+                buf = buf.add(16);
+            }
+            #[cfg(feature = "adler32_unroll_less")]
+            {
+                DO8!(buf, 0, adler, sum2); /* 8 sums unrolled */
+                buf = buf.add(8);
+            }
             n -= 1;
             if n == 0 {
                 break;
@@ -156,10 +172,17 @@ pub unsafe extern "C" fn adler32(mut adler: uLong, mut buf: *const Bytef, mut le
 
     /* do remaining bytes (less than NMAX, still just one modulo) */
     if len != 0 { /* avoid modulos if none remaining */
+        #[cfg(not(feature = "adler32_unroll_less"))]
         while len >= 16 {
             len -= 16;
             DO16!(buf, adler, sum2);
             buf = buf.add(16);
+        }
+        #[cfg(feature = "adler32_unroll_less")]
+        while len >= 8 {
+            len -= 8;
+            DO8!(buf, 0, adler, sum2);
+            buf = buf.add(8);
         }
         while len != 0 {
             len -= 1;
