@@ -15,9 +15,6 @@ use core::ffi::{c_char, c_int, c_long, c_uint, c_ulong, c_void};
  */
 
 /* Maximum value for memLevel in deflateInit2 */
-#[cfg(feature = "maxseg_64k")]
-pub const MAX_MEM_LEVEL: c_int = 8;
-#[cfg(not(feature = "maxseg_64k"))]
 pub const MAX_MEM_LEVEL: c_int = 9;
 
 /* Maximum value for windowBits in deflateInit2 and inflateInit2.

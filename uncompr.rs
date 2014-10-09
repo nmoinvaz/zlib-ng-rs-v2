@@ -28,11 +28,6 @@ pub unsafe extern "C" fn uncompress(dest: *mut Bytef, destLen: *mut uLongf, sour
 
     stream.next_in = source.cast_mut();
     stream.avail_in = sourceLen as uInt;
-    /* Check for source > 64K on 16-bit machine: */
-    if stream.avail_in as uLong != sourceLen {
-        return Z_BUF_ERROR;
-    }
-
     stream.next_out = dest;
     stream.avail_out = *destLen as uInt;
     if stream.avail_out as uLong != *destLen {
