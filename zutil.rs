@@ -243,14 +243,6 @@ pub unsafe extern "C" fn zlibCompileFlags() -> uLong {
     if cfg!(feature = "fastest") {
         flags += 1 << 21;
     }
-    if cfg!(feature = "no_vsnprintf") {
-        flags += 1 << 25;
-        if cfg!(feature = "has_vsprintf_void") {
-            flags += 1 << 26;
-        }
-    } else if cfg!(feature = "has_vsnprintf_void") {
-        flags += 1 << 26;
-    }
     flags
 }
 
