@@ -245,29 +245,6 @@ fi
 
 echo >> configure.log
 
-cat > ztest$$.rs <<EOF
-use std::ffi::{c_char, c_int};
-unsafe extern "C" {
-    fn vsnprintf(s: *mut c_char, n: usize, format: *const c_char, va: std::ffi::VaList) -> c_int;
-}
-unsafe extern "C" fn mytest(format: *const c_char, va: ...) -> c_int {
-    let mut buf: [c_char; 20] = [0; 20];
-    unsafe { vsnprintf(buf.as_mut_ptr(), buf.len(), format, va) }
-}
-fn main() {
-    unsafe { mytest(c"Hello%d\\n".as_ptr(), 1) };
-}
-EOF
-if try ${RUSTC-rustc} --edition 2024 ztest$$.rs; then
-  echo Checking for vsnprintf... Yes. | tee -a configure.log
-else
-  CARGOFLAGS="$CARGOFLAGS --features no_vsnprintf"
-  echo Checking for vsnprintf... No. | tee -a configure.log
-  echo "  WARNING: vsnprintf() not found, falling back to vsprintf(). zlib" | tee -a configure.log
-  echo "  can build but will be open to possible buffer-overflow security" | tee -a configure.log
-  echo "  vulnerabilities." | tee -a configure.log
-fi
-
 rm -f ztest$$.rs ztest$$
 
 # Check for SSE2 intrinsics
