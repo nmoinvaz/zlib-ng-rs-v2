@@ -39,6 +39,7 @@ pub const MAX_WBITS: c_int = 15; /* 32K LZ77 window */
 
                         /* Type declarations */
 
+/* OF() definition is kept for compatibility purposes */
 pub type Byte = u8;       /* 8 bits */
 pub type uInt = c_uint;   /* 16 bits or more */
 pub type uLong = c_ulong; /* 32 bits or more */
