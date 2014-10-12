@@ -353,36 +353,7 @@ pub unsafe extern "C" fn gzvprintf(file: gzFile, format: *const c_char, va: VaLi
     /* do the printf() into the input buffer, put length in len */
     size = (*state).size as c_int;
     *(*state).r#in.offset(size as isize - 1) = 0;
-    #[cfg(feature = "no_vsnprintf")]
-    {
-        #[cfg(feature = "has_vsprintf_void")]
-        {
-            vsprintf((*state).r#in as *mut c_char, format, va);
-            len = 0;
-            while len < size {
-                if *(*state).r#in.add(len as usize) == 0 {
-                    break;
-                }
-                len += 1;
-            }
-        }
-        #[cfg(not(feature = "has_vsprintf_void"))]
-        {
-            len = vsprintf((*state).r#in as *mut c_char, format, va);
-        }
-    }
-    #[cfg(not(feature = "no_vsnprintf"))]
-    {
-        #[cfg(feature = "has_vsnprintf_void")]
-        {
-            vsnprintf((*state).r#in as *mut c_char, size as usize, format, va);
-            len = strlen((*state).r#in as *const c_char) as c_int;
-        }
-        #[cfg(not(feature = "has_vsnprintf_void"))]
-        {
-            len = vsnprintf((*state).r#in as *mut c_char, size as usize, format, va);
-        }
-    }
+    len = vsnprintf((*state).r#in as *mut c_char, size as usize, format, va);
 
     /* check that printf() results fit in buffer */
     if len <= 0 || len >= size || *(*state).r#in.offset(size as isize - 1) != 0 {
