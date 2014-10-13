@@ -240,9 +240,6 @@ pub extern "C" fn zlibCompileFlags() -> uLong {
     if cfg!(feature = "pkzip_bug_workaround") {
         flags += 1 << 20;
     }
-    if cfg!(feature = "fastest") {
-        flags += 1 << 21;
-    }
     flags
 }
 
