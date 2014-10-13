@@ -1869,8 +1869,6 @@ unsafe fn fill_window_c(s: *mut deflate_state) {
                         *q = if m >= t { m - t } else { NIL as Pos };
                         q = q.add(1);
                     }
-                    p = p.sub(n as usize);
-                    n = 0;
                 }
             }
 
