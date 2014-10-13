@@ -575,12 +575,6 @@ const fn config(good_length: ush, max_lazy: ush, nice_length: ush, max_chain: us
     config { good_length, max_lazy, nice_length, max_chain, func }
 }
 
-#[cfg(feature = "fastest")]
-static configuration_table: [config; 2] = [
-/*             good lazy nice chain */
-/* 0 */ config(0,    0,  0,    0, deflate_stored),  /* store only */
-/* 1 */ config(4,    4,  8,    4, deflate_fast)]; /* max speed, no lazy matches */
-#[cfg(not(feature = "fastest"))]
 static configuration_table: [config; 10] = [
 /*             good lazy nice chain */
 /* 0 */ config(0,    0,  0,    0, deflate_stored),  /* store only */
@@ -627,8 +621,6 @@ macro_rules! RANK {
  * Insert string str in the dictionary and set match_head to the previous head
  * of the hash chain (the most recent string with same hash key). Return
  * the previous length of the hash chain.
- * If this file is compiled with -DFASTEST, the compression level is forced
- * to 1, and no hash chains are maintained.
  * IN  assertion: all calls to to INSERT_STRING are made with consecutive
  *    input characters and the first MIN_MATCH bytes of str are valid
  *    (except for the last MIN_MATCH-1 bytes of the input file).
@@ -660,10 +652,7 @@ unsafe fn insert_string_c(s: *mut deflate_state, str: Pos) -> Pos {
 
     UPDATE_HASH!(s, (*s).ins_h, str as uInt);
     ret = *(*s).head.add((*s).ins_h as usize);
-    #[cfg(not(feature = "fastest"))]
-    {
-        *(*s).prev.add((str as uInt & (*s).w_mask) as usize) = ret;
-    }
+    *(*s).prev.add((str as uInt & (*s).w_mask) as usize) = ret;
     *(*s).head.add((*s).ins_h as usize) = str;
 
     ret
@@ -760,11 +749,6 @@ pub unsafe extern "C" fn deflateInit2_(
         }
     }
 
-    #[cfg(feature = "fastest")]
-    if level != 0 {
-        level = 1;
-    }
-    #[cfg(not(feature = "fastest"))]
     if level == Z_DEFAULT_COMPRESSION {
         level = 6;
     }
@@ -894,10 +878,7 @@ pub unsafe extern "C" fn deflateSetDictionary(
         n = (*s).lookahead - (MIN_MATCH - 1);
         loop {
             UPDATE_HASH!(s, (*s).ins_h, str);
-            #[cfg(not(feature = "fastest"))]
-            {
-                *(*s).prev.add((str & (*s).w_mask) as usize) = *(*s).head.add((*s).ins_h as usize);
-            }
+            *(*s).prev.add((str & (*s).w_mask) as usize) = *(*s).head.add((*s).ins_h as usize);
             *(*s).head.add((*s).ins_h as usize) = str as Pos;
             str += 1;
             n -= 1;
@@ -1040,11 +1021,6 @@ pub unsafe extern "C" fn deflateParams(strm: z_streamp, mut level: c_int, strate
     }
     s = (*strm).state as *mut deflate_state;
 
-    #[cfg(feature = "fastest")]
-    if level != 0 {
-        level = 1;
-    }
-    #[cfg(not(feature = "fastest"))]
     if level == Z_DEFAULT_COMPRESSION {
         level = 6;
     }
@@ -1844,31 +1820,28 @@ unsafe fn fill_window_c(s: *mut deflate_state) {
             }
 
             n = wsize;
-            #[cfg(not(feature = "fastest"))]
-            {
-                p = (*s).prev.add(n as usize);
-                #[cfg(feature = "not_tweak_compiler")]
-                loop {
-                    p = p.sub(1);
-                    let m = *p as c_uint;
-                    *p = if m >= wsize { m - wsize } else { NIL } as Pos;
-                    /* If n is not on any hash chain, prev[n] is garbage but
-                     * its value will never be used.
-                     */
-                    n -= 1;
-                    if n == 0 {
-                        break;
-                    }
+            p = (*s).prev.add(n as usize);
+            #[cfg(feature = "not_tweak_compiler")]
+            loop {
+                p = p.sub(1);
+                let m = *p as c_uint;
+                *p = if m >= wsize { m - wsize } else { NIL } as Pos;
+                /* If n is not on any hash chain, prev[n] is garbage but
+                 * its value will never be used.
+                 */
+                n -= 1;
+                if n == 0 {
+                    break;
                 }
-                #[cfg(not(feature = "not_tweak_compiler"))]
-                {
-                    let mut q = p.sub(n as usize);
-                    for _ in 0..n {
-                        let m: Pos = *q;
-                        let t: Pos = wsize as Pos;
-                        *q = if m >= t { m - t } else { NIL as Pos };
-                        q = q.add(1);
-                    }
+            }
+            #[cfg(not(feature = "not_tweak_compiler"))]
+            {
+                let mut q = p.sub(n as usize);
+                for _ in 0..n {
+                    let m: Pos = *q;
+                    let t: Pos = wsize as Pos;
+                    *q = if m >= t { m - t } else { NIL as Pos };
+                    q = q.add(1);
                 }
             }
 
@@ -1908,10 +1881,7 @@ unsafe fn fill_window_c(s: *mut deflate_state) {
             const _: () = assert!(MIN_MATCH == 3, "Call UPDATE_HASH() MIN_MATCH-3 more times");
             while (*s).insert != 0 {
                 UPDATE_HASH!(s, (*s).ins_h, str);
-                #[cfg(not(feature = "fastest"))]
-                {
-                    *(*s).prev.add((str & (*s).w_mask) as usize) = *(*s).head.add((*s).ins_h as usize);
-                }
+                *(*s).prev.add((str & (*s).w_mask) as usize) = *(*s).head.add((*s).ins_h as usize);
                 *(*s).head.add((*s).ins_h as usize) = str as Pos;
                 str += 1;
                 (*s).insert -= 1;
@@ -2131,8 +2101,7 @@ unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
             /* Insert new strings in the hash table only if the match length
              * is not too large. This saves time but degrades compression.
              */
-            if cfg!(not(feature = "fastest")) &&
-                (*s).match_length <= (*s).max_insert_length() &&
+            if (*s).match_length <= (*s).max_insert_length() &&
                 (*s).lookahead >= MIN_MATCH {
                 (*s).match_length -= 1; /* string at strstart already in table */
                 loop {
@@ -2187,7 +2156,6 @@ include!("deflate_medium.rs");
  * evaluation for matches: a match is finally adopted only if there is
  * no better match at the next window position.
  */
-#[cfg(not(feature = "fastest"))]
 unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
     let mut hash_head: IPos;    /* head of hash chain */
     let mut bflush: c_int;       /* set if current block must be flushed */
