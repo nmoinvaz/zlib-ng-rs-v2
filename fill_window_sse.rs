@@ -80,22 +80,19 @@ pub unsafe extern "C" fn fill_window_sse(s: *mut deflate_state) {
             }
 
             n = wsize;
-            #[cfg(not(feature = "fastest"))]
-            {
-                p = (*s).prev.add(n as usize);
+            p = (*s).prev.add(n as usize);
+            p = p.wrapping_sub(8);
+            loop {
+                let (value, result): (__m128i, __m128i);
+
+                value = _mm_loadu_si128(p as *const __m128i);
+                result = _mm_subs_epu16(value, xmm_wsize);
+                _mm_storeu_si128(p as *mut __m128i, result);
+
                 p = p.wrapping_sub(8);
-                loop {
-                    let (value, result): (__m128i, __m128i);
-
-                    value = _mm_loadu_si128(p as *const __m128i);
-                    result = _mm_subs_epu16(value, xmm_wsize);
-                    _mm_storeu_si128(p as *mut __m128i, result);
-
-                    p = p.wrapping_sub(8);
-                    n -= 8;
-                    if n == 0 {
-                        break;
-                    }
+                n -= 8;
+                if n == 0 {
+                    break;
                 }
             }
 
@@ -135,10 +132,7 @@ pub unsafe extern "C" fn fill_window_sse(s: *mut deflate_state) {
             const _: () = assert!(MIN_MATCH == 3, "Call UPDATE_HASH() MIN_MATCH-3 more times");
             while (*s).insert != 0 {
                 UPDATE_HASH!(s, (*s).ins_h, str);
-                #[cfg(not(feature = "fastest"))]
-                {
-                    *(*s).prev.add((str & (*s).w_mask) as usize) = *(*s).head.add((*s).ins_h as usize);
-                }
+                *(*s).prev.add((str & (*s).w_mask) as usize) = *(*s).head.add((*s).ins_h as usize);
                 *(*s).head.add((*s).ins_h as usize) = str as Pos;
                 str += 1;
                 (*s).insert -= 1;

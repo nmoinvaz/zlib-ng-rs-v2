@@ -8,14 +8,14 @@
  * OUT assertion: the match length is not greater than s->lookahead
  */
 
-#[cfg(not(any(feature = "unaligned_ok", feature = "fastest")))]
+#[cfg(not(feature = "unaligned_ok"))]
 use std1_longest_match as longest_match;
 
 /*
  * Standard longest_match
  *
  */
-#[cfg(not(any(feature = "unaligned_ok", feature = "fastest")))]
+#[cfg(not(feature = "unaligned_ok"))]
 unsafe fn std1_longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uint {
     let wmask: c_uint = (*s).w_mask;
     let prev: *const Posf = (*s).prev;
@@ -161,14 +161,14 @@ unsafe fn std1_longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_ui
     (*s).lookahead
 }
 
-#[cfg(all(feature = "unaligned_ok", not(feature = "fastest")))]
+#[cfg(feature = "unaligned_ok")]
 use std2_longest_match as longest_match;
 
 /*
  * UNALIGNED_OK longest_match
  *
  */
-#[cfg(all(feature = "unaligned_ok", not(feature = "fastest")))]
+#[cfg(feature = "unaligned_ok")]
 unsafe fn std2_longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uint {
     let wmask: c_uint = (*s).w_mask;
     let prev: *const Posf = (*s).prev;
@@ -318,75 +318,4 @@ unsafe fn std2_longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_ui
         return best_len as c_uint;
     }
     (*s).lookahead
-}
-
-#[cfg(feature = "fastest")]
-use fastest_longest_match as longest_match;
-
-/*
- * FASTEST-only longest_match
- *
- */
-#[cfg(feature = "fastest")]
-unsafe fn fastest_longest_match(s: *mut deflate_state, cur_match: IPos) -> c_uint {
-    let (mut scan, mut r#match): (*mut c_uchar, *mut c_uchar);
-    let strend: *mut c_uchar;
-    let len: c_int;
-
-    /*
-     * The code is optimized for HASH_BITS >= 8 and MAX_MATCH-2 multiple
-     * of 16. It is easy to get rid of this optimization if necessary
-     */
-    Assert!((*s).hash_bits >= 8 && MAX_MATCH == 258, c"Code too clever");
-
-    Assert!((*s).strstart as ulg <= (*s).window_size - MIN_LOOKAHEAD as ulg,
-            c"need lookahead");
-
-    Assert!(cur_match < (*s).strstart, c"no future");
-
-    r#match = (*s).window.add(cur_match as usize);
-    scan = (*s).window.add((*s).strstart as usize);
-    strend = (*s).window.add((*s).strstart as usize).add(MAX_MATCH as usize);
-
-    macro_rules! differs {
-        () => {{
-            let differs = *r#match != *scan;
-            r#match = r#match.add(1);
-            scan = scan.add(1);
-            differs
-        }};
-    }
-    if differs!() || differs!() {
-        return MIN_MATCH - 1;
-    }
-
-    /*
-     * The check at best_len-1 can be removed because it will be made
-     * again later. (This heuristic is not always a win.) It is not
-     * necessary to compare scan[2] and match[2] since they are always
-     * equal when the other bytes match, given that the hash keys are equal
-     * and that HASH_BITS >= 8.
-     */
-    macro_rules! next_equal {
-        () => {{
-            scan = scan.add(1);
-            r#match = r#match.add(1);
-            *scan == *r#match
-        }};
-    }
-    Assert!(*scan == *r#match, c"match[2]?");
-
-    while next_equal!() && next_equal!() && next_equal!() && next_equal!() &&
-        next_equal!() && next_equal!() && next_equal!() && next_equal!() &&
-        scan < strend {}
-
-    Assert!(scan <= (*s).window.add((*s).window_size as usize - 1), c"wild scan");
-
-    len = MAX_MATCH as c_int - strend.offset_from(scan) as c_int;
-    if len < MIN_MATCH as c_int {
-        return MIN_MATCH - 1;
-    }
-
-    (*s).match_start = cur_match;
-    if len as uInt <= (*s).lookahead { len as c_uint } else { (*s).lookahead }
 }
