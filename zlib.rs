@@ -32,8 +32,8 @@ use core::ffi::{CStr, c_char, c_int, c_uchar, c_uint};
 
 pub use crate::zconf::*;
 
-pub const ZLIB_VERSION: &CStr = c"1.2.8";
-pub const ZLIB_VERNUM: c_int = 0x1280;
+pub const ZLIB_VERSION: &CStr = c"1.2.8.zlib-ng";
+pub const ZLIB_VERNUM: c_int = 0x128f;
 pub const ZLIB_VER_MAJOR: c_int = 1;
 pub const ZLIB_VER_MINOR: c_int = 2;
 pub const ZLIB_VER_REVISION: c_int = 8;
