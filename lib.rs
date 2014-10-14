@@ -9,11 +9,14 @@ mod adler32;
 mod compress;
 mod crc32;
 #[cfg(feature = "have_pclmulqdq")]
+#[path = "arch/x86/crc_folding.rs"]
 mod crc_folding;
 mod deflate;
 #[cfg(feature = "use_quick")]
+#[path = "arch/x86/deflate_quick.rs"]
 mod deflate_quick;
 #[cfg(feature = "have_sse2")]
+#[path = "arch/x86/fill_window_sse.rs"]
 mod fill_window_sse;
 #[cfg(not(feature = "z_solo"))]
 mod gzclose;
@@ -36,6 +39,7 @@ mod trees;
 #[cfg(not(feature = "z_solo"))]
 mod uncompr;
 #[cfg(any(feature = "x86", feature = "x86_64"))]
+#[path = "arch/x86/x86.rs"]
 mod x86;
 pub mod zconf;
 pub mod zlib;
