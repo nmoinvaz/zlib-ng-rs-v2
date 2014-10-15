@@ -19,15 +19,11 @@ use core::arch::x86::{CpuidResult, __cpuid};
 use core::arch::x86_64::{CpuidResult, __cpuid};
 use core::ffi::c_int;
 
-#[unsafe(no_mangle)]
 pub static mut x86_cpu_has_sse2: c_int = 0;
-#[unsafe(no_mangle)]
 pub static mut x86_cpu_has_sse42: c_int = 0;
-#[unsafe(no_mangle)]
 pub static mut x86_cpu_has_pclmulqdq: c_int = 0;
 
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn x86_check_features() {
+pub unsafe fn x86_check_features() {
     let CpuidResult { ecx, edx, .. } = __cpuid(1);
 
     x86_cpu_has_sse2 = (edx & 0x4000000) as c_int;
