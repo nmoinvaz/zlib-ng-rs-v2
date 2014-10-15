@@ -1677,7 +1677,7 @@ pub use crate::crc32::crc32_combine;
 
 #[repr(C)]
 pub struct internal_state {
-    dummy: c_int,
+    _opaque: [u8; 0],
 }
 
 pub use crate::zutil::zError;
