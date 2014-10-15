@@ -18,8 +18,7 @@ use core::arch::x86_64::*;
 use core::ffi::{c_int, c_long, c_uint};
 
 #[target_feature(enable = "sse2")]
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn fill_window_sse(s: *mut deflate_state) {
+pub unsafe fn fill_window_sse(s: *mut deflate_state) {
     let xmm_wsize: __m128i = _mm_set1_epi16((*s).w_size as i16);
 
     let mut n: c_uint;
