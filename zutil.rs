@@ -55,18 +55,11 @@ pub const PRESET_DICT: uInt = 0x20; /* preset dictionary flag in zlib header */
 
         /* target dependencies */
 
-#[cfg(target_vendor = "apple")]
-pub const OS_CODE: c_int = 0x07;
-#[cfg(target_vendor = "apple")]
-pub fn fdopen<T>(_fd: c_int, _mode: *const c_char) -> *mut T {
-    core::ptr::null_mut() /* No fdopen() */
-}
-
 #[cfg(windows)] /* Cygwin is Unix, not Win32 */
 pub const OS_CODE: c_int = 0x0b;
         /* common defaults */
 
-#[cfg(not(any(windows, target_vendor = "apple")))]
+#[cfg(not(windows))]
 pub const OS_CODE: c_int = 0x03; /* assume Unix */
 
          /* functions */
