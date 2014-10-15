@@ -11,12 +11,12 @@
 /* @(#) $Id$ */
 
 use crate::crc32::{copy_with_crc, crc_finalize, crc_reset};
-#[cfg(feature = "use_quick")]
+#[cfg(feature = "x86_quick_strategy")]
 use crate::deflate_quick::deflate_quick;
-#[cfg(feature = "have_sse2")]
+#[cfg(feature = "x86_sse2_fill_window")]
 use crate::fill_window_sse::fill_window_sse;
 use crate::trees::*;
-#[cfg(any(feature = "x86", feature = "x86_64"))]
+#[cfg(feature = "x86_cpuid")]
 use crate::x86::*;
 use crate::zutil::*;
 use core::ffi::{CStr, c_char, c_int, c_long, c_uchar, c_uint};
@@ -101,7 +101,7 @@ pub type IPos = c_uint;
  * save space in the various tables. IPos is used only for parameter passing.
  */
 
-#[cfg(feature = "have_pclmulqdq")]
+#[cfg(feature = "x86_pclmulqdq_crc")]
 #[repr(C, align(16))]
 pub struct aligned_crc0([c_uint; 4 * 5]);
 
@@ -119,7 +119,7 @@ pub struct deflate_state {
     pub method: Byte,           /* can only be DEFLATED */
     pub last_flush: c_int,      /* value of flush param for previous deflate call */
 
-    #[cfg(feature = "have_pclmulqdq")]
+    #[cfg(feature = "x86_pclmulqdq_crc")]
     pub crc0: aligned_crc0,
 
                 /* used by deflate.rs: */
@@ -352,7 +352,7 @@ macro_rules! MAX_DIST {
         ((*$s).w_size - $crate::deflate::MIN_LOOKAHEAD)
     };
 }
-#[cfg(any(feature = "debug", feature = "have_sse2"))]
+#[cfg(any(feature = "debug", feature = "x86_sse2_fill_window"))]
 pub(crate) use MAX_DIST;
 /* In order to simplify the code, particularly on 16 bit machines, match
  * distances are limited to MAX_DIST instead of WSIZE.
@@ -417,7 +417,7 @@ macro_rules! _tr_tally_dist {
  *    input characters, so that a running hash key can be computed from the
  *    previous key instead of complete recalculation each time.
  */
-#[cfg(feature = "use_sse4_2_crc_hash")]
+#[cfg(feature = "x86_sse4_2_crc_hash")]
 macro_rules! UPDATE_HASH {
     ($s:expr, $h:expr, $i:expr) => {{
         let i: uInt = $i;
@@ -434,14 +434,14 @@ macro_rules! UPDATE_HASH {
         }
     }};
 }
-#[cfg(not(feature = "use_sse4_2_crc_hash"))]
+#[cfg(not(feature = "x86_sse4_2_crc_hash"))]
 macro_rules! UPDATE_HASH {
     ($s:expr, $h:expr, $i:expr) => {
         $h = (($h << (*$s).hash_shift) ^
             *(*$s).window.add(($i).wrapping_add(MIN_MATCH - 1) as usize) as uInt) & (*$s).hash_mask
     };
 }
-#[cfg(feature = "have_sse2")]
+#[cfg(feature = "x86_sse2_fill_window")]
 pub(crate) use UPDATE_HASH;
 
 macro_rules! send_code {
@@ -578,27 +578,29 @@ const fn config(good_length: ush, max_lazy: ush, nice_length: ush, max_chain: us
 static configuration_table: [config; 10] = [
 /*             good lazy nice chain */
 /* 0 */ config(0,    0,  0,    0, deflate_stored),  /* store only */
-#[cfg(feature = "use_quick")]
+
+#[cfg(feature = "x86_quick_strategy")]
 /* 1 */ config(4,    4,  8,    4, deflate_quick),
-#[cfg(feature = "use_quick")]
+#[cfg(feature = "x86_quick_strategy")]
 /* 2 */ config(4,    4,  8,    4, deflate_fast), /* max speed, no lazy matches */
-#[cfg(not(feature = "use_quick"))]
+#[cfg(not(feature = "x86_quick_strategy"))]
 /* 1 */ config(4,    4,  8,    4, deflate_fast), /* max speed, no lazy matches */
-#[cfg(not(feature = "use_quick"))]
+#[cfg(not(feature = "x86_quick_strategy"))]
 /* 2 */ config(4,    5, 16,    8, deflate_fast),
+
 /* 3 */ config(4,    6, 32,   32, deflate_fast),
 
-#[cfg(feature = "use_medium")]
+#[cfg(feature = "medium_strategy")]
 /* 4 */ config(4,    4, 16,   16, deflate_medium),  /* lazy matches */
-#[cfg(feature = "use_medium")]
+#[cfg(feature = "medium_strategy")]
 /* 5 */ config(8,   16, 32,   32, deflate_medium),
-#[cfg(feature = "use_medium")]
+#[cfg(feature = "medium_strategy")]
 /* 6 */ config(8,   16, 128, 128, deflate_medium),
-#[cfg(not(feature = "use_medium"))]
+#[cfg(not(feature = "medium_strategy"))]
 /* 4 */ config(4,    4, 16,   16, deflate_slow),  /* lazy matches */
-#[cfg(not(feature = "use_medium"))]
+#[cfg(not(feature = "medium_strategy"))]
 /* 5 */ config(8,   16, 32,   32, deflate_slow),
-#[cfg(not(feature = "use_medium"))]
+#[cfg(not(feature = "medium_strategy"))]
 /* 6 */ config(8,   16, 128, 128, deflate_slow),
 
 /* 7 */ config(8,   32, 128, 256, deflate_slow),
@@ -625,7 +627,7 @@ macro_rules! RANK {
  *    input characters and the first MIN_MATCH bytes of str are valid
  *    (except for the last MIN_MATCH-1 bytes of the input file).
  */
-#[cfg(feature = "use_sse4_2_crc_hash")]
+#[cfg(feature = "x86_sse4_2_crc_hash")]
 unsafe fn insert_string_sse(s: *mut deflate_state, str: Pos) -> Pos {
     let ret: Pos;
     let ip: *const c_uint;
@@ -659,7 +661,7 @@ unsafe fn insert_string_c(s: *mut deflate_state, str: Pos) -> Pos {
 }
 
 unsafe fn insert_string(s: *mut deflate_state, str: Pos) -> Pos {
-    #[cfg(feature = "use_sse4_2_crc_hash")]
+    #[cfg(feature = "x86_sse4_2_crc_hash")]
     if x86_cpu_has_sse42 != 0 {
         return insert_string_sse(s, str);
     }
@@ -709,7 +711,7 @@ pub unsafe extern "C" fn deflateInit2_(
     version: *const c_char,
     stream_size: c_int,
 ) -> c_int {
-    let window_padding: c_uint = if cfg!(feature = "have_pclmulqdq") { 8 } else { 0 };
+    let window_padding: c_uint = if cfg!(feature = "x86_pclmulqdq_crc") { 8 } else { 0 };
     let s: *mut deflate_state;
     let mut wrap: c_int = 1;
     static my_version: &CStr = ZLIB_VERSION;
@@ -719,7 +721,7 @@ pub unsafe extern "C" fn deflateInit2_(
      * output size for (length,distance) codes is <= 24 bits.
      */
 
-    #[cfg(any(feature = "check_sse2", feature = "use_sse4_2_crc_hash"))]
+    #[cfg(any(feature = "x86_sse2_fill_window", feature = "x86_sse4_2_crc_hash"))]
     x86_check_features();
 
     if version.is_null() || *version != *my_version.as_ptr() ||
@@ -769,7 +771,7 @@ pub unsafe extern "C" fn deflateInit2_(
         windowBits = 9; /* until 256-byte window bug fixed */
     }
 
-    #[cfg(feature = "use_quick")]
+    #[cfg(feature = "x86_quick_strategy")]
     if level == 1 {
         windowBits = 13;
     }
@@ -787,9 +789,9 @@ pub unsafe extern "C" fn deflateInit2_(
     (*s).w_size = 1 << (*s).w_bits;
     (*s).w_mask = (*s).w_size - 1;
 
-    #[cfg(feature = "use_sse4_2_crc_hash")]
+    #[cfg(feature = "x86_sse4_2_crc_hash")]
     let hash_bits = if x86_cpu_has_sse42 != 0 { 15 } else { memLevel + 7 };
-    #[cfg(not(feature = "use_sse4_2_crc_hash"))]
+    #[cfg(not(feature = "x86_sse4_2_crc_hash"))]
     let hash_bits = memLevel + 7;
     (*s).hash_bits = hash_bits as uInt;
 
@@ -1464,13 +1466,13 @@ pub unsafe extern "C" fn deflate(strm: z_streamp, flush: c_int) -> c_int {
         } else if (*s).strategy == Z_RLE {
             deflate_rle(s, flush)
         } else {
-            #[cfg(feature = "use_quick")]
+            #[cfg(feature = "x86_quick_strategy")]
             if (*s).level == 1 && x86_cpu_has_sse42 == 0 {
                 deflate_fast(s, flush)
             } else {
                 (configuration_table[(*s).level as usize].func)(s, flush)
             }
-            #[cfg(not(feature = "use_quick"))]
+            #[cfg(not(feature = "x86_quick_strategy"))]
             (configuration_table[(*s).level as usize].func)(s, flush)
         };
 
@@ -1738,8 +1740,8 @@ unsafe fn check_match(s: *mut deflate_state, start: IPos, r#match: IPos, length:
  *    option -- not supported here).
  */
 unsafe fn fill_window(s: *mut deflate_state) {
-    #[cfg(feature = "have_sse2")]
-    if cfg!(not(feature = "check_sse2")) || x86_cpu_has_sse2 != 0 {
+    #[cfg(feature = "x86_sse2_fill_window")]
+    if cfg!(feature = "x86_nocheck_sse2") || x86_cpu_has_sse2 != 0 {
         fill_window_sse(s);
         return;
     }
@@ -2148,7 +2150,7 @@ unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
     block_done
 }
 
-#[cfg(feature = "use_medium")]
+#[cfg(feature = "medium_strategy")]
 include!("deflate_medium.rs");
 
 /* ===========================================================================
