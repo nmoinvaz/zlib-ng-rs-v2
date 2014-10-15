@@ -21,10 +21,10 @@
   DYNAMIC_CRC_TABLE and MAKECRCH can be #defined to write out crc32.rs.
  */
 
-#[cfg(feature = "have_pclmulqdq")]
+#[cfg(feature = "x86_pclmulqdq_crc")]
 use crate::crc_folding::*;
 use crate::deflate::deflate_state;
-#[cfg(feature = "have_pclmulqdq")]
+#[cfg(feature = "x86_pclmulqdq_crc")]
 use crate::x86::x86_cpu_has_pclmulqdq;
 use crate::zutil::*;
 #[cfg_attr(any(feature = "nobyfour", feature = "z_solo"), allow(unused_imports))]
@@ -853,7 +853,7 @@ pub unsafe extern "C" fn crc32_combine64(crc1: uLong, crc2: uLong, len2: z_off64
 }
 
 pub unsafe fn crc_reset(s: *mut deflate_state) {
-    #[cfg(feature = "have_pclmulqdq")]
+    #[cfg(feature = "x86_pclmulqdq_crc")]
     if x86_cpu_has_pclmulqdq != 0 {
         crc_fold_init(s);
         return;
@@ -862,14 +862,14 @@ pub unsafe fn crc_reset(s: *mut deflate_state) {
 }
 
 pub unsafe fn crc_finalize(s: *mut deflate_state) {
-    #[cfg(feature = "have_pclmulqdq")]
+    #[cfg(feature = "x86_pclmulqdq_crc")]
     if x86_cpu_has_pclmulqdq != 0 {
         (*(*s).strm).adler = crc_fold_512to32(s) as uLong;
     }
 }
 
 pub unsafe fn copy_with_crc(strm: z_streamp, dst: *mut Bytef, size: c_long) {
-    #[cfg(feature = "have_pclmulqdq")]
+    #[cfg(feature = "x86_pclmulqdq_crc")]
     if x86_cpu_has_pclmulqdq != 0 {
         crc_fold_copy((*strm).state as *mut deflate_state, dst, (*strm).next_in, size);
         return;
