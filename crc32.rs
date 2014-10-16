@@ -614,7 +614,7 @@ pub unsafe extern "C" fn get_crc_table() -> *const z_crc_t {
 
 /* ========================================================================= */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn crc32(mut crc: uLong, mut buf: *const Bytef, mut len: uInt) -> uLong {
+pub unsafe extern "C" fn crc32(mut crc: uLong, mut buf: *const Byte, mut len: uInt) -> uLong {
     if buf.is_null() {
         return 0;
     }
@@ -868,7 +868,7 @@ pub unsafe fn crc_finalize(s: *mut deflate_state) {
     }
 }
 
-pub unsafe fn copy_with_crc(strm: z_streamp, dst: *mut Bytef, size: c_long) {
+pub unsafe fn copy_with_crc(strm: z_streamp, dst: *mut Byte, size: c_long) {
     #[cfg(feature = "x86_pclmulqdq_crc")]
     if x86_cpu_has_pclmulqdq != 0 {
         crc_fold_copy((*strm).state as *mut deflate_state, dst, (*strm).next_in, size);
