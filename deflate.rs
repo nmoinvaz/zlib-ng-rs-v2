@@ -95,7 +95,6 @@ pub struct tree_desc {
 }
 
 pub type Pos = ush;
-pub type Posf = Pos;
 pub type IPos = c_uint;
 /* A Pos is an index in the character window. We use short instead of int to
  * save space in the various tables. IPos is used only for parameter passing.
@@ -109,9 +108,9 @@ pub struct aligned_crc0([c_uint; 4 * 5]);
 pub struct deflate_state {
     pub strm: z_streamp,    /* pointer back to this zlib stream */
     pub status: c_int,          /* as the name implies */
-    pub pending_buf: *mut Bytef, /* output still pending */
+    pub pending_buf: *mut Byte, /* output still pending */
     pub pending_buf_size: ulg,  /* size of pending_buf */
-    pub pending_out: *mut Bytef, /* next pending byte to output to the stream */
+    pub pending_out: *mut Byte, /* next pending byte to output to the stream */
     pub pending: uInt,          /* nb of bytes in the pending buffer */
     pub wrap: c_int,            /* bit 0 true for zlib, bit 1 true for gzip */
     pub gzhead: gz_headerp,     /* gzip header information to write */
@@ -128,7 +127,7 @@ pub struct deflate_state {
     pub w_bits: uInt,           /* log2(w_size)  (8..16) */
     pub w_mask: uInt,           /* w_size - 1 */
 
-    pub window: *mut Bytef,
+    pub window: *mut Byte,
     /* Sliding window. Input bytes are read into the second half of the window,
      * and move to the first half later to keep a dictionary of at least wSize
      * bytes. With this organization, matches are limited to a distance of
@@ -143,13 +142,13 @@ pub struct deflate_state {
      * is directly used as sliding window.
      */
 
-    pub prev: *mut Posf,
+    pub prev: *mut Pos,
     /* Link to older string with same hash index. To limit the size of this
      * array to 64K, this link is maintained only for the last 32K strings.
      * An index in this array is thus a window index modulo 32K.
      */
 
-    pub head: *mut Posf, /* Heads of the hash chains or NIL. */
+    pub head: *mut Pos, /* Heads of the hash chains or NIL. */
 
     pub ins_h: uInt,     /* hash index of string to be inserted */
     pub hash_size: uInt, /* number of elements in hash table */
@@ -224,7 +223,7 @@ pub struct deflate_state {
     /* Depth of each subtree used as tie breaker for trees of equal frequency
      */
 
-    pub l_buf: *mut uchf, /* buffer for literals or lengths */
+    pub l_buf: *mut uch, /* buffer for literals or lengths */
 
     pub lit_bufsize: uInt,
     /* Size of match buffer for literals/lengths.  There are 4 reasons for
@@ -248,7 +247,7 @@ pub struct deflate_state {
 
     pub last_lit: uInt, /* running index in l_buf */
 
-    pub d_buf: *mut ushf,
+    pub d_buf: *mut ush,
     /* Buffer for distances. To simplify the code, d_buf and l_buf have
      * the same number of elements. To use different lengths, an extra flag
      * array would be necessary.
@@ -683,7 +682,7 @@ unsafe fn bulk_insert_str(s: *mut deflate_state, startpos: Pos, count: uInt) {
 macro_rules! CLEAR_HASH {
     ($s:expr) => {
         *(*$s).head.add(((*$s).hash_size - 1) as usize) = NIL as Pos;
-        zmemzero((*$s).head as *mut Bytef, ((*$s).hash_size - 1) * size_of::<Pos>() as uInt);
+        zmemzero((*$s).head as *mut Byte, ((*$s).hash_size - 1) * size_of::<Pos>() as uInt);
     };
 }
 
@@ -716,7 +715,7 @@ pub unsafe extern "C" fn deflateInit2_(
     let mut wrap: c_int = 1;
     static my_version: &CStr = ZLIB_VERSION;
 
-    let overlay: *mut ushf;
+    let overlay: *mut ush;
     /* We overlay pending_buf and d_buf+l_buf. This works since the average
      * output size for (length,distance) codes is <= 24 bits.
      */
@@ -799,16 +798,16 @@ pub unsafe extern "C" fn deflateInit2_(
     (*s).hash_mask = (*s).hash_size - 1;
     (*s).hash_shift = ((*s).hash_bits + MIN_MATCH - 1) / MIN_MATCH;
 
-    (*s).window = ZALLOC!(strm, (*s).w_size + window_padding, 2 * size_of::<Byte>()) as *mut Bytef;
-    (*s).prev = ZALLOC!(strm, (*s).w_size, size_of::<Pos>()) as *mut Posf;
-    (*s).head = ZALLOC!(strm, (*s).hash_size, size_of::<Pos>()) as *mut Posf;
+    (*s).window = ZALLOC!(strm, (*s).w_size + window_padding, 2 * size_of::<Byte>()) as *mut Byte;
+    (*s).prev = ZALLOC!(strm, (*s).w_size, size_of::<Pos>()) as *mut Pos;
+    (*s).head = ZALLOC!(strm, (*s).hash_size, size_of::<Pos>()) as *mut Pos;
 
     (*s).high_water = 0; /* nothing written to s->window yet */
 
     (*s).lit_bufsize = 1 << (memLevel + 6); /* 16K elements by default */
 
-    overlay = ZALLOC!(strm, (*s).lit_bufsize, size_of::<ush>() + 2) as *mut ushf;
-    (*s).pending_buf = overlay as *mut uchf;
+    overlay = ZALLOC!(strm, (*s).lit_bufsize, size_of::<ush>() + 2) as *mut ush;
+    (*s).pending_buf = overlay as *mut uch;
     (*s).pending_buf_size = (*s).lit_bufsize as ulg * (size_of::<ush>() as ulg + 2);
 
     if (*s).window.is_null() || (*s).prev.is_null() || (*s).head.is_null() ||
@@ -832,7 +831,7 @@ pub unsafe extern "C" fn deflateInit2_(
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn deflateSetDictionary(
     strm: z_streamp,
-    mut dictionary: *const Bytef,
+    mut dictionary: *const Byte,
     mut dictLength: uInt,
 ) -> c_int {
     let s: *mut deflate_state;
@@ -873,7 +872,7 @@ pub unsafe extern "C" fn deflateSetDictionary(
     avail = (*strm).avail_in;
     next = (*strm).next_in;
     (*strm).avail_in = dictLength;
-    (*strm).next_in = dictionary as *mut Bytef;
+    (*strm).next_in = dictionary as *mut Byte;
     fill_window(s);
     while (*s).lookahead >= MIN_MATCH {
         str = (*s).strstart;
@@ -991,7 +990,7 @@ pub unsafe extern "C" fn deflatePrime(strm: z_streamp, mut bits: c_int, mut valu
         return Z_STREAM_ERROR;
     }
     s = (*strm).state as *mut deflate_state;
-    if ((*s).d_buf as *mut Bytef) < (*s).pending_out.wrapping_add((Buf_size as usize + 7) >> 3) {
+    if ((*s).d_buf as *mut Byte) < (*s).pending_out.wrapping_add((Buf_size as usize + 7) >> 3) {
         return Z_BUF_ERROR;
     }
     loop {
@@ -1094,7 +1093,7 @@ pub unsafe extern "C" fn deflateBound(strm: z_streamp, sourceLen: uLong) -> uLon
     let s: *mut deflate_state;
     let complen: uLong;
     let mut wraplen: uLong;
-    let mut str: *mut Bytef;
+    let mut str: *mut Byte;
 
     /* conservative upper bound for compressed data */
     complen = sourceLen.wrapping_add(sourceLen.wrapping_add(7) >> 3)
@@ -1590,7 +1589,7 @@ pub unsafe extern "C" fn deflateEnd(strm: z_streamp) -> c_int {
 pub unsafe extern "C" fn deflateCopy(dest: z_streamp, source: z_streamp) -> c_int {
     let ds: *mut deflate_state;
     let ss: *mut deflate_state;
-    let overlay: *mut ushf;
+    let overlay: *mut ush;
 
     if source.is_null() || dest.is_null() || (*source).state.is_null() {
         return Z_STREAM_ERROR;
@@ -1598,21 +1597,21 @@ pub unsafe extern "C" fn deflateCopy(dest: z_streamp, source: z_streamp) -> c_in
 
     ss = (*source).state as *mut deflate_state;
 
-    zmemcpy(dest as *mut Bytef, source as *const Bytef, size_of::<z_stream>() as uInt);
+    zmemcpy(dest as *mut Byte, source as *const Byte, size_of::<z_stream>() as uInt);
 
     ds = ZALLOC!(dest, 1, size_of::<deflate_state>()) as *mut deflate_state;
     if ds.is_null() {
         return Z_MEM_ERROR;
     }
     (*dest).state = ds as *mut internal_state;
-    zmemcpy(ds as *mut Bytef, ss as *const Bytef, size_of::<deflate_state>() as uInt);
+    zmemcpy(ds as *mut Byte, ss as *const Byte, size_of::<deflate_state>() as uInt);
     (*ds).strm = dest;
 
-    (*ds).window = ZALLOC!(dest, (*ds).w_size, 2 * size_of::<Byte>()) as *mut Bytef;
-    (*ds).prev = ZALLOC!(dest, (*ds).w_size, size_of::<Pos>()) as *mut Posf;
-    (*ds).head = ZALLOC!(dest, (*ds).hash_size, size_of::<Pos>()) as *mut Posf;
-    overlay = ZALLOC!(dest, (*ds).lit_bufsize, size_of::<ush>() + 2) as *mut ushf;
-    (*ds).pending_buf = overlay as *mut uchf;
+    (*ds).window = ZALLOC!(dest, (*ds).w_size, 2 * size_of::<Byte>()) as *mut Byte;
+    (*ds).prev = ZALLOC!(dest, (*ds).w_size, size_of::<Pos>()) as *mut Pos;
+    (*ds).head = ZALLOC!(dest, (*ds).hash_size, size_of::<Pos>()) as *mut Pos;
+    overlay = ZALLOC!(dest, (*ds).lit_bufsize, size_of::<ush>() + 2) as *mut ush;
+    (*ds).pending_buf = overlay as *mut uch;
 
     if (*ds).window.is_null() || (*ds).prev.is_null() || (*ds).head.is_null() ||
         (*ds).pending_buf.is_null() {
@@ -1621,8 +1620,8 @@ pub unsafe extern "C" fn deflateCopy(dest: z_streamp, source: z_streamp) -> c_in
     }
 
     zmemcpy((*ds).window, (*ss).window, (*ds).w_size * 2 * size_of::<Byte>() as uInt);
-    zmemcpy((*ds).prev as *mut Bytef, (*ss).prev as *mut Bytef, (*ds).w_size * size_of::<Pos>() as uInt);
-    zmemcpy((*ds).head as *mut Bytef, (*ss).head as *mut Bytef, (*ds).hash_size * size_of::<Pos>() as uInt);
+    zmemcpy((*ds).prev as *mut Byte, (*ss).prev as *mut Byte, (*ds).w_size * size_of::<Pos>() as uInt);
+    zmemcpy((*ds).head as *mut Byte, (*ss).head as *mut Byte, (*ds).hash_size * size_of::<Pos>() as uInt);
     zmemcpy((*ds).pending_buf, (*ss).pending_buf, (*ds).pending_buf_size as uInt);
 
     (*ds).pending_out = (*ds).pending_buf.offset((*ss).pending_out.offset_from((*ss).pending_buf));
@@ -1643,7 +1642,7 @@ pub unsafe extern "C" fn deflateCopy(dest: z_streamp, source: z_streamp) -> c_in
  * allocating a large strm->next_in buffer and copying from it.
  * (See also flush_pending()).
  */
-pub unsafe fn read_buf(strm: z_streamp, buf: *mut Bytef, size: c_uint) -> c_int {
+pub unsafe fn read_buf(strm: z_streamp, buf: *mut Byte, size: c_uint) -> c_int {
     let state = (*strm).state as *mut deflate_state;
     let mut len: c_uint = (*strm).avail_in;
 
@@ -1751,7 +1750,7 @@ unsafe fn fill_window(s: *mut deflate_state) {
 
 unsafe fn fill_window_c(s: *mut deflate_state) {
     let mut n: c_uint;
-    let mut p: *mut Posf;
+    let mut p: *mut Pos;
     let mut more: c_uint; /* Amount of free space at the end of the window. */
     let wsize: uInt = (*s).w_size;
 
@@ -2320,8 +2319,8 @@ unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
 unsafe fn deflate_rle(s: *mut deflate_state, flush: c_int) -> block_state {
     let mut bflush: c_int;      /* set if current block must be flushed */
     let mut prev: uInt;         /* byte at distance one to match */
-    let mut scan: *mut Bytef;   /* scan goes up to strend for length of run */
-    let mut strend: *mut Bytef;
+    let mut scan: *mut Byte;   /* scan goes up to strend for length of run */
+    let mut strend: *mut Byte;
 
     loop {
         /* Make sure that we always have enough lookahead, except

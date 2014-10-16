@@ -22,7 +22,7 @@ pub unsafe fn fill_window_sse(s: *mut deflate_state) {
     let xmm_wsize: __m128i = _mm_set1_epi16((*s).w_size as i16);
 
     let mut n: c_uint;
-    let mut p: *mut Posf;
+    let mut p: *mut Pos;
     let mut more: c_uint; /* Amount of free space at the end of the window. */
     let wsize: uInt = (*s).w_size;
 
