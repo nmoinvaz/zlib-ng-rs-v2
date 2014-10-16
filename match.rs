@@ -18,7 +18,7 @@ use std1_longest_match as longest_match;
 #[cfg(not(feature = "unaligned_ok"))]
 unsafe fn std1_longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uint {
     let wmask: c_uint = (*s).w_mask;
-    let prev: *const Posf = (*s).prev;
+    let prev: *const Pos = (*s).prev;
 
     let mut chain_length: c_uint;
     let limit: IPos;
@@ -171,7 +171,7 @@ use std2_longest_match as longest_match;
 #[cfg(feature = "unaligned_ok")]
 unsafe fn std2_longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uint {
     let wmask: c_uint = (*s).w_mask;
-    let prev: *const Posf = (*s).prev;
+    let prev: *const Pos = (*s).prev;
 
     let mut chain_length: c_uint;
     let limit: IPos;
