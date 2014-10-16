@@ -533,7 +533,7 @@ pub unsafe extern "C" fn makefixed() {
    output will fall in the output data, making match copies simpler and faster.
    The advantage may be dependent on the size of the processor's data caches.
  */
-unsafe fn updatewindow(strm: z_streamp, end: *const Bytef, mut copy: c_uint) -> c_int {
+unsafe fn updatewindow(strm: z_streamp, end: *const Byte, mut copy: c_uint) -> c_int {
     let state: *mut inflate_state;
     let mut dist: c_uint;
 
@@ -971,7 +971,7 @@ pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
                         if !(*state).head.is_null() &&
                             !(*(*state).head).name.is_null() &&
                             (*state).length < (*(*state).head).name_max {
-                            *(*(*state).head).name.add((*state).length as usize) = len as Bytef;
+                            *(*(*state).head).name.add((*state).length as usize) = len as Byte;
                             (*state).length += 1;
                         }
                         if !(len != 0 && copy < have) {
@@ -1005,7 +1005,7 @@ pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
                         if !(*state).head.is_null() &&
                             !(*(*state).head).comment.is_null() &&
                             (*state).length < (*(*state).head).comm_max {
-                            *(*(*state).head).comment.add((*state).length as usize) = len as Bytef;
+                            *(*(*state).head).comment.add((*state).length as usize) = len as Byte;
                             (*state).length += 1;
                         }
                         if !(len != 0 && copy < have) {
@@ -1577,7 +1577,7 @@ pub unsafe extern "C" fn inflateEnd(strm: z_streamp) -> c_int {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn inflateGetDictionary(strm: z_streamp, dictionary: *mut Bytef, dictLength: *mut uInt) -> c_int {
+pub unsafe extern "C" fn inflateGetDictionary(strm: z_streamp, dictionary: *mut Byte, dictLength: *mut uInt) -> c_int {
     let state: *mut inflate_state;
 
     /* check state */
@@ -1599,7 +1599,7 @@ pub unsafe extern "C" fn inflateGetDictionary(strm: z_streamp, dictionary: *mut 
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn inflateSetDictionary(strm: z_streamp, dictionary: *const Bytef, dictLength: uInt) -> c_int {
+pub unsafe extern "C" fn inflateSetDictionary(strm: z_streamp, dictionary: *const Byte, dictLength: uInt) -> c_int {
     let state: *mut inflate_state;
     let mut dictid: c_ulong;
     let ret: c_int;
@@ -1784,8 +1784,8 @@ pub unsafe extern "C" fn inflateCopy(dest: z_streamp, source: z_streamp) -> c_in
     }
 
     /* copy state */
-    zmemcpy(dest as *mut Bytef, source as *const Bytef, size_of::<z_stream>() as uInt);
-    zmemcpy(copy as *mut Bytef, state as *const Bytef, size_of::<inflate_state>() as uInt);
+    zmemcpy(dest as *mut Byte, source as *const Byte, size_of::<z_stream>() as uInt);
+    zmemcpy(copy as *mut Byte, state as *const Byte, size_of::<inflate_state>() as uInt);
     let codes = &raw const (*state).codes as usize;
     let copied = &raw mut (*copy).codes as *mut u8;
     if (*state).lencode >= codes as *const code &&

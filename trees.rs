@@ -249,7 +249,7 @@ static base_dist: [c_int; D_CODES] = [
 #[repr(C)]
 pub struct static_tree_desc {
     static_tree: *const ct_data, /* static tree or NULL */
-    extra_bits: *const intf,   /* extra bits for each code or NULL */
+    extra_bits: *const c_int,   /* extra bits for each code or NULL */
     extra_base: c_int,         /* base index for extra_bits */
     elems: c_int,              /* max number of elements in the tree */
     max_length: c_int,         /* max bit length for the codes */
@@ -587,7 +587,7 @@ unsafe fn gen_bitlen(
     let tree: *mut ct_data = (*desc).dyn_tree;
     let max_code: c_int = (*desc).max_code;
     let stree: *const ct_data = (*(*desc).stat_desc).static_tree;
-    let extra: *const intf = (*(*desc).stat_desc).extra_bits;
+    let extra: *const c_int = (*(*desc).stat_desc).extra_bits;
     let base: c_int = (*(*desc).stat_desc).extra_base;
     let max_length: c_int = (*(*desc).stat_desc).max_length;
     let mut h: c_int;            /* heap index */
@@ -698,7 +698,7 @@ unsafe fn gen_bitlen(
 unsafe fn gen_codes(
     tree: *mut ct_data, /* the tree to decorate */
     max_code: c_int,    /* largest code with non zero frequency */
-    bl_count: *mut ushf, /* number of codes at each bit length */
+    bl_count: *mut ush, /* number of codes at each bit length */
 ) {
     let mut next_code: [ush; MAX_BITS + 1] = [0; MAX_BITS + 1]; /* next code value for each bit length */
     let mut code: ush = 0; /* running code value */
@@ -857,7 +857,7 @@ unsafe fn build_tree(
     gen_bitlen(s, desc);
 
     /* The field len is now set, we can generate the bit codes */
-    gen_codes(tree, max_code, &raw mut (*s).bl_count as *mut ushf);
+    gen_codes(tree, max_code, &raw mut (*s).bl_count as *mut ush);
 }
 
 /* ===========================================================================
@@ -1055,7 +1055,7 @@ unsafe fn send_all_trees(
  */
 pub unsafe fn _tr_stored_block(
     s: *mut deflate_state,
-    buf: *mut Bytef, /* input block */
+    buf: *mut Byte, /* input block */
     stored_len: ulg, /* length of input block */
     last: c_int,     /* one if this is the last block for a file */
 ) {
@@ -1095,7 +1095,7 @@ pub unsafe fn _tr_align(s: *mut deflate_state) {
  */
 pub unsafe fn _tr_flush_block(
     s: *mut deflate_state,
-    buf: *mut Bytef, /* input block, or NULL if too old */
+    buf: *mut Byte, /* input block, or NULL if too old */
     stored_len: ulg, /* length of input block */
     last: c_int,     /* one if this is the last block for a file */
 ) {
@@ -1412,7 +1412,7 @@ pub unsafe fn bi_windup(s: *mut deflate_state) {
  */
 unsafe fn copy_block(
     s: *mut deflate_state,
-    mut buf: *mut Bytef, /* the input data */
+    mut buf: *mut Byte, /* the input data */
     mut len: c_uint,    /* its length */
     header: c_int,      /* true if block header must be written */
 ) {

@@ -98,7 +98,7 @@ macro_rules! MOD63 {
 
 /* ========================================================================= */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn adler32(mut adler: uLong, mut buf: *const Bytef, mut len: uInt) -> uLong {
+pub unsafe extern "C" fn adler32(mut adler: uLong, mut buf: *const Byte, mut len: uInt) -> uLong {
     let mut sum2: c_ulong;
     let mut n: c_uint;
 
