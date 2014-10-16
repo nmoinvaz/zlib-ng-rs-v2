@@ -1812,7 +1812,7 @@ unsafe fn fill_window_c(s: *mut deflate_state) {
              */
             #[cfg(not(feature = "not_tweak_compiler"))]
             {
-                let mut q = p.sub(n as usize);
+                let mut q: *mut Pos = p.sub(n as usize);
                 for _ in 0..n {
                     let m: Pos = *q;
                     let t: Pos = wsize as Pos;
@@ -1838,7 +1838,7 @@ unsafe fn fill_window_c(s: *mut deflate_state) {
             }
             #[cfg(not(feature = "not_tweak_compiler"))]
             {
-                let mut q = p.sub(n as usize);
+                let mut q: *mut Pos = p.sub(n as usize);
                 for _ in 0..n {
                     let m: Pos = *q;
                     let t: Pos = wsize as Pos;
