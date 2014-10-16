@@ -22,7 +22,7 @@ use core::ffi::c_int;
    buffer, or Z_DATA_ERROR if the input data was corrupted.
 */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn uncompress(dest: *mut Bytef, destLen: *mut uLongf, source: *const Bytef, sourceLen: uLong) -> c_int {
+pub unsafe extern "C" fn uncompress(dest: *mut Byte, destLen: *mut uLong, source: *const Byte, sourceLen: uLong) -> c_int {
     let mut stream: z_stream = core::mem::zeroed();
     let mut err: c_int;
 

@@ -21,9 +21,9 @@ use core::ffi::c_int;
 */
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn compress2(
-    dest: *mut Bytef,
-    destLen: *mut uLongf,
-    source: *const Bytef,
+    dest: *mut Byte,
+    destLen: *mut uLong,
+    source: *const Byte,
     sourceLen: uLong,
     level: c_int,
 ) -> c_int {
@@ -61,7 +61,7 @@ pub unsafe extern "C" fn compress2(
 /* ===========================================================================
  */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn compress(dest: *mut Bytef, destLen: *mut uLongf, source: *const Bytef, sourceLen: uLong) -> c_int {
+pub unsafe extern "C" fn compress(dest: *mut Byte, destLen: *mut uLong, source: *const Byte, sourceLen: uLong) -> c_int {
     compress2(dest, destLen, source, sourceLen, Z_DEFAULT_COMPRESSION)
 }
 
