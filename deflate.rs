@@ -1759,19 +1759,6 @@ unsafe fn fill_window_c(s: *mut deflate_state) {
     loop {
         more = ((*s).window_size - (*s).lookahead as ulg - (*s).strstart as ulg) as c_uint;
 
-        /* Deal with !@#$% 64K limit: */
-        if size_of::<c_int>() <= 2 {
-            if more == 0 && (*s).strstart == 0 && (*s).lookahead == 0 {
-                more = wsize;
-
-            } else if more == c_uint::MAX {
-                /* Very unlikely, but possible on 16 bit machine if
-                 * strstart == 0 && lookahead == 1 (input done a byte at time)
-                 */
-                more -= 1;
-            }
-        }
-
         /* If the window is almost full and there is insufficient lookahead,
          * move the upper half to the lower one to make room in the upper half.
          */
