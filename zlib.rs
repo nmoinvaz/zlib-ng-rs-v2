@@ -72,8 +72,8 @@ pub const ZLIB_VER_SUBREVISION: c_int = 0;
   even in case of corrupted input.
 */
 
-pub type alloc_func = Option<unsafe extern "C" fn(opaque: voidpf, items: uInt, size: uInt) -> voidpf>;
-pub type free_func = Option<unsafe extern "C" fn(opaque: voidpf, address: voidpf)>;
+pub type alloc_func = Option<unsafe extern "C" fn(opaque: voidp, items: uInt, size: uInt) -> voidp>;
+pub type free_func = Option<unsafe extern "C" fn(opaque: voidp, address: voidp)>;
 
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -91,7 +91,7 @@ pub struct z_stream {
 
     pub zalloc: alloc_func,  /* used to allocate the internal state */
     pub zfree: free_func,    /* used to free the internal state */
-    pub opaque: voidpf,      /* private data object passed to zalloc and zfree */
+    pub opaque: voidp,      /* private data object passed to zalloc and zfree */
 
     pub data_type: c_int,    /* best guess about the data type: binary or text */
     pub adler: uLong,        /* adler32 value of the uncompressed data */
@@ -982,8 +982,8 @@ pub unsafe fn inflateBackInit(strm: *mut z_stream, windowBits: c_int, window: *m
    the version of the header file.
 */
 
-pub type in_func = Option<unsafe extern "C" fn(in_desc: voidpf, buf: *mut *mut c_uchar) -> c_uint>;
-pub type out_func = Option<unsafe extern "C" fn(out_desc: voidpf, buf: *mut c_uchar, len: c_uint) -> c_int>;
+pub type in_func = Option<unsafe extern "C" fn(in_desc: voidp, buf: *mut *mut c_uchar) -> c_uint>;
+pub type out_func = Option<unsafe extern "C" fn(out_desc: voidp, buf: *mut c_uchar, len: c_uint) -> c_int>;
 
 pub use crate::infback::inflateBack;
 /*
@@ -1067,7 +1067,7 @@ pub use crate::zutil::zlibCompileFlags;
     Type sizes, two bits each, 00 = 16 bits, 01 = 32, 10 = 64, 11 = other:
      1.0: size of uInt
      3.2: size of uLong
-     5.4: size of voidpf (pointer)
+     5.4: size of voidp (pointer)
      7.6: size of z_off_t
 
     Compiler, assembler, and debug options:
