@@ -180,9 +180,9 @@ unsafe fn fixedtables(state: *mut inflate_state) {
 pub unsafe extern "C" fn inflateBack(
     strm: z_streamp,
     r#in: in_func,
-    in_desc: voidpf,
+    in_desc: voidp,
     out: out_func,
-    out_desc: voidpf,
+    out_desc: voidp,
 ) -> c_int {
     let state: *mut inflate_state;
     let mut next: *mut c_uchar; /* next input */
