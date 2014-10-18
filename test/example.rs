@@ -39,17 +39,17 @@ fn string(s: &[Byte]) -> &CStr {
 }
 
 #[cfg(feature = "z_solo")]
-unsafe extern "C" fn myalloc(q: voidpf, n: c_uint, m: c_uint) -> voidpf {
+unsafe extern "C" fn myalloc(q: voidp, n: c_uint, m: c_uint) -> voidp {
     unsafe extern "C" {
-        fn calloc(n: usize, m: usize) -> voidpf;
+        fn calloc(n: usize, m: usize) -> voidp;
     }
     calloc(n as usize, m as usize)
 }
 
 #[cfg(feature = "z_solo")]
-unsafe extern "C" fn myfree(q: voidpf, p: voidpf) {
+unsafe extern "C" fn myfree(q: voidp, p: voidp) {
     unsafe extern "C" {
-        fn free(p: voidpf);
+        fn free(p: voidp);
     }
     free(p);
 }
