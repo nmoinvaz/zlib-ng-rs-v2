@@ -139,7 +139,7 @@ macro_rules! ZALLOC {
 }
 macro_rules! ZFREE {
     ($strm:expr, $addr:expr) => {
-        (*$strm).zfree.unwrap()((*$strm).opaque, $addr as $crate::zconf::voidpf)
+        (*$strm).zfree.unwrap()((*$strm).opaque, $addr as $crate::zconf::voidp)
     };
 }
 macro_rules! TRY_FREE {
@@ -201,7 +201,7 @@ pub unsafe extern "C" fn zlibCompileFlags() -> uLong {
         8 => flags += 2 << 2,
         _ => flags += 3 << 2,
     }
-    match size_of::<voidpf>() {
+    match size_of::<voidp>() {
         2 => {}
         4 => flags += 1 << 4,
         8 => flags += 2 << 4,
@@ -255,7 +255,7 @@ pub unsafe extern "C" fn zError(err: c_int) -> *const c_char {
 
 
 #[cfg(not(feature = "z_solo"))]
-pub unsafe extern "C" fn zcalloc(opaque: voidpf, items: uInt, size: uInt) -> voidpf {
+pub unsafe extern "C" fn zcalloc(opaque: voidp, items: uInt, size: uInt) -> voidp {
     unsafe extern "C" {
         fn malloc(size: usize) -> voidp;
         fn calloc(items: usize, size: usize) -> voidp;
@@ -264,7 +264,7 @@ pub unsafe extern "C" fn zcalloc(opaque: voidpf, items: uInt, size: uInt) -> voi
 }
 
 #[cfg(not(feature = "z_solo"))]
-pub unsafe extern "C" fn zcfree(opaque: voidpf, ptr: voidpf) {
+pub unsafe extern "C" fn zcfree(opaque: voidp, ptr: voidp) {
     unsafe extern "C" {
         fn free(ptr: voidp);
     }
