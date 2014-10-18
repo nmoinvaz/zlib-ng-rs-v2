@@ -94,7 +94,7 @@ unsafe fn test_compress(compr: &mut [Byte], uncompr: &mut [Byte]) {
  */
 #[cfg(not(feature = "z_solo"))]
 unsafe fn test_gzio(
-    fname: &CStr, /* compressed file name */
+    fname: &CStr,
     uncompr: &mut [Byte],
 ) {
     #[cfg(feature = "no_gzcompress")]

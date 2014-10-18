@@ -1024,7 +1024,7 @@ unsafe fn build_bl_tree(s: *mut deflate_state) -> c_int {
  */
 unsafe fn send_all_trees(
     s: *mut deflate_state,
-    lcodes: c_int, /* number of codes for each tree */
+    lcodes: c_int,
     dcodes: c_int,
     blcodes: c_int,
 ) {
