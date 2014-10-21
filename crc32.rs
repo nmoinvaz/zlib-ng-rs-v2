@@ -739,10 +739,13 @@ unsafe fn crc32_big(crc: c_ulong, mut buf: *const c_uchar, mut len: c_uint) -> c
 
     buf4 = buf as *const z_crc_t;
     buf4 = buf4.wrapping_sub(1);
+
+    #[cfg(not(feature = "crc32_unroll_less"))]
     while len >= 32 {
         DOBIG32!();
         len -= 32;
     }
+
     while len >= 4 {
         DOBIG4!();
         len -= 4;
