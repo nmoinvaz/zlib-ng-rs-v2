@@ -275,9 +275,15 @@ if test $without_new_strategies -eq 0; then
   CARGOFLAGS="$CARGOFLAGS --features medium_strategy"
 fi
 
+ARCHDIR=arch/generic
+
 # Set ARCH specific features
 case "$ARCH" in
+
+# x86 and x86_64 specific optimizations
 i386 | i486 | i586 | i686 | x86_64)
+  ARCHDIR=arch/x86
+
   case "$ARCH" in
   x86_64)
     CARGOFLAGS="$CARGOFLAGS --features x86_64,x86_nocheck_sse2";;
@@ -304,7 +310,21 @@ i386 | i486 | i586 | i686 | x86_64)
       CARGOFLAGS="$CARGOFLAGS --features x86_quick_strategy"
     fi
   fi;;
+
+# ARM specific optimizations
+armv3l | armv4b | armv4l | armv4tl | armv5tel | armv5tejl | armv6l | armv6hl | armv7l | armv7hl | armv7hnl)
+  ARCHDIR=arch/arm
+
+  case "$ARCH" in
+  armv6l | armv6hl)
+    # Tests done on Raspberry pi (armv6hl) indicate that UNALIGNED_OK and CRC32_UNROLL_LESS both
+    # provide performance improvements, totaling about 1.5% for the two.
+    CARGOFLAGS="$CARGOFLAGS --features unaligned_ok,adler32_unroll_less,crc32_unroll_less";;
+  esac;;
 esac
+
+echo "ARCH: $ARCH"
+echo "Using arch directory: $ARCHDIR"
 
 # show the results in the log
 echo >> configure.log
