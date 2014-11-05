@@ -35,6 +35,7 @@ mod inffixed;
 pub mod inflate;
 #[doc(hidden)]
 pub mod inftrees;
+mod r#match;
 mod trees;
 #[cfg(not(feature = "z_solo"))]
 mod uncompr;
