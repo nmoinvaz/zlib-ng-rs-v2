@@ -8,15 +8,16 @@
  * OUT assertion: the match length is not greater than s->lookahead
  */
 
-#[cfg(not(feature = "unaligned_ok"))]
-use std1_longest_match as longest_match;
+use crate::deflate::*;
+use crate::zutil::*;
+use core::ffi::{c_int, c_uchar, c_uint};
 
 /*
  * Standard longest_match
  *
  */
 #[cfg(not(feature = "unaligned_ok"))]
-unsafe fn std1_longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uint {
+pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uint {
     let wmask: c_uint = (*s).w_mask;
     let prev: *const Pos = (*s).prev;
 
@@ -161,15 +162,12 @@ unsafe fn std1_longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_ui
     (*s).lookahead
 }
 
-#[cfg(feature = "unaligned_ok")]
-use std2_longest_match as longest_match;
-
 /*
  * UNALIGNED_OK longest_match
  *
  */
 #[cfg(feature = "unaligned_ok")]
-unsafe fn std2_longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uint {
+pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uint {
     let wmask: c_uint = (*s).w_mask;
     let prev: *const Pos = (*s).prev;
 
