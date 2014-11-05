@@ -15,6 +15,7 @@ use crate::crc32::{copy_with_crc, crc_finalize, crc_reset};
 use crate::deflate_quick::deflate_quick;
 #[cfg(feature = "x86_sse2_fill_window")]
 use crate::fill_window_sse::fill_window_sse;
+use crate::r#match::longest_match;
 use crate::trees::*;
 #[cfg(feature = "x86_cpuid")]
 use crate::x86::*;
@@ -351,7 +352,6 @@ macro_rules! MAX_DIST {
         ((*$s).w_size - $crate::deflate::MIN_LOOKAHEAD)
     };
 }
-#[cfg(any(feature = "debug", feature = "x86_sse2_fill_window"))]
 pub(crate) use MAX_DIST;
 /* In order to simplify the code, particularly on 16 bit machines, match
  * distances are limited to MAX_DIST instead of WSIZE.
@@ -1693,8 +1693,6 @@ unsafe fn lm_init(s: *mut deflate_state) {
     (*s).match_available = 0;
     (*s).ins_h = 0;
 }
-
-include!("match.rs");
 
 /* ===========================================================================
  * Check that the match at match_start is indeed a match.
