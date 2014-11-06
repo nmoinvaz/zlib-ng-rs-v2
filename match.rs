@@ -10,7 +10,11 @@
 
 use crate::deflate::*;
 use crate::zutil::*;
-use core::ffi::{c_int, c_uchar, c_uint};
+#[cfg(not(all(feature = "unaligned_ok", feature = "have_builtin_ctzl")))]
+use core::ffi::c_uchar;
+#[cfg(all(feature = "unaligned_ok", feature = "have_builtin_ctzl"))]
+use core::ffi::c_ulong;
+use core::ffi::{c_int, c_uint};
 
 /*
  * Standard longest_match
@@ -166,7 +170,7 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
  * UNALIGNED_OK longest_match
  *
  */
-#[cfg(feature = "unaligned_ok")]
+#[cfg(all(feature = "unaligned_ok", not(feature = "have_builtin_ctzl")))]
 pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uint {
     let wmask: c_uint = (*s).w_mask;
     let prev: *const Pos = (*s).prev;
@@ -314,6 +318,220 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
 
     if best_len as c_uint <= (*s).lookahead {
         return best_len as c_uint;
+    }
+    (*s).lookahead
+}
+
+/* longest_match() with minor change to improve performance (in terms of
+ * execution time).
+ *
+ * The pristine longest_match() function is sketched bellow (strip the
+ * then-clause of the "#ifdef UNALIGNED_OK"-directive)
+ *
+ * ------------------------------------------------------------
+ * uInt longest_match(...) {
+ *    ...
+ *    do {
+ *        match = s->window + cur_match;                //s0
+ *        if (*(ushf*)(match+best_len-1) != scan_end || //s1
+ *            *(ushf*)match != scan_start) continue;    //s2
+ *        ...
+ *
+ *        do {
+ *        } while (*(ushf*)(scan+=2) == *(ushf*)(match+=2) &&
+ *                 *(ushf*)(scan+=2) == *(ushf*)(match+=2) &&
+ *                 *(ushf*)(scan+=2) == *(ushf*)(match+=2) &&
+ *                 *(ushf*)(scan+=2) == *(ushf*)(match+=2) &&
+ *                 scan < strend); //s3
+ *
+ *        ...
+ *    } while(cond); //s4
+ *
+ * -------------------------------------------------------------
+ *
+ * The change include:
+ *
+ *  1) The hottest statements of the function is: s0, s1 and s4. Pull them
+ *     together to form a new loop. The benefit is two-fold:
+ *
+ *    o. Ease the compiler to yield good code layout: the conditional-branch
+ *       corresponding to s1 and its biased target s4 become very close (likely,
+ *       fit in the same cache-line), hence improving instruction-fetching
+ *       efficiency.
+ *
+ *    o. Ease the compiler to promote "s->window" into register. "s->window"
+ *       is loop-invariant; it is supposed to be promoted into register and keep
+ *       the value throughout the entire loop. However, there are many such
+ *       loop-invariant, and x86-family has small register file; "s->window" is
+ *       likely to be chosen as register-allocation victim such that its value
+ *       is reloaded from memory in every single iteration. By forming a new loop,
+ *       "s->window" is loop-invariant of that newly created tight loop. It is
+ *       lot easier for compiler to promote this quantity to register and keep
+ *       its value throughout the entire small loop.
+ *
+ * 2) Transfrom s3 such that it examines sizeof(long)-byte-match at a time.
+ *    This is done by:
+ *        ------------------------------------------------
+ *        v1 = load from "scan" by sizeof(long) bytes
+ *        v2 = load from "match" by sizeof(lnog) bytes
+ *        v3 = v1 xor v2
+ *        match-bit = little-endian-machine(yes-for-x86) ?
+ *                     count-trailing-zero(v3) :
+ *                     count-leading-zero(v3);
+ *
+ *        match-byte = match-bit/8
+ *
+ *        "scan" and "match" advance if necessary
+ *       -------------------------------------------------
+ */
+
+#[cfg(all(feature = "unaligned_ok", feature = "have_builtin_ctzl"))]
+pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uint {
+    macro_rules! ushort {
+        ($p:expr) => {
+            ($p as *const ush).read_unaligned()
+        };
+    }
+    let mut chain_length: c_uint = (*s).max_chain_length; /* max hash chain length */
+    let mut scan: *mut Byte = (*s).window.add((*s).strstart as usize); /* current string */
+    let mut r#match: *mut Byte;                       /* matched string */
+    let mut len: c_int;                               /* length of current match */
+    let mut best_len: c_int = (*s).prev_length as c_int; /* best match length so far */
+    let mut nice_match: c_int = (*s).nice_match;      /* stop if match long enough */
+    let limit: IPos = if (*s).strstart > MAX_DIST!(s) {
+        (*s).strstart - MAX_DIST!(s)
+    } else {
+        NIL
+    };
+    /* Stop when cur_match becomes <= limit. To simplify the code,
+     * we prevent matches with the string of window index 0.
+     */
+    let prev: *mut Pos = (*s).prev;
+    let wmask: uInt = (*s).w_mask;
+
+    let strend: *mut Byte = (*s).window.add((*s).strstart as usize).add(MAX_MATCH as usize);
+    let scan_start: ush = ushort!(scan);
+    let mut scan_end: ush = ushort!(scan.offset(best_len as isize - 1));
+
+    /* The code is optimized for HASH_BITS >= 8 and MAX_MATCH-2 multiple of 16.
+     * It is easy to get rid of this optimization if necessary.
+     */
+    Assert!((*s).hash_bits >= 8 && MAX_MATCH == 258, c"Code too clever");
+
+    /* Do not waste too much time if we already have a good match: */
+    if (*s).prev_length >= (*s).good_match {
+        chain_length >>= 2;
+    }
+    /* Do not look for matches beyond the end of the input. This is necessary
+     * to make deflate deterministic.
+     */
+    if nice_match as uInt > (*s).lookahead {
+        nice_match = (*s).lookahead as c_int;
+    }
+
+    Assert!((*s).strstart as ulg <= (*s).window_size - MIN_LOOKAHEAD as ulg, c"need lookahead");
+
+    'search: loop {
+        'next: {
+            Assert!(cur_match < (*s).strstart, c"no future");
+
+            /* Skip to next match if the match length cannot increase
+             * or if the match length is less than 2.  Note that the checks below
+             * for insufficient lookahead only occur occasionally for performance
+             * reasons.  Therefore uninitialized memory will be accessed, and
+             * conditional jumps will be made that depend on those values.
+             * However the length of the match is limited to the lookahead, so
+             * the output of deflate is not affected by the uninitialized values.
+             */
+            let win: *mut Byte = (*s).window;
+            loop {
+                r#match = win.add(cur_match as usize);
+                if likely(ushort!(r#match.offset(best_len as isize - 1)) != scan_end) {
+                    cur_match = *prev.add((cur_match & wmask) as usize) as IPos;
+                    if cur_match <= limit {
+                        break 'search;
+                    }
+                    chain_length = chain_length.wrapping_sub(1);
+                    if chain_length == 0 {
+                        break 'search;
+                    }
+                    continue;
+                }
+                break;
+            }
+
+            if ushort!(r#match) != scan_start {
+                break 'next;
+            }
+
+            /* It is not necessary to compare scan[2] and match[2] since they are
+             * always equal when the other bytes match, given that the hash keys
+             * are equal and that HASH_BITS >= 8. Compare 2 bytes at a time at
+             * strstart+3, +5, ... up to strstart+257. We check for insufficient
+             * lookahead only every 4th comparison; the 128th check will be made
+             * at strstart+257. If MAX_MATCH-2 is not a multiple of 8, it is
+             * necessary to put more guard bytes at the end of the window, or
+             * to check more often for insufficient lookahead.
+             */
+            scan = scan.add(2);
+            r#match = r#match.add(2);
+            Assert!(*scan == *r#match, c"match[2]?");
+            loop {
+                let sv: c_ulong = (scan as *const c_ulong).read_unaligned();
+                let mv: c_ulong = (r#match as *const c_ulong).read_unaligned();
+                let xor: c_ulong = sv ^ mv;
+                if xor != 0 {
+                    let match_byte = xor.trailing_zeros() as usize / 8;
+                    scan = scan.add(match_byte);
+                    break;
+                } else {
+                    scan = scan.add(size_of::<c_ulong>());
+                    r#match = r#match.add(size_of::<c_ulong>());
+                }
+                if scan >= strend {
+                    break;
+                }
+            }
+
+            if scan > strend {
+                scan = strend;
+            }
+
+            Assert!(scan <= (*s).window.add((*s).window_size as usize - 1), c"wild scan");
+
+            len = MAX_MATCH as c_int - strend.offset_from(scan) as c_int;
+            scan = strend.sub(MAX_MATCH as usize);
+
+            if len > best_len {
+                (*s).match_start = cur_match;
+                best_len = len;
+                if len >= nice_match {
+                    break 'search;
+                }
+                scan_end = ushort!(scan.offset(best_len as isize - 1));
+            } else {
+                /*
+                 * The probability of finding a match later if we here
+                 * is pretty low, so for performance it's best to
+                 * outright stop here for the lower compression levels
+                 */
+                if (*s).level < 6 {
+                    break 'search;
+                }
+            }
+        }
+        cur_match = *prev.add((cur_match & wmask) as usize) as IPos;
+        if cur_match <= limit {
+            break;
+        }
+        chain_length = chain_length.wrapping_sub(1);
+        if chain_length == 0 {
+            break;
+        }
+    }
+
+    if best_len as uInt <= (*s).lookahead {
+        return best_len as uInt;
     }
     (*s).lookahead
 }
