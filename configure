@@ -251,10 +251,6 @@ echo >> configure.log
 
 rm -f ztest$$.rs ztest$$
 
-# Every target has trailing_zeros().
-echo "Checking for __builtin_ctzl ... Yes." | tee -a configure.log
-CARGOFLAGS="$CARGOFLAGS --features have_builtin_ctzl"
-
 # Check for SSE2 intrinsics
 cat > ztest$$.rs <<EOF
 #[cfg(target_arch = "x86")]
