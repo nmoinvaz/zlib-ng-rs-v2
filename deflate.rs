@@ -551,7 +551,7 @@ use block_state::*;
 type compress_func = unsafe fn(s: *mut deflate_state, flush: c_int) -> block_state;
 /* Compression function. Returns the block state after the call. */
 
-const NIL: IPos = 0;
+pub const NIL: IPos = 0;
 /* Tail of hash chains */
 
 const TOO_FAR: uInt = 4096;
