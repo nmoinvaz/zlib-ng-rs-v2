@@ -1799,9 +1799,9 @@ pub unsafe extern "C" fn inflateUndermine(strm: *mut z_stream, subvert: c_int) -
         return Z_STREAM_ERROR;
     }
     state = (*strm).state as *mut inflate_state;
-    (*state).sane = (subvert == 0) as c_int;
     #[cfg(feature = "inflate_allow_invalid_distance_toofar_arrr")]
     {
+        (*state).sane = (subvert == 0) as c_int;
         Z_OK
     }
     #[cfg(not(feature = "inflate_allow_invalid_distance_toofar_arrr"))]
