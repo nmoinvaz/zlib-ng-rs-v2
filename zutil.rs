@@ -178,6 +178,8 @@ pub static z_errmsg: [&CStr; 10] = [ /* indexed by 2-zlib_error */
     c"",
 ];
 
+#[unsafe(no_mangle)]
+pub static zlibng_string: [u8; 39] = *b" zlib-ng 1.9.9 forked from zlib 1.2.8 \0";
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn zlibVersion() -> *const c_char {
