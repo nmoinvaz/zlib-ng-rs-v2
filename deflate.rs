@@ -538,7 +538,7 @@ pub unsafe fn send_bits(
 /* @(#) $Id$ */
 
 #[used]
-pub static deflate_copyright: [u8; 68] = *b" deflate 1.2.8 Copyright 1995-2013 Jean-loup Gailly and Mark Adler \0";
+pub static deflate_copyright: [u8; 70] = *b" deflate 1.2.8.f Copyright 1995-2013 Jean-loup Gailly and Mark Adler \0";
 /*
   If you use the zlib library in a product, an acknowledgment is welcome
   in the documentation of your product. If for some reason you cannot
