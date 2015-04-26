@@ -10,7 +10,7 @@
 
 /* @(#) $Id$ */
 
-use core::ffi::{CStr, c_char, c_int, c_ulong};
+use core::ffi::{CStr, c_char, c_int, c_ulong, c_void};
 
 pub use crate::zlib::*;
 
@@ -195,7 +195,7 @@ pub unsafe extern "C" fn zlibCompileFlags() -> uLong {
         8 => flags += 2 << 2,
         _ => flags += 3 << 2,
     }
-    match size_of::<voidp>() {
+    match size_of::<*mut c_void>() {
         2 => {}
         4 => flags += 1 << 4,
         8 => flags += 2 << 4,
@@ -249,18 +249,18 @@ pub unsafe extern "C" fn zError(err: c_int) -> *const c_char {
 
 
 #[cfg(not(feature = "z_solo"))]
-pub unsafe extern "C" fn zcalloc(opaque: voidp, items: uInt, size: uInt) -> voidp {
+pub unsafe extern "C" fn zcalloc(opaque: *mut c_void, items: uInt, size: uInt) -> *mut c_void {
     unsafe extern "C" {
-        fn malloc(size: usize) -> voidp;
-        fn calloc(items: usize, size: usize) -> voidp;
+        fn malloc(size: usize) -> *mut c_void;
+        fn calloc(items: usize, size: usize) -> *mut c_void;
     }
     if size_of::<uInt>() > 2 { malloc(items.wrapping_mul(size) as usize) } else { calloc(items as usize, size as usize) }
 }
 
 #[cfg(not(feature = "z_solo"))]
-pub unsafe extern "C" fn zcfree(opaque: voidp, ptr: voidp) {
+pub unsafe extern "C" fn zcfree(opaque: *mut c_void, ptr: *mut c_void) {
     unsafe extern "C" {
-        fn free(ptr: voidp);
+        fn free(ptr: *mut c_void);
     }
     free(ptr);
 }
