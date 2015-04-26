@@ -100,7 +100,7 @@ macro_rules! DROPBITS {
       output space.
  */
 pub unsafe fn inflate_fast(
-    strm: z_streamp,
+    strm: *mut z_stream,
     start: c_uint, /* inflate()'s starting value for strm->avail_out */
 ) {
     let state: *mut inflate_state;
