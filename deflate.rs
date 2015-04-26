@@ -108,7 +108,7 @@ pub struct aligned_crc0([c_uint; 4 * 5]);
 
 #[repr(C)]
 pub struct deflate_state {
-    pub strm: z_streamp,    /* pointer back to this zlib stream */
+    pub strm: *mut z_stream,    /* pointer back to this zlib stream */
     pub status: c_int,          /* as the name implies */
     pub pending_buf: *mut Byte, /* output still pending */
     pub pending_buf_size: ulg,  /* size of pending_buf */
@@ -690,7 +690,7 @@ macro_rules! CLEAR_HASH {
 /* ========================================================================= */
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn deflateInit_(
-    strm: z_streamp,
+    strm: *mut z_stream,
     level: c_int,
     version: *const c_char,
     stream_size: c_int,
@@ -702,7 +702,7 @@ pub unsafe extern "C" fn deflateInit_(
 /* ========================================================================= */
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn deflateInit2_(
-    strm: z_streamp,
+    strm: *mut z_stream,
     mut level: c_int,
     method: c_int,
     mut windowBits: c_int,
@@ -831,7 +831,7 @@ pub unsafe extern "C" fn deflateInit2_(
 /* ========================================================================= */
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn deflateSetDictionary(
-    strm: z_streamp,
+    strm: *mut z_stream,
     mut dictionary: *const Byte,
     mut dictLength: uInt,
 ) -> c_int {
@@ -907,7 +907,7 @@ pub unsafe extern "C" fn deflateSetDictionary(
 
 /* ========================================================================= */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn deflateResetKeep(strm: z_streamp) -> c_int {
+pub unsafe extern "C" fn deflateResetKeep(strm: *mut z_stream) -> c_int {
     let s: *mut deflate_state;
 
     if strm.is_null() || (*strm).state.is_null() ||
@@ -942,7 +942,7 @@ pub unsafe extern "C" fn deflateResetKeep(strm: z_streamp) -> c_int {
 
 /* ========================================================================= */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn deflateReset(strm: z_streamp) -> c_int {
+pub unsafe extern "C" fn deflateReset(strm: *mut z_stream) -> c_int {
     let ret: c_int;
 
     ret = deflateResetKeep(strm);
@@ -954,7 +954,7 @@ pub unsafe extern "C" fn deflateReset(strm: z_streamp) -> c_int {
 
 /* ========================================================================= */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn deflateSetHeader(strm: z_streamp, head: gz_headerp) -> c_int {
+pub unsafe extern "C" fn deflateSetHeader(strm: *mut z_stream, head: gz_headerp) -> c_int {
     if strm.is_null() || (*strm).state.is_null() {
         return Z_STREAM_ERROR;
     }
@@ -968,7 +968,7 @@ pub unsafe extern "C" fn deflateSetHeader(strm: z_streamp, head: gz_headerp) -> 
 
 /* ========================================================================= */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn deflatePending(strm: z_streamp, pending: *mut c_uint, bits: *mut c_int) -> c_int {
+pub unsafe extern "C" fn deflatePending(strm: *mut z_stream, pending: *mut c_uint, bits: *mut c_int) -> c_int {
     if strm.is_null() || (*strm).state.is_null() {
         return Z_STREAM_ERROR;
     }
@@ -983,7 +983,7 @@ pub unsafe extern "C" fn deflatePending(strm: z_streamp, pending: *mut c_uint, b
 
 /* ========================================================================= */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn deflatePrime(strm: z_streamp, mut bits: c_int, mut value: c_int) -> c_int {
+pub unsafe extern "C" fn deflatePrime(strm: *mut z_stream, mut bits: c_int, mut value: c_int) -> c_int {
     let s: *mut deflate_state;
     let mut put: c_int;
 
@@ -1013,7 +1013,7 @@ pub unsafe extern "C" fn deflatePrime(strm: z_streamp, mut bits: c_int, mut valu
 
 /* ========================================================================= */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn deflateParams(strm: z_streamp, mut level: c_int, strategy: c_int) -> c_int {
+pub unsafe extern "C" fn deflateParams(strm: *mut z_stream, mut level: c_int, strategy: c_int) -> c_int {
     let s: *mut deflate_state;
     let func: compress_func;
     let mut err: c_int = Z_OK;
@@ -1053,7 +1053,7 @@ pub unsafe extern "C" fn deflateParams(strm: z_streamp, mut level: c_int, strate
 /* ========================================================================= */
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn deflateTune(
-    strm: z_streamp,
+    strm: *mut z_stream,
     good_length: c_int,
     max_lazy: c_int,
     nice_length: c_int,
@@ -1090,7 +1090,7 @@ pub unsafe extern "C" fn deflateTune(
  * allocation.
  */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn deflateBound(strm: z_streamp, sourceLen: uLong) -> uLong {
+pub unsafe extern "C" fn deflateBound(strm: *mut z_stream, sourceLen: uLong) -> uLong {
     let s: *mut deflate_state;
     let complen: uLong;
     let mut wraplen: uLong;
@@ -1176,7 +1176,7 @@ unsafe fn putShortMSB(s: *mut deflate_state, b: uInt) {
  * to avoid allocating a large strm->next_out buffer and copying into it.
  * (See also read_buf()).
  */
-pub unsafe fn flush_pending(strm: z_streamp) {
+pub unsafe fn flush_pending(strm: *mut z_stream) {
     let mut len: c_uint;
     let s = (*strm).state as *mut deflate_state;
 
@@ -1202,7 +1202,7 @@ pub unsafe fn flush_pending(strm: z_streamp) {
 
 /* ========================================================================= */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn deflate(strm: z_streamp, flush: c_int) -> c_int {
+pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: c_int) -> c_int {
     let old_flush: c_int; /* value of flush param for previous deflate call */
     let s: *mut deflate_state;
 
@@ -1552,7 +1552,7 @@ pub unsafe extern "C" fn deflate(strm: z_streamp, flush: c_int) -> c_int {
 
 /* ========================================================================= */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn deflateEnd(strm: z_streamp) -> c_int {
+pub unsafe extern "C" fn deflateEnd(strm: *mut z_stream) -> c_int {
     let status: c_int;
 
     if strm.is_null() || (*strm).state.is_null() {
@@ -1587,7 +1587,7 @@ pub unsafe extern "C" fn deflateEnd(strm: z_streamp) -> c_int {
  * Copy the source state to the destination state.
  */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn deflateCopy(dest: z_streamp, source: z_streamp) -> c_int {
+pub unsafe extern "C" fn deflateCopy(dest: *mut z_stream, source: *mut z_stream) -> c_int {
     let ds: *mut deflate_state;
     let ss: *mut deflate_state;
     let overlay: *mut ush;
@@ -1643,7 +1643,7 @@ pub unsafe extern "C" fn deflateCopy(dest: z_streamp, source: z_streamp) -> c_in
  * allocating a large strm->next_in buffer and copying from it.
  * (See also flush_pending()).
  */
-pub unsafe fn read_buf(strm: z_streamp, buf: *mut Byte, size: c_uint) -> c_int {
+pub unsafe fn read_buf(strm: *mut z_stream, buf: *mut Byte, size: c_uint) -> c_int {
     let state = (*strm).state as *mut deflate_state;
     let mut len: c_uint = (*strm).avail_in;
 

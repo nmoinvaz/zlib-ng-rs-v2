@@ -872,7 +872,7 @@ pub unsafe fn crc_finalize(s: *mut deflate_state) {
     }
 }
 
-pub unsafe fn copy_with_crc(strm: z_streamp, dst: *mut Byte, size: c_long) {
+pub unsafe fn copy_with_crc(strm: *mut z_stream, dst: *mut Byte, size: c_long) {
     #[cfg(feature = "x86_pclmulqdq_crc")]
     if x86_cpu_has_pclmulqdq != 0 {
         crc_fold_copy((*strm).state as *mut deflate_state, dst, (*strm).next_in, size);
