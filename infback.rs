@@ -17,7 +17,7 @@ use crate::inflate::{inflate_mode::*, *};
 use crate::inftrees::{codetype::*, *};
 use crate::zutil::*;
 use core::ffi::{c_char, c_int, c_uchar, c_uint, c_ulong, c_ushort};
-use core::ptr::null_mut;
+use core::ptr::{copy_nonoverlapping, null_mut};
 
 /*
    strm provides memory allocation functions in zalloc and zfree, or
@@ -389,7 +389,7 @@ pub unsafe extern "C" fn inflateBack(
                     if copy > left {
                         copy = left;
                     }
-                    zmemcpy(put, next, copy);
+                    copy_nonoverlapping(next, put, copy as usize);
                     have -= copy;
                     next = next.add(copy as usize);
                     left -= copy;
