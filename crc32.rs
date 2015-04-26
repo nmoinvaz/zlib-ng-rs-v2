@@ -29,7 +29,6 @@ use crate::x86::x86_cpu_has_pclmulqdq;
 use crate::zutil::*;
 #[cfg_attr(any(feature = "nobyfour", feature = "z_solo"), allow(unused_imports))]
 use core::ffi::{c_long, c_uchar, c_uint, c_ulong, c_void};
-use core::ptr::copy_nonoverlapping;
 
 /* Definitions for doing the crc four data bytes at a time. */
 #[cfg(not(any(feature = "nobyfour", feature = "z_solo")))]
@@ -878,6 +877,6 @@ pub unsafe fn copy_with_crc(strm: z_streamp, dst: *mut Byte, size: c_long) {
         crc_fold_copy((*strm).state as *mut deflate_state, dst, (*strm).next_in, size);
         return;
     }
-    copy_nonoverlapping((*strm).next_in, dst, size as usize);
+    zmemcpy(dst, (*strm).next_in, size as uInt);
     (*strm).adler = crc32((*strm).adler, dst, size as uInt);
 }
