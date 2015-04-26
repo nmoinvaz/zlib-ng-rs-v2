@@ -217,7 +217,7 @@ pub struct inflate_state {
  */
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn inflateResetKeep(strm: z_streamp) -> c_int {
+pub unsafe extern "C" fn inflateResetKeep(strm: *mut z_stream) -> c_int {
     let state: *mut inflate_state;
 
     if strm.is_null() || (*strm).state.is_null() {
@@ -248,7 +248,7 @@ pub unsafe extern "C" fn inflateResetKeep(strm: z_streamp) -> c_int {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn inflateReset(strm: z_streamp) -> c_int {
+pub unsafe extern "C" fn inflateReset(strm: *mut z_stream) -> c_int {
     let state: *mut inflate_state;
 
     if strm.is_null() || (*strm).state.is_null() {
@@ -262,7 +262,7 @@ pub unsafe extern "C" fn inflateReset(strm: z_streamp) -> c_int {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn inflateReset2(strm: z_streamp, mut windowBits: c_int) -> c_int {
+pub unsafe extern "C" fn inflateReset2(strm: *mut z_stream, mut windowBits: c_int) -> c_int {
     let wrap: c_int;
     let state: *mut inflate_state;
 
@@ -301,7 +301,7 @@ pub unsafe extern "C" fn inflateReset2(strm: z_streamp, mut windowBits: c_int) -
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn inflateInit2_(
-    strm: z_streamp,
+    strm: *mut z_stream,
     windowBits: c_int,
     version: *const c_char,
     stream_size: c_int,
@@ -350,12 +350,12 @@ pub unsafe extern "C" fn inflateInit2_(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn inflateInit_(strm: z_streamp, version: *const c_char, stream_size: c_int) -> c_int {
+pub unsafe extern "C" fn inflateInit_(strm: *mut z_stream, version: *const c_char, stream_size: c_int) -> c_int {
     inflateInit2_(strm, DEF_WBITS, version, stream_size)
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn inflatePrime(strm: z_streamp, bits: c_int, mut value: c_int) -> c_int {
+pub unsafe extern "C" fn inflatePrime(strm: *mut z_stream, bits: c_int, mut value: c_int) -> c_int {
     let state: *mut inflate_state;
 
     if strm.is_null() || (*strm).state.is_null() {
@@ -533,7 +533,7 @@ pub unsafe extern "C" fn makefixed() {
    output will fall in the output data, making match copies simpler and faster.
    The advantage may be dependent on the size of the processor's data caches.
  */
-unsafe fn updatewindow(strm: z_streamp, end: *const Byte, mut copy: c_uint) -> c_int {
+unsafe fn updatewindow(strm: *mut z_stream, end: *const Byte, mut copy: c_uint) -> c_int {
     let state: *mut inflate_state;
     let mut dist: c_uint;
 
@@ -682,7 +682,7 @@ macro_rules! UPDATE {
  */
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
+pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
     let state: *mut inflate_state;
     let mut next: *mut c_uchar; /* next input */
     let mut put: *mut c_uchar;  /* next output */
@@ -1560,7 +1560,7 @@ pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn inflateEnd(strm: z_streamp) -> c_int {
+pub unsafe extern "C" fn inflateEnd(strm: *mut z_stream) -> c_int {
     let state: *mut inflate_state;
     if strm.is_null() || (*strm).state.is_null() || (*strm).zfree.is_none() {
         return Z_STREAM_ERROR;
@@ -1576,7 +1576,7 @@ pub unsafe extern "C" fn inflateEnd(strm: z_streamp) -> c_int {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn inflateGetDictionary(strm: z_streamp, dictionary: *mut Byte, dictLength: *mut uInt) -> c_int {
+pub unsafe extern "C" fn inflateGetDictionary(strm: *mut z_stream, dictionary: *mut Byte, dictLength: *mut uInt) -> c_int {
     let state: *mut inflate_state;
 
     /* check state */
@@ -1597,7 +1597,7 @@ pub unsafe extern "C" fn inflateGetDictionary(strm: z_streamp, dictionary: *mut 
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn inflateSetDictionary(strm: z_streamp, dictionary: *const Byte, dictLength: uInt) -> c_int {
+pub unsafe extern "C" fn inflateSetDictionary(strm: *mut z_stream, dictionary: *const Byte, dictLength: uInt) -> c_int {
     let state: *mut inflate_state;
     let mut dictid: c_ulong;
     let ret: c_int;
@@ -1633,7 +1633,7 @@ pub unsafe extern "C" fn inflateSetDictionary(strm: z_streamp, dictionary: *cons
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn inflateGetHeader(strm: z_streamp, head: gz_headerp) -> c_int {
+pub unsafe extern "C" fn inflateGetHeader(strm: *mut z_stream, head: gz_headerp) -> c_int {
     let state: *mut inflate_state;
 
     /* check state */
@@ -1683,7 +1683,7 @@ unsafe fn syncsearch(have: *mut c_uint, buf: *const c_uchar, len: c_uint) -> c_u
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn inflateSync(strm: z_streamp) -> c_int {
+pub unsafe extern "C" fn inflateSync(strm: *mut z_stream) -> c_int {
     let mut len: c_uint;              /* number of bytes to look at or looked at */
     let r#in: c_ulong;                /* temporary to save total_in */
     let out: c_ulong;                 /* temporary to save total_out */
@@ -1743,7 +1743,7 @@ pub unsafe extern "C" fn inflateSync(strm: z_streamp) -> c_int {
    inflate is waiting for these length bytes.
  */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn inflateSyncPoint(strm: z_streamp) -> c_int {
+pub unsafe extern "C" fn inflateSyncPoint(strm: *mut z_stream) -> c_int {
     let state: *mut inflate_state;
 
     if strm.is_null() || (*strm).state.is_null() {
@@ -1754,7 +1754,7 @@ pub unsafe extern "C" fn inflateSyncPoint(strm: z_streamp) -> c_int {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn inflateCopy(dest: z_streamp, source: z_streamp) -> c_int {
+pub unsafe extern "C" fn inflateCopy(dest: *mut z_stream, source: *mut z_stream) -> c_int {
     let state: *mut inflate_state;
     let copy: *mut inflate_state;
     let mut window: *mut c_uchar;
@@ -1802,7 +1802,7 @@ pub unsafe extern "C" fn inflateCopy(dest: z_streamp, source: z_streamp) -> c_in
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn inflateUndermine(strm: z_streamp, subvert: c_int) -> c_int {
+pub unsafe extern "C" fn inflateUndermine(strm: *mut z_stream, subvert: c_int) -> c_int {
     let state: *mut inflate_state;
 
     if strm.is_null() || (*strm).state.is_null() {
@@ -1822,7 +1822,7 @@ pub unsafe extern "C" fn inflateUndermine(strm: z_streamp, subvert: c_int) -> c_
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn inflateMark(strm: z_streamp) -> c_long {
+pub unsafe extern "C" fn inflateMark(strm: *mut z_stream) -> c_long {
     let state: *mut inflate_state;
 
     if strm.is_null() || (*strm).state.is_null() {
