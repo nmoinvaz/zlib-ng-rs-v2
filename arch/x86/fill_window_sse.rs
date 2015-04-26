@@ -16,6 +16,7 @@ use core::arch::x86::*;
 #[cfg(target_arch = "x86_64")]
 use core::arch::x86_64::*;
 use core::ffi::{c_int, c_long, c_uint};
+use core::ptr::{copy_nonoverlapping, write_bytes};
 
 #[target_feature(enable = "sse2")]
 pub unsafe fn fill_window_sse(s: *mut deflate_state) {
@@ -49,7 +50,7 @@ pub unsafe fn fill_window_sse(s: *mut deflate_state) {
          */
         if (*s).strstart >= wsize + MAX_DIST!(s) {
 
-            zmemcpy((*s).window, (*s).window.add(wsize as usize), wsize);
+            copy_nonoverlapping((*s).window.add(wsize as usize), (*s).window, wsize as usize);
             (*s).match_start = (*s).match_start.wrapping_sub(wsize);
             (*s).strstart -= wsize; /* we now have strstart >= MAX_DIST */
 
@@ -168,7 +169,7 @@ pub unsafe fn fill_window_sse(s: *mut deflate_state) {
             if init > WIN_INIT as ulg {
                 init = WIN_INIT as ulg;
             }
-            zmemzero((*s).window.add(curr as usize), init as c_uint);
+            write_bytes((*s).window.add(curr as usize), 0, init as usize);
             (*s).high_water = curr + init;
         } else if (*s).high_water < curr + WIN_INIT as ulg {
             /* High water mark at or above current data, but below current data
@@ -179,7 +180,7 @@ pub unsafe fn fill_window_sse(s: *mut deflate_state) {
             if init > (*s).window_size - (*s).high_water {
                 init = (*s).window_size - (*s).high_water;
             }
-            zmemzero((*s).window.add((*s).high_water as usize), init as c_uint);
+            write_bytes((*s).window.add((*s).high_water as usize), 0, init as usize);
             (*s).high_water += init;
         }
     }
