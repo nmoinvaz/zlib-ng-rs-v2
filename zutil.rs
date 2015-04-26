@@ -73,6 +73,14 @@ pub unsafe fn errno() -> *mut c_int {
     errno_location()
 }
 
+pub unsafe fn zmemcpy(dest: *mut Byte, source: *const Byte, len: uInt) {
+    core::ptr::copy_nonoverlapping(source, dest, len as usize);
+}
+
+pub unsafe fn zmemzero(dest: *mut Byte, len: uInt) {
+    core::ptr::write_bytes(dest, 0, len as usize);
+}
+
 /* Diagnostic functions */
 
 macro_rules! Assert {

@@ -21,7 +21,6 @@ use crate::trees::*;
 use crate::x86::*;
 use crate::zutil::*;
 use core::ffi::{CStr, c_char, c_int, c_long, c_uchar, c_uint};
-use core::ptr::{copy_nonoverlapping, write_bytes};
 
 /* define the no_gzip feature when compiling if you want to disable gzip header and
    trailer creation by deflate().  no_gzip would be used to avoid linking in
@@ -683,7 +682,7 @@ unsafe fn bulk_insert_str(s: *mut deflate_state, startpos: Pos, count: uInt) {
 macro_rules! CLEAR_HASH {
     ($s:expr) => {
         *(*$s).head.add(((*$s).hash_size - 1) as usize) = NIL as Pos;
-        write_bytes((*$s).head as *mut Byte, 0, ((*$s).hash_size - 1) as usize * size_of::<Pos>());
+        zmemzero((*$s).head as *mut Byte, ((*$s).hash_size - 1) * size_of::<Pos>() as uInt);
     };
 }
 
@@ -1189,7 +1188,7 @@ pub unsafe fn flush_pending(strm: z_streamp) {
         return;
     }
 
-    copy_nonoverlapping((*s).pending_out, (*strm).next_out, len as usize);
+    zmemcpy((*strm).next_out, (*s).pending_out, len);
     (*strm).next_out = (*strm).next_out.add(len as usize);
     (*s).pending_out = (*s).pending_out.add(len as usize);
     (*strm).total_out += len as uLong;
@@ -1598,14 +1597,14 @@ pub unsafe extern "C" fn deflateCopy(dest: z_streamp, source: z_streamp) -> c_in
 
     ss = (*source).state as *mut deflate_state;
 
-    copy_nonoverlapping(source as *const Byte, dest as *mut Byte, size_of::<z_stream>());
+    zmemcpy(dest as *mut Byte, source as *const Byte, size_of::<z_stream>() as uInt);
 
     ds = ZALLOC!(dest, 1, size_of::<deflate_state>()) as *mut deflate_state;
     if ds.is_null() {
         return Z_MEM_ERROR;
     }
     (*dest).state = ds as *mut internal_state;
-    copy_nonoverlapping(ss as *const Byte, ds as *mut Byte, size_of::<deflate_state>());
+    zmemcpy(ds as *mut Byte, ss as *const Byte, size_of::<deflate_state>() as uInt);
     (*ds).strm = dest;
 
     (*ds).window = ZALLOC!(dest, (*ds).w_size, 2 * size_of::<Byte>()) as *mut Byte;
@@ -1620,10 +1619,10 @@ pub unsafe extern "C" fn deflateCopy(dest: z_streamp, source: z_streamp) -> c_in
         return Z_MEM_ERROR;
     }
 
-    copy_nonoverlapping((*ss).window, (*ds).window, (*ds).w_size as usize * 2 * size_of::<Byte>());
-    copy_nonoverlapping((*ss).prev as *mut Byte, (*ds).prev as *mut Byte, (*ds).w_size as usize * size_of::<Pos>());
-    copy_nonoverlapping((*ss).head as *mut Byte, (*ds).head as *mut Byte, (*ds).hash_size as usize * size_of::<Pos>());
-    copy_nonoverlapping((*ss).pending_buf, (*ds).pending_buf, (*ds).pending_buf_size as usize);
+    zmemcpy((*ds).window, (*ss).window, (*ds).w_size * 2 * size_of::<Byte>() as uInt);
+    zmemcpy((*ds).prev as *mut Byte, (*ss).prev as *mut Byte, (*ds).w_size * size_of::<Pos>() as uInt);
+    zmemcpy((*ds).head as *mut Byte, (*ss).head as *mut Byte, (*ds).hash_size * size_of::<Pos>() as uInt);
+    zmemcpy((*ds).pending_buf, (*ss).pending_buf, (*ds).pending_buf_size as uInt);
 
     (*ds).pending_out = (*ds).pending_buf.offset((*ss).pending_out.offset_from((*ss).pending_buf));
     (*ds).d_buf = overlay.add((*ds).lit_bufsize as usize / size_of::<ush>());
@@ -1659,7 +1658,7 @@ pub unsafe fn read_buf(strm: z_streamp, buf: *mut Byte, size: c_uint) -> c_int {
     if cfg!(not(feature = "no_gzip")) && (*state).wrap == 2 {
         copy_with_crc(strm, buf, len as c_long);
     } else {
-        copy_nonoverlapping((*strm).next_in, buf, len as usize);
+        zmemcpy(buf, (*strm).next_in, len);
         if (*state).wrap == 1 {
             (*strm).adler = adler32((*strm).adler, buf, len);
         }
@@ -1763,7 +1762,7 @@ unsafe fn fill_window_c(s: *mut deflate_state) {
          */
         if (*s).strstart >= wsize + MAX_DIST!(s) {
 
-            copy_nonoverlapping((*s).window.add(wsize as usize), (*s).window, wsize as usize);
+            zmemcpy((*s).window, (*s).window.add(wsize as usize), wsize);
             (*s).match_start = (*s).match_start.wrapping_sub(wsize);
             (*s).strstart -= wsize; /* we now have strstart >= MAX_DIST */
 
@@ -1905,7 +1904,7 @@ unsafe fn fill_window_c(s: *mut deflate_state) {
             if init > WIN_INIT as ulg {
                 init = WIN_INIT as ulg;
             }
-            write_bytes((*s).window.add(curr as usize), 0, init as usize);
+            zmemzero((*s).window.add(curr as usize), init as c_uint);
             (*s).high_water = curr + init;
         } else if (*s).high_water < curr + WIN_INIT as ulg {
             /* High water mark at or above current data, but below current data
@@ -1916,7 +1915,7 @@ unsafe fn fill_window_c(s: *mut deflate_state) {
             if init > (*s).window_size - (*s).high_water {
                 init = (*s).window_size - (*s).high_water;
             }
-            write_bytes((*s).window.add((*s).high_water as usize), 0, init as usize);
+            zmemzero((*s).window.add((*s).high_water as usize), init as c_uint);
             (*s).high_water += init;
         }
     }
