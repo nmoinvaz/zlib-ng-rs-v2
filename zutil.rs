@@ -131,7 +131,7 @@ macro_rules! ZALLOC {
 }
 macro_rules! ZFREE {
     ($strm:expr, $addr:expr) => {
-        (*$strm).zfree.unwrap()((*$strm).opaque, $addr as $crate::zconf::voidp)
+        (*$strm).zfree.unwrap()((*$strm).opaque, $addr as *mut core::ffi::c_void)
     };
 }
 macro_rules! TRY_FREE {
