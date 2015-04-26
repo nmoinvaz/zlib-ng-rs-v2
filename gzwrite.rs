@@ -4,7 +4,7 @@
  */
 
 use crate::gzguts::*;
-use core::ffi::{VaList, c_char, c_int, c_uchar, c_uint};
+use core::ffi::{VaList, c_char, c_int, c_uchar, c_uint, c_void};
 use core::ptr::{copy_nonoverlapping, null, null_mut, write_bytes};
 
 /* Initialize state for writing a gzip file.  Mark initialization by setting
@@ -75,7 +75,7 @@ unsafe fn gz_comp(state: gz_statep, flush: c_int) -> c_int {
 
     /* write directly if requested */
     if (*state).direct != 0 {
-        got = write((*state).fd, (*strm).next_in as voidpc, (*strm).avail_in as usize) as c_int;
+        got = write((*state).fd, (*strm).next_in as *const c_void, (*strm).avail_in as usize) as c_int;
         if got < 0 || got as c_uint != (*strm).avail_in {
             gz_error(state, Z_ERRNO, zstrerror());
             return -1;
@@ -93,7 +93,7 @@ unsafe fn gz_comp(state: gz_statep, flush: c_int) -> c_int {
             (flush != Z_FINISH || ret == Z_STREAM_END)) {
             have = (*strm).next_out.offset_from((*state).x.next) as c_uint;
             if have != 0 {
-                got = write((*state).fd, (*state).x.next as voidpc, have as usize) as c_int;
+                got = write((*state).fd, (*state).x.next as *const c_void, have as usize) as c_int;
                 if got < 0 || got as c_uint != have {
                     gz_error(state, Z_ERRNO, zstrerror());
                     return -1;
@@ -161,7 +161,7 @@ unsafe fn gz_zero(state: gz_statep, mut len: z_off64_t) -> c_int {
 
 /* -- see zlib.rs -- */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn gzwrite(file: gzFile, mut buf: voidpc, mut len: c_uint) -> c_int {
+pub unsafe extern "C" fn gzwrite(file: gzFile, mut buf: *const c_void, mut len: c_uint) -> c_int {
     let put: c_uint = len;
     let state: gz_statep;
     let strm: z_streamp;
@@ -294,7 +294,7 @@ pub unsafe extern "C" fn gzputc(file: gzFile, c: c_int) -> c_int {
 
     /* no room in buffer or not initialized, use gz_write() */
     buf[0] = c as c_uchar;
-    if gzwrite(file, buf.as_ptr() as voidpc, 1) != 1 {
+    if gzwrite(file, buf.as_ptr() as *const c_void, 1) != 1 {
         return -1;
     }
     c & 0xff
@@ -308,7 +308,7 @@ pub unsafe extern "C" fn gzputs(file: gzFile, str: *const c_char) -> c_int {
 
     /* write string */
     len = strlen(str) as c_uint;
-    ret = gzwrite(file, str as voidpc, len);
+    ret = gzwrite(file, str as *const c_void, len);
     if ret == 0 && len != 0 { -1 } else { ret }
 }
 
