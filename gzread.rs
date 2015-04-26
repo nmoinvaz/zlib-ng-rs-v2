@@ -4,7 +4,7 @@
  */
 
 use crate::gzguts::*;
-use core::ffi::{c_char, c_int, c_uchar, c_uint};
+use core::ffi::{c_char, c_int, c_uchar, c_uint, c_void};
 use core::ptr::{copy_nonoverlapping, null, null_mut};
 
 /* Use read() to load a buffer -- return -1 on error, otherwise 0.  Read from
@@ -16,7 +16,7 @@ unsafe fn gz_load(state: gz_statep, buf: *mut c_uchar, len: c_uint, have: *mut c
 
     *have = 0;
     loop {
-        ret = read((*state).fd, buf.add(*have as usize) as voidp, (len - *have) as usize) as c_int;
+        ret = read((*state).fd, buf.add(*have as usize) as *mut c_void, (len - *have) as usize) as c_int;
         if ret <= 0 {
             break;
         }
@@ -93,10 +93,10 @@ unsafe fn gz_look(state: gz_statep) -> c_int {
         (*state).out = malloc(((*state).want << 1) as usize) as *mut c_uchar;
         if (*state).r#in.is_null() || (*state).out.is_null() {
             if !(*state).out.is_null() {
-                free((*state).out as voidp);
+                free((*state).out as *mut c_void);
             }
             if !(*state).r#in.is_null() {
-                free((*state).r#in as voidp);
+                free((*state).r#in as *mut c_void);
             }
             gz_error(state, Z_MEM_ERROR, c"out of memory".as_ptr());
             return -1;
@@ -110,8 +110,8 @@ unsafe fn gz_look(state: gz_statep) -> c_int {
         (*state).strm.avail_in = 0;
         (*state).strm.next_in = null_mut();
         if inflateInit2(&raw mut (*state).strm, 15 + 16) != Z_OK { /* gunzip */
-            free((*state).out as voidp);
-            free((*state).r#in as voidp);
+            free((*state).out as *mut c_void);
+            free((*state).r#in as *mut c_void);
             (*state).size = 0;
             gz_error(state, Z_MEM_ERROR, c"out of memory".as_ptr());
             return -1;
@@ -297,7 +297,7 @@ unsafe fn gz_skip(state: gz_statep, mut len: z_off64_t) -> c_int {
 
 /* -- see zlib.rs -- */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn gzread(file: gzFile, mut buf: voidp, mut len: c_uint) -> c_int {
+pub unsafe extern "C" fn gzread(file: gzFile, mut buf: *mut c_void, mut len: c_uint) -> c_int {
     let mut got: c_uint;
     let mut n: c_uint = 0;
     let state: gz_statep;
@@ -425,7 +425,7 @@ pub unsafe extern "C" fn gzgetc(file: gzFile) -> c_int {
     }
 
     /* nothing there -- try gzread() */
-    ret = gzread(file, buf.as_mut_ptr() as voidp, 1);
+    ret = gzread(file, buf.as_mut_ptr() as *mut c_void, 1);
     if ret < 1 { -1 } else { buf[0] as c_int }
 }
 
@@ -545,7 +545,7 @@ pub unsafe extern "C" fn gzgets(file: gzFile, mut buf: *mut c_char, len: c_int) 
 
         /* look for end-of-line in current output buffer */
         n = if (*state).x.have > left { left } else { (*state).x.have };
-        eol = memchr((*state).x.next as voidpc, b'\n' as c_int, n as usize) as *mut c_uchar;
+        eol = memchr((*state).x.next as *const c_void, b'\n' as c_int, n as usize) as *mut c_uchar;
         if !eol.is_null() {
             n = eol.offset_from((*state).x.next) as c_uint + 1;
         }
@@ -612,13 +612,13 @@ pub unsafe extern "C" fn gzclose_r(file: gzFile) -> c_int {
     /* free memory and close file */
     if (*state).size != 0 {
         inflateEnd(&raw mut (*state).strm);
-        free((*state).out as voidp);
-        free((*state).r#in as voidp);
+        free((*state).out as *mut c_void);
+        free((*state).r#in as *mut c_void);
     }
     err = if (*state).err == Z_BUF_ERROR { Z_BUF_ERROR } else { Z_OK };
     gz_error(state, Z_OK, null());
-    free((*state).path as voidp);
+    free((*state).path as *mut c_void);
     ret = close((*state).fd);
-    free(state as voidp);
+    free(state as *mut c_void);
     if ret != 0 { Z_ERRNO } else { err }
 }
