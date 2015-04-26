@@ -6,7 +6,7 @@
 /* @(#) $Id$ */
 
 use z::zlib::*;
-use std::ffi::{CStr, CString, c_char, c_int, c_uint};
+use std::ffi::{CStr, CString, c_char, c_int, c_uint, c_void};
 use std::process::exit;
 
 macro_rules! CHECK_ERR {
@@ -39,17 +39,17 @@ fn string(s: &[Byte]) -> &CStr {
 }
 
 #[cfg(feature = "z_solo")]
-unsafe extern "C" fn myalloc(q: voidp, n: c_uint, m: c_uint) -> voidp {
+unsafe extern "C" fn myalloc(q: *mut c_void, n: c_uint, m: c_uint) -> *mut c_void {
     unsafe extern "C" {
-        fn calloc(n: usize, m: usize) -> voidp;
+        fn calloc(n: usize, m: usize) -> *mut c_void;
     }
     calloc(n as usize, m as usize)
 }
 
 #[cfg(feature = "z_solo")]
-unsafe extern "C" fn myfree(q: voidp, p: voidp) {
+unsafe extern "C" fn myfree(q: *mut c_void, p: *mut c_void) {
     unsafe extern "C" {
-        fn free(p: voidp);
+        fn free(p: *mut c_void);
     }
     free(p);
 }
@@ -131,7 +131,7 @@ unsafe fn test_gzio(
         }
         strcpy(uncompr, c"garbage");
 
-        if gzread(file, uncompr.as_mut_ptr() as voidp, uncomprLen as c_uint) != len {
+        if gzread(file, uncompr.as_mut_ptr() as *mut c_void, uncomprLen as c_uint) != len {
             eprintln!("gzread err: {}", CStr::from_ptr(gzerror(file, &mut err)).to_string_lossy());
             exit(1);
         }

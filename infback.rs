@@ -16,7 +16,7 @@ use crate::inffixed::*;
 use crate::inflate::{inflate_mode::*, *};
 use crate::inftrees::{codetype::*, *};
 use crate::zutil::*;
-use core::ffi::{c_char, c_int, c_uchar, c_uint, c_ulong, c_ushort};
+use core::ffi::{c_char, c_int, c_uchar, c_uint, c_ulong, c_ushort, c_void};
 use core::ptr::{copy_nonoverlapping, null_mut};
 
 /*
@@ -180,9 +180,9 @@ unsafe fn fixedtables(state: *mut inflate_state) {
 pub unsafe extern "C" fn inflateBack(
     strm: z_streamp,
     r#in: in_func,
-    in_desc: voidp,
+    in_desc: *mut c_void,
     out: out_func,
-    out_desc: voidp,
+    out_desc: *mut c_void,
 ) -> c_int {
     let state: *mut inflate_state;
     let mut next: *mut c_uchar; /* next input */
