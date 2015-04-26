@@ -17,7 +17,7 @@ use crate::inffixed::*;
 use crate::inftrees::{codetype::*, *};
 use crate::zutil::*;
 use core::ffi::{c_char, c_int, c_long, c_uchar, c_uint, c_ulong, c_ushort};
-use core::ptr::null_mut;
+use core::ptr::{copy_nonoverlapping, null_mut};
 use inflate_mode::*;
 
 /* define the no_gzip feature when compiling if you want to disable gzip header and
@@ -556,7 +556,7 @@ unsafe fn updatewindow(strm: z_streamp, end: *const Byte, mut copy: c_uint) -> c
 
     /* copy state->wsize or less output bytes into the circular window */
     if copy >= (*state).wsize {
-        zmemcpy((*state).window, end.sub((*state).wsize as usize), (*state).wsize);
+        copy_nonoverlapping(end.sub((*state).wsize as usize), (*state).window, (*state).wsize as usize);
         (*state).wnext = 0;
         (*state).whave = (*state).wsize;
     } else {
@@ -564,10 +564,10 @@ unsafe fn updatewindow(strm: z_streamp, end: *const Byte, mut copy: c_uint) -> c
         if dist > copy {
             dist = copy;
         }
-        zmemcpy((*state).window.add((*state).wnext as usize), end.wrapping_sub(copy as usize), dist);
+        copy_nonoverlapping(end.wrapping_sub(copy as usize), (*state).window.add((*state).wnext as usize), dist as usize);
         copy -= dist;
         if copy != 0 {
-            zmemcpy((*state).window, end.sub(copy as usize), copy);
+            copy_nonoverlapping(end.sub(copy as usize), (*state).window, copy as usize);
             (*state).wnext = copy;
             (*state).whave = (*state).wsize;
         } else {
@@ -941,8 +941,7 @@ pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
                         if !(*state).head.is_null() && !(*(*state).head).extra.is_null() {
                             let extra_max = (*(*state).head).extra_max;
                             len = (*(*state).head).extra_len - (*state).length;
-                            zmemcpy((*(*state).head).extra.add(len as usize), next,
-                                    if len + copy > extra_max { extra_max.wrapping_sub(len) } else { copy });
+                            copy_nonoverlapping(next, (*(*state).head).extra.add(len as usize), (if len + copy > extra_max { extra_max.wrapping_sub(len) } else { copy }) as usize);
                         }
                         if (*state).flags & 0x0200 != 0 {
                             (*state).check = crc32((*state).check, next, copy);
@@ -1128,7 +1127,7 @@ pub unsafe extern "C" fn inflate(strm: z_streamp, flush: c_int) -> c_int {
                     if copy == 0 {
                         break 'inf_leave;
                     }
-                    zmemcpy(put, next, copy);
+                    copy_nonoverlapping(next, put, copy as usize);
                     have -= copy;
                     next = next.add(copy as usize);
                     left -= copy;
@@ -1588,9 +1587,8 @@ pub unsafe extern "C" fn inflateGetDictionary(strm: z_streamp, dictionary: *mut 
 
     /* copy dictionary */
     if (*state).whave != 0 && !dictionary.is_null() {
-        zmemcpy(dictionary, (*state).window.add((*state).wnext as usize), (*state).whave.wrapping_sub((*state).wnext));
-        zmemcpy(dictionary.wrapping_add((*state).whave as usize).wrapping_sub((*state).wnext as usize),
-                (*state).window, (*state).wnext);
+        copy_nonoverlapping((*state).window.add((*state).wnext as usize), dictionary, (*state).whave.wrapping_sub((*state).wnext) as usize);
+        copy_nonoverlapping((*state).window, dictionary.wrapping_add((*state).whave as usize).wrapping_sub((*state).wnext as usize), (*state).wnext as usize);
     }
     if !dictLength.is_null() {
         *dictLength = (*state).whave;
@@ -1784,8 +1782,8 @@ pub unsafe extern "C" fn inflateCopy(dest: z_streamp, source: z_streamp) -> c_in
     }
 
     /* copy state */
-    zmemcpy(dest as *mut Byte, source as *const Byte, size_of::<z_stream>() as uInt);
-    zmemcpy(copy as *mut Byte, state as *const Byte, size_of::<inflate_state>() as uInt);
+    copy_nonoverlapping(source as *const Byte, dest as *mut Byte, size_of::<z_stream>());
+    copy_nonoverlapping(state as *const Byte, copy as *mut Byte, size_of::<inflate_state>());
     let codes = &raw const (*state).codes as usize;
     let copied = &raw mut (*copy).codes as *mut u8;
     if (*state).lencode >= codes as *const code &&
@@ -1796,7 +1794,7 @@ pub unsafe extern "C" fn inflateCopy(dest: z_streamp, source: z_streamp) -> c_in
     (*copy).next = copied.wrapping_add(((*state).next as usize).wrapping_sub(codes)) as *mut code;
     if !window.is_null() {
         wsize = 1 << (*state).wbits;
-        zmemcpy(window, (*state).window, wsize);
+        copy_nonoverlapping((*state).window, window, wsize as usize);
     }
     (*copy).window = window;
     (*dest).state = copy as *mut internal_state;
