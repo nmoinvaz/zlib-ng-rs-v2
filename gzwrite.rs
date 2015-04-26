@@ -11,7 +11,7 @@ use core::ptr::{copy_nonoverlapping, null, null_mut, write_bytes};
    state->size to non-zero.  Return -1 on failure or 0 on success. */
 unsafe fn gz_init(state: gz_statep) -> c_int {
     let ret: c_int;
-    let strm: z_streamp = &raw mut (*state).strm;
+    let strm: *mut z_stream = &raw mut (*state).strm;
 
     /* allocate input buffer */
     (*state).r#in = malloc((*state).want as usize) as *mut c_uchar;
@@ -66,7 +66,7 @@ unsafe fn gz_comp(state: gz_statep, flush: c_int) -> c_int {
     let mut ret: c_int;
     let mut got: c_int;
     let mut have: c_uint;
-    let strm: z_streamp = &raw mut (*state).strm;
+    let strm: *mut z_stream = &raw mut (*state).strm;
 
     /* allocate memory if this is the first time through */
     if (*state).size == 0 && gz_init(state) == -1 {
@@ -133,7 +133,7 @@ unsafe fn gz_comp(state: gz_statep, flush: c_int) -> c_int {
 unsafe fn gz_zero(state: gz_statep, mut len: z_off64_t) -> c_int {
     let mut first: c_int;
     let mut n: c_uint;
-    let strm: z_streamp = &raw mut (*state).strm;
+    let strm: *mut z_stream = &raw mut (*state).strm;
 
     /* consume whatever's left in the input buffer */
     if (*strm).avail_in != 0 && gz_comp(state, Z_NO_FLUSH) == -1 {
@@ -164,7 +164,7 @@ unsafe fn gz_zero(state: gz_statep, mut len: z_off64_t) -> c_int {
 pub unsafe extern "C" fn gzwrite(file: gzFile, mut buf: *const c_void, mut len: c_uint) -> c_int {
     let put: c_uint = len;
     let state: gz_statep;
-    let strm: z_streamp;
+    let strm: *mut z_stream;
 
     /* get internal structure */
     if file.is_null() {
@@ -255,7 +255,7 @@ pub unsafe extern "C" fn gzputc(file: gzFile, c: c_int) -> c_int {
     let have: c_uint;
     let mut buf: [c_uchar; 1] = [0];
     let state: gz_statep;
-    let strm: z_streamp;
+    let strm: *mut z_stream;
 
     /* get internal structure */
     if file.is_null() {
@@ -318,7 +318,7 @@ pub unsafe extern "C" fn gzvprintf(file: gzFile, format: *const c_char, va: VaLi
     let size: c_int;
     let mut len: c_int = 0;
     let state: gz_statep;
-    let strm: z_streamp;
+    let strm: *mut z_stream;
 
     /* get internal structure */
     if file.is_null() {
@@ -410,7 +410,7 @@ pub unsafe extern "C" fn gzflush(file: gzFile, flush: c_int) -> c_int {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn gzsetparams(file: gzFile, level: c_int, strategy: c_int) -> c_int {
     let state: gz_statep;
-    let strm: z_streamp;
+    let strm: *mut z_stream;
 
     /* get internal structure */
     if file.is_null() {

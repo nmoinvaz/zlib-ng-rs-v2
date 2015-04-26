@@ -44,7 +44,7 @@ unsafe fn gz_load(state: gz_statep, buf: *mut c_uchar, len: c_uint, have: *mut c
    available data from the input file. */
 unsafe fn gz_avail(state: gz_statep) -> c_int {
     let mut got: c_uint = 0;
-    let strm: z_streamp = &raw mut (*state).strm;
+    let strm: *mut z_stream = &raw mut (*state).strm;
 
     if (*state).err != Z_OK && (*state).err != Z_BUF_ERROR {
         return -1;
@@ -84,7 +84,7 @@ unsafe fn gz_avail(state: gz_statep) -> c_int {
    a user buffer.  If decompressing, the inflate state will be initialized.
    gz_look() will return 0 on success or -1 on failure. */
 unsafe fn gz_look(state: gz_statep) -> c_int {
-    let strm: z_streamp = &raw mut (*state).strm;
+    let strm: *mut z_stream = &raw mut (*state).strm;
 
     /* allocate read buffers and inflate memory */
     if (*state).size == 0 {
@@ -174,7 +174,7 @@ unsafe fn gz_look(state: gz_statep) -> c_int {
 unsafe fn gz_decomp(state: gz_statep) -> c_int {
     let mut ret: c_int = Z_OK;
     let had: c_uint;
-    let strm: z_streamp = &raw mut (*state).strm;
+    let strm: *mut z_stream = &raw mut (*state).strm;
 
     /* fill output buffer up to end of deflate stream */
     had = (*strm).avail_out;
@@ -229,7 +229,7 @@ unsafe fn gz_decomp(state: gz_statep) -> c_int {
    otherwise 0.  gz_fetch() will leave state->how as COPY or GZIP unless the
    end of the input file has been reached and all data has been processed.  */
 unsafe fn gz_fetch(state: gz_statep) -> c_int {
-    let strm: z_streamp = &raw mut (*state).strm;
+    let strm: *mut z_stream = &raw mut (*state).strm;
 
     loop {
         match (*state).how {
@@ -301,7 +301,7 @@ pub unsafe extern "C" fn gzread(file: gzFile, mut buf: *mut c_void, mut len: c_u
     let mut got: c_uint;
     let mut n: c_uint = 0;
     let state: gz_statep;
-    let strm: z_streamp;
+    let strm: *mut z_stream;
 
     /* get internal structure */
     if file.is_null() {

@@ -28,7 +28,7 @@ use core::ptr::{copy_nonoverlapping, null_mut};
  */
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn inflateBackInit_(
-    strm: z_streamp,
+    strm: *mut z_stream,
     windowBits: c_int,
     window: *mut c_uchar,
     version: *const c_char,
@@ -178,7 +178,7 @@ unsafe fn fixedtables(state: *mut inflate_state) {
  */
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn inflateBack(
-    strm: z_streamp,
+    strm: *mut z_stream,
     r#in: in_func,
     in_desc: *mut c_void,
     out: out_func,
@@ -703,7 +703,7 @@ pub unsafe extern "C" fn inflateBack(
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn inflateBackEnd(strm: z_streamp) -> c_int {
+pub unsafe extern "C" fn inflateBackEnd(strm: *mut z_stream) -> c_int {
     if strm.is_null() || (*strm).state.is_null() || (*strm).zfree.is_none() {
         return Z_STREAM_ERROR;
     }
