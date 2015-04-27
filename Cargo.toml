@@ -30,6 +30,12 @@ name = "infcover"
 path = "test/infcover.rs"
 test = false
 
+[[bin]]
+name = "CVE-2003-0107"
+path = "test/CVE-2003-0107.rs"
+test = false
+required-features = ["with_gzfileop"]
+
 # Each feature is the C macro of the same name in upper case.
 [features]
 _largefile64_source = []
