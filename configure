@@ -476,6 +476,9 @@ sed < $SRCDIR/Makefile.in "
 # Generate Makefile in test dir
 mkdir -p test
 sed < $SRCDIR/test/Makefile.in "
+/^CARGO *=/s#=.*#=$CARGO#
+/^CARGOFLAGS *=/s#=.*#=$CARGOFLAGS#
+/^TARGET *=/s#=.*#=$TARGET#
 /^EXE *=/s#=.*#=$EXE#
 /^oldtests: */s#:.*#: $TEST#
 /^SRCDIR *=/s#=.*#=$SRCDIR/test#
