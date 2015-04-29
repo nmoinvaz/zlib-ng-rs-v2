@@ -28,7 +28,7 @@ TARGET = x86_64-pc-windows-msvc
 MACHINE = x64
 !endif
 CARGOFLAGS = --release --target $(TARGET) --target-dir target --manifest-path $(TOP)/Cargo.toml
-FEATURES =
+FEATURES = not_tweak_compiler
 ARFLAGS = -nologo
 
 # targets
