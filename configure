@@ -68,6 +68,8 @@ old_cargoflags="$CARGOFLAGS"
 INSTALLTARGETS="install-shared install-static"
 UNINSTALLTARGETS="uninstall-shared uninstall-static"
 
+TEST="teststatic"
+
 while test $# -ge 1
 do
 case "$1" in
@@ -234,7 +236,6 @@ if test $shared -eq 1; then
 fi
 if test $shared -eq 0; then
   ALL="static"
-  TEST="all teststatic"
   SHAREDLIB=""
   SHAREDLIBV=""
   SHAREDLIBM=""
@@ -244,7 +245,6 @@ if test $shared -eq 0; then
   echo Building static library $STATICLIB version $VER with $CARGO. | tee -a configure.log
 else
   ALL="static shared"
-  TEST="all teststatic"
 fi
 
 echo >> configure.log
@@ -471,8 +471,16 @@ sed < $SRCDIR/Makefile.in "
 /^all: */s#:.*#: $ALL#
 /^install-libs: */s#:.*#: $INSTALLTARGETS#
 /^uninstall-libs: */s#:.*#: $UNINSTALLTARGETS#
-/^test: */s#:.*#: $TEST#
 " > Makefile
+
+# Generate Makefile in test dir
+mkdir -p test
+sed < $SRCDIR/test/Makefile.in "
+/^EXE *=/s#=.*#=$EXE#
+/^oldtests: */s#:.*#: $TEST#
+/^SRCDIR *=/s#=.*#=$SRCDIR/test#
+/^SRCTOP *=/s#=.*#=$SRCDIR#
+" > test/Makefile
 
 sed < $SRCDIR/zlib.pc.in "
 /^prefix *=/s#=.*#=$prefix#
