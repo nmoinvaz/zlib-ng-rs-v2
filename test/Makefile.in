@@ -1,0 +1,25 @@
+# Copyright (C) 1995-2013 Jean-loup Gailly and Mark Adler
+# Copyright 2015, Daniel Axtens, IBM Corporation
+# zlib license, see zlib.rs
+
+EXE=
+SRCDIR=
+SRCTOP=
+
+all: oldtests
+
+oldtests: #set by ../configure
+
+teststatic:
+	@TMPST=tmpst_$$; \
+	if echo hello world | ../minigzip | ../minigzip -d && ../example $$TMPST ; then \
+	  echo '		*** zlib test OK ***'; \
+	else \
+	  echo '		*** zlib test FAILED ***'; false; \
+	fi; \
+	rm -f $$TMPST
+
+clean:
+
+distclean:
+	rm -f Makefile
