@@ -38,3 +38,5 @@ CMakeCache.txt
 CMakeFiles
 Testing
 *.cmake
+
+configure.log
