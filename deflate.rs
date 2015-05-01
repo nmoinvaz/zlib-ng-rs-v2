@@ -669,7 +669,7 @@ unsafe fn insert_string(s: *mut deflate_state, str: Pos) -> Pos {
 }
 
 #[cfg(not(feature = "not_tweak_compiler"))]
-#[inline(always)]
+#[inline]
 unsafe fn bulk_insert_str(s: *mut deflate_state, startpos: Pos, count: uInt) {
     for idx in 0..count {
         insert_string(s, (startpos as uInt).wrapping_add(idx) as Pos);
