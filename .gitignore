@@ -33,10 +33,3 @@
 *.res
 foo.gz
 *.manifest
-
-CMakeCache.txt
-CMakeFiles
-Testing
-*.cmake
-
-configure.log
