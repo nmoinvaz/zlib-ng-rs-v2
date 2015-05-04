@@ -89,6 +89,7 @@ unsafe_op_in_unsafe_fn = "allow"
 unused_assignments = "allow"
 unused_macros = "allow"
 unused_variables = "allow"
+warnings = { level = "deny", priority = -1 }
 
 [lints.clippy]
 all = "allow"
