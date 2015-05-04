@@ -6,7 +6,11 @@
 /* @(#) $Id$ */
 
 use z::zlib::*;
-use std::ffi::{CStr, CString, c_char, c_int, c_uint, c_void};
+use std::ffi::{CStr, CString, c_int, c_uint};
+#[cfg(not(any(feature = "no_deflate", feature = "no_gzcompress", feature = "z_solo")))]
+use std::ffi::c_char;
+#[cfg(any(not(any(feature = "no_deflate", feature = "no_gzcompress")), feature = "z_solo"))]
+use std::ffi::c_void;
 use std::process::exit;
 
 macro_rules! CHECK_ERR {
