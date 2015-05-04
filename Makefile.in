@@ -32,6 +32,8 @@ TAR=tar
 SHELL=/bin/sh
 EXE=
 
+SRCDIR=.
+
 prefix=/usr/local
 exec_prefix = ${prefix}
 libdir = ${exec_prefix}/lib
@@ -41,9 +43,9 @@ mandir = ${prefix}/share/man
 man3dir = ${mandir}/man3
 pkgconfigdir = ${libdir}/pkgconfig
 
-SRCS = lib.rs adler32.rs compress.rs crc32.rs arch/x86/crc_folding.rs deflate.rs deflate_medium.rs arch/x86/deflate_quick.rs arch/x86/fill_window_sse.rs gzclose.rs gzguts.rs gzlib.rs gzread.rs \
+SRCS = $(addprefix $(SRCDIR)/,lib.rs adler32.rs compress.rs crc32.rs arch/x86/crc_folding.rs deflate.rs deflate_medium.rs arch/x86/deflate_quick.rs arch/x86/fill_window_sse.rs gzclose.rs gzguts.rs gzlib.rs gzread.rs \
 	gzwrite.rs infback.rs inffast.rs inffixed.rs inflate.rs inftrees.rs match.rs trees.rs uncompr.rs \
-	arch/x86/x86.rs zconf.rs zlib.rs zutil.rs
+	arch/x86/x86.rs zconf.rs zlib.rs zutil.rs)
 
 all: static shared
 
@@ -64,7 +66,7 @@ teststatic: static
 	fi; \
 	rm -f $$TMPST
 
-infcover: test/infcover.rs $(STATICLIB)
+infcover: $(SRCDIR)/test/infcover.rs $(STATICLIB)
 	$(CARGO) build $(CARGOFLAGS) --bin infcover
 	cp $(TARGET)/$@ $@
 
@@ -72,24 +74,24 @@ cover: infcover
 	rm -f *.profraw
 	./infcover
 	llvm-profdata merge -o infcover.profdata *.profraw
-	llvm-cov show ./infcover -instr-profile=infcover.profdata inf*.rs
+	llvm-cov show ./infcover -instr-profile=infcover.profdata $(SRCDIR)/inf*.rs
 
-libz.a: $(SRCS) Cargo.toml
+libz.a: $(SRCS) $(SRCDIR)/Cargo.toml
 	$(CARGO) build $(CARGOFLAGS) --lib
 	cp $(TARGET)/$@ $@
 
-$(SHAREDLIBV): $(SRCS) Cargo.toml
+$(SHAREDLIBV): $(SRCS) $(SRCDIR)/Cargo.toml
 	$(LDSHARED) $(CARGOFLAGS) --lib
 	cp `ls $(TARGET)/libz.so $(TARGET)/libz.dylib 2>/dev/null` $@
 	rm -f $(SHAREDLIB) $(SHAREDLIBM)
 	ln -s $@ $(SHAREDLIB)
 	ln -s $@ $(SHAREDLIBM)
 
-example$(EXE): test/example.rs $(STATICLIB)
+example$(EXE): $(SRCDIR)/test/example.rs $(STATICLIB)
 	$(CARGO) build $(CARGOFLAGS) --bin example
 	cp $(TARGET)/$@ $@
 
-minigzip$(EXE): test/minigzip.rs $(STATICLIB)
+minigzip$(EXE): $(SRCDIR)/test/minigzip.rs $(STATICLIB)
 	$(CARGO) build $(CARGOFLAGS) --bin minigzip
 	cp $(TARGET)/$@ $@
 
@@ -111,7 +113,7 @@ install-libs: $(LIBS)
 	  ln -s $(SHAREDLIBV) $(DESTDIR)$(sharedlibdir)/$(SHAREDLIBM); \
 	  ($(LDCONFIG) || true)  >/dev/null 2>&1; \
 	fi
-	cp zlib.3 $(DESTDIR)$(man3dir)
+	cp $(SRCDIR)/zlib.3 $(DESTDIR)$(man3dir)
 	chmod 644 $(DESTDIR)$(man3dir)/zlib.3
 	cp zlib.pc $(DESTDIR)$(pkgconfigdir)
 	chmod 644 $(DESTDIR)$(pkgconfigdir)/zlib.pc
@@ -129,12 +131,12 @@ uninstall:
 
 docs: zlib.3.pdf
 
-zlib.3.pdf: zlib.3
-	groff -mandoc -f H -T ps zlib.3 | ps2pdf - zlib.3.pdf
+zlib.3.pdf: $(SRCDIR)/zlib.3
+	groff -mandoc -f H -T ps $(SRCDIR)/zlib.3 | ps2pdf - zlib.3.pdf
 
 mostlyclean: clean
 clean:
-	$(CARGO) clean
+	$(CARGO) clean --manifest-path $(SRCDIR)/Cargo.toml --target-dir target
 	rm -f *~ example$(EXE) minigzip$(EXE) \
 	   infcover \
 	   libz.* foo.gz so_locations \
@@ -143,11 +145,15 @@ clean:
 
 maintainer-clean: distclean
 distclean:	clean docs
-	rm -f Makefile zlib.pc configure.log
+	rm -f zlib.pc configure.log
 	-@rm -f .DS_Store
-	-@printf 'all:\n\t-@echo "Please use ./configure first.  Thank you."\n' > Makefile
-	-@printf '\ndistclean:\n\tmake -f Makefile.in distclean\n' >> Makefile
-	-@touch -r Makefile.in Makefile
+# Reset Makefile if building inside source tree
+	@if [ -f Makefile.in ]; then \
+	printf 'all:\n\t-@echo "Please use ./configure first.  Thank you."\n' > Makefile ; \
+	printf '\ndistclean:\n\tmake -f Makefile.in distclean\n' >> Makefile ; \
+	touch -r $(SRCDIR)/Makefile.in Makefile ; fi
+# Cleanup these files if building outside source tree
+	@if [ ! -f zlib.3 ]; then rm -f zlib.3.pdf Makefile; fi
 
 tags:
-	etags *.rs
+	etags $(SRCDIR)/*.rs
