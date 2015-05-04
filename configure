@@ -17,6 +17,9 @@ echo -------------------- >> configure.log
 echo $0 $* >> configure.log
 date >> configure.log
 
+SRCDIR=$(cd $(dirname $0); pwd)
+BUILDDIR=$(pwd)
+
 # set the target of the Rust compiler for cross-compilation
 if [ -n "${CHOST}" ]; then
   uname="`echo "${CHOST}" | sed -e 's/^[^-]*-\([^-]*\)$/\1/' -e 's/^[^-]*-[^-]*-\([^-]*\)$/\1/' -e 's/^[^-]*-[^-]*-\([^-]*\)-.*$/\1/'`"
@@ -36,10 +39,10 @@ if [ -n "${CHOST}" ]; then
 fi
 
 STATICLIB=libz.a
-VER=`sed -n -e '/ZLIB_VERSION:/s/.*"\(.*\)".*/\1/p' < zlib.rs`
-VER3=`sed -n -e '/ZLIB_VERSION:/s/.*"\([0-9]*\\.[0-9]*\\.[0-9]*\).*/\1/p' < zlib.rs`
-VER2=`sed -n -e '/ZLIB_VERSION:/s/.*"\([0-9]*\\.[0-9]*\)\\..*/\1/p' < zlib.rs`
-VER1=`sed -n -e '/ZLIB_VERSION:/s/.*"\([0-9]*\)\\..*/\1/p' < zlib.rs`
+VER=`sed -n -e '/ZLIB_VERSION:/s/.*"\(.*\)".*/\1/p' < $SRCDIR/zlib.rs`
+VER3=`sed -n -e '/ZLIB_VERSION:/s/.*"\([0-9]*\\.[0-9]*\\.[0-9]*\).*/\1/p' < $SRCDIR/zlib.rs`
+VER2=`sed -n -e '/ZLIB_VERSION:/s/.*"\([0-9]*\\.[0-9]*\)\\..*/\1/p' < $SRCDIR/zlib.rs`
+VER1=`sed -n -e '/ZLIB_VERSION:/s/.*"\([0-9]*\)\\..*/\1/p' < $SRCDIR/zlib.rs`
 LDCONFIG=${LDCONFIG-"ldconfig"}
 prefix=${prefix-/usr/local}
 exec_prefix=${exec_prefix-'${prefix}'}
@@ -99,15 +102,18 @@ esac
 if test $solo -eq 1; then
   CARGOFLAGS="$CARGOFLAGS --features z_solo"
 fi
+if test "$SRCDIR" != "$BUILDDIR"; then
+  CARGOFLAGS="$CARGOFLAGS --manifest-path $SRCDIR/Cargo.toml --target-dir target"
+fi
 TARGET=${TARGET-"target/release"}
 if test -z "$uname"; then
   uname=`(uname -s || echo unknown) 2>/dev/null`
 fi
 case "$uname" in
 Linux* | linux* | GNU | GNU/* | solaris*)
-           LDSHARED=${LDSHARED-"env RUSTFLAGS=-Clinker=`pwd`/ldshared-gcc $CARGO rustc --crate-type cdylib"};;
+           LDSHARED=${LDSHARED-"env RUSTFLAGS=-Clinker=$BUILDDIR/ldshared-gcc $CARGO rustc --crate-type cdylib"};;
 *BSD | *bsd* | DragonFly)
-           LDSHARED=${LDSHARED-"env RUSTFLAGS=-Clinker=`pwd`/ldshared-gcc $CARGO rustc --crate-type cdylib"}
+           LDSHARED=${LDSHARED-"env RUSTFLAGS=-Clinker=$BUILDDIR/ldshared-gcc $CARGO rustc --crate-type cdylib"}
            LDCONFIG="ldconfig -m";;
 CYGWIN* | Cygwin* | cygwin* | OS/2* | MINGW* | mingw*)
            EXE='.exe';;
@@ -162,7 +168,7 @@ echo >> configure.log
 
 case "$LDSHARED" in
 *ldshared*)
-  sed < tools/ldshared.in -e "s#@MAP@#`pwd`/zlib.map#" -e "s#@CC@#${linker-${CC-cc}}#" > ldshared-gcc
+  sed < $SRCDIR/tools/ldshared.in -e "s#@MAP@#$SRCDIR/zlib.map#" -e "s#@CC@#${linker-${CC-cc}}#" > ldshared-gcc
   chmod +x ldshared-gcc;;
 esac
 
@@ -375,12 +381,14 @@ echo mandir = $mandir >> configure.log
 echo prefix = $prefix >> configure.log
 echo sharedlibdir = $sharedlibdir >> configure.log
 echo uname = $uname >> configure.log
+echo SRCDIR = $SRCDIR >> configure.log
+echo BUILDDIR = $BUILDDIR >> configure.log
 echo -------------------- >> configure.log
 echo >> configure.log
 echo >> configure.log
 
 # update Makefile
-sed < Makefile.in "
+sed < $SRCDIR/Makefile.in "
 /^CARGO *=/s#=.*#=$CARGO#
 /^CARGOFLAGS *=/s#=.*#=$CARGOFLAGS#
 /^TARGET *=/s#=.*#=$TARGET#
@@ -391,6 +399,7 @@ sed < Makefile.in "
 /^SHAREDLIBM *=/s#=.*#=$SHAREDLIBM#
 /^LDCONFIG *=/s#=.*#=$LDCONFIG#
 /^EXE *=/s#=.*#=$EXE#
+/^SRCDIR *=/s#=.*#=$SRCDIR#
 /^prefix *=/s#=.*#=$prefix#
 /^exec_prefix *=/s#=.*#=$exec_prefix#
 /^libdir *=/s#=.*#=$libdir#
@@ -401,7 +410,7 @@ sed < Makefile.in "
 /^test: */s#:.*#: $TEST#
 " > Makefile
 
-sed < zlib.pc.in "
+sed < $SRCDIR/zlib.pc.in "
 /^prefix *=/s#=.*#=$prefix#
 /^exec_prefix *=/s#=.*#=$exec_prefix#
 /^libdir *=/s#=.*#=$libdir#
