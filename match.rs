@@ -27,7 +27,7 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
 
     let mut chain_length: c_uint;
     let limit: IPos;
-    let (mut len, mut best_len, nice_match): (c_int, c_int, c_int);
+    let (mut len, mut best_len, nice_match): (c_uint, c_uint, c_uint);
     let mut scan: *mut c_uchar;
     let mut r#match: *mut c_uchar;
     let strend: *mut c_uchar;
@@ -42,9 +42,9 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
     /*
      * Do not waste too much time if we already have a good match
      */
-    best_len = (*s).prev_length as c_int;
+    best_len = (*s).prev_length;
     chain_length = (*s).max_chain_length;
-    if best_len as uInt >= (*s).good_match {
+    if best_len >= (*s).good_match {
         chain_length >>= 2;
     }
 
@@ -53,9 +53,9 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
      * necessary to make deflate deterministic
      */
     nice_match = if (*s).nice_match as uInt > (*s).lookahead {
-        (*s).lookahead as c_int
+        (*s).lookahead
     } else {
-        (*s).nice_match
+        (*s).nice_match as c_uint
     };
 
     /*
@@ -70,8 +70,8 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
 
     scan = (*s).window.add((*s).strstart as usize);
     strend = (*s).window.add((*s).strstart as usize).add(MAX_MATCH as usize);
-    scan_end1 = *scan.offset(best_len as isize - 1);
-    scan_end = *scan.offset(best_len as isize);
+    scan_end1 = *scan.add(best_len.wrapping_sub(1) as usize);
+    scan_end = *scan.add(best_len as usize);
 
     Assert!((*s).strstart as ulg <= (*s).window_size - MIN_LOOKAHEAD as ulg,
             c"need lookahead");
@@ -90,8 +90,8 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
              * is limited to the lookahead, so the output of deflate is not
              * affected by the uninitialized values.
              */
-            if *r#match.offset(best_len as isize) != scan_end ||
-                *r#match.offset(best_len as isize - 1) != scan_end1 ||
+            if *r#match.add(best_len as usize) != scan_end ||
+                *r#match.add(best_len.wrapping_sub(1) as usize) != scan_end1 ||
                 *r#match != *scan {
                 break 'next;
             }
@@ -128,7 +128,7 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
 
             Assert!(scan <= (*s).window.add((*s).window_size as usize - 1), c"wild scan");
 
-            len = MAX_MATCH as c_int - strend.offset_from(scan) as c_int;
+            len = (MAX_MATCH as c_int - strend.offset_from(scan) as c_int) as c_uint;
             scan = strend.sub(MAX_MATCH as usize);
 
             if len > best_len {
@@ -137,8 +137,8 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
                 if len >= nice_match {
                     break 'search;
                 }
-                scan_end1 = *scan.offset(best_len as isize - 1);
-                scan_end = *scan.offset(best_len as isize);
+                scan_end1 = *scan.add(best_len.wrapping_sub(1) as usize);
+                scan_end = *scan.add(best_len as usize);
             } else {
                 /*
                  * The probability of finding a match later if we here
@@ -160,8 +160,8 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
         }
     }
 
-    if best_len as c_uint <= (*s).lookahead {
-        return best_len as c_uint;
+    if best_len <= (*s).lookahead {
+        return best_len;
     }
     (*s).lookahead
 }
@@ -177,7 +177,7 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
 
     let mut chain_length: c_uint;
     let limit: IPos;
-    let (mut len, mut best_len, nice_match): (c_int, c_int, c_int);
+    let (mut len, mut best_len, nice_match): (c_uint, c_uint, c_uint);
     let mut scan: *mut c_uchar;
     let strend: *mut c_uchar;
     let (scan_start, mut scan_end): (ush, ush);
@@ -197,9 +197,9 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
     /*
      * Do not waste too much time if we already have a good match
      */
-    best_len = (*s).prev_length as c_int;
+    best_len = (*s).prev_length;
     chain_length = (*s).max_chain_length;
-    if best_len as uInt >= (*s).good_match {
+    if best_len >= (*s).good_match {
         chain_length >>= 2;
     }
 
@@ -208,9 +208,9 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
      * necessary to make deflate deterministic
      */
     nice_match = if (*s).nice_match as uInt > (*s).lookahead {
-        (*s).lookahead as c_int
+        (*s).lookahead
     } else {
-        (*s).nice_match
+        (*s).nice_match as c_uint
     };
 
     /*
@@ -226,7 +226,7 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
     scan = (*s).window.add((*s).strstart as usize);
     strend = (*s).window.add((*s).strstart as usize).add(MAX_MATCH as usize - 1);
     scan_start = ushort!(scan);
-    scan_end = ushort!(scan.offset(best_len as isize - 1));
+    scan_end = ushort!(scan.add(best_len as usize).sub(1));
 
     Assert!((*s).strstart as ulg <= (*s).window_size - MIN_LOOKAHEAD as ulg,
             c"need lookahead");
@@ -246,7 +246,7 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
              * is limited to the lookahead, so the output of deflate is not
              * affected by the uninitialized values.
              */
-            if likely(ushort!(r#match.offset(best_len as isize - 1)) != scan_end) {
+            if likely(ushort!(r#match.add(best_len as usize).sub(1)) != scan_end) {
                 break 'next;
             }
             if ushort!(r#match) != scan_start {
@@ -285,7 +285,7 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
                 scan = scan.add(1);
             }
 
-            len = (MAX_MATCH - 1) as c_int - strend.offset_from(scan) as c_int;
+            len = ((MAX_MATCH - 1) as c_int - strend.offset_from(scan) as c_int) as c_uint;
             scan = strend.sub(MAX_MATCH as usize - 1);
 
             if len > best_len {
@@ -294,7 +294,7 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
                 if len >= nice_match {
                     break 'search;
                 }
-                scan_end = ushort!(scan.offset(best_len as isize - 1));
+                scan_end = ushort!(scan.add(best_len as usize).sub(1));
             } else {
                 /*
                  * The probability of finding a match later if we here
@@ -316,8 +316,8 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
         }
     }
 
-    if best_len as c_uint <= (*s).lookahead {
-        return best_len as c_uint;
+    if best_len <= (*s).lookahead {
+        return best_len;
     }
     (*s).lookahead
 }
@@ -396,9 +396,9 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
     let mut chain_length: c_uint = (*s).max_chain_length; /* max hash chain length */
     let mut scan: *mut Byte = (*s).window.add((*s).strstart as usize); /* current string */
     let mut r#match: *mut Byte;                       /* matched string */
-    let mut len: c_int;                               /* length of current match */
-    let mut best_len: c_int = (*s).prev_length as c_int; /* best match length so far */
-    let mut nice_match: c_int = (*s).nice_match;      /* stop if match long enough */
+    let mut len: c_uint;                              /* length of current match */
+    let mut best_len: c_uint = (*s).prev_length;      /* best match length so far */
+    let mut nice_match: c_uint = (*s).nice_match as c_uint; /* stop if match long enough */
     let limit: IPos = if (*s).strstart > MAX_DIST!(s) {
         (*s).strstart - MAX_DIST!(s)
     } else {
@@ -412,7 +412,7 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
 
     let strend: *mut Byte = (*s).window.add((*s).strstart as usize).add(MAX_MATCH as usize);
     let scan_start: ush = ushort!(scan);
-    let mut scan_end: ush = ushort!(scan.offset(best_len as isize - 1));
+    let mut scan_end: ush = ushort!(scan.add(best_len as usize).sub(1));
 
     /* The code is optimized for HASH_BITS >= 8 and MAX_MATCH-2 multiple of 16.
      * It is easy to get rid of this optimization if necessary.
@@ -426,8 +426,8 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
     /* Do not look for matches beyond the end of the input. This is necessary
      * to make deflate deterministic.
      */
-    if nice_match as uInt > (*s).lookahead {
-        nice_match = (*s).lookahead as c_int;
+    if nice_match > (*s).lookahead {
+        nice_match = (*s).lookahead;
     }
 
     Assert!((*s).strstart as ulg <= (*s).window_size - MIN_LOOKAHEAD as ulg, c"need lookahead");
@@ -447,7 +447,7 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
             let win: *mut Byte = (*s).window;
             loop {
                 r#match = win.add(cur_match as usize);
-                if likely(ushort!(r#match.offset(best_len as isize - 1)) != scan_end) {
+                if likely(ushort!(r#match.add(best_len as usize).sub(1)) != scan_end) {
                     cur_match = *prev.add((cur_match & wmask) as usize) as IPos;
                     if cur_match <= limit {
                         break 'search;
@@ -500,7 +500,7 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
 
             Assert!(scan <= (*s).window.add((*s).window_size as usize - 1), c"wild scan");
 
-            len = MAX_MATCH as c_int - strend.offset_from(scan) as c_int;
+            len = (MAX_MATCH as c_int - strend.offset_from(scan) as c_int) as c_uint;
             scan = strend.sub(MAX_MATCH as usize);
 
             if len > best_len {
@@ -509,7 +509,7 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
                 if len >= nice_match {
                     break 'search;
                 }
-                scan_end = ushort!(scan.offset(best_len as isize - 1));
+                scan_end = ushort!(scan.add(best_len as usize).sub(1));
             } else {
                 /*
                  * The probability of finding a match later if we here
@@ -531,8 +531,8 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
         }
     }
 
-    if best_len as uInt <= (*s).lookahead {
-        return best_len as uInt;
+    if best_len <= (*s).lookahead {
+        return best_len;
     }
     (*s).lookahead
 }
