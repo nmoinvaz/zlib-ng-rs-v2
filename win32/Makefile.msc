@@ -18,8 +18,8 @@ SHAREDLIB = zlib1.dll
 IMPLIB    = zdll.lib
 
 CARGO = cargo
-CP = copy /y
 AR = lib
+CP = copy /y
 !if "$(VSCMD_ARG_TGT_ARCH)" == "x86"
 TARGET = i686-pc-windows-msvc
 MACHINE = x86
