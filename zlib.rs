@@ -85,11 +85,11 @@ pub type free_func = Option<unsafe extern "C" fn(opaque: *mut c_void, address: *
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct z_stream {
-    pub next_in: *const Byte, /* next input byte */
+    pub next_in: *const c_uchar, /* next input byte */
     pub avail_in: uInt,      /* number of bytes available at next_in */
     pub total_in: uLong,     /* total number of input bytes read so far */
 
-    pub next_out: *mut Byte, /* next output byte should be put there */
+    pub next_out: *mut c_uchar, /* next output byte should be put there */
     pub avail_out: uInt,     /* remaining free space at next_out */
     pub total_out: uLong,    /* total number of bytes output so far */
 
@@ -118,12 +118,12 @@ pub struct gz_header_s {
     pub time: uLong,         /* modification time */
     pub xflags: c_int,       /* extra flags (not used when writing a gzip file) */
     pub os: c_int,           /* operating system */
-    pub extra: *mut Byte,   /* pointer to extra field or Z_NULL if none */
+    pub extra: *mut c_uchar,   /* pointer to extra field or Z_NULL if none */
     pub extra_len: uInt,     /* extra field length (valid if extra != Z_NULL) */
     pub extra_max: uInt,     /* space at extra (only when reading header) */
-    pub name: *mut Byte,    /* pointer to zero-terminated file name or Z_NULL */
+    pub name: *mut c_uchar,    /* pointer to zero-terminated file name or Z_NULL */
     pub name_max: uInt,      /* space at name (only when reading header) */
-    pub comment: *mut Byte, /* pointer to zero-terminated comment or Z_NULL */
+    pub comment: *mut c_uchar, /* pointer to zero-terminated comment or Z_NULL */
     pub comm_max: uInt,      /* space at comment (only when reading header) */
     pub hcrc: c_int,         /* true if there was or will be a header crc */
     pub done: c_int,         /* true when done reading gzip header (not used
