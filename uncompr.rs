@@ -6,7 +6,7 @@
 /* @(#) $Id$ */
 
 use crate::zlib::*;
-use core::ffi::c_int;
+use core::ffi::{c_int, c_uchar};
 
 /* ===========================================================================
      Decompresses the source buffer into the destination buffer.  sourceLen is
@@ -22,7 +22,7 @@ use core::ffi::c_int;
    buffer, or Z_DATA_ERROR if the input data was corrupted.
 */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn uncompress(dest: *mut Byte, destLen: *mut uLong, source: *const Byte, sourceLen: uLong) -> c_int {
+pub unsafe extern "C" fn uncompress(dest: *mut c_uchar, destLen: *mut uLong, source: *const c_uchar, sourceLen: uLong) -> c_int {
     let mut stream: z_stream = core::mem::zeroed();
     let mut err: c_int;
 
