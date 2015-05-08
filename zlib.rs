@@ -85,7 +85,7 @@ pub type free_func = Option<unsafe extern "C" fn(opaque: *mut c_void, address: *
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct z_stream {
-    pub next_in: *mut Byte, /* next input byte */
+    pub next_in: *const Byte, /* next input byte */
     pub avail_in: uInt,      /* number of bytes available at next_in */
     pub total_in: uLong,     /* total number of input bytes read so far */
 
@@ -93,7 +93,7 @@ pub struct z_stream {
     pub avail_out: uInt,     /* remaining free space at next_out */
     pub total_out: uLong,    /* total number of bytes output so far */
 
-    pub msg: *mut c_char,    /* last error message, NULL if no error */
+    pub msg: *const c_char,  /* last error message, NULL if no error */
     pub state: *mut internal_state, /* not visible by applications */
 
     pub zalloc: alloc_func,  /* used to allocate the internal state */
@@ -989,7 +989,7 @@ pub unsafe fn inflateBackInit(strm: *mut z_stream, windowBits: c_int, window: *m
    the version of the header file.
 */
 
-pub type in_func = Option<unsafe extern "C" fn(in_desc: *mut c_void, buf: *mut *mut c_uchar) -> c_uint>;
+pub type in_func = Option<unsafe extern "C" fn(in_desc: *mut c_void, buf: *mut *const c_uchar) -> c_uint>;
 pub type out_func = Option<unsafe extern "C" fn(out_desc: *mut c_void, buf: *mut c_uchar, len: c_uint) -> c_int>;
 
 pub use crate::infback::inflateBack;
