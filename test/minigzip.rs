@@ -15,7 +15,7 @@
 /* @(#) $Id$ */
 
 use z::zlib::*;
-use std::ffi::{CStr, CString, OsStr, OsString, c_char, c_int, c_uint};
+use std::ffi::{CStr, CString, OsStr, OsString, c_char, c_int, c_uchar, c_uint};
 use std::fs::{File, remove_file};
 use std::io::{Write, stdin, stdout};
 use std::process::exit;
@@ -138,13 +138,13 @@ mod solo {
     }
 
     pub unsafe fn gzwrite(gz: gzFile, buf: voidp, len: c_uint) -> c_int {
-        let mut out: [Byte; BUFLEN] = [0; BUFLEN];
+        let mut out: [c_uchar; BUFLEN] = [0; BUFLEN];
 
         if gz.is_null() || !(*gz).write {
             return 0;
         }
         let strm = &raw mut (*gz).strm;
-        (*strm).next_in = buf as *const Bytef;
+        (*strm).next_in = buf as *const c_uchar;
         (*strm).avail_in = len;
         loop {
             (*strm).next_out = out.as_mut_ptr();
@@ -160,7 +160,7 @@ mod solo {
 
     pub unsafe fn gzread(gz: gzFile, buf: voidp, len: c_uint) -> c_int {
         let mut ret: c_int;
-        let mut r#in: [Byte; 1] = [0];
+        let mut r#in: [c_uchar; 1] = [0];
 
         if gz.is_null() || (*gz).write {
             return 0;
@@ -169,7 +169,7 @@ mod solo {
             return 0;
         }
         let strm = &raw mut (*gz).strm;
-        (*strm).next_out = buf as *mut Bytef;
+        (*strm).next_out = buf as *mut c_uchar;
         (*strm).avail_out = len;
         loop {
             if (*gz).file.read(&mut r#in).unwrap_or(0) == 0 {
@@ -194,7 +194,7 @@ mod solo {
     }
 
     pub unsafe fn gzclose(gz: gzFile) -> c_int {
-        let mut out: [Byte; BUFLEN] = [0; BUFLEN];
+        let mut out: [c_uchar; BUFLEN] = [0; BUFLEN];
 
         if gz.is_null() {
             return Z_STREAM_ERROR;
@@ -257,7 +257,7 @@ fn c_string(s: &OsStr) -> CString {
  */
 
 unsafe fn gz_compress(mut r#in: impl Input, out: gzFile) {
-    let mut buf: [Byte; BUFLEN] = [0; BUFLEN];
+    let mut buf: [c_uchar; BUFLEN] = [0; BUFLEN];
     let mut len: usize;
 
     #[cfg(feature = "use_mmap")]
@@ -339,7 +339,7 @@ unsafe fn gz_compress_mmap(r#in: &impl Input, out: gzFile) -> c_int {
  * Uncompress input to output then close both files.
  */
 unsafe fn gz_uncompress(r#in: gzFile, mut out: impl Write) {
-    let mut buf: [Byte; BUFLEN] = [0; BUFLEN];
+    let mut buf: [c_uchar; BUFLEN] = [0; BUFLEN];
     let mut len: c_int;
 
     loop {

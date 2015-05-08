@@ -6,7 +6,7 @@
 /* @(#) $Id$ */
 
 use z::zlib::*;
-use std::ffi::{CStr, CString, c_int, c_uint};
+use std::ffi::{CStr, CString, c_int, c_uchar, c_uint};
 #[cfg(feature = "with_gzfileop")]
 use std::ffi::{c_char, c_void};
 use std::process::exit;
@@ -28,14 +28,14 @@ static hello: &CStr = c"hello, hello!";
 static dictionary: &CStr = c"hello";
 static mut dictId: uLong = 0; /* Adler32 value of the dictionary */
 
-fn strcpy(dest: &mut [Byte], source: &CStr) {
+fn strcpy(dest: &mut [c_uchar], source: &CStr) {
     let source = source.to_bytes_with_nul();
     dest[..source.len()].copy_from_slice(source);
 }
 
 const TESTFILE: &CStr = c"foo.gz";
 
-fn string(s: &[Byte]) -> &CStr {
+fn string(s: &[c_uchar]) -> &CStr {
     CStr::from_bytes_until_nul(s).unwrap()
 }
 
@@ -47,13 +47,13 @@ static zfree: free_func = None;
 /* ===========================================================================
  * Test compress() and uncompress()
  */
-unsafe fn test_compress(compr: &mut [Byte], uncompr: &mut [Byte]) {
+unsafe fn test_compress(compr: &mut [c_uchar], uncompr: &mut [c_uchar]) {
     let mut comprLen: uLong = compr.len() as uLong;
     let mut uncomprLen: uLong = uncompr.len() as uLong;
     let mut err: c_int;
     let len: uLong = hello.count_bytes() as uLong + 1;
 
-    err = compress(compr.as_mut_ptr(), &mut comprLen, hello.as_ptr() as *const Bytef, len);
+    err = compress(compr.as_mut_ptr(), &mut comprLen, hello.as_ptr() as *const c_uchar, len);
     CHECK_ERR!(err, "compress");
 
     strcpy(uncompr, c"garbage");
@@ -75,7 +75,7 @@ unsafe fn test_compress(compr: &mut [Byte], uncompr: &mut [Byte]) {
 #[cfg(feature = "with_gzfileop")]
 unsafe fn test_gzio(
     fname: &CStr,
-    uncompr: &mut [Byte],
+    uncompr: &mut [c_uchar],
 ) {
     #[cfg(feature = "no_gzcompress")]
     eprintln!("NO_GZCOMPRESS -- gz* functions cannot compress");
@@ -157,7 +157,7 @@ unsafe fn test_gzio(
 /* ===========================================================================
  * Test deflate() with small buffers
  */
-unsafe fn test_deflate(compr: &mut [Byte]) {
+unsafe fn test_deflate(compr: &mut [c_uchar]) {
     let mut c_stream: z_stream = std::mem::zeroed(); /* compression stream */
     let mut err: c_int;
     let len: uLong = hello.count_bytes() as uLong + 1;
@@ -169,7 +169,7 @@ unsafe fn test_deflate(compr: &mut [Byte]) {
     err = deflateInit(&mut c_stream, Z_DEFAULT_COMPRESSION);
     CHECK_ERR!(err, "deflateInit");
 
-    c_stream.next_in = hello.as_ptr() as *const Bytef;
+    c_stream.next_in = hello.as_ptr() as *const c_uchar;
     c_stream.next_out = compr.as_mut_ptr();
 
     while c_stream.total_in != len && c_stream.total_out < compr.len() as uLong {
@@ -195,7 +195,7 @@ unsafe fn test_deflate(compr: &mut [Byte]) {
 /* ===========================================================================
  * Test inflate() with small buffers
  */
-unsafe fn test_inflate(compr: &mut [Byte], uncompr: &mut [Byte]) {
+unsafe fn test_inflate(compr: &mut [c_uchar], uncompr: &mut [c_uchar]) {
     let mut err: c_int;
     let mut d_stream: z_stream = std::mem::zeroed(); /* decompression stream */
 
@@ -236,7 +236,7 @@ unsafe fn test_inflate(compr: &mut [Byte], uncompr: &mut [Byte]) {
 /* ===========================================================================
  * Test deflate() with large buffers and dynamic change of compression level
  */
-unsafe fn test_large_deflate(compr: &mut [Byte], uncompr: &mut [Byte]) {
+unsafe fn test_large_deflate(compr: &mut [c_uchar], uncompr: &mut [c_uchar]) {
     let mut c_stream: z_stream = std::mem::zeroed(); /* compression stream */
     let mut err: c_int;
 
@@ -288,7 +288,7 @@ unsafe fn test_large_deflate(compr: &mut [Byte], uncompr: &mut [Byte]) {
 /* ===========================================================================
  * Test inflate() with large buffers
  */
-unsafe fn test_large_inflate(compr: &mut [Byte], uncompr: &mut [Byte]) {
+unsafe fn test_large_inflate(compr: &mut [c_uchar], uncompr: &mut [c_uchar]) {
     let mut err: c_int;
     let mut d_stream: z_stream = std::mem::zeroed(); /* decompression stream */
 
@@ -328,7 +328,7 @@ unsafe fn test_large_inflate(compr: &mut [Byte], uncompr: &mut [Byte]) {
 /* ===========================================================================
  * Test deflate() with full flush
  */
-unsafe fn test_flush(compr: &mut [Byte], comprLen: &mut usize) {
+unsafe fn test_flush(compr: &mut [c_uchar], comprLen: &mut usize) {
     let mut c_stream: z_stream = std::mem::zeroed(); /* compression stream */
     let mut err: c_int;
     let len: c_int = hello.count_bytes() as c_int + 1;
@@ -340,7 +340,7 @@ unsafe fn test_flush(compr: &mut [Byte], comprLen: &mut usize) {
     err = deflateInit(&mut c_stream, Z_DEFAULT_COMPRESSION);
     CHECK_ERR!(err, "deflateInit");
 
-    c_stream.next_in = hello.as_ptr() as *const Bytef;
+    c_stream.next_in = hello.as_ptr() as *const c_uchar;
     c_stream.next_out = compr.as_mut_ptr();
     c_stream.avail_in = 3;
     c_stream.avail_out = *comprLen as uInt;
@@ -363,7 +363,7 @@ unsafe fn test_flush(compr: &mut [Byte], comprLen: &mut usize) {
 /* ===========================================================================
  * Test inflateSync()
  */
-unsafe fn test_sync(compr: &mut [Byte], uncompr: &mut [Byte]) {
+unsafe fn test_sync(compr: &mut [c_uchar], uncompr: &mut [c_uchar]) {
     let mut err: c_int;
     let mut d_stream: z_stream = std::mem::zeroed(); /* decompression stream */
 
@@ -404,7 +404,7 @@ unsafe fn test_sync(compr: &mut [Byte], uncompr: &mut [Byte]) {
 /* ===========================================================================
  * Test deflate() with preset dictionary
  */
-unsafe fn test_dict_deflate(compr: &mut [Byte]) {
+unsafe fn test_dict_deflate(compr: &mut [c_uchar]) {
     let mut c_stream: z_stream = std::mem::zeroed(); /* compression stream */
     let mut err: c_int;
 
@@ -416,14 +416,14 @@ unsafe fn test_dict_deflate(compr: &mut [Byte]) {
     CHECK_ERR!(err, "deflateInit");
 
     err = deflateSetDictionary(&mut c_stream,
-                               dictionary.as_ptr() as *const Bytef, dictionary.count_bytes() as uInt + 1);
+                               dictionary.as_ptr() as *const c_uchar, dictionary.count_bytes() as uInt + 1);
     CHECK_ERR!(err, "deflateSetDictionary");
 
     dictId = c_stream.adler as uLong;
     c_stream.next_out = compr.as_mut_ptr();
     c_stream.avail_out = compr.len() as uInt;
 
-    c_stream.next_in = hello.as_ptr() as *const Bytef;
+    c_stream.next_in = hello.as_ptr() as *const c_uchar;
     c_stream.avail_in = hello.count_bytes() as uInt + 1;
 
     err = deflate(&mut c_stream, Z_FINISH);
@@ -438,7 +438,7 @@ unsafe fn test_dict_deflate(compr: &mut [Byte]) {
 /* ===========================================================================
  * Test inflate() with a preset dictionary
  */
-unsafe fn test_dict_inflate(compr: &mut [Byte], uncompr: &mut [Byte]) {
+unsafe fn test_dict_inflate(compr: &mut [c_uchar], uncompr: &mut [c_uchar]) {
     let mut err: c_int;
     let mut d_stream: z_stream = std::mem::zeroed(); /* decompression stream */
 
@@ -467,7 +467,7 @@ unsafe fn test_dict_inflate(compr: &mut [Byte], uncompr: &mut [Byte]) {
                 eprint!("unexpected dictionary");
                 exit(1);
             }
-            err = inflateSetDictionary(&mut d_stream, dictionary.as_ptr() as *const Bytef,
+            err = inflateSetDictionary(&mut d_stream, dictionary.as_ptr() as *const c_uchar,
                                        dictionary.count_bytes() as uInt + 1);
         }
         CHECK_ERR!(err, "inflate with dict");
@@ -495,8 +495,8 @@ fn main() {
     let mut comprLen: usize = 10000 * size_of::<c_int>(); /* don't overflow on MSDOS */
     let uncomprLen: usize = comprLen;
     static myVersion: &CStr = ZLIB_VERSION;
-    let mut compr: Vec<Byte> = vec![0; comprLen];
-    let mut uncompr: Vec<Byte> = vec![0; uncomprLen];
+    let mut compr: Vec<c_uchar> = vec![0; comprLen];
+    let mut uncompr: Vec<c_uchar> = vec![0; uncomprLen];
     /* compr and uncompr are cleared to avoid reading uninitialized
      * data and to ensure that uncompr compresses well.
      */
