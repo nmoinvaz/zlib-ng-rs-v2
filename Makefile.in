@@ -144,7 +144,7 @@ clean:
 	rm -f *.profraw *.profdata
 
 maintainer-clean: distclean
-distclean: clean
+distclean:	clean docs
 	rm -f zlib.pc configure.log
 	-@rm -f .DS_Store
 # Reset Makefile if building inside source tree
