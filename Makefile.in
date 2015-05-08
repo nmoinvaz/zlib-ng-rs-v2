@@ -25,6 +25,13 @@ STATICLIB=libz.a
 SHAREDLIB=libz.so
 SHAREDLIBV=libz.so.1.2.8
 SHAREDLIBM=libz.so.1
+IMPORTLIB=
+ifneq ($(IMPORTLIB),)
+	SHAREDTARGET=$(SHAREDLIB)
+else
+	SHAREDTARGET=$(SHAREDLIBV)
+endif
+
 LIBS=$(STATICLIB) $(SHAREDLIBV)
 
 LDCONFIG=ldconfig
@@ -36,6 +43,7 @@ SRCDIR=.
 
 prefix=/usr/local
 exec_prefix = ${prefix}
+bindir = ${exec_prefix}/bin
 libdir = ${exec_prefix}/lib
 sharedlibdir = ${libdir}
 includedir = ${prefix}/include
@@ -51,7 +59,7 @@ all: static shared
 
 static: example$(EXE) minigzip$(EXE)
 
-shared: $(SHAREDLIBV)
+shared: $(SHAREDTARGET)
 
 check: test
 
@@ -76,16 +84,23 @@ cover: infcover
 	llvm-profdata merge -o infcover.profdata *.profraw
 	llvm-cov show ./infcover -instr-profile=infcover.profdata $(SRCDIR)/inf*.rs
 
-libz.a: $(SRCS) $(SRCDIR)/Cargo.toml
+$(STATICLIB): $(SRCS) $(SRCDIR)/Cargo.toml
 	$(CARGO) build $(CARGOFLAGS) --lib
 	cp $(TARGET)/$@ $@
 
-$(SHAREDLIBV): $(SRCS) $(SRCDIR)/Cargo.toml
-	$(LDSHARED) $(CARGOFLAGS) --lib
-	cp `ls $(TARGET)/libz.so $(TARGET)/libz.dylib 2>/dev/null` $@
+$(SHAREDTARGET): $(SRCS) $(SRCDIR)/Cargo.toml
+ifneq ($(IMPORTLIB),)
+	printf 'LIBRARY "%s"\nEXPORTS\n' $@ > dllname.def
+endif
+	$(LDSHARED) $(CARGOFLAGS) --lib $(if $(IMPORTLIB),-- -Clink-arg=$(abspath dllname.def))
+	cp `ls $(TARGET)/libz.so $(TARGET)/libz.dylib $(TARGET)/z.dll 2>/dev/null` $@
+ifeq ($(IMPORTLIB),)
 	rm -f $(SHAREDLIB) $(SHAREDLIBM)
 	ln -s $@ $(SHAREDLIB)
 	ln -s $@ $(SHAREDLIBM)
+else
+	cp $(TARGET)/libz.dll.a $(IMPORTLIB)
+endif
 
 example$(EXE): $(SRCDIR)/test/example.rs $(STATICLIB)
 	$(CARGO) build $(CARGOFLAGS) --bin example
@@ -103,16 +118,27 @@ install-libs: $(LIBS)
 	-@if [ ! -d $(DESTDIR)$(pkgconfigdir) ]; then mkdir -p $(DESTDIR)$(pkgconfigdir); fi
 	cp $(STATICLIB) $(DESTDIR)$(libdir)
 	chmod 644 $(DESTDIR)$(libdir)/$(STATICLIB)
-	-@if test -n "$(SHAREDLIBV)"; then \
-	  cp $(SHAREDLIBV) $(DESTDIR)$(sharedlibdir); \
-	  echo "cp $(SHAREDLIBV) $(DESTDIR)$(sharedlibdir)"; \
-	  chmod 755 $(DESTDIR)$(sharedlibdir)/$(SHAREDLIBV); \
-	  echo "chmod 755 $(DESTDIR)$(sharedlibdir)/$(SHAREDLIBV)"; \
-	  rm -f $(DESTDIR)$(sharedlibdir)/$(SHAREDLIB) $(DESTDIR)$(sharedlibdir)/$(SHAREDLIBM); \
-	  ln -s $(SHAREDLIBV) $(DESTDIR)$(sharedlibdir)/$(SHAREDLIB); \
-	  ln -s $(SHAREDLIBV) $(DESTDIR)$(sharedlibdir)/$(SHAREDLIBM); \
-	  ($(LDCONFIG) || true)  >/dev/null 2>&1; \
-	fi
+ifneq ($(SHAREDTARGET),)
+ifneq ($(IMPORTLIB),)
+	cp $(IMPORTLIB) $(DESTDIR)$(sharedlibdir)
+	echo "cp $(IMPORTLIB) $(DESTDIR)$(sharedlibdir)"
+	chmod 644 $(DESTDIR)$(sharedlibdir)/$(IMPORTLIB)
+	-@if [ ! -d $(DESTDIR)$(bindir) ]; then mkdir -p $(DESTDIR)$(bindir); fi
+	cp $(SHAREDTARGET) $(DESTDIR)$(bindir)
+	echo "cp $(SHAREDTARGET) $(DESTDIR)$(bindir)"
+	chmod 755 $(DESTDIR)$(bindir)/$(SHAREDTARGET)
+	echo "chmod 755 $(DESTDIR)$(bindir)/$(SHAREDTARGET)"
+else
+	cp $(SHAREDTARGET) $(DESTDIR)$(sharedlibdir)
+	echo "cp $(SHAREDTARGET) $(DESTDIR)$(sharedlibdir)"
+	chmod 644 $(DESTDIR)$(sharedlibdir)/$(SHAREDTARGET)
+	echo "chmod 644 $(DESTDIR)$(sharedlibdir)/$(SHAREDTARGET)"
+	rm -f $(DESTDIR)$(sharedlibdir)/$(SHAREDLIB) $(DESTDIR)$(sharedlibdir)/$(SHAREDLIBM)
+	ln -s $(SHAREDLIBV) $(DESTDIR)$(sharedlibdir)/$(SHAREDLIB)
+	ln -s $(SHAREDLIBV) $(DESTDIR)$(sharedlibdir)/$(SHAREDLIBM)
+	($(LDCONFIG) || true)  >/dev/null 2>&1
+endif
+endif
 	cp $(SRCDIR)/zlib.3 $(DESTDIR)$(man3dir)
 	chmod 644 $(DESTDIR)$(man3dir)/zlib.3
 	cp zlib.pc $(DESTDIR)$(pkgconfigdir)
@@ -122,10 +148,20 @@ install-libs: $(LIBS)
 install: install-libs
 
 uninstall:
-	cd $(DESTDIR)$(libdir) && rm -f libz.a; \
+	cd $(DESTDIR)$(libdir) && rm -f $(STATICLIB); \
 	if test -n "$(SHAREDLIBV)" -a -f $(SHAREDLIBV); then \
 	  rm -f $(SHAREDLIBV) $(SHAREDLIB) $(SHAREDLIBM); \
 	fi
+ifneq ($(IMPORTLIB),)
+	cd $(DESTDIR)$(sharedlibdir); \
+	if test -n "$(SHAREDLIB)" -a -f $(IMPORTLIB); then \
+	  rm -f $(IMPORTLIB); \
+	fi
+	cd $(DESTDIR)$(bindir); \
+	if test -n "$(SHAREDLIB)" -a -f $(SHAREDLIB); then \
+	  rm -f $(SHAREDLIB); \
+	fi
+endif
 	cd $(DESTDIR)$(man3dir) && rm -f zlib.3
 	cd $(DESTDIR)$(pkgconfigdir) && rm -f zlib.pc
 
@@ -139,6 +175,7 @@ clean:
 	$(CARGO) clean --manifest-path $(SRCDIR)/Cargo.toml --target-dir target
 	rm -f *~ example$(EXE) minigzip$(EXE) \
 	   infcover \
+	   $(STATICLIB) $(IMPORTLIB) $(SHAREDTARGET) $(SHAREDLIB) $(SHAREDLIBV) $(SHAREDLIBM) \
 	   libz.* foo.gz so_locations \
 	   maketree
 	rm -f *.profraw *.profdata
