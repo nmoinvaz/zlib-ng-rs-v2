@@ -39,6 +39,10 @@ if [ -n "${CHOST}" ]; then
 fi
 
 STATICLIB=libz.a
+
+# destination name for windows import library
+IMPORTLIB=
+
 VER=`sed -n -e '/ZLIB_VERSION:/s/.*"\(.*\)".*/\1/p' < $SRCDIR/zlib.rs`
 VER3=`sed -n -e '/ZLIB_VERSION:/s/.*"\([0-9]*\\.[0-9]*\\.[0-9]*\).*/\1/p' < $SRCDIR/zlib.rs`
 VER2=`sed -n -e '/ZLIB_VERSION:/s/.*"\([0-9]*\\.[0-9]*\)\\..*/\1/p' < $SRCDIR/zlib.rs`
@@ -46,6 +50,7 @@ VER1=`sed -n -e '/ZLIB_VERSION:/s/.*"\([0-9]*\)\\..*/\1/p' < $SRCDIR/zlib.rs`
 LDCONFIG=${LDCONFIG-"ldconfig"}
 prefix=${prefix-/usr/local}
 exec_prefix=${exec_prefix-'${prefix}'}
+bindir=${bindir-'${exec_prefix}/bin'}
 libdir=${libdir-'${exec_prefix}/lib'}
 sharedlibdir=${sharedlibdir-'${libdir}'}
 includedir=${includedir-'${prefix}/include'}
@@ -115,7 +120,23 @@ Linux* | linux* | GNU | GNU/* | solaris*)
 *BSD | *bsd* | DragonFly)
            LDSHARED=${LDSHARED-"env RUSTFLAGS=-Clinker=$BUILDDIR/ldshared-gcc $CARGO rustc --crate-type cdylib"}
            LDCONFIG="ldconfig -m";;
-CYGWIN* | Cygwin* | cygwin* | OS/2* | MINGW* | mingw*)
+CYGWIN* | Cygwin* | cygwin* | OS/2*)
+           shared_ext='.dll'
+           SHAREDLIB=cygz$shared_ext
+           IMPORTLIB='libz.dll.a'
+           LDSHARED=${LDSHARED-"$CARGO rustc --crate-type cdylib"}
+           EXE='.exe';;
+MSYS* | msys*)
+           shared_ext='.dll'
+           SHAREDLIB=msys-z$shared_ext
+           IMPORTLIB='libz.dll.a'
+           LDSHARED=${LDSHARED-"$CARGO rustc --crate-type cdylib"}
+           EXE='.exe';;
+MINGW* | mingw*)
+           shared_ext='.dll'
+           SHAREDLIB=libz-$VER1$shared_ext
+           IMPORTLIB='libz.dll.a'
+           LDSHARED=${LDSHARED-"$CARGO rustc --crate-type cdylib"}
            EXE='.exe';;
 Darwin* | darwin*)
            shared_ext='.dylib'
@@ -372,6 +393,7 @@ echo LDSHARED = $LDSHARED >> configure.log
 echo SHAREDLIB = $SHAREDLIB >> configure.log
 echo SHAREDLIBM = $SHAREDLIBM >> configure.log
 echo SHAREDLIBV = $SHAREDLIBV >> configure.log
+echo IMPORTLIB = $IMPORTLIB >> configure.log
 echo STATICLIB = $STATICLIB >> configure.log
 echo TARGET = $TARGET >> configure.log
 echo TEST = $TEST >> configure.log
@@ -398,11 +420,13 @@ sed < $SRCDIR/Makefile.in "
 /^SHAREDLIB *=/s#=.*#=$SHAREDLIB#
 /^SHAREDLIBV *=/s#=.*#=$SHAREDLIBV#
 /^SHAREDLIBM *=/s#=.*#=$SHAREDLIBM#
+/^IMPORTLIB *=/s#=.*#=$IMPORTLIB#
 /^LDCONFIG *=/s#=.*#=$LDCONFIG#
 /^EXE *=/s#=.*#=$EXE#
 /^SRCDIR *=/s#=.*#=$SRCDIR#
 /^prefix *=/s#=.*#=$prefix#
 /^exec_prefix *=/s#=.*#=$exec_prefix#
+/^bindir *=/s#=.*#=$bindir#
 /^libdir *=/s#=.*#=$libdir#
 /^sharedlibdir *=/s#=.*#=$sharedlibdir#
 /^includedir *=/s#=.*#=$includedir#
@@ -414,6 +438,7 @@ sed < $SRCDIR/Makefile.in "
 sed < $SRCDIR/zlib.pc.in "
 /^prefix *=/s#=.*#=$prefix#
 /^exec_prefix *=/s#=.*#=$exec_prefix#
+/^bindir *=/s#=.*#=$bindir#
 /^libdir *=/s#=.*#=$libdir#
 /^sharedlibdir *=/s#=.*#=$sharedlibdir#
 /^includedir *=/s#=.*#=$includedir#
