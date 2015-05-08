@@ -5,7 +5,7 @@
 
 /* @(#) $Id$ */
 
-use core::ffi::{c_char, c_int, c_long, c_uint, c_ulong, c_void};
+use core::ffi::{c_char, c_int, c_long, c_uchar, c_uint, c_ulong, c_void};
 
 /* Maximum value for memLevel in deflateInit2 */
 pub const MAX_MEM_LEVEL: c_int = 9;
@@ -32,11 +32,13 @@ pub const MAX_WBITS: c_int = 15; /* 32K LZ77 window */
 
                         /* Type declarations */
 
-pub type Byte = u8;       /* 8 bits */
+/* For something that still uses them. */
+pub type Byte = c_uchar;
+pub type Bytef = c_uchar;
+
 pub type uInt = c_uint;   /* 16 bits or more */
 pub type uLong = c_ulong; /* 32 bits or more */
 
-pub type Bytef = Byte;
 pub type charf = c_char;
 pub type intf = c_int;
 pub type uIntf = uInt;
