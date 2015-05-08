@@ -17,7 +17,7 @@ use crate::inflate::{inflate_mode::*, *};
 use crate::inftrees::{codetype::*, *};
 use crate::zutil::*;
 use core::ffi::{c_char, c_int, c_uchar, c_uint, c_ulong, c_ushort, c_void};
-use core::ptr::{copy_nonoverlapping, null_mut};
+use core::ptr::{copy_nonoverlapping, null, null_mut};
 
 /*
    strm provides memory allocation functions in zalloc and zfree, or
@@ -44,7 +44,7 @@ pub unsafe extern "C" fn inflateBackInit_(
         windowBits < 8 || windowBits > 15 {
         return Z_STREAM_ERROR;
     }
-    (*strm).msg = null_mut(); /* in case we return an error */
+    (*strm).msg = null(); /* in case we return an error */
     if (*strm).zalloc.is_none() {
         (*strm).zalloc = Some(zcalloc);
         (*strm).opaque = null_mut();
@@ -175,7 +175,7 @@ pub unsafe extern "C" fn inflateBack(
     out_desc: *mut c_void,
 ) -> c_int {
     let state: *mut inflate_state;
-    let mut next: *mut c_uchar; /* next input */
+    let mut next: *const c_uchar; /* next input */
     let mut put: *mut c_uchar;  /* next output */
     let mut have: c_uint;       /* available input */
     let mut left: c_uint;       /* available output */
@@ -254,7 +254,7 @@ pub unsafe extern "C" fn inflateBack(
     state = (*strm).state as *mut inflate_state;
 
     /* Reset the state */
-    (*strm).msg = null_mut();
+    (*strm).msg = null();
     (*state).mode = TYPE;
     (*state).last = 0;
     (*state).whave = 0;
@@ -348,7 +348,7 @@ pub unsafe extern "C" fn inflateBack(
                         (*state).mode = TABLE;
                     }
                     _ => {
-                        (*strm).msg = c"invalid block type".as_ptr().cast_mut();
+                        (*strm).msg = c"invalid block type".as_ptr();
                         (*state).mode = BAD;
                     }
                 }
@@ -360,7 +360,7 @@ pub unsafe extern "C" fn inflateBack(
                 BYTEBITS!(); /* go to byte boundary */
                 NEEDBITS!(32);
                 if (hold & 0xffff) != ((hold >> 16) ^ 0xffff) {
-                    (*strm).msg = c"invalid stored block lengths".as_ptr().cast_mut();
+                    (*strm).msg = c"invalid stored block lengths".as_ptr();
                     (*state).mode = BAD;
                     continue;
                 }
@@ -400,7 +400,7 @@ pub unsafe extern "C" fn inflateBack(
                 (*state).ncode = BITS!(4) + 4;
                 DROPBITS!(4);
                 if cfg!(not(feature = "pkzip_bug_workaround")) && ((*state).nlen > 286 || (*state).ndist > 30) {
-                    (*strm).msg = c"too many length or distance symbols".as_ptr().cast_mut();
+                    (*strm).msg = c"too many length or distance symbols".as_ptr();
                     (*state).mode = BAD;
                     continue;
                 }
@@ -424,7 +424,7 @@ pub unsafe extern "C" fn inflateBack(
                 ret = inflate_table(CODES, &raw mut (*state).lens as *mut c_ushort, 19, &raw mut (*state).next,
                                     &raw mut (*state).lenbits, &raw mut (*state).work as *mut c_ushort);
                 if ret != 0 {
-                    (*strm).msg = c"invalid code lengths set".as_ptr().cast_mut();
+                    (*strm).msg = c"invalid code lengths set".as_ptr();
                     (*state).mode = BAD;
                     continue;
                 }
@@ -449,7 +449,7 @@ pub unsafe extern "C" fn inflateBack(
                             NEEDBITS!(here.bits + 2);
                             DROPBITS!(here.bits);
                             if (*state).have == 0 {
-                                (*strm).msg = c"invalid bit length repeat".as_ptr().cast_mut();
+                                (*strm).msg = c"invalid bit length repeat".as_ptr();
                                 (*state).mode = BAD;
                                 break;
                             }
@@ -470,7 +470,7 @@ pub unsafe extern "C" fn inflateBack(
                             DROPBITS!(7);
                         }
                         if (*state).have + copy > (*state).nlen + (*state).ndist {
-                            (*strm).msg = c"invalid bit length repeat".as_ptr().cast_mut();
+                            (*strm).msg = c"invalid bit length repeat".as_ptr();
                             (*state).mode = BAD;
                             break;
                         }
@@ -489,7 +489,7 @@ pub unsafe extern "C" fn inflateBack(
 
                 /* check for end-of-block code (better have one) */
                 if (*state).lens[256] == 0 {
-                    (*strm).msg = c"invalid code -- missing end-of-block".as_ptr().cast_mut();
+                    (*strm).msg = c"invalid code -- missing end-of-block".as_ptr();
                     (*state).mode = BAD;
                     continue;
                 }
@@ -503,7 +503,7 @@ pub unsafe extern "C" fn inflateBack(
                 ret = inflate_table(LENS, &raw mut (*state).lens as *mut c_ushort, (*state).nlen, &raw mut (*state).next,
                                     &raw mut (*state).lenbits, &raw mut (*state).work as *mut c_ushort);
                 if ret != 0 {
-                    (*strm).msg = c"invalid literal/lengths set".as_ptr().cast_mut();
+                    (*strm).msg = c"invalid literal/lengths set".as_ptr();
                     (*state).mode = BAD;
                     continue;
                 }
@@ -512,7 +512,7 @@ pub unsafe extern "C" fn inflateBack(
                 ret = inflate_table(DISTS, (&raw mut (*state).lens as *mut c_ushort).add((*state).nlen as usize), (*state).ndist,
                                     &raw mut (*state).next, &raw mut (*state).distbits, &raw mut (*state).work as *mut c_ushort);
                 if ret != 0 {
-                    (*strm).msg = c"invalid distances set".as_ptr().cast_mut();
+                    (*strm).msg = c"invalid distances set".as_ptr();
                     (*state).mode = BAD;
                     continue;
                 }
@@ -576,7 +576,7 @@ pub unsafe extern "C" fn inflateBack(
 
                 /* invalid code */
                 if here.op & 64 != 0 {
-                    (*strm).msg = c"invalid literal/length code".as_ptr().cast_mut();
+                    (*strm).msg = c"invalid literal/length code".as_ptr();
                     (*state).mode = BAD;
                     continue;
                 }
@@ -612,7 +612,7 @@ pub unsafe extern "C" fn inflateBack(
                 }
                 DROPBITS!(here.bits);
                 if here.op & 64 != 0 {
-                    (*strm).msg = c"invalid distance code".as_ptr().cast_mut();
+                    (*strm).msg = c"invalid distance code".as_ptr();
                     (*state).mode = BAD;
                     continue;
                 }
@@ -626,7 +626,7 @@ pub unsafe extern "C" fn inflateBack(
                     DROPBITS!((*state).extra);
                 }
                 if (*state).offset > (*state).wsize - (if (*state).whave < (*state).wsize { left } else { 0 }) {
-                    (*strm).msg = c"invalid distance too far back".as_ptr().cast_mut();
+                    (*strm).msg = c"invalid distance too far back".as_ptr();
                     (*state).mode = BAD;
                     continue;
                 }

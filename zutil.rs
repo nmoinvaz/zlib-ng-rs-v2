@@ -26,7 +26,7 @@ macro_rules! ERR_MSG {
 
 macro_rules! ERR_RETURN {
     ($strm:expr, $err:expr) => {{
-        (*$strm).msg = ERR_MSG!($err).cast_mut();
+        (*$strm).msg = ERR_MSG!($err);
         return $err;
     }};
 }
