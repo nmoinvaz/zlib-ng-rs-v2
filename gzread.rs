@@ -52,7 +52,7 @@ unsafe fn gz_avail(state: gz_statep) -> c_int {
     if (*state).eof == 0 {
         if (*strm).avail_in != 0 {      /* copy what's there to the start */
             let mut p: *mut c_uchar = (*state).r#in;
-            let mut q: *mut c_uchar = (*strm).next_in;
+            let mut q: *const c_uchar = (*strm).next_in;
             let mut n: c_uint = (*strm).avail_in;
             loop {
                 *p = *q;
@@ -108,7 +108,7 @@ unsafe fn gz_look(state: gz_statep) -> c_int {
         (*state).strm.zfree = None;
         (*state).strm.opaque = null_mut();
         (*state).strm.avail_in = 0;
-        (*state).strm.next_in = null_mut();
+        (*state).strm.next_in = null();
         if inflateInit2(&raw mut (*state).strm, 15 + 16) != Z_OK { /* gunzip */
             free((*state).out as *mut c_void);
             free((*state).r#in as *mut c_void);
