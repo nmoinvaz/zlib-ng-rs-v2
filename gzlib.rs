@@ -217,7 +217,7 @@ pub unsafe extern "C" fn gzdopen(fd: c_int, mode: *const c_char) -> gzFile {
 }
 
 /* -- see zlib.rs -- */
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "cygwin"))]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn gzopen_w(path: *const u16, mode: *const c_char) -> gzFile {
     gz_open(path as *const c_void, -2, mode)
