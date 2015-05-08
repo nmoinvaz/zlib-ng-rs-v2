@@ -169,7 +169,7 @@ unsafe fn test_deflate(compr: &mut [Byte]) {
     err = deflateInit(&mut c_stream, Z_DEFAULT_COMPRESSION);
     CHECK_ERR!(err, "deflateInit");
 
-    c_stream.next_in = hello.as_ptr() as *mut Bytef;
+    c_stream.next_in = hello.as_ptr() as *const Bytef;
     c_stream.next_out = compr.as_mut_ptr();
 
     while c_stream.total_in != len && c_stream.total_out < compr.len() as uLong {
@@ -340,7 +340,7 @@ unsafe fn test_flush(compr: &mut [Byte], comprLen: &mut usize) {
     err = deflateInit(&mut c_stream, Z_DEFAULT_COMPRESSION);
     CHECK_ERR!(err, "deflateInit");
 
-    c_stream.next_in = hello.as_ptr() as *mut Bytef;
+    c_stream.next_in = hello.as_ptr() as *const Bytef;
     c_stream.next_out = compr.as_mut_ptr();
     c_stream.avail_in = 3;
     c_stream.avail_out = *comprLen as uInt;
@@ -423,7 +423,7 @@ unsafe fn test_dict_deflate(compr: &mut [Byte]) {
     c_stream.next_out = compr.as_mut_ptr();
     c_stream.avail_out = compr.len() as uInt;
 
-    c_stream.next_in = hello.as_ptr() as *mut Bytef;
+    c_stream.next_in = hello.as_ptr() as *const Bytef;
     c_stream.avail_in = hello.count_bytes() as uInt + 1;
 
     err = deflate(&mut c_stream, Z_FINISH);
