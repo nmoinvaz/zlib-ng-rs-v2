@@ -732,7 +732,7 @@ pub unsafe extern "C" fn deflateInit2_(
         return Z_STREAM_ERROR;
     }
 
-    (*strm).msg = core::ptr::null_mut();
+    (*strm).msg = core::ptr::null();
     if (*strm).zalloc.is_none() {
         (*strm).zalloc = Some(zcalloc);
         (*strm).opaque = core::ptr::null_mut();
@@ -804,7 +804,7 @@ pub unsafe extern "C" fn deflateInit2_(
     if (*s).window.is_null() || (*s).prev.is_null() || (*s).head.is_null() ||
         (*s).pending_buf.is_null() {
         (*s).status = FINISH_STATE;
-        (*strm).msg = ERR_MSG!(Z_MEM_ERROR).cast_mut();
+        (*strm).msg = ERR_MSG!(Z_MEM_ERROR);
         deflateEnd(strm);
         return Z_MEM_ERROR;
     }
@@ -830,7 +830,7 @@ pub unsafe extern "C" fn deflateSetDictionary(
     let mut n: uInt;
     let wrap: c_int;
     let avail: c_uint;
-    let next: *mut c_uchar;
+    let next: *const c_uchar;
 
     if strm.is_null() || (*strm).state.is_null() || dictionary.is_null() {
         return Z_STREAM_ERROR;
@@ -863,7 +863,7 @@ pub unsafe extern "C" fn deflateSetDictionary(
     avail = (*strm).avail_in;
     next = (*strm).next_in;
     (*strm).avail_in = dictLength;
-    (*strm).next_in = dictionary as *mut Byte;
+    (*strm).next_in = dictionary;
     fill_window(s);
     while (*s).lookahead >= MIN_MATCH {
         str = (*s).strstart;
@@ -907,7 +907,7 @@ pub unsafe extern "C" fn deflateResetKeep(strm: *mut z_stream) -> c_int {
 
     (*strm).total_out = 0;
     (*strm).total_in = 0;
-    (*strm).msg = core::ptr::null_mut(); /* use zfree if we ever allocate msg dynamically */
+    (*strm).msg = core::ptr::null(); /* use zfree if we ever allocate msg dynamically */
     (*strm).data_type = Z_UNKNOWN;
 
     s = (*strm).state as *mut deflate_state;

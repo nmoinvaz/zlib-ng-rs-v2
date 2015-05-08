@@ -26,7 +26,7 @@ pub unsafe extern "C" fn uncompress(dest: *mut Byte, destLen: *mut uLong, source
     let mut stream: z_stream = core::mem::zeroed();
     let mut err: c_int;
 
-    stream.next_in = source.cast_mut();
+    stream.next_in = source;
     stream.avail_in = sourceLen as uInt;
     stream.next_out = dest;
     stream.avail_out = *destLen as uInt;
