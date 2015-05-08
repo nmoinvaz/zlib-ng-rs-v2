@@ -1,8 +1,6 @@
 language: rust
 env:
-  - BUILDDIR=. TOOL="./configure"
-  - BUILDDIR=../build TOOL="../zlib-ng/configure"
-  - BUILDDIR=. TOOL="cmake ."
-  - BUILDDIR=../build TOOL="cmake ../zlib-ng"
+  - BUILDDIR=. SRCDIR=.
+  - BUILDDIR=../build SRCDIR=../zlib-ng
 script: mkdir -p $BUILDDIR && cd $BUILDDIR &&
-        $TOOL && make && make test
+        $SRCDIR/configure && make && make check
