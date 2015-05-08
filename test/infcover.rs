@@ -5,7 +5,7 @@
 
 /* to use, do: ./configure --cover && make cover */
 use std::ffi::{CStr, c_int, c_uchar, c_uint, c_ushort, c_void};
-use std::ptr::{null_mut, write_bytes};
+use std::ptr::{null, null_mut, write_bytes};
 use z::zlib::*;
 
 /* get definition of internal structure so we can mess with it (see pull()),
@@ -285,7 +285,7 @@ unsafe fn inf(hex: &str, what: &str, mut step: c_uint, win: c_int, len: c_uint, 
 
     mem_setup(&mut strm);
     strm.avail_in = 0;
-    strm.next_in = null_mut();
+    strm.next_in = null();
     ret = inflateInit2(&mut strm, win);
     if ret != Z_OK {
         mem_done(&mut strm, what);
@@ -357,7 +357,7 @@ unsafe fn cover_support() {
 
     mem_setup(&mut strm);
     strm.avail_in = 0;
-    strm.next_in = null_mut();
+    strm.next_in = null();
     ret = inflateInit(&mut strm);
     assert!(ret == Z_OK);
     mem_used(&strm, "inflate init");
@@ -379,13 +379,13 @@ unsafe fn cover_support() {
 
     mem_setup(&mut strm);
     strm.avail_in = 0;
-    strm.next_in = null_mut();
+    strm.next_in = null();
     ret = inflateInit_(&mut strm, ZLIB_VERSION.as_ptr().wrapping_sub(1), size_of::<z_stream>() as c_int);
     assert!(ret == Z_VERSION_ERROR);
     mem_done(&mut strm, "wrong version");
 
     strm.avail_in = 0;
-    strm.next_in = null_mut();
+    strm.next_in = null();
     ret = inflateInit(&mut strm);
     assert!(ret == Z_OK);
     ret = inflateEnd(&mut strm);
@@ -424,10 +424,10 @@ unsafe fn cover_wrap() {
 
     mem_setup(&mut strm);
     strm.avail_in = 0;
-    strm.next_in = null_mut();
+    strm.next_in = null();
     ret = inflateInit2(&mut strm, -8);
     strm.avail_in = 2;
-    strm.next_in = c"\x63".as_ptr() as *mut Bytef;
+    strm.next_in = c"\x63".as_ptr() as *const Bytef;
     strm.avail_out = 1;
     strm.next_out = &raw mut ret as *mut Bytef;
     mem_limit(&mut strm, 1);
@@ -442,13 +442,13 @@ unsafe fn cover_wrap() {
     ret = inflatePrime(&mut strm, 16, 0);
     assert!(ret == Z_OK);
     strm.avail_in = 2;
-    strm.next_in = c"\x80".as_ptr() as *mut Bytef;
+    strm.next_in = c"\x80".as_ptr() as *const Bytef;
     ret = inflateSync(&mut strm);
     assert!(ret == Z_DATA_ERROR);
     ret = inflate(&mut strm, Z_NO_FLUSH);
     assert!(ret == Z_STREAM_ERROR);
     strm.avail_in = 4;
-    strm.next_in = b"\0\0\xff\xff".as_ptr() as *mut Bytef;
+    strm.next_in = b"\0\0\xff\xff".as_ptr() as *const Bytef;
     ret = inflateSync(&mut strm);
     assert!(ret == Z_OK);
     inflateSyncPoint(&mut strm);
@@ -464,7 +464,7 @@ unsafe fn cover_wrap() {
 }
 
 /* input and output functions for inflateBack() */
-unsafe extern "C" fn pull(desc: *mut c_void, buf: *mut *mut c_uchar) -> c_uint {
+unsafe extern "C" fn pull(desc: *mut c_void, buf: *mut *const c_uchar) -> c_uint {
     static mut next: c_uint = 0;
     static mut dat: [c_uchar; 4] = [0x63, 0, 2, 0];
     let state: *mut inflate_state;
@@ -510,12 +510,12 @@ unsafe fn cover_back() {
     ret = inflateBackInit(&mut strm, 15, win.as_mut_ptr());
     assert!(ret == Z_OK);
     strm.avail_in = 2;
-    strm.next_in = c"\x03".as_ptr() as *mut Bytef;
+    strm.next_in = c"\x03".as_ptr() as *const Bytef;
     ret = inflateBack(&mut strm, Some(pull), null_mut(), Some(push), null_mut());
     assert!(ret == Z_STREAM_END);
         /* force output error */
     strm.avail_in = 3;
-    strm.next_in = b"\x63\x00\0".as_ptr() as *mut Bytef;
+    strm.next_in = b"\x63\x00\0".as_ptr() as *const Bytef;
     let desc = &raw mut strm as *mut c_void;
     ret = inflateBack(&raw mut strm, Some(pull), null_mut(), Some(push), desc);
     assert!(ret == Z_BUF_ERROR);
@@ -557,7 +557,7 @@ unsafe fn r#try(hex: &str, id: &str, err: c_int) -> c_int {
     prefix = format!("{id}-late");
     mem_setup(&mut strm);
     strm.avail_in = 0;
-    strm.next_in = null_mut();
+    strm.next_in = null();
     ret = inflateInit2(&mut strm, if err < 0 { 47 } else { -15 });
     assert!(ret == Z_OK);
     strm.avail_in = len;
