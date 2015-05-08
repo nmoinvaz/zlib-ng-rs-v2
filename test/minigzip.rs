@@ -144,7 +144,7 @@ mod solo {
             return 0;
         }
         let strm = &raw mut (*gz).strm;
-        (*strm).next_in = buf as *mut Bytef;
+        (*strm).next_in = buf as *const Bytef;
         (*strm).avail_in = len;
         loop {
             (*strm).next_out = out.as_mut_ptr();
@@ -201,7 +201,7 @@ mod solo {
         }
         let strm = &raw mut (*gz).strm;
         if (*gz).write {
-            (*strm).next_in = null_mut();
+            (*strm).next_in = null();
             (*strm).avail_in = 0;
             loop {
                 (*strm).next_out = out.as_mut_ptr();

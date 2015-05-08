@@ -104,8 +104,8 @@ pub unsafe fn inflate_fast(
     start: c_uint, /* inflate()'s starting value for strm->avail_out */
 ) {
     let state: *mut inflate_state;
-    let mut r#in: *mut c_uchar; /* local strm->next_in */
-    let last: *mut c_uchar;     /* have enough input while in < last */
+    let mut r#in: *const c_uchar; /* local strm->next_in */
+    let last: *const c_uchar;     /* have enough input while in < last */
     let mut out: *mut c_uchar;  /* local strm->next_out */
     let beg: *mut c_uchar;      /* inflate()'s initial strm->next_out */
     let end: *mut c_uchar;      /* while out < end, enough space available */
@@ -203,7 +203,7 @@ pub unsafe fn inflate_fast(
                         dist += BITS!(hold, op);
                         #[cfg(feature = "inflate_strict")]
                         if dist > dmax {
-                            (*strm).msg = c"invalid distance too far back".as_ptr().cast_mut();
+                            (*strm).msg = c"invalid distance too far back".as_ptr();
                             (*state).mode = BAD;
                             break 'decode;
                         }
@@ -214,7 +214,7 @@ pub unsafe fn inflate_fast(
                             op = dist - op; /* distance back in window */
                             if op > whave {
                                 if (*state).sane != 0 {
-                                    (*strm).msg = c"invalid distance too far back".as_ptr().cast_mut();
+                                    (*strm).msg = c"invalid distance too far back".as_ptr();
                                     (*state).mode = BAD;
                                     break 'decode;
                                 }
@@ -339,7 +339,7 @@ pub unsafe fn inflate_fast(
                         here = *dcode.add(here.val as usize + BITS!(hold, op) as usize);
                         continue 'dodist;
                     } else {
-                        (*strm).msg = c"invalid distance code".as_ptr().cast_mut();
+                        (*strm).msg = c"invalid distance code".as_ptr();
                         (*state).mode = BAD;
                         break 'decode;
                     }
@@ -353,7 +353,7 @@ pub unsafe fn inflate_fast(
                 (*state).mode = TYPE;
                 break 'decode;
             } else {
-                (*strm).msg = c"invalid literal/length code".as_ptr().cast_mut();
+                (*strm).msg = c"invalid literal/length code".as_ptr();
                 (*state).mode = BAD;
                 break 'decode;
             }
