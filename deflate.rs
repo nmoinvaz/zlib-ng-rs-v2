@@ -734,21 +734,11 @@ pub unsafe extern "C" fn deflateInit2_(
 
     (*strm).msg = core::ptr::null_mut();
     if (*strm).zalloc.is_none() {
-        #[cfg(feature = "z_solo")]
-        return Z_STREAM_ERROR;
-        #[cfg(not(feature = "z_solo"))]
-        {
-            (*strm).zalloc = Some(zcalloc);
-            (*strm).opaque = core::ptr::null_mut();
-        }
+        (*strm).zalloc = Some(zcalloc);
+        (*strm).opaque = core::ptr::null_mut();
     }
     if (*strm).zfree.is_none() {
-        #[cfg(feature = "z_solo")]
-        return Z_STREAM_ERROR;
-        #[cfg(not(feature = "z_solo"))]
-        {
-            (*strm).zfree = Some(zcfree);
-        }
+        (*strm).zfree = Some(zcfree);
     }
 
     if level == Z_DEFAULT_COMPRESSION {
