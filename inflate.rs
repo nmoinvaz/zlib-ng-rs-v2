@@ -589,7 +589,7 @@ unsafe fn updatewindow(strm: *mut z_stream, end: *const Byte, mut copy: c_uint) 
 #[cfg(not(feature = "no_gzip"))]
 macro_rules! UPDATE {
     ($state:expr, $check:expr, $buf:expr, $len:expr) => {
-        if (*$state).flags != 0 { crc32($check, $buf, $len) } else { adler32($check, $buf, $len) }
+        if (*$state).flags != 0 { crc32($check as u32, $buf, $len) as c_ulong } else { adler32($check, $buf, $len) }
     };
 }
 #[cfg(feature = "no_gzip")]
@@ -709,7 +709,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
         ($check:expr, $word:expr) => {
             hbuf[0] = ($word) as c_uchar;
             hbuf[1] = (($word) >> 8) as c_uchar;
-            $check = crc32($check, hbuf.as_ptr(), 2);
+            $check = crc32($check as u32, hbuf.as_ptr(), 2) as c_ulong;
         };
     }
 
@@ -720,7 +720,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
             hbuf[1] = (($word) >> 8) as c_uchar;
             hbuf[2] = (($word) >> 16) as c_uchar;
             hbuf[3] = (($word) >> 24) as c_uchar;
-            $check = crc32($check, hbuf.as_ptr(), 4);
+            $check = crc32($check as u32, hbuf.as_ptr(), 4) as c_ulong;
         };
     }
 
@@ -827,7 +827,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                 #[cfg(not(feature = "no_gzip"))]
                 {
                     if (*state).wrap & 2 != 0 && hold == 0x8b1f { /* gzip header */
-                        (*state).check = crc32(0, null_mut(), 0);
+                        (*state).check = crc32(0, null_mut(), 0) as c_ulong;
                         CRC2!((*state).check, hold);
                         INITBITS!();
                         (*state).mode = FLAGS;
@@ -944,7 +944,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                             copy_nonoverlapping(next, (*(*state).head).extra.add(len as usize), (if len + copy > extra_max { extra_max.wrapping_sub(len) } else { copy }) as usize);
                         }
                         if (*state).flags & 0x0200 != 0 {
-                            (*state).check = crc32((*state).check, next, copy);
+                            (*state).check = crc32((*state).check as u32, next, copy) as c_ulong;
                         }
                         have -= copy;
                         next = next.add(copy as usize);
@@ -978,7 +978,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                         }
                     }
                     if (*state).flags & 0x0200 != 0 {
-                        (*state).check = crc32((*state).check, next, copy);
+                        (*state).check = crc32((*state).check as u32, next, copy) as c_ulong;
                     }
                     have -= copy;
                     next = next.add(copy as usize);
@@ -1012,7 +1012,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                         }
                     }
                     if (*state).flags & 0x0200 != 0 {
-                        (*state).check = crc32((*state).check, next, copy);
+                        (*state).check = crc32((*state).check as u32, next, copy) as c_ulong;
                     }
                     have -= copy;
                     next = next.add(copy as usize);
@@ -1039,7 +1039,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                     (*(*state).head).hcrc = ((*state).flags >> 9) & 1;
                     (*(*state).head).done = 1;
                 }
-                (*state).check = crc32(0, null_mut(), 0);
+                (*state).check = crc32(0, null_mut(), 0) as c_ulong;
                 (*strm).adler = (*state).check;
                 (*state).mode = TYPE;
             }
