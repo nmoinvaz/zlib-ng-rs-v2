@@ -27,7 +27,7 @@ use crate::deflate::deflate_state;
 #[cfg(feature = "x86_pclmulqdq_crc")]
 use crate::x86::x86_cpu_has_pclmulqdq;
 use crate::zutil::*;
-use core::ffi::{c_long, c_uchar, c_uint, c_ulong, c_void};
+use core::ffi::{c_long, c_uchar, c_uint, c_void};
 use core::ptr::copy_nonoverlapping;
 
 #[cfg(feature = "dynamic_crc_table")]
@@ -75,7 +75,7 @@ unsafe fn make_crc_table() {
     if (&raw const first).read_volatile() {
         (&raw mut first).write_volatile(false);
 
-        /* make exclusive-or pattern from polynomial (0xedb88320UL) */
+        /* make exclusive-or pattern from polynomial (0xedb88320) */
         poly = 0;
         for n in 0..p.len() {
             poly |= 1 << (31 - p[n]);
@@ -597,7 +597,7 @@ pub unsafe extern "C" fn get_crc_table() -> *const z_crc_t {
 
 /* ========================================================================= */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn crc32(mut crc: uLong, mut buf: *const Byte, mut len: uInt) -> uLong {
+pub unsafe extern "C" fn crc32(mut crc: u32, mut buf: *const Byte, mut len: uInt) -> u32 {
     if buf.is_null() {
         return 0;
     }
@@ -616,7 +616,7 @@ pub unsafe extern "C" fn crc32(mut crc: uLong, mut buf: *const Byte, mut len: uI
 
     macro_rules! DO1 {
         () => {
-            crc = crc_table[0][((crc ^ *buf as uLong) & 0xff) as usize] as uLong ^ (crc >> 8);
+            crc = crc_table[0][((crc ^ *buf as u32) & 0xff) as usize] as u32 ^ (crc >> 8);
             buf = buf.add(1);
         };
     }
@@ -647,7 +647,7 @@ pub unsafe extern "C" fn crc32(mut crc: uLong, mut buf: *const Byte, mut len: uI
 
 /* ========================================================================= */
 #[cfg(target_endian = "little")]
-unsafe fn crc32_little(crc: c_ulong, mut buf: *const c_uchar, mut len: c_uint) -> c_ulong {
+unsafe fn crc32_little(crc: u32, mut buf: *const c_uchar, mut len: c_uint) -> u32 {
     let mut c: z_crc_t;
     let mut buf4: *const z_crc_t;
 
@@ -690,12 +690,12 @@ unsafe fn crc32_little(crc: c_ulong, mut buf: *const c_uchar, mut len: c_uint) -
         len -= 1;
     }
     c = !c;
-    c as c_ulong
+    c as u32
 }
 
 /* ========================================================================= */
 #[cfg(target_endian = "big")]
-unsafe fn crc32_big(crc: c_ulong, mut buf: *const c_uchar, mut len: c_uint) -> c_ulong {
+unsafe fn crc32_big(crc: u32, mut buf: *const c_uchar, mut len: c_uint) -> u32 {
     let mut c: z_crc_t;
     let mut buf4: *const z_crc_t;
 
@@ -739,14 +739,14 @@ unsafe fn crc32_big(crc: c_ulong, mut buf: *const c_uchar, mut len: c_uint) -> c
         len -= 1;
     }
     c = !c;
-    ZSWAP32!(c) as c_ulong
+    ZSWAP32!(c) as u32
 }
 
 const GF2_DIM: usize = 32; /* dimension of GF(2) vectors (length of CRC) */
 
 /* ========================================================================= */
-unsafe fn gf2_matrix_times(mut mat: *const c_ulong, mut vec: c_ulong) -> c_ulong {
-    let mut sum: c_ulong;
+unsafe fn gf2_matrix_times(mut mat: *const u32, mut vec: u32) -> u32 {
+    let mut sum: u32;
 
     sum = 0;
     while vec != 0 {
@@ -760,17 +760,17 @@ unsafe fn gf2_matrix_times(mut mat: *const c_ulong, mut vec: c_ulong) -> c_ulong
 }
 
 /* ========================================================================= */
-unsafe fn gf2_matrix_square(square: *mut c_ulong, mat: *const c_ulong) {
+unsafe fn gf2_matrix_square(square: *mut u32, mat: *const u32) {
     for n in 0..GF2_DIM {
         *square.add(n) = gf2_matrix_times(mat, *mat.add(n));
     }
 }
 
 /* ========================================================================= */
-unsafe fn crc32_combine_(mut crc1: uLong, crc2: uLong, mut len2: z_off64_t) -> uLong {
-    let mut row: c_ulong;
-    let mut even: [c_ulong; GF2_DIM] = [0; GF2_DIM]; /* even-power-of-two zeros operator */
-    let mut odd: [c_ulong; GF2_DIM] = [0; GF2_DIM];  /* odd-power-of-two zeros operator */
+unsafe fn crc32_combine_(mut crc1: u32, crc2: u32, mut len2: z_off64_t) -> u32 {
+    let mut row: u32;
+    let mut even: [u32; GF2_DIM] = [0; GF2_DIM]; /* even-power-of-two zeros operator */
+    let mut odd: [u32; GF2_DIM] = [0; GF2_DIM];  /* odd-power-of-two zeros operator */
 
     /* degenerate case (also disallow negative lengths) */
     if len2 <= 0 {
@@ -826,12 +826,12 @@ unsafe fn crc32_combine_(mut crc1: uLong, crc2: uLong, mut len2: z_off64_t) -> u
 
 /* ========================================================================= */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn crc32_combine(crc1: uLong, crc2: uLong, len2: z_off_t) -> uLong {
+pub unsafe extern "C" fn crc32_combine(crc1: u32, crc2: u32, len2: z_off_t) -> u32 {
     crc32_combine_(crc1, crc2, len2 as z_off64_t)
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn crc32_combine64(crc1: uLong, crc2: uLong, len2: z_off64_t) -> uLong {
+pub unsafe extern "C" fn crc32_combine64(crc1: u32, crc2: u32, len2: z_off64_t) -> u32 {
     crc32_combine_(crc1, crc2, len2)
 }
 
@@ -841,7 +841,7 @@ pub unsafe fn crc_reset(s: *mut deflate_state) {
         crc_fold_init(s);
         return;
     }
-    (*(*s).strm).adler = crc32(0, core::ptr::null(), 0);
+    (*(*s).strm).adler = crc32(0, core::ptr::null(), 0) as uLong;
 }
 
 pub unsafe fn crc_finalize(s: *mut deflate_state) {
@@ -858,5 +858,5 @@ pub unsafe fn copy_with_crc(strm: *mut z_stream, dst: *mut Byte, size: c_long) {
         return;
     }
     copy_nonoverlapping((*strm).next_in, dst, size as usize);
-    (*strm).adler = crc32((*strm).adler, dst, size as uInt);
+    (*strm).adler = crc32((*strm).adler as u32, dst, size as uInt) as uLong;
 }
