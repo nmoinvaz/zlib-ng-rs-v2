@@ -52,8 +52,8 @@ const SUFFIX_LEN: usize = GZ_SUFFIX.count_bytes();
 const BUFLEN: usize = 16384;
 const MAX_NAME_LEN: usize = 1024;
 
-/* without WITH_GZFILEOP, create simplified gz* functions using deflate and inflate */
-#[cfg(not(feature = "with_gzfileop"))]
+/* for Z_SOLO, create simplified gz* functions using deflate and inflate */
+#[cfg(feature = "z_solo")]
 mod solo {
     use super::*;
     use std::io::{BufReader, Read};
@@ -216,7 +216,7 @@ mod solo {
         (*gz).msg
     }
 }
-#[cfg(not(feature = "with_gzfileop"))]
+#[cfg(feature = "z_solo")]
 use solo::*;
 
 static prog: OnceLock<String> = OnceLock::new();

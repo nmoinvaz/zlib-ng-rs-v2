@@ -248,6 +248,7 @@ pub unsafe extern "C" fn zError(err: c_int) -> *const c_char {
 }
 
 
+#[cfg(not(feature = "z_solo"))]
 pub unsafe extern "C" fn zcalloc(opaque: *mut c_void, items: uInt, size: uInt) -> *mut c_void {
     unsafe extern "C" {
         fn malloc(size: usize) -> *mut c_void;
@@ -256,6 +257,7 @@ pub unsafe extern "C" fn zcalloc(opaque: *mut c_void, items: uInt, size: uInt) -
     if size_of::<uInt>() > 2 { malloc(items.wrapping_mul(size) as usize) } else { calloc(items as usize, size as usize) }
 }
 
+#[cfg(not(feature = "z_solo"))]
 pub unsafe extern "C" fn zcfree(opaque: *mut c_void, ptr: *mut c_void) {
     unsafe extern "C" {
         fn free(ptr: *mut c_void);

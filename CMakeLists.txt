@@ -1,5 +1,4 @@
 cmake_minimum_required(VERSION 4.4)
-cmake_policy(SET CMP0077 OLD) # option() replaces an earlier set()
 set(CMAKE_ALLOW_LOOSE_LOOP_CONSTRUCTS ON)
 
 # CMake accepts only the value that its own version expects. This one is for 4.4 and 4.5.
@@ -22,23 +21,6 @@ set(INSTALL_PKGCONFIG_DIR "${CMAKE_INSTALL_PREFIX}/share/pkgconfig" CACHE PATH "
 include(CheckTypeSize)
 include(CheckFunctionExists)
 enable_testing()
-
-#
-# Options parsing
-#
-
-option (ZLIB_COMPAT "Compile with zlib compatible API" OFF)
-if (ZLIB_COMPAT)
-    message(STATUS "ZLIB_COMPAT")
-    add_feature(zlib_compat)
-    set (WITH_GZFILEOP ON)
-endif (ZLIB_COMPAT)
-
-option (WITH_GZFILEOP "Compile with support for gzFile related functions" OFF)
-if (WITH_GZFILEOP)
-    message(STATUS "WITH_GZFILEOP")
-    add_feature(with_gzfileop)
-endif (WITH_GZFILEOP)
 
 #
 # Check to see if we have large file support
@@ -80,6 +62,10 @@ set(ZLIB_SRCS
     compress.rs
     crc32.rs
     deflate.rs
+    gzclose.rs
+    gzlib.rs
+    gzread.rs
+    gzwrite.rs
     inflate.rs
     infback.rs
     inftrees.rs
@@ -89,31 +75,19 @@ set(ZLIB_SRCS
     uncompr.rs
     zutil.rs
 )
-if (WITH_GZFILEOP)
-    set(ZLIB_GZFILE_SRCS
-        gzclose.rs
-        gzlib.rs
-        gzread.rs
-        gzwrite.rs
-    )
-else()
-    set(ZLIB_GZFILE_SRCS
-    )
-endif (WITH_GZFILEOP)
 
 # parse the full version number from zlib.rs and include in ZLIB_FULL_VERSION
 file(READ ${CMAKE_CURRENT_SOURCE_DIR}/zlib.rs _zlib_h_contents)
 string(REGEX REPLACE ".*const ZLIB_VERSION: &CStr = c\"([-0-9A-Za-z.]+)\".*"
     "\\1" ZLIB_FULL_VERSION ${_zlib_h_contents})
 
-add_crate_root(${ZLIB_SRCS} ${ZLIB_GZFILE_SRCS} ${ZLIB_PUBLIC_HDRS} ${ZLIB_PRIVATE_HDRS})
+add_crate_root(${ZLIB_SRCS} ${ZLIB_PUBLIC_HDRS} ${ZLIB_PRIVATE_HDRS})
 
-add_library(zlib SHARED ${ZLIB_ROOT} ${ZLIB_SRCS} ${ZLIB_GZFILE_SRCS} ${ZLIB_PUBLIC_HDRS} ${ZLIB_PRIVATE_HDRS})
-add_library(zlibstatic STATIC ${ZLIB_ROOT} ${ZLIB_SRCS} ${ZLIB_GZFILE_SRCS} ${ZLIB_PUBLIC_HDRS} ${ZLIB_PRIVATE_HDRS})
+add_library(zlib SHARED ${ZLIB_ROOT} ${ZLIB_SRCS} ${ZLIB_PUBLIC_HDRS} ${ZLIB_PRIVATE_HDRS})
+add_library(zlibstatic STATIC ${ZLIB_ROOT} ${ZLIB_SRCS} ${ZLIB_PUBLIC_HDRS} ${ZLIB_PRIVATE_HDRS})
 
 # The programs and tests use this.
 add_crate(zlibstatic zlib)
-
 set_target_properties(zlib PROPERTIES SOVERSION 1)
 
 if(UNIX AND NOT APPLE AND NOT CYGWIN)
