@@ -6,15 +6,15 @@
 /* @(#) $Id$ */
 
 use crate::zutil::*;
-use core::ffi::{c_uint, c_ulong};
+use core::ffi::c_uint;
 
-const BASE: c_ulong = 65521; /* largest prime smaller than 65536 */
+const BASE: u32 = 65521; /* largest prime smaller than 65536 */
 const NMAX: uInt = 5552;
 /* NMAX is the largest n such that 255n(n+1)/2 + (n+1)(BASE-1) <= 2^32-1 */
 
 macro_rules! DO1 {
     ($buf:ident, $i:expr, $s1:ident, $s2:ident) => {
-        $s1 += *$buf.add($i) as c_ulong;
+        $s1 += *$buf.add($i) as u32;
         $s2 += $s1;
     };
 }
@@ -98,8 +98,8 @@ macro_rules! MOD63 {
 
 /* ========================================================================= */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn adler32(mut adler: uLong, mut buf: *const Byte, mut len: uInt) -> uLong {
-    let mut sum2: c_ulong;
+pub unsafe extern "C" fn adler32(mut adler: u32, mut buf: *const Byte, mut len: uInt) -> u32 {
+    let mut sum2: u32;
     let mut n: c_uint;
 
     /* split Adler-32 into component sums */
@@ -108,7 +108,7 @@ pub unsafe extern "C" fn adler32(mut adler: uLong, mut buf: *const Byte, mut len
 
     /* in case user likes doing a byte at a time, keep it fast */
     if len == 1 {
-        adler += *buf as c_ulong;
+        adler += *buf as u32;
         if adler >= BASE {
             adler -= BASE;
         }
@@ -128,7 +128,7 @@ pub unsafe extern "C" fn adler32(mut adler: uLong, mut buf: *const Byte, mut len
     if len < 16 {
         while len != 0 {
             len -= 1;
-            adler += *buf as c_ulong;
+            adler += *buf as u32;
             buf = buf.add(1);
             sum2 += adler;
         }
@@ -186,7 +186,7 @@ pub unsafe extern "C" fn adler32(mut adler: uLong, mut buf: *const Byte, mut len
         }
         while len != 0 {
             len -= 1;
-            adler += *buf as c_ulong;
+            adler += *buf as u32;
             buf = buf.add(1);
             sum2 += adler;
         }
@@ -199,9 +199,9 @@ pub unsafe extern "C" fn adler32(mut adler: uLong, mut buf: *const Byte, mut len
 }
 
 /* ========================================================================= */
-unsafe fn adler32_combine_(adler1: uLong, adler2: uLong, mut len2: z_off64_t) -> uLong {
-    let mut sum1: c_ulong;
-    let mut sum2: c_ulong;
+unsafe fn adler32_combine_(adler1: u32, adler2: u32, mut len2: z_off64_t) -> u32 {
+    let mut sum1: u32;
+    let mut sum2: u32;
     let rem: c_uint;
 
     /* for negative len, return invalid adler32 as a clue for debugging */
@@ -213,10 +213,10 @@ unsafe fn adler32_combine_(adler1: uLong, adler2: uLong, mut len2: z_off64_t) ->
     MOD63!(len2); /* assumes len2 >= 0 */
     rem = len2 as c_uint;
     sum1 = adler1 & 0xffff;
-    sum2 = rem as c_ulong * sum1;
+    sum2 = rem as u32 * sum1;
     MOD!(sum2);
     sum1 += (adler2 & 0xffff) + BASE - 1;
-    sum2 += ((adler1 >> 16) & 0xffff) + ((adler2 >> 16) & 0xffff) + BASE - rem as c_ulong;
+    sum2 += ((adler1 >> 16) & 0xffff) + ((adler2 >> 16) & 0xffff) + BASE - rem as u32;
     if sum1 >= BASE {
         sum1 -= BASE;
     }
@@ -234,11 +234,11 @@ unsafe fn adler32_combine_(adler1: uLong, adler2: uLong, mut len2: z_off64_t) ->
 
 /* ========================================================================= */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn adler32_combine(adler1: uLong, adler2: uLong, len2: z_off_t) -> uLong {
+pub unsafe extern "C" fn adler32_combine(adler1: u32, adler2: u32, len2: z_off_t) -> u32 {
     adler32_combine_(adler1, adler2, len2 as z_off64_t)
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn adler32_combine64(adler1: uLong, adler2: uLong, len2: z_off64_t) -> uLong {
+pub unsafe extern "C" fn adler32_combine64(adler1: u32, adler2: u32, len2: z_off64_t) -> u32 {
     adler32_combine_(adler1, adler2, len2)
 }
