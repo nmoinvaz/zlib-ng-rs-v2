@@ -1588,7 +1588,7 @@ pub use crate::crc32::crc32;
 
    Usage example:
 
-     uLong crc = crc32(0L, Z_NULL, 0);
+     uint32_t crc = crc32(0L, Z_NULL, 0);
 
      while (read_buffer(buffer, length) != EOF) {
        crc = crc32(crc, buffer, length);
@@ -1597,7 +1597,7 @@ pub use crate::crc32::crc32;
 */
 
 /*
-pub unsafe extern "C" fn crc32_combine(crc1: uLong, crc2: uLong, len2: z_off_t) -> uLong;
+pub unsafe extern "C" fn crc32_combine(crc1: u32, crc2: u32, len2: z_off_t) -> u32;
 
      Combine two CRC-32 check values into one.  For two sequences of bytes,
    seq1 and seq2 with lengths len1 and len2, CRC-32 check values were
