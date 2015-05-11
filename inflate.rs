@@ -229,7 +229,7 @@ pub unsafe extern "C" fn inflateResetKeep(strm: *mut z_stream) -> c_int {
     (*strm).total_in = 0;
     (*strm).msg = null_mut();
     if (*state).wrap != 0 { /* to support ill-conceived Java test suite */
-        (*strm).adler = ((*state).wrap & 1) as uLong;
+        (*strm).adler = ((*state).wrap & 1) as u32;
     }
     (*state).mode = HEAD;
     (*state).last = 0;
@@ -589,13 +589,13 @@ unsafe fn updatewindow(strm: *mut z_stream, end: *const Byte, mut copy: c_uint) 
 #[cfg(not(feature = "no_gzip"))]
 macro_rules! UPDATE {
     ($state:expr, $check:expr, $buf:expr, $len:expr) => {
-        if (*$state).flags != 0 { crc32($check as u32, $buf, $len) as c_ulong } else { adler32($check, $buf, $len) }
+        if (*$state).flags != 0 { crc32($check as u32, $buf, $len) as c_ulong } else { adler32($check as u32, $buf, $len) as c_ulong }
     };
 }
 #[cfg(feature = "no_gzip")]
 macro_rules! UPDATE {
     ($state:expr, $check:expr, $buf:expr, $len:expr) => {
-        adler32($check, $buf, $len)
+        adler32($check as u32, $buf, $len) as c_ulong
     };
 }
 
@@ -860,8 +860,8 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                 }
                 (*state).dmax = 1 << len;
                 Tracev!("inflate:   zlib header ok\n");
-                (*state).check = adler32(0, null_mut(), 0);
-                (*strm).adler = (*state).check;
+                (*state).check = adler32(0, null_mut(), 0) as c_ulong;
+                (*strm).adler = (*state).check as u32;
                 (*state).mode = if hold & 0x200 != 0 { DICTID } else { TYPE };
                 INITBITS!();
             }
@@ -1040,13 +1040,13 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                     (*(*state).head).done = 1;
                 }
                 (*state).check = crc32(0, null_mut(), 0) as c_ulong;
-                (*strm).adler = (*state).check;
+                (*strm).adler = (*state).check as u32;
                 (*state).mode = TYPE;
             }
             DICTID => {
                 NEEDBITS!(32);
                 (*state).check = ZSWAP32!(hold) as c_ulong;
-                (*strm).adler = (*state).check;
+                (*strm).adler = (*state).check as u32;
                 INITBITS!();
                 (*state).mode = DICT;
             }
@@ -1055,8 +1055,8 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                     RESTORE!();
                     return Z_NEED_DICT;
                 }
-                (*state).check = adler32(0, null_mut(), 0);
-                (*strm).adler = (*state).check;
+                (*state).check = adler32(0, null_mut(), 0) as c_ulong;
+                (*strm).adler = (*state).check as u32;
                 (*state).mode = TYPE;
             }
             TYPE | TYPEDO => {
@@ -1474,7 +1474,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                     (*state).total += out as c_ulong;
                     if out != 0 {
                         (*state).check = UPDATE!(state, (*state).check, put.sub(out as usize), out);
-                        (*strm).adler = (*state).check;
+                        (*strm).adler = (*state).check as u32;
                     }
                     out = left;
                     if (if cfg!(not(feature = "no_gzip")) && (*state).flags != 0 {
@@ -1548,7 +1548,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
     (*state).total += out as c_ulong;
     if (*state).wrap != 0 && out != 0 {
         (*state).check = UPDATE!(state, (*state).check, (*strm).next_out.sub(out as usize), out);
-        (*strm).adler = (*state).check;
+        (*strm).adler = (*state).check as u32;
     }
     (*strm).data_type = (*state).bits as c_int + (if (*state).last != 0 { 64 } else { 0 }) +
         (if (*state).mode == TYPE { 128 } else { 0 }) +
@@ -1613,8 +1613,8 @@ pub unsafe extern "C" fn inflateSetDictionary(strm: *mut z_stream, dictionary: *
 
     /* check for correct dictionary identifier */
     if (*state).mode == DICT {
-        dictid = adler32(0, null_mut(), 0);
-        dictid = adler32(dictid, dictionary, dictLength);
+        dictid = adler32(0, null_mut(), 0) as c_ulong;
+        dictid = adler32(dictid as u32, dictionary, dictLength) as c_ulong;
         if dictid != (*state).check {
             return Z_DATA_ERROR;
         }

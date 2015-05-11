@@ -929,7 +929,7 @@ pub unsafe extern "C" fn deflateResetKeep(strm: *mut z_stream) -> c_int {
     }
     (*s).status = if (*s).wrap != 0 { INIT_STATE } else { BUSY_STATE };
     (*strm).adler = if cfg!(not(feature = "no_gzip")) && (*s).wrap == 2 {
-        crc32(0, core::ptr::null_mut(), 0) as uLong
+        crc32(0, core::ptr::null_mut(), 0)
     } else {
         adler32(0, core::ptr::null_mut(), 0)
     };
@@ -1270,7 +1270,7 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: c_int) -> c_int {
                     put_byte!(s, ((*(*s).gzhead).extra_len >> 8) & 0xff);
                 }
                 if (*(*s).gzhead).hcrc != 0 {
-                    (*strm).adler = crc32((*strm).adler as u32, (*s).pending_buf, (*s).pending) as uLong;
+                    (*strm).adler = crc32((*strm).adler, (*s).pending_buf, (*s).pending);
                 }
                 (*s).gzindex = 0;
                 (*s).status = EXTRA_STATE;
@@ -1314,8 +1314,8 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: c_int) -> c_int {
                 while (*s).gzindex < ((*(*s).gzhead).extra_len & 0xffff) {
                     if (*s).pending as ulg == (*s).pending_buf_size {
                         if (*(*s).gzhead).hcrc != 0 && (*s).pending > beg {
-                            (*strm).adler = crc32((*strm).adler as u32, (*s).pending_buf.add(beg as usize),
-                                                  (*s).pending - beg) as uLong;
+                            (*strm).adler = crc32((*strm).adler, (*s).pending_buf.add(beg as usize),
+                                                  (*s).pending - beg);
                         }
                         flush_pending(strm);
                         beg = (*s).pending;
@@ -1327,8 +1327,8 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: c_int) -> c_int {
                     (*s).gzindex += 1;
                 }
                 if (*(*s).gzhead).hcrc != 0 && (*s).pending > beg {
-                    (*strm).adler = crc32((*strm).adler as u32, (*s).pending_buf.add(beg as usize),
-                                          (*s).pending - beg) as uLong;
+                    (*strm).adler = crc32((*strm).adler, (*s).pending_buf.add(beg as usize),
+                                          (*s).pending - beg);
                 }
                 if (*s).gzindex == (*(*s).gzhead).extra_len {
                     (*s).gzindex = 0;
@@ -1346,8 +1346,8 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: c_int) -> c_int {
                 loop {
                     if (*s).pending as ulg == (*s).pending_buf_size {
                         if (*(*s).gzhead).hcrc != 0 && (*s).pending > beg {
-                            (*strm).adler = crc32((*strm).adler as u32, (*s).pending_buf.add(beg as usize),
-                                                  (*s).pending - beg) as uLong;
+                            (*strm).adler = crc32((*strm).adler, (*s).pending_buf.add(beg as usize),
+                                                  (*s).pending - beg);
                         }
                         flush_pending(strm);
                         beg = (*s).pending;
@@ -1364,8 +1364,8 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: c_int) -> c_int {
                     }
                 }
                 if (*(*s).gzhead).hcrc != 0 && (*s).pending > beg {
-                    (*strm).adler = crc32((*strm).adler as u32, (*s).pending_buf.add(beg as usize),
-                                          (*s).pending - beg) as uLong;
+                    (*strm).adler = crc32((*strm).adler, (*s).pending_buf.add(beg as usize),
+                                          (*s).pending - beg);
                 }
                 if val == 0 {
                     (*s).gzindex = 0;
@@ -1383,8 +1383,8 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: c_int) -> c_int {
                 loop {
                     if (*s).pending as ulg == (*s).pending_buf_size {
                         if (*(*s).gzhead).hcrc != 0 && (*s).pending > beg {
-                            (*strm).adler = crc32((*strm).adler as u32, (*s).pending_buf.add(beg as usize),
-                                                  (*s).pending - beg) as uLong;
+                            (*strm).adler = crc32((*strm).adler, (*s).pending_buf.add(beg as usize),
+                                                  (*s).pending - beg);
                         }
                         flush_pending(strm);
                         beg = (*s).pending;
@@ -1401,8 +1401,8 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: c_int) -> c_int {
                     }
                 }
                 if (*(*s).gzhead).hcrc != 0 && (*s).pending > beg {
-                    (*strm).adler = crc32((*strm).adler as u32, (*s).pending_buf.add(beg as usize),
-                                          (*s).pending - beg) as uLong;
+                    (*strm).adler = crc32((*strm).adler, (*s).pending_buf.add(beg as usize),
+                                          (*s).pending - beg);
                 }
                 if val == 0 {
                     (*s).status = HCRC_STATE;
@@ -1419,7 +1419,7 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: c_int) -> c_int {
                 if (*s).pending as ulg + 2 <= (*s).pending_buf_size {
                     put_byte!(s, (*strm).adler & 0xff);
                     put_byte!(s, ((*strm).adler >> 8) & 0xff);
-                    (*strm).adler = crc32(0, core::ptr::null(), 0) as uLong;
+                    (*strm).adler = crc32(0, core::ptr::null(), 0);
                     (*s).status = BUSY_STATE;
                 }
             } else {
