@@ -7,13 +7,6 @@
 
 use core::ffi::{c_char, c_int, c_long, c_uint, c_ulong, c_void};
 
-/*
- * If you *really* need a unique prefix for all types and library functions,
- * compile with -DZ_PREFIX. The "standard" zlib should be compiled without it.
- * Even better than compiling with -DZ_PREFIX would be to use configure to set
- * this permanently in zconf.h using "./configure --zprefix".
- */
-
 /* Maximum value for memLevel in deflateInit2 */
 pub const MAX_MEM_LEVEL: c_int = 9;
 
@@ -39,7 +32,6 @@ pub const MAX_WBITS: c_int = 15; /* 32K LZ77 window */
 
                         /* Type declarations */
 
-/* OF() definition is kept for compatibility purposes */
 pub type Byte = u8;       /* 8 bits */
 pub type uInt = c_uint;   /* 16 bits or more */
 pub type uLong = c_ulong; /* 32 bits or more */
