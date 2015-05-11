@@ -608,12 +608,10 @@ pub unsafe extern "C" fn crc32(mut crc: uLong, mut buf: *const Byte, mut len: uI
     }
 
     if size_of::<*const c_void>() == size_of::<isize>() {
-        let endian: z_crc_t = 1;
-        if *(&raw const endian as *const c_uchar) != 0 {
-            return crc32_little(crc, buf, len);
-        } else {
-            return crc32_big(crc, buf, len);
-        }
+        #[cfg(target_endian = "little")]
+        return crc32_little(crc, buf, len);
+        #[cfg(target_endian = "big")]
+        return crc32_big(crc, buf, len);
     }
 
     macro_rules! DO1 {
@@ -648,6 +646,7 @@ pub unsafe extern "C" fn crc32(mut crc: uLong, mut buf: *const Byte, mut len: uI
 }
 
 /* ========================================================================= */
+#[cfg(target_endian = "little")]
 unsafe fn crc32_little(crc: c_ulong, mut buf: *const c_uchar, mut len: c_uint) -> c_ulong {
     let mut c: z_crc_t;
     let mut buf4: *const z_crc_t;
@@ -695,6 +694,7 @@ unsafe fn crc32_little(crc: c_ulong, mut buf: *const c_uchar, mut len: c_uint) -
 }
 
 /* ========================================================================= */
+#[cfg(target_endian = "big")]
 unsafe fn crc32_big(crc: c_ulong, mut buf: *const c_uchar, mut len: c_uint) -> c_ulong {
     let mut c: z_crc_t;
     let mut buf4: *const z_crc_t;
