@@ -39,7 +39,8 @@ includedir=${includedir-'${prefix}/include'}
 mandir=${mandir-'${prefix}/share/man'}
 shared_ext='.so'
 shared=1
-solo=0
+gzfileops=0
+compat=0
 cover=0
 without_optimizations=0
 without_new_strategies=0
@@ -51,7 +52,7 @@ do
 case "$1" in
     -h* | --help)
       echo 'usage:' | tee -a configure.log
-      echo '  configure [--prefix=PREFIX]  [--eprefix=EXPREFIX]' | tee -a configure.log
+      echo '  configure [--zlib-compat] [--prefix=PREFIX]  [--eprefix=EXPREFIX]' | tee -a configure.log
       echo '    [--static] [--64] [--libdir=LIBDIR] [--sharedlibdir=LIBDIR]' | tee -a configure.log
       echo '    [--includedir=INCLUDEDIR] [--archs="-arch i386 -arch x86_64"]' | tee -a configure.log
         exit 0;;
@@ -67,7 +68,7 @@ case "$1" in
     -i* | --includedir) includedir="$2"; shift; shift;;
     -s* | --shared | --enable-shared) shared=1; shift;;
     -t | --static) shared=0; shift;;
-    --solo) solo=1; shift;;
+    --zlib-compat) compat=1; shift;;
     --cover) cover=1; shift;;
     -6* | --64) echo "ignored option: --64" | tee -a configure.log; shift;;
     -a*=* | --archs=*) echo "ignored option: --archs" | tee -a configure.log; shift;;
@@ -86,8 +87,9 @@ case "$CARGOFLAGS" in
 *--target[\ =]*) ARCH=`echo "$CARGOFLAGS" | sed -e 's/.*--target[ =]*\([^-]*\)-.*/\1/'`;;
 *)              ARCH=`uname -m`;;
 esac
-if test $solo -eq 1; then
-  CARGOFLAGS="$CARGOFLAGS --features z_solo"
+# if --zlib-compat was requested
+if test $compat -eq 1; then
+  CARGOFLAGS="$CARGOFLAGS --features zlib_compat,with_gzfileop"
 fi
 if test "$SRCDIR" != "$BUILDDIR"; then
   CARGOFLAGS="$CARGOFLAGS --manifest-path $SRCDIR/Cargo.toml --target-dir target"

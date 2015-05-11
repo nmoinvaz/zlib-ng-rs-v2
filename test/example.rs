@@ -7,10 +7,8 @@
 
 use z::zlib::*;
 use std::ffi::{CStr, CString, c_int, c_uint};
-#[cfg(not(any(feature = "no_deflate", feature = "no_gzcompress", feature = "z_solo")))]
-use std::ffi::c_char;
-#[cfg(any(not(any(feature = "no_deflate", feature = "no_gzcompress")), feature = "z_solo"))]
-use std::ffi::c_void;
+#[cfg(feature = "with_gzfileop")]
+use std::ffi::{c_char, c_void};
 use std::process::exit;
 
 macro_rules! CHECK_ERR {
@@ -35,42 +33,20 @@ fn strcpy(dest: &mut [Byte], source: &CStr) {
     dest[..source.len()].copy_from_slice(source);
 }
 
-#[cfg(not(feature = "z_solo"))]
 const TESTFILE: &CStr = c"foo.gz";
 
 fn string(s: &[Byte]) -> &CStr {
     CStr::from_bytes_until_nul(s).unwrap()
 }
 
-#[cfg(feature = "z_solo")]
-unsafe extern "C" fn myalloc(q: *mut c_void, n: c_uint, m: c_uint) -> *mut c_void {
-    unsafe extern "C" {
-        fn calloc(n: usize, m: usize) -> *mut c_void;
-    }
-    calloc(n as usize, m as usize)
-}
 
-#[cfg(feature = "z_solo")]
-unsafe extern "C" fn myfree(q: *mut c_void, p: *mut c_void) {
-    unsafe extern "C" {
-        fn free(p: *mut c_void);
-    }
-    free(p);
-}
 
-#[cfg(feature = "z_solo")]
-static zalloc: alloc_func = Some(myalloc);
-#[cfg(feature = "z_solo")]
-static zfree: free_func = Some(myfree);
-#[cfg(not(feature = "z_solo"))]
 static zalloc: alloc_func = None;
-#[cfg(not(feature = "z_solo"))]
 static zfree: free_func = None;
 
 /* ===========================================================================
  * Test compress() and uncompress()
  */
-#[cfg(not(feature = "z_solo"))]
 unsafe fn test_compress(compr: &mut [Byte], uncompr: &mut [Byte]) {
     let mut comprLen: uLong = compr.len() as uLong;
     let mut uncomprLen: uLong = uncompr.len() as uLong;
@@ -96,7 +72,7 @@ unsafe fn test_compress(compr: &mut [Byte], uncompr: &mut [Byte]) {
 /* ===========================================================================
  * Test read/write of .gz files
  */
-#[cfg(not(feature = "z_solo"))]
+#[cfg(feature = "with_gzfileop")]
 unsafe fn test_gzio(
     fname: &CStr,
     uncompr: &mut [Byte],
@@ -537,15 +513,13 @@ fn main() {
         println!("zlib version {} = 0x{:04x}, compile flags = 0x{:x}",
             ZLIB_VERSION.to_string_lossy(), ZLIB_VERNUM, zlibCompileFlags());
 
-        #[cfg(not(feature = "z_solo"))]
-        {
-            test_compress(&mut compr, &mut uncompr);
+        test_compress(&mut compr, &mut uncompr);
 
-            test_gzio(
-                argv.get(1).map_or(TESTFILE, |arg| arg),
-                &mut uncompr,
-            );
-        }
+        #[cfg(feature = "with_gzfileop")]
+    test_gzio(
+            argv.get(1).map_or(TESTFILE, |arg| arg),
+            &mut uncompr,
+        );
 
         test_deflate(&mut compr);
         test_inflate(&mut compr, &mut uncompr);
