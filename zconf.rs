@@ -46,9 +46,6 @@ pub type voidpc = *const c_void;
 pub type voidpf = *mut c_void;
 pub type voidp = *mut c_void;
 
-/* four bytes, except when the C sources cannot use limits.rs to find such a type */
-pub type z_crc_t = c_uint;
-
 #[cfg(feature = "with_gzfileop")]
 pub const SEEK_SET: c_int = 0; /* Seek from beginning of file.  */
 #[cfg(feature = "with_gzfileop")]
