@@ -620,19 +620,19 @@ pub unsafe extern "C" fn crc32(mut crc: u32, mut buf: *const Byte, mut len: uInt
             buf = buf.add(1);
         };
     }
-    #[cfg(not(feature = "unroll_less"))]
+    #[cfg(not(feature = "crc32_unroll_less"))]
     macro_rules! DO8 { () => { DO1!(); DO1!(); DO1!(); DO1!(); DO1!(); DO1!(); DO1!(); DO1!(); }; }
-    #[cfg(feature = "unroll_less")]
+    #[cfg(feature = "crc32_unroll_less")]
     macro_rules! DO4 { () => { DO1!(); DO1!(); DO1!(); DO1!(); }; }
 
     crc = crc ^ 0xffffffff;
 
-    #[cfg(feature = "unroll_less")]
+    #[cfg(feature = "crc32_unroll_less")]
     while len >= 4 {
         DO4!();
         len -= 4;
     }
-    #[cfg(not(feature = "unroll_less"))]
+    #[cfg(not(feature = "crc32_unroll_less"))]
     while len >= 8 {
         DO8!();
         len -= 8;
@@ -659,7 +659,7 @@ unsafe fn crc32_little(crc: u32, mut buf: *const c_uchar, mut len: c_uint) -> u3
                 crc_table[1][((c >> 16) & 0xff) as usize] ^ crc_table[0][(c >> 24) as usize];
         };
     }
-    #[cfg(not(feature = "unroll_less"))]
+    #[cfg(not(feature = "crc32_unroll_less"))]
     macro_rules! DOLIT32 { () => { DOLIT4!(); DOLIT4!(); DOLIT4!(); DOLIT4!(); DOLIT4!(); DOLIT4!(); DOLIT4!(); DOLIT4!(); }; }
 
     c = crc as z_crc_t;
@@ -672,7 +672,7 @@ unsafe fn crc32_little(crc: u32, mut buf: *const c_uchar, mut len: c_uint) -> u3
 
     buf4 = buf as *const z_crc_t;
 
-    #[cfg(not(feature = "unroll_less"))]
+    #[cfg(not(feature = "crc32_unroll_less"))]
     while len >= 32 {
         DOLIT32!();
         len -= 32;
@@ -720,7 +720,7 @@ unsafe fn crc32_big(crc: u32, mut buf: *const c_uchar, mut len: c_uint) -> u32 {
     buf4 = buf as *const z_crc_t;
     buf4 = buf4.wrapping_sub(1);
 
-    #[cfg(not(feature = "unroll_less"))]
+    #[cfg(not(feature = "crc32_unroll_less"))]
     while len >= 32 {
         DOBIG32!();
         len -= 32;
