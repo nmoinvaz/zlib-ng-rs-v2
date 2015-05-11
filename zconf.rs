@@ -47,13 +47,16 @@ pub type voidpf = *mut c_void;
 pub type voidp = *mut c_void;
 
 /* four bytes, except when the C sources cannot use limits.rs to find such a type */
+#[cfg(not(feature = "z_solo"))]
 pub type z_crc_t = c_uint;
+#[cfg(feature = "z_solo")]
+pub type z_crc_t = c_ulong;
 
-#[cfg(feature = "with_gzfileop")]
+#[cfg(not(feature = "z_solo"))]
 pub const SEEK_SET: c_int = 0; /* Seek from beginning of file.  */
-#[cfg(feature = "with_gzfileop")]
+#[cfg(not(feature = "z_solo"))]
 pub const SEEK_CUR: c_int = 1; /* Seek from current position.  */
-#[cfg(feature = "with_gzfileop")]
+#[cfg(not(feature = "z_solo"))]
 pub const SEEK_END: c_int = 2; /* Set file pointer to EOF plus "offset" */
 pub type z_off_t = c_long;
 
