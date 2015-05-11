@@ -101,7 +101,7 @@ pub struct z_stream {
     pub opaque: *mut c_void,      /* private data object passed to zalloc and zfree */
 
     pub data_type: c_int,    /* best guess about the data type: binary or text */
-    pub adler: uLong,        /* adler32 value of the uncompressed data */
+    pub adler: u32,        /* adler32 value of the uncompressed data */
     pub reserved: uLong,     /* reserved for future use */
 }
 
@@ -1560,7 +1560,7 @@ pub use crate::adler32::adler32;
 
    Usage example:
 
-     uLong adler = adler32(0L, Z_NULL, 0);
+     uint32_t adler = adler32(0L, Z_NULL, 0);
 
      while (read_buffer(buffer, length) != EOF) {
        adler = adler32(adler, buffer, length);
@@ -1569,7 +1569,7 @@ pub use crate::adler32::adler32;
 */
 
 /*
-pub unsafe extern "C" fn adler32_combine(adler1: uLong, adler2: uLong, len2: z_off_t) -> uLong;
+pub unsafe extern "C" fn adler32_combine(adler1: u32, adler2: u32, len2: z_off_t) -> u32;
 
      Combine two Adler-32 checksums into one.  For two sequences of bytes, seq1
    and seq2 with lengths len1 and len2, Adler-32 checksums were calculated for
