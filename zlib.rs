@@ -1688,7 +1688,7 @@ pub use crate::crc32::get_crc_table;
 pub use crate::inflate::inflateUndermine;
 pub use crate::inflate::inflateResetKeep;
 pub use crate::deflate::deflateResetKeep;
-#[cfg(all(windows, feature = "with_gzfileop"))]
+#[cfg(all(any(windows, target_os = "cygwin"), feature = "with_gzfileop"))]
 pub use gzlib::gzopen_w;
 #[cfg(feature = "with_gzfileop")]
 pub use gzwrite::gzvprintf;
