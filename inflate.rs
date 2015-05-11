@@ -318,11 +318,21 @@ pub unsafe extern "C" fn inflateInit2_(
     }
     (*strm).msg = null_mut(); /* in case we return an error */
     if (*strm).zalloc.is_none() {
-        (*strm).zalloc = Some(zcalloc);
-        (*strm).opaque = null_mut();
+        #[cfg(feature = "z_solo")]
+        return Z_STREAM_ERROR;
+        #[cfg(not(feature = "z_solo"))]
+        {
+            (*strm).zalloc = Some(zcalloc);
+            (*strm).opaque = null_mut();
+        }
     }
     if (*strm).zfree.is_none() {
-        (*strm).zfree = Some(zcfree);
+        #[cfg(feature = "z_solo")]
+        return Z_STREAM_ERROR;
+        #[cfg(not(feature = "z_solo"))]
+        {
+            (*strm).zfree = Some(zcfree);
+        }
     }
     state = ZALLOC!(strm, 1, size_of::<inflate_state>()) as *mut inflate_state;
     if state.is_null() {

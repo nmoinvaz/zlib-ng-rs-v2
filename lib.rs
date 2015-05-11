@@ -5,6 +5,7 @@
 pub mod zutil;
 
 mod adler32;
+#[cfg(not(feature = "z_solo"))]
 mod compress;
 mod crc32;
 #[cfg(feature = "x86_pclmulqdq_crc")]
@@ -17,15 +18,15 @@ mod deflate_quick;
 #[cfg(feature = "x86_sse2_fill_window")]
 #[path = "arch/x86/fill_window_sse.rs"]
 mod fill_window_sse;
-#[cfg(feature = "with_gzfileop")]
+#[cfg(not(feature = "z_solo"))]
 mod gzclose;
-#[cfg(feature = "with_gzfileop")]
+#[cfg(not(feature = "z_solo"))]
 mod gzguts;
-#[cfg(feature = "with_gzfileop")]
+#[cfg(not(feature = "z_solo"))]
 mod gzlib;
-#[cfg(feature = "with_gzfileop")]
+#[cfg(not(feature = "z_solo"))]
 mod gzread;
-#[cfg(feature = "with_gzfileop")]
+#[cfg(not(feature = "z_solo"))]
 mod gzwrite;
 mod infback;
 mod inffast;
@@ -36,6 +37,7 @@ pub mod inflate;
 pub mod inftrees;
 mod r#match;
 mod trees;
+#[cfg(not(feature = "z_solo"))]
 mod uncompr;
 #[cfg(feature = "x86_cpuid")]
 #[path = "arch/x86/x86.rs"]
