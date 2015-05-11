@@ -443,7 +443,7 @@ unsafe fn test_dict_deflate(compr: &mut [Byte]) {
                                dictionary.as_ptr() as *const Bytef, dictionary.count_bytes() as uInt + 1);
     CHECK_ERR!(err, "deflateSetDictionary");
 
-    dictId = c_stream.adler;
+    dictId = c_stream.adler as uLong;
     c_stream.next_out = compr.as_mut_ptr();
     c_stream.avail_out = compr.len() as uInt;
 
@@ -487,7 +487,7 @@ unsafe fn test_dict_inflate(compr: &mut [Byte], uncompr: &mut [Byte]) {
             break;
         }
         if err == Z_NEED_DICT {
-            if d_stream.adler != dictId {
+            if d_stream.adler as uLong != dictId {
                 eprint!("unexpected dictionary");
                 exit(1);
             }
