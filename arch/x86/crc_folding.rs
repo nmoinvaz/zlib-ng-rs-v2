@@ -479,7 +479,7 @@ static crc_mask2: aligned16<[c_uint; 4]> = aligned16([
 ]);
 
 #[target_feature(enable = "pclmulqdq,sse4.2")]
-pub unsafe fn crc_fold_512to32(s: *mut deflate_state) -> c_uint {
+pub unsafe fn crc_fold_512to32(s: *mut deflate_state) -> u32 {
     let xmm_mask: __m128i = _mm_load_si128(&raw const crc_mask.0 as *const __m128i);
     let xmm_mask2: __m128i = _mm_load_si128(&raw const crc_mask2.0 as *const __m128i);
 
