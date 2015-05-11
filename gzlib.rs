@@ -108,14 +108,14 @@ unsafe fn gz_open(path: *const c_void, fd: c_int, mut mode: *const c_char) -> gz
     }
 
     /* save the path name for error messages */
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "cygwin"))]
     if fd == -2 {
         let n = wcstombs(null_mut(), path as *const u16, 0);
         len = if n == usize::MAX { 0 } else { n };
     } else {
         len = strlen(path as *const c_char);
     }
-    #[cfg(not(windows))]
+    #[cfg(not(any(windows, target_os = "cygwin")))]
     {
         len = strlen(path as *const c_char);
     }
@@ -124,7 +124,7 @@ unsafe fn gz_open(path: *const c_void, fd: c_int, mut mode: *const c_char) -> gz
         free(state as voidp);
         return null_mut();
     }
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "cygwin"))]
     if fd == -2 {
         if len != 0 {
             wcstombs((*state).path, path as *const u16, len + 1);
@@ -134,7 +134,7 @@ unsafe fn gz_open(path: *const c_void, fd: c_int, mut mode: *const c_char) -> gz
     } else {
         snprintf((*state).path, len + 1, c"%s".as_ptr(), path as *const c_char);
     }
-    #[cfg(not(windows))]
+    #[cfg(not(any(windows, target_os = "cygwin")))]
     snprintf((*state).path, len + 1, c"%s".as_ptr(), path as *const c_char);
 
     /* compute the flags for open() */
@@ -158,7 +158,13 @@ unsafe fn gz_open(path: *const c_void, fd: c_int, mut mode: *const c_char) -> gz
         } else {
             open(path as *const c_char, oflag, 0o666 as c_int)
         }
-        #[cfg(not(windows))]
+        #[cfg(target_os = "cygwin")]
+        if fd == -2 {
+            open((*state).path, oflag, 0o666 as c_int)
+        } else {
+            open(path as *const c_char, oflag, 0o666 as c_int)
+        }
+        #[cfg(not(any(windows, target_os = "cygwin")))]
         open(path as *const c_char, oflag, 0o666 as c_int)
     };
     if (*state).fd == -1 {
