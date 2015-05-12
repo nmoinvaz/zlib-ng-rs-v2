@@ -1120,7 +1120,6 @@ pub use crate::zutil::zlibCompileFlags;
    you need special options.
 */
 
-#[cfg(not(feature = "z_solo"))]
 pub use crate::compress::compress;
 /*
      Compresses the source buffer into the destination buffer.  sourceLen is
@@ -1134,7 +1133,6 @@ pub use crate::compress::compress;
    buffer.
 */
 
-#[cfg(not(feature = "z_solo"))]
 pub use crate::compress::compress2;
 /*
      Compresses the source buffer into the destination buffer.  The level
@@ -1149,7 +1147,6 @@ pub use crate::compress::compress2;
    Z_STREAM_ERROR if the level parameter is invalid.
 */
 
-#[cfg(not(feature = "z_solo"))]
 pub use crate::compress::compressBound;
 /*
      compressBound() returns an upper bound on the compressed size after
@@ -1157,7 +1154,6 @@ pub use crate::compress::compressBound;
    compress() or compress2() call to allocate the destination buffer.
 */
 
-#[cfg(not(feature = "z_solo"))]
 pub use crate::uncompr::uncompress;
 /*
      Decompresses the source buffer into the destination buffer.  sourceLen is
@@ -1184,10 +1180,10 @@ pub use crate::uncompr::uncompress;
    wrapper, documented in RFC 1952, wrapped around a deflate stream.
 */
 
-#[cfg(not(feature = "z_solo"))]
+#[cfg(feature = "with_gzfileop")]
 pub type gzFile = *mut gzFile_s;    /* semi-opaque gzip file descriptor */
 
-#[cfg(not(feature = "z_solo"))]
+#[cfg(feature = "with_gzfileop")]
 use crate::{gzclose, gzlib, gzread, gzwrite};
 
 /*
@@ -1228,7 +1224,7 @@ pub unsafe extern "C" fn gzopen(path: *const c_char, mode: *const c_char) -> gzF
    file could not be opened.
 */
 
-#[cfg(not(feature = "z_solo"))]
+#[cfg(feature = "with_gzfileop")]
 pub use gzlib::gzdopen;
 /*
      gzdopen associates a gzFile with the file descriptor fd.  File descriptors
@@ -1252,7 +1248,7 @@ pub use gzlib::gzdopen;
    will not detect if fd is invalid (unless fd is -1).
 */
 
-#[cfg(not(feature = "z_solo"))]
+#[cfg(feature = "with_gzfileop")]
 pub use gzlib::gzbuffer;
 /*
      Set the internal buffer size used by this library's functions.  The
@@ -1270,7 +1266,7 @@ pub use gzlib::gzbuffer;
    too late.
 */
 
-#[cfg(not(feature = "z_solo"))]
+#[cfg(feature = "with_gzfileop")]
 pub use gzwrite::gzsetparams;
 /*
      Dynamically update the compression level or strategy.  See the description
@@ -1280,7 +1276,7 @@ pub use gzwrite::gzsetparams;
    opened for writing.
 */
 
-#[cfg(not(feature = "z_solo"))]
+#[cfg(feature = "with_gzfileop")]
 pub use gzread::gzread;
 /*
      Reads the given number of uncompressed bytes from the compressed file.  If
@@ -1309,7 +1305,7 @@ pub use gzread::gzread;
    len for end of file, or -1 for error.
 */
 
-#[cfg(not(feature = "z_solo"))]
+#[cfg(feature = "with_gzfileop")]
 pub use gzwrite::gzwrite;
 /*
      Writes the given number of uncompressed bytes into the compressed file.
@@ -1317,7 +1313,7 @@ pub use gzwrite::gzwrite;
    error.
 */
 
-#[cfg(not(feature = "z_solo"))]
+#[cfg(feature = "with_gzfileop")]
 pub use gzwrite::gzprintf;
 /*
      Converts, formats, and writes the arguments to the compressed file under
@@ -1333,7 +1329,7 @@ pub use gzwrite::gzprintf;
    zlibCompileFlags().
 */
 
-#[cfg(not(feature = "z_solo"))]
+#[cfg(feature = "with_gzfileop")]
 pub use gzwrite::gzputs;
 /*
      Writes the given null-terminated string to the compressed file, excluding
@@ -1342,7 +1338,7 @@ pub use gzwrite::gzputs;
      gzputs returns the number of characters written, or -1 in case of error.
 */
 
-#[cfg(not(feature = "z_solo"))]
+#[cfg(feature = "with_gzfileop")]
 pub use gzread::gzgets;
 /*
      Reads bytes from the compressed file until len-1 characters are read, or a
@@ -1356,7 +1352,7 @@ pub use gzread::gzgets;
    buf are indeterminate.
 */
 
-#[cfg(not(feature = "z_solo"))]
+#[cfg(feature = "with_gzfileop")]
 pub use gzwrite::gzputc;
 /*
      Writes c, converted to an unsigned char, into the compressed file.  gzputc
@@ -1372,7 +1368,7 @@ pub unsafe fn gzgetc(file: gzFile) -> c_int;
    points to has been clobbered or not.
 */
 
-#[cfg(not(feature = "z_solo"))]
+#[cfg(feature = "with_gzfileop")]
 pub use gzread::gzungetc;
 /*
      Push one character back onto the stream to be read as the first character
@@ -1385,7 +1381,7 @@ pub use gzread::gzungetc;
    gzseek() or gzrewind().
 */
 
-#[cfg(not(feature = "z_solo"))]
+#[cfg(feature = "with_gzfileop")]
 pub use gzwrite::gzflush;
 /*
      Flushes all pending output into the compressed file.  The parameter flush
@@ -1420,7 +1416,7 @@ pub unsafe extern "C" fn gzseek(file: gzFile, offset: z_off_t, whence: c_int) ->
    would be before the current position.
 */
 
-#[cfg(not(feature = "z_solo"))]
+#[cfg(feature = "with_gzfileop")]
 pub use gzlib::gzrewind;
 /*
      Rewinds the given file. This function is supported only for reading.
@@ -1449,7 +1445,7 @@ pub unsafe extern "C" fn gzoffset(file: gzFile) -> z_off_t;
    for a progress indicator.  On error, gzoffset() returns -1.
 */
 
-#[cfg(not(feature = "z_solo"))]
+#[cfg(feature = "with_gzfileop")]
 pub use gzlib::gzeof;
 /*
      Returns true (1) if the end-of-file indicator has been set while reading,
@@ -1465,7 +1461,7 @@ pub use gzlib::gzeof;
    has grown since the previous end of file was detected.
 */
 
-#[cfg(not(feature = "z_solo"))]
+#[cfg(feature = "with_gzfileop")]
 pub use gzread::gzdirect;
 /*
      Returns true (1) if file is being copied directly while reading, or false
@@ -1487,7 +1483,7 @@ pub use gzread::gzdirect;
    gzip file reading and decompression, which may not be desired.)
 */
 
-#[cfg(not(feature = "z_solo"))]
+#[cfg(feature = "with_gzfileop")]
 pub use gzclose::gzclose;
 /*
      Flushes all pending output if necessary, closes the compressed file and
@@ -1501,9 +1497,9 @@ pub use gzclose::gzclose;
    last read ended in the middle of a gzip stream, or Z_OK on success.
 */
 
-#[cfg(not(feature = "z_solo"))]
+#[cfg(feature = "with_gzfileop")]
 pub use gzread::gzclose_r;
-#[cfg(not(feature = "z_solo"))]
+#[cfg(feature = "with_gzfileop")]
 pub use gzwrite::gzclose_w;
 /*
      Same as gzclose(), but gzclose_r() is only for use when reading, and
@@ -1515,7 +1511,7 @@ pub use gzwrite::gzclose_w;
    zlib library.
 */
 
-#[cfg(not(feature = "z_solo"))]
+#[cfg(feature = "with_gzfileop")]
 pub use gzlib::gzerror;
 /*
      Returns the error message for the last error which occurred on the given
@@ -1532,7 +1528,7 @@ pub use gzlib::gzerror;
    functions above that do not distinguish those cases in their return values.
 */
 
-#[cfg(not(feature = "z_solo"))]
+#[cfg(feature = "with_gzfileop")]
 pub use gzlib::gzclearerr;
 /*
      Clears the error and end-of-file flags for file.  This is analogous to the
@@ -1644,17 +1640,16 @@ pub unsafe fn inflateBackInit(strm: *mut z_stream, windowBits: c_int, window: *m
  * behavior could change in the future, perhaps even capriciously.  They can
  * only be used by gzgetc().  You have been warned.
  */
-#[cfg(not(feature = "z_solo"))]
+#[cfg(feature = "with_gzfileop")]
 #[repr(C)]
 pub struct gzFile_s {
     pub have: c_uint,
     pub next: *mut c_uchar,
     pub pos: z_off64_t,
 }
-#[cfg(not(feature = "z_solo"))]
+#[cfg(feature = "with_gzfileop")]
 pub use gzread::gzgetc_; /* backward compatibility */
-#[cfg(not(feature = "z_solo"))]
-#[cfg(not(feature = "z_solo"))]
+#[cfg(feature = "with_gzfileop")]
 #[inline(always)]
 pub unsafe fn gzgetc(g: gzFile) -> c_int {
     if (*g).have != 0 {
@@ -1667,17 +1662,17 @@ pub unsafe fn gzgetc(g: gzFile) -> c_int {
     }
 }
 
-#[cfg(not(feature = "z_solo"))]
+#[cfg(feature = "with_gzfileop")]
 #[cfg(all(feature = "_largefile64_source", any(target_os = "linux", target_os = "android")))]
 pub use gzlib::{gzopen64, gzseek64, gztell64, gzoffset64};
-#[cfg(not(feature = "z_solo"))]
+#[cfg(feature = "with_gzfileop")]
 #[cfg(all(feature = "_largefile64_source", any(target_os = "linux", target_os = "android")))]
 pub use crate::adler32::adler32_combine64;
-#[cfg(not(feature = "z_solo"))]
+#[cfg(feature = "with_gzfileop")]
 #[cfg(all(feature = "_largefile64_source", any(target_os = "linux", target_os = "android")))]
 pub use crate::crc32::crc32_combine64;
 
-#[cfg(not(feature = "z_solo"))]
+#[cfg(feature = "with_gzfileop")]
 pub use gzlib::{gzopen, gzseek, gztell, gzoffset};
 pub use crate::adler32::adler32_combine;
 pub use crate::crc32::crc32_combine;
@@ -1693,7 +1688,7 @@ pub use crate::crc32::get_crc_table;
 pub use crate::inflate::inflateUndermine;
 pub use crate::inflate::inflateResetKeep;
 pub use crate::deflate::deflateResetKeep;
-#[cfg(all(windows, not(feature = "z_solo")))]
+#[cfg(all(windows, feature = "with_gzfileop"))]
 pub use gzlib::gzopen_w;
-#[cfg(not(feature = "z_solo"))]
+#[cfg(feature = "with_gzfileop")]
 pub use gzwrite::gzvprintf;

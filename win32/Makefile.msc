@@ -46,11 +46,11 @@ $(IMPLIB): $(SHAREDLIB) $(TOP)/win32/zlib.def
 	$(AR) $(ARFLAGS) -def:$(TOP)/win32/zlib.def -name:$(SHAREDLIB) -machine:$(MACHINE) -out:$@
 
 example.exe: FORCE
-	$(CARGO) build $(CARGOFLAGS) --features "$(LOC) $(FEATURES)" --bin example
+	$(CARGO) build $(CARGOFLAGS) --features "$(LOC) $(FEATURES) with_gzfileop" --bin example
 	$(CP) target\$(TARGET)\release\example.exe $@
 
 minigzip.exe: FORCE
-	$(CARGO) build $(CARGOFLAGS) --features "$(LOC) $(FEATURES)" --bin minigzip
+	$(CARGO) build $(CARGOFLAGS) --features "$(LOC) $(FEATURES) with_gzfileop" --bin minigzip
 	$(CP) target\$(TARGET)\release\minigzip.exe $@
 
 FORCE:
