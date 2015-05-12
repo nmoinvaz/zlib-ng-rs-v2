@@ -347,7 +347,7 @@ i386 | i486 | i586 | i686 | x86_64)
     CARGOFLAGS="$CARGOFLAGS --features x86";;
   esac
 
-  CARGOFLAGS="$CARGOFLAGS --features unaligned_ok,adler32_unroll_less,crc32_unroll_less,x86_cpuid"
+  CARGOFLAGS="$CARGOFLAGS --features unaligned_ok,unroll_less,x86_cpuid"
 
   # Enable arch-specific optimizations?
   if test $without_optimizations -eq 0; then
@@ -374,9 +374,9 @@ armv3l | armv4b | armv4l | armv4tl | armv5tel | armv5tejl | armv6l | armv6hl | a
 
   case "$ARCH" in
   armv6l | armv6hl)
-    # Tests done on Raspberry pi (armv6hl) indicate that UNALIGNED_OK and CRC32_UNROLL_LESS both
+    # Tests done on Raspberry pi (armv6hl) indicate that UNALIGNED_OK and UNROLL_LESS both
     # provide performance improvements, totaling about 1.5% for the two.
-    CARGOFLAGS="$CARGOFLAGS --features unaligned_ok,adler32_unroll_less,crc32_unroll_less";;
+    CARGOFLAGS="$CARGOFLAGS --features unaligned_ok,unroll_less";;
   esac;;
 esac
 
