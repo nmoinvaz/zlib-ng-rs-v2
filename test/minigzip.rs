@@ -94,6 +94,7 @@ mod solo {
         let write = CStr::from_ptr(mode).to_bytes().contains(&b'w');
         let mut strm: z_stream = std::mem::zeroed();
         let ret: c_int;
+        let level: c_int = Z_DEFAULT_COMPRESSION;
 
         strm.zalloc = Some(myalloc);
         strm.zfree = Some(myfree);
@@ -117,7 +118,7 @@ mod solo {
         };
         let gz = Box::into_raw(Box::new(gzFile_s { file: BufReader::new(file), write, err: 0, msg: c"".as_ptr(), strm }));
         if write {
-            ret = deflateInit2(&raw mut (*gz).strm, -1, 8, 15 + 16, 8, 0);
+            ret = deflateInit2(&raw mut (*gz).strm, level, 8, 15 + 16, 8, 0);
         } else {
             ret = inflateInit2(&raw mut (*gz).strm, 15 + 16);
         }
