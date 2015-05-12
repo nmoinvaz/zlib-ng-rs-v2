@@ -82,7 +82,7 @@ mod solo {
         let write = CStr::from_ptr(mode).to_bytes().contains(&b'w');
         let mut strm: z_stream = std::mem::zeroed();
         let ret: c_int;
-        let level: c_int = Z_DEFAULT_COMPRESSION;
+        let mut level: c_int = Z_DEFAULT_COMPRESSION;
 
         strm.zalloc = Some(myalloc);
         strm.zfree = Some(myfree);
@@ -105,7 +105,6 @@ mod solo {
             }
         };
         let gz = Box::into_raw(Box::new(gzFile_s { file: BufReader::new(file), write, err: 0, msg: c"".as_ptr(), strm }));
-        let mut level: c_int = Z_DEFAULT_COMPRESSION;
         let mut plevel: *const c_char = mode;
         while *plevel != 0 {
             if (b'0'..=b'9').contains(&(*plevel as u8)) {
