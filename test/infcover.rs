@@ -380,7 +380,7 @@ unsafe fn cover_support() {
     mem_setup(&mut strm);
     strm.avail_in = 0;
     strm.next_in = null();
-    ret = inflateInit_(&mut strm, ZLIB_VERSION.as_ptr().wrapping_sub(1), size_of::<z_stream>() as c_int);
+    ret = inflateInit_(&mut strm, ZLIB_VERSION.as_ptr().add(1), size_of::<z_stream>() as c_int);
     assert!(ret == Z_VERSION_ERROR);
     mem_done(&mut strm, "wrong version");
 

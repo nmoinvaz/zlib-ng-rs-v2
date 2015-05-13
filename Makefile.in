@@ -71,14 +71,14 @@ teststatic: static
 	fi; \
 	rm -f $$TMPST
 
-infcover: $(SRCDIR)/test/infcover.rs $(STATICLIB)
+infcover$(EXE): $(SRCDIR)/test/infcover.rs $(STATICLIB)
 	$(CARGO) build $(CARGOFLAGS) --bin infcover
 	cp $(TARGET)/$@ $@
 ifneq ($(STRIP),)
 	$(STRIP) $@
 endif
 
-cover: infcover
+cover: infcover$(EXE)
 	rm -f *.profraw
 	./infcover
 	llvm-profdata merge -o infcover.profdata *.profraw
