@@ -662,7 +662,7 @@ unsafe fn crc32_little(crc: u32, mut buf: *const c_uchar, mut len: c_uint) -> u3
     #[cfg(not(feature = "unroll_less"))]
     macro_rules! DOLIT32 { () => { DOLIT4!(); DOLIT4!(); DOLIT4!(); DOLIT4!(); DOLIT4!(); DOLIT4!(); DOLIT4!(); DOLIT4!(); }; }
 
-    c = crc as u32;
+    c = crc;
     c = !c;
     while len != 0 && buf as usize & 3 != 0 {
         c = crc_table[0][((c ^ *buf as u32) & 0xff) as usize] ^ (c >> 8);
@@ -690,7 +690,7 @@ unsafe fn crc32_little(crc: u32, mut buf: *const c_uchar, mut len: c_uint) -> u3
         len -= 1;
     }
     c = !c;
-    c as u32
+    c
 }
 
 /* ========================================================================= */
@@ -709,7 +709,7 @@ unsafe fn crc32_big(crc: u32, mut buf: *const c_uchar, mut len: c_uint) -> u32 {
     }
     macro_rules! DOBIG32 { () => { DOBIG4!(); DOBIG4!(); DOBIG4!(); DOBIG4!(); DOBIG4!(); DOBIG4!(); DOBIG4!(); DOBIG4!(); }; }
 
-    c = ZSWAP32!(crc as u32) as u32;
+    c = ZSWAP32!(crc) as u32;
     c = !c;
     while len != 0 && buf as usize & 3 != 0 {
         c = crc_table[4][((c >> 24) ^ *buf as u32) as usize] ^ (c << 8);
@@ -739,7 +739,7 @@ unsafe fn crc32_big(crc: u32, mut buf: *const c_uchar, mut len: c_uint) -> u32 {
         len -= 1;
     }
     c = !c;
-    ZSWAP32!(c) as u32
+    ZSWAP32!(c)
 }
 
 const GF2_DIM: usize = 32; /* dimension of GF(2) vectors (length of CRC) */
