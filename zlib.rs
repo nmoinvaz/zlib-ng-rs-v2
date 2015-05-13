@@ -1665,15 +1665,15 @@ pub unsafe fn gzgetc(g: gzFile) -> c_int {
 #[cfg(feature = "with_gzfileop")]
 #[cfg(all(feature = "_largefile64_source", any(target_os = "linux", target_os = "android")))]
 pub use gzlib::{gzopen64, gzseek64, gztell64, gzoffset64};
-#[cfg(feature = "with_gzfileop")]
-#[cfg(all(feature = "_largefile64_source", any(target_os = "linux", target_os = "android")))]
-pub use crate::adler32::adler32_combine64;
-#[cfg(feature = "with_gzfileop")]
-#[cfg(all(feature = "_largefile64_source", any(target_os = "linux", target_os = "android")))]
-pub use crate::crc32::crc32_combine64;
 
 #[cfg(feature = "with_gzfileop")]
 pub use gzlib::{gzopen, gzseek, gztell, gzoffset};
+
+#[cfg(all(feature = "_largefile64_source", any(target_os = "linux", target_os = "android")))]
+pub use crate::adler32::adler32_combine64;
+#[cfg(all(feature = "_largefile64_source", any(target_os = "linux", target_os = "android")))]
+pub use crate::crc32::crc32_combine64;
+
 pub use crate::adler32::adler32_combine;
 pub use crate::crc32::crc32_combine;
 
