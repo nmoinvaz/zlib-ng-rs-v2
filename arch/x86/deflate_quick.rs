@@ -140,7 +140,7 @@ unsafe fn quick_insert_string(s: *mut deflate_state, str: Pos) -> Pos {
         "crc32 {h:e}, dword ptr [{window} + {str}]",
         h = inout(reg) h,
         window = in(reg) (*s).window,
-        str = in(reg) str as isize,
+        str = in(reg) str as usize,
         options(nostack, readonly),
     );
 
