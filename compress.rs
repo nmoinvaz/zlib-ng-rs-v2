@@ -6,7 +6,7 @@
 /* @(#) $Id$ */
 
 use crate::zlib::*;
-use core::ffi::{c_int, c_uchar};
+use core::ffi::c_int;
 
 /* ===========================================================================
      Compresses the source buffer into the destination buffer. The level
@@ -21,9 +21,9 @@ use core::ffi::{c_int, c_uchar};
 */
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn compress2(
-    dest: *mut c_uchar,
+    dest: *mut Byte,
     destLen: *mut uLong,
-    source: *const c_uchar,
+    source: *const Byte,
     sourceLen: uLong,
     level: c_int,
 ) -> c_int {
@@ -61,7 +61,7 @@ pub unsafe extern "C" fn compress2(
 /* ===========================================================================
  */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn compress(dest: *mut c_uchar, destLen: *mut uLong, source: *const c_uchar, sourceLen: uLong) -> c_int {
+pub unsafe extern "C" fn compress(dest: *mut Byte, destLen: *mut uLong, source: *const Byte, sourceLen: uLong) -> c_int {
     compress2(dest, destLen, source, sourceLen, Z_DEFAULT_COMPRESSION)
 }
 

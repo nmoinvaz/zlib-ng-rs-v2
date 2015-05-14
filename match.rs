@@ -10,9 +10,11 @@
 
 use crate::deflate::*;
 use crate::zutil::*;
+#[cfg(not(all(feature = "unaligned_ok", feature = "have_builtin_ctzl", target_endian = "little")))]
+use core::ffi::c_uchar;
 #[cfg(all(feature = "unaligned_ok", feature = "have_builtin_ctzl", target_endian = "little"))]
 use core::ffi::c_ulong;
-use core::ffi::{c_int, c_uchar, c_uint};
+use core::ffi::{c_int, c_uint};
 
 /*
  * Standard longest_match
@@ -392,8 +394,8 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
         };
     }
     let mut chain_length: c_uint = (*s).max_chain_length; /* max hash chain length */
-    let mut scan: *mut c_uchar = (*s).window.add((*s).strstart as usize); /* current string */
-    let mut r#match: *mut c_uchar;                       /* matched string */
+    let mut scan: *mut Byte = (*s).window.add((*s).strstart as usize); /* current string */
+    let mut r#match: *mut Byte;                       /* matched string */
     let mut len: c_uint;                              /* length of current match */
     let mut best_len: c_uint = (*s).prev_length;      /* best match length so far */
     let mut nice_match: c_uint = (*s).nice_match as c_uint; /* stop if match long enough */
@@ -408,7 +410,7 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
     let prev: *mut Pos = (*s).prev;
     let wmask: uInt = (*s).w_mask;
 
-    let strend: *mut c_uchar = (*s).window.add((*s).strstart as usize).add(MAX_MATCH as usize);
+    let strend: *mut Byte = (*s).window.add((*s).strstart as usize).add(MAX_MATCH as usize);
     let scan_start: ush = ushort!(scan);
     let mut scan_end: ush = ushort!(scan.add(best_len as usize).sub(1));
 
@@ -442,7 +444,7 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
              * However the length of the match is limited to the lookahead, so
              * the output of deflate is not affected by the uninitialized values.
              */
-            let win: *mut c_uchar = (*s).window;
+            let win: *mut Byte = (*s).window;
             loop {
                 r#match = win.add(cur_match as usize);
                 if likely(ushort!(r#match.add(best_len as usize).sub(1)) != scan_end) {

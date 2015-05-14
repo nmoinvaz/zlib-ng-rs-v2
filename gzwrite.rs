@@ -238,7 +238,7 @@ pub unsafe extern "C" fn gzwrite(file: gzFile, mut buf: *const c_void, mut len: 
 
         /* directly compress user buffer to file */
         (*strm).avail_in = len;
-        (*strm).next_in = buf as *const c_uchar;
+        (*strm).next_in = buf as *const Byte;
         (*state).x.pos += len as z_off64_t;
         if gz_comp(state, Z_NO_FLUSH) == -1 {
             return 0;
