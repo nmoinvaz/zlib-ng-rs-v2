@@ -38,5 +38,6 @@ CMakeCache.txt
 CMakeFiles
 Testing
 *.cmake
+ztest*
 
 configure.log
