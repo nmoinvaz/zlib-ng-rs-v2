@@ -87,7 +87,12 @@ CARGO=${CARGO-cargo}
 CARGOFLAGS=${CARGOFLAGS-"--release"}
 case "$CARGOFLAGS" in
 *--target[\ =]*) ARCH=`echo "$CARGOFLAGS" | sed -e 's/.*--target[ =]*\([^-]*\)-.*/\1/'`;;
-*)              ARCH=`uname -m`;;
+*)              ARCH=`uname -m`
+# Re-check arch, since the default target of rustc can differ
+  RUST_ARCH=`${RUSTC-rustc} -vV | sed -n 's/^host: \([^-]*\).*/\1/p'`
+  case $RUST_ARCH in
+    i386 | i486 | i586 | i686 | x86_64) ARCH=$RUST_ARCH;;
+  esac;;
 esac
 # if --zlib-compat was requested
 if test $compat -eq 1; then
