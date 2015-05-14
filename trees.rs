@@ -36,7 +36,7 @@
 
 use crate::deflate::*;
 use crate::zutil::*;
-use core::ffi::{c_int, c_long, c_uchar, c_uint, c_ulong};
+use core::ffi::{c_int, c_long, c_uint, c_ulong};
 
 /* ===========================================================================
  * Constants
@@ -1055,7 +1055,7 @@ unsafe fn send_all_trees(
  */
 pub unsafe fn _tr_stored_block(
     s: *mut deflate_state,
-    buf: *mut c_uchar, /* input block */
+    buf: *mut Byte, /* input block */
     stored_len: ulg, /* length of input block */
     last: c_int,     /* one if this is the last block for a file */
 ) {
@@ -1095,7 +1095,7 @@ pub unsafe fn _tr_align(s: *mut deflate_state) {
  */
 pub unsafe fn _tr_flush_block(
     s: *mut deflate_state,
-    buf: *mut c_uchar, /* input block, or NULL if too old */
+    buf: *mut Byte, /* input block, or NULL if too old */
     stored_len: ulg, /* length of input block */
     last: c_int,     /* one if this is the last block for a file */
 ) {
@@ -1383,7 +1383,7 @@ unsafe fn bi_flush(s: *mut deflate_state) {
         (*s).bi_buf = 0;
         (*s).bi_valid = 0;
     } else if (*s).bi_valid >= 8 {
-        put_byte!(s, (*s).bi_buf as c_uchar);
+        put_byte!(s, (*s).bi_buf as Byte);
         (*s).bi_buf >>= 8;
         (*s).bi_valid -= 8;
     }
@@ -1412,7 +1412,7 @@ pub unsafe fn bi_windup(s: *mut deflate_state) {
  */
 unsafe fn copy_block(
     s: *mut deflate_state,
-    mut buf: *mut c_uchar, /* the input data */
+    mut buf: *mut Byte, /* the input data */
     mut len: c_uint,    /* its length */
     header: c_int,      /* true if block header must be written */
 ) {
