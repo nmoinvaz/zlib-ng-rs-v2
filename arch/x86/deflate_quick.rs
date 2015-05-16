@@ -91,7 +91,7 @@ unsafe fn quick_send_bits(s: *mut deflate_state, value: c_int, length: c_int) {
 
     b = w >> 3;
     (*s).pending += b;
-    (*s).bi_buf = (out >> (b << 3)) as ush;
+    (*s).bi_buf = (out >> (b << 3)) as u16;
     (*s).bi_valid = (w - (b << 3)) as c_int;
 }
 
