@@ -79,14 +79,14 @@ pub struct ct_data {
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub union ct_data_fc {
-    pub freq: ush, /* frequency count */
-    pub code: ush, /* bit string */
+    pub freq: u16, /* frequency count */
+    pub code: u16, /* bit string */
 }
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub union ct_data_dl {
-    pub dad: ush, /* father node in Huffman tree */
-    pub len: ush, /* length of bit string */
+    pub dad: u16, /* father node in Huffman tree */
+    pub len: u16, /* length of bit string */
 }
 
 #[repr(C)]
@@ -96,7 +96,7 @@ pub struct tree_desc {
     pub stat_desc: *mut static_tree_desc, /* the corresponding static tree */
 }
 
-pub type Pos = ush;
+pub type Pos = u16;
 pub type IPos = c_uint;
 /* A Pos is an index in the character window. We use short instead of int to
  * save space in the various tables. IPos is used only for parameter passing.
@@ -211,7 +211,7 @@ pub struct deflate_state {
     pub d_desc: tree_desc,  /* desc. for distance tree */
     pub bl_desc: tree_desc, /* desc. for bit length tree */
 
-    pub bl_count: [ush; MAX_BITS + 1],
+    pub bl_count: [u16; MAX_BITS + 1],
     /* number of codes at each bit length for an optimal tree */
 
     pub heap: [c_int; 2 * L_CODES + 1], /* heap used to build the Huffman trees */
@@ -249,7 +249,7 @@ pub struct deflate_state {
 
     pub last_lit: uInt, /* running index in l_buf */
 
-    pub d_buf: *mut ush,
+    pub d_buf: *mut u16,
     /* Buffer for distances. To simplify the code, d_buf and l_buf have
      * the same number of elements. To use different lengths, an extra flag
      * array would be necessary.
@@ -265,7 +265,7 @@ pub struct deflate_state {
     #[cfg(feature = "debug")]
     pub bits_sent: ulg, /* bit length of compressed data sent mod 2^32 */
 
-    pub bi_buf: ush,
+    pub bi_buf: u16,
     /* Output buffer. bits are inserted starting at the bottom (least
      * significant bits).
      */
@@ -330,14 +330,14 @@ pub(crate) use put_byte;
 macro_rules! put_short {
     ($s:expr, $w:expr) => {
         (*$s).pending += 2;
-        ((*$s).pending_buf.add((*$s).pending as usize - 2) as *mut ush).write_unaligned($w as ush);
+        ((*$s).pending_buf.add((*$s).pending as usize - 2) as *mut u16).write_unaligned($w as u16);
     };
 }
 #[cfg(not(target_arch = "x86_64"))]
 macro_rules! put_short {
     ($s:expr, $w:expr) => {
         put_byte!($s, ($w & 0xff) as uch);
-        put_byte!($s, ($w as ush >> 8) as uch);
+        put_byte!($s, ($w as u16 >> 8) as uch);
     };
 }
 pub(crate) use put_short;
@@ -391,7 +391,7 @@ macro_rules! _tr_tally_lit {
 macro_rules! _tr_tally_dist {
     ($s:expr, $distance:expr, $length:expr, $flush:ident) => {{
         let len: uch = $length as uch;
-        let mut dist: ush = $distance as ush;
+        let mut dist: u16 = $distance as u16;
         *(*$s).d_buf.add((*$s).last_lit as usize) = dist;
         let last_lit = (*$s).last_lit;
         (*$s).last_lit += 1;
@@ -477,12 +477,12 @@ pub unsafe fn send_bits(
      * unused bits in value.
      */
     if (*s).bi_valid > Buf_size - length {
-        (*s).bi_buf |= ((value as ush as c_int) << (*s).bi_valid) as ush;
+        (*s).bi_buf |= ((value as u16 as c_int) << (*s).bi_valid) as u16;
         put_short!(s, (*s).bi_buf);
-        (*s).bi_buf = (value as ush as c_int >> (Buf_size - (*s).bi_valid)) as ush;
+        (*s).bi_buf = (value as u16 as c_int >> (Buf_size - (*s).bi_valid)) as u16;
         (*s).bi_valid += length - Buf_size;
     } else {
-        (*s).bi_buf |= ((value as ush as c_int) << (*s).bi_valid) as ush;
+        (*s).bi_buf |= ((value as u16 as c_int) << (*s).bi_valid) as u16;
         (*s).bi_valid += length;
     }
 }
@@ -564,14 +564,14 @@ const TOO_FAR: uInt = 4096;
  * found for specific files.
  */
 struct config {
-    good_length: ush, /* reduce lazy search above this match length */
-    max_lazy: ush,    /* do not perform lazy search above this match length */
-    nice_length: ush, /* quit search above this match length */
-    max_chain: ush,
+    good_length: u16, /* reduce lazy search above this match length */
+    max_lazy: u16,    /* do not perform lazy search above this match length */
+    nice_length: u16, /* quit search above this match length */
+    max_chain: u16,
     func: compress_func,
 }
 
-const fn config(good_length: ush, max_lazy: ush, nice_length: ush, max_chain: ush, func: compress_func) -> config {
+const fn config(good_length: u16, max_lazy: u16, nice_length: u16, max_chain: u16, func: compress_func) -> config {
     config { good_length, max_lazy, nice_length, max_chain, func }
 }
 
@@ -716,7 +716,7 @@ pub unsafe extern "C" fn deflateInit2_(
     let mut wrap: c_int = 1;
     static my_version: &CStr = ZLIB_VERSION;
 
-    let overlay: *mut ush;
+    let overlay: *mut u16;
     /* We overlay pending_buf and d_buf+l_buf. This works since the average
      * output size for (length,distance) codes is <= 24 bits.
      */
@@ -797,9 +797,9 @@ pub unsafe extern "C" fn deflateInit2_(
 
     (*s).lit_bufsize = 1 << (memLevel + 6); /* 16K elements by default */
 
-    overlay = ZALLOC!(strm, (*s).lit_bufsize, size_of::<ush>() + 2) as *mut ush;
+    overlay = ZALLOC!(strm, (*s).lit_bufsize, size_of::<u16>() + 2) as *mut u16;
     (*s).pending_buf = overlay as *mut uch;
-    (*s).pending_buf_size = (*s).lit_bufsize as ulg * (size_of::<ush>() as ulg + 2);
+    (*s).pending_buf_size = (*s).lit_bufsize as ulg * (size_of::<u16>() as ulg + 2);
 
     if (*s).window.is_null() || (*s).prev.is_null() || (*s).head.is_null() ||
         (*s).pending_buf.is_null() {
@@ -808,8 +808,8 @@ pub unsafe extern "C" fn deflateInit2_(
         deflateEnd(strm);
         return Z_MEM_ERROR;
     }
-    (*s).d_buf = overlay.add((*s).lit_bufsize as usize / size_of::<ush>());
-    (*s).l_buf = (*s).pending_buf.add((1 + size_of::<ush>()) * (*s).lit_bufsize as usize);
+    (*s).d_buf = overlay.add((*s).lit_bufsize as usize / size_of::<u16>());
+    (*s).l_buf = (*s).pending_buf.add((1 + size_of::<u16>()) * (*s).lit_bufsize as usize);
 
     (*s).level = level;
     (*s).strategy = strategy;
@@ -989,7 +989,7 @@ pub unsafe extern "C" fn deflatePrime(strm: *mut z_stream, mut bits: c_int, mut 
         if put > bits {
             put = bits;
         }
-        (*s).bi_buf |= (value & 1i32.wrapping_shl(put as u32).wrapping_sub(1)).wrapping_shl((*s).bi_valid as u32) as ush;
+        (*s).bi_buf |= (value & 1i32.wrapping_shl(put as u32).wrapping_sub(1)).wrapping_shl((*s).bi_valid as u32) as u16;
         (*s).bi_valid += put;
         _tr_flush_bits(s);
         value = value.wrapping_shr(put as u32);
@@ -1580,7 +1580,7 @@ pub unsafe extern "C" fn deflateEnd(strm: *mut z_stream) -> c_int {
 pub unsafe extern "C" fn deflateCopy(dest: *mut z_stream, source: *mut z_stream) -> c_int {
     let ds: *mut deflate_state;
     let ss: *mut deflate_state;
-    let overlay: *mut ush;
+    let overlay: *mut u16;
 
     if source.is_null() || dest.is_null() || (*source).state.is_null() {
         return Z_STREAM_ERROR;
@@ -1601,7 +1601,7 @@ pub unsafe extern "C" fn deflateCopy(dest: *mut z_stream, source: *mut z_stream)
     (*ds).window = ZALLOC!(dest, (*ds).w_size, 2 * size_of::<c_uchar>()) as *mut c_uchar;
     (*ds).prev = ZALLOC!(dest, (*ds).w_size, size_of::<Pos>()) as *mut Pos;
     (*ds).head = ZALLOC!(dest, (*ds).hash_size, size_of::<Pos>()) as *mut Pos;
-    overlay = ZALLOC!(dest, (*ds).lit_bufsize, size_of::<ush>() + 2) as *mut ush;
+    overlay = ZALLOC!(dest, (*ds).lit_bufsize, size_of::<u16>() + 2) as *mut u16;
     (*ds).pending_buf = overlay as *mut uch;
 
     if (*ds).window.is_null() || (*ds).prev.is_null() || (*ds).head.is_null() ||
@@ -1616,8 +1616,8 @@ pub unsafe extern "C" fn deflateCopy(dest: *mut z_stream, source: *mut z_stream)
     copy_nonoverlapping((*ss).pending_buf, (*ds).pending_buf, (*ds).pending_buf_size as usize);
 
     (*ds).pending_out = (*ds).pending_buf.offset((*ss).pending_out.offset_from((*ss).pending_buf));
-    (*ds).d_buf = overlay.add((*ds).lit_bufsize as usize / size_of::<ush>());
-    (*ds).l_buf = (*ds).pending_buf.add((1 + size_of::<ush>()) * (*ds).lit_bufsize as usize);
+    (*ds).d_buf = overlay.add((*ds).lit_bufsize as usize / size_of::<u16>());
+    (*ds).l_buf = (*ds).pending_buf.add((1 + size_of::<u16>()) * (*ds).lit_bufsize as usize);
 
     (*ds).l_desc.dyn_tree = &raw mut (*ds).dyn_ltree as *mut ct_data;
     (*ds).d_desc.dyn_tree = &raw mut (*ds).dyn_dtree as *mut ct_data;
