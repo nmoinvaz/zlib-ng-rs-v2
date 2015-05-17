@@ -375,7 +375,7 @@ pub unsafe extern "C" fn gzread(file: gzFile, mut buf: *mut c_void, mut len: c_u
         /* large len -- decompress directly into user buffer */
         else {  /* state->how == GZIP */
             (*strm).avail_out = len;
-            (*strm).next_out = buf as *mut Bytef;
+            (*strm).next_out = buf as *mut c_uchar;
             if gz_decomp(state) == -1 {
                 return -1;
             }
