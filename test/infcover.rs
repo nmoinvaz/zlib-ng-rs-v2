@@ -427,9 +427,9 @@ unsafe fn cover_wrap() {
     strm.next_in = null();
     ret = inflateInit2(&mut strm, -8);
     strm.avail_in = 2;
-    strm.next_in = c"\x63".as_ptr() as *const Bytef;
+    strm.next_in = c"\x63".as_ptr() as *const c_uchar;
     strm.avail_out = 1;
-    strm.next_out = &raw mut ret as *mut Bytef;
+    strm.next_out = &raw mut ret as *mut c_uchar;
     mem_limit(&mut strm, 1);
     ret = inflate(&mut strm, Z_NO_FLUSH);
     assert!(ret == Z_MEM_ERROR);
@@ -442,13 +442,13 @@ unsafe fn cover_wrap() {
     ret = inflatePrime(&mut strm, 16, 0);
     assert!(ret == Z_OK);
     strm.avail_in = 2;
-    strm.next_in = c"\x80".as_ptr() as *const Bytef;
+    strm.next_in = c"\x80".as_ptr() as *const c_uchar;
     ret = inflateSync(&mut strm);
     assert!(ret == Z_DATA_ERROR);
     ret = inflate(&mut strm, Z_NO_FLUSH);
     assert!(ret == Z_STREAM_ERROR);
     strm.avail_in = 4;
-    strm.next_in = b"\0\0\xff\xff".as_ptr() as *const Bytef;
+    strm.next_in = b"\0\0\xff\xff".as_ptr() as *const c_uchar;
     ret = inflateSync(&mut strm);
     assert!(ret == Z_OK);
     inflateSyncPoint(&mut strm);
@@ -510,12 +510,12 @@ unsafe fn cover_back() {
     ret = inflateBackInit(&mut strm, 15, win.as_mut_ptr());
     assert!(ret == Z_OK);
     strm.avail_in = 2;
-    strm.next_in = c"\x03".as_ptr() as *const Bytef;
+    strm.next_in = c"\x03".as_ptr() as *const c_uchar;
     ret = inflateBack(&mut strm, Some(pull), null_mut(), Some(push), null_mut());
     assert!(ret == Z_STREAM_END);
         /* force output error */
     strm.avail_in = 3;
-    strm.next_in = b"\x63\x00\0".as_ptr() as *const Bytef;
+    strm.next_in = b"\x63\x00\0".as_ptr() as *const c_uchar;
     let desc = &raw mut strm as *mut c_void;
     ret = inflateBack(&raw mut strm, Some(pull), null_mut(), Some(push), desc);
     assert!(ret == Z_BUF_ERROR);
