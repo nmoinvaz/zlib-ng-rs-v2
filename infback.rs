@@ -16,7 +16,7 @@ use crate::inffixed::*;
 use crate::inflate::{inflate_mode::*, *};
 use crate::inftrees::{codetype::*, *};
 use crate::zutil::*;
-use core::ffi::{c_char, c_int, c_uchar, c_uint, c_ulong, c_void};
+use core::ffi::{c_char, c_int, c_uchar, c_uint, c_void};
 use core::ptr::{copy_nonoverlapping, null, null_mut};
 
 /*
@@ -179,7 +179,7 @@ pub unsafe extern "C" fn inflateBack(
     let mut put: *mut c_uchar;  /* next output */
     let mut have: c_uint;       /* available input */
     let mut left: c_uint;       /* available output */
-    let mut hold: c_ulong;      /* bit buffer */
+    let mut hold: u32;          /* bit buffer */
     let mut bits: c_uint;       /* bits in bit buffer */
     let mut copy: c_uint;       /* number of stored or match bytes to copy */
     let mut from: *mut c_uchar; /* where to copy match bytes from */
@@ -288,7 +288,7 @@ pub unsafe extern "C" fn inflateBack(
             () => {
                 PULL!();
                 have -= 1;
-                hold += (*next as c_ulong) << bits;
+                hold += (*next as u32) << bits;
                 next = next.add(1);
                 bits += 8;
             };
