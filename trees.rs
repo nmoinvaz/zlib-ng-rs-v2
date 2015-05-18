@@ -36,7 +36,7 @@
 
 use crate::deflate::*;
 use crate::zutil::*;
-use core::ffi::{c_int, c_long, c_uchar, c_uint, c_ulong};
+use core::ffi::{c_int, c_long, c_uchar, c_uint};
 
 /* ===========================================================================
  * Constants
@@ -628,10 +628,10 @@ unsafe fn gen_bitlen(
             xbits = *extra.add((n - base) as usize);
         }
         f = (*tree.add(n as usize)).fc.freq;
-        (*s).opt_len = (*s).opt_len.wrapping_add(f as ulg * (bits + xbits) as ulg);
+        (*s).opt_len = (*s).opt_len.wrapping_add((f as usize * (bits + xbits) as usize) as u32);
         if !stree.is_null() {
             (*s).static_len = (*s).static_len
-                .wrapping_add(f as ulg * ((*stree.add(n as usize)).dl.len as c_int + xbits) as ulg);
+                .wrapping_add((f as usize * ((*stree.add(n as usize)).dl.len as c_int + xbits) as usize) as u32);
         }
     }
     if overflow == 0 {
@@ -677,7 +677,7 @@ unsafe fn gen_bitlen(
                 Trace!("code {} bits {}->{}\n", m, (*tree.add(m as usize)).dl.len, bits);
                 (*s).opt_len = (*s).opt_len.wrapping_add(
                     ((bits as c_long - (*tree.add(m as usize)).dl.len as c_long) *
-                        (*tree.add(m as usize)).fc.freq as c_long) as ulg,
+                        (*tree.add(m as usize)).fc.freq as c_long) as u32,
                 );
                 (*tree.add(m as usize)).dl.len = bits as u16;
             }
@@ -795,7 +795,7 @@ unsafe fn build_tree(
         (*s).depth[node as usize] = 0;
         (*s).opt_len = (*s).opt_len.wrapping_sub(1);
         if !stree.is_null() {
-            (*s).static_len = (*s).static_len.wrapping_sub((*stree.add(node as usize)).dl.len as ulg);
+            (*s).static_len = (*s).static_len.wrapping_sub((*stree.add(node as usize)).dl.len as u32);
         }
         /* node is 0 or 1 so it does not have extra bits */
     }
@@ -1011,7 +1011,7 @@ unsafe fn build_bl_tree(s: *mut deflate_state) -> c_int {
         max_blindex -= 1;
     }
     /* Update opt_len to include the bit length tree and counts */
-    (*s).opt_len = (*s).opt_len.wrapping_add((3 * (max_blindex + 1) + 5 + 5 + 4) as ulg);
+    (*s).opt_len = (*s).opt_len.wrapping_add((3 * (max_blindex + 1) + 5 + 5 + 4) as u32);
     Tracev!("\ndyn trees: dyn {}, stat {}", (*s).opt_len, (*s).static_len);
 
     max_blindex
@@ -1056,16 +1056,16 @@ unsafe fn send_all_trees(
 pub unsafe fn _tr_stored_block(
     s: *mut deflate_state,
     buf: *mut c_uchar, /* input block */
-    stored_len: ulg, /* length of input block */
+    stored_len: u16, /* length of input block */
     last: c_int,     /* one if this is the last block for a file */
 ) {
     send_bits(s, (STORED_BLOCK << 1) + last, 3); /* send block type */
     #[cfg(feature = "debug")]
     {
         (*s).compressed_len = ((*s).compressed_len + 3 + 7) & !7;
-        (*s).compressed_len += (stored_len + 4) << 3;
+        (*s).compressed_len = (*s).compressed_len.wrapping_add((stored_len as u32 + 4) << 3);
     }
-    copy_block(s, buf, stored_len as c_uint, 1); /* with header */
+    copy_block(s, buf, stored_len, 1); /* with header */
 }
 
 /* ===========================================================================
@@ -1096,10 +1096,10 @@ pub unsafe fn _tr_align(s: *mut deflate_state) {
 pub unsafe fn _tr_flush_block(
     s: *mut deflate_state,
     buf: *mut c_uchar, /* input block, or NULL if too old */
-    stored_len: ulg, /* length of input block */
+    stored_len: u16, /* length of input block */
     last: c_int,     /* one if this is the last block for a file */
 ) {
-    let (mut opt_lenb, static_lenb): (ulg, ulg); /* opt_len and static_len in bytes */
+    let (mut opt_lenb, static_lenb): (u16, u16); /* opt_len and static_len in bytes */
     let mut max_blindex: c_int = 0; /* index of last bit length code of non zero freq */
 
     /* Build the Huffman trees unless a stored block is forced */
@@ -1126,8 +1126,8 @@ pub unsafe fn _tr_flush_block(
         max_blindex = build_bl_tree(s);
 
         /* Determine the best encoding. Compute the block lengths in bytes. */
-        opt_lenb = ((*s).opt_len + 3 + 7) >> 3;
-        static_lenb = ((*s).static_len + 3 + 7) >> 3;
+        opt_lenb = (((*s).opt_len + 3 + 7) >> 3) as u16;
+        static_lenb = (((*s).static_len + 3 + 7) >> 3) as u16;
 
         Tracev!(
             "\nopt {}({}) stat {}({}) stored {} lit {} ",
@@ -1141,11 +1141,11 @@ pub unsafe fn _tr_flush_block(
 
     } else {
         Assert!(!buf.is_null(), c"lost buf");
-        static_lenb = stored_len + 5;
+        static_lenb = stored_len.wrapping_add(5);
         opt_lenb = static_lenb; /* force a stored block */
     }
 
-    if (cfg!(feature = "force_stored") || stored_len + 4 <= opt_lenb) && !buf.is_null() {
+    if (cfg!(feature = "force_stored") || stored_len as c_int + 4 <= opt_lenb as c_int) && !buf.is_null() {
                        /* 4: two words for the lengths */
         /* The test buf != NULL is only necessary if LIT_BUFSIZE > WSIZE.
          * Otherwise we can't have processed more than WSIZE input bytes since
@@ -1184,7 +1184,7 @@ pub unsafe fn _tr_flush_block(
             (*s).compressed_len += 7; /* align on byte boundary */
         }
     }
-    Tracev!("\ncomprlen {}({}) ", (*s).compressed_len >> 3, (*s).compressed_len - 7 * last as ulg);
+    Tracev!("\ncomprlen {}({}) ", (*s).compressed_len >> 3, (*s).compressed_len.wrapping_sub(7 * last as u32));
 }
 
 /* ===========================================================================
@@ -1223,11 +1223,11 @@ pub unsafe fn _tr_tally(
         /* Try to guess if it is profitable to stop the current block here */
         if ((*s).last_lit & 0x1fff) == 0 && (*s).level > 2 {
             /* Compute an upper bound for the compressed length */
-            let mut out_length: ulg = (*s).last_lit as ulg * 8;
-            let in_length: ulg = ((*s).strstart as c_long - (*s).block_start) as ulg;
+            let mut out_length: usize = (*s).last_lit as usize * 8;
+            let in_length: usize = ((*s).strstart as c_long - (*s).block_start) as usize;
             for dcode in 0..D_CODES {
-                out_length += (*s).dyn_dtree[dcode].fc.freq as ulg *
-                    (5 + extra_dbits[dcode]) as ulg;
+                out_length += (*s).dyn_dtree[dcode].fc.freq as usize *
+                    (5 + extra_dbits[dcode]) as usize;
             }
             out_length >>= 3;
             Tracev!(
@@ -1320,7 +1320,7 @@ unsafe fn detect_data_type(s: *mut deflate_state) -> c_int {
      * set bits 0..6, 14..25, and 28..31
      * 0xf3ffc07f = binary 11110011111111111100000001111111
      */
-    let mut black_mask: c_ulong = 0xf3ffc07f;
+    let mut black_mask: u32 = 0xf3ffc07f;
     let mut n: usize;
 
     /* Check for non-textual ("black-listed") bytes. */
@@ -1413,14 +1413,14 @@ pub unsafe fn bi_windup(s: *mut deflate_state) {
 unsafe fn copy_block(
     s: *mut deflate_state,
     mut buf: *mut c_uchar, /* the input data */
-    mut len: c_uint,    /* its length */
+    mut len: u16,       /* its length */
     header: c_int,      /* true if block header must be written */
 ) {
     bi_windup(s);          /* align on byte boundary */
 
     if header != 0 {
-        put_short!(s, len as u16);
-        put_short!(s, !len as u16);
+        put_short!(s, len);
+        put_short!(s, !len);
         #[cfg(feature = "debug")]
         {
             (*s).bits_sent += 2 * 16;
@@ -1428,7 +1428,7 @@ unsafe fn copy_block(
     }
     #[cfg(feature = "debug")]
     {
-        (*s).bits_sent += (len as ulg) << 3;
+        (*s).bits_sent += (len as u32) << 3;
     }
     while len != 0 {
         len -= 1;
