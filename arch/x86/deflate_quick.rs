@@ -83,7 +83,7 @@ unsafe fn quick_send_bits(s: *mut deflate_state, value: c_int, length: c_int) {
     out |= code;
     w += length as c_uint;
 
-    if (*s).pending as ulg + 4 >= (*s).pending_buf_size {
+    if (*s).pending + 4 >= (*s).pending_buf_size as uInt {
         flush_pending((*s).strm);
     }
 
