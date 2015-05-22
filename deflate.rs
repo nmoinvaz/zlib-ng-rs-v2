@@ -2084,7 +2084,7 @@ unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
                 (*s).match_length -= 1; /* string at strstart already in table */
                 loop {
                     (*s).strstart += 1;
-                    hash_head = insert_string(s, (*s).strstart as Pos) as IPos;
+                    insert_string(s, (*s).strstart as Pos);
                     /* strstart never exceeds WSIZE-MAX_MATCH, so there are
                      * always MIN_MATCH bytes ahead.
                      */
