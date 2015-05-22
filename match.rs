@@ -178,11 +178,11 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
     let (mut len, mut best_len, nice_match): (c_uint, c_uint, c_uint);
     let mut scan: *mut c_uchar;
     let strend: *mut c_uchar;
-    let (scan_start, mut scan_end): (ush, ush);
+    let (scan_start, mut scan_end): (u16, u16);
 
     macro_rules! ushort {
         ($p:expr) => {
-            ($p as *const ush).read_unaligned()
+            ($p as *const u16).read_unaligned()
         };
     }
 
@@ -388,7 +388,7 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
 pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uint {
     macro_rules! ushort {
         ($p:expr) => {
-            ($p as *const ush).read_unaligned()
+            ($p as *const u16).read_unaligned()
         };
     }
     let mut chain_length: c_uint = (*s).max_chain_length; /* max hash chain length */
@@ -409,8 +409,8 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
     let wmask: uInt = (*s).w_mask;
 
     let strend: *mut c_uchar = (*s).window.add((*s).strstart as usize).add(MAX_MATCH as usize);
-    let scan_start: ush = ushort!(scan);
-    let mut scan_end: ush = ushort!(scan.add(best_len as usize).sub(1));
+    let scan_start: u16 = ushort!(scan);
+    let mut scan_end: u16 = ushort!(scan.add(best_len as usize).sub(1));
 
     /* The code is optimized for HASH_BITS >= 8 and MAX_MATCH-2 multiple of 16.
      * It is easy to get rid of this optimization if necessary.
