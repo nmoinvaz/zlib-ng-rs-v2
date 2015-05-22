@@ -4,7 +4,7 @@
  */
 
 /* to use, do: ./configure --cover && make cover */
-use std::ffi::{CStr, c_int, c_uchar, c_uint, c_ushort, c_void};
+use std::ffi::{CStr, c_int, c_uchar, c_uint, c_void};
 use std::ptr::{null, null_mut, write_bytes};
 use z::zlib::*;
 
@@ -640,8 +640,8 @@ unsafe fn cover_inflate() {
 unsafe fn cover_trees() {
     let mut ret: c_int;
     let mut bits: c_uint;
-    let mut lens: [c_ushort; 16] = [0; 16];
-    let mut work: [c_ushort; 16] = [0; 16];
+    let mut lens: [u16; 16] = [0; 16];
+    let mut work: [u16; 16] = [0; 16];
     let mut next: *mut code;
     let mut table: [code; ENOUGH_DISTS] = core::mem::zeroed();
 
@@ -649,7 +649,7 @@ unsafe fn cover_trees() {
        enough errors, since zlib insures that enough is always enough */
     bits = 0;
     while bits < 15 {
-        lens[bits as usize] = (bits + 1) as c_ushort;
+        lens[bits as usize] = (bits + 1) as u16;
         bits += 1;
     }
     lens[15] = 15;
