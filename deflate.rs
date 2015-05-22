@@ -1731,9 +1731,10 @@ unsafe fn fill_window(s: *mut deflate_state) {
     #[cfg(feature = "x86_sse2_fill_window")]
     if cfg!(feature = "x86_nocheck_sse2") || x86_cpu_has_sse2 != 0 {
         fill_window_sse(s);
-        return;
+    } else {
+        fill_window_c(s);
     }
-
+    #[cfg(not(feature = "x86_sse2_fill_window"))]
     fill_window_c(s);
 }
 
