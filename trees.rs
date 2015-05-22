@@ -63,7 +63,7 @@ static extra_dbits: [c_int; D_CODES] /* extra bits for each distance code */
 static extra_blbits: [c_int; BL_CODES] /* extra bits for each bit length code */
    = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,3,7];
 
-static bl_order: [uch; BL_CODES]
+static bl_order: [c_uchar; BL_CODES]
    = [16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15];
 /* The lengths of the bit length codes are sent in order of decreasing
  * probability, to avoid transmitting the lengths for unused bit length codes.
@@ -94,14 +94,14 @@ static mut static_dtree: [ct_data; D_CODES] = [ct(0, 0); D_CODES];
  */
 
 #[cfg(feature = "gen_trees_h")]
-pub static mut _dist_code: [uch; DIST_CODE_LEN] = [0; DIST_CODE_LEN];
+pub static mut _dist_code: [c_uchar; DIST_CODE_LEN] = [0; DIST_CODE_LEN];
 /* Distance codes. The first 256 values correspond to the distances
  * 3 .. 258, the last 256 values correspond to the top 8 bits of
  * the 15 bit distances.
  */
 
 #[cfg(feature = "gen_trees_h")]
-pub static mut _length_code: [uch; (MAX_MATCH - MIN_MATCH + 1) as usize] = [0; (MAX_MATCH - MIN_MATCH + 1) as usize];
+pub static mut _length_code: [c_uchar; (MAX_MATCH - MIN_MATCH + 1) as usize] = [0; (MAX_MATCH - MIN_MATCH + 1) as usize];
 /* length code for each normalized match length (0 == MIN_MATCH) */
 
 #[cfg(feature = "gen_trees_h")]
@@ -187,7 +187,7 @@ ct(19,  5), ct(11,  5), ct(27,  5), ct( 7,  5), ct(23,  5)
 ];
 
 #[cfg(not(feature = "gen_trees_h"))]
-pub static _dist_code: [uch; DIST_CODE_LEN] = [
+pub static _dist_code: [c_uchar; DIST_CODE_LEN] = [
  0,  1,  2,  3,  4,  4,  5,  5,  6,  6,  6,  6,  7,  7,  7,  7,  8,  8,  8,  8,
  8,  8,  8,  8,  9,  9,  9,  9,  9,  9,  9,  9, 10, 10, 10, 10, 10, 10, 10, 10,
 10, 10, 10, 10, 10, 10, 10, 10, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11,
@@ -217,7 +217,7 @@ pub static _dist_code: [uch; DIST_CODE_LEN] = [
 ];
 
 #[cfg(not(feature = "gen_trees_h"))]
-pub static _length_code: [uch; (MAX_MATCH - MIN_MATCH + 1) as usize] = [
+pub static _length_code: [c_uchar; (MAX_MATCH - MIN_MATCH + 1) as usize] = [
  0,  1,  2,  3,  4,  5,  6,  7,  8,  8,  9,  9, 10, 10, 11, 11, 12, 12, 12, 12,
 13, 13, 13, 13, 14, 14, 14, 14, 15, 15, 15, 15, 16, 16, 16, 16, 16, 16, 16, 16,
 17, 17, 17, 17, 17, 17, 17, 17, 18, 18, 18, 18, 18, 18, 18, 18, 19, 19, 19, 19,
@@ -323,7 +323,7 @@ unsafe fn tr_static_init() {
         while code < LENGTH_CODES - 1 {
             base_length[code] = length as c_int;
             for _ in 0..1 << extra_lbits[code] {
-                _length_code[length] = code as uch;
+                _length_code[length] = code as c_uchar;
                 length += 1;
             }
             code += 1;
@@ -333,7 +333,7 @@ unsafe fn tr_static_init() {
          * in two different ways: code 284 + 5 bits or code 285, so we
          * overwrite length_code[255] to use the best encoding:
          */
-        _length_code[length - 1] = code as uch;
+        _length_code[length - 1] = code as c_uchar;
 
         /* Initialize the mapping dist (0..32K) -> dist code (0..29) */
         dist = 0;
@@ -341,7 +341,7 @@ unsafe fn tr_static_init() {
         while code < 16 {
             base_dist[code] = dist as c_int;
             for _ in 0..1 << extra_dbits[code] {
-                _dist_code[dist] = code as uch;
+                _dist_code[dist] = code as c_uchar;
                 dist += 1;
             }
             code += 1;
@@ -351,7 +351,7 @@ unsafe fn tr_static_init() {
         while code < D_CODES {
             base_dist[code] = (dist << 7) as c_int;
             for _ in 0..1 << (extra_dbits[code] - 7) {
-                _dist_code[256 + dist] = code as uch;
+                _dist_code[256 + dist] = code as c_uchar;
                 dist += 1;
             }
             code += 1;
@@ -438,12 +438,12 @@ unsafe fn gen_trees_header() {
         print!("ct({:2}, {:2}){}", { static_dtree[i].fc.code }, { static_dtree[i].dl.len }, SEPARATOR!(i, D_CODES - 1, 5));
     }
 
-    print!("#[cfg(not(feature = \"gen_trees_h\"))]\npub static _dist_code: [uch; DIST_CODE_LEN] = [\n");
+    print!("#[cfg(not(feature = \"gen_trees_h\"))]\npub static _dist_code: [c_uchar; DIST_CODE_LEN] = [\n");
     for i in 0..DIST_CODE_LEN {
         print!("{:2}{}", { _dist_code[i] }, SEPARATOR!(i, DIST_CODE_LEN - 1, 20));
     }
 
-    print!("#[cfg(not(feature = \"gen_trees_h\"))]\npub static _length_code: [uch; (MAX_MATCH - MIN_MATCH + 1) as usize] = [\n");
+    print!("#[cfg(not(feature = \"gen_trees_h\"))]\npub static _length_code: [c_uchar; (MAX_MATCH - MIN_MATCH + 1) as usize] = [\n");
     for i in 0..(MAX_MATCH - MIN_MATCH + 1) as usize {
         print!("{:2}{}", { _length_code[i] }, SEPARATOR!(i, (MAX_MATCH - MIN_MATCH) as usize, 20));
     }
@@ -529,7 +529,7 @@ macro_rules! pqremove {
  * Compares to subtrees, using the tree depth as tie breaker when
  * the subtrees have equal frequency. This minimizes the worst case length.
  */
-unsafe fn smaller(tree: *mut ct_data, n: c_int, m: c_int, depth: *const uch) -> bool {
+unsafe fn smaller(tree: *mut ct_data, n: c_int, m: c_int, depth: *const c_uchar) -> bool {
     let (n, m) = (n as usize, m as usize);
     (*tree.add(n)).fc.freq < (*tree.add(m)).fc.freq ||
         ((*tree.add(n)).fc.freq == (*tree.add(m)).fc.freq && *depth.add(n) <= *depth.add(m))
@@ -546,7 +546,7 @@ unsafe fn pqdownheap(
     tree: *mut ct_data, /* the tree to restore */
     mut k: c_int,       /* node to move down */
 ) {
-    let depth = &raw const (*s).depth as *const uch;
+    let depth = &raw const (*s).depth as *const c_uchar;
     let v: c_int = (*s).heap[k as usize];
     let mut j: c_int = k << 1; /* left son of k */
     while j <= (*s).heap_len {
@@ -1199,7 +1199,7 @@ pub unsafe fn _tr_tally(
     *(*s).d_buf.add((*s).last_lit as usize) = dist as u16;
     let last_lit = (*s).last_lit;
     (*s).last_lit += 1;
-    *(*s).l_buf.add(last_lit as usize) = lc as uch;
+    *(*s).l_buf.add(last_lit as usize) = lc as c_uchar;
     if dist == 0 {
         /* lc is the unmatched char */
         (*s).dyn_ltree[lc as usize].fc.freq += 1;
