@@ -382,7 +382,7 @@ unsafe fn test_sync(compr: &mut [c_uchar], uncompr: &mut [c_uchar]) {
     d_stream.next_out = uncompr.as_mut_ptr();
     d_stream.avail_out = uncompr.len() as uInt;
 
-    inflate(&mut d_stream, Z_NO_FLUSH);
+    err = inflate(&mut d_stream, Z_NO_FLUSH);
     CHECK_ERR!(err, "inflate");
 
     d_stream.avail_in = compr.len() as uInt - 2; /* read all compressed data */
