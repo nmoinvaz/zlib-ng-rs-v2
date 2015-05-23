@@ -221,11 +221,11 @@ pub struct deflate_state {
      * The same heap array is used to build all trees.
      */
 
-    pub depth: [uch; 2 * L_CODES + 1],
+    pub depth: [c_uchar; 2 * L_CODES + 1],
     /* Depth of each subtree used as tie breaker for trees of equal frequency
      */
 
-    pub l_buf: *mut uch, /* buffer for literals or lengths */
+    pub l_buf: *mut c_uchar, /* buffer for literals or lengths */
 
     pub lit_bufsize: uInt,
     /* Size of match buffer for literals/lengths.  There are 4 reasons for
@@ -336,8 +336,8 @@ macro_rules! put_short {
 #[cfg(not(target_arch = "x86_64"))]
 macro_rules! put_short {
     ($s:expr, $w:expr) => {
-        put_byte!($s, ($w & 0xff) as uch);
-        put_byte!($s, ($w as u16 >> 8) as uch);
+        put_byte!($s, ($w & 0xff) as c_uchar);
+        put_byte!($s, ($w as u16 >> 8) as c_uchar);
     };
 }
 pub(crate) use put_short;
@@ -378,7 +378,7 @@ pub(crate) use d_code;
 #[cfg(not(feature = "debug"))]
 macro_rules! _tr_tally_lit {
     ($s:expr, $c:expr, $flush:ident) => {{
-        let cc: uch = $c;
+        let cc: c_uchar = $c;
         *(*$s).d_buf.add((*$s).last_lit as usize) = 0;
         let last_lit = (*$s).last_lit;
         (*$s).last_lit += 1;
@@ -390,7 +390,7 @@ macro_rules! _tr_tally_lit {
 #[cfg(not(feature = "debug"))]
 macro_rules! _tr_tally_dist {
     ($s:expr, $distance:expr, $length:expr, $flush:ident) => {{
-        let len: uch = $length as uch;
+        let len: c_uchar = $length as c_uchar;
         let mut dist: u16 = $distance as u16;
         *(*$s).d_buf.add((*$s).last_lit as usize) = dist;
         let last_lit = (*$s).last_lit;
@@ -798,7 +798,7 @@ pub unsafe extern "C" fn deflateInit2_(
     (*s).lit_bufsize = 1 << (memLevel + 6); /* 16K elements by default */
 
     overlay = ZALLOC!(strm, (*s).lit_bufsize, size_of::<u16>() + 2) as *mut u16;
-    (*s).pending_buf = overlay as *mut uch;
+    (*s).pending_buf = overlay as *mut c_uchar;
     (*s).pending_buf_size = (*s).lit_bufsize as ulg * (size_of::<u16>() as ulg + 2);
 
     if (*s).window.is_null() || (*s).prev.is_null() || (*s).head.is_null() ||
@@ -1602,7 +1602,7 @@ pub unsafe extern "C" fn deflateCopy(dest: *mut z_stream, source: *mut z_stream)
     (*ds).prev = ZALLOC!(dest, (*ds).w_size, size_of::<Pos>()) as *mut Pos;
     (*ds).head = ZALLOC!(dest, (*ds).hash_size, size_of::<Pos>()) as *mut Pos;
     overlay = ZALLOC!(dest, (*ds).lit_bufsize, size_of::<u16>() + 2) as *mut u16;
-    (*ds).pending_buf = overlay as *mut uch;
+    (*ds).pending_buf = overlay as *mut c_uchar;
 
     if (*ds).window.is_null() || (*ds).prev.is_null() || (*ds).head.is_null() ||
         (*ds).pending_buf.is_null() {
