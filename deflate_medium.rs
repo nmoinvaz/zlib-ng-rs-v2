@@ -26,7 +26,7 @@ unsafe fn tr_tally_lit(s: *mut deflate_state, c: c_int) -> c_int {
     _tr_tally(s, 0, c as c_uint)
 }
 
-unsafe fn emit_match(s: *mut deflate_state, mut r#match: r#match, hash_head: IPos) -> c_int {
+unsafe fn emit_match(s: *mut deflate_state, mut r#match: r#match) -> c_int {
     let mut flush: c_int = 0;
 
     /* matches that are not long enough we need to emit as litterals */
@@ -288,7 +288,7 @@ unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state {
         }
 
         /* now emit the current match */
-        bflush = emit_match(s, current_match, hash_head);
+        bflush = emit_match(s, current_match);
 
         /* move the "cursor" forward */
         (*s).strstart += current_match.match_length;
