@@ -144,7 +144,6 @@ pub unsafe fn fill_window_sse(s: *mut deflate_state) {
         /* If the whole input has less than MIN_MATCH bytes, ins_h is garbage,
          * but this is not important since only literal bytes will be emitted.
          */
-
         if !((*s).lookahead < MIN_LOOKAHEAD && (*(*s).strm).avail_in != 0) {
             break;
         }
