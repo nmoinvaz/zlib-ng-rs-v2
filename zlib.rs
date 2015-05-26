@@ -108,7 +108,7 @@ pub struct z_stream {
 pub type z_streamp = *mut z_stream; // Obsolete type, retained for compatability only
 
 /*
-    gzip header information passed to and from zlib routines.  See RFC 1952
+     gzip header information passed to and from zlib routines.  See RFC 1952
   for more details on the meanings of these fields.
 */
 #[repr(C)]
