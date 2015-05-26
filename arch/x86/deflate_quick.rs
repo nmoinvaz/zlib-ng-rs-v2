@@ -7,7 +7,7 @@
  *  Wajdi Feghali   <wajdi.k.feghali@intel.com>
  *  Jim Guilford    <james.guilford@intel.com>
  *  Vinodh Gopal    <vinodh.gopal@intel.com>
- *     Erdinc Ozturk   <erdinc.ozturk@intel.com>
+ *      Erdinc Ozturk   <erdinc.ozturk@intel.com>
  *  Jim Kukunas     <james.t.kukunas@linux.intel.com>
  *
  * For conditions of distribution and use, see copyright notice in zlib.rs
