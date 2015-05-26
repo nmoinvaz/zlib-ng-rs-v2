@@ -454,7 +454,7 @@ macro_rules! send_code {
     };
 }
 pub(crate) use send_code;
-/* Send a code of the given tree. c and tree must not have side effects */
+   /* Send a code of the given tree. c and tree must not have side effects */
 
 /* ===========================================================================
  * Send a value on a given number of bits.
@@ -463,8 +463,8 @@ pub(crate) use send_code;
 #[cfg_attr(not(feature = "debug"), inline(always))]
 pub unsafe fn send_bits(
     s: *mut deflate_state,
-    value: c_int,
-    length: c_int,
+    value: c_int,  /* value to send */
+    length: c_int, /* number of bits */
 ) {
     #[cfg(feature = "debug")]
     {
@@ -696,7 +696,7 @@ pub unsafe extern "C" fn deflateInit_(
     stream_size: c_int,
 ) -> c_int {
     deflateInit2_(strm, level, Z_DEFLATED, MAX_WBITS, DEF_MEM_LEVEL, Z_DEFAULT_STRATEGY, version, stream_size)
-    /* Todo: ignore strm->next_in if we use it as window */
+    /* To do: ignore strm->next_in if we use it as window */
 }
 
 /* ========================================================================= */
@@ -1871,6 +1871,7 @@ unsafe fn fill_window_c(s: *mut deflate_state) {
         /* If the whole input has less than MIN_MATCH bytes, ins_h is garbage,
          * but this is not important since only literal bytes will be emitted.
          */
+
         if !((*s).lookahead < MIN_LOOKAHEAD && (*(*s).strm).avail_in != 0) {
             break;
         }
