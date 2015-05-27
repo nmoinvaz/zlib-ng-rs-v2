@@ -146,13 +146,8 @@ mod solo {
     }
 
     pub unsafe fn gzread(gz: gzFile, buf: voidp, len: c_uint) -> c_int {
-        let mut ret: c_int;
-        let mut got: usize;
 
-        if gz.is_null() || (*gz).write {
-            return 0;
-        }
-        if (*gz).err != 0 {
+        if gz.is_null() || (*gz).write || (*gz).err != 0 {
             return 0;
         }
         let strm = &raw mut (*gz).strm;
@@ -160,21 +155,20 @@ mod solo {
         (*strm).avail_out = len;
         loop {
             if (*strm).avail_in == 0 {
-                got = (*gz).file.read(&mut (&mut (*gz).buf)[..]).unwrap_or(0);
-                if got == 0 {
-                    break;
-                }
                 (*strm).next_in = (*gz).buf.as_ptr();
-                (*strm).avail_in = got as c_uint;
+                (*strm).avail_in = (*gz).file.read(&mut (&mut (*gz).buf)[..]).unwrap_or(0) as uInt;
             }
-            ret = inflate(strm, Z_NO_FLUSH);
-            if ret == Z_DATA_ERROR {
-                (*gz).err = Z_DATA_ERROR;
-                (*gz).msg = (*strm).msg;
-                return 0;
-            }
-            if ret == Z_STREAM_END {
-                inflateReset(strm);
+            if (*strm).avail_in > 0 {
+                let ret: c_int = inflate(strm, Z_NO_FLUSH);
+                if ret == Z_DATA_ERROR {
+                    (*gz).err = ret;
+                    (*gz).msg = (*strm).msg;
+                    return 0;
+                } else if ret == Z_STREAM_END {
+                    inflateReset(strm);
+                }
+            } else {
+                break;
             }
             if (*strm).avail_out == 0 {
                 break;
