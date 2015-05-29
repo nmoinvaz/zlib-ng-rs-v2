@@ -8,7 +8,7 @@
    subject to change. Applications should only use zlib.rs.
  */
 
-use core::ffi::{c_int, c_uchar, c_uint};
+use core::ffi::{c_int, c_uchar, c_uint, c_ushort};
 use codetype::*;
 
 /* Structure for decoding tables.  Each entry provides either the
@@ -29,10 +29,10 @@ use codetype::*;
 pub struct code {
     pub op: c_uchar,   /* operation, extra bits, table bits */
     pub bits: c_uchar, /* bits in this part of the code */
-    pub val: u16, /* offset in table or code value */
+    pub val: c_ushort, /* offset in table or code value */
 }
 
-pub const fn code(op: c_uchar, bits: c_uchar, val: u16) -> code {
+pub const fn code(op: c_uchar, bits: c_uchar, val: c_ushort) -> code {
     code { op, bits, val }
 }
 
@@ -98,11 +98,11 @@ pub static inflate_copyright: [u8; 49] = *b" inflate 1.2.8.f Copyright 1995-2013
  */
 pub unsafe fn inflate_table(
     r#type: codetype,
-    lens: *mut u16,
+    lens: *mut c_ushort,
     codes: c_uint,
     table: *mut *mut code,
     bits: *mut c_uint,
-    work: *mut u16,
+    work: *mut c_ushort,
 ) -> c_int {
     let mut len: c_uint;          /* a code's length in bits */
     let mut sym: c_uint;          /* index of code symbols */
@@ -120,22 +120,22 @@ pub unsafe fn inflate_table(
     let mask: c_uint;             /* mask for low root bits */
     let mut here: code = code(0, 0, 0); /* table entry for duplication */
     let mut next: *mut code;      /* next available space in table */
-    let mut base: *const u16;  /* base value table to use */
-    let mut extra: *const u16; /* extra bits table to use */
+    let mut base: *const c_ushort;  /* base value table to use */
+    let mut extra: *const c_ushort; /* extra bits table to use */
     let end: c_int;               /* use base and extra for symbol > end */
-    let mut count: [u16; MAXBITS + 1] = [0; MAXBITS + 1]; /* number of codes of each length */
-    let mut offs: [u16; MAXBITS + 1] = [0; MAXBITS + 1];  /* offsets in table for each length */
-    static lbase: [u16; 31] = [ /* Length codes 257..285 base */
+    let mut count: [c_ushort; MAXBITS + 1] = [0; MAXBITS + 1]; /* number of codes of each length */
+    let mut offs: [c_ushort; MAXBITS + 1] = [0; MAXBITS + 1];  /* offsets in table for each length */
+    static lbase: [c_ushort; 31] = [ /* Length codes 257..285 base */
         3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31,
         35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258, 0, 0];
-    static lext: [u16; 31] = [ /* Length codes 257..285 extra */
+    static lext: [c_ushort; 31] = [ /* Length codes 257..285 extra */
         16, 16, 16, 16, 16, 16, 16, 16, 17, 17, 17, 17, 18, 18, 18, 18,
         19, 19, 19, 19, 20, 20, 20, 20, 21, 21, 21, 21, 16, 72, 78];
-    static dbase: [u16; 32] = [ /* Distance codes 0..29 base */
+    static dbase: [c_ushort; 32] = [ /* Distance codes 0..29 base */
         1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193,
         257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145,
         8193, 12289, 16385, 24577, 0, 0];
-    static dext: [u16; 32] = [ /* Distance codes 0..29 extra */
+    static dext: [c_ushort; 32] = [ /* Distance codes 0..29 extra */
         16, 16, 16, 16, 17, 17, 18, 18, 19, 19, 20, 20, 21, 21, 22, 22,
         23, 23, 24, 24, 25, 25, 26, 26, 27, 27,
         28, 28, 29, 29, 64, 64];
@@ -236,7 +236,7 @@ pub unsafe fn inflate_table(
     for sym in 0..codes {
         let l = *lens.add(sym as usize) as usize;
         if l != 0 {
-            *work.add(offs[l] as usize) = sym as u16;
+            *work.add(offs[l] as usize) = sym as c_ushort;
             offs[l] += 1;
         }
     }
@@ -393,7 +393,7 @@ pub unsafe fn inflate_table(
             low = huff & mask;
             (*(*table).add(low as usize)).op = curr as c_uchar;
             (*(*table).add(low as usize)).bits = root as c_uchar;
-            (*(*table).add(low as usize)).val = next.offset_from(*table) as u16;
+            (*(*table).add(low as usize)).val = next.offset_from(*table) as c_ushort;
         }
     }
 

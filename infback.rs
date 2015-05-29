@@ -16,7 +16,7 @@ use crate::inffixed::*;
 use crate::inflate::{inflate_mode::*, *};
 use crate::inftrees::{codetype::*, *};
 use crate::zutil::*;
-use core::ffi::{c_char, c_int, c_uchar, c_uint, c_void};
+use core::ffi::{c_char, c_int, c_uchar, c_uint, c_ulong, c_ushort, c_void};
 use core::ptr::{copy_nonoverlapping, null, null_mut};
 
 /*
@@ -90,8 +90,8 @@ unsafe fn fixedtables(state: *mut inflate_state) {
             let mut sym: usize;
             let mut bits: c_uint;
             static mut next: *mut code = null_mut();
-            let lens = &raw mut (*state).lens as *mut u16;
-            let work = &raw mut (*state).work as *mut u16;
+            let lens = &raw mut (*state).lens as *mut c_ushort;
+            let work = &raw mut (*state).work as *mut c_ushort;
 
             /* literal/length table */
             sym = 0;
@@ -179,7 +179,7 @@ pub unsafe extern "C" fn inflateBack(
     let mut put: *mut c_uchar;  /* next output */
     let mut have: c_uint;       /* available input */
     let mut left: c_uint;       /* available output */
-    let mut hold: u32;          /* bit buffer */
+    let mut hold: c_ulong;      /* bit buffer */
     let mut bits: c_uint;       /* bits in bit buffer */
     let mut copy: c_uint;       /* number of stored or match bytes to copy */
     let mut from: *mut c_uchar; /* where to copy match bytes from */
@@ -187,7 +187,7 @@ pub unsafe extern "C" fn inflateBack(
     let mut last: code;         /* parent table entry */
     let mut len: c_uint;        /* length to copy for repeats, bits to drop */
     let mut ret: c_int;         /* return code */
-    static order: [u16; 19] = /* permutation of code lengths */
+    static order: [c_ushort; 19] = /* permutation of code lengths */
         [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15];
 
     /* Macros for inflateBack(): */
@@ -288,7 +288,7 @@ pub unsafe extern "C" fn inflateBack(
             () => {
                 PULL!();
                 have -= 1;
-                hold += (*next as u32) << bits;
+                hold += (*next as c_ulong) << bits;
                 next = next.add(1);
                 bits += 8;
             };
@@ -410,7 +410,7 @@ pub unsafe extern "C" fn inflateBack(
                 (*state).have = 0;
                 while (*state).have < (*state).ncode {
                     NEEDBITS!(3);
-                    (*state).lens[order[(*state).have as usize] as usize] = BITS!(3) as u16;
+                    (*state).lens[order[(*state).have as usize] as usize] = BITS!(3) as c_ushort;
                     (*state).have += 1;
                     DROPBITS!(3);
                 }
@@ -421,8 +421,8 @@ pub unsafe extern "C" fn inflateBack(
                 (*state).next = &raw mut (*state).codes as *mut code;
                 (*state).lencode = (*state).next;
                 (*state).lenbits = 7;
-                ret = inflate_table(CODES, &raw mut (*state).lens as *mut u16, 19, &raw mut (*state).next,
-                                    &raw mut (*state).lenbits, &raw mut (*state).work as *mut u16);
+                ret = inflate_table(CODES, &raw mut (*state).lens as *mut c_ushort, 19, &raw mut (*state).next,
+                                    &raw mut (*state).lenbits, &raw mut (*state).work as *mut c_ushort);
                 if ret != 0 {
                     (*strm).msg = c"invalid code lengths set".as_ptr();
                     (*state).mode = BAD;
@@ -476,7 +476,7 @@ pub unsafe extern "C" fn inflateBack(
                         }
                         while copy != 0 {
                             copy -= 1;
-                            (*state).lens[(*state).have as usize] = len as u16;
+                            (*state).lens[(*state).have as usize] = len as c_ushort;
                             (*state).have += 1;
                         }
                     }
@@ -500,8 +500,8 @@ pub unsafe extern "C" fn inflateBack(
                 (*state).next = &raw mut (*state).codes as *mut code;
                 (*state).lencode = (*state).next;
                 (*state).lenbits = 9;
-                ret = inflate_table(LENS, &raw mut (*state).lens as *mut u16, (*state).nlen, &raw mut (*state).next,
-                                    &raw mut (*state).lenbits, &raw mut (*state).work as *mut u16);
+                ret = inflate_table(LENS, &raw mut (*state).lens as *mut c_ushort, (*state).nlen, &raw mut (*state).next,
+                                    &raw mut (*state).lenbits, &raw mut (*state).work as *mut c_ushort);
                 if ret != 0 {
                     (*strm).msg = c"invalid literal/lengths set".as_ptr();
                     (*state).mode = BAD;
@@ -509,8 +509,8 @@ pub unsafe extern "C" fn inflateBack(
                 }
                 (*state).distcode = (*state).next;
                 (*state).distbits = 6;
-                ret = inflate_table(DISTS, (&raw mut (*state).lens as *mut u16).add((*state).nlen as usize), (*state).ndist,
-                                    &raw mut (*state).next, &raw mut (*state).distbits, &raw mut (*state).work as *mut u16);
+                ret = inflate_table(DISTS, (&raw mut (*state).lens as *mut c_ushort).add((*state).nlen as usize), (*state).ndist,
+                                    &raw mut (*state).next, &raw mut (*state).distbits, &raw mut (*state).work as *mut c_ushort);
                 if ret != 0 {
                     (*strm).msg = c"invalid distances set".as_ptr();
                     (*state).mode = BAD;
