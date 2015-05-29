@@ -16,7 +16,7 @@
 use crate::inflate::*;
 use crate::inftrees::*;
 use crate::zutil::*;
-use core::ffi::{c_uchar, c_uint};
+use core::ffi::{c_uchar, c_uint, c_ulong};
 use inflate_mode::*;
 
 /* Allow machine dependent optimization for post-increment or pre-increment.
@@ -115,7 +115,7 @@ pub unsafe fn inflate_fast(
     let whave: c_uint;          /* valid bytes in the window */
     let wnext: c_uint;          /* window write index */
     let window: *mut c_uchar;   /* allocated sliding window, if wsize != 0 */
-    let mut hold: u32;          /* local strm->hold */
+    let mut hold: c_ulong;      /* local strm->hold */
     let mut bits: c_uint;       /* local strm->bits */
     let lcode: *const code;     /* local strm->lencode */
     let dcode: *const code;     /* local strm->distcode */
@@ -154,12 +154,12 @@ pub unsafe fn inflate_fast(
        input data or output space */
     'decode: loop {
         if bits < 15 {
-            hold += (*PUP!(r#in) as u32) << bits;
+            hold += (*PUP!(r#in) as c_ulong) << bits;
             bits += 8;
-            hold += (*PUP!(r#in) as u32) << bits;
+            hold += (*PUP!(r#in) as c_ulong) << bits;
             bits += 8;
         }
-        here = *lcode.add((hold & lmask) as usize);
+        here = *lcode.add((hold & lmask as c_ulong) as usize);
         'dolen: loop {
             DROPBITS!(hold, bits, here.bits);
             op = here.op as c_uint;
@@ -172,7 +172,7 @@ pub unsafe fn inflate_fast(
                 op &= 15; /* number of extra bits */
                 if op != 0 {
                     if bits < op {
-                        hold += (*PUP!(r#in) as u32) << bits;
+                        hold += (*PUP!(r#in) as c_ulong) << bits;
                         bits += 8;
                     }
                     len += BITS!(hold, op);
@@ -180,12 +180,12 @@ pub unsafe fn inflate_fast(
                 }
                 Tracevv!("inflate:         length {}\n", len);
                 if bits < 15 {
-                    hold += (*PUP!(r#in) as u32) << bits;
+                    hold += (*PUP!(r#in) as c_ulong) << bits;
                     bits += 8;
-                    hold += (*PUP!(r#in) as u32) << bits;
+                    hold += (*PUP!(r#in) as c_ulong) << bits;
                     bits += 8;
                 }
-                here = *dcode.add((hold & dmask) as usize);
+                here = *dcode.add((hold & dmask as c_ulong) as usize);
                 'dodist: loop {
                     DROPBITS!(hold, bits, here.bits);
                     op = here.op as c_uint;
@@ -193,10 +193,10 @@ pub unsafe fn inflate_fast(
                         dist = here.val as c_uint;
                         op &= 15; /* number of extra bits */
                         if bits < op {
-                            hold += (*PUP!(r#in) as u32) << bits;
+                            hold += (*PUP!(r#in) as c_ulong) << bits;
                             bits += 8;
                             if bits < op {
-                                hold += (*PUP!(r#in) as u32) << bits;
+                                hold += (*PUP!(r#in) as c_ulong) << bits;
                                 bits += 8;
                             }
                         }

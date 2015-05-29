@@ -14,8 +14,8 @@ use core::ffi::{CStr, c_char, c_int, c_ulong, c_void};
 
 pub use crate::zlib::*;
 
-pub type uch = u8; /* Included for compatibility with external code only */
-pub type ush = u16; /* Included for compatibility with external code only */
+pub type uch = u8;
+pub type ush = u16;
 pub type ulg = c_ulong;
 
 macro_rules! ERR_MSG {
