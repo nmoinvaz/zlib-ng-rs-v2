@@ -116,9 +116,11 @@ if test -z "$uname"; then
 fi
 case "$uname" in
 Linux* | linux* | GNU | GNU/* | solaris*)
-           LDSHARED=${LDSHARED-"env RUSTFLAGS=-Clink-arg=-Wl,-soname,libz.so.1 $CARGO rustc --crate-type cdylib"};;
+           LDSHARED=${LDSHARED-"$CARGO rustc --crate-type cdylib"}
+           LDSHAREDFLAGS="-Clink-arg=-Wl,-soname,libz.so.1";;
 *BSD | *bsd* | DragonFly)
-           LDSHARED=${LDSHARED-"env RUSTFLAGS=-Clink-arg=-Wl,-soname,libz.so.1 $CARGO rustc --crate-type cdylib"}
+           LDSHARED=${LDSHARED-"$CARGO rustc --crate-type cdylib"}
+           LDSHAREDFLAGS="-Clink-arg=-Wl,-soname,libz.so.1"
            LDCONFIG="ldconfig -m";;
 CYGWIN* | Cygwin* | cygwin*)
            shared_ext='.dll'
@@ -129,6 +131,7 @@ CYGWIN* | Cygwin* | cygwin*)
            SHAREDTARGET=$SHAREDLIB
            IMPORTLIB='libz.dll.a'
            LDSHARED=${LDSHARED-"$CARGO rustc --crate-type cdylib"}
+           LDSHAREDFLAGS=""
            STRIP='strip'
            EXE='.exe';;
 MSYS* | msys*)
@@ -140,6 +143,7 @@ MSYS* | msys*)
            SHAREDTARGET=$SHAREDLIB
            IMPORTLIB='libz.dll.a'
            LDSHARED=${LDSHARED-"$CARGO rustc --crate-type cdylib"}
+           LDSHAREDFLAGS=""
            STRIP='strip'
            EXE='.exe';;
 MINGW* | mingw*)
@@ -151,6 +155,7 @@ MINGW* | mingw*)
            SHAREDTARGET=$SHAREDLIB
            IMPORTLIB='libz.dll.a'
            LDSHARED=${LDSHARED-"$CARGO rustc --crate-type cdylib"}
+           LDSHAREDFLAGS=""
            STRIP='strip'
            EXE='.exe';;
 Darwin* | darwin*)
@@ -159,8 +164,10 @@ Darwin* | darwin*)
            SHAREDLIBV=libz.$VER$shared_ext
            SHAREDTARGET=$SHAREDLIBV
            SHAREDLIBM=libz.$VER1$shared_ext
-           LDSHARED=${LDSHARED-"env RUSTFLAGS=-Clink-arg=-Wl,-install_name,$libdir/$SHAREDLIBM,-compatibility_version,$VER1,-current_version,$VER3 $CARGO rustc --crate-type cdylib"};;
-*)             LDSHARED=${LDSHARED-"$CARGO rustc --crate-type cdylib"};;
+           LDSHARED=${LDSHARED-"$CARGO rustc --crate-type cdylib"}
+           LDSHAREDFLAGS="-Clink-arg=-Wl,-install_name,$libdir/$SHAREDLIBM,-compatibility_version,$VER1,-current_version,$VER3";;
+*)             LDSHARED=${LDSHARED-"$CARGO rustc --crate-type cdylib"}
+           LDSHAREDFLAGS="";;
 esac
 
 SHAREDLIB=${SHAREDLIB-"libz$shared_ext"}
@@ -206,7 +213,7 @@ echo >> configure.log
 
 if test $shared -eq 1; then
   echo Checking for shared library support... | tee -a configure.log
-  if try $LDSHARED $CARGOFLAGS --quiet --lib; then
+  if try $LDSHARED $CARGOFLAGS --quiet --lib -- $LDSHAREDFLAGS; then
     echo Building shared library $SHAREDTARGET with $CARGO. | tee -a configure.log
   elif test -z "$old_cargo" -a -z "$old_cargoflags"; then
     echo No shared library support. | tee -a configure.log
@@ -217,6 +224,7 @@ if test $shared -eq 1; then
   fi
 fi
 if test $shared -eq 0; then
+  LDSHAREDFLAGS=""
   ALL="static"
   SHAREDLIB=""
   SHAREDLIBV=""
@@ -405,6 +413,7 @@ echo EXE = $EXE >> configure.log
 echo LDCONFIG = $LDCONFIG >> configure.log
 echo STRIP = $STRIP >> configure.log
 echo LDSHARED = $LDSHARED >> configure.log
+echo LDSHAREDFLAGS = $LDSHAREDFLAGS >> configure.log
 echo SHAREDLIB = $SHAREDLIB >> configure.log
 echo SHAREDLIBM = $SHAREDLIBM >> configure.log
 echo SHAREDLIBV = $SHAREDLIBV >> configure.log
@@ -435,6 +444,7 @@ sed < $SRCDIR/Makefile.in "
 /^CARGOFLAGS *=/s#=.*#=$CARGOFLAGS#
 /^TARGET *=/s#=.*#=$TARGET#
 /^LDSHARED *=/s#=.*#=$LDSHARED#
+/^LDSHAREDFLAGS *=/s#=.*#=$LDSHAREDFLAGS#
 /^STATICLIB *=/s#=.*#=$STATICLIB#
 /^SHAREDLIB *=/s#=.*#=$SHAREDLIB#
 /^SHAREDLIBV *=/s#=.*#=$SHAREDLIBV#
