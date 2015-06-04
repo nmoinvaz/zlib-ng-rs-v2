@@ -36,7 +36,7 @@
 
 use crate::deflate::*;
 use crate::zutil::*;
-use core::ffi::{c_int, c_long, c_uchar, c_uint, c_ulong};
+use core::ffi::{c_int, c_long, c_uchar, c_uint};
 
 /* ===========================================================================
  * Constants
@@ -63,7 +63,7 @@ static extra_dbits: [c_int; D_CODES] /* extra bits for each distance code */
 static extra_blbits: [c_int; BL_CODES] /* extra bits for each bit length code */
    = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,3,7];
 
-static bl_order: [uch; BL_CODES]
+static bl_order: [c_uchar; BL_CODES]
    = [16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15];
 /* The lengths of the bit length codes are sent in order of decreasing
  * probability, to avoid transmitting the lengths for unused bit length codes.
@@ -75,7 +75,7 @@ static bl_order: [uch; BL_CODES]
 
 const DIST_CODE_LEN: usize = 512; /* see definition of array dist_code below */
 
-const fn ct(code: ush, len: ush) -> ct_data {
+const fn ct(code: u16, len: u16) -> ct_data {
     ct_data { fc: ct_data_fc { code }, dl: ct_data_dl { len } }
 }
 
@@ -94,14 +94,14 @@ static mut static_dtree: [ct_data; D_CODES] = [ct(0, 0); D_CODES];
  */
 
 #[cfg(feature = "gen_trees_h")]
-pub static mut _dist_code: [uch; DIST_CODE_LEN] = [0; DIST_CODE_LEN];
+pub static mut _dist_code: [c_uchar; DIST_CODE_LEN] = [0; DIST_CODE_LEN];
 /* Distance codes. The first 256 values correspond to the distances
  * 3 .. 258, the last 256 values correspond to the top 8 bits of
  * the 15 bit distances.
  */
 
 #[cfg(feature = "gen_trees_h")]
-pub static mut _length_code: [uch; (MAX_MATCH - MIN_MATCH + 1) as usize] = [0; (MAX_MATCH - MIN_MATCH + 1) as usize];
+pub static mut _length_code: [c_uchar; (MAX_MATCH - MIN_MATCH + 1) as usize] = [0; (MAX_MATCH - MIN_MATCH + 1) as usize];
 /* length code for each normalized match length (0 == MIN_MATCH) */
 
 #[cfg(feature = "gen_trees_h")]
@@ -187,7 +187,7 @@ ct(19,  5), ct(11,  5), ct(27,  5), ct( 7,  5), ct(23,  5)
 ];
 
 #[cfg(not(feature = "gen_trees_h"))]
-pub static _dist_code: [uch; DIST_CODE_LEN] = [
+pub static _dist_code: [c_uchar; DIST_CODE_LEN] = [
  0,  1,  2,  3,  4,  4,  5,  5,  6,  6,  6,  6,  7,  7,  7,  7,  8,  8,  8,  8,
  8,  8,  8,  8,  9,  9,  9,  9,  9,  9,  9,  9, 10, 10, 10, 10, 10, 10, 10, 10,
 10, 10, 10, 10, 10, 10, 10, 10, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11,
@@ -217,7 +217,7 @@ pub static _dist_code: [uch; DIST_CODE_LEN] = [
 ];
 
 #[cfg(not(feature = "gen_trees_h"))]
-pub static _length_code: [uch; (MAX_MATCH - MIN_MATCH + 1) as usize] = [
+pub static _length_code: [c_uchar; (MAX_MATCH - MIN_MATCH + 1) as usize] = [
  0,  1,  2,  3,  4,  5,  6,  7,  8,  8,  9,  9, 10, 10, 11, 11, 12, 12, 12, 12,
 13, 13, 13, 13, 14, 14, 14, 14, 15, 15, 15, 15, 16, 16, 16, 16, 16, 16, 16, 16,
 17, 17, 17, 17, 17, 17, 17, 17, 18, 18, 18, 18, 18, 18, 18, 18, 19, 19, 19, 19,
@@ -300,7 +300,7 @@ unsafe fn tr_static_init() {
         let mut length: usize; /* length value */
         let mut code: usize;   /* code value */
         let mut dist: usize;   /* distance index */
-        let mut bl_count: [ush; MAX_BITS + 1] = [0; MAX_BITS + 1];
+        let mut bl_count: [u16; MAX_BITS + 1] = [0; MAX_BITS + 1];
         /* number of codes at each bit length for an optimal tree */
 
         if static_init_done {
@@ -323,7 +323,7 @@ unsafe fn tr_static_init() {
         while code < LENGTH_CODES - 1 {
             base_length[code] = length as c_int;
             for _ in 0..1 << extra_lbits[code] {
-                _length_code[length] = code as uch;
+                _length_code[length] = code as c_uchar;
                 length += 1;
             }
             code += 1;
@@ -333,7 +333,7 @@ unsafe fn tr_static_init() {
          * in two different ways: code 284 + 5 bits or code 285, so we
          * overwrite length_code[255] to use the best encoding:
          */
-        _length_code[length - 1] = code as uch;
+        _length_code[length - 1] = code as c_uchar;
 
         /* Initialize the mapping dist (0..32K) -> dist code (0..29) */
         dist = 0;
@@ -341,7 +341,7 @@ unsafe fn tr_static_init() {
         while code < 16 {
             base_dist[code] = dist as c_int;
             for _ in 0..1 << extra_dbits[code] {
-                _dist_code[dist] = code as uch;
+                _dist_code[dist] = code as c_uchar;
                 dist += 1;
             }
             code += 1;
@@ -351,7 +351,7 @@ unsafe fn tr_static_init() {
         while code < D_CODES {
             base_dist[code] = (dist << 7) as c_int;
             for _ in 0..1 << (extra_dbits[code] - 7) {
-                _dist_code[256 + dist] = code as uch;
+                _dist_code[256 + dist] = code as c_uchar;
                 dist += 1;
             }
             code += 1;
@@ -392,7 +392,7 @@ unsafe fn tr_static_init() {
         /* The static distance tree is trivial: */
         for n in 0..D_CODES {
             static_dtree[n].dl.len = 5;
-            static_dtree[n].fc.code = bi_reverse(n as c_uint, 5) as ush;
+            static_dtree[n].fc.code = bi_reverse(n as c_uint, 5) as u16;
         }
         static_init_done = true;
 
@@ -438,12 +438,12 @@ unsafe fn gen_trees_header() {
         print!("ct({:2}, {:2}){}", { static_dtree[i].fc.code }, { static_dtree[i].dl.len }, SEPARATOR!(i, D_CODES - 1, 5));
     }
 
-    print!("#[cfg(not(feature = \"gen_trees_h\"))]\npub static _dist_code: [uch; DIST_CODE_LEN] = [\n");
+    print!("#[cfg(not(feature = \"gen_trees_h\"))]\npub static _dist_code: [c_uchar; DIST_CODE_LEN] = [\n");
     for i in 0..DIST_CODE_LEN {
         print!("{:2}{}", { _dist_code[i] }, SEPARATOR!(i, DIST_CODE_LEN - 1, 20));
     }
 
-    print!("#[cfg(not(feature = \"gen_trees_h\"))]\npub static _length_code: [uch; (MAX_MATCH - MIN_MATCH + 1) as usize] = [\n");
+    print!("#[cfg(not(feature = \"gen_trees_h\"))]\npub static _length_code: [c_uchar; (MAX_MATCH - MIN_MATCH + 1) as usize] = [\n");
     for i in 0..(MAX_MATCH - MIN_MATCH + 1) as usize {
         print!("{:2}{}", { _length_code[i] }, SEPARATOR!(i, (MAX_MATCH - MIN_MATCH) as usize, 20));
     }
@@ -529,7 +529,7 @@ macro_rules! pqremove {
  * Compares to subtrees, using the tree depth as tie breaker when
  * the subtrees have equal frequency. This minimizes the worst case length.
  */
-unsafe fn smaller(tree: *mut ct_data, n: c_int, m: c_int, depth: *const uch) -> bool {
+unsafe fn smaller(tree: *mut ct_data, n: c_int, m: c_int, depth: *const c_uchar) -> bool {
     let (n, m) = (n as usize, m as usize);
     (*tree.add(n)).fc.freq < (*tree.add(m)).fc.freq ||
         ((*tree.add(n)).fc.freq == (*tree.add(m)).fc.freq && *depth.add(n) <= *depth.add(m))
@@ -546,7 +546,7 @@ unsafe fn pqdownheap(
     tree: *mut ct_data, /* the tree to restore */
     mut k: c_int,       /* node to move down */
 ) {
-    let depth = &raw const (*s).depth as *const uch;
+    let depth = &raw const (*s).depth as *const c_uchar;
     let v: c_int = (*s).heap[k as usize];
     let mut j: c_int = k << 1; /* left son of k */
     while j <= (*s).heap_len {
@@ -594,7 +594,7 @@ unsafe fn gen_bitlen(
     let (mut n, mut m): (c_int, c_int); /* iterate over the tree elements */
     let mut bits: c_int;         /* bit length */
     let mut xbits: c_int;        /* extra bits */
-    let mut f: ush;              /* frequency */
+    let mut f: u16;              /* frequency */
     let mut overflow: c_int = 0; /* number of elements with bit length too large */
 
     for bits in 0..=MAX_BITS {
@@ -615,7 +615,7 @@ unsafe fn gen_bitlen(
             bits = max_length;
             overflow += 1;
         }
-        (*tree.add(n as usize)).dl.len = bits as ush;
+        (*tree.add(n as usize)).dl.len = bits as u16;
         /* We overwrite tree[n].Dad which is no longer needed */
 
         if n > max_code {
@@ -628,10 +628,10 @@ unsafe fn gen_bitlen(
             xbits = *extra.add((n - base) as usize);
         }
         f = (*tree.add(n as usize)).fc.freq;
-        (*s).opt_len = (*s).opt_len.wrapping_add(f as ulg * (bits + xbits) as ulg);
+        (*s).opt_len = (*s).opt_len.wrapping_add((f as usize * (bits + xbits) as usize) as u32);
         if !stree.is_null() {
             (*s).static_len = (*s).static_len
-                .wrapping_add(f as ulg * ((*stree.add(n as usize)).dl.len as c_int + xbits) as ulg);
+                .wrapping_add((f as usize * ((*stree.add(n as usize)).dl.len as c_int + xbits) as usize) as u32);
         }
     }
     if overflow == 0 {
@@ -677,9 +677,9 @@ unsafe fn gen_bitlen(
                 Trace!("code {} bits {}->{}\n", m, (*tree.add(m as usize)).dl.len, bits);
                 (*s).opt_len = (*s).opt_len.wrapping_add(
                     ((bits as c_long - (*tree.add(m as usize)).dl.len as c_long) *
-                        (*tree.add(m as usize)).fc.freq as c_long) as ulg,
+                        (*tree.add(m as usize)).fc.freq as c_long) as u32,
                 );
-                (*tree.add(m as usize)).dl.len = bits as ush;
+                (*tree.add(m as usize)).dl.len = bits as u16;
             }
             n -= 1;
         }
@@ -698,16 +698,16 @@ unsafe fn gen_bitlen(
 unsafe fn gen_codes(
     tree: *mut ct_data, /* the tree to decorate */
     max_code: c_int,    /* largest code with non zero frequency */
-    bl_count: *mut ush, /* number of codes at each bit length */
+    bl_count: *mut u16, /* number of codes at each bit length */
 ) {
-    let mut next_code: [ush; MAX_BITS + 1] = [0; MAX_BITS + 1]; /* next code value for each bit length */
-    let mut code: ush = 0; /* running code value */
+    let mut next_code: [u16; MAX_BITS + 1] = [0; MAX_BITS + 1]; /* next code value for each bit length */
+    let mut code: u16 = 0; /* running code value */
 
     /* The distribution counts are first used to generate the code values
      * without bit reversal.
      */
     for bits in 1..=MAX_BITS {
-        code = ((code as c_uint + *bl_count.add(bits - 1) as c_uint) << 1) as ush;
+        code = ((code as c_uint + *bl_count.add(bits - 1) as c_uint) << 1) as u16;
         next_code[bits] = code;
     }
     /* Check that the bit counts in bl_count are consistent. The last code
@@ -725,7 +725,7 @@ unsafe fn gen_codes(
             continue;
         }
         /* Now reverse the bits */
-        (*tree.add(n as usize)).fc.code = bi_reverse(next_code[len as usize] as c_uint, len) as ush;
+        (*tree.add(n as usize)).fc.code = bi_reverse(next_code[len as usize] as c_uint, len) as u16;
         next_code[len as usize] = next_code[len as usize].wrapping_add(1);
 
         Tracecv!(
@@ -795,7 +795,7 @@ unsafe fn build_tree(
         (*s).depth[node as usize] = 0;
         (*s).opt_len = (*s).opt_len.wrapping_sub(1);
         if !stree.is_null() {
-            (*s).static_len = (*s).static_len.wrapping_sub((*stree.add(node as usize)).dl.len as ulg);
+            (*s).static_len = (*s).static_len.wrapping_sub((*stree.add(node as usize)).dl.len as u32);
         }
         /* node is 0 or 1 so it does not have extra bits */
     }
@@ -827,8 +827,8 @@ unsafe fn build_tree(
         (*tree.add(node as usize)).fc.freq =
             (*tree.add(n as usize)).fc.freq.wrapping_add((*tree.add(m as usize)).fc.freq);
         (*s).depth[node as usize] = MAX!((*s).depth[n as usize], (*s).depth[m as usize]) + 1;
-        (*tree.add(m as usize)).dl.dad = node as ush;
-        (*tree.add(n as usize)).dl.dad = node as ush;
+        (*tree.add(m as usize)).dl.dad = node as u16;
+        (*tree.add(n as usize)).dl.dad = node as u16;
         #[cfg(feature = "dump_bl_tree")]
         if tree == &raw mut (*s).bl_tree as *mut ct_data {
             eprint!(
@@ -857,7 +857,7 @@ unsafe fn build_tree(
     gen_bitlen(s, desc);
 
     /* The field len is now set, we can generate the bit codes */
-    gen_codes(tree, max_code, &raw mut (*s).bl_count as *mut ush);
+    gen_codes(tree, max_code, &raw mut (*s).bl_count as *mut u16);
 }
 
 /* ===========================================================================
@@ -889,7 +889,7 @@ unsafe fn scan_tree(
         if count < max_count && curlen == nextlen {
             continue;
         } else if count < min_count {
-            (*s).bl_tree[curlen as usize].fc.freq += count as ush;
+            (*s).bl_tree[curlen as usize].fc.freq += count as u16;
         } else if curlen != 0 {
             if curlen != prevlen {
                 (*s).bl_tree[curlen as usize].fc.freq += 1;
@@ -1011,7 +1011,7 @@ unsafe fn build_bl_tree(s: *mut deflate_state) -> c_int {
         max_blindex -= 1;
     }
     /* Update opt_len to include the bit length tree and counts */
-    (*s).opt_len = (*s).opt_len.wrapping_add((3 * (max_blindex + 1) + 5 + 5 + 4) as ulg);
+    (*s).opt_len = (*s).opt_len.wrapping_add((3 * (max_blindex + 1) + 5 + 5 + 4) as u32);
     Tracev!("\ndyn trees: dyn {}, stat {}", (*s).opt_len, (*s).static_len);
 
     max_blindex
@@ -1056,16 +1056,16 @@ unsafe fn send_all_trees(
 pub unsafe fn _tr_stored_block(
     s: *mut deflate_state,
     buf: *mut c_uchar, /* input block */
-    stored_len: ulg, /* length of input block */
+    stored_len: u16, /* length of input block */
     last: c_int,     /* one if this is the last block for a file */
 ) {
     send_bits(s, (STORED_BLOCK << 1) + last, 3); /* send block type */
     #[cfg(feature = "debug")]
     {
         (*s).compressed_len = ((*s).compressed_len + 3 + 7) & !7;
-        (*s).compressed_len += (stored_len + 4) << 3;
+        (*s).compressed_len = (*s).compressed_len.wrapping_add((stored_len as u32 + 4) << 3);
     }
-    copy_block(s, buf, stored_len as c_uint, 1); /* with header */
+    copy_block(s, buf, stored_len, 1); /* with header */
 }
 
 /* ===========================================================================
@@ -1096,10 +1096,10 @@ pub unsafe fn _tr_align(s: *mut deflate_state) {
 pub unsafe fn _tr_flush_block(
     s: *mut deflate_state,
     buf: *mut c_uchar, /* input block, or NULL if too old */
-    stored_len: ulg, /* length of input block */
+    stored_len: u16, /* length of input block */
     last: c_int,     /* one if this is the last block for a file */
 ) {
-    let (mut opt_lenb, static_lenb): (ulg, ulg); /* opt_len and static_len in bytes */
+    let (mut opt_lenb, static_lenb): (u16, u16); /* opt_len and static_len in bytes */
     let mut max_blindex: c_int = 0; /* index of last bit length code of non zero freq */
 
     /* Build the Huffman trees unless a stored block is forced */
@@ -1126,8 +1126,8 @@ pub unsafe fn _tr_flush_block(
         max_blindex = build_bl_tree(s);
 
         /* Determine the best encoding. Compute the block lengths in bytes. */
-        opt_lenb = ((*s).opt_len + 3 + 7) >> 3;
-        static_lenb = ((*s).static_len + 3 + 7) >> 3;
+        opt_lenb = (((*s).opt_len + 3 + 7) >> 3) as u16;
+        static_lenb = (((*s).static_len + 3 + 7) >> 3) as u16;
 
         Tracev!(
             "\nopt {}({}) stat {}({}) stored {} lit {} ",
@@ -1141,11 +1141,11 @@ pub unsafe fn _tr_flush_block(
 
     } else {
         Assert!(!buf.is_null(), c"lost buf");
-        static_lenb = stored_len + 5;
+        static_lenb = stored_len.wrapping_add(5);
         opt_lenb = static_lenb; /* force a stored block */
     }
 
-    if (cfg!(feature = "force_stored") || stored_len + 4 <= opt_lenb) && !buf.is_null() {
+    if (cfg!(feature = "force_stored") || stored_len as c_int + 4 <= opt_lenb as c_int) && !buf.is_null() {
                        /* 4: two words for the lengths */
         /* The test buf != NULL is only necessary if LIT_BUFSIZE > WSIZE.
          * Otherwise we can't have processed more than WSIZE input bytes since
@@ -1184,7 +1184,7 @@ pub unsafe fn _tr_flush_block(
             (*s).compressed_len += 7; /* align on byte boundary */
         }
     }
-    Tracev!("\ncomprlen {}({}) ", (*s).compressed_len >> 3, (*s).compressed_len - 7 * last as ulg);
+    Tracev!("\ncomprlen {}({}) ", (*s).compressed_len >> 3, (*s).compressed_len.wrapping_sub(7 * last as u32));
 }
 
 /* ===========================================================================
@@ -1196,10 +1196,10 @@ pub unsafe fn _tr_tally(
     mut dist: c_uint, /* distance of matched string */
     lc: c_uint,       /* match length-MIN_MATCH or unmatched char (if dist==0) */
 ) -> c_int {
-    *(*s).d_buf.add((*s).last_lit as usize) = dist as ush;
+    *(*s).d_buf.add((*s).last_lit as usize) = dist as u16;
     let last_lit = (*s).last_lit;
     (*s).last_lit += 1;
-    *(*s).l_buf.add(last_lit as usize) = lc as uch;
+    *(*s).l_buf.add(last_lit as usize) = lc as c_uchar;
     if dist == 0 {
         /* lc is the unmatched char */
         (*s).dyn_ltree[lc as usize].fc.freq += 1;
@@ -1208,9 +1208,9 @@ pub unsafe fn _tr_tally(
         /* Here, lc is the match length - MIN_MATCH */
         dist -= 1; /* dist = match distance - 1 */
         Assert!(
-            (dist as ush) < MAX_DIST!(s) as ush &&
-                lc as ush <= (MAX_MATCH - MIN_MATCH) as ush &&
-                (d_code!(dist) as ush) < D_CODES as ush,
+            (dist as u16) < MAX_DIST!(s) as u16 &&
+                lc as u16 <= (MAX_MATCH - MIN_MATCH) as u16 &&
+                (d_code!(dist) as u16) < D_CODES as u16,
             c"_tr_tally: bad match"
         );
 
@@ -1223,11 +1223,11 @@ pub unsafe fn _tr_tally(
         /* Try to guess if it is profitable to stop the current block here */
         if ((*s).last_lit & 0x1fff) == 0 && (*s).level > 2 {
             /* Compute an upper bound for the compressed length */
-            let mut out_length: ulg = (*s).last_lit as ulg * 8;
-            let in_length: ulg = ((*s).strstart as c_long - (*s).block_start) as ulg;
+            let mut out_length: usize = (*s).last_lit as usize * 8;
+            let in_length: usize = ((*s).strstart as c_long - (*s).block_start) as usize;
             for dcode in 0..D_CODES {
-                out_length += (*s).dyn_dtree[dcode].fc.freq as ulg *
-                    (5 + extra_dbits[dcode]) as ulg;
+                out_length += (*s).dyn_dtree[dcode].fc.freq as usize *
+                    (5 + extra_dbits[dcode]) as usize;
             }
             out_length >>= 3;
             Tracev!(
@@ -1320,7 +1320,7 @@ unsafe fn detect_data_type(s: *mut deflate_state) -> c_int {
      * set bits 0..6, 14..25, and 28..31
      * 0xf3ffc07f = binary 11110011111111111100000001111111
      */
-    let mut black_mask: c_ulong = 0xf3ffc07f;
+    let mut black_mask: u32 = 0xf3ffc07f;
     let mut n: usize;
 
     /* Check for non-textual ("black-listed") bytes. */
@@ -1413,14 +1413,14 @@ pub unsafe fn bi_windup(s: *mut deflate_state) {
 unsafe fn copy_block(
     s: *mut deflate_state,
     mut buf: *mut c_uchar, /* the input data */
-    mut len: c_uint,    /* its length */
+    mut len: u16,       /* its length */
     header: c_int,      /* true if block header must be written */
 ) {
     bi_windup(s);          /* align on byte boundary */
 
     if header != 0 {
-        put_short!(s, len as ush);
-        put_short!(s, !len as ush);
+        put_short!(s, len);
+        put_short!(s, !len);
         #[cfg(feature = "debug")]
         {
             (*s).bits_sent += 2 * 16;
@@ -1428,7 +1428,7 @@ unsafe fn copy_block(
     }
     #[cfg(feature = "debug")]
     {
-        (*s).bits_sent += (len as ulg) << 3;
+        (*s).bits_sent += (len as u32) << 3;
     }
     while len != 0 {
         len -= 1;
