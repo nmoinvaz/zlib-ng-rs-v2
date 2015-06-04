@@ -79,14 +79,14 @@ pub struct ct_data {
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub union ct_data_fc {
-    pub freq: ush, /* frequency count */
-    pub code: ush, /* bit string */
+    pub freq: u16, /* frequency count */
+    pub code: u16, /* bit string */
 }
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub union ct_data_dl {
-    pub dad: ush, /* father node in Huffman tree */
-    pub len: ush, /* length of bit string */
+    pub dad: u16, /* father node in Huffman tree */
+    pub len: u16, /* length of bit string */
 }
 
 #[repr(C)]
@@ -96,7 +96,7 @@ pub struct tree_desc {
     pub stat_desc: *mut static_tree_desc, /* the corresponding static tree */
 }
 
-pub type Pos = ush;
+pub type Pos = u16;
 pub type IPos = c_uint;
 /* A Pos is an index in the character window. We use short instead of int to
  * save space in the various tables. IPos is used only for parameter passing.
@@ -111,7 +111,7 @@ pub struct deflate_state {
     pub strm: *mut z_stream,    /* pointer back to this zlib stream */
     pub status: c_int,          /* as the name implies */
     pub pending_buf: *mut c_uchar, /* output still pending */
-    pub pending_buf_size: ulg,  /* size of pending_buf */
+    pub pending_buf_size: u16,  /* size of pending_buf */
     pub pending_out: *mut c_uchar, /* next pending byte to output to the stream */
     pub pending: uInt,          /* nb of bytes in the pending buffer */
     pub wrap: c_int,            /* bit 0 true for zlib, bit 1 true for gzip */
@@ -139,7 +139,7 @@ pub struct deflate_state {
      * To do: use the user input buffer as sliding window.
      */
 
-    pub window_size: ulg,
+    pub window_size: u32,
     /* Actual size of window: 2*wSize, except when the user input buffer
      * is directly used as sliding window.
      */
@@ -211,7 +211,7 @@ pub struct deflate_state {
     pub d_desc: tree_desc,  /* desc. for distance tree */
     pub bl_desc: tree_desc, /* desc. for bit length tree */
 
-    pub bl_count: [ush; MAX_BITS + 1],
+    pub bl_count: [u16; MAX_BITS + 1],
     /* number of codes at each bit length for an optimal tree */
 
     pub heap: [c_int; 2 * L_CODES + 1], /* heap used to build the Huffman trees */
@@ -221,11 +221,11 @@ pub struct deflate_state {
      * The same heap array is used to build all trees.
      */
 
-    pub depth: [uch; 2 * L_CODES + 1],
+    pub depth: [c_uchar; 2 * L_CODES + 1],
     /* Depth of each subtree used as tie breaker for trees of equal frequency
      */
 
-    pub l_buf: *mut uch, /* buffer for literals or lengths */
+    pub l_buf: *mut c_uchar, /* buffer for literals or lengths */
 
     pub lit_bufsize: uInt,
     /* Size of match buffer for literals/lengths.  There are 4 reasons for
@@ -249,23 +249,23 @@ pub struct deflate_state {
 
     pub last_lit: uInt, /* running index in l_buf */
 
-    pub d_buf: *mut ush,
+    pub d_buf: *mut u16,
     /* Buffer for distances. To simplify the code, d_buf and l_buf have
      * the same number of elements. To use different lengths, an extra flag
      * array would be necessary.
      */
 
-    pub opt_len: ulg,        /* bit length of current block with optimal trees */
-    pub static_len: ulg,     /* bit length of current block with static trees */
+    pub opt_len: u32,        /* bit length of current block with optimal trees */
+    pub static_len: u32,     /* bit length of current block with static trees */
     pub matches: uInt,       /* number of string matches in current block */
     pub insert: uInt,        /* bytes at end of window left to insert */
 
     #[cfg(feature = "debug")]
-    pub compressed_len: ulg, /* total bit length of compressed file mod 2^32 */
+    pub compressed_len: u32, /* total bit length of compressed file mod 2^32 */
     #[cfg(feature = "debug")]
-    pub bits_sent: ulg, /* bit length of compressed data sent mod 2^32 */
+    pub bits_sent: u32, /* bit length of compressed data sent mod 2^32 */
 
-    pub bi_buf: ush,
+    pub bi_buf: u16,
     /* Output buffer. bits are inserted starting at the bottom (least
      * significant bits).
      */
@@ -274,7 +274,7 @@ pub struct deflate_state {
      * are always zero.
      */
 
-    pub high_water: ulg,
+    pub high_water: u32,
     /* High water mark offset in window for initialized bytes -- bytes above
      * this are set to zero in order to avoid memory check warnings when
      * longest match routines access bytes past the input.  This is then
@@ -330,14 +330,14 @@ pub(crate) use put_byte;
 macro_rules! put_short {
     ($s:expr, $w:expr) => {
         (*$s).pending += 2;
-        ((*$s).pending_buf.add((*$s).pending as usize - 2) as *mut ush).write_unaligned($w as ush);
+        ((*$s).pending_buf.add((*$s).pending as usize - 2) as *mut u16).write_unaligned($w as u16);
     };
 }
 #[cfg(not(target_arch = "x86_64"))]
 macro_rules! put_short {
     ($s:expr, $w:expr) => {
-        put_byte!($s, ($w & 0xff) as uch);
-        put_byte!($s, ($w as ush >> 8) as uch);
+        put_byte!($s, ($w & 0xff) as c_uchar);
+        put_byte!($s, ($w as u16 >> 8) as c_uchar);
     };
 }
 pub(crate) use put_short;
@@ -378,7 +378,7 @@ pub(crate) use d_code;
 #[cfg(not(feature = "debug"))]
 macro_rules! _tr_tally_lit {
     ($s:expr, $c:expr, $flush:ident) => {{
-        let cc: uch = $c;
+        let cc: c_uchar = $c;
         *(*$s).d_buf.add((*$s).last_lit as usize) = 0;
         let last_lit = (*$s).last_lit;
         (*$s).last_lit += 1;
@@ -390,8 +390,8 @@ macro_rules! _tr_tally_lit {
 #[cfg(not(feature = "debug"))]
 macro_rules! _tr_tally_dist {
     ($s:expr, $distance:expr, $length:expr, $flush:ident) => {{
-        let len: uch = $length as uch;
-        let mut dist: ush = $distance as ush;
+        let len: c_uchar = $length as c_uchar;
+        let mut dist: u16 = $distance as u16;
         *(*$s).d_buf.add((*$s).last_lit as usize) = dist;
         let last_lit = (*$s).last_lit;
         (*$s).last_lit += 1;
@@ -470,19 +470,19 @@ pub unsafe fn send_bits(
     {
         Tracevv!(" l {:2} v {:4x} ", length, value);
         Assert!(length > 0 && length <= 15, c"invalid length");
-        (*s).bits_sent += length as ulg;
+        (*s).bits_sent += length as u32;
     }
     /* If not enough room in bi_buf, use (valid) bits from bi_buf and
      * (16 - bi_valid) bits from value, leaving (width - (16-bi_valid))
      * unused bits in value.
      */
     if (*s).bi_valid > Buf_size - length {
-        (*s).bi_buf |= ((value as ush as c_int) << (*s).bi_valid) as ush;
+        (*s).bi_buf |= ((value as u16 as c_int) << (*s).bi_valid) as u16;
         put_short!(s, (*s).bi_buf);
-        (*s).bi_buf = (value as ush as c_int >> (Buf_size - (*s).bi_valid)) as ush;
+        (*s).bi_buf = (value as u16 as c_int >> (Buf_size - (*s).bi_valid)) as u16;
         (*s).bi_valid += length - Buf_size;
     } else {
-        (*s).bi_buf |= ((value as ush as c_int) << (*s).bi_valid) as ush;
+        (*s).bi_buf |= ((value as u16 as c_int) << (*s).bi_valid) as u16;
         (*s).bi_valid += length;
     }
 }
@@ -564,14 +564,14 @@ const TOO_FAR: uInt = 4096;
  * found for specific files.
  */
 struct config {
-    good_length: ush, /* reduce lazy search above this match length */
-    max_lazy: ush,    /* do not perform lazy search above this match length */
-    nice_length: ush, /* quit search above this match length */
-    max_chain: ush,
+    good_length: u16, /* reduce lazy search above this match length */
+    max_lazy: u16,    /* do not perform lazy search above this match length */
+    nice_length: u16, /* quit search above this match length */
+    max_chain: u16,
     func: compress_func,
 }
 
-const fn config(good_length: ush, max_lazy: ush, nice_length: ush, max_chain: ush, func: compress_func) -> config {
+const fn config(good_length: u16, max_lazy: u16, nice_length: u16, max_chain: u16, func: compress_func) -> config {
     config { good_length, max_lazy, nice_length, max_chain, func }
 }
 
@@ -716,7 +716,7 @@ pub unsafe extern "C" fn deflateInit2_(
     let mut wrap: c_int = 1;
     static my_version: &CStr = ZLIB_VERSION;
 
-    let overlay: *mut ush;
+    let overlay: *mut u16;
     /* We overlay pending_buf and d_buf+l_buf. This works since the average
      * output size for (length,distance) codes is <= 24 bits.
      */
@@ -797,9 +797,9 @@ pub unsafe extern "C" fn deflateInit2_(
 
     (*s).lit_bufsize = 1 << (memLevel + 6); /* 16K elements by default */
 
-    overlay = ZALLOC!(strm, (*s).lit_bufsize, size_of::<ush>() + 2) as *mut ush;
-    (*s).pending_buf = overlay as *mut uch;
-    (*s).pending_buf_size = (*s).lit_bufsize as ulg * (size_of::<ush>() as ulg + 2);
+    overlay = ZALLOC!(strm, (*s).lit_bufsize, size_of::<u16>() + 2) as *mut u16;
+    (*s).pending_buf = overlay as *mut c_uchar;
+    (*s).pending_buf_size = ((*s).lit_bufsize as usize * (size_of::<u16>() + 2)) as u16;
 
     if (*s).window.is_null() || (*s).prev.is_null() || (*s).head.is_null() ||
         (*s).pending_buf.is_null() {
@@ -808,8 +808,8 @@ pub unsafe extern "C" fn deflateInit2_(
         deflateEnd(strm);
         return Z_MEM_ERROR;
     }
-    (*s).d_buf = overlay.add((*s).lit_bufsize as usize / size_of::<ush>());
-    (*s).l_buf = (*s).pending_buf.add((1 + size_of::<ush>()) * (*s).lit_bufsize as usize);
+    (*s).d_buf = overlay.add((*s).lit_bufsize as usize / size_of::<u16>());
+    (*s).l_buf = (*s).pending_buf.add((1 + size_of::<u16>()) * (*s).lit_bufsize as usize);
 
     (*s).level = level;
     (*s).strategy = strategy;
@@ -989,7 +989,7 @@ pub unsafe extern "C" fn deflatePrime(strm: *mut z_stream, mut bits: c_int, mut 
         if put > bits {
             put = bits;
         }
-        (*s).bi_buf |= (value & 1i32.wrapping_shl(put as u32).wrapping_sub(1)).wrapping_shl((*s).bi_valid as u32) as ush;
+        (*s).bi_buf |= (value & 1i32.wrapping_shl(put as u32).wrapping_sub(1)).wrapping_shl((*s).bi_valid as u32) as u16;
         (*s).bi_valid += put;
         _tr_flush_bits(s);
         value = value.wrapping_shr(put as u32);
@@ -1302,14 +1302,14 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: c_int) -> c_int {
                 let mut beg: uInt = (*s).pending; /* start of bytes to update crc */
 
                 while (*s).gzindex < ((*(*s).gzhead).extra_len & 0xffff) {
-                    if (*s).pending as ulg == (*s).pending_buf_size {
+                    if (*s).pending == (*s).pending_buf_size as uInt {
                         if (*(*s).gzhead).hcrc != 0 && (*s).pending > beg {
                             (*strm).adler = crc32((*strm).adler, (*s).pending_buf.add(beg as usize),
                                                   (*s).pending - beg);
                         }
                         flush_pending(strm);
                         beg = (*s).pending;
-                        if (*s).pending as ulg == (*s).pending_buf_size {
+                        if (*s).pending == (*s).pending_buf_size as uInt {
                             break;
                         }
                     }
@@ -1334,14 +1334,14 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: c_int) -> c_int {
                 let mut val: c_int;
 
                 loop {
-                    if (*s).pending as ulg == (*s).pending_buf_size {
+                    if (*s).pending == (*s).pending_buf_size as uInt {
                         if (*(*s).gzhead).hcrc != 0 && (*s).pending > beg {
                             (*strm).adler = crc32((*strm).adler, (*s).pending_buf.add(beg as usize),
                                                   (*s).pending - beg);
                         }
                         flush_pending(strm);
                         beg = (*s).pending;
-                        if (*s).pending as ulg == (*s).pending_buf_size {
+                        if (*s).pending == (*s).pending_buf_size as uInt {
                             val = 1;
                             break;
                         }
@@ -1371,14 +1371,14 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: c_int) -> c_int {
                 let mut val: c_int;
 
                 loop {
-                    if (*s).pending as ulg == (*s).pending_buf_size {
+                    if (*s).pending == (*s).pending_buf_size as uInt {
                         if (*(*s).gzhead).hcrc != 0 && (*s).pending > beg {
                             (*strm).adler = crc32((*strm).adler, (*s).pending_buf.add(beg as usize),
                                                   (*s).pending - beg);
                         }
                         flush_pending(strm);
                         beg = (*s).pending;
-                        if (*s).pending as ulg == (*s).pending_buf_size {
+                        if (*s).pending == (*s).pending_buf_size as uInt {
                             val = 1;
                             break;
                         }
@@ -1403,10 +1403,10 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: c_int) -> c_int {
         }
         if (*s).status == HCRC_STATE {
             if (*(*s).gzhead).hcrc != 0 {
-                if (*s).pending as ulg + 2 > (*s).pending_buf_size {
+                if (*s).pending + 2 > (*s).pending_buf_size as uInt {
                     flush_pending(strm);
                 }
-                if (*s).pending as ulg + 2 <= (*s).pending_buf_size {
+                if (*s).pending + 2 <= (*s).pending_buf_size as uInt {
                     put_byte!(s, (*strm).adler & 0xff);
                     put_byte!(s, ((*strm).adler >> 8) & 0xff);
                     (*strm).adler = crc32(0, core::ptr::null(), 0);
@@ -1580,7 +1580,7 @@ pub unsafe extern "C" fn deflateEnd(strm: *mut z_stream) -> c_int {
 pub unsafe extern "C" fn deflateCopy(dest: *mut z_stream, source: *mut z_stream) -> c_int {
     let ds: *mut deflate_state;
     let ss: *mut deflate_state;
-    let overlay: *mut ush;
+    let overlay: *mut u16;
 
     if source.is_null() || dest.is_null() || (*source).state.is_null() {
         return Z_STREAM_ERROR;
@@ -1601,8 +1601,8 @@ pub unsafe extern "C" fn deflateCopy(dest: *mut z_stream, source: *mut z_stream)
     (*ds).window = ZALLOC!(dest, (*ds).w_size, 2 * size_of::<c_uchar>()) as *mut c_uchar;
     (*ds).prev = ZALLOC!(dest, (*ds).w_size, size_of::<Pos>()) as *mut Pos;
     (*ds).head = ZALLOC!(dest, (*ds).hash_size, size_of::<Pos>()) as *mut Pos;
-    overlay = ZALLOC!(dest, (*ds).lit_bufsize, size_of::<ush>() + 2) as *mut ush;
-    (*ds).pending_buf = overlay as *mut uch;
+    overlay = ZALLOC!(dest, (*ds).lit_bufsize, size_of::<u16>() + 2) as *mut u16;
+    (*ds).pending_buf = overlay as *mut c_uchar;
 
     if (*ds).window.is_null() || (*ds).prev.is_null() || (*ds).head.is_null() ||
         (*ds).pending_buf.is_null() {
@@ -1616,8 +1616,8 @@ pub unsafe extern "C" fn deflateCopy(dest: *mut z_stream, source: *mut z_stream)
     copy_nonoverlapping((*ss).pending_buf, (*ds).pending_buf, (*ds).pending_buf_size as usize);
 
     (*ds).pending_out = (*ds).pending_buf.offset((*ss).pending_out.offset_from((*ss).pending_buf));
-    (*ds).d_buf = overlay.add((*ds).lit_bufsize as usize / size_of::<ush>());
-    (*ds).l_buf = (*ds).pending_buf.add((1 + size_of::<ush>()) * (*ds).lit_bufsize as usize);
+    (*ds).d_buf = overlay.add((*ds).lit_bufsize as usize / size_of::<u16>());
+    (*ds).l_buf = (*ds).pending_buf.add((1 + size_of::<u16>()) * (*ds).lit_bufsize as usize);
 
     (*ds).l_desc.dyn_tree = &raw mut (*ds).dyn_ltree as *mut ct_data;
     (*ds).d_desc.dyn_tree = &raw mut (*ds).dyn_dtree as *mut ct_data;
@@ -1664,7 +1664,7 @@ pub unsafe fn read_buf(strm: *mut z_stream, buf: *mut c_uchar, size: c_uint) -> 
  * Initialize the "longest match" routines for a new zlib stream
  */
 unsafe fn lm_init(s: *mut deflate_state) {
-    (*s).window_size = 2 * (*s).w_size as ulg;
+    (*s).window_size = 2 * (*s).w_size;
 
     CLEAR_HASH!(s);
 
@@ -1731,22 +1731,23 @@ unsafe fn fill_window(s: *mut deflate_state) {
     #[cfg(feature = "x86_sse2_fill_window")]
     if cfg!(feature = "x86_nocheck_sse2") || x86_cpu_has_sse2 != 0 {
         fill_window_sse(s);
-        return;
+    } else {
+        fill_window_c(s);
     }
-
+    #[cfg(not(feature = "x86_sse2_fill_window"))]
     fill_window_c(s);
 }
 
 unsafe fn fill_window_c(s: *mut deflate_state) {
     let mut n: c_uint;
     let mut p: *mut Pos;
-    let mut more: c_uint; /* Amount of free space at the end of the window. */
+    let mut more: u32; /* Amount of free space at the end of the window. */
     let wsize: uInt = (*s).w_size;
 
     Assert!((*s).lookahead < MIN_LOOKAHEAD, c"already enough lookahead");
 
     loop {
-        more = ((*s).window_size - (*s).lookahead as ulg - (*s).strstart as ulg) as c_uint;
+        more = (*s).window_size - (*s).lookahead - (*s).strstart;
 
         /* If the window is almost full and there is insufficient lookahead,
          * move the upper half to the lower one to make room in the upper half.
@@ -1884,25 +1885,25 @@ unsafe fn fill_window_c(s: *mut deflate_state) {
      * routines allow scanning to strstart + MAX_MATCH, ignoring lookahead.
      */
     if (*s).high_water < (*s).window_size {
-        let curr: ulg = (*s).strstart as ulg + (*s).lookahead as ulg;
-        let mut init: ulg;
+        let curr: u32 = (*s).strstart + (*s).lookahead;
+        let mut init: u32;
 
         if (*s).high_water < curr {
             /* Previous high water mark below current data -- zero WIN_INIT
              * bytes or up to end of window, whichever is less.
              */
             init = (*s).window_size - curr;
-            if init > WIN_INIT as ulg {
-                init = WIN_INIT as ulg;
+            if init > WIN_INIT {
+                init = WIN_INIT;
             }
             write_bytes((*s).window.add(curr as usize), 0, init as usize);
             (*s).high_water = curr + init;
-        } else if (*s).high_water < curr + WIN_INIT as ulg {
+        } else if (*s).high_water < curr + WIN_INIT {
             /* High water mark at or above current data, but below current data
              * plus WIN_INIT -- zero out to current data plus WIN_INIT, or up
              * to end of window, whichever is less.
              */
-            init = curr + WIN_INIT as ulg - (*s).high_water;
+            init = curr + WIN_INIT - (*s).high_water;
             if init > (*s).window_size - (*s).high_water {
                 init = (*s).window_size - (*s).high_water;
             }
@@ -1911,7 +1912,7 @@ unsafe fn fill_window_c(s: *mut deflate_state) {
         }
     }
 
-    Assert!((*s).strstart as ulg <= (*s).window_size - MIN_LOOKAHEAD as ulg,
+    Assert!((*s).strstart <= (*s).window_size - MIN_LOOKAHEAD,
             c"not enough room for search");
 }
 
@@ -1928,7 +1929,7 @@ macro_rules! FLUSH_BLOCK_ONLY {
             } else {
                 core::ptr::null_mut()
             },
-            ((*$s).strstart as c_long - (*$s).block_start) as ulg,
+            ((*$s).strstart as i32 as c_long - (*$s).block_start) as u16,
             $last as c_int,
         );
         (*$s).block_start = (*$s).strstart as c_long;
@@ -1960,11 +1961,11 @@ unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state {
     /* Stored blocks are limited to 0xffff bytes, pending_buf is limited
      * to pending_buf_size, and each stored block has a 5 byte header:
      */
-    let mut max_block_size: ulg = 0xffff;
-    let mut max_start: ulg;
+    let mut max_block_size: u32 = 0xffff;
+    let mut max_start: u32;
 
-    if max_block_size > (*s).pending_buf_size - 5 {
-        max_block_size = (*s).pending_buf_size - 5;
+    if max_block_size > ((*s).pending_buf_size as c_int - 5) as u32 {
+        max_block_size = ((*s).pending_buf_size as c_int - 5) as u32;
     }
 
     /* Copy as much as possible from input to output: */
@@ -1992,11 +1993,11 @@ unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state {
         (*s).lookahead = 0;
 
         /* Emit a stored block if pending_buf will be full: */
-        max_start = ((*s).block_start as ulg).wrapping_add(max_block_size);
-        if (*s).strstart == 0 || (*s).strstart as ulg >= max_start {
+        max_start = ((*s).block_start as u32).wrapping_add(max_block_size);
+        if (*s).strstart == 0 || (*s).strstart >= max_start {
             /* strstart == 0 is possible when wraparound on 16-bit machine */
-            (*s).lookahead = ((*s).strstart as ulg).wrapping_sub(max_start) as uInt;
-            (*s).strstart = max_start as uInt;
+            (*s).lookahead = (*s).strstart.wrapping_sub(max_start);
+            (*s).strstart = max_start;
             FLUSH_BLOCK!(s, false);
         }
         /* Flush if we may have to slide, otherwise block_start may become
@@ -2083,7 +2084,7 @@ unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
                 (*s).match_length -= 1; /* string at strstart already in table */
                 loop {
                     (*s).strstart += 1;
-                    hash_head = insert_string(s, (*s).strstart as Pos) as IPos;
+                    insert_string(s, (*s).strstart as Pos);
                     /* strstart never exceeds WSIZE-MAX_MATCH, so there are
                      * always MIN_MATCH bytes ahead.
                      */
