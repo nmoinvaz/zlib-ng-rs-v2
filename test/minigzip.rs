@@ -56,7 +56,7 @@ const MAX_NAME_LEN: usize = 1024;
 #[cfg(not(feature = "with_gzfileop"))]
 mod solo {
     use super::*;
-    use std::io::Read;
+    use std::io::{BufReader, Read};
     use std::ptr::{null, null_mut};
 
     unsafe extern "C" fn myalloc(q: voidpf, n: c_uint, m: c_uint) -> voidpf {
@@ -74,12 +74,11 @@ mod solo {
     }
 
     pub struct gzFile_s {
-        file: File,
+        file: BufReader<File>,
         write: bool,
         err: c_int,
         msg: *const c_char,
         strm: z_stream,
-        buf: Box<[c_uchar; BUFLEN]>,
     }
     pub type gzFile = *mut gzFile_s;
 
@@ -118,7 +117,7 @@ mod solo {
                 Err(_) => return null_mut(),
             }
         };
-        let gz = Box::into_raw(Box::new(gzFile_s { file, write, err: 0, msg: c"".as_ptr(), strm, buf: Box::new([0; BUFLEN]) }));
+        let gz = Box::into_raw(Box::new(gzFile_s { file: BufReader::new(file), write, err: 0, msg: c"".as_ptr(), strm }));
         while *plevel != 0 {
             if (b'0'..=b'9').contains(&(*plevel as u8)) {
                 level = *plevel as c_int - b'0' as c_int;
@@ -139,6 +138,8 @@ mod solo {
     }
 
     pub unsafe fn gzwrite(gz: gzFile, buf: voidp, len: c_uint) -> c_int {
+        let mut out: [c_uchar; BUFLEN] = [0; BUFLEN];
+
         if gz.is_null() || !(*gz).write {
             return 0;
         }
@@ -146,10 +147,10 @@ mod solo {
         (*strm).next_in = buf as *const c_uchar;
         (*strm).avail_in = len;
         loop {
-            (*strm).next_out = (*gz).buf.as_mut_ptr();
+            (*strm).next_out = out.as_mut_ptr();
             (*strm).avail_out = BUFLEN as uInt;
             deflate(strm, Z_NO_FLUSH);
-            let _ = (*gz).file.write_all(&(&(*gz).buf)[..BUFLEN - (*strm).avail_out as usize]);
+            let _ = (*gz).file.get_mut().write_all(&out[..BUFLEN - (*strm).avail_out as usize]);
             if (*strm).avail_out != 0 {
                 break;
             }
@@ -159,7 +160,7 @@ mod solo {
 
     pub unsafe fn gzread(gz: gzFile, buf: voidp, len: c_uint) -> c_int {
         let mut ret: c_int;
-        let mut got: usize;
+        let mut r#in: [c_uchar; 1] = [0];
 
         if gz.is_null() || (*gz).write {
             return 0;
@@ -171,14 +172,11 @@ mod solo {
         (*strm).next_out = buf as *mut c_uchar;
         (*strm).avail_out = len;
         loop {
-            if (*strm).avail_in == 0 {
-                got = (*gz).file.read(&mut (&mut (*gz).buf)[..]).unwrap_or(0);
-                if got == 0 {
-                    break;
-                }
-                (*strm).next_in = (*gz).buf.as_ptr();
-                (*strm).avail_in = got as c_uint;
+            if (*gz).file.read(&mut r#in).unwrap_or(0) == 0 {
+                break;
             }
+            (*strm).next_in = r#in.as_mut_ptr();
+            (*strm).avail_in = 1;
             ret = inflate(strm, Z_NO_FLUSH);
             if ret == Z_DATA_ERROR {
                 (*gz).err = Z_DATA_ERROR;
@@ -196,6 +194,8 @@ mod solo {
     }
 
     pub unsafe fn gzclose(gz: gzFile) -> c_int {
+        let mut out: [c_uchar; BUFLEN] = [0; BUFLEN];
+
         if gz.is_null() {
             return Z_STREAM_ERROR;
         }
@@ -204,10 +204,10 @@ mod solo {
             (*strm).next_in = null();
             (*strm).avail_in = 0;
             loop {
-                (*strm).next_out = (*gz).buf.as_mut_ptr();
+                (*strm).next_out = out.as_mut_ptr();
                 (*strm).avail_out = BUFLEN as uInt;
                 deflate(strm, Z_FINISH);
-                let _ = (*gz).file.write_all(&(&(*gz).buf)[..BUFLEN - (*strm).avail_out as usize]);
+                let _ = (*gz).file.get_mut().write_all(&out[..BUFLEN - (*strm).avail_out as usize]);
                 if (*strm).avail_out != 0 {
                     break;
                 }
