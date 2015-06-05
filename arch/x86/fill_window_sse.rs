@@ -22,22 +22,22 @@ use core::ptr::{copy_nonoverlapping, write_bytes};
 pub unsafe fn fill_window_sse(s: *mut deflate_state) {
     let xmm_wsize: __m128i = _mm_set1_epi16((*s).w_size as i16);
 
-    let mut n: u32;
+    let mut n: c_uint;
     let mut p: *mut Pos;
-    let mut more: u32; /* Amount of free space at the end of the window. */
+    let mut more: c_uint; /* Amount of free space at the end of the window. */
     let wsize: uInt = (*s).w_size;
 
     Assert!((*s).lookahead < MIN_LOOKAHEAD, c"already enough lookahead");
 
     loop {
-        more = (*s).window_size - (*s).lookahead - (*s).strstart;
+        more = ((*s).window_size - (*s).lookahead as ulg - (*s).strstart as ulg) as c_uint;
 
         /* Deal with !@#$% 64K limit: */
         if size_of::<c_int>() <= 2 {
             if more == 0 && (*s).strstart == 0 && (*s).lookahead == 0 {
                 more = wsize;
 
-            } else if more == u32::MAX {
+            } else if more == c_uint::MAX {
                 /* Very unlikely, but possible on 16 bit machine if
                  * strstart == 0 && lookahead == 1 (input done a byte at time)
                  */
@@ -157,25 +157,25 @@ pub unsafe fn fill_window_sse(s: *mut deflate_state) {
      * routines allow scanning to strstart + MAX_MATCH, ignoring lookahead.
      */
     if (*s).high_water < (*s).window_size {
-        let curr: u32 = (*s).strstart + (*s).lookahead;
-        let mut init: u32;
+        let curr: ulg = (*s).strstart as ulg + (*s).lookahead as ulg;
+        let mut init: ulg;
 
         if (*s).high_water < curr {
             /* Previous high water mark below current data -- zero WIN_INIT
              * bytes or up to end of window, whichever is less.
              */
             init = (*s).window_size - curr;
-            if init > WIN_INIT {
-                init = WIN_INIT;
+            if init > WIN_INIT as ulg {
+                init = WIN_INIT as ulg;
             }
             write_bytes((*s).window.add(curr as usize), 0, init as usize);
             (*s).high_water = curr + init;
-        } else if (*s).high_water < curr + WIN_INIT {
+        } else if (*s).high_water < curr + WIN_INIT as ulg {
             /* High water mark at or above current data, but below current data
              * plus WIN_INIT -- zero out to current data plus WIN_INIT, or up
              * to end of window, whichever is less.
              */
-            init = curr + WIN_INIT - (*s).high_water;
+            init = curr + WIN_INIT as ulg - (*s).high_water;
             if init > (*s).window_size - (*s).high_water {
                 init = (*s).window_size - (*s).high_water;
             }
@@ -184,6 +184,6 @@ pub unsafe fn fill_window_sse(s: *mut deflate_state) {
         }
     }
 
-    Assert!((*s).strstart <= (*s).window_size - MIN_LOOKAHEAD,
+    Assert!((*s).strstart as ulg <= (*s).window_size - MIN_LOOKAHEAD as ulg,
             c"not enough room for search");
 }
