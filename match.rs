@@ -10,6 +10,8 @@
 
 use crate::deflate::*;
 use crate::zutil::*;
+#[cfg(all(feature = "unaligned_ok", feature = "have_builtin_ctzl", target_endian = "little"))]
+use core::ffi::c_ulong;
 use core::ffi::{c_int, c_uchar, c_uint};
 
 /*
@@ -69,7 +71,7 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
     scan_end1 = *scan.add(best_len.wrapping_sub(1) as usize);
     scan_end = *scan.add(best_len as usize);
 
-    Assert!((*s).strstart as usize <= ((*s).window_size - MIN_LOOKAHEAD) as usize,
+    Assert!((*s).strstart as ulg <= (*s).window_size - MIN_LOOKAHEAD as ulg,
             c"need lookahead");
     'search: loop {
         'next: {
@@ -224,7 +226,7 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
     scan_start = ushort!(scan);
     scan_end = ushort!(scan.add(best_len as usize).sub(1));
 
-    Assert!((*s).strstart as usize <= ((*s).window_size - MIN_LOOKAHEAD) as usize,
+    Assert!((*s).strstart as ulg <= (*s).window_size - MIN_LOOKAHEAD as ulg,
             c"need lookahead");
     'search: loop {
         'next: {
@@ -426,7 +428,7 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
         nice_match = (*s).lookahead;
     }
 
-    Assert!((*s).strstart as usize <= ((*s).window_size - MIN_LOOKAHEAD) as usize, c"need lookahead");
+    Assert!((*s).strstart as ulg <= (*s).window_size - MIN_LOOKAHEAD as ulg, c"need lookahead");
 
     'search: loop {
         'next: {
@@ -474,16 +476,16 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
             r#match = r#match.add(2);
             Assert!(*scan == *r#match, c"match[2]?");
             loop {
-                let sv: usize = (scan as *const usize).read_unaligned();
-                let mv: usize = (r#match as *const usize).read_unaligned();
-                let xor: usize = sv ^ mv;
+                let sv: c_ulong = (scan as *const c_ulong).read_unaligned();
+                let mv: c_ulong = (r#match as *const c_ulong).read_unaligned();
+                let xor: c_ulong = sv ^ mv;
                 if xor != 0 {
                     let match_byte = xor.trailing_zeros() as usize / 8;
                     scan = scan.add(match_byte);
                     break;
                 } else {
-                    scan = scan.add(size_of::<usize>());
-                    r#match = r#match.add(size_of::<usize>());
+                    scan = scan.add(size_of::<c_ulong>());
+                    r#match = r#match.add(size_of::<c_ulong>());
                 }
                 if scan >= strend {
                     break;
