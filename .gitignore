@@ -43,3 +43,6 @@ Testing
 ztest*
 
 configure.log
+
+.kdev4
+*.kdev4
