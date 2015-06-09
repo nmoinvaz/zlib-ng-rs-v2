@@ -22,24 +22,33 @@ set(INSTALL_PKGCONFIG_DIR "${CMAKE_INSTALL_PREFIX}/share/pkgconfig" CACHE PATH "
 
 include(CheckTypeSize)
 include(CheckFunctionExists)
+include(FeatureSummary)
 enable_testing()
 
 #
 # Options parsing
 #
+set(ARCH ${CMAKE_HOST_SYSTEM_PROCESSOR})
+message(STATUS "Architecture: ${ARCH}")
 
 option (ZLIB_COMPAT "Compile with zlib compatible API" OFF)
 if (ZLIB_COMPAT)
-    message(STATUS "ZLIB_COMPAT")
     add_feature(zlib_compat)
     set (WITH_GZFILEOP ON)
 endif (ZLIB_COMPAT)
 
 option (WITH_GZFILEOP "Compile with support for gzFile related functions" OFF)
 if (WITH_GZFILEOP)
-    message(STATUS "WITH_GZFILEOP")
     add_feature(with_gzfileop)
 endif (WITH_GZFILEOP)
+
+option(WITH_OPTIM "Build with optimisation" ON)
+option(WITH_NEW_STRATEGIES "Use new strategies" ON)
+
+add_feature_info(ZLIB_COMPAT ZLIB_COMPAT "Provide a zlib-compatible API")
+add_feature_info(WITH_GZFILEOP WITH_GZFILEOP "Compile with support for gzFile-related functions")
+add_feature_info(WITH_OPTIM WITH_OPTIM "Build with optimisation")
+add_feature_info(WITH_NEW_STRATEGIES WITH_NEW_STRATEGIES "Use new strategies")
 
 #
 # Check to see if we have large file support
@@ -57,16 +66,84 @@ endif()
 set(CMAKE_REQUIRED_DEFINITIONS) # clear variable
 
 #
-# Check for fseeko
+# Check for fseeko and other optional functions
 #
 check_function_exists(fseeko HAVE_FSEEKO)
 if(NOT HAVE_FSEEKO)
     add_feature(no_fseeko)
 endif()
+check_function_exists(strerror HAVE_STRERROR)
+if(NOT HAVE_STRERROR)
+    add_feature(no_strerror)
+endif()
 
 add_feature(have_builtin_ctzl)
 
 add_debug_feature(zlib_debug)
+
+#
+# not MSVC, so we need to check if we have the MS-style SSE etc. intrinsics
+#
+check_target_feature(sse2 HAVE_SSE2_INTRIN)
+check_target_feature(sse4.2 HAVE_SSE42_INTRIN)
+check_target_feature(pclmulqdq HAVE_PCLMULQDQ_INTRIN)
+
+#
+# Enable deflate_medium at level 4-6
+#
+if(WITH_NEW_STRATEGIES)
+    add_feature(medium_strategy)
+endif()
+
+set(ZLIB_ARCH_SRCS)
+set(ARCHDIR "arch/generic")
+if(${ARCH} MATCHES "x86_64" OR ${ARCH} MATCHES "AMD64")
+    set(ARCHDIR "arch/x86")
+    add_feature(x86_64)
+    add_feature(x86_nocheck_sse2)
+    add_feature(unaligned_ok)
+    add_feature(unroll_less)
+    add_feature(x86_cpuid)
+    add_feature_info(SSE2 1 "Use the SSE2 instruction set")
+else()
+    string(FIND ${ARCH} "arm" ARMPOS)
+    if(${ARMPOS} LESS 0)
+        set(ARCHDIR "arch/x86")
+        add_feature(x86)
+        add_feature(unaligned_ok)
+        add_feature(unroll_less)
+        add_feature(x86_cpuid)
+        add_feature_info(SSE2 1 "Support the SSE2 instruction set")
+    else()
+        set(ARCHDIR "arch/arm")
+        add_feature(unaligned_ok)
+        add_feature(unroll_less)
+    endif()
+endif()
+if(WITH_OPTIM)
+    set(ZLIB_ARCH_SRCS ${ZLIB_ARCH_SRCS} ${ARCHDIR}/x86.rs)
+    if(HAVE_SSE42_INTRIN)
+        add_feature(x86_sse4_2_crc_hash)
+        add_feature_info(SSE4_CRC 1 "Support CRC hash generation using the SSE4.2 instruction set")
+        add_intrinsics_option(${SSE4FLAG})
+        if(WITH_NEW_STRATEGIES)
+            add_feature(x86_quick_strategy)
+            set(ZLIB_ARCH_SRCS ${ZLIB_ARCH_SRCS} ${ARCHDIR}/deflate_quick.rs)
+            add_feature_info(SSE4DEFLATE 1 "Support SSE4.2-accelerated quick decompression")
+        endif()
+    endif()
+    if(HAVE_SSE2_INTRIN)
+        add_feature(x86_sse2_fill_window)
+        set(ZLIB_ARCH_SRCS ${ZLIB_ARCH_SRCS} ${ARCHDIR}/fill_window_sse.rs)
+        add_intrinsics_option(${SSE2FLAG})
+    endif()
+    if(HAVE_PCLMULQDQ_INTRIN)
+        add_feature(x86_pclmulqdq_crc)
+        set(ZLIB_ARCH_SRCS ${ZLIB_ARCH_SRCS} ${ARCHDIR}/crc_folding.rs)
+        add_feature_info(PCLMUL_CRC 1 "Support CRC hash generation using PCLMULQDQ")
+    endif()
+endif()
+message(STATUS "Architecture-specific source files: ${ZLIB_ARCH_SRCS}")
 
 set(ZLIB_PC ${CMAKE_CURRENT_BINARY_DIR}/zlib.pc)
 configure_file( ${CMAKE_CURRENT_SOURCE_DIR}/zlib.pc.cmakein
@@ -119,10 +196,10 @@ file(READ ${CMAKE_CURRENT_SOURCE_DIR}/zlib.rs _zlib_h_contents)
 string(REGEX REPLACE ".*const ZLIB_VERSION: &CStr = c\"([-0-9A-Za-z.]+)\".*"
     "\\1" ZLIB_FULL_VERSION ${_zlib_h_contents})
 
-add_crate_root(${ZLIB_SRCS} ${ZLIB_GZFILE_SRCS} ${ZLIB_PUBLIC_HDRS} ${ZLIB_PRIVATE_HDRS})
+add_crate_root(${ZLIB_SRCS} ${ZLIB_GZFILE_SRCS} ${ZLIB_ARCH_SRCS} ${ZLIB_PUBLIC_HDRS} ${ZLIB_PRIVATE_HDRS})
 
-add_library(zlib SHARED ${ZLIB_ROOT} ${ZLIB_SRCS} ${ZLIB_GZFILE_SRCS} ${ZLIB_PUBLIC_HDRS} ${ZLIB_PRIVATE_HDRS})
-add_library(zlibstatic STATIC ${ZLIB_ROOT} ${ZLIB_SRCS} ${ZLIB_GZFILE_SRCS} ${ZLIB_PUBLIC_HDRS} ${ZLIB_PRIVATE_HDRS})
+add_library(zlib SHARED ${ZLIB_ROOT} ${ZLIB_SRCS} ${ZLIB_GZFILE_SRCS} ${ZLIB_ARCH_SRCS} ${ZLIB_PUBLIC_HDRS} ${ZLIB_PRIVATE_HDRS})
+add_library(zlibstatic STATIC ${ZLIB_ROOT} ${ZLIB_SRCS} ${ZLIB_GZFILE_SRCS} ${ZLIB_ARCH_SRCS} ${ZLIB_PUBLIC_HDRS} ${ZLIB_PRIVATE_HDRS})
 
 # The programs and tests use this.
 add_crate(zlibstatic zlib)
@@ -175,3 +252,4 @@ add_test(example example)
 add_executable(minigzip test/minigzip.rs)
 target_link_libraries(minigzip zlibcrate)
 
+FEATURE_SUMMARY(WHAT ALL INCLUDE_QUIET_PACKAGES)
