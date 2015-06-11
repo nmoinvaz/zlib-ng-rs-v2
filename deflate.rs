@@ -868,17 +868,8 @@ pub unsafe extern "C" fn deflateSetDictionary(
     while (*s).lookahead >= MIN_MATCH {
         str = (*s).strstart;
         n = (*s).lookahead - (MIN_MATCH - 1);
-        loop {
-            UPDATE_HASH!(s, (*s).ins_h, str);
-            *(*s).prev.add((str & (*s).w_mask) as usize) = *(*s).head.add((*s).ins_h as usize);
-            *(*s).head.add((*s).ins_h as usize) = str as Pos;
-            str += 1;
-            n -= 1;
-            if n == 0 {
-                break;
-            }
-        }
-        (*s).strstart = str;
+        bulk_insert_str(s, str as Pos, n);
+        (*s).strstart = str + n;
         (*s).lookahead = MIN_MATCH - 1;
         fill_window(s);
     }
