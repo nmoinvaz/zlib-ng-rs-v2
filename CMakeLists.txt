@@ -45,6 +45,8 @@ endif (WITH_GZFILEOP)
 option(WITH_OPTIM "Build with optimisation" ON)
 option(WITH_NEW_STRATEGIES "Use new strategies" ON)
 
+execute_process(COMMAND ${CMAKE_C_COMPILER} --version OUTPUT_VARIABLE COMPILER_VERSION)
+
 add_feature_info(ZLIB_COMPAT ZLIB_COMPAT "Provide a zlib-compatible API")
 add_feature_info(WITH_GZFILEOP WITH_GZFILEOP "Compile with support for gzFile-related functions")
 add_feature_info(WITH_OPTIM WITH_OPTIM "Build with optimisation")
@@ -81,9 +83,6 @@ add_feature(have_builtin_ctzl)
 
 add_debug_feature(zlib_debug)
 
-#
-# not MSVC, so we need to check if we have the MS-style SSE etc. intrinsics
-#
 check_target_feature(sse2 HAVE_SSE2_INTRIN)
 check_target_feature(sse4.2 HAVE_SSE42_INTRIN)
 check_target_feature(pclmulqdq HAVE_PCLMULQDQ_INTRIN)
