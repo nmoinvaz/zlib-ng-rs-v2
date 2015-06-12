@@ -23,6 +23,18 @@ set(INSTALL_PKGCONFIG_DIR "${CMAKE_INSTALL_PREFIX}/share/pkgconfig" CACHE PATH "
 include(CheckTypeSize)
 include(CheckFunctionExists)
 include(FeatureSummary)
+
+# make sure we use an appropriate BUILD_TYPE by default, "Release" to be exact
+# this should select the maximum generic optimisation on the current platform (i.e. -O3 for gcc/clang)
+if(NOT CMAKE_BUILD_TYPE)
+    set(CMAKE_BUILD_TYPE "Release" CACHE STRING
+        "Choose the type of build, standard options are: Debug Release RelWithDebInfo MinSizeRel."
+        FORCE)
+    add_feature_info(CMAKE_BUILD_TYPE 1 "Build type: ${CMAKE_BUILD_TYPE} (default)")
+else()
+    add_feature_info(CMAKE_BUILD_TYPE 1 "Build type: ${CMAKE_BUILD_TYPE} (selected)")
+endif()
+
 enable_testing()
 
 #
@@ -44,8 +56,14 @@ endif (WITH_GZFILEOP)
 
 option(WITH_OPTIM "Build with optimisation" ON)
 option(WITH_NEW_STRATEGIES "Use new strategies" ON)
+option(WITH_NATIVE_INSTRUCTIONS
+    "Instruct the compiler to use the full instruction set on this host (rustc -C target-cpu=native)" OFF)
 
 execute_process(COMMAND ${CMAKE_C_COMPILER} --version OUTPUT_VARIABLE COMPILER_VERSION)
+if(WITH_NATIVE_INSTRUCTIONS)
+    set(NATIVEFLAG "-C target-cpu=native")
+    string(APPEND CMAKE_Rust_FLAGS " ${NATIVEFLAG}")
+endif()
 
 add_feature_info(ZLIB_COMPAT ZLIB_COMPAT "Provide a zlib-compatible API")
 add_feature_info(WITH_GZFILEOP WITH_GZFILEOP "Compile with support for gzFile-related functions")
@@ -124,7 +142,6 @@ if(WITH_OPTIM)
     if(HAVE_SSE42_INTRIN)
         add_feature(x86_sse4_2_crc_hash)
         add_feature_info(SSE4_CRC 1 "Support CRC hash generation using the SSE4.2 instruction set")
-        add_intrinsics_option(${SSE4FLAG})
         if(WITH_NEW_STRATEGIES)
             add_feature(x86_quick_strategy)
             set(ZLIB_ARCH_SRCS ${ZLIB_ARCH_SRCS} ${ARCHDIR}/deflate_quick.rs)
@@ -134,7 +151,6 @@ if(WITH_OPTIM)
     if(HAVE_SSE2_INTRIN)
         add_feature(x86_sse2_fill_window)
         set(ZLIB_ARCH_SRCS ${ZLIB_ARCH_SRCS} ${ARCHDIR}/fill_window_sse.rs)
-        add_intrinsics_option(${SSE2FLAG})
     endif()
     if(HAVE_PCLMULQDQ_INTRIN)
         add_feature(x86_pclmulqdq_crc)
