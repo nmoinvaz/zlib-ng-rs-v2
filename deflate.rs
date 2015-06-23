@@ -628,52 +628,59 @@ macro_rules! RANK {
  *    (except for the last MIN_MATCH-1 bytes of the input file).
  */
 #[cfg(feature = "x86_sse4_2_crc_hash")]
-unsafe fn insert_string_sse(s: *mut deflate_state, str: Pos) -> Pos {
-    let ret: Pos;
-    let ip: *const c_uint;
+unsafe fn insert_string_sse(s: *mut deflate_state, str: Pos, count: uInt) -> Pos {
+    let mut ret: Pos = 0;
+    let mut ip: *const c_uint;
     let mut val: c_uint;
-    let mut h: c_uint = 0;
+    let mut h: c_uint;
 
-    ip = (*s).window.add(str as usize) as *const c_uint;
-    val = ip.read_unaligned();
+    for idx in 0..count {
+        ip = (*s).window.add((str as uInt + idx) as usize) as *const c_uint;
+        val = ip.read_unaligned();
+        h = 0;
 
-    if (*s).level >= 6 {
-        val &= 0xFFFFFF;
+        if (*s).level >= 6 {
+            val &= 0xFFFFFF;
+        }
+
+        core::arch::asm!("crc32 {0:e}, {1:e}", inout(reg) h, in(reg) val, options(nomem, nostack));
+
+        ret = *(*s).head.add((h & (*s).hash_mask) as usize);
+        *(*s).head.add((h & (*s).hash_mask) as usize) = (str as uInt + idx) as Pos;
+        *(*s).prev.add(((str as uInt + idx) & (*s).w_mask) as usize) = ret;
     }
-
-    core::arch::asm!("crc32 {0:e}, {1:e}", inout(reg) h, in(reg) val, options(nomem, nostack));
-
-    ret = *(*s).head.add((h & (*s).hash_mask) as usize);
-    *(*s).head.add((h & (*s).hash_mask) as usize) = str;
-    *(*s).prev.add((str as uInt & (*s).w_mask) as usize) = ret;
     ret
 }
 
-unsafe fn insert_string_c(s: *mut deflate_state, str: Pos) -> Pos {
-    let ret: Pos;
+unsafe fn insert_string_c(s: *mut deflate_state, str: Pos, count: uInt) -> Pos {
+    let mut ret: Pos = 0;
 
-    UPDATE_HASH!(s, (*s).ins_h, str as uInt);
-    ret = *(*s).head.add((*s).ins_h as usize);
-    *(*s).prev.add((str as uInt & (*s).w_mask) as usize) = ret;
-    *(*s).head.add((*s).ins_h as usize) = str;
-
+    for idx in 0..count {
+        UPDATE_HASH!(s, (*s).ins_h, str as uInt + idx);
+        ret = *(*s).head.add((*s).ins_h as usize);
+        *(*s).prev.add(((str as uInt + idx) & (*s).w_mask) as usize) = ret;
+        *(*s).head.add((*s).ins_h as usize) = (str as uInt + idx) as Pos;
+    }
     ret
 }
 
 unsafe fn insert_string(s: *mut deflate_state, str: Pos) -> Pos {
     #[cfg(feature = "x86_sse4_2_crc_hash")]
     if x86_cpu_has_sse42 != 0 {
-        return insert_string_sse(s, str);
+        return insert_string_sse(s, str, 1);
     }
-    insert_string_c(s, str)
+    insert_string_c(s, str, 1)
 }
 
 #[cfg(not(feature = "not_tweak_compiler"))]
 #[inline]
 unsafe fn bulk_insert_str(s: *mut deflate_state, startpos: Pos, count: uInt) {
-    for idx in 0..count {
-        insert_string(s, (startpos as uInt).wrapping_add(idx) as Pos);
+    #[cfg(feature = "x86_sse4_2_crc_hash")]
+    if x86_cpu_has_sse42 != 0 {
+        insert_string_sse(s, startpos, count);
+        return;
     }
+    insert_string_c(s, startpos, count);
 }
 
 /* ===========================================================================
