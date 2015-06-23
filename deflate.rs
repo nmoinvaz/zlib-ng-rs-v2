@@ -2069,12 +2069,13 @@ unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
             /* Insert new strings in the hash table only if the match length
              * is not too large. This saves time but degrades compression.
              */
-            if (*s).match_length <= (*s).max_insert_length() &&
-                (*s).lookahead >= MIN_MATCH {
+            if (*s).match_length <= (*s).max_insert_length() && (*s).lookahead >= MIN_MATCH {
                 (*s).match_length -= 1; /* string at strstart already in table */
+                (*s).strstart += 1;
+                #[cfg(feature = "not_tweak_compiler")]
                 loop {
-                    (*s).strstart += 1;
                     insert_string(s, (*s).strstart as Pos);
+                    (*s).strstart += 1;
                     /* strstart never exceeds WSIZE-MAX_MATCH, so there are
                      * always MIN_MATCH bytes ahead.
                      */
@@ -2083,7 +2084,12 @@ unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
                         break;
                     }
                 }
-                (*s).strstart += 1;
+                #[cfg(not(feature = "not_tweak_compiler"))]
+                {
+                    bulk_insert_str(s, (*s).strstart as Pos, (*s).match_length);
+                    (*s).strstart += (*s).match_length;
+                    (*s).match_length = 0;
+                }
             } else {
                 (*s).strstart += (*s).match_length;
                 (*s).match_length = 0;
