@@ -423,12 +423,18 @@ pub(crate) use {_tr_tally_dist, _tr_tally_lit};
  *    input characters, so that a running hash key can be computed from the
  *    previous key instead of complete recalculation each time.
  */
+
+#[cfg(feature = "not_tweak_compiler")]
+pub const TRIGGER_LEVEL: c_int = 6;
+#[cfg(not(feature = "not_tweak_compiler"))]
+pub const TRIGGER_LEVEL: c_int = 5;
+
 #[cfg(feature = "x86_sse4_2_crc_hash")]
 macro_rules! UPDATE_HASH {
     ($s:expr, $h:expr, $i:expr) => {{
         let i: c_uint = $i;
         let window = |n: c_uint| *(*$s).window.add(i.wrapping_add(n) as usize) as c_uint;
-        if (*$s).level < 6 {
+        if (*$s).level < TRIGGER_LEVEL {
             $h = (3483 * window(0) +
                   23081 * window(1) +
                   6954 * window(2) +
@@ -1206,9 +1212,9 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: c_int) -> c_int {
 
             if (*s).strategy >= Z_HUFFMAN_ONLY || (*s).level < 2 {
                 level_flags = 0;
-            } else if (*s).level < 6 {
+            } else if (*s).level < TRIGGER_LEVEL {
                 level_flags = 1;
-            } else if (*s).level == 6 {
+            } else if (*s).level == TRIGGER_LEVEL {
                 level_flags = 2;
             } else {
                 level_flags = 3;
