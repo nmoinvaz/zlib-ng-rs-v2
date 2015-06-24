@@ -146,7 +146,7 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
                  * is pretty low, so for performance it's best to
                  * outright stop here for the lower compression levels
                  */
-                if (*s).level < 6 {
+                if (*s).level < TRIGGER_LEVEL {
                     break 'search;
                 }
             }
@@ -305,7 +305,7 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
                  * is pretty low, so for performance it's best to
                  * outright stop here for the lower compression levels
                  */
-                if (*s).level < 6 {
+                if (*s).level < TRIGGER_LEVEL {
                     break 'search;
                 }
             }
@@ -523,7 +523,7 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
                  * is pretty low, so for performance it's best to
                  * outright stop here for the lower compression levels
                  */
-                if (*s).level < 6 {
+                if (*s).level < TRIGGER_LEVEL {
                     break 'search;
                 }
             }
