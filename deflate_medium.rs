@@ -8,6 +8,14 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
+use crate::deflate::block_state::*;
+use crate::deflate::*;
+use crate::deflate_p::*;
+use crate::r#match::longest_match;
+use crate::trees::*;
+use crate::zutil::*;
+use core::ffi::{c_int, c_uchar, c_uint};
+
 #[derive(Clone, Copy, Default)]
 struct r#match {
     match_start: uInt,
@@ -175,7 +183,7 @@ unsafe fn fizzle_matches(s: *mut deflate_state, current: &mut r#match, next: &mu
     }
 }
 
-unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state {
+pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state {
     let mut current_match: r#match = Default::default();
     let mut next_match: r#match = Default::default();
 
