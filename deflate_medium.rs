@@ -64,6 +64,7 @@ unsafe fn insert_match(s: *mut deflate_state, mut r#match: r#match) {
 
     /* matches that are not long enough we need to emit as litterals */
     if r#match.match_length < MIN_MATCH {
+        #[cfg(feature = "not_tweak_compiler")]
         while r#match.match_length != 0 {
             r#match.strstart += 1;
             r#match.match_length -= 1;
@@ -72,6 +73,18 @@ unsafe fn insert_match(s: *mut deflate_state, mut r#match: r#match) {
                 if r#match.strstart >= r#match.orgstart {
                     insert_string(s, r#match.strstart as Pos);
                 }
+            }
+        }
+        #[cfg(not(feature = "not_tweak_compiler"))]
+        {
+            r#match.strstart += 1;
+            r#match.match_length -= 1;
+            if r#match.match_length > 0 {
+                if r#match.strstart >= r#match.orgstart {
+                    bulk_insert_str(s, r#match.strstart as Pos, r#match.match_length);
+                }
+                r#match.strstart += r#match.match_length;
+                r#match.match_length = 0;
             }
         }
         return;
@@ -83,11 +96,13 @@ unsafe fn insert_match(s: *mut deflate_state, mut r#match: r#match) {
     if r#match.match_length <= 16 * (*s).max_insert_length() &&
         (*s).lookahead >= MIN_MATCH {
         r#match.match_length -= 1; /* string at strstart already in table */
+        r#match.strstart += 1;
+        #[cfg(feature = "not_tweak_compiler")]
         loop {
-            r#match.strstart += 1;
             if likely(r#match.strstart >= r#match.orgstart) {
                 insert_string(s, r#match.strstart as Pos);
             }
+            r#match.strstart += 1;
             /* strstart never exceeds WSIZE-MAX_MATCH, so there are
              * always MIN_MATCH bytes ahead.
              */
@@ -96,7 +111,14 @@ unsafe fn insert_match(s: *mut deflate_state, mut r#match: r#match) {
                 break;
             }
         }
-        r#match.strstart += 1;
+        #[cfg(not(feature = "not_tweak_compiler"))]
+        {
+            if likely(r#match.strstart >= r#match.orgstart) {
+                bulk_insert_str(s, r#match.strstart as Pos, r#match.match_length);
+            }
+            r#match.strstart += r#match.match_length;
+            r#match.match_length = 0;
+        }
     } else {
         r#match.strstart += r#match.match_length;
         r#match.match_length = 0;
