@@ -40,8 +40,8 @@ unsafe fn insert_string_sse(s: *mut deflate_state, str: Pos, count: uInt) -> Pos
         core::arch::asm!("crc32 {0:e}, {1:e}", inout(reg) h, in(reg) val, options(nomem, nostack));
 
         ret = *(*s).head.add((h & (*s).hash_mask) as usize);
-        *(*s).head.add((h & (*s).hash_mask) as usize) = (str as uInt + idx) as Pos;
         *(*s).prev.add(((str as uInt + idx) & (*s).w_mask) as usize) = ret;
+        *(*s).head.add((h & (*s).hash_mask) as usize) = (str as uInt + idx) as Pos;
     }
     ret
 }
