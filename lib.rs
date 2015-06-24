@@ -11,9 +11,14 @@ mod crc32;
 #[path = "arch/x86/crc_folding.rs"]
 mod crc_folding;
 mod deflate;
+mod deflate_fast;
+#[cfg(feature = "medium_strategy")]
+mod deflate_medium;
+mod deflate_p;
 #[cfg(feature = "x86_quick_strategy")]
 #[path = "arch/x86/deflate_quick.rs"]
 mod deflate_quick;
+mod deflate_slow;
 #[cfg(feature = "x86_sse2_fill_window")]
 #[path = "arch/x86/fill_window_sse.rs"]
 mod fill_window_sse;
