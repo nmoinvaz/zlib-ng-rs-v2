@@ -107,7 +107,7 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
                 loop {
                     (*s).strstart += 1;
                     if (*s).strstart <= max_insert {
-                        hash_head = insert_string(s, (*s).strstart as Pos) as IPos;
+                        insert_string(s, (*s).strstart as Pos);
                     }
                     (*s).prev_length -= 1;
                     if (*s).prev_length == 0 {
