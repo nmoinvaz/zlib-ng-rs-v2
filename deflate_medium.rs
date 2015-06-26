@@ -77,9 +77,12 @@ unsafe fn insert_match(s: *mut deflate_state, mut r#match: r#match) {
         }
         #[cfg(not(feature = "not_tweak_compiler"))]
         {
-            r#match.strstart += 1;
-            r#match.match_length -= 1;
-            if r#match.match_length > 0 {
+            if likely(r#match.match_length == 1) {
+                r#match.strstart += 1;
+                r#match.match_length = 0;
+            } else {
+                r#match.strstart += 1;
+                r#match.match_length -= 1;
                 if r#match.strstart >= r#match.orgstart {
                     bulk_insert_str(s, r#match.strstart as Pos, r#match.match_length);
                 }
