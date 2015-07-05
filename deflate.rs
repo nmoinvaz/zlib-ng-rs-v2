@@ -617,7 +617,7 @@ static configuration_table: [config; 10] = [
 /* rank Z_BLOCK between Z_NO_FLUSH and Z_PARTIAL_FLUSH */
 macro_rules! RANK {
     ($f:expr) => {
-        ($f << 1) - if $f > 4 { 9 } else { 0 }
+        ($f * 2) - if $f > 4 { 9 } else { 0 }
     };
 }
 
