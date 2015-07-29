@@ -479,7 +479,7 @@ pub unsafe fn _tr_init(s: *mut deflate_state) {
 
     (*s).bi_buf = 0;
     (*s).bi_valid = 0;
-    #[cfg(feature = "debug")]
+    #[cfg(feature = "zlib_debug")]
     {
         (*s).compressed_len = 0;
         (*s).bits_sent = 0;
@@ -1070,7 +1070,7 @@ pub unsafe fn _tr_stored_block(
         core::ptr::copy_nonoverlapping(buf, (*s).pending_buf.add((*s).pending as usize), stored_len as usize);
     }
     (*s).pending += stored_len as c_uint;
-    #[cfg(feature = "debug")]
+    #[cfg(feature = "zlib_debug")]
     {
         (*s).compressed_len = ((*s).compressed_len + 3 + 7) & !7;
         (*s).compressed_len += (stored_len + 4) << 3;
@@ -1093,7 +1093,7 @@ pub unsafe fn _tr_flush_bits(s: *mut deflate_state) {
 pub unsafe fn _tr_align(s: *mut deflate_state) {
     send_bits(s, STATIC_TREES << 1, 3);
     send_code!(s, END_BLOCK, (&raw const static_ltree as *const ct_data));
-    #[cfg(feature = "debug")]
+    #[cfg(feature = "zlib_debug")]
     {
         (*s).compressed_len += 10; /* 3 for block type, 7 for EOB */
     }
@@ -1168,7 +1168,7 @@ pub unsafe fn _tr_flush_block(
     } else if cfg!(feature = "force_static") || (*s).strategy == Z_FIXED || static_lenb == opt_lenb {
         send_bits(s, (STATIC_TREES << 1) + last, 3);
         compress_block(s, &raw const static_ltree as *mut ct_data, &raw const static_dtree as *mut ct_data);
-        #[cfg(feature = "debug")]
+        #[cfg(feature = "zlib_debug")]
         {
             (*s).compressed_len += 3 + (*s).static_len;
         }
@@ -1176,7 +1176,7 @@ pub unsafe fn _tr_flush_block(
         send_bits(s, (DYN_TREES << 1) + last, 3);
         send_all_trees(s, (*s).l_desc.max_code + 1, (*s).d_desc.max_code + 1, max_blindex + 1);
         compress_block(s, &raw mut (*s).dyn_ltree as *mut ct_data, &raw mut (*s).dyn_dtree as *mut ct_data);
-        #[cfg(feature = "debug")]
+        #[cfg(feature = "zlib_debug")]
         {
             (*s).compressed_len += 3 + (*s).opt_len;
         }
@@ -1189,7 +1189,7 @@ pub unsafe fn _tr_flush_block(
 
     if last != 0 {
         bi_windup(s);
-        #[cfg(feature = "debug")]
+        #[cfg(feature = "zlib_debug")]
         {
             (*s).compressed_len += 7; /* align on byte boundary */
         }
@@ -1410,7 +1410,7 @@ pub unsafe fn bi_windup(s: *mut deflate_state) {
     }
     (*s).bi_buf = 0;
     (*s).bi_valid = 0;
-    #[cfg(feature = "debug")]
+    #[cfg(feature = "zlib_debug")]
     {
         (*s).bits_sent = ((*s).bits_sent + 7) & !7;
     }
