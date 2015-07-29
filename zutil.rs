@@ -81,7 +81,7 @@ pub unsafe fn errno() -> *mut c_int {
 
 macro_rules! Assert {
     ($cond:expr, $msg:expr) => {
-        #[cfg(feature = "debug")]
+        #[cfg(feature = "zlib_debug")]
         if !$cond {
             $crate::zutil::z_error($msg);
         }
@@ -89,7 +89,7 @@ macro_rules! Assert {
 }
 macro_rules! Trace {
     ($($x:tt)*) => {
-        #[cfg(feature = "debug")]
+        #[cfg(feature = "zlib_debug")]
         if $crate::zutil::z_verbose >= 0 {
             eprint!($($x)*);
         }
@@ -97,7 +97,7 @@ macro_rules! Trace {
 }
 macro_rules! Tracev {
     ($($x:tt)*) => {
-        #[cfg(feature = "debug")]
+        #[cfg(feature = "zlib_debug")]
         if $crate::zutil::z_verbose > 0 {
             eprint!($($x)*);
         }
@@ -105,7 +105,7 @@ macro_rules! Tracev {
 }
 macro_rules! Tracevv {
     ($($x:tt)*) => {
-        #[cfg(feature = "debug")]
+        #[cfg(feature = "zlib_debug")]
         if $crate::zutil::z_verbose > 1 {
             eprint!($($x)*);
         }
@@ -113,7 +113,7 @@ macro_rules! Tracevv {
 }
 macro_rules! Tracec {
     ($c:expr, $($x:tt)*) => {
-        #[cfg(feature = "debug")]
+        #[cfg(feature = "zlib_debug")]
         if $crate::zutil::z_verbose > 0 && $c {
             eprint!($($x)*);
         }
@@ -121,7 +121,7 @@ macro_rules! Tracec {
 }
 macro_rules! Tracecv {
     ($c:expr, $($x:tt)*) => {
-        #[cfg(feature = "debug")]
+        #[cfg(feature = "zlib_debug")]
         if $crate::zutil::z_verbose > 1 && $c {
             eprint!($($x)*);
         }
@@ -211,7 +211,7 @@ pub unsafe extern "C" fn zlibCompileFlags() -> c_ulong {
         8 => flags += 2 << 6,
         _ => flags += 3 << 6,
     }
-    if cfg!(feature = "debug") {
+    if cfg!(feature = "zlib_debug") {
         flags += 1 << 8;
     }
     if cfg!(feature = "buildfixed") {
@@ -232,12 +232,12 @@ pub unsafe extern "C" fn zlibCompileFlags() -> c_ulong {
     flags
 }
 
-#[cfg(feature = "debug")]
+#[cfg(feature = "zlib_debug")]
 pub const verbose: c_int = 0;
-#[cfg(feature = "debug")]
+#[cfg(feature = "zlib_debug")]
 pub static mut z_verbose: c_int = verbose;
 
-#[cfg(feature = "debug")]
+#[cfg(feature = "zlib_debug")]
 pub fn z_error(m: &CStr) -> ! {
     eprintln!("{}", m.to_string_lossy());
     std::process::exit(1);
