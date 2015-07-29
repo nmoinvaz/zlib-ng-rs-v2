@@ -42,6 +42,7 @@ unsafe fn gz_init(state: gz_statep) -> c_int {
             gz_error(state, Z_MEM_ERROR, c"out of memory".as_ptr());
             return -1;
         }
+        (*strm).next_in = null();
     }
 
     /* mark state as initialized */
