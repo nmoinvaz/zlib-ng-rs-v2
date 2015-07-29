@@ -68,6 +68,8 @@ if(NOT MSVC)
     add_feature(have_builtin_ctzl)
 endif()
 
+add_debug_feature(zlib_debug)
+
 set(ZLIB_PC ${CMAKE_CURRENT_BINARY_DIR}/zlib.pc)
 configure_file( ${CMAKE_CURRENT_SOURCE_DIR}/zlib.pc.cmakein
 		${ZLIB_PC} @ONLY)
