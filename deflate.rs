@@ -1139,7 +1139,7 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: c_int) -> c_int {
     s = (*strm).state as *mut deflate_state;
 
     if (*strm).next_out.is_null() ||
-        ((*strm).next_in.is_null() && (*strm).avail_in != 0) ||
+        ((*strm).avail_in != 0 && (*strm).next_in.is_null()) ||
         ((*s).status == FINISH_STATE && flush != Z_FINISH) {
         ERR_RETURN!(strm, Z_STREAM_ERROR);
     }
