@@ -817,6 +817,9 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                 #[cfg(not(feature = "no_gzip"))]
                 {
                     if (*state).wrap & 2 != 0 && hold == 0x8b1f { /* gzip header */
+                        if (*state).wbits == 0 {
+                            (*state).wbits = 15;
+                        }
                         (*state).check = crc32(0, null_mut(), 0) as c_ulong;
                         CRC2!((*state).check, hold);
                         INITBITS!();
