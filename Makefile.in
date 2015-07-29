@@ -16,7 +16,7 @@ CARGO=cargo
 
 CARGOFLAGS=--release
 TARGET=target/release
-#CARGOFLAGS=--features debug
+#CARGOFLAGS=--features zlib_debug
 #TARGET=target/debug
 
 LDSHARED=$(CARGO) rustc --crate-type cdylib
