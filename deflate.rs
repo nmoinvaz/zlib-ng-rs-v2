@@ -265,9 +265,9 @@ pub struct deflate_state {
     pub matches: c_uint,     /* number of string matches in current block */
     pub insert: c_uint,      /* bytes at end of window left to insert */
 
-    #[cfg(feature = "debug")]
+    #[cfg(feature = "zlib_debug")]
     pub compressed_len: c_ulong, /* total bit length of compressed file mod 2^32 */
-    #[cfg(feature = "debug")]
+    #[cfg(feature = "zlib_debug")]
     pub bits_sent: c_ulong, /* bit length of compressed data sent mod 2^32 */
 
     pub bi_buf: u16,
@@ -380,7 +380,7 @@ pub(crate) use d_code;
 
 /* Inline versions of _tr_tally for speed: */
 
-#[cfg(not(feature = "debug"))]
+#[cfg(not(feature = "zlib_debug"))]
 macro_rules! _tr_tally_lit {
     ($s:expr, $c:expr, $flush:ident) => {{
         let cc: core::ffi::c_uchar = $c;
@@ -392,7 +392,7 @@ macro_rules! _tr_tally_lit {
         $flush = ((*$s).last_lit == (*$s).lit_bufsize - 1) as c_int;
     }};
 }
-#[cfg(not(feature = "debug"))]
+#[cfg(not(feature = "zlib_debug"))]
 macro_rules! _tr_tally_dist {
     ($s:expr, $distance:expr, $length:expr, $flush:ident) => {{
         let len: core::ffi::c_uchar = $length as core::ffi::c_uchar;
@@ -407,11 +407,11 @@ macro_rules! _tr_tally_dist {
         $flush = ((*$s).last_lit == (*$s).lit_bufsize - 1) as c_int;
     }};
 }
-#[cfg(feature = "debug")]
+#[cfg(feature = "zlib_debug")]
 macro_rules! _tr_tally_lit {
     ($s:expr, $c:expr, $flush:ident) => { $flush = _tr_tally($s, 0, $c as core::ffi::c_uint) };
 }
-#[cfg(feature = "debug")]
+#[cfg(feature = "zlib_debug")]
 macro_rules! _tr_tally_dist {
     ($s:expr, $distance:expr, $length:expr, $flush:ident) => { $flush = _tr_tally($s, $distance, $length) };
 }
@@ -458,7 +458,7 @@ pub(crate) use UPDATE_HASH;
 
 macro_rules! send_code {
     ($s:expr, $c:expr, $tree:expr) => {
-        #[cfg(feature = "debug")]
+        #[cfg(feature = "zlib_debug")]
         if z_verbose > 2 {
             eprint!("\ncd {:3} ", $c);
         }
@@ -472,13 +472,13 @@ pub(crate) use send_code;
  * Send a value on a given number of bits.
  * IN assertion: length <= 16 and value fits in length bits.
  */
-#[cfg_attr(not(feature = "debug"), inline(always))]
+#[cfg_attr(not(feature = "zlib_debug"), inline(always))]
 pub unsafe fn send_bits(
     s: *mut deflate_state,
     value: c_int,
     length: c_int,
 ) {
-    #[cfg(feature = "debug")]
+    #[cfg(feature = "zlib_debug")]
     {
         Tracevv!(" l {:2} v {:4x} ", length, value);
         Assert!(length > 0 && length <= 15, c"invalid length");
@@ -1736,7 +1736,7 @@ unsafe fn lm_init(s: *mut deflate_state) {
 /* ===========================================================================
  * Check that the match at match_start is indeed a match.
  */
-#[cfg(feature = "debug")]
+#[cfg(feature = "zlib_debug")]
 pub unsafe fn check_match(s: *mut deflate_state, mut start: IPos, mut r#match: IPos, mut length: c_int) {
     /* check that the match is indeed a match */
     if core::slice::from_raw_parts((*s).window.add(r#match as usize), length as usize) !=
@@ -1762,7 +1762,7 @@ pub unsafe fn check_match(s: *mut deflate_state, mut start: IPos, mut r#match: I
         }
     }
 }
-#[cfg(not(feature = "debug"))]
+#[cfg(not(feature = "zlib_debug"))]
 pub unsafe fn check_match(s: *mut deflate_state, start: IPos, r#match: IPos, length: c_int) {}
 
 /* ===========================================================================
