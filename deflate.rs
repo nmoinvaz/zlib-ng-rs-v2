@@ -957,8 +957,7 @@ pub unsafe extern "C" fn deflateParams(strm: *mut z_stream, mut level: c_int, st
     }
     func = configuration_table[(*s).level as usize].func;
 
-    if (strategy != (*s).strategy || func as usize != configuration_table[level as usize].func as usize) &&
-        (*strm).total_in != 0 {
+    if strategy != (*s).strategy || func as usize != configuration_table[level as usize].func as usize {
         /* Flush the last buffer: */
         err = deflate(strm, Z_BLOCK);
         if err == Z_BUF_ERROR && (*s).pending == 0 {
