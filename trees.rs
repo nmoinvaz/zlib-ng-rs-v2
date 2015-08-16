@@ -255,7 +255,10 @@ pub struct static_tree_desc {
     max_length: c_int,         /* max bit length for the codes */
 }
 
-static mut static_l_desc: static_tree_desc = static_tree_desc {
+/* It only points to static tables. */
+unsafe impl Sync for static_tree_desc {}
+
+static static_l_desc: static_tree_desc = static_tree_desc {
     static_tree: &raw const static_ltree as *const ct_data,
     extra_bits: extra_lbits.as_ptr(),
     extra_base: LITERALS as c_int + 1,
@@ -263,7 +266,7 @@ static mut static_l_desc: static_tree_desc = static_tree_desc {
     max_length: MAX_BITS as c_int,
 };
 
-static mut static_d_desc: static_tree_desc = static_tree_desc {
+static static_d_desc: static_tree_desc = static_tree_desc {
     static_tree: &raw const static_dtree as *const ct_data,
     extra_bits: extra_dbits.as_ptr(),
     extra_base: 0,
@@ -271,7 +274,7 @@ static mut static_d_desc: static_tree_desc = static_tree_desc {
     max_length: MAX_BITS as c_int,
 };
 
-static mut static_bl_desc: static_tree_desc = static_tree_desc {
+static static_bl_desc: static_tree_desc = static_tree_desc {
     static_tree: core::ptr::null(),
     extra_bits: extra_blbits.as_ptr(),
     extra_base: 0,
@@ -466,13 +469,13 @@ pub unsafe fn _tr_init(s: *mut deflate_state) {
     tr_static_init();
 
     (*s).l_desc.dyn_tree = &raw mut (*s).dyn_ltree as *mut ct_data;
-    (*s).l_desc.stat_desc = &raw mut static_l_desc;
+    (*s).l_desc.stat_desc = &raw const static_l_desc;
 
     (*s).d_desc.dyn_tree = &raw mut (*s).dyn_dtree as *mut ct_data;
-    (*s).d_desc.stat_desc = &raw mut static_d_desc;
+    (*s).d_desc.stat_desc = &raw const static_d_desc;
 
     (*s).bl_desc.dyn_tree = &raw mut (*s).bl_tree as *mut ct_data;
-    (*s).bl_desc.stat_desc = &raw mut static_bl_desc;
+    (*s).bl_desc.stat_desc = &raw const static_bl_desc;
 
     (*s).bi_buf = 0;
     (*s).bi_valid = 0;

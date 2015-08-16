@@ -97,7 +97,7 @@ pub union ct_data_dl {
 pub struct tree_desc {
     pub dyn_tree: *mut ct_data,           /* the dynamic tree */
     pub max_code: c_int,                  /* largest code with non zero frequency */
-    pub stat_desc: *mut static_tree_desc, /* the corresponding static tree */
+    pub stat_desc: *const static_tree_desc, /* the corresponding static tree */
 }
 
 pub type Pos = u16;
