@@ -361,7 +361,7 @@ pub unsafe extern "C" fn inflatePrime(strm: *mut z_stream, bits: c_int, mut valu
         return Z_STREAM_ERROR;
     }
     value &= ((1 as c_long) << bits) as c_int - 1;
-    (*state).hold = (*state).hold.wrapping_add(value.wrapping_shl((*state).bits) as c_ulong);
+    (*state).hold = (*state).hold.wrapping_add((value as c_uint).wrapping_shl((*state).bits) as c_ulong);
     (*state).bits += bits as c_uint;
     Z_OK
 }
