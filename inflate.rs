@@ -1702,7 +1702,7 @@ pub unsafe extern "C" fn inflateMark(strm: *mut z_stream) -> c_long {
     }
     INFLATE_MARK_HOOK!(strm); /* hook for IBM Z DFLTCC */
     state = (*strm).state as *mut inflate_state;
-    (((*state).back as c_long) << 16) +
+    (((*state).back as c_long as c_ulong) << 16) as c_long +
         (if (*state).mode == COPY {
             (*state).length
         } else if (*state).mode == MATCH {
