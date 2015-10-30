@@ -80,6 +80,9 @@ set(ZLIB_SRCS
     compress.rs
     crc32.rs
     deflate.rs
+    deflate_fast.rs
+    deflate_medium.rs
+    deflate_slow.rs
     inflate.rs
     infback.rs
     inftrees.rs
