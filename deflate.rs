@@ -11,15 +11,11 @@
 /* @(#) $Id$ */
 
 use crate::crc32::{copy_with_crc, crc_finalize, crc_reset};
-use crate::deflate_fast::deflate_fast;
-#[cfg(feature = "medium_strategy")]
-use crate::deflate_medium::deflate_medium;
-use crate::deflate_p::*;
 #[cfg(feature = "x86_quick_strategy")]
 use crate::deflate_quick::deflate_quick;
-use crate::deflate_slow::deflate_slow;
 #[cfg(feature = "x86_sse2_fill_window")]
 use crate::fill_window_sse::fill_window_sse;
+use crate::r#match::longest_match;
 use crate::trees::*;
 #[cfg(feature = "x86_cpuid")]
 use crate::x86::*;
@@ -382,7 +378,7 @@ pub(crate) use d_code;
 #[cfg(not(feature = "debug"))]
 macro_rules! _tr_tally_lit {
     ($s:expr, $c:expr, $flush:ident) => {{
-        let cc: core::ffi::c_uchar = $c;
+        let cc: c_uchar = $c;
         *(*$s).d_buf.add((*$s).last_lit as usize) = 0;
         let last_lit = (*$s).last_lit;
         (*$s).last_lit += 1;
@@ -394,7 +390,7 @@ macro_rules! _tr_tally_lit {
 #[cfg(not(feature = "debug"))]
 macro_rules! _tr_tally_dist {
     ($s:expr, $distance:expr, $length:expr, $flush:ident) => {{
-        let len: core::ffi::c_uchar = $length as core::ffi::c_uchar;
+        let len: c_uchar = $length as c_uchar;
         let mut dist: u16 = $distance as u16;
         *(*$s).d_buf.add((*$s).last_lit as usize) = dist;
         let last_lit = (*$s).last_lit;
@@ -408,14 +404,12 @@ macro_rules! _tr_tally_dist {
 }
 #[cfg(feature = "debug")]
 macro_rules! _tr_tally_lit {
-    ($s:expr, $c:expr, $flush:ident) => { $flush = _tr_tally($s, 0, $c as core::ffi::c_uint) };
+    ($s:expr, $c:expr, $flush:ident) => { $flush = _tr_tally($s, 0, $c as c_uint) };
 }
 #[cfg(feature = "debug")]
 macro_rules! _tr_tally_dist {
     ($s:expr, $distance:expr, $length:expr, $flush:ident) => { $flush = _tr_tally($s, $distance, $length) };
 }
-
-pub(crate) use {_tr_tally_dist, _tr_tally_lit};
 
 /* ===========================================================================
  * Update a hash value with the given input byte
@@ -447,6 +441,7 @@ macro_rules! UPDATE_HASH {
             *(*$s).window.add(($i).wrapping_add(MIN_MATCH - 1) as usize) as uInt) & (*$s).hash_mask
     };
 }
+#[cfg(feature = "x86_sse2_fill_window")]
 pub(crate) use UPDATE_HASH;
 
 macro_rules! send_code {
@@ -560,6 +555,9 @@ type compress_func = unsafe fn(s: *mut deflate_state, flush: c_int) -> block_sta
 pub const NIL: IPos = 0;
 /* Tail of hash chains */
 
+const TOO_FAR: uInt = 4096;
+/* Matches of length 3 are discarded if their distance exceeds TOO_FAR */
+
 /* Values for max_lazy_match, good_match and max_chain_length, depending on
  * the desired pack level (0..9). The values given below have been tuned to
  * exclude worst case performance for pathological files. Better values may be
@@ -619,6 +617,63 @@ macro_rules! RANK {
     ($f:expr) => {
         ($f << 1) - if $f > 4 { 9 } else { 0 }
     };
+}
+
+/* ===========================================================================
+ * Insert string str in the dictionary and set match_head to the previous head
+ * of the hash chain (the most recent string with same hash key). Return
+ * the previous length of the hash chain.
+ * IN  assertion: all calls to to INSERT_STRING are made with consecutive
+ *    input characters and the first MIN_MATCH bytes of str are valid
+ *    (except for the last MIN_MATCH-1 bytes of the input file).
+ */
+#[cfg(feature = "x86_sse4_2_crc_hash")]
+unsafe fn insert_string_sse(s: *mut deflate_state, str: Pos) -> Pos {
+    let ret: Pos;
+    let ip: *const c_uint;
+    let mut val: c_uint;
+    let mut h: c_uint = 0;
+
+    ip = (*s).window.add(str as usize) as *const c_uint;
+    val = ip.read_unaligned();
+
+    if (*s).level >= 6 {
+        val &= 0xFFFFFF;
+    }
+
+    core::arch::asm!("crc32 {0:e}, {1:e}", inout(reg) h, in(reg) val, options(nomem, nostack));
+
+    ret = *(*s).head.add((h & (*s).hash_mask) as usize);
+    *(*s).head.add((h & (*s).hash_mask) as usize) = str;
+    *(*s).prev.add((str as uInt & (*s).w_mask) as usize) = ret;
+    ret
+}
+
+unsafe fn insert_string_c(s: *mut deflate_state, str: Pos) -> Pos {
+    let ret: Pos;
+
+    UPDATE_HASH!(s, (*s).ins_h, str as uInt);
+    ret = *(*s).head.add((*s).ins_h as usize);
+    *(*s).prev.add((str as uInt & (*s).w_mask) as usize) = ret;
+    *(*s).head.add((*s).ins_h as usize) = str;
+
+    ret
+}
+
+unsafe fn insert_string(s: *mut deflate_state, str: Pos) -> Pos {
+    #[cfg(feature = "x86_sse4_2_crc_hash")]
+    if x86_cpu_has_sse42 != 0 {
+        return insert_string_sse(s, str);
+    }
+    insert_string_c(s, str)
+}
+
+#[cfg(not(feature = "not_tweak_compiler"))]
+#[inline]
+unsafe fn bulk_insert_str(s: *mut deflate_state, startpos: Pos, count: uInt) {
+    for idx in 0..count {
+        insert_string(s, (startpos as uInt).wrapping_add(idx) as Pos);
+    }
 }
 
 /* ===========================================================================
@@ -1625,7 +1680,7 @@ unsafe fn lm_init(s: *mut deflate_state) {
  * Check that the match at match_start is indeed a match.
  */
 #[cfg(feature = "debug")]
-pub unsafe fn check_match(s: *mut deflate_state, mut start: IPos, mut r#match: IPos, mut length: c_int) {
+unsafe fn check_match(s: *mut deflate_state, mut start: IPos, mut r#match: IPos, mut length: c_int) {
     /* check that the match is indeed a match */
     if core::slice::from_raw_parts((*s).window.add(r#match as usize), length as usize) !=
         core::slice::from_raw_parts((*s).window.add(start as usize), length as usize) {
@@ -1651,7 +1706,7 @@ pub unsafe fn check_match(s: *mut deflate_state, mut start: IPos, mut r#match: I
     }
 }
 #[cfg(not(feature = "debug"))]
-pub unsafe fn check_match(s: *mut deflate_state, start: IPos, r#match: IPos, length: c_int) {}
+unsafe fn check_match(s: *mut deflate_state, start: IPos, r#match: IPos, length: c_int) {}
 
 /* ===========================================================================
  * Fill the window when the lookahead becomes insufficient.
@@ -1663,7 +1718,7 @@ pub unsafe fn check_match(s: *mut deflate_state, start: IPos, r#match: IPos, len
  *    performed for at least two bytes (required for the zip translate_eol
  *    option -- not supported here).
  */
-pub unsafe fn fill_window(s: *mut deflate_state) {
+unsafe fn fill_window(s: *mut deflate_state) {
     #[cfg(feature = "x86_sse2_fill_window")]
     if cfg!(feature = "x86_nocheck_sse2") || x86_cpu_has_sse2 != 0 {
         fill_window_sse(s);
@@ -1852,6 +1907,38 @@ unsafe fn fill_window_c(s: *mut deflate_state) {
 }
 
 /* ===========================================================================
+ * Flush the current block, with given end-of-file flag.
+ * IN assertion: strstart is set to the end of the current match.
+ */
+macro_rules! FLUSH_BLOCK_ONLY {
+    ($s:expr, $last:expr) => {
+        _tr_flush_block(
+            $s,
+            if (*$s).block_start >= 0 {
+                (*$s).window.add((*$s).block_start as usize)
+            } else {
+                core::ptr::null_mut()
+            },
+            ((*$s).strstart as c_long - (*$s).block_start) as ulg,
+            $last as c_int,
+        );
+        (*$s).block_start = (*$s).strstart as c_long;
+        flush_pending((*$s).strm);
+        Tracev!("[FLUSH]");
+    };
+}
+
+/* Same but force premature exit if necessary. */
+macro_rules! FLUSH_BLOCK {
+    ($s:expr, $last:expr) => {
+        FLUSH_BLOCK_ONLY!($s, $last);
+        if (*(*$s).strm).avail_out == 0 {
+            return if $last { finish_started } else { need_more };
+        }
+    };
+}
+
+/* ===========================================================================
  * Copy without compression as much as possible from the input stream, return
  * the current block state.
  * This function does not insert new strings in the dictionary since
@@ -1916,6 +2003,276 @@ unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state {
         return finish_done;
     }
     if (*s).strstart as c_long > (*s).block_start {
+        FLUSH_BLOCK!(s, false);
+    }
+    block_done
+}
+
+/* ===========================================================================
+ * Compress as much as possible from the input stream, return the current
+ * block state.
+ * This function does not perform lazy evaluation of matches and inserts
+ * new strings in the dictionary only for unmatched strings or for short
+ * matches. It is used only for the fast compression options.
+ */
+unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
+    let mut hash_head: IPos;       /* head of the hash chain */
+    let mut bflush: c_int;       /* set if current block must be flushed */
+
+    loop {
+        /* Make sure that we always have enough lookahead, except
+         * at the end of the input file. We need MAX_MATCH bytes
+         * for the next match, plus MIN_MATCH bytes to insert the
+         * string following the next match.
+         */
+        if (*s).lookahead < MIN_LOOKAHEAD {
+            fill_window(s);
+            if (*s).lookahead < MIN_LOOKAHEAD && flush == Z_NO_FLUSH {
+                return need_more;
+            }
+            if (*s).lookahead == 0 {
+                break; /* flush the current block */
+            }
+        }
+
+        /* Insert the string window[strstart .. strstart+2] in the
+         * dictionary, and set hash_head to the head of the hash chain:
+         */
+        hash_head = NIL;
+        if (*s).lookahead >= MIN_MATCH {
+            hash_head = insert_string(s, (*s).strstart as Pos) as IPos;
+        }
+
+        /* Find the longest match, discarding those <= prev_length.
+         * At this point we have always match_length < MIN_MATCH
+         */
+        if hash_head != NIL && (*s).strstart.wrapping_sub(hash_head) <= MAX_DIST!(s) {
+            /* To simplify the code, we prevent matches with the string
+             * of window index 0 (in particular we have to avoid a match
+             * of the string with itself at the start of the input file).
+             */
+            (*s).match_length = longest_match(s, hash_head);
+            /* longest_match() sets match_start */
+        }
+        if (*s).match_length >= MIN_MATCH {
+            check_match(s, (*s).strstart, (*s).match_start, (*s).match_length as c_int);
+
+            _tr_tally_dist!(
+                s,
+                (*s).strstart - (*s).match_start,
+                (*s).match_length - MIN_MATCH,
+                bflush
+            );
+
+            (*s).lookahead -= (*s).match_length;
+
+            /* Insert new strings in the hash table only if the match length
+             * is not too large. This saves time but degrades compression.
+             */
+            if (*s).match_length <= (*s).max_insert_length() &&
+                (*s).lookahead >= MIN_MATCH {
+                (*s).match_length -= 1; /* string at strstart already in table */
+                loop {
+                    (*s).strstart += 1;
+                    insert_string(s, (*s).strstart as Pos);
+                    /* strstart never exceeds WSIZE-MAX_MATCH, so there are
+                     * always MIN_MATCH bytes ahead.
+                     */
+                    (*s).match_length -= 1;
+                    if (*s).match_length == 0 {
+                        break;
+                    }
+                }
+                (*s).strstart += 1;
+            } else {
+                (*s).strstart += (*s).match_length;
+                (*s).match_length = 0;
+                (*s).ins_h = *(*s).window.add((*s).strstart as usize) as uInt;
+                UPDATE_HASH!(s, (*s).ins_h, (*s).strstart + 2 - MIN_MATCH);
+                const _: () = assert!(MIN_MATCH == 3, "Call UPDATE_HASH() MIN_MATCH-3 more times");
+                /* If lookahead < MIN_MATCH, ins_h is garbage, but it does not
+                 * matter since it will be recomputed at next deflate call.
+                 */
+            }
+        } else {
+            /* No match, output a literal byte */
+            Tracevv!("{}", *(*s).window.add((*s).strstart as usize) as char);
+            _tr_tally_lit!(s, *(*s).window.add((*s).strstart as usize), bflush);
+            (*s).lookahead -= 1;
+            (*s).strstart += 1;
+        }
+        if bflush != 0 {
+            FLUSH_BLOCK!(s, false);
+        }
+    }
+    (*s).insert = if (*s).strstart < MIN_MATCH - 1 { (*s).strstart } else { MIN_MATCH - 1 };
+    if flush == Z_FINISH {
+        FLUSH_BLOCK!(s, true);
+        return finish_done;
+    }
+    if (*s).last_lit != 0 {
+        FLUSH_BLOCK!(s, false);
+    }
+    block_done
+}
+
+#[cfg(feature = "medium_strategy")]
+include!("deflate_medium.rs");
+
+/* ===========================================================================
+ * Same as above, but achieves better compression. We use a lazy
+ * evaluation for matches: a match is finally adopted only if there is
+ * no better match at the next window position.
+ */
+unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
+    let mut hash_head: IPos;    /* head of hash chain */
+    let mut bflush: c_int;       /* set if current block must be flushed */
+
+    /* Process the input block. */
+    loop {
+        /* Make sure that we always have enough lookahead, except
+         * at the end of the input file. We need MAX_MATCH bytes
+         * for the next match, plus MIN_MATCH bytes to insert the
+         * string following the next match.
+         */
+        if (*s).lookahead < MIN_LOOKAHEAD {
+            fill_window(s);
+            if (*s).lookahead < MIN_LOOKAHEAD && flush == Z_NO_FLUSH {
+                return need_more;
+            }
+            if (*s).lookahead == 0 {
+                break; /* flush the current block */
+            }
+        }
+
+        /* Insert the string window[strstart .. strstart+2] in the
+         * dictionary, and set hash_head to the head of the hash chain:
+         */
+        hash_head = NIL;
+        if (*s).lookahead >= MIN_MATCH {
+            hash_head = insert_string(s, (*s).strstart as Pos) as IPos;
+        }
+
+        /* Find the longest match, discarding those <= prev_length.
+         */
+        (*s).prev_length = (*s).match_length;
+        (*s).prev_match = (*s).match_start;
+        (*s).match_length = MIN_MATCH - 1;
+
+        if hash_head != NIL && (*s).prev_length < (*s).max_lazy_match &&
+            (*s).strstart.wrapping_sub(hash_head) <= MAX_DIST!(s) {
+            /* To simplify the code, we prevent matches with the string
+             * of window index 0 (in particular we have to avoid a match
+             * of the string with itself at the start of the input file).
+             */
+            (*s).match_length = longest_match(s, hash_head);
+            /* longest_match() sets match_start */
+
+            if (*s).match_length <= 5 && ((*s).strategy == Z_FILTERED ||
+                (TOO_FAR <= 32767 && (*s).match_length == MIN_MATCH &&
+                    (*s).strstart.wrapping_sub((*s).match_start) > TOO_FAR)) {
+
+                /* If prev_match is also MIN_MATCH, match_start is garbage
+                 * but we will ignore the current match anyway.
+                 */
+                (*s).match_length = MIN_MATCH - 1;
+            }
+        }
+        /* If there was a match at the previous step and the current
+         * match is not better, output the previous match:
+         */
+        if (*s).prev_length >= MIN_MATCH && (*s).match_length <= (*s).prev_length {
+            let max_insert: uInt = (*s).strstart + (*s).lookahead - MIN_MATCH;
+            /* Do not insert strings in hash table beyond this. */
+
+            check_match(s, (*s).strstart - 1, (*s).prev_match, (*s).prev_length as c_int);
+
+            _tr_tally_dist!(
+                s,
+                ((*s).strstart - 1).wrapping_sub((*s).prev_match),
+                (*s).prev_length - MIN_MATCH,
+                bflush
+            );
+
+            /* Insert in hash table all strings up to the end of the match.
+             * strstart-1 and strstart are already inserted. If there is not
+             * enough lookahead, the last two strings are not inserted in
+             * the hash table.
+             */
+            (*s).lookahead -= (*s).prev_length - 1;
+
+            #[cfg(feature = "not_tweak_compiler")]
+            {
+                (*s).prev_length -= 2;
+                loop {
+                    (*s).strstart += 1;
+                    if (*s).strstart <= max_insert {
+                        hash_head = insert_string(s, (*s).strstart as Pos) as IPos;
+                    }
+                    (*s).prev_length -= 1;
+                    if (*s).prev_length == 0 {
+                        break;
+                    }
+                }
+                (*s).match_available = 0;
+                (*s).match_length = MIN_MATCH - 1;
+                (*s).strstart += 1;
+            }
+            #[cfg(not(feature = "not_tweak_compiler"))]
+            {
+                let mov_fwd: uInt = (*s).prev_length - 2;
+                let mut insert_cnt: uInt = mov_fwd;
+                if unlikely(insert_cnt > max_insert.wrapping_sub((*s).strstart)) {
+                    insert_cnt = max_insert - (*s).strstart;
+                }
+
+                bulk_insert_str(s, ((*s).strstart + 1) as Pos, insert_cnt);
+                (*s).prev_length = 0;
+                (*s).match_available = 0;
+                (*s).match_length = MIN_MATCH - 1;
+                (*s).strstart += mov_fwd + 1;
+            }
+
+            if bflush != 0 {
+                FLUSH_BLOCK!(s, false);
+            }
+
+        } else if (*s).match_available != 0 {
+            /* If there was no match at the previous position, output a
+             * single literal. If there was a match but the current match
+             * is longer, truncate the previous match to a single literal.
+             */
+            Tracevv!("{}", *(*s).window.add((*s).strstart as usize - 1) as char);
+            _tr_tally_lit!(s, *(*s).window.add((*s).strstart as usize - 1), bflush);
+            if bflush != 0 {
+                FLUSH_BLOCK_ONLY!(s, 0);
+            }
+            (*s).strstart += 1;
+            (*s).lookahead -= 1;
+            if (*(*s).strm).avail_out == 0 {
+                return need_more;
+            }
+        } else {
+            /* There is no previous match to compare with, wait for
+             * the next step to decide.
+             */
+            (*s).match_available = 1;
+            (*s).strstart += 1;
+            (*s).lookahead -= 1;
+        }
+    }
+    Assert!(flush != Z_NO_FLUSH, c"no flush?");
+    if (*s).match_available != 0 {
+        Tracevv!("{}", *(*s).window.add((*s).strstart as usize - 1) as char);
+        _tr_tally_lit!(s, *(*s).window.add((*s).strstart as usize - 1), bflush);
+        (*s).match_available = 0;
+    }
+    (*s).insert = if (*s).strstart < MIN_MATCH - 1 { (*s).strstart } else { MIN_MATCH - 1 };
+    if flush == Z_FINISH {
+        FLUSH_BLOCK!(s, true);
+        return finish_done;
+    }
+    if (*s).last_lit != 0 {
         FLUSH_BLOCK!(s, false);
     }
     block_done
