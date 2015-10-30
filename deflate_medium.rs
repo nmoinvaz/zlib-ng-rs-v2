@@ -1,4 +1,5 @@
-/* deflate_medium.rs -- The deflate_medium deflate strategy
+/*
+ * The deflate_medium deflate strategy
  *
  * Copyright (C) 2013 Intel Corporation. All rights reserved.
  * Authors:
@@ -6,14 +7,6 @@
  *
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
-
-use crate::deflate::block_state::*;
-use crate::deflate::*;
-use crate::deflate_p::*;
-use crate::r#match::longest_match;
-use crate::trees::*;
-use crate::zutil::*;
-use core::ffi::{c_int, c_uchar, c_uint};
 
 #[derive(Clone, Copy, Default)]
 struct r#match {
@@ -63,7 +56,6 @@ unsafe fn insert_match(s: *mut deflate_state, mut r#match: r#match) {
 
     /* matches that are not long enough we need to emit as litterals */
     if r#match.match_length < MIN_MATCH {
-        #[cfg(feature = "not_tweak_compiler")]
         while r#match.match_length != 0 {
             r#match.strstart += 1;
             r#match.match_length -= 1;
@@ -72,21 +64,6 @@ unsafe fn insert_match(s: *mut deflate_state, mut r#match: r#match) {
                 if r#match.strstart >= r#match.orgstart {
                     insert_string(s, r#match.strstart as Pos);
                 }
-            }
-        }
-        #[cfg(not(feature = "not_tweak_compiler"))]
-        {
-            if likely(r#match.match_length == 1) {
-                r#match.strstart += 1;
-                r#match.match_length = 0;
-            } else {
-                r#match.strstart += 1;
-                r#match.match_length -= 1;
-                if r#match.strstart >= r#match.orgstart {
-                    bulk_insert_str(s, r#match.strstart as Pos, r#match.match_length);
-                }
-                r#match.strstart += r#match.match_length;
-                r#match.match_length = 0;
             }
         }
         return;
@@ -98,13 +75,11 @@ unsafe fn insert_match(s: *mut deflate_state, mut r#match: r#match) {
     if r#match.match_length <= 16 * (*s).max_insert_length() &&
         (*s).lookahead >= MIN_MATCH {
         r#match.match_length -= 1; /* string at strstart already in table */
-        r#match.strstart += 1;
-        #[cfg(feature = "not_tweak_compiler")]
         loop {
+            r#match.strstart += 1;
             if likely(r#match.strstart >= r#match.orgstart) {
                 insert_string(s, r#match.strstart as Pos);
             }
-            r#match.strstart += 1;
             /* strstart never exceeds WSIZE-MAX_MATCH, so there are
              * always MIN_MATCH bytes ahead.
              */
@@ -113,14 +88,7 @@ unsafe fn insert_match(s: *mut deflate_state, mut r#match: r#match) {
                 break;
             }
         }
-        #[cfg(not(feature = "not_tweak_compiler"))]
-        {
-            if likely(r#match.strstart >= r#match.orgstart) {
-                bulk_insert_str(s, r#match.strstart as Pos, r#match.match_length);
-            }
-            r#match.strstart += r#match.match_length;
-            r#match.match_length = 0;
-        }
+        r#match.strstart += 1;
     } else {
         r#match.strstart += r#match.match_length;
         r#match.match_length = 0;
@@ -154,7 +122,8 @@ unsafe fn fizzle_matches(s: *mut deflate_state, current: &mut r#match, next: &mu
         return;
     }
 
-    /* check the overlap case and just give up. We can do better in theory,
+    /*
+     * check the overlap case and just give up. We can do better in theory,
      * but unlikely to be worth it
      */
     if next.match_start + next.match_length >= current.strstart {
@@ -206,7 +175,7 @@ unsafe fn fizzle_matches(s: *mut deflate_state, current: &mut r#match, next: &mu
     }
 }
 
-pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state {
+unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state {
     let mut current_match: r#match = Default::default();
     let mut next_match: r#match = Default::default();
 
