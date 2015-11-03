@@ -13,8 +13,8 @@ unsafe fn gz_init(state: gz_statep) -> c_int {
     let ret: c_int;
     let strm: *mut z_stream = &raw mut (*state).strm;
 
-    /* allocate input buffer */
-    (*state).r#in = malloc((*state).want as usize) as *mut c_uchar;
+    /* allocate input buffer (double size for gzprintf) */
+    (*state).r#in = malloc(((*state).want << 1) as usize) as *mut c_uchar;
     if (*state).r#in.is_null() {
         gz_error(state, Z_MEM_ERROR, c"out of memory".as_ptr());
         return -1;
@@ -316,8 +316,9 @@ pub unsafe extern "C" fn gzputs(file: gzFile, str: *const c_char) -> c_int {
 /* -- see zlib.rs -- */
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn gzvprintf(file: gzFile, format: *const c_char, va: VaList) -> c_int {
-    let size: c_int;
-    let mut len: c_int = 0;
+    let len: c_int;
+    let left: c_int;
+    let next: *mut c_char;
     let state: gz_statep;
     let strm: *mut z_stream;
 
@@ -346,25 +347,34 @@ pub unsafe extern "C" fn gzvprintf(file: gzFile, format: *const c_char, va: VaLi
         }
     }
 
-    /* consume whatever's left in the input buffer */
-    if (*strm).avail_in != 0 && gz_comp(state, Z_NO_FLUSH) == -1 {
-        return 0;
+    /* do the printf() into the input buffer, put length in len -- the input
+       buffer is double-sized just for this function, so there is guaranteed to
+       be state->size bytes available after the current contents */
+    if (*strm).avail_in == 0 {
+        (*strm).next_in = (*state).r#in;
     }
-
-    /* do the printf() into the input buffer, put length in len */
-    size = (*state).size as c_int;
-    *(*state).r#in.offset(size as isize - 1) = 0;
-    len = vsnprintf((*state).r#in as *mut c_char, size as usize, format, va);
+    next = (*strm).next_in.add((*strm).avail_in as usize) as *mut c_char;
+    *next.add((*state).size as usize - 1) = 0;
+    len = vsnprintf(next, (*state).size as usize, format, va);
 
     /* check that printf() results fit in buffer */
-    if len <= 0 || len >= size || *(*state).r#in.offset(size as isize - 1) != 0 {
+    if len == 0 || len as c_uint >= (*state).size || *next.add((*state).size as usize - 1) != 0 {
         return 0;
     }
 
-    /* update buffer and position, defer compression until needed */
-    (*strm).avail_in = len as c_uint;
-    (*strm).next_in = (*state).r#in;
+    /* update buffer and position, compress first half if past that */
+    (*strm).avail_in += len as c_uint;
     (*state).x.pos += len as z_off64_t;
+    if (*strm).avail_in >= (*state).size {
+        left = ((*strm).avail_in - (*state).size) as c_int;
+        (*strm).avail_in = (*state).size;
+        if gz_comp(state, Z_NO_FLUSH) == -1 {
+            return 0;
+        }
+        copy_nonoverlapping((*state).r#in.add((*state).size as usize), (*state).r#in, left as usize);
+        (*strm).next_in = (*state).r#in;
+        (*strm).avail_in = left as c_uint;
+    }
     len
 }
 
