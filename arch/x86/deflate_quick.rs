@@ -206,7 +206,7 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
     if flush == Z_FINISH {
         static_emit_end_block(s, 1);
         if (*(*s).strm).avail_out == 0 {
-            return finish_started;
+            return if (*(*s).strm).avail_in == 0 { finish_started } else { need_more };
         } else {
             return finish_done;
         }
