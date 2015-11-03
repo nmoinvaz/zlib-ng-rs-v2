@@ -28,7 +28,7 @@ TARGET = x86_64-pc-windows-msvc
 MACHINE = x64
 !endif
 CARGOFLAGS = --release --target $(TARGET) --target-dir target --manifest-path $(TOP)/Cargo.toml
-FEATURES = x86_pclmulqdq_crc x86_sse2_fill_window x86_cpuid x86_sse4_2_crc_hash unaligned_ok unroll_less
+FEATURES = x86_pclmulqdq_crc x86_sse2_fill_window x86_cpuid x86_sse4_2_crc_hash unaligned_ok unroll_less x86_quick_strategy
 ARFLAGS = -nologo
 DEFFILE = zlib.def
 WITH_GZFILEOP =
