@@ -10,7 +10,10 @@
 
 use crate::deflate::*;
 use crate::zutil::*;
-#[cfg(all(feature = "unaligned_ok", feature = "have_builtin_ctzl", target_endian = "little"))]
+#[cfg(all(
+    feature = "unaligned_ok",
+    any(all(feature = "have_builtin_ctzl", target_endian = "little"), target_env = "msvc")
+))]
 use core::ffi::c_ulong;
 use core::ffi::{c_int, c_uchar, c_uint};
 
@@ -168,7 +171,10 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
  * UNALIGNED_OK longest_match
  *
  */
-#[cfg(all(feature = "unaligned_ok", not(all(feature = "have_builtin_ctzl", target_endian = "little"))))]
+#[cfg(all(
+    feature = "unaligned_ok",
+    not(any(all(feature = "have_builtin_ctzl", target_endian = "little"), target_env = "msvc"))
+))]
 pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uint {
     let wmask: c_uint = (*s).w_mask;
     let prev: *const Pos = (*s).prev;
@@ -384,7 +390,10 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
  */
 
 /* The count of trailing zeros only gives the first different byte on little endian machines. */
-#[cfg(all(feature = "unaligned_ok", feature = "have_builtin_ctzl", target_endian = "little"))]
+#[cfg(all(
+    feature = "unaligned_ok",
+    any(all(feature = "have_builtin_ctzl", target_endian = "little"), target_env = "msvc")
+))]
 pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uint {
     macro_rules! ushort {
         ($p:expr) => {
