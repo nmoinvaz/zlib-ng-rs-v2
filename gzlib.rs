@@ -249,6 +249,9 @@ pub unsafe extern "C" fn gzbuffer(file: gzFile, mut size: c_uint) -> c_int {
     }
 
     /* check and set requested size */
+    if (size << 1) < size {
+        return -1; /* need to be able to double it */
+    }
     if size < 2 {
         size = 2; /* need two bytes to check magic header */
     }
