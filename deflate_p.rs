@@ -8,10 +8,10 @@
 
 use crate::deflate::*;
 #[cfg(feature = "x86_sse4_2_crc_hash")]
+use crate::insert_string_sse::insert_string_sse;
+#[cfg(feature = "x86_sse4_2_crc_hash")]
 use crate::x86::x86_cpu_has_sse42;
 use crate::zutil::*;
-#[cfg(feature = "x86_sse4_2_crc_hash")]
-use core::ffi::c_uint;
 
 /* ===========================================================================
  * Insert string str in the dictionary and set match_head to the previous head
@@ -21,31 +21,6 @@ use core::ffi::c_uint;
  *    input characters and the first MIN_MATCH bytes of str are valid
  *    (except for the last MIN_MATCH-1 bytes of the input file).
  */
-#[cfg(feature = "x86_sse4_2_crc_hash")]
-unsafe fn insert_string_sse(s: *mut deflate_state, str: Pos, count: uInt) -> Pos {
-    let mut ret: Pos = 0;
-    let mut ip: *const c_uint;
-    let mut val: c_uint;
-    let mut h: c_uint;
-
-    for idx in 0..count {
-        ip = (*s).window.add((str as uInt + idx) as usize) as *const c_uint;
-        val = ip.read_unaligned();
-        h = 0;
-
-        if (*s).level >= 6 {
-            val &= 0xFFFFFF;
-        }
-
-        core::arch::asm!("crc32 {0:e}, {1:e}", inout(reg) h, in(reg) val, options(nomem, nostack));
-
-        ret = *(*s).head.add((h & (*s).hash_mask) as usize);
-        *(*s).prev.add(((str as uInt + idx) & (*s).w_mask) as usize) = ret;
-        *(*s).head.add((h & (*s).hash_mask) as usize) = (str as uInt + idx) as Pos;
-    }
-    ret
-}
-
 unsafe fn insert_string_c(s: *mut deflate_state, str: Pos, count: uInt) -> Pos {
     let mut ret: Pos = 0;
 
