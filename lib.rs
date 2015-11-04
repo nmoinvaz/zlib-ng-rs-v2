@@ -39,6 +39,9 @@ mod inffixed;
 pub mod inflate;
 #[doc(hidden)]
 pub mod inftrees;
+#[cfg(feature = "x86_sse4_2_crc_hash")]
+#[path = "arch/x86/insert_string_sse.rs"]
+mod insert_string_sse;
 mod r#match;
 mod trees;
 mod uncompr;
