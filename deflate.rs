@@ -1117,7 +1117,7 @@ pub unsafe fn flush_pending(strm: *mut z_stream) {
     copy_nonoverlapping((*s).pending_out, (*strm).next_out, len as usize);
     (*strm).next_out = (*strm).next_out.add(len as usize);
     (*s).pending_out = (*s).pending_out.add(len as usize);
-    (*strm).total_out = (*strm).total_out.wrapping_add(len);
+    (*strm).total_out += len as usize;
     (*strm).avail_out -= len;
     (*s).pending -= len;
     if (*s).pending == 0 {
@@ -1590,7 +1590,7 @@ pub unsafe fn read_buf(strm: *mut z_stream, buf: *mut c_uchar, size: c_uint) -> 
         }
     }
     (*strm).next_in = (*strm).next_in.add(len as usize);
-    (*strm).total_in = (*strm).total_in.wrapping_add(len);
+    (*strm).total_in += len as usize;
 
     len as c_int
 }
