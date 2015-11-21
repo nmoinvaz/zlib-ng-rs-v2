@@ -6,7 +6,7 @@
 /* @(#) $Id$ */
 
 use crate::zlib::*;
-use core::ffi::{c_int, c_uchar, c_uint, c_ulong};
+use core::ffi::{c_int, c_uchar, c_uint};
 
 /* ===========================================================================
      Decompresses the source buffer into the destination buffer.  sourceLen is
@@ -23,11 +23,11 @@ use core::ffi::{c_int, c_uchar, c_uint, c_ulong};
    input data is an incomplete zlib stream.
 */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn uncompress(mut dest: *mut c_uchar, destLen: *mut c_ulong, source: *const c_uchar, mut sourceLen: c_ulong) -> c_int {
+pub unsafe extern "C" fn uncompress(mut dest: *mut c_uchar, destLen: *mut usize, source: *const c_uchar, mut sourceLen: usize) -> c_int {
     let mut stream: z_stream = core::mem::zeroed();
     let mut err: c_int;
     let max: c_uint = c_uint::MAX;
-    let mut left: c_ulong;
+    let mut left: usize;
     let mut buf: [c_uchar; 1] = [0]; /* for detection of incomplete stream when *destLen == 0 */
 
     if *destLen != 0 {
@@ -54,12 +54,12 @@ pub unsafe extern "C" fn uncompress(mut dest: *mut c_uchar, destLen: *mut c_ulon
 
     loop {
         if stream.avail_out == 0 {
-            stream.avail_out = if left > max as c_ulong { max } else { left as c_uint };
-            left -= stream.avail_out as c_ulong;
+            stream.avail_out = if left > max as usize { max } else { left as c_uint };
+            left -= stream.avail_out as usize;
         }
         if stream.avail_in == 0 {
-            stream.avail_in = if sourceLen > max as c_ulong { max } else { sourceLen as c_uint };
-            sourceLen -= stream.avail_in as c_ulong;
+            stream.avail_in = if sourceLen > max as usize { max } else { sourceLen as c_uint };
+            sourceLen -= stream.avail_in as usize;
         }
         err = inflate(&mut stream, Z_NO_FLUSH);
         if err != Z_OK {
@@ -68,7 +68,7 @@ pub unsafe extern "C" fn uncompress(mut dest: *mut c_uchar, destLen: *mut c_ulon
     }
 
     if dest != buf.as_mut_ptr() {
-        *destLen = stream.total_out as c_ulong;
+        *destLen = stream.total_out;
     } else if stream.total_out != 0 && err == Z_BUF_ERROR {
         left = 1;
     }
@@ -78,7 +78,7 @@ pub unsafe extern "C" fn uncompress(mut dest: *mut c_uchar, destLen: *mut c_ulon
         Z_OK
     } else if err == Z_NEED_DICT {
         Z_DATA_ERROR
-    } else if err == Z_BUF_ERROR && left + stream.avail_out as c_ulong != 0 {
+    } else if err == Z_BUF_ERROR && left + stream.avail_out as usize != 0 {
         Z_DATA_ERROR
     } else {
         err
