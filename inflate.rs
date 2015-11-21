@@ -1464,7 +1464,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                 if (*state).wrap != 0 {
                     NEEDBITS!(32);
                     out -= left;
-                    (*strm).total_out = (*strm).total_out.wrapping_add(out);
+                    (*strm).total_out += out as usize;
                     (*state).total += out as c_ulong;
                     if out != 0 {
                         (*state).check = UPDATE!(state, (*state).check, put.sub(out as usize), out);
@@ -1537,8 +1537,8 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
     }
     r#in = r#in.wrapping_sub((*strm).avail_in);
     out -= (*strm).avail_out;
-    (*strm).total_in = (*strm).total_in.wrapping_add(r#in);
-    (*strm).total_out = (*strm).total_out.wrapping_add(out);
+    (*strm).total_in += r#in as usize;
+    (*strm).total_out += out as usize;
     (*state).total += out as c_ulong;
     if (*state).wrap != 0 && out != 0 {
         (*state).check = UPDATE!(state, (*state).check, (*strm).next_out.sub(out as usize), out);
@@ -1679,8 +1679,8 @@ unsafe fn syncsearch(have: *mut u32, buf: *const c_uchar, len: u32) -> c_uint {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn inflateSync(strm: *mut z_stream) -> c_int {
     let mut len: c_uint;              /* number of bytes to look at or looked at */
-    let r#in: c_ulong;                /* temporary to save total_in */
-    let out: c_ulong;                 /* temporary to save total_out */
+    let r#in: usize;                  /* temporary to save total_in */
+    let out: usize;                   /* temporary to save total_out */
     let mut buf: [c_uchar; 4] = [0; 4]; /* to restore bit buffer to byte string */
     let state: *mut inflate_state;
 
@@ -1713,17 +1713,17 @@ pub unsafe extern "C" fn inflateSync(strm: *mut z_stream) -> c_int {
     len = syncsearch(&raw mut (*state).have, (*strm).next_in, (*strm).avail_in);
     (*strm).avail_in -= len;
     (*strm).next_in = (*strm).next_in.wrapping_add(len as usize);
-    (*strm).total_in = (*strm).total_in.wrapping_add(len);
+    (*strm).total_in += len as usize;
 
     /* return no joy or set up to restart inflate() on a new block */
     if (*state).have != 4 {
         return Z_DATA_ERROR;
     }
-    r#in = (*strm).total_in as c_ulong;
-    out = (*strm).total_out as c_ulong;
+    r#in = (*strm).total_in;
+    out = (*strm).total_out;
     inflateReset(strm);
-    (*strm).total_in = r#in as u32;
-    (*strm).total_out = out as u32;
+    (*strm).total_in = r#in;
+    (*strm).total_out = out;
     (*state).mode = TYPE;
     Z_OK
 }
