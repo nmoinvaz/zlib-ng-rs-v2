@@ -48,10 +48,10 @@ static zfree: free_func = None;
  * Test compress() and uncompress()
  */
 unsafe fn test_compress(compr: &mut [c_uchar], uncompr: &mut [c_uchar]) {
-    let mut comprLen: c_ulong = compr.len() as c_ulong;
-    let mut uncomprLen: c_ulong = uncompr.len() as c_ulong;
+    let mut comprLen: usize = compr.len() as usize;
+    let mut uncomprLen: usize = uncompr.len() as usize;
     let mut err: c_int;
-    let len: c_ulong = hello.count_bytes() as c_ulong + 1;
+    let len: usize = hello.count_bytes() as usize + 1;
 
     err = compress(compr.as_mut_ptr(), &mut comprLen, hello.as_ptr() as *const c_uchar, len);
     CHECK_ERR!(err, "compress");
@@ -160,7 +160,7 @@ unsafe fn test_gzio(
 unsafe fn test_deflate(compr: &mut [c_uchar]) {
     let mut c_stream: z_stream = std::mem::zeroed(); /* compression stream */
     let mut err: c_int;
-    let len: c_ulong = hello.count_bytes() as c_ulong + 1;
+    let len: usize = hello.count_bytes() as usize + 1;
 
     c_stream.zalloc = zalloc;
     c_stream.zfree = zfree;
@@ -172,7 +172,7 @@ unsafe fn test_deflate(compr: &mut [c_uchar]) {
     c_stream.next_in = hello.as_ptr() as *const c_uchar;
     c_stream.next_out = compr.as_mut_ptr();
 
-    while c_stream.total_in as c_ulong != len && (c_stream.total_out as c_ulong) < compr.len() as c_ulong {
+    while c_stream.total_in != len && c_stream.total_out < compr.len() as usize {
         c_stream.avail_out = 1; /* force small buffers */
         c_stream.avail_in = 1;
         err = deflate(&mut c_stream, Z_NO_FLUSH);
@@ -212,7 +212,7 @@ unsafe fn test_inflate(compr: &mut [c_uchar], uncompr: &mut [c_uchar]) {
     err = inflateInit(&mut d_stream);
     CHECK_ERR!(err, "inflateInit");
 
-    while (d_stream.total_out as c_ulong) < uncompr.len() as c_ulong && (d_stream.total_in as c_ulong) < compr.len() as c_ulong {
+    while d_stream.total_out < uncompr.len() as usize && d_stream.total_in < compr.len() as usize {
         d_stream.avail_out = 1; /* force small buffers */
         d_stream.avail_in = 1;
         err = inflate(&mut d_stream, Z_NO_FLUSH);
@@ -317,7 +317,7 @@ unsafe fn test_large_inflate(compr: &mut [c_uchar], uncompr: &mut [c_uchar]) {
     err = inflateEnd(&mut d_stream);
     CHECK_ERR!(err, "inflateEnd");
 
-    if d_stream.total_out as c_ulong != (2 * uncompr.len() + compr.len() / 2) as c_ulong {
+    if d_stream.total_out != (2 * uncompr.len() + compr.len() / 2) as usize {
         eprintln!("bad large inflate: {}", d_stream.total_out);
         exit(1);
     } else {
@@ -357,7 +357,7 @@ unsafe fn test_flush(compr: &mut [c_uchar], comprLen: &mut usize) {
     err = deflateEnd(&mut c_stream);
     CHECK_ERR!(err, "deflateEnd");
 
-    *comprLen = c_stream.total_out as usize;
+    *comprLen = c_stream.total_out;
 }
 
 /* ===========================================================================
