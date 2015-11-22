@@ -1,6 +1,7 @@
 cmake_minimum_required(VERSION 4.4)
 cmake_policy(SET CMP0077 OLD) # option() replaces an earlier set()
 set(CMAKE_ALLOW_LOOSE_LOOP_CONSTRUCTS ON)
+set(CMAKE_LEGACY_CYGWIN_WIN32 0) # Remove when CMake >= 2.8.4 is required
 
 # CMake accepts only the value that its own version expects. This one is for 4.4 and 4.5.
 if(NOT DEFINED CMAKE_EXPERIMENTAL_RUST)
@@ -140,6 +141,9 @@ endif()
 if(UNIX)
     # On unix-like platforms the library is almost always called libz
    set_target_properties(zlib zlibstatic PROPERTIES OUTPUT_NAME z)
+elseif(MSYS)
+   # Suppress version number from shared library name
+   set(CMAKE_SHARED_LIBRARY_NAME_WITH_VERSION 0)
 elseif(BUILD_SHARED_LIBS AND WIN32)
     # Creates zlib1.dll when building shared library version
     set_target_properties(zlib PROPERTIES SUFFIX "1.dll")
