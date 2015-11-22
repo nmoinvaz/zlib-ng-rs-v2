@@ -64,6 +64,8 @@ if(NOT HAVE_FSEEKO)
     add_feature(no_fseeko)
 endif()
 
+add_feature(have_builtin_ctzl)
+
 set(ZLIB_PC ${CMAKE_CURRENT_BINARY_DIR}/zlib.pc)
 configure_file( ${CMAKE_CURRENT_SOURCE_DIR}/zlib.pc.cmakein
 		${ZLIB_PC} @ONLY)
