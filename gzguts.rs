@@ -156,7 +156,7 @@ pub struct gz_state {
     pub path: *mut c_char,  /* path or fd for error messages */
     pub size: c_uint,       /* buffer size, zero if not allocated yet */
     pub want: c_uint,       /* requested buffer size, default is GZBUFSIZE */
-    pub r#in: *mut c_uchar, /* input buffer */
+    pub r#in: *mut c_uchar, /* input buffer (double-sized when writing) */
     pub out: *mut c_uchar,  /* output buffer (double-sized when reading) */
     pub direct: c_int,      /* 0 if processing gzip, 1 if transparent */
         /* just for reading */

@@ -97,7 +97,7 @@ pub union ct_data_dl {
 pub struct tree_desc {
     pub dyn_tree: *mut ct_data,           /* the dynamic tree */
     pub max_code: c_int,                  /* largest code with non zero frequency */
-    pub stat_desc: *mut static_tree_desc, /* the corresponding static tree */
+    pub stat_desc: *const static_tree_desc, /* the corresponding static tree */
 }
 
 pub type Pos = u16;
@@ -617,7 +617,7 @@ static configuration_table: [config; 10] = [
 /* rank Z_BLOCK between Z_NO_FLUSH and Z_PARTIAL_FLUSH */
 macro_rules! RANK {
     ($f:expr) => {
-        ($f << 1) - if $f > 4 { 9 } else { 0 }
+        ($f * 2) - if $f > 4 { 9 } else { 0 }
     };
 }
 
@@ -957,8 +957,7 @@ pub unsafe extern "C" fn deflateParams(strm: *mut z_stream, mut level: c_int, st
     }
     func = configuration_table[(*s).level as usize].func;
 
-    if (strategy != (*s).strategy || func as usize != configuration_table[level as usize].func as usize) &&
-        (*strm).total_in != 0 {
+    if strategy != (*s).strategy || func as usize != configuration_table[level as usize].func as usize {
         /* Flush the last buffer: */
         err = deflate(strm, Z_BLOCK);
         if err == Z_BUF_ERROR && (*s).pending == 0 {
@@ -1139,7 +1138,7 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: c_int) -> c_int {
     s = (*strm).state as *mut deflate_state;
 
     if (*strm).next_out.is_null() ||
-        ((*strm).next_in.is_null() && (*strm).avail_in != 0) ||
+        ((*strm).avail_in != 0 && (*strm).next_in.is_null()) ||
         ((*s).status == FINISH_STATE && flush != Z_FINISH) {
         ERR_RETURN!(strm, Z_STREAM_ERROR);
     }

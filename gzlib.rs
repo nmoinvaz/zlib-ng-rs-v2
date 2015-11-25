@@ -173,6 +173,7 @@ unsafe fn gz_open(path: *const c_void, fd: c_int, mut mode: *const c_char) -> gz
         return null_mut();
     }
     if (*state).mode == GZ_APPEND {
+        LSEEK!((*state).fd, 0, SEEK_END); /* so gzoffset() is correct */
         (*state).mode = GZ_WRITE;   /* simplify later checks */
     }
 
@@ -249,6 +250,9 @@ pub unsafe extern "C" fn gzbuffer(file: gzFile, mut size: c_uint) -> c_int {
     }
 
     /* check and set requested size */
+    if (size << 1) < size {
+        return -1; /* need to be able to double it */
+    }
     if size < 2 {
         size = 2; /* need two bytes to check magic header */
     }
