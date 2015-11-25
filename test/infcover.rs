@@ -239,9 +239,9 @@ unsafe fn mem_done(strm: &mut z_stream, prefix: &str) {
 
 /* Decode a hexadecimal string and return the bytes.  This decodes liberally,
    in that hex digits can be adjacent, in which case two in a row writes a
-   byte.  Or they can delimited by any non-hex character, where the delimiters
-   are ignored except when a single hex digit is followed by a delimiter in
-   which case that single digit writes a byte. */
+   byte.  Or they can be delimited by any non-hex character, where the
+   delimiters are ignored except when a single hex digit is followed by a
+   delimiter, where that single digit writes a byte. */
 fn h2b(hex: &str) -> Vec<c_uchar> {
     let mut r#in: Vec<c_uchar> = Vec::with_capacity((hex.len() + 1) >> 1);
     let mut val: c_uint;
