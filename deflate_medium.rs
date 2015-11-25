@@ -146,6 +146,14 @@ unsafe fn fizzle_matches(s: *mut deflate_state, current: &mut r#match, next: &mu
         return;
     }
 
+    if unlikely(current.match_length > 1 + next.match_start) {
+        return;
+    }
+
+    if unlikely(current.match_length > 1 + next.strstart) {
+        return;
+    }
+
     r#match = (*s).window.wrapping_sub(current.match_length as usize).wrapping_add(1 + next.match_start as usize);
     orig = (*s).window.wrapping_sub(current.match_length as usize).wrapping_add(1 + next.strstart as usize);
 

@@ -361,7 +361,7 @@ pub unsafe extern "C" fn inflatePrime(strm: *mut z_stream, bits: c_int, mut valu
         return Z_STREAM_ERROR;
     }
     value &= ((1 as c_long) << bits) as c_int - 1;
-    (*state).hold = (*state).hold.wrapping_add(value.wrapping_shl((*state).bits) as c_ulong);
+    (*state).hold = (*state).hold.wrapping_add((value as c_uint).wrapping_shl((*state).bits) as c_ulong);
     (*state).bits += bits as c_uint;
     Z_OK
 }
@@ -817,6 +817,9 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                 #[cfg(not(feature = "no_gzip"))]
                 {
                     if (*state).wrap & 2 != 0 && hold == 0x8b1f { /* gzip header */
+                        if (*state).wbits == 0 {
+                            (*state).wbits = 15;
+                        }
                         (*state).check = crc32(0, null_mut(), 0) as c_ulong;
                         CRC2!((*state).check, hold);
                         INITBITS!();
@@ -1799,9 +1802,9 @@ pub unsafe extern "C" fn inflateUndermine(strm: *mut z_stream, subvert: c_int) -
         return Z_STREAM_ERROR;
     }
     state = (*strm).state as *mut inflate_state;
-    (*state).sane = (subvert == 0) as c_int;
     #[cfg(feature = "inflate_allow_invalid_distance_toofar_arrr")]
     {
+        (*state).sane = (subvert == 0) as c_int;
         Z_OK
     }
     #[cfg(not(feature = "inflate_allow_invalid_distance_toofar_arrr"))]
