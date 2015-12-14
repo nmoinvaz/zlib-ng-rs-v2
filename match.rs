@@ -53,7 +53,7 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
      * Do not looks for matches beyond the end of the input. This is
      * necessary to make deflate deterministic
      */
-    nice_match = if (*s).nice_match as uInt > (*s).lookahead {
+    nice_match = if (*s).nice_match as c_uint > (*s).lookahead {
         (*s).lookahead
     } else {
         (*s).nice_match as c_uint
@@ -74,7 +74,7 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
     scan_end1 = *scan.add(best_len.wrapping_sub(1) as usize);
     scan_end = *scan.add(best_len as usize);
 
-    Assert!((*s).strstart as ulg <= (*s).window_size - MIN_LOOKAHEAD as ulg,
+    Assert!((*s).strstart as core::ffi::c_ulong <= (*s).window_size - MIN_LOOKAHEAD as core::ffi::c_ulong,
             c"need lookahead");
     'search: loop {
         'next: {
@@ -211,7 +211,7 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
      * Do not looks for matches beyond the end of the input. This is
      * necessary to make deflate deterministic
      */
-    nice_match = if (*s).nice_match as uInt > (*s).lookahead {
+    nice_match = if (*s).nice_match as c_uint > (*s).lookahead {
         (*s).lookahead
     } else {
         (*s).nice_match as c_uint
@@ -232,7 +232,7 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
     scan_start = ushort!(scan);
     scan_end = ushort!(scan.add(best_len as usize).sub(1));
 
-    Assert!((*s).strstart as ulg <= (*s).window_size - MIN_LOOKAHEAD as ulg,
+    Assert!((*s).strstart as core::ffi::c_ulong <= (*s).window_size - MIN_LOOKAHEAD as core::ffi::c_ulong,
             c"need lookahead");
     'search: loop {
         'next: {
@@ -333,7 +333,7 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
  * then-clause of the "#ifdef UNALIGNED_OK"-directive)
  *
  * ------------------------------------------------------------
- * uInt longest_match(...) {
+ * unsigned int longest_match(...) {
  *    ...
  *    do {
  *        match = s->window + cur_match;                //s0
@@ -415,7 +415,7 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
      * we prevent matches with the string of window index 0.
      */
     let prev: *mut Pos = (*s).prev;
-    let wmask: uInt = (*s).w_mask;
+    let wmask: c_uint = (*s).w_mask;
 
     let strend: *mut c_uchar = (*s).window.add((*s).strstart as usize).add(MAX_MATCH as usize);
     let scan_start: u16 = ushort!(scan);
@@ -437,7 +437,7 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
         nice_match = (*s).lookahead;
     }
 
-    Assert!((*s).strstart as ulg <= (*s).window_size - MIN_LOOKAHEAD as ulg, c"need lookahead");
+    Assert!((*s).strstart as core::ffi::c_ulong <= (*s).window_size - MIN_LOOKAHEAD as core::ffi::c_ulong, c"need lookahead");
 
     'search: loop {
         'next: {
