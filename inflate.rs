@@ -846,7 +846,8 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                 len = BITS!(4) + 8;
                 if (*state).wbits == 0 {
                     (*state).wbits = len;
-                } else if len > (*state).wbits {
+                }
+                if len > 15 || len > (*state).wbits {
                     (*strm).msg = c"invalid window size".as_ptr();
                     (*state).mode = BAD;
                     continue;
