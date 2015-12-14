@@ -17,13 +17,13 @@ use core::ffi::{c_int, c_uchar, c_uint};
 
 #[derive(Clone, Copy, Default)]
 struct r#match {
-    match_start: uInt,
-    match_length: uInt,
-    strstart: uInt,
-    orgstart: uInt,
+    match_start: c_uint,
+    match_length: c_uint,
+    strstart: c_uint,
+    orgstart: c_uint,
 }
 
-const MAX_DIST2: uInt = (1 << MAX_WBITS) - MIN_LOOKAHEAD;
+const MAX_DIST2: c_uint = (1 << MAX_WBITS) - MIN_LOOKAHEAD;
 
 unsafe fn tr_tally_dist(s: *mut deflate_state, distance: c_int, length: c_int) -> c_int {
     _tr_tally(s, distance as c_uint, length as c_uint)
@@ -124,7 +124,7 @@ unsafe fn insert_match(s: *mut deflate_state, mut r#match: r#match) {
     } else {
         r#match.strstart += r#match.match_length;
         r#match.match_length = 0;
-        (*s).ins_h = *(*s).window.add(r#match.strstart as usize) as uInt;
+        (*s).ins_h = *(*s).window.add(r#match.strstart as usize) as c_uint;
         if r#match.strstart >= 1 {
             UPDATE_HASH!(s, (*s).ins_h, r#match.strstart + 2 - MIN_MATCH);
         }

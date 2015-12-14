@@ -179,7 +179,7 @@ pub unsafe extern "C" fn inflateBack(
     let mut put: *mut c_uchar;  /* next output */
     let mut have: c_uint;       /* available input */
     let mut left: c_uint;       /* available output */
-    let mut hold: c_ulong;      /* bit buffer */
+    let mut hold: u32;          /* bit buffer */
     let mut bits: c_uint;       /* bits in bit buffer */
     let mut copy: c_uint;       /* number of stored or match bytes to copy */
     let mut from: *mut c_uchar; /* where to copy match bytes from */
@@ -227,7 +227,7 @@ pub unsafe extern "C" fn inflateBack(
     /* Return the low n bits of the bit accumulator (n < 16) */
     macro_rules! BITS {
         ($n:expr) => {
-            (hold as c_uint & ((1 << ($n)) - 1))
+            (hold & ((1 << ($n)) - 1))
         };
     }
 
@@ -288,7 +288,7 @@ pub unsafe extern "C" fn inflateBack(
             () => {
                 PULL!();
                 have -= 1;
-                hold += (*next as c_ulong) << bits;
+                hold += (*next as u32) << bits;
                 next = next.add(1);
                 bits += 8;
             };
@@ -364,7 +364,7 @@ pub unsafe extern "C" fn inflateBack(
                     (*state).mode = BAD;
                     continue;
                 }
-                (*state).length = hold as c_uint & 0xffff;
+                (*state).length = hold as u16 as u32;
                 Tracev!("inflate:       stored length {}\n", (*state).length);
                 INITBITS!();
 
@@ -527,7 +527,7 @@ pub unsafe extern "C" fn inflateBack(
                     if (*state).whave < (*state).wsize {
                         (*state).whave = (*state).wsize - left;
                     }
-                    inflate_fast(strm, (*state).wsize);
+                    inflate_fast(strm, (*state).wsize as c_ulong);
                     LOAD!();
                     continue;
                 }

@@ -28,7 +28,7 @@
   (zlib format), rfc1951 (deflate format) and rfc1952 (gzip format).
 */
 
-use core::ffi::{CStr, c_char, c_int, c_uchar, c_uint, c_void};
+use core::ffi::{CStr, c_char, c_int, c_uchar, c_uint, c_ulong, c_void};
 
 pub use crate::zconf::*;
 
@@ -79,19 +79,19 @@ pub const ZLIB_VER_SUBREVISION: c_int = 0;
   even in case of corrupted input.
 */
 
-pub type alloc_func = Option<unsafe extern "C" fn(opaque: *mut c_void, items: uInt, size: uInt) -> *mut c_void>;
+pub type alloc_func = Option<unsafe extern "C" fn(opaque: *mut c_void, items: c_uint, size: c_uint) -> *mut c_void>;
 pub type free_func = Option<unsafe extern "C" fn(opaque: *mut c_void, address: *mut c_void)>;
 
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct z_stream {
     pub next_in: *const c_uchar, /* next input byte */
-    pub avail_in: uInt,      /* number of bytes available at next_in */
-    pub total_in: uLong,     /* total number of input bytes read so far */
+    pub avail_in: u32,       /* number of bytes available at next_in */
+    pub total_in: u32,       /* total number of input bytes read so far */
 
     pub next_out: *mut c_uchar, /* next output byte should be put there */
-    pub avail_out: uInt,     /* remaining free space at next_out */
-    pub total_out: uLong,    /* total number of bytes output so far */
+    pub avail_out: u32,      /* remaining free space at next_out */
+    pub total_out: u32,      /* total number of bytes output so far */
 
     pub msg: *const c_char,  /* last error message, NULL if no error */
     pub state: *mut internal_state, /* not visible by applications */
@@ -102,7 +102,7 @@ pub struct z_stream {
 
     pub data_type: c_int,    /* best guess about the data type: binary or text */
     pub adler: u32,        /* adler32 value of the uncompressed data */
-    pub reserved: uLong,     /* reserved for future use */
+    pub reserved: c_ulong,   /* reserved for future use */
 }
 
 pub type z_streamp = *mut z_stream; // Obsolete type, retained for compatability only
@@ -115,16 +115,16 @@ pub type z_streamp = *mut z_stream; // Obsolete type, retained for compatability
 #[derive(Clone, Copy)]
 pub struct gz_header_s {
     pub text: c_int,         /* true if compressed data believed to be text */
-    pub time: uLong,         /* modification time */
+    pub time: c_ulong,       /* modification time */
     pub xflags: c_int,       /* extra flags (not used when writing a gzip file) */
     pub os: c_int,           /* operating system */
     pub extra: *mut c_uchar,   /* pointer to extra field or Z_NULL if none */
-    pub extra_len: uInt,     /* extra field length (valid if extra != Z_NULL) */
-    pub extra_max: uInt,     /* space at extra (only when reading header) */
+    pub extra_len: c_uint,   /* extra field length (valid if extra != Z_NULL) */
+    pub extra_max: c_uint,   /* space at extra (only when reading header) */
     pub name: *mut c_uchar,    /* pointer to zero-terminated file name or Z_NULL */
-    pub name_max: uInt,      /* space at name (only when reading header) */
+    pub name_max: c_uint,    /* space at name (only when reading header) */
     pub comment: *mut c_uchar, /* pointer to zero-terminated comment or Z_NULL */
-    pub comm_max: uInt,      /* space at comment (only when reading header) */
+    pub comm_max: c_uint,    /* space at comment (only when reading header) */
     pub hcrc: c_int,         /* true if there was or will be a header crc */
     pub done: c_int,         /* true when done reading gzip header (not used
                                 when writing a gzip file) */
@@ -1011,8 +1011,8 @@ pub unsafe fn inflateBackInit(strm: *mut z_stream, windowBits: c_int, window: *m
    the version of the header file.
 */
 
-pub type in_func = Option<unsafe extern "C" fn(in_desc: *mut c_void, buf: *mut *const c_uchar) -> c_uint>;
-pub type out_func = Option<unsafe extern "C" fn(out_desc: *mut c_void, buf: *mut c_uchar, len: c_uint) -> c_int>;
+pub type in_func = Option<unsafe extern "C" fn(in_desc: *mut c_void, buf: *mut *const c_uchar) -> u32>;
+pub type out_func = Option<unsafe extern "C" fn(out_desc: *mut c_void, buf: *mut c_uchar, len: u32) -> c_int>;
 
 pub use crate::infback::inflateBack;
 /*
@@ -1094,8 +1094,8 @@ pub use crate::zutil::zlibCompileFlags;
 /* Return flags indicating compile-time options.
 
     Type sizes, two bits each, 00 = 16 bits, 01 = 32, 10 = 64, 11 = other:
-     1.0: size of uInt
-     3.2: size of uLong
+     1.0: size of unsigned int
+     3.2: size of unsigned long
      5.4: size of void * (pointer)
      7.6: size of z_off_t
 

@@ -10,13 +10,13 @@ use crate::deflate_p::*;
 use crate::r#match::longest_match;
 use crate::trees::*;
 use crate::zutil::*;
-use core::ffi::c_int;
+use core::ffi::{c_int, c_uint};
 
 /* ===========================================================================
  * Local data
  */
 
-const TOO_FAR: uInt = 4096;
+const TOO_FAR: c_uint = 4096;
 /* Matches of length 3 are discarded if their distance exceeds TOO_FAR */
 
 /* ===========================================================================
@@ -82,7 +82,7 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
          * match is not better, output the previous match:
          */
         if (*s).prev_length >= MIN_MATCH && (*s).match_length <= (*s).prev_length {
-            let max_insert: uInt = (*s).strstart + (*s).lookahead - MIN_MATCH;
+            let max_insert: c_uint = (*s).strstart + (*s).lookahead - MIN_MATCH;
             /* Do not insert strings in hash table beyond this. */
 
             check_match(s, (*s).strstart - 1, (*s).prev_match, (*s).prev_length as c_int);
@@ -120,8 +120,8 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
             }
             #[cfg(not(feature = "not_tweak_compiler"))]
             {
-                let mov_fwd: uInt = (*s).prev_length - 2;
-                let mut insert_cnt: uInt = mov_fwd;
+                let mov_fwd: c_uint = (*s).prev_length - 2;
+                let mut insert_cnt: c_uint = mov_fwd;
                 if unlikely(insert_cnt > max_insert.wrapping_sub((*s).strstart)) {
                     insert_cnt = max_insert - (*s).strstart;
                 }

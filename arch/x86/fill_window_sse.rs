@@ -15,7 +15,7 @@ use crate::zutil::*;
 use core::arch::x86::*;
 #[cfg(target_arch = "x86_64")]
 use core::arch::x86_64::*;
-use core::ffi::{c_int, c_long, c_uint};
+use core::ffi::{c_int, c_long, c_uint, c_ulong};
 use core::ptr::{copy_nonoverlapping, write_bytes};
 
 #[target_feature(enable = "sse2")]
@@ -25,12 +25,12 @@ pub unsafe fn fill_window_sse(s: *mut deflate_state) {
     let mut n: c_uint;
     let mut p: *mut Pos;
     let mut more: c_uint; /* Amount of free space at the end of the window. */
-    let wsize: uInt = (*s).w_size;
+    let wsize: c_uint = (*s).w_size;
 
     Assert!((*s).lookahead < MIN_LOOKAHEAD, c"already enough lookahead");
 
     loop {
-        more = ((*s).window_size - (*s).lookahead as ulg - (*s).strstart as ulg) as c_uint;
+        more = ((*s).window_size - (*s).lookahead as c_ulong - (*s).strstart as c_ulong) as c_uint;
 
         /* Deal with !@#$% 64K limit: */
         if size_of::<c_int>() <= 2 {
@@ -124,8 +124,8 @@ pub unsafe fn fill_window_sse(s: *mut deflate_state) {
 
         /* Initialize the hash value now that we have some input: */
         if (*s).lookahead + (*s).insert >= MIN_MATCH {
-            let mut str: uInt = (*s).strstart - (*s).insert;
-            (*s).ins_h = *(*s).window.add(str as usize) as uInt;
+            let mut str: c_uint = (*s).strstart - (*s).insert;
+            (*s).ins_h = *(*s).window.add(str as usize) as c_uint;
             if str >= 1 {
                 UPDATE_HASH!(s, (*s).ins_h, str + 1 - (MIN_MATCH - 1));
             }
@@ -157,25 +157,25 @@ pub unsafe fn fill_window_sse(s: *mut deflate_state) {
      * routines allow scanning to strstart + MAX_MATCH, ignoring lookahead.
      */
     if (*s).high_water < (*s).window_size {
-        let curr: ulg = (*s).strstart as ulg + (*s).lookahead as ulg;
-        let mut init: ulg;
+        let curr: c_ulong = (*s).strstart as c_ulong + (*s).lookahead as c_ulong;
+        let mut init: c_ulong;
 
         if (*s).high_water < curr {
             /* Previous high water mark below current data -- zero WIN_INIT
              * bytes or up to end of window, whichever is less.
              */
             init = (*s).window_size - curr;
-            if init > WIN_INIT as ulg {
-                init = WIN_INIT as ulg;
+            if init > WIN_INIT as c_ulong {
+                init = WIN_INIT as c_ulong;
             }
             write_bytes((*s).window.add(curr as usize), 0, init as usize);
             (*s).high_water = curr + init;
-        } else if (*s).high_water < curr + WIN_INIT as ulg {
+        } else if (*s).high_water < curr + WIN_INIT as c_ulong {
             /* High water mark at or above current data, but below current data
              * plus WIN_INIT -- zero out to current data plus WIN_INIT, or up
              * to end of window, whichever is less.
              */
-            init = curr + WIN_INIT as ulg - (*s).high_water;
+            init = curr + WIN_INIT as c_ulong - (*s).high_water;
             if init > (*s).window_size - (*s).high_water {
                 init = (*s).window_size - (*s).high_water;
             }
@@ -184,6 +184,6 @@ pub unsafe fn fill_window_sse(s: *mut deflate_state) {
         }
     }
 
-    Assert!((*s).strstart as ulg <= (*s).window_size - MIN_LOOKAHEAD as ulg,
+    Assert!((*s).strstart as c_ulong <= (*s).window_size - MIN_LOOKAHEAD as c_ulong,
             c"not enough room for search");
 }

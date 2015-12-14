@@ -27,7 +27,7 @@ use crate::deflate::deflate_state;
 #[cfg(feature = "x86_pclmulqdq_crc")]
 use crate::x86::x86_cpu_has_pclmulqdq;
 use crate::zutil::*;
-use core::ffi::{c_long, c_uchar, c_uint, c_void};
+use core::ffi::{c_long, c_uchar, c_void};
 use core::ptr::copy_nonoverlapping;
 
 #[cfg(feature = "dynamic_crc_table")]
@@ -597,7 +597,7 @@ pub unsafe extern "C" fn get_crc_table() -> *const u32 {
 
 /* ========================================================================= */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn crc32(mut crc: u32, mut buf: *const c_uchar, mut len: uInt) -> u32 {
+pub unsafe extern "C" fn crc32(mut crc: u32, mut buf: *const c_uchar, mut len: z_off64_t) -> u32 {
     if buf.is_null() {
         return 0;
     }
@@ -647,7 +647,7 @@ pub unsafe extern "C" fn crc32(mut crc: u32, mut buf: *const c_uchar, mut len: u
 
 /* ========================================================================= */
 #[cfg(target_endian = "little")]
-unsafe fn crc32_little(crc: u32, mut buf: *const c_uchar, mut len: c_uint) -> u32 {
+unsafe fn crc32_little(crc: u32, mut buf: *const c_uchar, mut len: z_off64_t) -> u32 {
     let mut c: u32;
     let mut buf4: *const u32;
 
@@ -695,7 +695,7 @@ unsafe fn crc32_little(crc: u32, mut buf: *const c_uchar, mut len: c_uint) -> u3
 
 /* ========================================================================= */
 #[cfg(target_endian = "big")]
-unsafe fn crc32_big(crc: u32, mut buf: *const c_uchar, mut len: c_uint) -> u32 {
+unsafe fn crc32_big(crc: u32, mut buf: *const c_uchar, mut len: z_off64_t) -> u32 {
     let mut c: u32;
     let mut buf4: *const u32;
 
@@ -858,5 +858,5 @@ pub unsafe fn copy_with_crc(strm: *mut z_stream, dst: *mut c_uchar, size: c_long
         return;
     }
     copy_nonoverlapping((*strm).next_in, dst, size as usize);
-    (*strm).adler = crc32((*strm).adler, dst, size as uInt);
+    (*strm).adler = crc32((*strm).adler, dst, size as z_off64_t);
 }
