@@ -10,7 +10,7 @@
 
 /* @(#) $Id$ */
 
-use core::ffi::{CStr, c_char, c_int, c_ulong, c_void};
+use core::ffi::{CStr, c_char, c_int, c_uint, c_ulong, c_void};
 
 pub use crate::zlib::*;
 
@@ -45,11 +45,11 @@ pub const STATIC_TREES: c_int = 1;
 pub const DYN_TREES: c_int = 2;
 /* The three kinds of block type */
 
-pub const MIN_MATCH: uInt = 3;
-pub const MAX_MATCH: uInt = 258;
+pub const MIN_MATCH: c_uint = 3;
+pub const MAX_MATCH: c_uint = 258;
 /* The minimum and maximum match lengths */
 
-pub const PRESET_DICT: uInt = 0x20; /* preset dictionary flag in zlib header */
+pub const PRESET_DICT: c_uint = 0x20; /* preset dictionary flag in zlib header */
 
         /* target dependencies */
 
@@ -126,7 +126,7 @@ macro_rules! Tracecv {
 
 macro_rules! ZALLOC {
     ($strm:expr, $items:expr, $size:expr) => {
-        (*$strm).zalloc.unwrap()((*$strm).opaque, $items as $crate::zconf::uInt, $size as $crate::zconf::uInt)
+        (*$strm).zalloc.unwrap()((*$strm).opaque, $items as core::ffi::c_uint, $size as core::ffi::c_uint)
     };
 }
 macro_rules! ZFREE {
@@ -179,17 +179,17 @@ pub unsafe extern "C" fn zlibVersion() -> *const c_char {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn zlibCompileFlags() -> uLong {
-    let mut flags: uLong;
+pub unsafe extern "C" fn zlibCompileFlags() -> c_ulong {
+    let mut flags: c_ulong;
 
     flags = 0;
-    match size_of::<uInt>() {
+    match size_of::<c_uint>() {
         2 => {}
         4 => flags += 1,
         8 => flags += 2,
         _ => flags += 3,
     }
-    match size_of::<uLong>() {
+    match size_of::<c_ulong>() {
         2 => {}
         4 => flags += 1 << 2,
         8 => flags += 2 << 2,
@@ -248,12 +248,12 @@ pub unsafe extern "C" fn zError(err: c_int) -> *const c_char {
 }
 
 
-pub unsafe extern "C" fn zcalloc(opaque: *mut c_void, items: uInt, size: uInt) -> *mut c_void {
+pub unsafe extern "C" fn zcalloc(opaque: *mut c_void, items: c_uint, size: c_uint) -> *mut c_void {
     unsafe extern "C" {
         fn malloc(size: usize) -> *mut c_void;
         fn calloc(items: usize, size: usize) -> *mut c_void;
     }
-    if size_of::<uInt>() > 2 { malloc(items.wrapping_mul(size) as usize) } else { calloc(items as usize, size as usize) }
+    if size_of::<c_uint>() > 2 { malloc(items.wrapping_mul(size) as usize) } else { calloc(items as usize, size as usize) }
 }
 
 pub unsafe extern "C" fn zcfree(opaque: *mut c_void, ptr: *mut c_void) {

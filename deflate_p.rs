@@ -12,6 +12,7 @@ use crate::insert_string_sse::insert_string_sse;
 #[cfg(feature = "x86_sse4_2_crc_hash")]
 use crate::x86::x86_cpu_has_sse42;
 use crate::zutil::*;
+use core::ffi::c_uint;
 
 /* ===========================================================================
  * Insert string str in the dictionary and set match_head to the previous head
@@ -21,11 +22,11 @@ use crate::zutil::*;
  *    input characters and the first MIN_MATCH bytes of str are valid
  *    (except for the last MIN_MATCH-1 bytes of the input file).
  */
-unsafe fn insert_string_c(s: *mut deflate_state, str: Pos, count: uInt) -> Pos {
+unsafe fn insert_string_c(s: *mut deflate_state, str: Pos, count: c_uint) -> Pos {
     let mut ret: Pos = 0;
 
     for idx in 0..count {
-        UPDATE_HASH!(s, (*s).ins_h, str as uInt + idx);
+        UPDATE_HASH!(s, (*s).ins_h, str as c_uint + idx);
         ret = *(*s).head.add((*s).ins_h as usize);
         *(*s).prev.add(((str as uInt + idx) & (*s).w_mask) as usize) = ret;
         *(*s).head.add((*s).ins_h as usize) = (str as uInt + idx) as Pos;
@@ -43,7 +44,7 @@ pub unsafe fn insert_string(s: *mut deflate_state, str: Pos) -> Pos {
 
 #[cfg(not(feature = "not_tweak_compiler"))]
 #[inline]
-pub unsafe fn bulk_insert_str(s: *mut deflate_state, startpos: Pos, count: uInt) {
+pub unsafe fn bulk_insert_str(s: *mut deflate_state, startpos: Pos, count: c_uint) {
     #[cfg(feature = "x86_sse4_2_crc_hash")]
     if x86_cpu_has_sse42 != 0 {
         insert_string_sse(s, startpos, count);
@@ -65,7 +66,7 @@ macro_rules! FLUSH_BLOCK_ONLY {
             } else {
                 core::ptr::null_mut()
             },
-            ((*$s).strstart as core::ffi::c_long - (*$s).block_start) as ulg,
+            ((*$s).strstart as core::ffi::c_long - (*$s).block_start) as core::ffi::c_ulong,
             $last as core::ffi::c_int,
         );
         (*$s).block_start = (*$s).strstart as core::ffi::c_long;

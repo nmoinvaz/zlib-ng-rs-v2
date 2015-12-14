@@ -1,12 +1,12 @@
 /* compress.rs -- compress a memory buffer
- * Copyright (C) 1995-2005, 2014 Jean-loup Gailly, Mark Adler
+ * Copyright (C) 1995-2005, 2014 Jean-loup Gailly, Mark Adler.
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
 /* @(#) $Id$ */
 
 use crate::zlib::*;
-use core::ffi::{c_int, c_uchar};
+use core::ffi::{c_int, c_uchar, c_uint, c_ulong};
 
 /* ===========================================================================
      Compresses the source buffer into the destination buffer. The level
@@ -22,15 +22,15 @@ use core::ffi::{c_int, c_uchar};
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn compress2(
     dest: *mut c_uchar,
-    destLen: *mut uLong,
+    destLen: *mut c_ulong,
     source: *const c_uchar,
-    mut sourceLen: uLong,
+    mut sourceLen: c_ulong,
     level: c_int,
 ) -> c_int {
     let mut stream: z_stream = core::mem::zeroed();
     let mut err: c_int;
-    let max: uInt = uInt::MAX;
-    let mut left: uLong;
+    let max: c_uint = c_uint::MAX;
+    let mut left: c_ulong;
 
     left = *destLen;
     *destLen = 0;
@@ -51,12 +51,12 @@ pub unsafe extern "C" fn compress2(
 
     loop {
         if stream.avail_out == 0 {
-            stream.avail_out = if left > max as uLong { max } else { left as uInt };
-            left -= stream.avail_out as uLong;
+            stream.avail_out = if left > max as c_ulong { max } else { left as c_uint };
+            left -= stream.avail_out as c_ulong;
         }
         if stream.avail_in == 0 {
-            stream.avail_in = if sourceLen > max as uLong { max } else { sourceLen as uInt };
-            sourceLen -= stream.avail_in as uLong;
+            stream.avail_in = if sourceLen > max as c_ulong { max } else { sourceLen as c_uint };
+            sourceLen -= stream.avail_in as c_ulong;
         }
         err = deflate(&mut stream, if sourceLen != 0 { Z_NO_FLUSH } else { Z_FINISH });
         if err != Z_OK {
@@ -64,7 +64,7 @@ pub unsafe extern "C" fn compress2(
         }
     }
 
-    *destLen = stream.total_out;
+    *destLen = stream.total_out as c_ulong;
     deflateEnd(&mut stream);
     if err == Z_STREAM_END { Z_OK } else { err }
 }
@@ -72,16 +72,16 @@ pub unsafe extern "C" fn compress2(
 /* ===========================================================================
  */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn compress(dest: *mut c_uchar, destLen: *mut uLong, source: *const c_uchar, sourceLen: uLong) -> c_int {
+pub unsafe extern "C" fn compress(dest: *mut c_uchar, destLen: *mut c_ulong, source: *const c_uchar, sourceLen: c_ulong) -> c_int {
     compress2(dest, destLen, source, sourceLen, Z_DEFAULT_COMPRESSION)
 }
 
 /* ===========================================================================
-     If the default memLevel or windowBits for deflateInit() is changed, then
+   If the default memLevel or windowBits for deflateInit() is changed, then
    this function needs to be updated.
  */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn compressBound(sourceLen: uLong) -> uLong {
+pub unsafe extern "C" fn compressBound(sourceLen: c_ulong) -> c_ulong {
     sourceLen.wrapping_add(sourceLen >> 12).wrapping_add(sourceLen >> 14)
         .wrapping_add(sourceLen >> 25).wrapping_add(13)
 }
