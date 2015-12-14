@@ -9,7 +9,7 @@ use crate::zutil::*;
 use core::ffi::{c_uchar, c_uint};
 
 const BASE: u32 = 65521; /* largest prime smaller than 65536 */
-const NMAX: uInt = 5552;
+const NMAX: c_uint = 5552;
 /* NMAX is the largest n such that 255n(n+1)/2 + (n+1)(BASE-1) <= 2^32-1 */
 
 macro_rules! DO1 {
@@ -98,7 +98,7 @@ macro_rules! MOD63 {
 
 /* ========================================================================= */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn adler32(mut adler: u32, mut buf: *const c_uchar, mut len: uInt) -> u32 {
+pub unsafe extern "C" fn adler32(mut adler: u32, mut buf: *const c_uchar, mut len: u32) -> u32 {
     let mut sum2: u32;
     let mut n: c_uint;
 
