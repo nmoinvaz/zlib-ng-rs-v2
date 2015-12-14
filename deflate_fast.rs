@@ -10,7 +10,7 @@ use crate::deflate_p::*;
 use crate::r#match::longest_match;
 use crate::trees::*;
 use crate::zutil::*;
-use core::ffi::c_int;
+use core::ffi::{c_int, c_uint};
 
 /* ===========================================================================
  * Compress as much as possible from the input stream, return the current
@@ -97,7 +97,7 @@ pub unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
             } else {
                 (*s).strstart += (*s).match_length;
                 (*s).match_length = 0;
-                (*s).ins_h = *(*s).window.add((*s).strstart as usize) as uInt;
+                (*s).ins_h = *(*s).window.add((*s).strstart as usize) as c_uint;
                 UPDATE_HASH!(s, (*s).ins_h, (*s).strstart + 2 - MIN_MATCH);
                 const _: () = assert!(MIN_MATCH == 3, "Call UPDATE_HASH() MIN_MATCH-3 more times");
                 /* If lookahead < MIN_MATCH, ins_h is garbage, but it does not

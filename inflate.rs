@@ -103,15 +103,15 @@ pub struct inflate_state {
     pub head: gz_headerp,       /* where to save gzip header information */
         /* sliding window */
     pub wbits: c_uint,          /* log base 2 of requested window size */
-    pub wsize: c_uint,          /* window size or zero if not using window */
-    pub whave: c_uint,          /* valid bytes in the window */
-    pub wnext: c_uint,          /* window write index */
+    pub wsize: u32,             /* window size or zero if not using window */
+    pub whave: u32,             /* valid bytes in the window */
+    pub wnext: u32,             /* window write index */
     pub window: *mut c_uchar,   /* allocated sliding window, if needed */
         /* bit accumulator */
-    pub hold: c_ulong,          /* input bit accumulator */
+    pub hold: u32,              /* input bit accumulator */
     pub bits: c_uint,           /* number of bits in "in" */
         /* for string and stored block copying */
-    pub length: c_uint,         /* literal or length of data to copy */
+    pub length: u32,            /* literal or length of data to copy */
     pub offset: c_uint,         /* distance back to copy string from */
         /* for table and code decoding */
     pub extra: c_uint,          /* extra bits needed */
@@ -124,7 +124,7 @@ pub struct inflate_state {
     pub ncode: c_uint,          /* number of code length code lengths */
     pub nlen: c_uint,           /* number of length code lengths */
     pub ndist: c_uint,          /* number of distance code lengths */
-    pub have: c_uint,           /* number of code lengths in lens[] */
+    pub have: u32,              /* number of code lengths in lens[] */
     pub next: *mut code,        /* next available space in codes[] */
     pub lens: [u16; 320],  /* temporary storage for code lengths */
     pub work: [u16; 288],  /* work area for code table building */
@@ -361,7 +361,7 @@ pub unsafe extern "C" fn inflatePrime(strm: *mut z_stream, bits: c_int, mut valu
         return Z_STREAM_ERROR;
     }
     value &= ((1 as c_long) << bits) as c_int - 1;
-    (*state).hold = (*state).hold.wrapping_add((value as c_uint).wrapping_shl((*state).bits) as c_ulong);
+    (*state).hold = (*state).hold.wrapping_add((value as c_uint).wrapping_shl((*state).bits));
     (*state).bits += bits as c_uint;
     Z_OK
 }
@@ -523,9 +523,9 @@ pub unsafe extern "C" fn makefixed() {
    output will fall in the output data, making match copies simpler and faster.
    The advantage may be dependent on the size of the processor's data caches.
  */
-unsafe fn updatewindow(strm: *mut z_stream, end: *const c_uchar, mut copy: c_uint) -> c_int {
+unsafe fn updatewindow(strm: *mut z_stream, end: *const c_uchar, mut copy: u32) -> c_int {
     let state: *mut inflate_state;
-    let mut dist: c_uint;
+    let mut dist: u32;
 
     state = (*strm).state as *mut inflate_state;
 
@@ -579,7 +579,7 @@ unsafe fn updatewindow(strm: *mut z_stream, end: *const c_uchar, mut copy: c_uin
 #[cfg(not(feature = "no_gzip"))]
 macro_rules! UPDATE {
     ($state:expr, $check:expr, $buf:expr, $len:expr) => {
-        if (*$state).flags != 0 { crc32($check as u32, $buf, $len) as c_ulong } else { adler32($check as u32, $buf, $len) as c_ulong }
+        if (*$state).flags != 0 { crc32($check as u32, $buf, $len as z_off64_t) as c_ulong } else { adler32($check as u32, $buf, $len) as c_ulong }
     };
 }
 #[cfg(feature = "no_gzip")]
@@ -678,10 +678,10 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
     let mut put: *mut c_uchar;  /* next output */
     let mut have: c_uint;       /* available input */
     let mut left: c_uint;       /* available output */
-    let mut hold: c_ulong;      /* bit buffer */
+    let mut hold: u32;          /* bit buffer */
     let mut bits: c_uint;       /* bits in bit buffer */
-    let mut r#in: c_uint;       /* save starting available input */
-    let mut out: c_uint;        /* save starting available output */
+    let mut r#in: u32;          /* save starting available input */
+    let mut out: u32;           /* save starting available output */
     let mut copy: c_uint;       /* number of stored or match bytes to copy */
     let mut from: *mut c_uchar; /* where to copy match bytes from */
     let mut here: code;         /* current decoding table entry */
@@ -749,7 +749,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
     /* Return the low n bits of the bit accumulator (n < 16) */
     macro_rules! BITS {
         ($n:expr) => {
-            (hold as c_uint & ((1 << ($n)) - 1))
+            (hold & ((1 << ($n)) - 1))
         };
     }
 
@@ -791,7 +791,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                     break 'inf_leave;
                 }
                 have -= 1;
-                hold += (*next as c_ulong) << bits;
+                hold += (*next as u32) << bits;
                 next = next.add(1);
                 bits += 8;
             };
@@ -832,7 +832,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                 }
                 }
                 if (cfg!(not(feature = "no_gzip")) && (*state).wrap & 1 == 0) || /* check if zlib header allowed */
-                    ((BITS!(8) << 8) as c_ulong + (hold >> 8)) % 31 != 0 {
+                    ((BITS!(8) << 8) + (hold >> 8)) % 31 != 0 {
                     (*strm).msg = c"incorrect header check".as_ptr();
                     (*state).mode = BAD;
                     continue;
@@ -886,7 +886,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
             TIME => {
                 NEEDBITS!(32);
                 if !(*state).head.is_null() {
-                    (*(*state).head).time = hold;
+                    (*(*state).head).time = hold as c_ulong;
                 }
                 if (*state).flags & 0x0200 != 0 {
                     CRC4!((*state).check, hold);
@@ -911,9 +911,9 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
             EXLEN => {
                 if (*state).flags & 0x0400 != 0 {
                     NEEDBITS!(16);
-                    (*state).length = hold as c_uint;
+                    (*state).length = hold as u16 as u32;
                     if !(*state).head.is_null() {
-                        (*(*state).head).extra_len = hold as c_uint;
+                        (*(*state).head).extra_len = hold as u16 as c_uint;
                     }
                     if (*state).flags & 0x0200 != 0 {
                         CRC2!((*state).check, hold);
@@ -938,7 +938,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                             copy_nonoverlapping(next, (*(*state).head).extra.add(len as usize), (if len + copy > extra_max { extra_max.wrapping_sub(len) } else { copy }) as usize);
                         }
                         if (*state).flags & 0x0200 != 0 {
-                            (*state).check = crc32((*state).check as u32, next, copy) as c_ulong;
+                            (*state).check = crc32((*state).check as u32, next, copy as z_off64_t) as c_ulong;
                         }
                         have -= copy;
                         next = next.add(copy as usize);
@@ -972,7 +972,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                         }
                     }
                     if (*state).flags & 0x0200 != 0 {
-                        (*state).check = crc32((*state).check as u32, next, copy) as c_ulong;
+                        (*state).check = crc32((*state).check as u32, next, copy as z_off64_t) as c_ulong;
                     }
                     have -= copy;
                     next = next.add(copy as usize);
@@ -1006,7 +1006,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                         }
                     }
                     if (*state).flags & 0x0200 != 0 {
-                        (*state).check = crc32((*state).check as u32, next, copy) as c_ulong;
+                        (*state).check = crc32((*state).check as u32, next, copy as z_off64_t) as c_ulong;
                     }
                     have -= copy;
                     next = next.add(copy as usize);
@@ -1022,7 +1022,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
             HCRC => {
                 if (*state).flags & 0x0200 != 0 {
                     NEEDBITS!(16);
-                    if hold != ((*state).check & 0xffff) {
+                    if hold as c_ulong != ((*state).check & 0xffff) {
                         (*strm).msg = c"header crc mismatch".as_ptr();
                         (*state).mode = BAD;
                         continue;
@@ -1098,7 +1098,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                     (*state).mode = BAD;
                     continue;
                 }
-                (*state).length = hold as c_uint & 0xffff;
+                (*state).length = hold as u16 as u32;
                 Tracev!("inflate:       stored length {}\n", (*state).length);
                 INITBITS!();
                 (*state).mode = COPY_;
@@ -1271,7 +1271,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
             LEN => {
                 if have >= 6 && left >= 258 {
                     RESTORE!();
-                    inflate_fast(strm, out);
+                    inflate_fast(strm, out as c_ulong);
                     LOAD!();
                     if (*state).mode == TYPE {
                         (*state).back = -1;
@@ -1464,7 +1464,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                 if (*state).wrap != 0 {
                     NEEDBITS!(32);
                     out -= left;
-                    (*strm).total_out += out as uLong;
+                    (*strm).total_out = (*strm).total_out.wrapping_add(out);
                     (*state).total += out as c_ulong;
                     if out != 0 {
                         (*state).check = UPDATE!(state, (*state).check, put.sub(out as usize), out);
@@ -1472,7 +1472,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                     }
                     out = left;
                     if (if cfg!(not(feature = "no_gzip")) && (*state).flags != 0 {
-                        hold
+                        hold as c_ulong
                     } else {
                         ZSWAP32!(hold) as c_ulong
                     }) != (*state).check {
@@ -1496,7 +1496,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
             LENGTH => {
                 if (*state).wrap != 0 && (*state).flags != 0 {
                     NEEDBITS!(32);
-                    if hold != ((*state).total & 0xffffffff) {
+                    if hold as c_ulong != ((*state).total & 0xffffffff) {
                         (*strm).msg = c"incorrect length check".as_ptr();
                         (*state).mode = BAD;
                         continue;
@@ -1537,8 +1537,8 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
     }
     r#in = r#in.wrapping_sub((*strm).avail_in);
     out -= (*strm).avail_out;
-    (*strm).total_in += r#in as uLong;
-    (*strm).total_out += out as uLong;
+    (*strm).total_in = (*strm).total_in.wrapping_add(r#in);
+    (*strm).total_out = (*strm).total_out.wrapping_add(out);
     (*state).total += out as c_ulong;
     if (*state).wrap != 0 && out != 0 {
         (*state).check = UPDATE!(state, (*state).check, (*strm).next_out.sub(out as usize), out);
@@ -1570,7 +1570,7 @@ pub unsafe extern "C" fn inflateEnd(strm: *mut z_stream) -> c_int {
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn inflateGetDictionary(strm: *mut z_stream, dictionary: *mut c_uchar, dictLength: *mut uInt) -> c_int {
+pub unsafe extern "C" fn inflateGetDictionary(strm: *mut z_stream, dictionary: *mut c_uchar, dictLength: *mut c_uint) -> c_int {
     let state: *mut inflate_state;
 
     /* check state */
@@ -1591,7 +1591,7 @@ pub unsafe extern "C" fn inflateGetDictionary(strm: *mut z_stream, dictionary: *
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn inflateSetDictionary(strm: *mut z_stream, dictionary: *const c_uchar, dictLength: uInt) -> c_int {
+pub unsafe extern "C" fn inflateSetDictionary(strm: *mut z_stream, dictionary: *const c_uchar, dictLength: c_uint) -> c_int {
     let state: *mut inflate_state;
     let mut dictid: c_ulong;
     let ret: c_int;
@@ -1656,9 +1656,9 @@ pub unsafe extern "C" fn inflateGetHeader(strm: *mut z_stream, head: gz_headerp)
    called again with more data and the *have state.  *have is initialized to
    zero for the first call.
  */
-unsafe fn syncsearch(have: *mut c_uint, buf: *const c_uchar, len: c_uint) -> c_uint {
-    let mut got: c_uint;
-    let mut next: c_uint;
+unsafe fn syncsearch(have: *mut u32, buf: *const c_uchar, len: u32) -> c_uint {
+    let mut got: u32;
+    let mut next: u32;
 
     got = *have;
     next = 0;
@@ -1713,17 +1713,17 @@ pub unsafe extern "C" fn inflateSync(strm: *mut z_stream) -> c_int {
     len = syncsearch(&raw mut (*state).have, (*strm).next_in, (*strm).avail_in);
     (*strm).avail_in -= len;
     (*strm).next_in = (*strm).next_in.wrapping_add(len as usize);
-    (*strm).total_in += len as uLong;
+    (*strm).total_in = (*strm).total_in.wrapping_add(len);
 
     /* return no joy or set up to restart inflate() on a new block */
     if (*state).have != 4 {
         return Z_DATA_ERROR;
     }
-    r#in = (*strm).total_in;
-    out = (*strm).total_out;
+    r#in = (*strm).total_in as c_ulong;
+    out = (*strm).total_out as c_ulong;
     inflateReset(strm);
-    (*strm).total_in = r#in;
-    (*strm).total_out = out;
+    (*strm).total_in = r#in as u32;
+    (*strm).total_out = out as u32;
     (*state).mode = TYPE;
     Z_OK
 }

@@ -19,7 +19,7 @@ use crate::fill_window_sse::fill_window_sse;
 use crate::trees::*;
 use crate::zutil::*;
 use core::arch::asm;
-use core::ffi::{c_int, c_uchar, c_uint};
+use core::ffi::{c_int, c_uchar, c_uint, c_ulong};
 
 macro_rules! compare258_asm {
     ($ax:tt, $cx:tt, $dx:tt, $src0:expr, $src1:expr) => {{
@@ -83,7 +83,7 @@ unsafe fn quick_send_bits(s: *mut deflate_state, value: c_int, length: c_int) {
     out |= code;
     w += length as c_uint;
 
-    if (*s).pending as ulg + 4 >= (*s).pending_buf_size {
+    if (*s).pending as c_ulong + 4 >= (*s).pending_buf_size {
         flush_pending((*s).strm);
     }
 
