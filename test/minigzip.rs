@@ -37,7 +37,8 @@ use std::io::Read as Input;
 const GZ_SUFFIX: &CStr = c".gz";
 const SUFFIX_LEN: usize = GZ_SUFFIX.count_bytes();
 
-const BUFLEN: usize = 16384;
+const BUFLEN: usize = 16384;         /* read buffer size */
+const BUFLENW: usize = BUFLEN * 3; /* write buffer size */
 const MAX_NAME_LEN: usize = 1024;
 
 /* without WITH_GZFILEOP, create simplified gz* functions using deflate and inflate */
@@ -67,7 +68,7 @@ mod solo {
         err: c_int,
         msg: *const c_char,
         strm: z_stream,
-        buf: Box<[c_uchar; BUFLEN]>,
+        buf: Vec<c_uchar>,
     }
     pub type gzFile = *mut gzFile_s;
 
@@ -106,7 +107,7 @@ mod solo {
                 Err(_) => return null_mut(),
             }
         };
-        let gz = Box::into_raw(Box::new(gzFile_s { file, write, err: 0, msg: c"".as_ptr(), strm, buf: Box::new([0; BUFLEN]) }));
+        let gz = Box::into_raw(Box::new(gzFile_s { file, write, err: 0, msg: c"".as_ptr(), strm, buf: vec![0; if write { BUFLENW } else { BUFLEN }] }));
         while *plevel != 0 {
             if (b'0'..=b'9').contains(&(*plevel as u8)) {
                 level = *plevel as c_int - b'0' as c_int;
@@ -135,9 +136,9 @@ mod solo {
         (*strm).avail_in = len;
         loop {
             (*strm).next_out = (*gz).buf.as_mut_ptr();
-            (*strm).avail_out = BUFLEN as uInt;
+            (*strm).avail_out = BUFLENW as uInt;
             deflate(strm, Z_NO_FLUSH);
-            let _ = (*gz).file.write_all(&(&(*gz).buf)[..BUFLEN - (*strm).avail_out as usize]);
+            let _ = (*gz).file.write_all(&(&(*gz).buf)[..BUFLENW - (*strm).avail_out as usize]);
             if (*strm).avail_out != 0 {
                 break;
             }
@@ -187,9 +188,9 @@ mod solo {
             (*strm).avail_in = 0;
             loop {
                 (*strm).next_out = (*gz).buf.as_mut_ptr();
-                (*strm).avail_out = BUFLEN as uInt;
+                (*strm).avail_out = BUFLENW as uInt;
                 deflate(strm, Z_FINISH);
-                let _ = (*gz).file.write_all(&(&(*gz).buf)[..BUFLEN - (*strm).avail_out as usize]);
+                let _ = (*gz).file.write_all(&(&(*gz).buf)[..BUFLENW - (*strm).avail_out as usize]);
                 if (*strm).avail_out != 0 {
                     break;
                 }
@@ -321,7 +322,7 @@ unsafe fn gz_compress_mmap(r#in: &impl Input, out: gzFile) -> c_int {
  * Uncompress input to output then close both files.
  */
 unsafe fn gz_uncompress(r#in: gzFile, mut out: impl Write) {
-    let mut buf: [c_uchar; BUFLEN] = [0; BUFLEN];
+    let mut buf: [c_uchar; BUFLENW] = [0; BUFLENW];
     let mut len: c_int;
 
     loop {
