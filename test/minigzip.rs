@@ -136,7 +136,7 @@ mod solo {
         (*strm).avail_in = len;
         loop {
             (*strm).next_out = (*gz).buf.as_mut_ptr();
-            (*strm).avail_out = BUFLENW as uInt;
+            (*strm).avail_out = BUFLENW as c_uint;
             deflate(strm, Z_NO_FLUSH);
             let _ = (*gz).file.write_all(&(&(*gz).buf)[..BUFLENW - (*strm).avail_out as usize]);
             if (*strm).avail_out != 0 {
@@ -157,7 +157,7 @@ mod solo {
         loop {
             if (*strm).avail_in == 0 {
                 (*strm).next_in = (*gz).buf.as_ptr();
-                (*strm).avail_in = (*gz).file.read(&mut (&mut (*gz).buf)[..]).unwrap_or(0) as uInt;
+                (*strm).avail_in = (*gz).file.read(&mut (&mut (*gz).buf)[..]).unwrap_or(0) as c_uint;
             }
             if (*strm).avail_in > 0 {
                 let ret: c_int = inflate(strm, Z_NO_FLUSH);
@@ -188,7 +188,7 @@ mod solo {
             (*strm).avail_in = 0;
             loop {
                 (*strm).next_out = (*gz).buf.as_mut_ptr();
-                (*strm).avail_out = BUFLENW as uInt;
+                (*strm).avail_out = BUFLENW as c_uint;
                 deflate(strm, Z_FINISH);
                 let _ = (*gz).file.write_all(&(&(*gz).buf)[..BUFLENW - (*strm).avail_out as usize]);
                 if (*strm).avail_out != 0 {
