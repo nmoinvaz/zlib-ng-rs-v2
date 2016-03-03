@@ -22,6 +22,7 @@ use core::arch::x86::*;
 #[cfg(target_arch = "x86_64")]
 use core::arch::x86_64::*;
 use core::ffi::{c_long, c_uchar, c_uint};
+use core::ptr::copy_nonoverlapping;
 
 #[target_feature(enable = "pclmulqdq,sse4.2")]
 pub unsafe fn crc_fold_init(s: *mut deflate_state) {
@@ -313,10 +314,15 @@ pub unsafe fn crc_fold_copy(s: *mut deflate_state, mut dst: *mut c_uchar, mut sr
     'done: {
         'partial: {
             if len < 16 {
+                let mut partial_buf = aligned16([0 as c_uchar; 16]);
+
                 if len == 0 {
                     return;
                 }
-                xmm_crc_part = _mm_loadu_si128(src as *const __m128i);
+
+                copy_nonoverlapping(src, &raw mut partial_buf.0 as *mut c_uchar, len as usize);
+                xmm_crc_part = _mm_loadu_si128(&raw const partial_buf.0 as *const __m128i);
+                copy_nonoverlapping(&raw const partial_buf.0 as *const c_uchar, dst, len as usize);
                 break 'partial;
             }
 
@@ -430,9 +436,9 @@ pub unsafe fn crc_fold_copy(s: *mut deflate_state, mut dst: *mut c_uchar, mut sr
                 }
                 xmm_crc_part = _mm_load_si128(src as *const __m128i);
             }
-        }
 
-        _mm_storeu_si128(dst as *mut __m128i, xmm_crc_part);
+            _mm_storeu_si128(dst as *mut __m128i, xmm_crc_part);
+        }
         partial_fold(len as usize, &mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3, &mut xmm_crc_part);
     }
     /* CRC_SAVE */
