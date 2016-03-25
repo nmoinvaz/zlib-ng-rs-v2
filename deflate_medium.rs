@@ -126,9 +126,13 @@ unsafe fn insert_match(s: *mut deflate_state, mut r#match: r#match) {
         r#match.match_length = 0;
         (*s).ins_h = *(*s).window.add(r#match.strstart as usize) as c_uint;
         if r#match.strstart >= 1 {
-            UPDATE_HASH!(s, (*s).ins_h, r#match.strstart + 2 - MIN_MATCH);
+            #[cfg(not(feature = "not_tweak_compiler"))]
+            bulk_insert_str(s, (r#match.strstart + 2 - MIN_MATCH) as Pos, MIN_MATCH - 2);
+            #[cfg(feature = "not_tweak_compiler")]
+            insert_string(s, (r#match.strstart + 2 - MIN_MATCH) as Pos);
         }
-        const _: () = assert!(MIN_MATCH == 3, "Call UPDATE_HASH() MIN_MATCH-3 more times");
+        #[cfg(feature = "not_tweak_compiler")]
+        const _: () = assert!(MIN_MATCH == 3, "Call insert_string() MIN_MATCH-3 more times");
         /* If lookahead < MIN_MATCH, ins_h is garbage, but it does not
          * matter since it will be recomputed at next deflate call.
          */
