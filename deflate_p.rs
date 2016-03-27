@@ -36,23 +36,12 @@ unsafe fn insert_string_c(s: *mut deflate_state, str: Pos, count: c_uint) -> Pos
     ret
 }
 
-pub unsafe fn insert_string(s: *mut deflate_state, str: Pos) -> Pos {
+pub unsafe fn insert_string(s: *mut deflate_state, str: Pos, count: c_uint) -> Pos {
     #[cfg(feature = "x86_sse4_2_crc_hash")]
     if x86_cpu_has_sse42 != 0 {
-        return insert_string_sse(s, str, 1);
+        return insert_string_sse(s, str, count);
     }
-    insert_string_c(s, str, 1)
-}
-
-#[cfg(not(feature = "not_tweak_compiler"))]
-#[inline]
-pub unsafe fn bulk_insert_str(s: *mut deflate_state, startpos: Pos, count: c_uint) {
-    #[cfg(feature = "x86_sse4_2_crc_hash")]
-    if x86_cpu_has_sse42 != 0 {
-        insert_string_sse(s, startpos, count);
-        return;
-    }
-    insert_string_c(s, startpos, count);
+    insert_string_c(s, str, count)
 }
 
 /* ===========================================================================
