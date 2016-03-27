@@ -70,7 +70,7 @@ unsafe fn insert_match(s: *mut deflate_state, mut r#match: r#match) {
 
             if r#match.match_length != 0 {
                 if r#match.strstart >= r#match.orgstart {
-                    insert_string(s, r#match.strstart as Pos);
+                    insert_string(s, r#match.strstart as Pos, 1);
                 }
             }
         }
@@ -102,7 +102,7 @@ unsafe fn insert_match(s: *mut deflate_state, mut r#match: r#match) {
         #[cfg(feature = "not_tweak_compiler")]
         loop {
             if likely(r#match.strstart >= r#match.orgstart) {
-                insert_string(s, r#match.strstart as Pos);
+                insert_string(s, r#match.strstart as Pos, 1);
             }
             r#match.strstart += 1;
             /* strstart never exceeds WSIZE-MAX_MATCH, so there are
@@ -127,9 +127,9 @@ unsafe fn insert_match(s: *mut deflate_state, mut r#match: r#match) {
         (*s).ins_h = *(*s).window.add(r#match.strstart as usize) as c_uint;
         if r#match.strstart >= 1 {
             #[cfg(not(feature = "not_tweak_compiler"))]
-            bulk_insert_str(s, (r#match.strstart + 2 - MIN_MATCH) as Pos, MIN_MATCH - 2);
+            insert_string(s, (r#match.strstart + 2 - MIN_MATCH) as Pos, MIN_MATCH - 2);
             #[cfg(feature = "not_tweak_compiler")]
-            insert_string(s, (r#match.strstart + 2 - MIN_MATCH) as Pos);
+            insert_string(s, (r#match.strstart + 2 - MIN_MATCH) as Pos, 1);
         }
         #[cfg(feature = "not_tweak_compiler")]
         const _: () = assert!(MIN_MATCH == 3, "Call insert_string() MIN_MATCH-3 more times");
@@ -255,7 +255,7 @@ pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state
         } else {
             hash_head = 0;
             if (*s).lookahead >= MIN_MATCH {
-                hash_head = insert_string(s, (*s).strstart as Pos) as IPos;
+                hash_head = insert_string(s, (*s).strstart as Pos, 1) as IPos;
             }
 
             /* set up the initial match to be a 1 byte literal */
@@ -290,7 +290,7 @@ pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state
         /* now, look ahead one */
         if (*s).lookahead > MIN_LOOKAHEAD {
             (*s).strstart = current_match.strstart + current_match.match_length;
-            hash_head = insert_string(s, (*s).strstart as Pos) as IPos;
+            hash_head = insert_string(s, (*s).strstart as Pos, 1) as IPos;
 
             /* set up the initial match to be a 1 byte literal */
             next_match.match_start = 0;
