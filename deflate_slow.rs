@@ -50,7 +50,7 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
          */
         hash_head = NIL;
         if (*s).lookahead >= MIN_MATCH {
-            hash_head = insert_string(s, (*s).strstart as Pos) as IPos;
+            hash_head = insert_string(s, (*s).strstart as Pos, 1) as IPos;
         }
 
         /* Find the longest match, discarding those <= prev_length.
@@ -107,7 +107,7 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
                 loop {
                     (*s).strstart += 1;
                     if (*s).strstart <= max_insert {
-                        insert_string(s, (*s).strstart as Pos);
+                        insert_string(s, (*s).strstart as Pos, 1);
                     }
                     (*s).prev_length -= 1;
                     if (*s).prev_length == 0 {
@@ -126,7 +126,7 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
                     insert_cnt = max_insert - (*s).strstart;
                 }
 
-                bulk_insert_str(s, ((*s).strstart + 1) as Pos, insert_cnt);
+                insert_string(s, ((*s).strstart + 1) as Pos, insert_cnt);
                 (*s).prev_length = 0;
                 (*s).match_available = 0;
                 (*s).match_length = MIN_MATCH - 1;

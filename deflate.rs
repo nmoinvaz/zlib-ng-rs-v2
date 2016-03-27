@@ -819,7 +819,7 @@ pub unsafe extern "C" fn deflateSetDictionary(
     while (*s).lookahead >= MIN_MATCH {
         str = (*s).strstart;
         n = (*s).lookahead - (MIN_MATCH - 1);
-        bulk_insert_str(s, str as Pos, n);
+        insert_string(s, str as Pos, n);
         (*s).strstart = str + n;
         (*s).lookahead = MIN_MATCH - 1;
         fill_window(s);
