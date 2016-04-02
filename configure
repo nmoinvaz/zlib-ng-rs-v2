@@ -43,6 +43,7 @@ shared=1
 gzfileops=0
 compat=0
 cover=0
+buildacle=0
 native=0
 without_optimizations=0
 without_new_strategies=0
@@ -62,6 +63,7 @@ case "$1" in
       echo '  configure [--zlib-compat] [--prefix=PREFIX]  [--eprefix=EXPREFIX]' | tee -a configure.log
       echo '    [--static] [--32] [--64] [--libdir=LIBDIR] [--sharedlibdir=LIBDIR]' | tee -a configure.log
       echo '    [--includedir=INCLUDEDIR] [--archs="-arch i386 -arch x86_64"]' | tee -a configure.log
+      echo '    [--acle]' | tee -a configure.log
         exit 0;;
     -p*=* | --prefix=*) prefix=`echo $1 | sed 's/.*=//'`; shift;;
     -e*=* | --eprefix=*) exec_prefix=`echo $1 | sed 's/.*=//'`; shift;;
@@ -79,6 +81,7 @@ case "$1" in
     --cover) cover=1; shift;;
     -3* | --32) echo "ignored option: --32" | tee -a configure.log; shift;;
     -6* | --64) echo "ignored option: --64" | tee -a configure.log; shift;;
+    --acle) buildacle=1; shift;;
     -n | --native) native=1; shift;;
     -a*=* | --archs=*) echo "ignored option: --archs" | tee -a configure.log; shift;;
     --sysconfdir=*) echo "ignored option: --sysconfdir" | tee -a configure.log; shift;;
@@ -104,6 +107,10 @@ case "$CARGOFLAGS" in
   RUST_ARCH=`${RUSTC-rustc} -vV | sed -n 's/^host: \([^-]*\).*/\1/p'`
   case $RUST_ARCH in
     i386 | i486 | i586 | i686 | x86_64) ARCH=$RUST_ARCH;;
+    arm*)
+      if test $buildacle -eq 1; then
+        ARCH=armv8-a+crc
+      fi;;
   esac;;
 esac
 # if --zlib-compat was requested
@@ -396,7 +403,7 @@ i386 | i486 | i586 | i686 | x86_64)
   fi;;
 
 # ARM specific optimizations
-armv3l | armv4b | armv4l | armv4tl | armv5tel | armv5tejl | armv6l | armv6hl | armv7l | armv7hl | armv7hnl)
+arm | armv3l | armv4b | armv4l | armv4tl | armv5tel | armv5tejl | armv6l | armv6hl | armv7l | armv7hl | armv7hnl | armv8-a | armv8-a+crc | armv8.1-a)
   ARCHDIR=arch/arm
 
   case "$ARCH" in
@@ -404,11 +411,21 @@ armv3l | armv4b | armv4l | armv4tl | armv5tel | armv5tejl | armv6l | armv6hl | a
     # Tests done on Raspberry pi (armv6hl) indicate that UNALIGNED_OK and UNROLL_LESS both
     # provide performance improvements, totaling about 1.5% for the two.
     CARGOFLAGS="$CARGOFLAGS --features unaligned_ok,unroll_less";;
+  armv8-a+crc | armv8.1-a)
+    if test $native -eq 0 && test $cover -eq 0; then
+      CARGO="env RUSTFLAGS=-Ctarget-feature=+crc $CARGO"
+    fi
+    CARGOFLAGS="$CARGOFLAGS --features arm_acle_crc_hash,unaligned_ok,unroll_less";;
   esac;;
 esac
 
 echo "ARCH: $ARCH"
 echo "Using arch directory: $ARCHDIR"
+
+# The compiler flags for the processor are for the shared library too
+if test $cover -eq 0; then
+  LDSHARED=$(echo "$LDSHARED" | sed "s#^.* rustc --crate-type cdylib#$CARGO rustc --crate-type cdylib#")
+fi
 
 # show the results in the log
 echo >> configure.log
