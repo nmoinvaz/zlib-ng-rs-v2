@@ -7,6 +7,9 @@ pub mod zutil;
 mod adler32;
 mod compress;
 mod crc32;
+#[cfg(all(target_arch = "arm", any(target_feature = "crc", feature = "arm_acle_crc_hash")))]
+#[path = "arch/arm/crc32_acle.rs"]
+mod crc32_acle;
 #[cfg(feature = "x86_pclmulqdq_crc")]
 #[path = "arch/x86/crc_folding.rs"]
 mod crc_folding;
@@ -46,6 +49,9 @@ mod inffixed;
 pub mod inflate;
 #[doc(hidden)]
 pub mod inftrees;
+#[cfg(all(feature = "arm_acle_crc_hash", target_arch = "arm"))]
+#[path = "arch/arm/insert_string_acle.rs"]
+mod insert_string_acle;
 #[cfg(feature = "x86_sse4_2_crc_hash")]
 #[path = "arch/x86/insert_string_sse.rs"]
 mod insert_string_sse;
