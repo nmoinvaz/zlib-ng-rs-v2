@@ -10,6 +10,9 @@ mod crc32;
 #[cfg(feature = "x86_pclmulqdq_crc")]
 #[path = "arch/x86/crc_folding.rs"]
 mod crc_folding;
+#[cfg(feature = "x86_pclmulqdq_crc")]
+#[path = "arch/x86/crc_pclmulqdq.rs"]
+mod crc_pclmulqdq;
 mod deflate;
 mod deflate_fast;
 #[cfg(feature = "medium_strategy")]
