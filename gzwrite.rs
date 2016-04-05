@@ -62,12 +62,15 @@ unsafe fn gz_comp(state: *mut gz_state, flush: c_int) -> c_int {
 
     /* write directly if requested */
     if (*state).direct != 0 {
-        got = write((*state).fd, (*strm).next_in as *const c_void, (*strm).avail_in as usize);
-        if got < 0 || got as c_uint != (*strm).avail_in {
-            gz_error(state, Z_ERRNO, zstrerror());
-            return -1;
+        while (*strm).avail_in != 0 {
+            got = write((*state).fd, (*strm).next_in as *const c_void, (*strm).avail_in as usize);
+            if got < 0 {
+                gz_error(state, Z_ERRNO, zstrerror());
+                return -1;
+            }
+            (*strm).avail_in -= got as c_uint;
+            (*strm).next_in = (*strm).next_in.offset(got);
         }
-        (*strm).avail_in = 0;
         return 0;
     }
 
@@ -89,20 +92,20 @@ unsafe fn gz_comp(state: *mut gz_state, flush: c_int) -> c_int {
            doing Z_FINISH then don't write until we get to Z_STREAM_END */
         if (*strm).avail_out == 0 || (flush != Z_NO_FLUSH &&
             (flush != Z_FINISH || ret == Z_STREAM_END)) {
-            have = (*strm).next_out.offset_from((*state).x.next) as c_uint;
-            if have != 0 {
-                got = write((*state).fd, (*state).x.next as *const c_void, have as usize);
-                if got < 0 || got as c_uint != have {
+            while (*strm).next_out > (*state).x.next {
+                got = write((*state).fd, (*state).x.next as *const c_void,
+                            (*strm).next_out.offset_from((*state).x.next) as c_uint as usize);
+                if got < 0 {
                     gz_error(state, Z_ERRNO, zstrerror());
                     return -1;
                 }
+                (*state).x.next = (*state).x.next.offset(got);
             }
             if (*strm).avail_out == 0 {
                 (*strm).avail_out = (*state).size;
                 (*strm).next_out = (*state).out;
                 (*state).x.next = (*state).out;
             }
-            (*state).x.next = (*strm).next_out;
         }
 
         /* compress */
