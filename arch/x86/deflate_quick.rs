@@ -181,10 +181,6 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
                             match_len = (*s).lookahead;
                         }
 
-                        if match_len > MAX_MATCH {
-                            match_len = MAX_MATCH;
-                        }
-
                         static_emit_ptr(s, (match_len - MIN_MATCH) as c_int, (*s).strstart - hash_head);
                         (*s).lookahead -= match_len;
                         (*s).strstart += match_len;
