@@ -21,7 +21,7 @@
   DYNAMIC_CRC_TABLE and MAKECRCH can be #defined to write out crc32.rs.
  */
 
-#[cfg(all(target_arch = "arm", any(target_feature = "crc", feature = "arm_acle_crc_hash")))]
+#[cfg(all(any(target_arch = "arm", target_arch = "aarch64"), any(target_feature = "crc", feature = "arm_acle_crc_hash")))]
 use crate::crc32_acle::crc32_acle;
 #[cfg(not(feature = "x86_pclmulqdq_crc"))]
 use crate::deflate::deflate_state;
@@ -611,9 +611,9 @@ pub unsafe extern "C" fn crc32_z(crc: u32, buf: *const c_uchar, len: usize) -> u
 
     if size_of::<*const c_void>() == size_of::<isize>() {
         #[cfg(target_endian = "little")]
-        #[cfg(all(target_arch = "arm", any(target_feature = "crc", feature = "arm_acle_crc_hash")))]
+        #[cfg(all(any(target_arch = "arm", target_arch = "aarch64"), any(target_feature = "crc", feature = "arm_acle_crc_hash")))]
         return crc32_acle(crc, buf, len);
-        #[cfg(not(all(target_arch = "arm", any(target_feature = "crc", feature = "arm_acle_crc_hash"))))]
+        #[cfg(not(all(any(target_arch = "arm", target_arch = "aarch64"), any(target_feature = "crc", feature = "arm_acle_crc_hash"))))]
         return crc32_little(crc, buf, len);
         #[cfg(target_endian = "big")]
         return crc32_big(crc, buf, len);
