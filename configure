@@ -125,6 +125,7 @@ case "$CARGOFLAGS" in
   RUST_ARCH=`${RUSTC-rustc} -vV | sed -n 's/^host: \([^-]*\).*/\1/p'`
   case $RUST_ARCH in
     i386 | i486 | i586 | i686 | x86_64) ARCH=$RUST_ARCH;;
+    aarch64) ARCH=aarch64;;
     arm*)
       if test $buildacle -eq 1; then
         ARCH=armv8-a+crc
@@ -441,6 +442,17 @@ arm | armv3l | armv4b | armv4l | armv4tl | armv5tel | armv5tejl | armv6l | armv6
     fi
     CARGOFLAGS="$CARGOFLAGS --features arm_acle_crc_hash,unaligned_ok,unroll_less";;
   esac;;
+
+# 64-bit ARM specific optimizations
+aarch64)
+  ARCHDIR=arch/aarch64
+  if test $buildacle -eq 1; then
+    if test $native -eq 0 && test $cover -eq 0; then
+      CARGO="env RUSTFLAGS=-Ctarget-feature=+crc $CARGO"
+    fi
+    CARGOFLAGS="$CARGOFLAGS --features arm_acle_crc_hash"
+  fi
+  CARGOFLAGS="$CARGOFLAGS --features unaligned_ok,unroll_less";;
 esac
 
 echo "ARCH: $ARCH"
