@@ -1,4 +1,4 @@
-/* fill_window_arm.rs -- Optimized hash table shifting for ARM
+/* fill_window_arm.rs -- Optimized hash table shifting for ARM with support for NEON instructions
  * Copyright (C) 2017 Mika T. Lindqvist
  *
  * Authors:
@@ -12,6 +12,8 @@
 use crate::deflate::*;
 use crate::deflate_p::*;
 use crate::zutil::*;
+#[cfg(target_feature = "neon")]
+use core::arch::aarch64::*;
 use core::ffi::{c_long, c_uint, c_ulong};
 use core::ptr::{copy_nonoverlapping, write_bytes};
 
@@ -40,8 +42,27 @@ pub unsafe fn fill_window_arm(s: *mut deflate_state) {
                later. (Using level 0 permanently is not an optimal usage of
                zlib, so we don't care about this pathological case.)
              */
+
+            n = (*s).hash_size;
+            #[cfg(target_feature = "neon")]
             {
-                n = (*s).hash_size;
+                let neon_wsize: uint16x8_t = vdupq_n_u16(wsize as u16);
+                let mut p: *mut u16 = (*s).head;
+                for _ in (0..n).step_by(8) {
+                    let h: uint16x8_t = vld1q_u16(p);
+                    vst1q_u16(p, vqsubq_u16(h, neon_wsize));
+                    p = p.add(8);
+                }
+
+                p = (*s).prev;
+                for _ in (0..wsize).step_by(8) {
+                    let h: uint16x8_t = vld1q_u16(p);
+                    vst1q_u16(p, vqsubq_u16(h, neon_wsize));
+                    p = p.add(8);
+                }
+            }
+            #[cfg(not(target_feature = "neon"))]
+            {
                 for i in 0..n as usize {
                     if *(*s).head.add(i) as c_uint >= wsize {
                         *(*s).head.add(i) -= wsize as Pos;
@@ -49,9 +70,7 @@ pub unsafe fn fill_window_arm(s: *mut deflate_state) {
                         *(*s).head.add(i) = NIL as Pos;
                     }
                 }
-            }
 
-            {
                 for i in 0..wsize as usize {
                     if *(*s).prev.add(i) as c_uint >= wsize {
                         *(*s).prev.add(i) -= wsize as Pos;
