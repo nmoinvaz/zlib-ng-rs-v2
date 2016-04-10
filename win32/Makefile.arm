@@ -28,6 +28,9 @@ ARFLAGS = -nologo
 DEFFILE = zlib.def
 WITH_GZFILEOP =
 WITH_ACLE =
+WITH_NEON =
+WITH_VFPV3 =
+NEON_ARCH = +neon,+vfp4
 
 !if "$(WITH_GZFILEOP)" != ""
 FEATURES = $(FEATURES) with_gzfileop
@@ -35,6 +38,12 @@ DEFFILE = zlibcompat.def
 !endif
 !if "$(WITH_ACLE)" != ""
 FEATURES = $(FEATURES) arm_acle_crc_hash
+!endif
+!if "$(WITH_VFPV3)" != ""
+NEON_ARCH = +neon,+vfp3
+!endif
+!if "$(WITH_NEON)" != ""
+CARGOFLAGS = $(CARGOFLAGS) --config "build.rustflags=['-Ctarget-feature=$(NEON_ARCH)']"
 !endif
 
 # targets
