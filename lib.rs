@@ -30,6 +30,10 @@ mod deflate_p;
 #[path = "arch/x86/deflate_quick.rs"]
 mod deflate_quick;
 mod deflate_slow;
+#[cfg(any(target_arch = "arm", all(target_arch = "aarch64", not(target_env = "msvc"))))]
+#[cfg_attr(target_arch = "arm", path = "arch/arm/fill_window_arm.rs")]
+#[cfg_attr(target_arch = "aarch64", path = "arch/aarch64/fill_window_arm.rs")]
+mod fill_window_arm;
 #[cfg(feature = "x86_sse2_fill_window")]
 #[path = "arch/x86/fill_window_sse.rs"]
 mod fill_window_sse;
