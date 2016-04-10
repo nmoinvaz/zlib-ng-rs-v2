@@ -1,4 +1,4 @@
-/* fill_window_arm.rs -- Optimized hash table shifting for ARM
+/* fill_window_arm.rs -- Optimized hash table shifting for ARM with support for NEON instructions
  * Copyright (C) 2017 Mika T. Lindqvist
  *
  * Authors:
@@ -40,8 +40,25 @@ pub unsafe fn fill_window_arm(s: *mut deflate_state) {
                later. (Using level 0 permanently is not an optimal usage of
                zlib, so we don't care about this pathological case.)
              */
+
+            n = (*s).hash_size;
+            #[cfg(target_feature = "neon")]
             {
-                n = (*s).hash_size;
+                /* The intrinsics of core::arch::arm are not stable yet. */
+                let mut p: *mut [u16; 8] = (*s).head as *mut [u16; 8];
+                for _ in (0..n).step_by(8) {
+                    *p = (*p).map(|h| h.saturating_sub(wsize as u16));
+                    p = p.add(1);
+                }
+
+                p = (*s).prev as *mut [u16; 8];
+                for _ in (0..wsize).step_by(8) {
+                    *p = (*p).map(|h| h.saturating_sub(wsize as u16));
+                    p = p.add(1);
+                }
+            }
+            #[cfg(not(target_feature = "neon"))]
+            {
                 for i in 0..n as usize {
                     if *(*s).head.add(i) as c_uint >= wsize {
                         *(*s).head.add(i) -= wsize as Pos;
@@ -49,9 +66,7 @@ pub unsafe fn fill_window_arm(s: *mut deflate_state) {
                         *(*s).head.add(i) = NIL as Pos;
                     }
                 }
-            }
 
-            {
                 for i in 0..wsize as usize {
                     if *(*s).prev.add(i) as c_uint >= wsize {
                         *(*s).prev.add(i) -= wsize as Pos;
