@@ -46,7 +46,7 @@ unsafe extern "C" {
                             allocated, then "msg" and information about the
                             problem is printed to stderr.  If everything is
                             normal, nothing is printed. mem_done resets the
-                            strm members to Z_NULL to use the default memory
+                            strm members to NULL to use the default memory
                             allocation routines on the next zlib initialization
                             using strm.
  */
