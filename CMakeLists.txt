@@ -1,7 +1,6 @@
 cmake_minimum_required(VERSION 4.4)
 cmake_policy(SET CMP0077 OLD) # option() replaces an earlier set()
 set(CMAKE_ALLOW_LOOSE_LOOP_CONSTRUCTS ON)
-set(CMAKE_LEGACY_CYGWIN_WIN32 0) # Remove when CMake >= 2.8.4 is required
 
 # CMake accepts only the value that its own version expects. This one is for 4.4 and 4.5.
 if(NOT DEFINED CMAKE_EXPERIMENTAL_RUST)
@@ -141,6 +140,7 @@ if(WITH_OPTIM)
     set(ZLIB_ARCH_SRCS ${ZLIB_ARCH_SRCS} ${ARCHDIR}/x86.rs)
     if(HAVE_SSE42_INTRIN)
         add_feature(x86_sse4_2_crc_hash)
+        set(ZLIB_ARCH_SRCS ${ZLIB_ARCH_SRCS} ${ARCHDIR}/insert_string_sse.rs)
         add_feature_info(SSE4_CRC 1 "Support CRC hash generation using the SSE4.2 instruction set")
         if(WITH_NEW_STRATEGIES)
             add_feature(x86_quick_strategy)
