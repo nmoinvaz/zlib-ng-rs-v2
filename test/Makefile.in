@@ -9,7 +9,9 @@ EXE=
 SRCDIR=
 SRCTOP=
 
-all: oldtests cvetests
+COMPATTESTS =
+
+all: oldtests cvetests $(COMPATTESTS)
 
 oldtests: #set by ../configure
 
@@ -22,7 +24,10 @@ teststatic:
 	fi; \
 	rm -f $$TMPST
 
-cvetests: testCVE-2003-0107 testCVEinputs
+cvetests: testCVEinputs
+
+# Tests requiring zlib-ng to be built with --zlib-compat
+compattests: testCVE-2003-0107
 
 testCVEinputs:
 	@$(SRCDIR)/testCVEinputs.sh
