@@ -474,6 +474,7 @@ sed < $SRCDIR/Makefile.in "
 
 # Generate Makefile in test dir
 mkdir -p test
+if test $compat -eq 1; then COMPATTESTS="compattests"; fi
 sed < $SRCDIR/test/Makefile.in "
 /^CARGO *=/s#=.*#=$CARGO#
 /^CARGOFLAGS *=/s#=.*#=$CARGOFLAGS#
@@ -482,6 +483,7 @@ sed < $SRCDIR/test/Makefile.in "
 /^oldtests: */s#:.*#: $TEST#
 /^SRCDIR *=/s#=.*#=$SRCDIR/test#
 /^SRCTOP *=/s#=.*#=$SRCDIR#
+/^COMPATTESTS *=/s#=.*#=$COMPATTESTS#
 " > test/Makefile
 
 sed < $SRCDIR/zlib.pc.in "
