@@ -1820,7 +1820,7 @@ pub unsafe extern "C" fn inflateMark(strm: *mut z_stream) -> c_long {
     let state: *mut inflate_state;
 
     if strm.is_null() || (*strm).state.is_null() {
-        return -1 << 16;
+        return -65536;
     }
     state = (*strm).state as *mut inflate_state;
     (((*state).back as c_long) << 16) +
