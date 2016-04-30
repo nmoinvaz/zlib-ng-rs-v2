@@ -43,6 +43,7 @@ shared=1
 gzfileops=0
 compat=0
 cover=0
+native=0
 without_optimizations=0
 without_new_strategies=0
 debug=0
@@ -78,6 +79,7 @@ case "$1" in
     --cover) cover=1; shift;;
     -3* | --32) echo "ignored option: --32" | tee -a configure.log; shift;;
     -6* | --64) echo "ignored option: --64" | tee -a configure.log; shift;;
+    -n | --native) native=1; shift;;
     -a*=* | --archs=*) echo "ignored option: --archs" | tee -a configure.log; shift;;
     --sysconfdir=*) echo "ignored option: --sysconfdir" | tee -a configure.log; shift;;
     --localstatedir=*) echo "ignored option: --localstatedir" | tee -a configure.log; shift;;
@@ -90,6 +92,10 @@ case "$1" in
 done
 
 CARGO=${CARGO-cargo}
+# RUSTFLAGS is set again for coverage
+if test $native -eq 1 && test $cover -eq 0; then
+  CARGO="env RUSTFLAGS=-Ctarget-cpu=native $CARGO"
+fi
 CARGOFLAGS=${CARGOFLAGS-"--release"}
 case "$CARGOFLAGS" in
 *--target[\ =]*) ARCH=`echo "$CARGOFLAGS" | sed -e 's/.*--target[ =]*\([^-]*\)-.*/\1/'`;;
