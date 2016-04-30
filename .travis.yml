@@ -7,6 +7,8 @@ matrix:
     - os: linux
       env: BUILDDIR=. TOOL="./configure"
     - os: linux
+      env: BUILDDIR=. TOOL="./configure --zlib-compat --native"
+    - os: linux
       env: BUILDDIR=../build TOOL="../zlib-ng/configure --zlib-compat"
     - os: linux
       env: BUILDDIR=. TOOL="./configure --zlib-compat --without-optimizations --without-new-strategies"
