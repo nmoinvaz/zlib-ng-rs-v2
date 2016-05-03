@@ -749,7 +749,7 @@ pub unsafe extern "C" fn deflateInit2_(
      * output size for (length,distance) codes is <= 24 bits.
      */
 
-    #[cfg(any(feature = "x86_sse2_fill_window", feature = "x86_sse4_2_crc_hash"))]
+    #[cfg(feature = "x86_cpuid")]
     x86_check_features();
 
     if version.is_null() || *version != *my_version.as_ptr() ||
