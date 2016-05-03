@@ -389,6 +389,25 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
  *       -------------------------------------------------
  */
 
+#[cfg(all(feature = "unaligned_ok", target_env = "msvc"))]
+#[inline(always)]
+unsafe fn ctzl(value: c_ulong) -> c_ulong {
+    #[cfg(all(feature = "x86_cpuid", any(target_arch = "x86", target_arch = "x86_64")))]
+    if crate::x86::x86_cpu_has_tzcnt != 0 {
+        #[cfg(target_arch = "x86")]
+        use core::arch::x86::_tzcnt_u32;
+        #[cfg(target_arch = "x86_64")]
+        use core::arch::x86_64::_tzcnt_u32;
+        return _tzcnt_u32(value);
+    }
+    value.trailing_zeros() as c_ulong
+}
+#[cfg(all(feature = "unaligned_ok", feature = "have_builtin_ctzl", target_endian = "little", not(target_env = "msvc")))]
+#[inline(always)]
+unsafe fn ctzl(value: c_ulong) -> c_uint {
+    value.trailing_zeros()
+}
+
 /* The count of trailing zeros only gives the first different byte on little endian machines. */
 #[cfg(all(
     feature = "unaligned_ok",
@@ -489,7 +508,7 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
                 let mv: c_ulong = (r#match as *const c_ulong).read_unaligned();
                 let xor: c_ulong = sv ^ mv;
                 if xor != 0 {
-                    let match_byte = xor.trailing_zeros() as usize / 8;
+                    let match_byte = ctzl(xor) as usize / 8;
                     scan = scan.add(match_byte);
                     break;
                 } else {
