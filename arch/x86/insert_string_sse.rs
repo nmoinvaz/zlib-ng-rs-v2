@@ -28,7 +28,7 @@ pub unsafe fn insert_string_sse(s: *mut deflate_state, str: Pos, count: uInt) ->
         val = ip.read_unaligned();
         h = 0;
 
-        if (*s).level >= 6 {
+        if (*s).level >= TRIGGER_LEVEL {
             val &= 0xFFFFFF;
         }
 
