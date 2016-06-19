@@ -18,7 +18,7 @@ use core::ffi::c_uint;
  *    (except for the last MIN_MATCH-1 bytes of the input file).
  */
 pub unsafe fn insert_string_sse(s: *mut deflate_state, str: Pos, count: uInt) -> Pos {
-    let mut ret: Pos = 0;
+    let ret: Pos;
     let mut ip: *const c_uint;
     let mut val: c_uint;
     let mut h: c_uint;
@@ -34,9 +34,11 @@ pub unsafe fn insert_string_sse(s: *mut deflate_state, str: Pos, count: uInt) ->
 
         core::arch::asm!("crc32 {0:e}, {1:e}", inout(reg) h, in(reg) val, options(nomem, nostack));
 
-        ret = *(*s).head.add((h & (*s).hash_mask) as usize);
-        *(*s).prev.add(((str as uInt + idx) & (*s).w_mask) as usize) = ret;
-        *(*s).head.add((h & (*s).hash_mask) as usize) = (str as uInt + idx) as Pos;
+        if *(*s).head.add((h & (*s).hash_mask) as usize) as uInt != str as uInt + idx {
+            *(*s).prev.add(((str as uInt + idx) & (*s).w_mask) as usize) = *(*s).head.add((h & (*s).hash_mask) as usize);
+            *(*s).head.add((h & (*s).hash_mask) as usize) = (str as uInt + idx) as Pos;
+        }
     }
+    ret = *(*s).prev.add(((str as uInt).wrapping_add(count).wrapping_sub(1) & (*s).w_mask) as usize);
     ret
 }
