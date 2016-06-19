@@ -23,14 +23,16 @@ use core::ffi::c_uint;
  *    (except for the last MIN_MATCH-1 bytes of the input file).
  */
 unsafe fn insert_string_c(s: *mut deflate_state, str: Pos, count: c_uint) -> Pos {
-    let mut ret: Pos = 0;
+    let ret: Pos;
 
     for idx in 0..count {
         UPDATE_HASH!(s, (*s).ins_h, str as c_uint + idx);
-        ret = *(*s).head.add((*s).ins_h as usize);
-        *(*s).prev.add(((str as uInt + idx) & (*s).w_mask) as usize) = ret;
-        *(*s).head.add((*s).ins_h as usize) = (str as uInt + idx) as Pos;
+        if *(*s).head.add((*s).ins_h as usize) as uInt != str as uInt + idx {
+            *(*s).prev.add(((str as uInt + idx) & (*s).w_mask) as usize) = *(*s).head.add((*s).ins_h as usize);
+            *(*s).head.add((*s).ins_h as usize) = (str as uInt + idx) as Pos;
+        }
     }
+    ret = *(*s).prev.add(((str as uInt).wrapping_add(count).wrapping_sub(1) & (*s).w_mask) as usize);
     ret
 }
 
