@@ -1268,7 +1268,7 @@ unsafe fn compress_block(
     let mut dist: c_uint;   /* distance of matched string */
     let mut lc: c_int;      /* match length or unmatched char (if dist == 0) */
     let mut lx: c_uint = 0; /* running index in l_buf */
-    let mut code: c_uint;   /* the code to send */
+    let mut code: c_int;    /* the code to send */
     let mut extra: c_int;   /* number of extra bits to send */
 
     if (*s).last_lit != 0 {
@@ -1281,7 +1281,7 @@ unsafe fn compress_block(
                 Tracecv!((lc as u8).is_ascii_graphic(), " '{}' ", lc as u8 as char);
             } else {
                 /* Here, lc is the match length - MIN_MATCH */
-                code = _length_code[lc as usize] as c_uint;
+                code = _length_code[lc as usize] as c_int;
                 send_code!(s, code as usize + LITERALS + 1, ltree); /* send the length code */
                 extra = extra_lbits[code as usize];
                 if extra != 0 {
@@ -1289,8 +1289,8 @@ unsafe fn compress_block(
                     send_bits(s, lc, extra); /* send the extra length bits */
                 }
                 dist -= 1; /* dist is now the match distance - 1 */
-                code = d_code!(dist) as c_uint;
-                Assert!(code < D_CODES as c_uint, c"bad d_code");
+                code = d_code!(dist) as c_int;
+                Assert!(code < D_CODES as c_int, c"bad d_code");
 
                 send_code!(s, code, dtree); /* send the distance code */
                 extra = extra_dbits[code as usize];
