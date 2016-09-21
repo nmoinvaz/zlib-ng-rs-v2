@@ -88,7 +88,8 @@ pub enum inflate_mode {
         CHECK -> LENGTH -> DONE
  */
 
-/* state maintained between inflate() calls.  Approximately 10K bytes. */
+/* State maintained between inflate() calls -- approximately 7K bytes, not
+   including the allocated sliding window, which is up to 32K bytes. */
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct inflate_state {
