@@ -1708,6 +1708,7 @@ pub use crate::zutil::zError;
 pub use crate::inflate::inflateSyncPoint;
 pub use crate::crc32::get_crc_table;
 pub use crate::inflate::inflateUndermine;
+pub use crate::inflate::inflateValidate;
 pub use crate::inflate::inflateResetKeep;
 pub use crate::deflate::deflateResetKeep;
 #[cfg(all(any(windows, target_os = "cygwin"), feature = "with_gzfileop"))]
