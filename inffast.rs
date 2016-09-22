@@ -19,36 +19,6 @@ use crate::zutil::*;
 use core::ffi::{c_uchar, c_uint, c_ulong};
 use inflate_mode::*;
 
-/* Allow machine dependent optimization for post-increment or pre-increment.
-   Based on testing to date,
-   Pre-increment preferred for:
-   - PowerPC G3 (Adler)
-   - MIPS R5000 (Randers-Pehrson)
-   Post-increment preferred for:
-   - none
-   No measurable difference:
-   - Pentium III (Anderson)
-   - M68060 (Nikl)
- */
-#[cfg(feature = "postinc")]
-const OFF: usize = 0;
-#[cfg(feature = "postinc")]
-macro_rules! PUP {
-    ($a:expr) => {{
-        $a = $a.wrapping_add(1);
-        $a.wrapping_sub(1)
-    }};
-}
-#[cfg(not(feature = "postinc"))]
-const OFF: usize = 1;
-#[cfg(not(feature = "postinc"))]
-macro_rules! PUP {
-    ($a:expr) => {{
-        $a = $a.wrapping_add(1);
-        $a
-    }};
-}
-
 /* Return the low n bits of the bit accumulator (n < 16) */
 macro_rules! BITS {
     ($hold:ident, $n:expr) => {
@@ -130,9 +100,9 @@ pub unsafe fn inflate_fast(
 
     /* copy state to local variables */
     state = (*strm).state as *mut inflate_state;
-    r#in = (*strm).next_in.wrapping_sub(OFF);
+    r#in = (*strm).next_in;
     last = r#in.wrapping_add(((*strm).avail_in - 5) as usize);
-    out = (*strm).next_out.wrapping_sub(OFF);
+    out = (*strm).next_out;
     beg = out.wrapping_sub((start - (*strm).avail_out as c_ulong) as usize);
     end = out.wrapping_add(((*strm).avail_out - 257) as usize);
     #[cfg(feature = "inflate_strict")]
@@ -154,9 +124,11 @@ pub unsafe fn inflate_fast(
        input data or output space */
     'decode: loop {
         if bits < 15 {
-            hold += (*PUP!(r#in) as u32) << bits;
+            hold += (*r#in as u32) << bits;
+            r#in = r#in.add(1);
             bits += 8;
-            hold += (*PUP!(r#in) as u32) << bits;
+            hold += (*r#in as u32) << bits;
+            r#in = r#in.add(1);
             bits += 8;
         }
         here = *lcode.add((hold & lmask) as usize);
@@ -166,13 +138,15 @@ pub unsafe fn inflate_fast(
             if op == 0 { /* literal */
                 Tracecv!(here.val >= 0x20 && here.val < 0x7f, "inflate:         literal '{}'\n", here.val as u8 as char);
                 Tracecv!(here.val < 0x20 || here.val >= 0x7f, "inflate:         literal 0x{:02x}\n", here.val);
-                *PUP!(out) = here.val as c_uchar;
+                *out = here.val as c_uchar;
+                out = out.add(1);
             } else if op & 16 != 0 { /* length base */
                 len = here.val as c_uint;
                 op &= 15; /* number of extra bits */
                 if op != 0 {
                     if bits < op {
-                        hold += (*PUP!(r#in) as u32) << bits;
+                        hold += (*r#in as u32) << bits;
+                        r#in = r#in.add(1);
                         bits += 8;
                     }
                     len += BITS!(hold, op);
@@ -180,9 +154,11 @@ pub unsafe fn inflate_fast(
                 }
                 Tracevv!("inflate:         length {}\n", len);
                 if bits < 15 {
-                    hold += (*PUP!(r#in) as u32) << bits;
+                    hold += (*r#in as u32) << bits;
+                    r#in = r#in.add(1);
                     bits += 8;
-                    hold += (*PUP!(r#in) as u32) << bits;
+                    hold += (*r#in as u32) << bits;
+                    r#in = r#in.add(1);
                     bits += 8;
                 }
                 here = *dcode.add((hold & dmask) as usize);
@@ -193,10 +169,12 @@ pub unsafe fn inflate_fast(
                         dist = here.val as c_uint;
                         op &= 15; /* number of extra bits */
                         if bits < op {
-                            hold += (*PUP!(r#in) as u32) << bits;
+                            hold += (*r#in as u32) << bits;
+                            r#in = r#in.add(1);
                             bits += 8;
                             if bits < op {
-                                hold += (*PUP!(r#in) as u32) << bits;
+                                hold += (*r#in as u32) << bits;
+                                r#in = r#in.add(1);
                                 bits += 8;
                             }
                         }
@@ -222,7 +200,8 @@ pub unsafe fn inflate_fast(
                                 {
                                     if len <= op - whave {
                                         loop {
-                                            *PUP!(out) = 0;
+                                            *out = 0;
+                                            out = out.add(1);
                                             len -= 1;
                                             if len == 0 {
                                                 break;
@@ -232,7 +211,8 @@ pub unsafe fn inflate_fast(
                                     }
                                     len -= op - whave;
                                     loop {
-                                        *PUP!(out) = 0;
+                                        *out = 0;
+                                        out = out.add(1);
                                         op -= 1;
                                         if op <= whave {
                                             break;
@@ -241,7 +221,9 @@ pub unsafe fn inflate_fast(
                                     if op == 0 {
                                         from = out.wrapping_sub(dist as usize);
                                         loop {
-                                            *PUP!(out) = *PUP!(from);
+                                            *out = *from;
+                                            out = out.add(1);
+                                            from = from.add(1);
                                             len -= 1;
                                             if len == 0 {
                                                 break;
@@ -251,13 +233,15 @@ pub unsafe fn inflate_fast(
                                     }
                                 }
                             }
-                            from = window.wrapping_sub(OFF);
+                            from = window;
                             if wnext == 0 { /* very common case */
                                 from = from.wrapping_add((wsize - op) as usize);
                                 if op < len { /* some from window */
                                     len -= op;
                                     loop {
-                                        *PUP!(out) = *PUP!(from);
+                                        *out = *from;
+                                        out = out.add(1);
+                                        from = from.add(1);
                                         op -= 1;
                                         if op == 0 {
                                             break;
@@ -271,18 +255,22 @@ pub unsafe fn inflate_fast(
                                 if op < len { /* some from end of window */
                                     len -= op;
                                     loop {
-                                        *PUP!(out) = *PUP!(from);
+                                        *out = *from;
+                                        out = out.add(1);
+                                        from = from.add(1);
                                         op -= 1;
                                         if op == 0 {
                                             break;
                                         }
                                     }
-                                    from = window.wrapping_sub(OFF);
+                                    from = window;
                                     if wnext < len { /* some from start of window */
                                         op = wnext;
                                         len -= op;
                                         loop {
-                                            *PUP!(out) = *PUP!(from);
+                                            *out = *from;
+                                            out = out.add(1);
+                                            from = from.add(1);
                                             op -= 1;
                                             if op == 0 {
                                                 break;
@@ -296,7 +284,9 @@ pub unsafe fn inflate_fast(
                                 if op < len { /* some from window */
                                     len -= op;
                                     loop {
-                                        *PUP!(out) = *PUP!(from);
+                                        *out = *from;
+                                        out = out.add(1);
+                                        from = from.add(1);
                                         op -= 1;
                                         if op == 0 {
                                             break;
@@ -306,32 +296,52 @@ pub unsafe fn inflate_fast(
                                 }
                             }
                             while len > 2 {
-                                *PUP!(out) = *PUP!(from);
-                                *PUP!(out) = *PUP!(from);
-                                *PUP!(out) = *PUP!(from);
+                                *out = *from;
+                                out = out.add(1);
+                                from = from.add(1);
+                                *out = *from;
+                                out = out.add(1);
+                                from = from.add(1);
+                                *out = *from;
+                                out = out.add(1);
+                                from = from.add(1);
                                 len -= 3;
                             }
                             if len != 0 {
-                                *PUP!(out) = *PUP!(from);
+                                *out = *from;
+                                out = out.add(1);
+                                from = from.add(1);
                                 if len > 1 {
-                                    *PUP!(out) = *PUP!(from);
+                                    *out = *from;
+                                    out = out.add(1);
+                                    from = from.add(1);
                                 }
                             }
                         } else {
                             from = out.wrapping_sub(dist as usize); /* copy direct from output */
                             loop { /* minimum length is three */
-                                *PUP!(out) = *PUP!(from);
-                                *PUP!(out) = *PUP!(from);
-                                *PUP!(out) = *PUP!(from);
+                                *out = *from;
+                                out = out.add(1);
+                                from = from.add(1);
+                                *out = *from;
+                                out = out.add(1);
+                                from = from.add(1);
+                                *out = *from;
+                                out = out.add(1);
+                                from = from.add(1);
                                 len -= 3;
                                 if !(len > 2) {
                                     break;
                                 }
                             }
                             if len != 0 {
-                                *PUP!(out) = *PUP!(from);
+                                *out = *from;
+                                out = out.add(1);
+                                from = from.add(1);
                                 if len > 1 {
-                                    *PUP!(out) = *PUP!(from);
+                                    *out = *from;
+                                    out = out.add(1);
+                                    from = from.add(1);
                                 }
                             }
                         }
@@ -371,8 +381,8 @@ pub unsafe fn inflate_fast(
     hold &= (1 << bits) - 1;
 
     /* update state and return */
-    (*strm).next_in = r#in.wrapping_add(OFF);
-    (*strm).next_out = out.wrapping_add(OFF);
+    (*strm).next_in = r#in;
+    (*strm).next_out = out;
     (*strm).avail_in = (if r#in < last { 5 + last.offset_from(r#in) } else { 5 - r#in.offset_from(last) }) as c_uint;
     (*strm).avail_out = (if out < end { 257 + end.offset_from(out) } else { 257 - out.offset_from(end) }) as c_uint;
     (*state).hold = hold;
