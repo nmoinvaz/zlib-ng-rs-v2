@@ -120,9 +120,9 @@ pub unsafe fn inflate_table(
     let mask: c_uint;             /* mask for low root bits */
     let mut here: code = code(0, 0, 0); /* table entry for duplication */
     let mut next: *mut code;      /* next available space in table */
-    let mut base: *const u16;  /* base value table to use */
-    let mut extra: *const u16; /* extra bits table to use */
-    let end: c_int;               /* use base and extra for symbol > end */
+    let base: *const u16;  /* base value table to use */
+    let extra: *const u16; /* extra bits table to use */
+    let r#match: c_uint;          /* use base and extra for symbol >= match */
     let mut count: [u16; MAXBITS + 1] = [0; MAXBITS + 1]; /* number of codes of each length */
     let mut offs: [u16; MAXBITS + 1] = [0; MAXBITS + 1];  /* offsets in table for each length */
     static lbase: [u16; 31] = [ /* Length codes 257..285 base */
@@ -277,19 +277,17 @@ pub unsafe fn inflate_table(
         CODES => {
             extra = work; /* dummy value--not used */
             base = extra;
-            end = 19;
+            r#match = 20;
         }
         LENS => {
             base = lbase.as_ptr();
-            base = base.wrapping_sub(257);
             extra = lext.as_ptr();
-            extra = extra.wrapping_sub(257);
-            end = 256;
+            r#match = 257;
         }
         DISTS => {
             base = dbase.as_ptr();
             extra = dext.as_ptr();
-            end = -1;
+            r#match = 0;
         }
     }
 
@@ -315,12 +313,12 @@ pub unsafe fn inflate_table(
         /* create table entry */
         here.bits = (len - drop) as c_uchar;
         let symbol = *work.add(sym as usize);
-        if (symbol as c_int) < end {
+        if symbol as c_uint + 1 < r#match {
             here.op = 0;
             here.val = symbol;
-        } else if symbol as c_int > end {
-            here.op = *extra.wrapping_add(symbol as usize) as c_uchar;
-            here.val = *base.wrapping_add(symbol as usize);
+        } else if symbol as c_uint >= r#match {
+            here.op = *extra.add((symbol as c_uint - r#match) as usize) as c_uchar;
+            here.val = *base.add((symbol as c_uint - r#match) as usize);
         } else {
             here.op = 32 + 64; /* end of block */
             here.val = 0;
