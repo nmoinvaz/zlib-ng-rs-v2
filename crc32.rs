@@ -701,8 +701,8 @@ unsafe fn crc32_big(crc: u32, mut buf: *const c_uchar, mut len: z_off64_t) -> u3
 
     macro_rules! DOBIG4 {
         () => {
-            buf4 = buf4.wrapping_add(1);
             c ^= *buf4;
+            buf4 = buf4.add(1);
             c = crc_table[4][(c & 0xff) as usize] ^ crc_table[5][((c >> 8) & 0xff) as usize] ^
                 crc_table[6][((c >> 16) & 0xff) as usize] ^ crc_table[7][(c >> 24) as usize];
         };
@@ -718,7 +718,6 @@ unsafe fn crc32_big(crc: u32, mut buf: *const c_uchar, mut len: z_off64_t) -> u3
     }
 
     buf4 = buf as *const u32;
-    buf4 = buf4.wrapping_sub(1);
 
     #[cfg(not(feature = "unroll_less"))]
     while len >= 32 {
@@ -730,7 +729,6 @@ unsafe fn crc32_big(crc: u32, mut buf: *const c_uchar, mut len: z_off64_t) -> u3
         DOBIG4!();
         len -= 4;
     }
-    buf4 = buf4.wrapping_add(1);
     buf = buf4 as *const c_uchar;
 
     while len != 0 {
