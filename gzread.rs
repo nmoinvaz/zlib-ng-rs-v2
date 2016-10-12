@@ -12,11 +12,11 @@ use core::ptr::{copy_nonoverlapping, null, null_mut};
    This function needs to loop on read(), since read() is not guaranteed to
    read the number of bytes requested, depending on the type of descriptor. */
 unsafe fn gz_load(state: gz_statep, buf: *mut c_uchar, len: c_uint, have: *mut c_uint) -> c_int {
-    let mut ret: c_int;
+    let mut ret: isize;
 
     *have = 0;
     loop {
-        ret = read((*state).fd, buf.add(*have as usize) as *mut c_void, (len - *have) as usize) as c_int;
+        ret = read((*state).fd, buf.add(*have as usize) as *mut c_void, (len - *have) as usize);
         if ret <= 0 {
             break;
         }
