@@ -119,7 +119,7 @@ pub unsafe fn fill_window_sse(s: *mut deflate_state) {
             (*s).strm,
             (*s).window.add((*s).strstart as usize + (*s).lookahead as usize),
             more,
-        ) as c_uint;
+        );
         (*s).lookahead += n;
 
         /* Initialize the hash value now that we have some input: */
