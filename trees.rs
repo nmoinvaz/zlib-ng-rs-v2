@@ -704,20 +704,20 @@ unsafe fn gen_codes(
     bl_count: *mut u16, /* number of codes at each bit length */
 ) {
     let mut next_code: [u16; MAX_BITS + 1] = [0; MAX_BITS + 1]; /* next code value for each bit length */
-    let mut code: u16 = 0; /* running code value */
+    let mut code: c_uint = 0; /* running code value */
 
     /* The distribution counts are first used to generate the code values
      * without bit reversal.
      */
     for bits in 1..=MAX_BITS {
-        code = ((code as c_uint + *bl_count.add(bits - 1) as c_uint) << 1) as u16;
-        next_code[bits] = code;
+        code = (code + *bl_count.add(bits - 1) as c_uint) << 1;
+        next_code[bits] = code as u16;
     }
     /* Check that the bit counts in bl_count are consistent. The last code
      * must be all ones.
      */
     Assert!(
-        code as c_int + *bl_count.add(MAX_BITS) as c_int - 1 == (1 << MAX_BITS) - 1,
+        code + *bl_count.add(MAX_BITS) as c_uint - 1 == (1 << MAX_BITS) - 1,
         c"inconsistent bit counts"
     );
     Tracev!("\ngen_codes: max_code {} ", max_code);
@@ -1014,7 +1014,7 @@ unsafe fn build_bl_tree(s: *mut deflate_state) -> c_int {
         max_blindex -= 1;
     }
     /* Update opt_len to include the bit length tree and counts */
-    (*s).opt_len = (*s).opt_len.wrapping_add((3 * (max_blindex + 1) + 5 + 5 + 4) as c_ulong);
+    (*s).opt_len = (*s).opt_len.wrapping_add(3 * (max_blindex as c_ulong + 1) + 5 + 5 + 4);
     Tracev!("\ndyn trees: dyn {}, stat {}", (*s).opt_len, (*s).static_len);
 
     max_blindex
