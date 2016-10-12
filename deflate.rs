@@ -1574,7 +1574,7 @@ pub unsafe extern "C" fn deflateCopy(dest: *mut z_stream, source: *mut z_stream)
  * allocating a large strm->next_in buffer and copying from it.
  * (See also flush_pending()).
  */
-pub unsafe fn read_buf(strm: *mut z_stream, buf: *mut c_uchar, size: c_uint) -> c_int {
+pub unsafe fn read_buf(strm: *mut z_stream, buf: *mut c_uchar, size: c_uint) -> c_uint {
     let state = (*strm).state as *mut deflate_state;
     let mut len: u32 = (*strm).avail_in;
 
@@ -1598,7 +1598,7 @@ pub unsafe fn read_buf(strm: *mut z_stream, buf: *mut c_uchar, size: c_uint) -> 
     (*strm).next_in = (*strm).next_in.add(len as usize);
     (*strm).total_in += len as usize;
 
-    len as c_int
+    len
 }
 
 /* ===========================================================================
@@ -1787,7 +1787,7 @@ unsafe fn fill_window_c(s: *mut deflate_state) {
             (*s).strm,
             (*s).window.add((*s).strstart as usize + (*s).lookahead as usize),
             more,
-        ) as c_uint;
+        );
         (*s).lookahead += n;
 
         /* Initialize the hash value now that we have some input: */
@@ -1901,7 +1901,7 @@ unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state {
         (*s).lookahead = 0;
 
         /* Emit a stored block if pending_buf will be full: */
-        max_start = ((*s).block_start as c_ulong).wrapping_add(max_block_size);
+        max_start = max_block_size.wrapping_add((*s).block_start as c_ulong);
         if (*s).strstart == 0 || (*s).strstart as c_ulong >= max_start {
             /* strstart == 0 is possible when wraparound on 16-bit machine */
             (*s).lookahead = ((*s).strstart as c_ulong).wrapping_sub(max_start) as c_uint;
