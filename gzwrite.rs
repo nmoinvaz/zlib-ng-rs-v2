@@ -65,7 +65,7 @@ unsafe fn gz_init(state: gz_statep) -> c_int {
    ignore flush. */
 unsafe fn gz_comp(state: gz_statep, flush: c_int) -> c_int {
     let mut ret: c_int;
-    let mut got: c_int;
+    let mut got: isize;
     let mut have: c_uint;
     let strm: *mut z_stream = &raw mut (*state).strm;
 
@@ -76,7 +76,7 @@ unsafe fn gz_comp(state: gz_statep, flush: c_int) -> c_int {
 
     /* write directly if requested */
     if (*state).direct != 0 {
-        got = write((*state).fd, (*strm).next_in as *const c_void, (*strm).avail_in as usize) as c_int;
+        got = write((*state).fd, (*strm).next_in as *const c_void, (*strm).avail_in as usize);
         if got < 0 || got as c_uint != (*strm).avail_in {
             gz_error(state, Z_ERRNO, zstrerror());
             return -1;
@@ -94,7 +94,7 @@ unsafe fn gz_comp(state: gz_statep, flush: c_int) -> c_int {
             (flush != Z_FINISH || ret == Z_STREAM_END)) {
             have = (*strm).next_out.offset_from((*state).x.next) as c_uint;
             if have != 0 {
-                got = write((*state).fd, (*state).x.next as *const c_void, have as usize) as c_int;
+                got = write((*state).fd, (*state).x.next as *const c_void, have as usize);
                 if got < 0 || got as c_uint != have {
                     gz_error(state, Z_ERRNO, zstrerror());
                     return -1;
@@ -317,7 +317,7 @@ pub unsafe extern "C" fn gzputs(file: gzFile, str: *const c_char) -> c_int {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn gzvprintf(file: gzFile, format: *const c_char, va: VaList) -> c_int {
     let len: c_int;
-    let left: c_int;
+    let left: c_uint;
     let next: *mut c_char;
     let state: gz_statep;
     let strm: *mut z_stream;
@@ -353,7 +353,7 @@ pub unsafe extern "C" fn gzvprintf(file: gzFile, format: *const c_char, va: VaLi
     if (*strm).avail_in == 0 {
         (*strm).next_in = (*state).r#in;
     }
-    next = (*strm).next_in.add((*strm).avail_in as usize) as *mut c_char;
+    next = (*state).r#in.offset((*strm).next_in.offset_from((*state).r#in)).add((*strm).avail_in as usize) as *mut c_char;
     *next.add((*state).size as usize - 1) = 0;
     len = vsnprintf(next, (*state).size as usize, format, va);
 
@@ -366,14 +366,14 @@ pub unsafe extern "C" fn gzvprintf(file: gzFile, format: *const c_char, va: VaLi
     (*strm).avail_in += len as c_uint;
     (*state).x.pos += len as z_off64_t;
     if (*strm).avail_in >= (*state).size {
-        left = ((*strm).avail_in - (*state).size) as c_int;
+        left = (*strm).avail_in - (*state).size;
         (*strm).avail_in = (*state).size;
         if gz_comp(state, Z_NO_FLUSH) == -1 {
             return 0;
         }
         copy_nonoverlapping((*state).r#in.add((*state).size as usize), (*state).r#in, left as usize);
         (*strm).next_in = (*state).r#in;
-        (*strm).avail_in = left as c_uint;
+        (*strm).avail_in = left;
     }
     len
 }
