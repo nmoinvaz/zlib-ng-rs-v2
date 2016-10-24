@@ -705,7 +705,7 @@ pub unsafe extern "C" fn deflateInit2_(
     }
     if memLevel < 1 || memLevel > MAX_MEM_LEVEL || method != Z_DEFLATED ||
         windowBits < 8 || windowBits > 15 || level < 0 || level > 9 ||
-        strategy < 0 || strategy > Z_FIXED {
+        strategy < 0 || strategy > Z_FIXED || (windowBits == 8 && wrap != 1) {
         return Z_STREAM_ERROR;
     }
     if windowBits == 8 {
