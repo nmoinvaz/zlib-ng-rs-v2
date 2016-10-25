@@ -723,6 +723,7 @@ pub unsafe extern "C" fn deflateInit2_(
     }
     (*strm).state = s as *mut internal_state;
     (*s).strm = strm;
+    (*s).status = INIT_STATE; /* to pass state test in deflateReset() */
 
     (*s).wrap = wrap;
     (*s).gzhead = core::ptr::null_mut();
@@ -769,6 +770,27 @@ pub unsafe extern "C" fn deflateInit2_(
     deflateReset(strm)
 }
 
+/* =========================================================================
+ * Check for a valid deflate stream state. Return false if ok, true if not.
+ */
+unsafe fn deflateStateCheck(strm: *mut z_stream) -> bool {
+    let s: *mut deflate_state;
+    if strm.is_null() || (*strm).zalloc.is_none() || (*strm).zfree.is_none() {
+        return true;
+    }
+    s = (*strm).state as *mut deflate_state;
+    if s.is_null() || (*s).strm != strm || ((*s).status != INIT_STATE &&
+                                            (*s).status != EXTRA_STATE &&
+                                            (*s).status != NAME_STATE &&
+                                            (*s).status != COMMENT_STATE &&
+                                            (*s).status != HCRC_STATE &&
+                                            (*s).status != BUSY_STATE &&
+                                            (*s).status != FINISH_STATE) {
+        return true;
+    }
+    false
+}
+
 /* ========================================================================= */
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn deflateSetDictionary(
@@ -783,7 +805,7 @@ pub unsafe extern "C" fn deflateSetDictionary(
     let avail: c_uint;
     let next: *const c_uchar;
 
-    if strm.is_null() || (*strm).state.is_null() || dictionary.is_null() {
+    if deflateStateCheck(strm) || dictionary.is_null() {
         return Z_STREAM_ERROR;
     }
     s = (*strm).state as *mut deflate_state;
@@ -842,8 +864,7 @@ pub unsafe extern "C" fn deflateSetDictionary(
 pub unsafe extern "C" fn deflateResetKeep(strm: *mut z_stream) -> c_int {
     let s: *mut deflate_state;
 
-    if strm.is_null() || (*strm).state.is_null() ||
-        (*strm).zalloc.is_none() || (*strm).zfree.is_none() {
+    if deflateStateCheck(strm) {
         return Z_STREAM_ERROR;
     }
 
@@ -887,21 +908,17 @@ pub unsafe extern "C" fn deflateReset(strm: *mut z_stream) -> c_int {
 /* ========================================================================= */
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn deflateSetHeader(strm: *mut z_stream, head: gz_headerp) -> c_int {
-    if strm.is_null() || (*strm).state.is_null() {
+    if deflateStateCheck(strm) || (*((*strm).state as *mut deflate_state)).wrap != 2 {
         return Z_STREAM_ERROR;
     }
-    let s = (*strm).state as *mut deflate_state;
-    if (*s).wrap != 2 {
-        return Z_STREAM_ERROR;
-    }
-    (*s).gzhead = head;
+    (*((*strm).state as *mut deflate_state)).gzhead = head;
     Z_OK
 }
 
 /* ========================================================================= */
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn deflatePending(strm: *mut z_stream, pending: *mut u32, bits: *mut c_int) -> c_int {
-    if strm.is_null() || (*strm).state.is_null() {
+    if deflateStateCheck(strm) {
         return Z_STREAM_ERROR;
     }
     if !pending.is_null() {
@@ -919,7 +936,7 @@ pub unsafe extern "C" fn deflatePrime(strm: *mut z_stream, mut bits: c_int, mut 
     let s: *mut deflate_state;
     let mut put: c_int;
 
-    if strm.is_null() || (*strm).state.is_null() {
+    if deflateStateCheck(strm) {
         return Z_STREAM_ERROR;
     }
     s = (*strm).state as *mut deflate_state;
@@ -950,7 +967,7 @@ pub unsafe extern "C" fn deflateParams(strm: *mut z_stream, mut level: c_int, st
     let func: compress_func;
     let mut err: c_int = Z_OK;
 
-    if strm.is_null() || (*strm).state.is_null() {
+    if deflateStateCheck(strm) {
         return Z_STREAM_ERROR;
     }
     s = (*strm).state as *mut deflate_state;
@@ -992,7 +1009,7 @@ pub unsafe extern "C" fn deflateTune(
 ) -> c_int {
     let s: *mut deflate_state;
 
-    if strm.is_null() || (*strm).state.is_null() {
+    if deflateStateCheck(strm) {
         return Z_STREAM_ERROR;
     }
     s = (*strm).state as *mut deflate_state;
@@ -1032,7 +1049,7 @@ pub unsafe extern "C" fn deflateBound(strm: *mut z_stream, sourceLen: c_ulong) -
         .wrapping_add(sourceLen.wrapping_add(63) >> 6).wrapping_add(5);
 
     /* if can't get parameters, return conservative bound plus zlib wrapper */
-    if strm.is_null() || (*strm).state.is_null() {
+    if deflateStateCheck(strm) {
         return complen.wrapping_add(6);
     }
 
@@ -1137,8 +1154,7 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: c_int) -> c_int {
     let old_flush: c_int; /* value of flush param for previous deflate call */
     let s: *mut deflate_state;
 
-    if strm.is_null() || (*strm).state.is_null() ||
-        flush > Z_BLOCK || flush < 0 {
+    if deflateStateCheck(strm) || flush > Z_BLOCK || flush < 0 {
         return Z_STREAM_ERROR;
     }
     s = (*strm).state as *mut deflate_state;
@@ -1486,21 +1502,12 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: c_int) -> c_int {
 pub unsafe extern "C" fn deflateEnd(strm: *mut z_stream) -> c_int {
     let status: c_int;
 
-    if strm.is_null() || (*strm).state.is_null() {
+    if deflateStateCheck(strm) {
         return Z_STREAM_ERROR;
     }
     let state = (*strm).state as *mut deflate_state;
 
     status = (*state).status;
-    if status != INIT_STATE &&
-        status != EXTRA_STATE &&
-        status != NAME_STATE &&
-        status != COMMENT_STATE &&
-        status != HCRC_STATE &&
-        status != BUSY_STATE &&
-        status != FINISH_STATE {
-        return Z_STREAM_ERROR;
-    }
 
     /* Deallocate in reverse order of allocations: */
     TRY_FREE!(strm, (*state).pending_buf);
@@ -1523,7 +1530,7 @@ pub unsafe extern "C" fn deflateCopy(dest: *mut z_stream, source: *mut z_stream)
     let ss: *mut deflate_state;
     let overlay: *mut u16;
 
-    if source.is_null() || dest.is_null() || (*source).state.is_null() {
+    if deflateStateCheck(source) || dest.is_null() {
         return Z_STREAM_ERROR;
     }
 

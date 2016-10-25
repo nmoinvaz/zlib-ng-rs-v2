@@ -29,7 +29,7 @@ use inflate_mode::*;
 #[repr(C)]
 #[derive(Clone, Copy, PartialEq, PartialOrd)]
 pub enum inflate_mode {
-    HEAD,       /* i: waiting for magic header */
+    HEAD = 16180, /* i: waiting for magic header */
     FLAGS,      /* i: waiting for method and flags (gzip) */
     TIME,       /* i: waiting for modification time (gzip) */
     OS,         /* i: waiting for extra flags and operating system (gzip) */
@@ -93,6 +93,7 @@ pub enum inflate_mode {
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct inflate_state {
+    pub strm: *mut z_stream,    /* pointer back to this zlib stream */
     pub mode: inflate_mode,     /* current inflate mode */
     pub last: c_int,            /* true if processing last block */
     pub wrap: c_int,            /* bit 0 true for zlib, bit 1 true for gzip,
@@ -218,11 +219,25 @@ pub struct inflate_state {
  * The history for versions after 1.2.0 are in ChangeLog in zlib distribution.
  */
 
+unsafe fn inflateStateCheck(strm: *mut z_stream) -> bool {
+    let state: *mut inflate_state;
+    if strm.is_null() || (*strm).zalloc.is_none() || (*strm).zfree.is_none() {
+        return true;
+    }
+    state = (*strm).state as *mut inflate_state;
+    if state.is_null() || (*state).strm != strm {
+        return true;
+    }
+    /* An overwritten mode may not be one of the enum. */
+    let mode = (&raw const (*state).mode as *const c_int).read();
+    mode < HEAD as c_int || mode > SYNC as c_int
+}
+
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn inflateResetKeep(strm: *mut z_stream) -> c_int {
     let state: *mut inflate_state;
 
-    if strm.is_null() || (*strm).state.is_null() {
+    if inflateStateCheck(strm) {
         return Z_STREAM_ERROR;
     }
     state = (*strm).state as *mut inflate_state;
@@ -253,7 +268,7 @@ pub unsafe extern "C" fn inflateResetKeep(strm: *mut z_stream) -> c_int {
 pub unsafe extern "C" fn inflateReset(strm: *mut z_stream) -> c_int {
     let state: *mut inflate_state;
 
-    if strm.is_null() || (*strm).state.is_null() {
+    if inflateStateCheck(strm) {
         return Z_STREAM_ERROR;
     }
     state = (*strm).state as *mut inflate_state;
@@ -269,7 +284,7 @@ pub unsafe extern "C" fn inflateReset2(strm: *mut z_stream, mut windowBits: c_in
     let state: *mut inflate_state;
 
     /* get the state */
-    if strm.is_null() || (*strm).state.is_null() {
+    if inflateStateCheck(strm) {
         return Z_STREAM_ERROR;
     }
     state = (*strm).state as *mut inflate_state;
@@ -332,7 +347,9 @@ pub unsafe extern "C" fn inflateInit2_(
     }
     Tracev!("inflate: allocated\n");
     (*strm).state = state as *mut internal_state;
+    (*state).strm = strm;
     (*state).window = null_mut();
+    (*state).mode = HEAD; /* to pass state test in inflateReset2() */
     ret = inflateReset2(strm, windowBits);
     if ret != Z_OK {
         ZFREE!(strm, state);
@@ -350,7 +367,7 @@ pub unsafe extern "C" fn inflateInit_(strm: *mut z_stream, version: *const c_cha
 pub unsafe extern "C" fn inflatePrime(strm: *mut z_stream, bits: c_int, mut value: c_int) -> c_int {
     let state: *mut inflate_state;
 
-    if strm.is_null() || (*strm).state.is_null() {
+    if inflateStateCheck(strm) {
         return Z_STREAM_ERROR;
     }
     state = (*strm).state as *mut inflate_state;
@@ -463,9 +480,10 @@ unsafe fn fixedtables(state: *mut inflate_state) {
 pub unsafe extern "C" fn makefixed() {
     let mut low: c_uint;
     let mut size: c_uint;
-    let mut state: inflate_state = core::mem::zeroed();
+    let mut room: core::mem::MaybeUninit<inflate_state> = core::mem::MaybeUninit::uninit();
+    let state: *mut inflate_state = room.as_mut_ptr();
 
-    fixedtables(&raw mut state);
+    fixedtables(state);
     println!("/* inffixed.rs -- table for decoding fixed codes");
     println!(" * Generated automatically by makefixed().");
     println!(" */");
@@ -484,7 +502,7 @@ pub unsafe extern "C" fn makefixed() {
         if (low % 7) == 0 {
             print!("\n    ");
         }
-        let this = *state.lencode.add(low as usize);
+        let this = *(*state).lencode.add(low as usize);
         print!("code({},{},{})", if (low & 127) == 99 { 64 } else { this.op }, this.bits, this.val);
         low += 1;
         if low == size {
@@ -500,7 +518,7 @@ pub unsafe extern "C" fn makefixed() {
         if (low % 6) == 0 {
             print!("\n    ");
         }
-        let this = *state.distcode.add(low as usize);
+        let this = *(*state).distcode.add(low as usize);
         print!("code({},{},{})", this.op, this.bits, this.val);
         low += 1;
         if low == size {
@@ -771,7 +789,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
         };
     }
 
-    if strm.is_null() || (*strm).state.is_null() || (*strm).next_out.is_null() ||
+    if inflateStateCheck(strm) || (*strm).next_out.is_null() ||
         ((*strm).next_in.is_null() && (*strm).avail_in != 0) {
         return Z_STREAM_ERROR;
     }
@@ -1558,7 +1576,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn inflateEnd(strm: *mut z_stream) -> c_int {
     let state: *mut inflate_state;
-    if strm.is_null() || (*strm).state.is_null() || (*strm).zfree.is_none() {
+    if inflateStateCheck(strm) {
         return Z_STREAM_ERROR;
     }
     state = (*strm).state as *mut inflate_state;
@@ -1576,7 +1594,7 @@ pub unsafe extern "C" fn inflateGetDictionary(strm: *mut z_stream, dictionary: *
     let state: *mut inflate_state;
 
     /* check state */
-    if strm.is_null() || (*strm).state.is_null() {
+    if inflateStateCheck(strm) {
         return Z_STREAM_ERROR;
     }
     state = (*strm).state as *mut inflate_state;
@@ -1599,7 +1617,7 @@ pub unsafe extern "C" fn inflateSetDictionary(strm: *mut z_stream, dictionary: *
     let ret: c_int;
 
     /* check state */
-    if strm.is_null() || (*strm).state.is_null() {
+    if inflateStateCheck(strm) {
         return Z_STREAM_ERROR;
     }
     state = (*strm).state as *mut inflate_state;
@@ -1633,7 +1651,7 @@ pub unsafe extern "C" fn inflateGetHeader(strm: *mut z_stream, head: gz_headerp)
     let state: *mut inflate_state;
 
     /* check state */
-    if strm.is_null() || (*strm).state.is_null() {
+    if inflateStateCheck(strm) {
         return Z_STREAM_ERROR;
     }
     state = (*strm).state as *mut inflate_state;
@@ -1687,7 +1705,7 @@ pub unsafe extern "C" fn inflateSync(strm: *mut z_stream) -> c_int {
     let state: *mut inflate_state;
 
     /* check parameters */
-    if strm.is_null() || (*strm).state.is_null() {
+    if inflateStateCheck(strm) {
         return Z_STREAM_ERROR;
     }
     state = (*strm).state as *mut inflate_state;
@@ -1742,7 +1760,7 @@ pub unsafe extern "C" fn inflateSync(strm: *mut z_stream) -> c_int {
 pub unsafe extern "C" fn inflateSyncPoint(strm: *mut z_stream) -> c_int {
     let state: *mut inflate_state;
 
-    if strm.is_null() || (*strm).state.is_null() {
+    if inflateStateCheck(strm) {
         return Z_STREAM_ERROR;
     }
     state = (*strm).state as *mut inflate_state;
@@ -1757,8 +1775,7 @@ pub unsafe extern "C" fn inflateCopy(dest: *mut z_stream, source: *mut z_stream)
     let wsize: c_uint;
 
     /* check input */
-    if dest.is_null() || source.is_null() || (*source).state.is_null() ||
-        (*source).zalloc.is_none() || (*source).zfree.is_none() {
+    if inflateStateCheck(source) || dest.is_null() {
         return Z_STREAM_ERROR;
     }
     state = (*source).state as *mut inflate_state;
@@ -1780,6 +1797,7 @@ pub unsafe extern "C" fn inflateCopy(dest: *mut z_stream, source: *mut z_stream)
     /* copy state */
     copy_nonoverlapping(source as *const c_uchar, dest as *mut c_uchar, size_of::<z_stream>());
     copy_nonoverlapping(state as *const c_uchar, copy as *mut c_uchar, size_of::<inflate_state>());
+    (*copy).strm = dest;
     let codes = &raw const (*state).codes as usize;
     let copied = &raw mut (*copy).codes as *mut u8;
     if (*state).lencode >= codes as *const code &&
@@ -1801,7 +1819,7 @@ pub unsafe extern "C" fn inflateCopy(dest: *mut z_stream, source: *mut z_stream)
 pub unsafe extern "C" fn inflateUndermine(strm: *mut z_stream, subvert: c_int) -> c_int {
     let state: *mut inflate_state;
 
-    if strm.is_null() || (*strm).state.is_null() {
+    if inflateStateCheck(strm) {
         return Z_STREAM_ERROR;
     }
     state = (*strm).state as *mut inflate_state;
@@ -1821,7 +1839,7 @@ pub unsafe extern "C" fn inflateUndermine(strm: *mut z_stream, subvert: c_int) -
 pub unsafe extern "C" fn inflateValidate(strm: *mut z_stream, check: c_int) -> c_int {
     let state: *mut inflate_state;
 
-    if strm.is_null() || (*strm).state.is_null() {
+    if inflateStateCheck(strm) {
         return Z_STREAM_ERROR;
     }
     state = (*strm).state as *mut inflate_state;
@@ -1837,7 +1855,7 @@ pub unsafe extern "C" fn inflateValidate(strm: *mut z_stream, check: c_int) -> c
 pub unsafe extern "C" fn inflateMark(strm: *mut z_stream) -> c_long {
     let state: *mut inflate_state;
 
-    if strm.is_null() || (*strm).state.is_null() {
+    if inflateStateCheck(strm) {
         return -65536;
     }
     state = (*strm).state as *mut inflate_state;
