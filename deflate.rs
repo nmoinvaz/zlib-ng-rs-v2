@@ -1538,7 +1538,9 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: c_int) -> c_int {
         (flush != Z_NO_FLUSH && (*s).status != FINISH_STATE) {
         let bstate: block_state;
 
-        bstate = if (*s).strategy == Z_HUFFMAN_ONLY {
+        bstate = if (*s).level == 0 {
+            deflate_stored(s, flush)
+        } else if (*s).strategy == Z_HUFFMAN_ONLY {
             deflate_huff(s, flush)
         } else if (*s).strategy == Z_RLE {
             deflate_rle(s, flush)
