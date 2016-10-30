@@ -75,6 +75,7 @@ x86_quick_strategy = []
 x86_sse2_fill_window = []
 x86_sse4_2_crc_hash = []
 zlib_compat = []
+zlib_debug = []
 
 [profile.dev]
 panic = "abort"
