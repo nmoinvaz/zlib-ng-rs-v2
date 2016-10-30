@@ -1063,12 +1063,20 @@ pub unsafe fn _tr_stored_block(
     last: c_int,     /* one if this is the last block for a file */
 ) {
     send_bits(s, (STORED_BLOCK << 1) + last, 3); /* send block type */
+    bi_windup(s);        /* align on byte boundary */
+    put_short!(s, stored_len as u16);
+    put_short!(s, !stored_len as u16);
+    if stored_len != 0 {
+        core::ptr::copy_nonoverlapping(buf, (*s).pending_buf.add((*s).pending as usize), stored_len as usize);
+    }
+    (*s).pending += stored_len as c_uint;
     #[cfg(feature = "debug")]
     {
         (*s).compressed_len = ((*s).compressed_len + 3 + 7) & !7;
         (*s).compressed_len += (stored_len + 4) << 3;
+        (*s).bits_sent += 2 * 16;
+        (*s).bits_sent += stored_len << 3;
     }
-    copy_block(s, buf, stored_len as c_uint, 1); /* with header */
 }
 
 /* ===========================================================================
@@ -1405,36 +1413,5 @@ pub unsafe fn bi_windup(s: *mut deflate_state) {
     #[cfg(feature = "debug")]
     {
         (*s).bits_sent = ((*s).bits_sent + 7) & !7;
-    }
-}
-
-/* ===========================================================================
- * Copy a stored block, storing first the length and its
- * one's complement if requested.
- */
-unsafe fn copy_block(
-    s: *mut deflate_state,
-    mut buf: *mut c_uchar, /* the input data */
-    mut len: c_uint,    /* its length */
-    header: c_int,      /* true if block header must be written */
-) {
-    bi_windup(s);          /* align on byte boundary */
-
-    if header != 0 {
-        put_short!(s, len as u16);
-        put_short!(s, !len as u16);
-        #[cfg(feature = "debug")]
-        {
-            (*s).bits_sent += 2 * 16;
-        }
-    }
-    #[cfg(feature = "debug")]
-    {
-        (*s).bits_sent += (len as c_ulong) << 3;
-    }
-    while len != 0 {
-        len -= 1;
-        put_byte!(s, *buf);
-        buf = buf.add(1);
     }
 }
