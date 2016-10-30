@@ -8,6 +8,8 @@
  * OUT assertion: the match length is not greater than s->lookahead
  */
 
+#[cfg(all(feature = "unaligned_ok", target_env = "msvc"))]
+use crate::ctzl::ctzl;
 use crate::deflate::*;
 use crate::zutil::*;
 #[cfg(all(
@@ -389,24 +391,6 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
  *       -------------------------------------------------
  */
 
-/* core::arch has this only for code compiled with BMI1 */
-#[cfg(all(feature = "unaligned_ok", target_env = "msvc", feature = "x86_cpuid", any(target_arch = "x86", target_arch = "x86_64")))]
-#[inline(always)]
-unsafe fn _tzcnt_u32(value: u32) -> u32 {
-    let count: u32;
-    core::arch::asm!("tzcnt {0:e}, {1:e}", out(reg) count, in(reg) value, options(pure, nomem, nostack));
-    count
-}
-
-#[cfg(all(feature = "unaligned_ok", target_env = "msvc"))]
-#[inline(always)]
-unsafe fn ctzl(value: c_ulong) -> c_ulong {
-    #[cfg(all(feature = "x86_cpuid", any(target_arch = "x86", target_arch = "x86_64")))]
-    if crate::x86::x86_cpu_has_tzcnt != 0 {
-        return _tzcnt_u32(value);
-    }
-    value.trailing_zeros() as c_ulong
-}
 #[cfg(all(feature = "unaligned_ok", feature = "have_builtin_ctzl", target_endian = "little", not(target_env = "msvc")))]
 #[inline(always)]
 unsafe fn ctzl(value: c_ulong) -> c_uint {
