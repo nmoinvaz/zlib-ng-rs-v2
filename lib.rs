@@ -14,7 +14,8 @@ mod crc_folding;
 #[path = "arch/x86/crc_pclmulqdq.rs"]
 mod crc_pclmulqdq;
 #[cfg(all(feature = "unaligned_ok", target_env = "msvc"))]
-#[path = "arch/x86/ctzl.rs"]
+#[cfg_attr(target_arch = "arm", path = "arch/arm/ctzl.rs")]
+#[cfg_attr(not(target_arch = "arm"), path = "arch/x86/ctzl.rs")]
 mod ctzl;
 mod deflate;
 mod deflate_fast;
