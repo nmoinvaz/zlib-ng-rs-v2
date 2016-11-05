@@ -500,7 +500,7 @@ pub unsafe fn send_bits(
 }
 
 /* deflate.rs -- compress data using the deflation algorithm
- * Copyright (C) 1995-2013 Jean-loup Gailly and Mark Adler
+ * Copyright (C) 1995-2016 Jean-loup Gailly and Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -551,7 +551,7 @@ pub unsafe fn send_bits(
 /* @(#) $Id$ */
 
 #[used]
-pub static deflate_copyright: [u8; 70] = *b" deflate 1.2.8.f Copyright 1995-2013 Jean-loup Gailly and Mark Adler \0";
+pub static deflate_copyright: [u8; 70] = *b" deflate 1.2.8.f Copyright 1995-2016 Jean-loup Gailly and Mark Adler \0";
 /*
   If you use the zlib library in a product, an acknowledgment is welcome
   in the documentation of your product. If for some reason you cannot
@@ -637,6 +637,74 @@ macro_rules! CLEAR_HASH {
         *(*$s).head.add(((*$s).hash_size - 1) as usize) = NIL as Pos;
         write_bytes((*$s).head as *mut c_uchar, 0, ((*$s).hash_size - 1) as usize * size_of::<Pos>());
     };
+}
+
+/* ===========================================================================
+ * Slide the hash table when sliding the window down (could be avoided with 32
+ * bit values at the expense of memory usage). We slide even when level == 0 to
+ * keep the hash table consistent if we switch back to level > 0 later.
+ */
+unsafe fn slide_hash(s: *mut deflate_state) {
+    let mut n: c_uint;
+    let mut p: *mut Pos;
+    let wsize: c_uint = (*s).w_size;
+
+    n = (*s).hash_size;
+    p = (*s).head.add(n as usize);
+    #[cfg(feature = "not_tweak_compiler")]
+    loop {
+        p = p.sub(1);
+        let m = *p as c_uint;
+        *p = if m >= wsize { m - wsize } else { NIL } as Pos;
+        n -= 1;
+        if n == 0 {
+            break;
+        }
+    }
+    /* As of I make this change, gcc (4.8.*) isn't able to vectorize
+     * this hot loop using saturated-subtraction on x86-64 architecture.
+     * To avoid this defect, we can change the loop such that
+     *    o. the pointer advance forward, and
+     *    o. demote the variable 'm' to be local to the loop, and
+     *       choose type "Pos" (instead of 'unsigned int') for the
+     *       variable to avoid unncessary zero-extension.
+     */
+    #[cfg(not(feature = "not_tweak_compiler"))]
+    {
+        let mut q: *mut Pos = p.sub(n as usize);
+        for _ in 0..n {
+            let m: Pos = *q;
+            let t: Pos = wsize as Pos;
+            *q = if m >= t { m - t } else { NIL as Pos };
+            q = q.add(1);
+        }
+    }
+
+    n = wsize;
+    p = (*s).prev.add(n as usize);
+    #[cfg(feature = "not_tweak_compiler")]
+    loop {
+        p = p.sub(1);
+        let m = *p as c_uint;
+        *p = if m >= wsize { m - wsize } else { NIL } as Pos;
+        /* If n is not on any hash chain, prev[n] is garbage but
+         * its value will never be used.
+         */
+        n -= 1;
+        if n == 0 {
+            break;
+        }
+    }
+    #[cfg(not(feature = "not_tweak_compiler"))]
+    {
+        let mut q: *mut Pos = p.sub(n as usize);
+        for _ in 0..n {
+            let m: Pos = *q;
+            let t: Pos = wsize as Pos;
+            *q = if m >= t { m - t } else { NIL as Pos };
+            q = q.add(1);
+        }
+    }
 }
 
 /* ========================================================================= */
@@ -999,6 +1067,15 @@ pub unsafe extern "C" fn deflateParams(strm: *mut z_stream, mut level: c_int, st
         }
     }
     if (*s).level != level {
+        if (*s).level == 0 && (*s).matches != 0 {
+            if (*s).matches == 1 {
+                slide_hash(s);
+            } else {
+                *(*s).head.add(((*s).hash_size - 1) as usize) = NIL as Pos;
+            }
+            write_bytes((*s).head as *mut c_uchar, 0, ((*s).hash_size - 1) as usize * size_of::<Pos>());
+            (*s).matches = 0;
+        }
         (*s).level = level;
         (*s).max_lazy_match = configuration_table[level as usize].max_lazy as c_uint;
         (*s).good_match = configuration_table[level as usize].good_length as c_uint;
@@ -1132,10 +1209,10 @@ unsafe fn putShortMSB(s: *mut deflate_state, b: u16) {
 }
 
 /* =========================================================================
- * Flush as much pending output as possible. All deflate() output goes
- * through this function so some applications may wish to modify it
- * to avoid allocating a large strm->next_out buffer and copying into it.
- * (See also read_buf()).
+ * Flush as much pending output as possible. All deflate() output, except for
+ * some deflate_stored() output, goes through this function so some
+ * applications may wish to modify it to avoid allocating a large
+ * strm->next_out buffer and copying into it. (See also read_buf()).
  */
 pub unsafe fn flush_pending(strm: *mut z_stream) {
     let mut len: u32;
@@ -1711,7 +1788,6 @@ pub unsafe fn fill_window(s: *mut deflate_state) {
 
 unsafe fn fill_window_c(s: *mut deflate_state) {
     let mut n: c_uint;
-    let mut p: *mut Pos;
     let mut more: c_uint; /* Amount of free space at the end of the window. */
     let wsize: c_uint = (*s).w_size;
 
@@ -1725,75 +1801,13 @@ unsafe fn fill_window_c(s: *mut deflate_state) {
          */
         if (*s).strstart >= wsize + MAX_DIST!(s) {
 
-            copy_nonoverlapping((*s).window.add(wsize as usize), (*s).window, wsize as usize);
+            copy_nonoverlapping((*s).window.add(wsize as usize), (*s).window, (wsize - more) as usize);
             (*s).match_start = (*s).match_start.wrapping_sub(wsize);
             (*s).strstart -= wsize; /* we now have strstart >= MAX_DIST */
 
             (*s).block_start -= wsize as c_long;
 
-            /* Slide the hash table (could be avoided with 32 bit values
-               at the expense of memory usage). We slide even when level == 0
-               to keep the hash table consistent if we switch back to level > 0
-               later. (Using level 0 permanently is not an optimal usage of
-               zlib, so we don't care about this pathological case.)
-             */
-            n = (*s).hash_size;
-            p = (*s).head.add(n as usize);
-            #[cfg(feature = "not_tweak_compiler")]
-            loop {
-                p = p.sub(1);
-                let m = *p as c_uint;
-                *p = if m >= wsize { m - wsize } else { NIL } as Pos;
-                n -= 1;
-                if n == 0 {
-                    break;
-                }
-            }
-            /* As of I make this change, gcc (4.8.*) isn't able to vectorize
-             * this hot loop using saturated-subtraction on x86-64 architecture.
-             * To avoid this defect, we can change the loop such that
-             *    o. the pointer advance forward, and
-             *    o. demote the variable 'm' to be local to the loop, and
-             *       choose type "Pos" (instead of 'unsigned int') for the
-             *       variable to avoid unncessary zero-extension.
-             */
-            #[cfg(not(feature = "not_tweak_compiler"))]
-            {
-                let mut q: *mut Pos = p.sub(n as usize);
-                for _ in 0..n {
-                    let m: Pos = *q;
-                    let t: Pos = wsize as Pos;
-                    *q = if m >= t { m - t } else { NIL as Pos };
-                    q = q.add(1);
-                }
-            }
-
-            n = wsize;
-            p = (*s).prev.add(n as usize);
-            #[cfg(feature = "not_tweak_compiler")]
-            loop {
-                p = p.sub(1);
-                let m = *p as c_uint;
-                *p = if m >= wsize { m - wsize } else { NIL } as Pos;
-                /* If n is not on any hash chain, prev[n] is garbage but
-                 * its value will never be used.
-                 */
-                n -= 1;
-                if n == 0 {
-                    break;
-                }
-            }
-            #[cfg(not(feature = "not_tweak_compiler"))]
-            {
-                let mut q: *mut Pos = p.sub(n as usize);
-                for _ in 0..n {
-                    let m: Pos = *q;
-                    let t: Pos = wsize as Pos;
-                    *q = if m >= t { m - t } else { NIL as Pos };
-                    q = q.add(1);
-                }
-            }
-
+            slide_hash(s);
             more += wsize;
         }
         if (*(*s).strm).avail_in == 0 {
@@ -1889,71 +1903,192 @@ unsafe fn fill_window_c(s: *mut deflate_state) {
 /* ===========================================================================
  * Copy without compression as much as possible from the input stream, return
  * the current block state.
- * This function does not insert new strings in the dictionary since
- * uncompressible data is probably not useful. This function is used
- * only for the level=0 compression option.
- * NOTE: this function should be optimized to avoid extra copying from
- * window to pending_buf.
+ *
+ * In case deflateParams() is used to later switch to a non-zero compression
+ * level, s->matches (otherwise unused when storing) keeps track of the number
+ * of hash table slides to perform. If s->matches is 1, then one hash table
+ * slide will be done when switching. If s->matches is 2, the maximum value
+ * allowed here, then the hash table will be cleared, since two or more slides
+ * is the same as a clear.
+ *
+ * deflate_stored() is written to minimize the number of times an input byte is
+ * copied. It is most efficient with large input and output buffers, which
+ * maximizes the opportunites to have a single copy from next_in to next_out.
  */
 unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state {
-    /* Stored blocks are limited to 0xffff bytes, pending_buf is limited
-     * to pending_buf_size, and each stored block has a 5 byte header:
+    /* Smallest worthy block size when not flushing or finishing. By default
+     * this is 32K. This can be as small as 507 bytes for memLevel == 1. For
+     * large input and output buffers, the stored block size will be larger.
      */
-    let mut max_block_size: c_ulong = 0xffff;
-    let mut max_start: c_ulong;
+    let mut min_block: c_uint = MIN!((*s).pending_buf_size - 5, (*s).w_size as c_ulong) as c_uint;
 
-    if max_block_size > (*s).pending_buf_size - 5 {
-        max_block_size = ((*s).pending_buf_size - 5) as u32 as c_ulong;
-    }
-
-    /* Copy as much as possible from input to output: */
+    /* Copy as many min_block or larger stored blocks directly to next_out as
+     * possible. If flushing, copy the remaining available input to next_out as
+     * stored blocks, if there is enough space.
+     */
+    let mut len: c_uint;
+    let mut left: c_uint;
+    let mut have: c_uint;
+    let mut last: c_int;
+    let mut used: c_uint = (*(*s).strm).avail_in;
     loop {
-        /* Fill the window as much as possible: */
-        if (*s).lookahead <= 1 {
-
-            Assert!(
-                (*s).strstart < (*s).w_size + MAX_DIST!(s) || (*s).block_start >= (*s).w_size as c_long,
-                c"slide too late"
-            );
-
-            fill_window(s);
-            if (*s).lookahead == 0 && flush == Z_NO_FLUSH {
-                return need_more;
-            }
-
-            if (*s).lookahead == 0 {
-                break; /* flush the current block */
-            }
-        }
-        Assert!((*s).block_start >= 0, c"block gone");
-
-        (*s).strstart += (*s).lookahead;
-        (*s).lookahead = 0;
-
-        /* Emit a stored block if pending_buf will be full: */
-        max_start = max_block_size.wrapping_add((*s).block_start as c_ulong);
-        if (*s).strstart == 0 || (*s).strstart as c_ulong >= max_start {
-            /* strstart == 0 is possible when wraparound on 16-bit machine */
-            (*s).lookahead = ((*s).strstart as c_ulong).wrapping_sub(max_start) as c_uint;
-            (*s).strstart = max_start as c_uint;
-            FLUSH_BLOCK!(s, false);
-        }
-        /* Flush if we may have to slide, otherwise block_start may become
-         * negative and the data will be gone:
+        /* Set len to the maximum size block that we can copy directly with the
+         * available input data and output space. Set left to how much of that
+         * would be copied from what's left in the window.
          */
-        if (*s).strstart.wrapping_sub((*s).block_start as c_uint) >= MAX_DIST!(s) {
-            FLUSH_BLOCK!(s, false);
+        len = MAX_STORED; /* maximum deflate stored block length */
+        have = ((*s).bi_valid as c_uint + 42) >> 3; /* number of header bytes */
+            /* maximum stored block length that will fit in avail_out: */
+        have = if (*(*s).strm).avail_out > have { (*(*s).strm).avail_out - have } else { 0 };
+        left = ((*s).strstart as c_long - (*s).block_start) as c_uint; /* bytes left in window */
+        if len as c_ulong > left as c_ulong + (*(*s).strm).avail_in as c_ulong {
+            len = left + (*(*s).strm).avail_in; /* limit len to the input */
+        }
+        if len > have {
+            len = have; /* limit len to the output */
+        }
+        if left > len {
+            left = len; /* limit window pull to len */
+        }
+
+        /* If the stored block would be less than min_block in length, or if
+         * unable to copy all of the available input when flushing, then try
+         * copying to the window and the pending buffer instead. Also don't
+         * write an empty block when flushing -- deflate() does that.
+         */
+        if len < min_block && (len == 0 || flush == Z_NO_FLUSH || len - left != (*(*s).strm).avail_in) {
+            break;
+        }
+
+        /* Make a dummy stored block in pending to get the header bytes,
+         * including any pending bits. This also updates the debugging counts.
+         */
+        last = (flush == Z_FINISH && len - left == (*(*s).strm).avail_in) as c_int;
+        _tr_stored_block(s, core::ptr::null_mut(), 0, last);
+
+        /* Replace the lengths in the dummy stored block with len. */
+        *(*s).pending_buf.add((*s).pending as usize - 4) = len as c_uchar;
+        *(*s).pending_buf.add((*s).pending as usize - 3) = (len >> 8) as c_uchar;
+        *(*s).pending_buf.add((*s).pending as usize - 2) = !len as c_uchar;
+        *(*s).pending_buf.add((*s).pending as usize - 1) = (!len >> 8) as c_uchar;
+
+        /* Write the stored block header bytes. */
+        flush_pending((*s).strm);
+
+        /* Update debugging counts for the data about to be copied. */
+        #[cfg(feature = "zlib_debug")]
+        {
+            (*s).compressed_len += (len << 3) as c_ulong;
+            (*s).bits_sent += (len << 3) as c_ulong;
+        }
+
+        /* Copy uncompressed bytes from the window to next_out. */
+        if left != 0 {
+            copy_nonoverlapping((*s).window.offset((*s).block_start as isize), (*(*s).strm).next_out, left as usize);
+            (*(*s).strm).next_out = (*(*s).strm).next_out.add(left as usize);
+            (*(*s).strm).avail_out -= left;
+            (*(*s).strm).total_out += left as usize;
+            (*s).block_start += left as c_long;
+            len -= left;
+        }
+
+        /* Copy uncompressed bytes directly from next_in to next_out, updating
+         * the check value.
+         */
+        if len != 0 {
+            read_buf((*s).strm, (*(*s).strm).next_out, len);
+            (*(*s).strm).next_out = (*(*s).strm).next_out.add(len as usize);
+            (*(*s).strm).avail_out -= len;
+            (*(*s).strm).total_out += len as usize;
         }
     }
-    (*s).insert = 0;
-    if flush == Z_FINISH {
-        FLUSH_BLOCK!(s, true);
-        return finish_done;
+
+    /* Update the sliding window with the last s->w_size bytes of the copied
+     * data, or append all of the copied data to the existing window if less
+     * than s->w_size bytes were copied. Also update the number of bytes to
+     * insert in the hash tables, in the event that deflateParams() switches to
+     * a non-zero compression level.
+     */
+    used -= (*(*s).strm).avail_in; /* number of input bytes directly copied */
+    if used != 0 {
+        /* If any input was used, then no unused input remains in the window,
+         * therefore s->block_start == s->strstart.
+         */
+        if used >= (*s).w_size { /* supplant the previous history */
+            (*s).matches = 2; /* clear hash */
+            copy_nonoverlapping((*(*s).strm).next_in.sub((*s).w_size as usize), (*s).window, (*s).w_size as usize);
+            (*s).strstart = (*s).w_size;
+        } else {
+            if (*s).window_size - (*s).strstart as c_ulong <= used as c_ulong {
+                /* Slide the window down. */
+                (*s).strstart -= (*s).w_size;
+                copy_nonoverlapping((*s).window.add((*s).w_size as usize), (*s).window, (*s).strstart as usize);
+                if (*s).matches < 2 {
+                    (*s).matches += 1; /* add a pending slide_hash() */
+                }
+            }
+            copy_nonoverlapping((*(*s).strm).next_in.sub(used as usize), (*s).window.add((*s).strstart as usize), used as usize);
+            (*s).strstart += used;
+        }
+        (*s).block_start = (*s).strstart as c_long;
+        (*s).insert += MIN!(used, (*s).w_size - (*s).insert);
     }
-    if (*s).strstart as c_long > (*s).block_start {
-        FLUSH_BLOCK!(s, false);
+
+    /* If flushing or finishing and all input has been consumed, then done. If
+     * the code above couldn't write a complete block to next_out, then the
+     * code following this won't be able to either.
+     */
+    if flush != Z_NO_FLUSH && (*(*s).strm).avail_in == 0 &&
+        (*s).strstart as c_long == (*s).block_start {
+        return if flush == Z_FINISH { finish_done } else { block_done };
     }
-    block_done
+
+    /* Fill the window with any remaining input. */
+    have = ((*s).window_size - (*s).strstart as c_ulong - 1) as c_uint;
+    if (*(*s).strm).avail_in > have && (*s).block_start >= (*s).w_size as c_long {
+        /* Slide the window down. */
+        (*s).block_start -= (*s).w_size as c_long;
+        (*s).strstart -= (*s).w_size;
+        copy_nonoverlapping((*s).window.add((*s).w_size as usize), (*s).window, (*s).strstart as usize);
+        if (*s).matches < 2 {
+            (*s).matches += 1; /* add a pending slide_hash() */
+        }
+        have += (*s).w_size; /* more space now */
+    }
+    if have > (*(*s).strm).avail_in {
+        have = (*(*s).strm).avail_in;
+    }
+    if have != 0 {
+        read_buf((*s).strm, (*s).window.add((*s).strstart as usize), have);
+        (*s).strstart += have;
+    }
+
+    /* There was not enough avail_out to write a complete worthy or flushed
+     * stored block to next_out. Write a stored block to pending instead, if we
+     * have enough input for a worthy block, or if flushing and there is enough
+     * room for the remaining input as a stored block in the pending buffer.
+     */
+    have = ((*s).bi_valid as c_uint + 42) >> 3; /* number of header bytes */
+        /* maximum stored block length that will fit in pending: */
+    have = MIN!((*s).pending_buf_size - have as c_ulong, MAX_STORED as c_ulong) as c_uint;
+    min_block = MIN!(have, (*s).w_size);
+    left = ((*s).strstart as c_long - (*s).block_start) as c_uint;
+    if left >= min_block ||
+        (left != 0 && flush != Z_NO_FLUSH && (*(*s).strm).avail_in == 0 &&
+         left <= have) {
+        len = MIN!(left, have);
+        last = (flush == Z_FINISH && (*(*s).strm).avail_in == 0 &&
+                len == left) as c_int;
+        _tr_stored_block(s, (*s).window.offset((*s).block_start as isize), len as c_ulong, last);
+        (*s).block_start += len as c_long;
+        flush_pending((*s).strm);
+        if last != 0 {
+            return finish_started;
+        }
+    }
+
+    /* We've done all we can with the available input and output. */
+    need_more
 }
 
 /* ===========================================================================
