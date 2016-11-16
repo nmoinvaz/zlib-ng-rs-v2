@@ -1205,7 +1205,7 @@ pub use crate::uncompr::uncompress;
    uncompressed data.  (The size of the uncompressed data must have been saved
    previously by the compressor and transmitted to the decompressor by some
    mechanism outside the scope of this compression library.) Upon exit, destLen
-   is the actual size of the uncompressed buffer.
+   is the actual size of the uncompressed data.
 
      uncompress returns Z_OK if success, Z_MEM_ERROR if there was not
    enough memory, Z_BUF_ERROR if there was not enough room in the output
@@ -1213,6 +1213,15 @@ pub use crate::uncompr::uncompress;
    the case where there is not enough room, uncompress() will fill the output
    buffer with the uncompressed data up to that point.
 */
+
+
+pub use crate::uncompr::uncompress2;
+/*
+     Same as uncompress, except that sourceLen is a pointer, where the
+   length of the source is *sourceLen.  On return, *sourceLen is the number of
+   source bytes consumed.
+*/
+
 
                         /* gzip file access functions */
 
