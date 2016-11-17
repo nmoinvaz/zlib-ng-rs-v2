@@ -251,7 +251,6 @@ pub unsafe extern "C" fn adler32_vec(mut adler: uLong, mut buf: *const Bytef, mu
     let shift: aligned_16<[i8; 16]> = aligned_16([4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
     let shiftv: __m128i = _mm_load_si128(shift.0.as_ptr() as *const __m128i);
     while len >= 16 {
-        //println!("Starting iteration with length {}", len);
         let mut vs1: __m128i = _mm_load_si128(s1.0.as_ptr() as *const __m128i);
         let mut vs2: __m128i = _mm_load_si128(s2.0.as_ptr() as *const __m128i);
         let mut vs1_0: __m128i = vs1;
@@ -269,20 +268,14 @@ pub unsafe extern "C" fn adler32_vec(mut adler: uLong, mut buf: *const Bytef, mu
                We could rewrite the below to use 256-bit instructions instead of 128-bit.
             */
             let vbuf: __m128i = _mm_loadu_si128(buf as *const __m128i);
-            //println!("vbuf: {:?}", *(buf as *const [u8; 16]));
             buf = buf.add(16);
             k -= 16;
             let v_short_sum1: __m128i = _mm_maddubs_epi16(vbuf, dot1v); // multiply-add, resulting in 8 shorts.
-            //{let mut test = aligned_16([0i16; 8]); _mm_store_si128(test.0.as_mut_ptr() as *mut __m128i, v_short_sum1); println!("v_short_sum1: {:?}", test.0);}
             let vsum1: __m128i = _mm_madd_epi16(v_short_sum1, dot3v);  // sum 8 shorts to 4 int32_t;
-            //{let mut t2 = aligned_16([0u32; 4]); _mm_store_si128(t2.0.as_mut_ptr() as *mut __m128i, vsum1); println!("vsum1: {:?}", t2.0);}
             let v_short_sum2: __m128i = _mm_maddubs_epi16(vbuf, dot2v);
-            //{let mut test = aligned_16([0i16; 8]); _mm_store_si128(test.0.as_mut_ptr() as *mut __m128i, v_short_sum2); println!("v_short_sum2: {:?}", test.0);}
             vs1 = _mm_add_epi32(vsum1, vs1);
             let mut vsum2: __m128i = _mm_madd_epi16(v_short_sum2, dot3v);
-            //{let mut t2 = aligned_16([0u32; 4]); _mm_store_si128(t2.0.as_mut_ptr() as *mut __m128i, vsum2); println!("vsum2: {:?}", t2.0);}
             vs1_0 = _mm_sll_epi32(vs1_0, shiftv);
-            //{let mut t2 = aligned_16([0u32; 4]); _mm_store_si128(t2.0.as_mut_ptr() as *mut __m128i, vs1_0); println!("16*vs1_0: {:?}", t2.0);}
             vsum2 = _mm_add_epi32(vsum2, vs2);
             vs2 = _mm_add_epi32(vsum2, vs1_0);
             vs1_0 = vs1;
@@ -292,7 +285,6 @@ pub unsafe extern "C" fn adler32_vec(mut adler: uLong, mut buf: *const Bytef, mu
         let mut s1_unpack: aligned_16<[u32; 4]> = aligned_16([0; 4]);
         let mut s2_unpack: aligned_16<[u32; 4]> = aligned_16([0; 4]);
         _mm_store_si128(s1_unpack.0.as_mut_ptr() as *mut __m128i, vs1);
-        //{let mut t2 = aligned_16([0u32; 4]); _mm_store_si128(t2.0.as_mut_ptr() as *mut __m128i, vs1); println!("vs1: {:?}", t2.0);}
         _mm_store_si128(s2_unpack.0.as_mut_ptr() as *mut __m128i, vs2);
         adler = s1_unpack.0.iter().map(|&s| s as uLong % BASE).sum();
         MOD!(adler);
@@ -304,7 +296,6 @@ pub unsafe extern "C" fn adler32_vec(mut adler: uLong, mut buf: *const Bytef, mu
 
     while len != 0 {
         len -= 1;
-        //println!("Handling tail end.");
         adler += *buf as uLong;
         buf = buf.add(1);
         sum2 += adler;
@@ -373,7 +364,6 @@ pub unsafe extern "C" fn adler32_avx(mut adler: uLong, mut buf: *const Bytef, mu
     let shift: aligned_16<[i8; 16]> = aligned_16([5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
     let shiftv: __m128i = _mm_load_si128(shift.0.as_ptr() as *const __m128i);
     while len >= 32 {
-        //println!("Starting iteration with length {}", len);
         let mut vs1: __m256i = _mm256_load_si256(s1.0.as_ptr() as *const __m256i);
         let mut vs2: __m256i = _mm256_load_si256(s2.0.as_ptr() as *const __m256i);
         let mut vs1_0: __m256i = vs1;
@@ -386,20 +376,14 @@ pub unsafe extern "C" fn adler32_avx(mut adler: uLong, mut buf: *const Bytef, mu
                vs2 = sum2 + 16 vs1 + sum( (16-i+1) c[i] )
             */
             let vbuf: __m256i = _mm256_loadu_si256(buf as *const __m256i);
-            //println!("vbuf: {:?}", *(buf as *const [u8; 16]));
             buf = buf.add(32);
             k -= 32;
             let v_short_sum1: __m256i = _mm256_maddubs_epi16(vbuf, dot1v); // multiply-add, resulting in 8 shorts.
-            //{let mut test = aligned_16([0i16; 8]); _mm_store_si128(test.0.as_mut_ptr() as *mut __m128i, v_short_sum1); println!("v_short_sum1: {:?}", test.0);}
             let vsum1: __m256i = _mm256_madd_epi16(v_short_sum1, dot3v);  // sum 8 shorts to 4 int32_t;
-            //{let mut t2 = aligned_16([0u32; 4]); _mm_store_si128(t2.0.as_mut_ptr() as *mut __m128i, vsum1); println!("vsum1: {:?}", t2.0);}
             let v_short_sum2: __m256i = _mm256_maddubs_epi16(vbuf, dot2v);
-            //{let mut test = aligned_16([0i16; 8]); _mm_store_si128(test.0.as_mut_ptr() as *mut __m128i, v_short_sum2); println!("v_short_sum2: {:?}", test.0);}
             vs1 = _mm256_add_epi32(vsum1, vs1);
             let mut vsum2: __m256i = _mm256_madd_epi16(v_short_sum2, dot3v);
-            //{let mut t2 = aligned_16([0u32; 4]); _mm_store_si128(t2.0.as_mut_ptr() as *mut __m128i, vsum2); println!("vsum2: {:?}", t2.0);}
             vs1_0 = _mm256_sll_epi32(vs1_0, shiftv);
-            //{let mut t2 = aligned_16([0u32; 4]); _mm_store_si128(t2.0.as_mut_ptr() as *mut __m128i, vs1_0); println!("16*vs1_0: {:?}", t2.0);}
             vsum2 = _mm256_add_epi32(vsum2, vs2);
             vs2 = _mm256_add_epi32(vsum2, vs1_0);
             vs1_0 = vs1;
@@ -409,7 +393,6 @@ pub unsafe extern "C" fn adler32_avx(mut adler: uLong, mut buf: *const Bytef, mu
         let mut s1_unpack: aligned_32<[u32; 8]> = aligned_32([0; 8]);
         let mut s2_unpack: aligned_32<[u32; 8]> = aligned_32([0; 8]);
         _mm256_store_si256(s1_unpack.0.as_mut_ptr() as *mut __m256i, vs1);
-        //{let mut t2 = aligned_16([0u32; 4]); _mm_store_si128(t2.0.as_mut_ptr() as *mut __m128i, vs1); println!("vs1: {:?}", t2.0);}
         _mm256_store_si256(s2_unpack.0.as_mut_ptr() as *mut __m256i, vs2);
         adler = s1_unpack.0.iter().map(|&s| s as uLong % BASE).sum();
         MOD!(adler);
@@ -421,7 +404,6 @@ pub unsafe extern "C" fn adler32_avx(mut adler: uLong, mut buf: *const Bytef, mu
 
     while len != 0 {
         len -= 1;
-        //println!("Handling tail end.");
         adler += *buf as uLong;
         buf = buf.add(1);
         sum2 += adler;
@@ -435,14 +417,11 @@ pub unsafe extern "C" fn adler32_avx(mut adler: uLong, mut buf: *const Bytef, mu
 
 unsafe fn adler32_impl(adler: uLong, buf: *const Bytef, len: uInt) -> uLong {
     if is_x86_feature_detected!("avx2") {
-        //println!("Using AVX2 version");
         return adler32_avx(adler, buf, len);
     }
     if is_x86_feature_detected!("sse4.2") {
-        //println!("Using SSE4.2 version");
         return adler32_vec(adler, buf, len);
     }
-    //println!("Using default version");
     adler32_serial(adler, buf, len)
 }
 
