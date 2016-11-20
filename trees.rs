@@ -641,7 +641,7 @@ unsafe fn gen_bitlen(
         return;
     }
 
-    Trace!("\nbit length overflow\n");
+    Tracev!("\nbit length overflow\n");
     /* This happens for example on obj2 and pic of the Calgary corpus */
 
     /* Find the first bit length which could increase: */
@@ -677,7 +677,7 @@ unsafe fn gen_bitlen(
                 continue;
             }
             if (*tree.add(m as usize)).dl.len as c_uint != bits {
-                Trace!("code {} bits {}->{}\n", m, (*tree.add(m as usize)).dl.len, bits);
+                Tracev!("code {} bits {}->{}\n", m, (*tree.add(m as usize)).dl.len, bits);
                 (*s).opt_len = (*s).opt_len.wrapping_add((bits * (*tree.add(m as usize)).fc.freq as c_uint) as c_ulong);
                 (*s).opt_len = (*s).opt_len
                     .wrapping_sub(((*tree.add(m as usize)).dl.len as c_uint * (*tree.add(m as usize)).fc.freq as c_uint) as c_ulong);
