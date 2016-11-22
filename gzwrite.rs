@@ -415,7 +415,7 @@ pub unsafe extern "C" fn gzflush(file: gzFile, flush: c_int) -> c_int {
     }
 
     /* compress remaining data with requested flush */
-    gz_comp(state, flush);
+    let _ = gz_comp(state, flush);
     (*state).err
 }
 
