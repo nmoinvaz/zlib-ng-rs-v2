@@ -974,7 +974,6 @@ pub unsafe extern "C" fn deflatePrime(strm: *mut z_stream, mut bits: c_int, mut 
 pub unsafe extern "C" fn deflateParams(strm: *mut z_stream, mut level: c_int, strategy: c_int) -> c_int {
     let s: *mut deflate_state;
     let func: compress_func;
-    let mut err: c_int = Z_OK;
 
     if deflateStateCheck(strm) {
         return Z_STREAM_ERROR;
@@ -991,9 +990,12 @@ pub unsafe extern "C" fn deflateParams(strm: *mut z_stream, mut level: c_int, st
 
     if strategy != (*s).strategy || func as usize != configuration_table[level as usize].func as usize {
         /* Flush the last buffer: */
-        err = deflate(strm, Z_BLOCK);
-        if err == Z_BUF_ERROR && (*s).pending == 0 {
-            err = Z_OK;
+        let err: c_int = deflate(strm, Z_BLOCK);
+        if err == Z_STREAM_ERROR {
+            return err;
+        }
+        if (*strm).avail_out == 0 {
+            return Z_BUF_ERROR;
         }
     }
     if (*s).level != level {
@@ -1004,7 +1006,7 @@ pub unsafe extern "C" fn deflateParams(strm: *mut z_stream, mut level: c_int, st
         (*s).max_chain_length = configuration_table[level as usize].max_chain as c_uint;
     }
     (*s).strategy = strategy;
-    err
+    Z_OK
 }
 
 /* ========================================================================= */
