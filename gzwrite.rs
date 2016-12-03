@@ -455,7 +455,7 @@ pub unsafe extern "C" fn gzsetparams(file: gzFile, level: c_int, strategy: c_int
     /* change compression parameters for subsequent input */
     if (*state).size != 0 {
         /* flush previous input with previous parameters before changing */
-        if (*strm).avail_in != 0 && gz_comp(state, Z_PARTIAL_FLUSH) == -1 {
+        if (*strm).avail_in != 0 && gz_comp(state, Z_BLOCK) == -1 {
             return (*state).err;
         }
         deflateParams(strm, level, strategy);
