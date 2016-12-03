@@ -8,7 +8,8 @@ use core::ffi::{VaList, c_char, c_int, c_uchar, c_uint, c_void};
 use core::ptr::{copy_nonoverlapping, null, null_mut, write_bytes};
 
 /* Initialize state for writing a gzip file.  Mark initialization by setting
-   state->size to non-zero.  Return -1 on failure or 0 on success. */
+   state->size to non-zero.  Return -1 on a memory allocation failure, or 0 on
+   success. */
 unsafe fn gz_init(state: gz_statep) -> c_int {
     let ret: c_int;
     let strm: *mut z_stream = &raw mut (*state).strm;
@@ -58,11 +59,11 @@ unsafe fn gz_init(state: gz_statep) -> c_int {
 }
 
 /* Compress whatever is at avail_in and next_in and write to the output file.
-   Return -1 if there is an error writing to the output file, otherwise 0.
-   flush is assumed to be a valid deflate() flush value.  If flush is Z_FINISH,
-   then the deflate() state is reset to start a new gzip stream.  If gz->direct
-   is true, then simply write to the output file without compressing, and
-   ignore flush. */
+   Return -1 if there is an error writing to the output file or if gz_init()
+   fails to allocate memory, otherwise 0.  flush is assumed to be a valid
+   deflate() flush value.  If flush is Z_FINISH, then the deflate() state is
+   reset to start a new gzip stream.  If gz->direct is true, then simply write
+   to the output file without compressing, and ignore flush. */
 unsafe fn gz_comp(state: gz_statep, flush: c_int) -> c_int {
     let mut ret: c_int;
     let mut got: isize;
@@ -130,7 +131,8 @@ unsafe fn gz_comp(state: gz_statep, flush: c_int) -> c_int {
     0
 }
 
-/* Compress len zeros to output.  Return -1 on error, 0 on success. */
+/* Compress len zeros to output.  Return -1 on a write error or memory
+   allocation failure by gz_comp(), or 0 on success. */
 unsafe fn gz_zero(state: gz_statep, mut len: z_off64_t) -> c_int {
     let mut first: c_int;
     let mut n: c_uint;
@@ -324,26 +326,26 @@ pub unsafe extern "C" fn gzvprintf(file: gzFile, format: *const c_char, va: VaLi
 
     /* get internal structure */
     if file.is_null() {
-        return -1;
+        return Z_STREAM_ERROR;
     }
     state = file as gz_statep;
     strm = &raw mut (*state).strm;
 
     /* check that we're writing and that there's no error */
     if (*state).mode != GZ_WRITE || (*state).err != Z_OK {
-        return 0;
+        return Z_STREAM_ERROR;
     }
 
     /* make sure we have some buffer space */
     if (*state).size == 0 && gz_init(state) == -1 {
-        return 0;
+        return (*state).err;
     }
 
     /* check for seek request */
     if (*state).seek != 0 {
         (*state).seek = 0;
         if gz_zero(state, (*state).skip) == -1 {
-            return 0;
+            return (*state).err;
         }
     }
 
@@ -369,7 +371,7 @@ pub unsafe extern "C" fn gzvprintf(file: gzFile, format: *const c_char, va: VaLi
         left = (*strm).avail_in - (*state).size;
         (*strm).avail_in = (*state).size;
         if gz_comp(state, Z_NO_FLUSH) == -1 {
-            return 0;
+            return (*state).err;
         }
         copy_nonoverlapping((*state).r#in.add((*state).size as usize), (*state).r#in, left as usize);
         (*strm).next_in = (*state).r#in;
@@ -390,7 +392,7 @@ pub unsafe extern "C" fn gzflush(file: gzFile, flush: c_int) -> c_int {
 
     /* get internal structure */
     if file.is_null() {
-        return -1;
+        return Z_STREAM_ERROR;
     }
     state = file as gz_statep;
 
@@ -408,7 +410,7 @@ pub unsafe extern "C" fn gzflush(file: gzFile, flush: c_int) -> c_int {
     if (*state).seek != 0 {
         (*state).seek = 0;
         if gz_zero(state, (*state).skip) == -1 {
-            return -1;
+            return (*state).err;
         }
     }
 
@@ -444,7 +446,7 @@ pub unsafe extern "C" fn gzsetparams(file: gzFile, level: c_int, strategy: c_int
     if (*state).seek != 0 {
         (*state).seek = 0;
         if gz_zero(state, (*state).skip) == -1 {
-            return -1;
+            return (*state).err;
         }
     }
 
