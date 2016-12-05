@@ -162,31 +162,10 @@ unsafe fn gz_zero(state: gz_statep, mut len: z_off64_t) -> c_int {
     0
 }
 
-/* -- see zlib.rs -- */
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn gzwrite(file: gzFile, mut buf: *const c_void, mut len: c_uint) -> c_int {
-    let put: c_uint = len;
-    let state: gz_statep;
-    let strm: *mut z_stream;
-
-    /* get internal structure */
-    if file.is_null() {
-        return 0;
-    }
-    state = file as gz_statep;
-    strm = &raw mut (*state).strm;
-
-    /* check that we're writing and that there's no error */
-    if (*state).mode != GZ_WRITE || (*state).err != Z_OK {
-        return 0;
-    }
-
-    /* since an int is returned, make sure len fits in one, otherwise return
-       with an error (this avoids the flaw in the interface) */
-    if (len as c_int) < 0 {
-        gz_error(state, Z_DATA_ERROR, c"requested length does not fit in int".as_ptr());
-        return 0;
-    }
+/* Write len bytes from buf to file.  Return the number of bytes written.  If
+   the returned value is less than len, then there was an error. */
+unsafe fn gz_write(state: gz_statep, mut buf: *const c_void, mut len: usize) -> usize {
+    let put: usize = len;
 
     /* if len is zero, avoid unnecessary operations */
     if len == 0 {
@@ -207,25 +186,25 @@ pub unsafe extern "C" fn gzwrite(file: gzFile, mut buf: *const c_void, mut len: 
     }
 
     /* for small len, copy to input buffer, otherwise compress directly */
-    if len < (*state).size {
+    if len < (*state).size as usize {
         /* copy to input buffer, compress when full */
         loop {
             let have: c_uint;
             let mut copy: c_uint;
 
-            if (*strm).avail_in == 0 {
-                (*strm).next_in = (*state).r#in;
+            if (*state).strm.avail_in == 0 {
+                (*state).strm.next_in = (*state).r#in;
             }
-            have = (*strm).next_in.add((*strm).avail_in as usize).offset_from((*state).r#in) as c_uint;
+            have = (*state).strm.next_in.add((*state).strm.avail_in as usize).offset_from((*state).r#in) as c_uint;
             copy = (*state).size - have;
-            if copy > len {
-                copy = len;
+            if copy as usize > len {
+                copy = len as c_uint;
             }
             copy_nonoverlapping(buf as *const c_uchar, (*state).r#in.add(have as usize), copy as usize);
-            (*strm).avail_in += copy;
+            (*state).strm.avail_in += copy;
             (*state).x.pos += copy as z_off64_t;
             buf = buf.add(copy as usize);
-            len -= copy;
+            len -= copy as usize;
             if len == 0 {
                 break;
             }
@@ -235,21 +214,86 @@ pub unsafe extern "C" fn gzwrite(file: gzFile, mut buf: *const c_void, mut len: 
         }
     } else {
         /* consume whatever's left in the input buffer */
-        if (*strm).avail_in != 0 && gz_comp(state, Z_NO_FLUSH) == -1 {
+        if (*state).strm.avail_in != 0 && gz_comp(state, Z_NO_FLUSH) == -1 {
             return 0;
         }
 
         /* directly compress user buffer to file */
-        (*strm).avail_in = len;
-        (*strm).next_in = buf as *const c_uchar;
-        (*state).x.pos += len as z_off64_t;
-        if gz_comp(state, Z_NO_FLUSH) == -1 {
-            return 0;
+        (*state).strm.next_in = buf as *const c_uchar;
+        loop {
+            let mut n: c_uint = c_uint::MAX;
+            if n as usize > len {
+                n = len as c_uint;
+            }
+            (*state).strm.avail_in = n;
+            (*state).x.pos += n as z_off64_t;
+            if gz_comp(state, Z_NO_FLUSH) == -1 {
+                return 0;
+            }
+            len -= n as usize;
+            if len == 0 {
+                break;
+            }
         }
     }
 
-    /* input was all buffered or compressed (put will fit in int) */
-    put as c_int
+    /* input was all buffered or compressed */
+    put
+}
+
+/* -- see zlib.rs -- */
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn gzwrite(file: gzFile, buf: *const c_void, len: c_uint) -> c_int {
+    let state: gz_statep;
+
+    /* get internal structure */
+    if file.is_null() {
+        return 0;
+    }
+    state = file as gz_statep;
+
+    /* check that we're writing and that there's no error */
+    if (*state).mode != GZ_WRITE || (*state).err != Z_OK {
+        return 0;
+    }
+
+    /* since an int is returned, make sure len fits in one, otherwise return
+       with an error (this avoids a flaw in the interface) */
+    if (len as c_int) < 0 {
+        gz_error(state, Z_DATA_ERROR, c"requested length does not fit in int".as_ptr());
+        return 0;
+    }
+
+    /* write len bytes from buf (the return value will fit in an int) */
+    gz_write(state, buf, len as usize) as c_int
+}
+
+/* -- see zlib.rs -- */
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn gzfwrite(buf: *const c_void, size: usize, nitems: usize, file: gzFile) -> usize {
+    let len: usize;
+    let state: gz_statep;
+
+    /* get internal structure */
+    if file.is_null() {
+        return 0;
+    }
+    state = file as gz_statep;
+
+    /* check that we're writing and that there's no error */
+    if (*state).mode != GZ_WRITE || (*state).err != Z_OK {
+        return 0;
+    }
+
+    /* compute bytes to read -- error on overflow */
+    len = nitems.wrapping_mul(size);
+    if size != 0 && len / size != nitems {
+        gz_error(state, Z_STREAM_ERROR, c"request does not fit in a size_t".as_ptr());
+        return 0;
+    }
+
+    /* write len bytes to buf, return the number of full items written */
+    if len != 0 { gz_write(state, buf, len) / size } else { 0 }
 }
 
 /* -- see zlib.rs -- */
@@ -297,7 +341,7 @@ pub unsafe extern "C" fn gzputc(file: gzFile, c: c_int) -> c_int {
 
     /* no room in buffer or not initialized, use gz_write() */
     buf[0] = c as c_uchar;
-    if gzwrite(file, buf.as_ptr() as *const c_void, 1) != 1 {
+    if gz_write(state, buf.as_ptr() as *const c_void, 1) != 1 {
         return -1;
     }
     c & 0xff
@@ -307,11 +351,23 @@ pub unsafe extern "C" fn gzputc(file: gzFile, c: c_int) -> c_int {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn gzputs(file: gzFile, str: *const c_char) -> c_int {
     let ret: c_int;
-    let len: c_uint;
+    let len: usize;
+    let state: gz_statep;
+
+    /* get internal structure */
+    if file.is_null() {
+        return -1;
+    }
+    state = file as gz_statep;
+
+    /* check that we're writing and that there's no error */
+    if (*state).mode != GZ_WRITE || (*state).err != Z_OK {
+        return -1;
+    }
 
     /* write string */
-    len = strlen(str) as c_uint;
-    ret = gzwrite(file, str as *const c_void, len);
+    len = strlen(str) as usize;
+    ret = gz_write(state, str as *const c_void, len) as c_int;
     if ret == 0 && len != 0 { -1 } else { ret }
 }
 
