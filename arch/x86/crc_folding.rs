@@ -301,6 +301,7 @@ unsafe fn partial_fold(
 pub unsafe fn crc_fold_copy(s: *mut deflate_state, mut dst: *mut c_uchar, mut src: *const c_uchar, mut len: c_long) {
     let algn_diff: usize;
     let (mut xmm_t0, mut xmm_t1, mut xmm_t2, mut xmm_t3): (__m128i, __m128i, __m128i, __m128i);
+    let mut partial_buf = aligned16([0 as c_uchar; 16]);
 
     let crc0 = &raw mut (*s).crc0 as *mut __m128i;
 
@@ -314,8 +315,6 @@ pub unsafe fn crc_fold_copy(s: *mut deflate_state, mut dst: *mut c_uchar, mut sr
     'done: {
         'partial: {
             if len < 16 {
-                let mut partial_buf = aligned16([0 as c_uchar; 16]);
-
                 if len == 0 {
                     return;
                 }
@@ -437,7 +436,8 @@ pub unsafe fn crc_fold_copy(s: *mut deflate_state, mut dst: *mut c_uchar, mut sr
                 xmm_crc_part = _mm_load_si128(src as *const __m128i);
             }
 
-            _mm_storeu_si128(dst as *mut __m128i, xmm_crc_part);
+            _mm_storeu_si128(&raw mut partial_buf.0 as *mut __m128i, xmm_crc_part);
+            copy_nonoverlapping(&raw const partial_buf.0 as *const c_uchar, dst, len as usize);
         }
         partial_fold(len as usize, &mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3, &mut xmm_crc_part);
     }
