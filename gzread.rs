@@ -92,12 +92,8 @@ unsafe fn gz_look(state: gz_statep) -> c_int {
         (*state).r#in = malloc((*state).want as usize) as *mut c_uchar;
         (*state).out = malloc(((*state).want << 1) as usize) as *mut c_uchar;
         if (*state).r#in.is_null() || (*state).out.is_null() {
-            if !(*state).out.is_null() {
-                free((*state).out as *mut c_void);
-            }
-            if !(*state).r#in.is_null() {
-                free((*state).r#in as *mut c_void);
-            }
+            free((*state).out as *mut c_void);
+            free((*state).r#in as *mut c_void);
             gz_error(state, Z_MEM_ERROR, c"out of memory".as_ptr());
             return -1;
         }
