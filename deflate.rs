@@ -1,5 +1,5 @@
 /* deflate.rs -- internal compression state
- * Copyright (C) 1995-2012 Jean-loup Gailly
+ * Copyright (C) 1995-2016 Jean-loup Gailly
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -551,7 +551,7 @@ pub unsafe fn send_bits(
 /* @(#) $Id$ */
 
 #[used]
-pub static deflate_copyright: [u8; 70] = *b" deflate 1.2.8.f Copyright 1995-2016 Jean-loup Gailly and Mark Adler \0";
+pub static deflate_copyright: [u8; 70] = *b" deflate 1.2.9.f Copyright 1995-2016 Jean-loup Gailly and Mark Adler \0";
 /*
   If you use the zlib library in a product, an acknowledgment is welcome
   in the documentation of your product. If for some reason you cannot
