@@ -1676,6 +1676,11 @@ pub use crate::adler32::adler32;
      if (adler != original_adler) error();
 */
 
+pub use crate::adler32::adler32_z;
+/*
+     Same as adler32(), but with a size_t length.
+*/
+
 /*
 pub unsafe extern "C" fn adler32_combine(adler1: u32, adler2: u32, len2: z_off_t) -> u32;
 
@@ -1702,6 +1707,11 @@ pub use crate::crc32::crc32;
        crc = crc32(crc, buffer, length);
      }
      if (crc != original_crc) error();
+*/
+
+pub use crate::crc32::crc32_z;
+/*
+     Same as crc32(), but with a size_t length.
 */
 
 /*
