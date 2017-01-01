@@ -1267,7 +1267,7 @@ macro_rules! HCRC_UPDATE {
     ($strm:expr, $s:expr, $beg:expr) => {
         if (*(*$s).gzhead).hcrc != 0 && (*$s).pending > $beg {
             (*$strm).adler = crc32((*$strm).adler, (*$s).pending_buf.add($beg as usize),
-                                   ((*$s).pending - $beg) as z_off64_t);
+                                   (*$s).pending - $beg);
         }
     };
 }
@@ -1413,7 +1413,7 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: c_int) -> c_int {
                     put_byte!(s, ((*(*s).gzhead).extra_len >> 8) & 0xff);
                 }
                 if (*(*s).gzhead).hcrc != 0 {
-                    (*strm).adler = crc32((*strm).adler, (*s).pending_buf, (*s).pending as z_off64_t);
+                    (*strm).adler = crc32((*strm).adler, (*s).pending_buf, (*s).pending);
                 }
                 (*s).gzindex = 0;
                 (*s).status = EXTRA_STATE;
