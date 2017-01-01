@@ -98,7 +98,7 @@ macro_rules! MOD63 {
 
 /* ========================================================================= */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn adler32(mut adler: u32, mut buf: *const c_uchar, mut len: u32) -> u32 {
+pub unsafe extern "C" fn adler32_z(mut adler: u32, mut buf: *const c_uchar, mut len: usize) -> u32 {
     let mut sum2: u32;
     let mut n: c_uint;
 
@@ -140,8 +140,8 @@ pub unsafe extern "C" fn adler32(mut adler: u32, mut buf: *const c_uchar, mut le
     }
 
     /* do length NMAX blocks -- requires just one modulo operation */
-    while len >= NMAX {
-        len -= NMAX;
+    while len >= NMAX as usize {
+        len -= NMAX as usize;
         #[cfg(not(feature = "unroll_less"))]
         {
             n = NMAX / 16; /* NMAX is divisible by 16 */
@@ -196,6 +196,12 @@ pub unsafe extern "C" fn adler32(mut adler: u32, mut buf: *const c_uchar, mut le
 
     /* return recombined sums */
     adler | (sum2 << 16)
+}
+
+/* ========================================================================= */
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn adler32(adler: u32, buf: *const c_uchar, len: u32) -> u32 {
+    adler32_z(adler, buf, len as usize)
 }
 
 /* ========================================================================= */
