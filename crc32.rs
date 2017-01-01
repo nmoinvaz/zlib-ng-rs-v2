@@ -597,7 +597,7 @@ pub unsafe extern "C" fn get_crc_table() -> *const u32 {
 
 /* ========================================================================= */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn crc32(mut crc: u32, mut buf: *const c_uchar, mut len: z_off64_t) -> u32 {
+pub unsafe extern "C" fn crc32_z(mut crc: u32, mut buf: *const c_uchar, mut len: usize) -> u32 {
     if buf.is_null() {
         return 0;
     }
@@ -645,9 +645,14 @@ pub unsafe extern "C" fn crc32(mut crc: u32, mut buf: *const c_uchar, mut len: z
     crc ^ 0xffffffff
 }
 
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn crc32(crc: u32, buf: *const c_uchar, len: u32) -> u32 {
+    crc32_z(crc, buf, len as usize)
+}
+
 /* ========================================================================= */
 #[cfg(target_endian = "little")]
-unsafe fn crc32_little(crc: u32, mut buf: *const c_uchar, mut len: z_off64_t) -> u32 {
+unsafe fn crc32_little(crc: u32, mut buf: *const c_uchar, mut len: usize) -> u32 {
     let mut c: u32;
     let mut buf4: *const u32;
 
@@ -695,7 +700,7 @@ unsafe fn crc32_little(crc: u32, mut buf: *const c_uchar, mut len: z_off64_t) ->
 
 /* ========================================================================= */
 #[cfg(target_endian = "big")]
-unsafe fn crc32_big(crc: u32, mut buf: *const c_uchar, mut len: z_off64_t) -> u32 {
+unsafe fn crc32_big(crc: u32, mut buf: *const c_uchar, mut len: usize) -> u32 {
     let mut c: u32;
     let mut buf4: *const u32;
 
@@ -856,5 +861,5 @@ pub unsafe fn copy_with_crc(strm: *mut z_stream, dst: *mut c_uchar, size: c_long
         return;
     }
     copy_nonoverlapping((*strm).next_in, dst, size as usize);
-    (*strm).adler = crc32((*strm).adler, dst, size as z_off64_t);
+    (*strm).adler = crc32((*strm).adler, dst, size as u32);
 }
