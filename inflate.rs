@@ -599,7 +599,7 @@ unsafe fn updatewindow(strm: *mut z_stream, end: *const c_uchar, mut copy: u32) 
 #[cfg(not(feature = "no_gzip"))]
 macro_rules! UPDATE {
     ($state:expr, $check:expr, $buf:expr, $len:expr) => {
-        if (*$state).flags != 0 { crc32($check as u32, $buf, $len as z_off64_t) as c_ulong } else { adler32($check as u32, $buf, $len) as c_ulong }
+        if (*$state).flags != 0 { crc32($check as u32, $buf, $len) as c_ulong } else { adler32($check as u32, $buf, $len) as c_ulong }
     };
 }
 #[cfg(feature = "no_gzip")]
@@ -958,7 +958,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                             copy_nonoverlapping(next, (*(*state).head).extra.add(len as usize), (if len + copy > extra_max { extra_max.wrapping_sub(len) } else { copy }) as usize);
                         }
                         if (*state).flags & 0x0200 != 0 && (*state).wrap & 4 != 0 {
-                            (*state).check = crc32((*state).check as u32, next, copy as z_off64_t) as c_ulong;
+                            (*state).check = crc32((*state).check as u32, next, copy) as c_ulong;
                         }
                         have -= copy;
                         next = next.add(copy as usize);
@@ -992,7 +992,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                         }
                     }
                     if (*state).flags & 0x0200 != 0 && (*state).wrap & 4 != 0 {
-                        (*state).check = crc32((*state).check as u32, next, copy as z_off64_t) as c_ulong;
+                        (*state).check = crc32((*state).check as u32, next, copy) as c_ulong;
                     }
                     have -= copy;
                     next = next.add(copy as usize);
@@ -1026,7 +1026,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                         }
                     }
                     if (*state).flags & 0x0200 != 0 && (*state).wrap & 4 != 0 {
-                        (*state).check = crc32((*state).check as u32, next, copy as z_off64_t) as c_ulong;
+                        (*state).check = crc32((*state).check as u32, next, copy) as c_ulong;
                     }
                     have -= copy;
                     next = next.add(copy as usize);
