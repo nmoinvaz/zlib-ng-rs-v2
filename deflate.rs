@@ -1585,7 +1585,6 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: c_int) -> c_int {
             }
         }
     }
-    Assert!((*strm).avail_out > 0, c"bug2");
 
     if flush != Z_FINISH {
         return Z_OK;
@@ -1951,7 +1950,7 @@ unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state {
     let mut len: c_uint;
     let mut left: c_uint;
     let mut have: c_uint;
-    let mut last: c_int;
+    let mut last: c_int = 0;
     let mut used: c_uint = (*(*s).strm).avail_in;
     loop {
         /* Set len to the maximum size block that we can copy directly with the
@@ -1960,8 +1959,11 @@ unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state {
          */
         len = MAX_STORED; /* maximum deflate stored block length */
         have = ((*s).bi_valid as c_uint + 42) >> 3; /* number of header bytes */
+        if (*(*s).strm).avail_out < have { /* need room for header */
+            break;
+        }
             /* maximum stored block length that will fit in avail_out: */
-        have = if (*(*s).strm).avail_out > have { (*(*s).strm).avail_out - have } else { 0 };
+        have = (*(*s).strm).avail_out - have;
         left = ((*s).strstart as c_long - (*s).block_start) as c_uint; /* bytes left in window */
         if len as c_ulong > left as c_ulong + (*(*s).strm).avail_in as c_ulong {
             len = left + (*(*s).strm).avail_in; /* limit len to the input */
@@ -1978,7 +1980,7 @@ unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state {
          * copying to the window and the pending buffer instead. Also don't
          * write an empty block when flushing -- deflate() does that.
          */
-        if len < min_block && (len == 0 || flush == Z_NO_FLUSH || len - left != (*(*s).strm).avail_in) {
+        if len < min_block && ((len == 0 && flush != Z_FINISH) || flush == Z_NO_FLUSH || len - left != (*(*s).strm).avail_in) {
             break;
         }
 
@@ -2023,6 +2025,9 @@ unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state {
             (*(*s).strm).avail_out -= len;
             (*(*s).strm).total_out += len as usize;
         }
+        if last != 0 {
+            break;
+        }
     }
 
     /* Update the sliding window with the last s->w_size bytes of the copied
@@ -2056,13 +2061,15 @@ unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state {
         (*s).insert += MIN!(used, (*s).w_size - (*s).insert);
     }
 
-    /* If flushing or finishing and all input has been consumed, then done. If
-     * the code above couldn't write a complete block to next_out, then the
-     * code following this won't be able to either.
-     */
-    if flush != Z_NO_FLUSH && (*(*s).strm).avail_in == 0 &&
-        (*s).strstart as c_long == (*s).block_start {
-        return if flush == Z_FINISH { finish_done } else { block_done };
+    /* If the last block was written to next_out, then done. */
+    if last != 0 {
+        return finish_done;
+    }
+
+    /* If flushing and all input has been consumed, then done. */
+    if flush != Z_NO_FLUSH && flush != Z_FINISH &&
+        (*(*s).strm).avail_in == 0 && (*s).strstart as c_long == (*s).block_start {
+        return block_done;
     }
 
     /* Fill the window with any remaining input. */
@@ -2096,21 +2103,18 @@ unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state {
     min_block = MIN!(have, (*s).w_size);
     left = ((*s).strstart as c_long - (*s).block_start) as c_uint;
     if left >= min_block ||
-        (left != 0 && flush != Z_NO_FLUSH && (*(*s).strm).avail_in == 0 &&
-         left <= have) {
+        ((left != 0 || flush == Z_FINISH) && flush != Z_NO_FLUSH &&
+         (*(*s).strm).avail_in == 0 && left <= have) {
         len = MIN!(left, have);
         last = (flush == Z_FINISH && (*(*s).strm).avail_in == 0 &&
                 len == left) as c_int;
         _tr_stored_block(s, (*s).window.offset((*s).block_start as isize), len as c_ulong, last);
         (*s).block_start += len as c_long;
         flush_pending((*s).strm);
-        if last != 0 {
-            return finish_started;
-        }
     }
 
     /* We've done all we can with the available input and output. */
-    need_more
+    if last != 0 { finish_started } else { need_more }
 }
 
 /* ===========================================================================
