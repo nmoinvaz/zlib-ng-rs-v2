@@ -104,6 +104,7 @@ unsafe fn gz_comp(state: gz_statep, flush: c_int) -> c_int {
             if (*strm).avail_out == 0 {
                 (*strm).avail_out = (*state).size;
                 (*strm).next_out = (*state).out;
+                (*state).x.next = (*state).out;
             }
             (*state).x.next = (*strm).next_out;
         }
