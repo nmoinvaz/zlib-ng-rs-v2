@@ -1971,23 +1971,20 @@ unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state {
         if len > have {
             len = have; /* limit len to the output */
         }
-        if left > len {
-            left = len; /* limit window pull to len */
-        }
 
         /* If the stored block would be less than min_block in length, or if
          * unable to copy all of the available input when flushing, then try
          * copying to the window and the pending buffer instead. Also don't
          * write an empty block when flushing -- deflate() does that.
          */
-        if len < min_block && ((len == 0 && flush != Z_FINISH) || flush == Z_NO_FLUSH || len - left != (*(*s).strm).avail_in) {
+        if len < min_block && ((len == 0 && flush != Z_FINISH) || flush == Z_NO_FLUSH || len != left.wrapping_add((*(*s).strm).avail_in)) {
             break;
         }
 
         /* Make a dummy stored block in pending to get the header bytes,
          * including any pending bits. This also updates the debugging counts.
          */
-        last = (flush == Z_FINISH && len - left == (*(*s).strm).avail_in) as c_int;
+        last = (flush == Z_FINISH && len == left.wrapping_add((*(*s).strm).avail_in)) as c_int;
         _tr_stored_block(s, core::ptr::null_mut(), 0, last);
 
         /* Replace the lengths in the dummy stored block with len. */
@@ -1999,15 +1996,18 @@ unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state {
         /* Write the stored block header bytes. */
         flush_pending((*s).strm);
 
-        /* Update debugging counts for the data about to be copied. */
         #[cfg(feature = "zlib_debug")]
         {
+            /* Update debugging counts for the data about to be copied. */
             (*s).compressed_len += (len << 3) as c_ulong;
             (*s).bits_sent += (len << 3) as c_ulong;
         }
 
         /* Copy uncompressed bytes from the window to next_out. */
         if left != 0 {
+            if left > len {
+                left = len;
+            }
             copy_nonoverlapping((*s).window.offset((*s).block_start as isize), (*(*s).strm).next_out, left as usize);
             (*(*s).strm).next_out = (*(*s).strm).next_out.add(left as usize);
             (*(*s).strm).avail_out -= left;
