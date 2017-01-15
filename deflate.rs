@@ -2060,6 +2060,9 @@ unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state {
         (*s).block_start = (*s).strstart as c_long;
         (*s).insert += MIN!(used, (*s).w_size - (*s).insert);
     }
+    if (*s).high_water < (*s).strstart as c_ulong {
+        (*s).high_water = (*s).strstart as c_ulong;
+    }
 
     /* If the last block was written to next_out, then done. */
     if last != 0 {
@@ -2090,6 +2093,9 @@ unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state {
     if have != 0 {
         read_buf((*s).strm, (*s).window.add((*s).strstart as usize), have);
         (*s).strstart += have;
+    }
+    if (*s).high_water < (*s).strstart as c_ulong {
+        (*s).high_water = (*s).strstart as c_ulong;
     }
 
     /* There was not enough avail_out to write a complete worthy or flushed
