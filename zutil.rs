@@ -155,7 +155,7 @@ macro_rules! ZSWAP32 {
 }
 
 /* zutil.rs -- target dependent utility functions for the compression library
- * Copyright (C) 1995-2005, 2010, 2011, 2012, 2016 Jean-loup Gailly
+ * Copyright (C) 1995-2017 Jean-loup Gailly
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -175,7 +175,7 @@ pub static z_errmsg: [&CStr; 10] = [ /* indexed by 2-zlib_error */
 ];
 
 #[unsafe(no_mangle)]
-pub static zlibng_string: [u8; 39] = *b" zlib-ng 1.9.9 forked from zlib 1.2.8 \0";
+pub static zlibng_string: [u8; 40] = *b" zlib-ng 1.9.9 forked from zlib 1.2.11 \0";
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn zlibVersion() -> *const c_char {
