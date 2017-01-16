@@ -1025,7 +1025,7 @@ pub unsafe extern "C" fn deflateResetKeep(strm: *mut z_stream) -> c_int {
     } else {
         (*strm).adler = (functable.get().adler32)(0, core::ptr::null_mut(), 0) as _;
     }
-    (*s).last_flush = Z_NO_FLUSH;
+    (*s).last_flush = -2;
 
     _tr_init(s);
 
@@ -1124,13 +1124,14 @@ pub unsafe extern "C" fn deflateParams(strm: *mut z_stream, mut level: c_int, st
     }
     func = configuration_table[(*s).level as usize].func;
 
-    if (strategy != (*s).strategy || func as usize != configuration_table[level as usize].func as usize) && (*s).high_water != 0 {
+    if (strategy != (*s).strategy || func as usize != configuration_table[level as usize].func as usize) &&
+        (*s).last_flush != -2 {
         /* Flush the last buffer: */
         let err: c_int = deflate(strm, Z_BLOCK);
         if err == Z_STREAM_ERROR {
             return err;
         }
-        if (*strm).avail_out == 0 {
+        if (*strm).avail_in != 0 || ((*s).strstart as c_long - (*s).block_start) + (*s).lookahead as c_long != 0 {
             return Z_BUF_ERROR;
         }
     }
