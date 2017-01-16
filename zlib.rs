@@ -1839,7 +1839,7 @@ pub use crate::inflate::inflateValidate;
 pub use crate::inflate::inflateCodesUsed;
 pub use crate::inflate::inflateResetKeep;
 pub use crate::deflate::deflateResetKeep;
-#[cfg(all(any(windows, target_os = "cygwin"), feature = "with_gzfileop"))]
+#[cfg(all(windows, feature = "with_gzfileop"))]
 pub use gzlib::gzopen_w;
 #[cfg(feature = "with_gzfileop")]
 pub use gzwrite::gzvprintf;

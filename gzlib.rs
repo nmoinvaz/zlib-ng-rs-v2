@@ -108,14 +108,14 @@ unsafe fn gz_open(path: *const c_void, fd: c_int, mut mode: *const c_char) -> gz
     }
 
     /* save the path name for error messages */
-    #[cfg(any(windows, target_os = "cygwin"))]
+    #[cfg(windows)]
     if fd == -2 {
         let n = wcstombs(null_mut(), path as *const u16, 0);
         len = if n == usize::MAX { 0 } else { n };
     } else {
         len = strlen(path as *const c_char);
     }
-    #[cfg(not(any(windows, target_os = "cygwin")))]
+    #[cfg(not(windows))]
     {
         len = strlen(path as *const c_char);
     }
@@ -124,7 +124,7 @@ unsafe fn gz_open(path: *const c_void, fd: c_int, mut mode: *const c_char) -> gz
         free(state as voidp);
         return null_mut();
     }
-    #[cfg(any(windows, target_os = "cygwin"))]
+    #[cfg(windows)]
     if fd == -2 {
         if len != 0 {
             wcstombs((*state).path, path as *const u16, len + 1);
@@ -134,7 +134,7 @@ unsafe fn gz_open(path: *const c_void, fd: c_int, mut mode: *const c_char) -> gz
     } else {
         snprintf((*state).path, len + 1, c"%s".as_ptr(), path as *const c_char);
     }
-    #[cfg(not(any(windows, target_os = "cygwin")))]
+    #[cfg(not(windows))]
     snprintf((*state).path, len + 1, c"%s".as_ptr(), path as *const c_char);
 
     /* compute the flags for open() */
@@ -227,7 +227,7 @@ pub unsafe extern "C" fn gzdopen(fd: c_int, mode: *const c_char) -> gzFile {
 }
 
 /* -- see zlib.rs -- */
-#[cfg(any(windows, target_os = "cygwin"))]
+#[cfg(windows)]
 #[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_gzopen_w"))]
 pub unsafe extern "C" fn gzopen_w(path: *const u16, mode: *const c_char) -> gzFile {
