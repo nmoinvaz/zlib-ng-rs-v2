@@ -2117,7 +2117,7 @@ unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state {
     }
 
     /* Fill the window with any remaining input. */
-    have = ((*s).window_size - (*s).strstart as c_ulong - 1) as c_uint;
+    have = ((*s).window_size - (*s).strstart as c_ulong) as c_uint;
     if (*(*s).strm).avail_in > have && (*s).block_start >= (*s).w_size as c_long {
         /* Slide the window down. */
         (*s).block_start -= (*s).w_size as c_long;
