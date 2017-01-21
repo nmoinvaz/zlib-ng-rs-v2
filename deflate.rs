@@ -1871,7 +1871,9 @@ pub unsafe fn fill_window_c(s: *mut deflate_state) {
             (*s).strstart -= wsize; /* we now have strstart >= MAX_DIST */
 
             (*s).block_start -= wsize as c_long;
-
+            if (*s).insert > (*s).strstart {
+                (*s).insert = (*s).strstart;
+            }
             slide_hash(s);
             more += wsize;
         }
@@ -2087,6 +2089,7 @@ unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state {
             (*s).matches = 2; /* clear hash */
             copy_nonoverlapping((*(*s).strm).next_in.sub((*s).w_size as usize), (*s).window, (*s).w_size as usize);
             (*s).strstart = (*s).w_size;
+            (*s).insert = (*s).strstart;
         } else {
             if (*s).window_size - (*s).strstart as c_ulong <= used as c_ulong {
                 /* Slide the window down. */
@@ -2095,12 +2098,15 @@ unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state {
                 if (*s).matches < 2 {
                     (*s).matches += 1; /* add a pending slide_hash() */
                 }
+                if (*s).insert > (*s).strstart {
+                    (*s).insert = (*s).strstart;
+                }
             }
             copy_nonoverlapping((*(*s).strm).next_in.sub(used as usize), (*s).window.add((*s).strstart as usize), used as usize);
             (*s).strstart += used;
+            (*s).insert += MIN!(used, (*s).w_size - (*s).insert);
         }
         (*s).block_start = (*s).strstart as c_long;
-        (*s).insert += MIN!(used, (*s).w_size - (*s).insert);
     }
     if (*s).high_water < (*s).strstart as c_ulong {
         (*s).high_water = (*s).strstart as c_ulong;
@@ -2128,6 +2134,9 @@ unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state {
             (*s).matches += 1; /* add a pending slide_hash() */
         }
         have += (*s).w_size; /* more space now */
+        if (*s).insert > (*s).strstart {
+            (*s).insert = (*s).strstart;
+        }
     }
     if have > (*(*s).strm).avail_in {
         have = (*(*s).strm).avail_in;
@@ -2135,6 +2144,7 @@ unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state {
     if have != 0 {
         read_buf((*s).strm, (*s).window.add((*s).strstart as usize), have);
         (*s).strstart += have;
+        (*s).insert += MIN!(have, (*s).w_size - (*s).insert);
     }
     if (*s).high_water < (*s).strstart as c_ulong {
         (*s).high_water = (*s).strstart as c_ulong;
