@@ -627,8 +627,10 @@ macro_rules! RANK {
  */
 macro_rules! CLEAR_HASH {
     ($s:expr) => {
-        *(*$s).head.add(((*$s).hash_size - 1) as usize) = NIL as Pos;
-        write_bytes((*$s).head as *mut c_uchar, 0, ((*$s).hash_size - 1) as usize * size_of::<Pos>());
+        {
+            *(*$s).head.add(((*$s).hash_size - 1) as usize) = NIL as Pos;
+            write_bytes((*$s).head as *mut c_uchar, 0, ((*$s).hash_size - 1) as usize * size_of::<Pos>());
+        }
     };
 }
 
