@@ -840,6 +840,7 @@ pub unsafe extern "C" fn deflateInit2_(
     (*s).level = level;
     (*s).strategy = strategy;
     (*s).method = method as c_uchar;
+    (*s).block_open = 0;
 
     deflateReset(strm)
 }
