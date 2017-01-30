@@ -76,15 +76,12 @@ unsafe fn gz_comp(state: gz_statep, flush: c_int) -> c_int {
 
     /* write directly if requested */
     if (*state).direct != 0 {
-        while (*strm).avail_in != 0 {
-            got = write((*state).fd, (*strm).next_in as *const c_void, (*strm).avail_in as usize) as c_int;
-            if got < 0 {
-                gz_error(state, Z_ERRNO, zstrerror());
-                return -1;
-            }
-            (*strm).avail_in -= got as c_uint;
-            (*strm).next_in = (*strm).next_in.add(got as usize);
+        got = write((*state).fd, (*strm).next_in as *const c_void, (*strm).avail_in as usize) as c_int;
+        if got < 0 || got as c_uint != (*strm).avail_in {
+            gz_error(state, Z_ERRNO, zstrerror());
+            return -1;
         }
+        (*strm).avail_in = 0;
         return 0;
     }
 
@@ -95,19 +92,19 @@ unsafe fn gz_comp(state: gz_statep, flush: c_int) -> c_int {
            doing Z_FINISH then don't write until we get to Z_STREAM_END */
         if (*strm).avail_out == 0 || (flush != Z_NO_FLUSH &&
             (flush != Z_FINISH || ret == Z_STREAM_END)) {
-            while (*strm).next_out > (*state).x.next {
-                got = write((*state).fd, (*state).x.next as *const c_void,
-                            (*strm).next_out.offset_from((*state).x.next) as usize) as c_int;
-                if got < 0 {
+            have = (*strm).next_out.offset_from((*state).x.next) as c_uint;
+            if have != 0 {
+                got = write((*state).fd, (*state).x.next as *const c_void, have as usize) as c_int;
+                if got < 0 || got as c_uint != have {
                     gz_error(state, Z_ERRNO, zstrerror());
                     return -1;
                 }
-                (*state).x.next = (*state).x.next.add(got as usize);
             }
             if (*strm).avail_out == 0 {
                 (*strm).avail_out = (*state).size;
                 (*strm).next_out = (*state).out;
             }
+            (*state).x.next = (*strm).next_out;
         }
 
         /* compress */
