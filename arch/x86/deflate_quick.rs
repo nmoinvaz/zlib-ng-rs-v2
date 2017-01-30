@@ -10,6 +10,10 @@
  *     Erdinc Ozturk   <erdinc.ozturk@intel.com>
  *  Jim Kukunas     <james.t.kukunas@linux.intel.com>
  *
+ * Portions are Copyright (C) 2016 12Sided Technology, LLC.
+ * Author:
+ *  Phil Vachon     <pvachon@12sidedtech.com>
+ *
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -71,28 +75,24 @@ unsafe fn compare258(src0: *const c_uchar, src1: *const c_uchar) -> isize {
 }
 
 unsafe fn quick_send_bits(s: *mut deflate_state, value: c_int, length: c_int) {
-    let code: c_uint;
-    let mut out: c_uint;
-    let mut w: c_uint;
-    let b: c_uint;
+    let out: c_uint;
+    let width: c_uint;
+    let bytes_out: c_uint;
 
-    out = (*s).bi_buf as c_uint;
-    w = (*s).bi_valid as c_uint;
+    /* Concatenate the new bits with the bits currently in the buffer */
+    out = (*s).bi_buf as c_uint | (value << (*s).bi_valid) as c_uint;
+    width = ((*s).bi_valid + length) as c_uint;
 
-    code = (value << (*s).bi_valid) as c_uint;
-    out |= code;
-    w += length as c_uint;
-
-    if (*s).pending as c_ulong + 4 >= (*s).pending_buf_size {
-        flush_pending((*s).strm);
-    }
-
+    /* Taking advantage of the fact that LSB comes first, write to output buffer */
     ((*s).pending_buf.add((*s).pending as usize) as *mut c_uint).write_unaligned(out);
 
-    b = w >> 3;
-    (*s).pending += b;
-    (*s).bi_buf = (out >> (b << 3)) as u16;
-    (*s).bi_valid = (w - (b << 3)) as c_int;
+    bytes_out = width / 8;
+
+    (*s).pending += bytes_out;
+
+    /* Shift out the valid LSBs written out */
+    (*s).bi_buf = (out >> (bytes_out * 8)) as u16;
+    (*s).bi_valid = (width - bytes_out * 8) as c_int;
 }
 
 unsafe fn static_emit_ptr(s: *mut deflate_state, lc: c_int, dist: c_uint) {
@@ -117,12 +117,13 @@ unsafe fn static_emit_tree(s: *mut deflate_state, flush: c_int) {
     let last: c_uint;
 
     last = if flush == Z_FINISH { 1 } else { 0 };
+    Tracev!("\n--- Emit Tree: Last: {}\n", last);
     send_bits(s, (STATIC_TREES << 1) + last as c_int, 3);
 }
 
-
 unsafe fn static_emit_end_block(s: *mut deflate_state, last: c_int) {
     send_code!(s, END_BLOCK, (&raw const static_ltree as *const ct_data));
+    Tracev!("\n+++ Emit End Block: Last: {} Pending: {} Total Out: {}\n", last, (*s).pending, (*(*s).strm).total_out);
 
     if last != 0 {
         bi_windup(s);
@@ -153,10 +154,17 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
     let mut hash_head: IPos;
     let (mut dist, mut match_len): (c_uint, c_uint);
 
-    static_emit_tree(s, flush);
+    if (*(*s).strm).total_out == 2 {
+        static_emit_tree(s, flush);
+    }
 
     'main: loop {
         'next: {
+            if (*s).pending as c_ulong + 4 >= (*s).pending_buf_size {
+                flush_pending((*s).strm);
+                return need_more;
+            }
+
             if (*s).lookahead < MIN_LOOKAHEAD {
                 fill_window_sse(s);
                 if (*s).lookahead < MIN_LOOKAHEAD && flush == Z_NO_FLUSH {
