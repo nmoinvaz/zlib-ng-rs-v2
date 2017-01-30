@@ -131,6 +131,7 @@ unsafe fn static_emit_end_block(s: *mut deflate_state, last: c_int) {
 
     (*s).block_start = (*s).strstart as core::ffi::c_long;
     flush_pending((*s).strm);
+    (*s).block_open = 0;
 }
 
 unsafe fn quick_insert_string(s: *mut deflate_state, str: Pos) -> Pos {
@@ -154,8 +155,9 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
     let mut hash_head: IPos;
     let (mut dist, mut match_len): (c_uint, c_uint);
 
-    if (*(*s).strm).total_out == 2 {
+    if (*s).block_open == 0 {
         static_emit_tree(s, flush);
+        (*s).block_open = 1;
     }
 
     'main: loop {
