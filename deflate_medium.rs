@@ -83,7 +83,7 @@ unsafe fn insert_match(s: *mut deflate_state, mut r#match: r#match) {
                 r#match.strstart += 1;
                 r#match.match_length -= 1;
                 if r#match.strstart >= r#match.orgstart {
-                    bulk_insert_str(s, r#match.strstart as Pos, r#match.match_length);
+                    insert_string(s, r#match.strstart as Pos, r#match.match_length);
                 }
                 r#match.strstart += r#match.match_length;
                 r#match.match_length = 0;
@@ -116,7 +116,7 @@ unsafe fn insert_match(s: *mut deflate_state, mut r#match: r#match) {
         #[cfg(not(feature = "not_tweak_compiler"))]
         {
             if likely(r#match.strstart >= r#match.orgstart) {
-                bulk_insert_str(s, r#match.strstart as Pos, r#match.match_length);
+                insert_string(s, r#match.strstart as Pos, r#match.match_length);
             }
             r#match.strstart += r#match.match_length;
             r#match.match_length = 0;
