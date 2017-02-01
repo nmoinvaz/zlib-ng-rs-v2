@@ -53,12 +53,16 @@ pub const PRESET_DICT: c_uint = 0x20; /* preset dictionary flag in zlib header *
 
         /* target dependencies */
 
-#[cfg(windows)] /* Cygwin is Unix, not Win32 */
-pub const OS_CODE: c_int = 0x0b;
+#[cfg(windows)]
+pub const OS_CODE: c_int = 10;
+
+#[cfg(target_vendor = "apple")]
+pub const OS_CODE: c_int = 19;
+
         /* common defaults */
 
-#[cfg(not(windows))]
-pub const OS_CODE: c_int = 0x03; /* assume Unix */
+#[cfg(not(any(windows, target_vendor = "apple")))]
+pub const OS_CODE: c_int = 3; /* assume Unix */
 
          /* functions */
 
