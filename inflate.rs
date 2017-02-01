@@ -1850,3 +1850,13 @@ pub unsafe extern "C" fn inflateMark(strm: *mut z_stream) -> c_long {
             0
         }) as c_long
 }
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn inflateCodesUsed(strm: *mut z_stream) -> c_ulong {
+    let state: *mut inflate_state;
+    if strm.is_null() || (*strm).state.is_null() {
+        return c_ulong::MAX;
+    }
+    state = (*strm).state as *mut inflate_state;
+    (*state).next.offset_from(&raw const (*state).codes as *const code) as c_ulong
+}
