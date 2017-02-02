@@ -10,7 +10,7 @@
 
 /* @(#) $Id$ */
 
-use crate::crc32::{copy_with_crc, crc_finalize};
+use crate::crc32::{copy_with_crc, crc_finalize, crc_reset};
 use crate::deflate_fast::deflate_fast;
 #[cfg(feature = "medium_strategy")]
 use crate::deflate_medium::deflate_medium;
@@ -890,11 +890,11 @@ pub unsafe extern "C" fn deflateResetKeep(strm: *mut z_stream) -> c_int {
         BUSY_STATE
     };
 
-    (*strm).adler = if cfg!(not(feature = "no_gzip")) && (*s).wrap == 2 {
-        crc32(0, core::ptr::null_mut(), 0)
+    if cfg!(not(feature = "no_gzip")) && (*s).wrap == 2 {
+        crc_reset(s);
     } else {
-        adler32(0, core::ptr::null_mut(), 0)
-    };
+        (*strm).adler = adler32(0, core::ptr::null_mut(), 0);
+    }
     (*s).last_flush = Z_NO_FLUSH;
 
     _tr_init(s);
@@ -1263,7 +1263,7 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: c_int) -> c_int {
     {
         if (*s).status == GZIP_STATE {
             /* gzip header */
-            (*strm).adler = crc32(0, core::ptr::null(), 0);
+            crc_reset(s);
             put_byte!(s, 31);
             put_byte!(s, 139);
             put_byte!(s, 8);
@@ -1410,7 +1410,7 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: c_int) -> c_int {
                 }
                 put_byte!(s, (*strm).adler & 0xff);
                 put_byte!(s, ((*strm).adler >> 8) & 0xff);
-                (*strm).adler = crc32(0, core::ptr::null(), 0);
+                crc_reset(s);
             }
             (*s).status = BUSY_STATE;
 
