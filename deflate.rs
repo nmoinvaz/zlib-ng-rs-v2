@@ -931,6 +931,28 @@ pub unsafe extern "C" fn deflateSetDictionary(
 
 /* ========================================================================= */
 #[unsafe(no_mangle)]
+pub unsafe extern "C" fn deflateGetDictionary(strm: *mut z_stream, dictionary: *mut c_uchar, dictLength: *mut c_uint) -> c_int {
+    let s: *mut deflate_state;
+
+    if deflateStateCheck(strm) {
+        return Z_STREAM_ERROR;
+    }
+    s = (*strm).state as *mut deflate_state;
+    let mut len: c_uint = (*s).strstart + (*s).lookahead;
+    if len > (*s).w_size {
+        len = (*s).w_size;
+    }
+    if !dictionary.is_null() && len != 0 {
+        copy_nonoverlapping((*s).window.add((*s).strstart as usize).add((*s).lookahead as usize).sub(len as usize), dictionary, len as usize);
+    }
+    if !dictLength.is_null() {
+        *dictLength = len;
+    }
+    Z_OK
+}
+
+/* ========================================================================= */
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn deflateResetKeep(strm: *mut z_stream) -> c_int {
     let s: *mut deflate_state;
 
