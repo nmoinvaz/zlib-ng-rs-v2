@@ -457,7 +457,6 @@ pub unsafe extern "C" fn gzfread(buf: *mut c_void, size: usize, nitems: usize, f
 #[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_gzgetc"))]
 pub unsafe extern "C" fn gzgetc(file: gzFile) -> c_int {
-    let ret: c_int;
     let mut buf: [c_uchar; 1] = [0];
     let state: *mut gz_state;
 
@@ -482,8 +481,7 @@ pub unsafe extern "C" fn gzgetc(file: gzFile) -> c_int {
     }
 
     /* nothing there -- try gz_read() */
-    ret = gz_read(state, buf.as_mut_ptr() as *mut c_void, 1) as c_int;
-    if ret < 1 { -1 } else { buf[0] as c_int }
+    if gz_read(state, buf.as_mut_ptr() as *mut c_void, 1) < 1 { -1 } else { buf[0] as c_int }
 }
 
 #[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
