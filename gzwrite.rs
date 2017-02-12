@@ -360,8 +360,8 @@ pub unsafe extern "C" fn gzputc(file: gzFile, c: c_int) -> c_int {
 #[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_gzputs"))]
 pub unsafe extern "C" fn gzputs(file: gzFile, s: *const c_char) -> c_int {
-    let ret: c_int;
     let len: usize;
+    let put: usize;
     let state: *mut gz_state;
 
     /* get internal structure */
@@ -377,8 +377,12 @@ pub unsafe extern "C" fn gzputs(file: gzFile, s: *const c_char) -> c_int {
 
     /* write string */
     len = strlen(s) as usize;
-    ret = gz_write(state, s as *const c_void, len) as c_int;
-    if ret == 0 && len != 0 { -1 } else { ret }
+    if (len as c_int) < 0 || len as c_uint as usize != len {
+        gz_error(state, Z_STREAM_ERROR, c"string length does not fit in int".as_ptr());
+        return -1;
+    }
+    put = gz_write(state, s as *const c_void, len);
+    if put < len { -1 } else { len as c_int }
 }
 
 /* -- see zlib.rs -- */
