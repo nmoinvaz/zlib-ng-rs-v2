@@ -237,7 +237,7 @@ pub unsafe fn inflate_fast(
     let dcode: *const code;     /* local strm->distcode */
     let lmask: c_uint;          /* mask for first level of length codes */
     let dmask: c_uint;          /* mask for first level of distance codes */
-    let mut here: code;         /* retrieved table entry */
+    let mut here: *const code;  /* retrieved table entry */
     let mut op: c_uint;         /* code bits, operation, extra bits, or */
                                 /*  window position, window bytes to copy */
     let mut len: c_uint;        /* match length, unused bytes */
@@ -278,17 +278,17 @@ pub unsafe fn inflate_fast(
             r#in = r#in.add(6);
             bits += 48;
         }
-        here = *lcode.add((hold & lmask as u64) as usize);
+        here = lcode.add((hold & lmask as u64) as usize);
         'dolen: loop {
-            DROPBITS!(hold, bits, here.bits);
-            op = here.op as c_uint;
+            DROPBITS!(hold, bits, (*here).bits);
+            op = (*here).op as c_uint;
             if op == 0 { /* literal */
-                Tracecv!(here.val >= 0x20 && here.val < 0x7f, "inflate:         literal '{}'\n", here.val as u8 as char);
-                Tracecv!(here.val < 0x20 || here.val >= 0x7f, "inflate:         literal 0x{:02x}\n", here.val);
-                *out = here.val as c_uchar;
+                Tracecv!((*here).val >= 0x20 && (*here).val < 0x7f, "inflate:         literal '{}'\n", (*here).val as u8 as char);
+                Tracecv!((*here).val < 0x20 || (*here).val >= 0x7f, "inflate:         literal 0x{:02x}\n", (*here).val);
+                *out = (*here).val as c_uchar;
                 out = out.add(1);
             } else if op & 16 != 0 { /* length base */
-                len = here.val as c_uint;
+                len = (*here).val as c_uint;
                 op &= 15; /* number of extra bits */
                 if op != 0 {
                     if bits < op {
@@ -305,12 +305,12 @@ pub unsafe fn inflate_fast(
                     r#in = r#in.add(6);
                     bits += 48;
                 }
-                here = *dcode.add((hold & dmask as u64) as usize);
+                here = dcode.add((hold & dmask as u64) as usize);
                 'dodist: loop {
-                    DROPBITS!(hold, bits, here.bits);
-                    op = here.op as c_uint;
+                    DROPBITS!(hold, bits, (*here).bits);
+                    op = (*here).op as c_uint;
                     if op & 16 != 0 { /* distance base */
-                        dist = here.val as c_uint;
+                        dist = (*here).val as c_uint;
                         op &= 15; /* number of extra bits */
                         if bits < op {
                             hold |= load_64_bits(r#in, bits);
@@ -504,7 +504,7 @@ pub unsafe fn inflate_fast(
                             }
                         }
                     } else if op & 64 == 0 { /* 2nd level distance code */
-                        here = *dcode.add(here.val as usize + BITS!(hold, op) as usize);
+                        here = dcode.add((*here).val as usize + BITS!(hold, op) as usize);
                         continue 'dodist;
                     } else {
                         (*strm).msg = c"invalid distance code".as_ptr();
@@ -514,7 +514,7 @@ pub unsafe fn inflate_fast(
                     break;
                 }
             } else if op & 64 == 0 { /* 2nd level length code */
-                here = *lcode.add(here.val as usize + BITS!(hold, op) as usize);
+                here = lcode.add((*here).val as usize + BITS!(hold, op) as usize);
                 continue 'dolen;
             } else if op & 32 != 0 { /* end-of-block */
                 Tracevv!("inflate:         end of block\n");
