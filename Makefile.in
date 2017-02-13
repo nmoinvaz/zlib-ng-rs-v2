@@ -20,6 +20,7 @@ TARGET=target/release
 #TARGET=target/debug
 
 LDSHARED=$(CARGO) rustc --crate-type cdylib
+LDSHAREDFLAGS=
 
 STATICLIB=libz.a
 SHAREDLIB=libz.so
@@ -85,7 +86,7 @@ ifneq ($(SHAREDTARGET),)
 ifneq ($(IMPORTLIB),)
 	printf 'LIBRARY "%s"\nEXPORTS\n' $@ > dllname.def
 endif
-	$(LDSHARED) $(CARGOFLAGS) --lib $(if $(IMPORTLIB),-- -Clink-arg=$(abspath dllname.def))
+	$(LDSHARED) $(CARGOFLAGS) --lib -- $(LDSHAREDFLAGS) $(if $(IMPORTLIB),-Clink-arg=$(abspath dllname.def))
 	cp `ls $(TARGET)/libz.so $(TARGET)/libz.dylib $(TARGET)/z.dll 2>/dev/null` $@
 ifneq ($(STRIP),)
 	$(STRIP) $@
