@@ -1,7 +1,6 @@
 cmake_minimum_required(VERSION 4.4)
 cmake_policy(SET CMP0077 OLD) # option() replaces an earlier set()
 set(CMAKE_ALLOW_LOOSE_LOOP_CONSTRUCTS ON)
-set(CMAKE_LEGACY_CYGWIN_WIN32 0) # Remove when CMake >= 2.8.4 is required
 
 # CMake accepts only the value that its own version expects. This one is for 4.4 and 4.5.
 if(NOT DEFINED CMAKE_EXPERIMENTAL_RUST)
@@ -22,24 +21,53 @@ set(INSTALL_PKGCONFIG_DIR "${CMAKE_INSTALL_PREFIX}/share/pkgconfig" CACHE PATH "
 
 include(CheckTypeSize)
 include(CheckFunctionExists)
+include(FeatureSummary)
+
+# make sure we use an appropriate BUILD_TYPE by default, "Release" to be exact
+# this should select the maximum generic optimisation on the current platform (i.e. -O3 for gcc/clang)
+if(NOT CMAKE_BUILD_TYPE)
+    set(CMAKE_BUILD_TYPE "Release" CACHE STRING
+        "Choose the type of build, standard options are: Debug Release RelWithDebInfo MinSizeRel."
+        FORCE)
+    add_feature_info(CMAKE_BUILD_TYPE 1 "Build type: ${CMAKE_BUILD_TYPE} (default)")
+else()
+    add_feature_info(CMAKE_BUILD_TYPE 1 "Build type: ${CMAKE_BUILD_TYPE} (selected)")
+endif()
+
 enable_testing()
 
 #
 # Options parsing
 #
+set(ARCH ${CMAKE_HOST_SYSTEM_PROCESSOR})
+message(STATUS "Architecture: ${ARCH}")
 
 option (ZLIB_COMPAT "Compile with zlib compatible API" OFF)
 if (ZLIB_COMPAT)
-    message(STATUS "ZLIB_COMPAT")
     add_feature(zlib_compat)
     set (WITH_GZFILEOP ON)
 endif (ZLIB_COMPAT)
 
 option (WITH_GZFILEOP "Compile with support for gzFile related functions" OFF)
 if (WITH_GZFILEOP)
-    message(STATUS "WITH_GZFILEOP")
     add_feature(with_gzfileop)
 endif (WITH_GZFILEOP)
+
+option(WITH_OPTIM "Build with optimisation" ON)
+option(WITH_NEW_STRATEGIES "Use new strategies" ON)
+option(WITH_NATIVE_INSTRUCTIONS
+    "Instruct the compiler to use the full instruction set on this host (rustc -C target-cpu=native)" OFF)
+
+execute_process(COMMAND ${CMAKE_C_COMPILER} --version OUTPUT_VARIABLE COMPILER_VERSION)
+if(WITH_NATIVE_INSTRUCTIONS)
+    set(NATIVEFLAG "-C target-cpu=native")
+    string(APPEND CMAKE_Rust_FLAGS " ${NATIVEFLAG}")
+endif()
+
+add_feature_info(ZLIB_COMPAT ZLIB_COMPAT "Provide a zlib-compatible API")
+add_feature_info(WITH_GZFILEOP WITH_GZFILEOP "Compile with support for gzFile-related functions")
+add_feature_info(WITH_OPTIM WITH_OPTIM "Build with optimisation")
+add_feature_info(WITH_NEW_STRATEGIES WITH_NEW_STRATEGIES "Use new strategies")
 
 #
 # Check to see if we have large file support
@@ -57,16 +85,77 @@ endif()
 set(CMAKE_REQUIRED_DEFINITIONS) # clear variable
 
 #
-# Check for fseeko
+# Check for fseeko and other optional functions
 #
 check_function_exists(fseeko HAVE_FSEEKO)
 if(NOT HAVE_FSEEKO)
     add_feature(no_fseeko)
 endif()
+check_function_exists(strerror HAVE_STRERROR)
+if(NOT HAVE_STRERROR)
+    add_feature(no_strerror)
+endif()
 
 add_feature(have_builtin_ctzl)
 
 add_debug_feature(zlib_debug)
+
+check_target_feature(sse2 HAVE_SSE2_INTRIN)
+check_target_feature(sse4.2 HAVE_SSE42_INTRIN)
+check_target_feature(pclmulqdq HAVE_PCLMULQDQ_INTRIN)
+
+#
+# Enable deflate_medium at level 4-6
+#
+if(WITH_NEW_STRATEGIES)
+    add_feature(medium_strategy)
+endif()
+
+set(ZLIB_ARCH_SRCS)
+set(ARCHDIR "arch/generic")
+if("${ARCH}" MATCHES "x86_64" OR "${ARCH}" MATCHES "AMD64")
+    set(ARCHDIR "arch/x86")
+    add_feature(x86_64)
+    add_feature(x86_nocheck_sse2)
+    add_feature(unaligned_ok)
+    add_feature(unroll_less)
+    add_feature_info(SSE2 1 "Use the SSE2 instruction set")
+elseif("${ARCH}" MATCHES "arm")
+    set(ARCHDIR "arch/arm")
+    add_feature(unaligned_ok)
+    add_feature(unroll_less)
+else()
+    set(ARCHDIR "arch/x86")
+    add_feature(x86)
+    add_feature(unaligned_ok)
+    add_feature(unroll_less)
+    add_feature_info(SSE2 1 "Support the SSE2 instruction set")
+endif()
+
+if("${ARCHDIR}" MATCHES "arch/x86" AND WITH_OPTIM)
+    add_feature(x86_cpuid)
+    set(ZLIB_ARCH_SRCS ${ZLIB_ARCH_SRCS} ${ARCHDIR}/x86.rs)
+    if(HAVE_SSE42_INTRIN)
+        add_feature(x86_sse4_2_crc_hash)
+        set(ZLIB_ARCH_SRCS ${ZLIB_ARCH_SRCS} ${ARCHDIR}/insert_string_sse.rs)
+        add_feature_info(SSE4_CRC 1 "Support CRC hash generation using the SSE4.2 instruction set")
+        if(WITH_NEW_STRATEGIES)
+            add_feature(x86_quick_strategy)
+            set(ZLIB_ARCH_SRCS ${ZLIB_ARCH_SRCS} ${ARCHDIR}/deflate_quick.rs)
+            add_feature_info(SSE4DEFLATE 1 "Support SSE4.2-accelerated quick decompression")
+        endif()
+    endif()
+    if(HAVE_SSE2_INTRIN)
+        add_feature(x86_sse2_fill_window)
+        set(ZLIB_ARCH_SRCS ${ZLIB_ARCH_SRCS} ${ARCHDIR}/fill_window_sse.rs)
+    endif()
+    if(HAVE_PCLMULQDQ_INTRIN)
+        add_feature(x86_pclmulqdq_crc)
+        set(ZLIB_ARCH_SRCS ${ZLIB_ARCH_SRCS} ${ARCHDIR}/crc_folding.rs ${ARCHDIR}/crc_pclmulqdq.rs)
+        add_feature_info(PCLMUL_CRC 1 "Support CRC hash generation using PCLMULQDQ")
+    endif()
+endif()
+message(STATUS "Architecture-specific source files: ${ZLIB_ARCH_SRCS}")
 
 set(ZLIB_PC ${CMAKE_CURRENT_BINARY_DIR}/zlib.pc)
 configure_file( ${CMAKE_CURRENT_SOURCE_DIR}/zlib.pc.cmakein
@@ -119,10 +208,10 @@ file(READ ${CMAKE_CURRENT_SOURCE_DIR}/zlib.rs _zlib_h_contents)
 string(REGEX REPLACE ".*const ZLIB_VERSION: &CStr = c\"([-0-9A-Za-z.]+)\".*"
     "\\1" ZLIB_FULL_VERSION ${_zlib_h_contents})
 
-add_crate_root(${ZLIB_SRCS} ${ZLIB_GZFILE_SRCS} ${ZLIB_PUBLIC_HDRS} ${ZLIB_PRIVATE_HDRS})
+add_crate_root(${ZLIB_SRCS} ${ZLIB_GZFILE_SRCS} ${ZLIB_ARCH_SRCS} ${ZLIB_PUBLIC_HDRS} ${ZLIB_PRIVATE_HDRS})
 
-add_library(zlib SHARED ${ZLIB_ROOT} ${ZLIB_SRCS} ${ZLIB_GZFILE_SRCS} ${ZLIB_PUBLIC_HDRS} ${ZLIB_PRIVATE_HDRS})
-add_library(zlibstatic STATIC ${ZLIB_ROOT} ${ZLIB_SRCS} ${ZLIB_GZFILE_SRCS} ${ZLIB_PUBLIC_HDRS} ${ZLIB_PRIVATE_HDRS})
+add_library(zlib SHARED ${ZLIB_ROOT} ${ZLIB_SRCS} ${ZLIB_GZFILE_SRCS} ${ZLIB_ARCH_SRCS} ${ZLIB_PUBLIC_HDRS} ${ZLIB_PRIVATE_HDRS})
+add_library(zlibstatic STATIC ${ZLIB_ROOT} ${ZLIB_SRCS} ${ZLIB_GZFILE_SRCS} ${ZLIB_ARCH_SRCS} ${ZLIB_PUBLIC_HDRS} ${ZLIB_PRIVATE_HDRS})
 
 # The programs and tests use this.
 add_crate(zlibstatic zlib)
@@ -175,3 +264,4 @@ add_test(example example)
 add_executable(minigzip test/minigzip.rs)
 target_link_libraries(minigzip zlibcrate)
 
+FEATURE_SUMMARY(WHAT ALL INCLUDE_QUIET_PACKAGES)
