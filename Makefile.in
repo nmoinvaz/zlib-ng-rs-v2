@@ -20,7 +20,6 @@ TARGET=target/release
 #TARGET=target/debug
 
 LDSHARED=$(CARGO) rustc --crate-type cdylib
-LDSHAREDFLAGS=
 
 STATICLIB=libz.a
 SHAREDLIB=libz.so
@@ -83,7 +82,7 @@ $(STATICLIB): $(SRCS) $(SRCDIR)/Cargo.toml
 
 $(SHAREDTARGET): $(SRCS) $(SRCDIR)/Cargo.toml
 ifneq ($(SHAREDTARGET),)
-	$(LDSHARED) $(CARGOFLAGS) --lib -- $(LDSHAREDFLAGS)
+	$(LDSHARED) $(CARGOFLAGS) --lib
 	cp `ls $(TARGET)/libz.so $(TARGET)/libz.dylib $(TARGET)/z.dll 2>/dev/null` $@
 ifneq ($(STRIP),)
 	$(STRIP) $@
