@@ -1,10 +1,30 @@
 language: rust
-env:
-  - BUILDDIR=. TOOL="./configure"
-  - BUILDDIR=. TOOL="./configure --zlib-compat"
-  - BUILDDIR=../build TOOL="../zlib-ng/configure --zlib-compat"
-  - BUILDDIR=. TOOL="./configure --zlib-compat --without-optimizations --without-new-strategies"
-  - BUILDDIR=. TOOL="cmake ."
-  - BUILDDIR=../build TOOL="cmake ../zlib-ng"
-script: mkdir -p $BUILDDIR && cd $BUILDDIR &&
-        $TOOL && make && make test
+cache: cargo
+dist: trusty
+osx_image: xcode8.2
+
+matrix:
+  include:
+    - os: linux
+      env: BUILDDIR=. TOOL="./configure"
+    - os: linux
+      env: BUILDDIR=../build TOOL="../zlib-ng/configure --zlib-compat"
+    - os: linux
+      env: BUILDDIR=. TOOL="./configure --zlib-compat --without-optimizations --without-new-strategies"
+    - os: linux
+      env: BUILDDIR=. TOOL="cmake ."
+    - os: linux
+      env: BUILDDIR=../build TOOL="cmake ../zlib-ng"
+    - os: linux
+      env: BUILDDIR=. TOOL="./configure --zlib-compat"
+
+    - os: osx
+      env: BUILDDIR=. TOOL="./configure --zlib-compat"
+    - os: osx
+      env: BUILDDIR=../build TOOL="../zlib-ng/configure --zlib-compat"
+    - os: osx
+      env: BUILDDIR=. TOOL="cmake ."
+    - os: osx
+      env: BUILDDIR=../build TOOL="cmake ../zlib-ng"
+
+script: mkdir -p $BUILDDIR && cd $BUILDDIR && $TOOL && make -j2 && make test
