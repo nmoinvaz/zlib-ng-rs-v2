@@ -8,6 +8,8 @@
  * OUT assertion: the match length is not greater than s->lookahead
  */
 
+#[cfg(all(feature = "unaligned_ok", target_env = "msvc"))]
+use crate::ctzl::ctzl;
 use crate::deflate::*;
 use crate::zutil::*;
 #[cfg(all(
@@ -389,6 +391,12 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
  *       -------------------------------------------------
  */
 
+#[cfg(all(feature = "unaligned_ok", feature = "have_builtin_ctzl", target_endian = "little", not(target_env = "msvc")))]
+#[inline(always)]
+unsafe fn ctzl(value: c_ulong) -> c_uint {
+    value.trailing_zeros()
+}
+
 /* The count of trailing zeros only gives the first different byte on little endian machines. */
 #[cfg(all(
     feature = "unaligned_ok",
@@ -489,7 +497,7 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
                 let mv: c_ulong = (r#match as *const c_ulong).read_unaligned();
                 let xor: c_ulong = sv ^ mv;
                 if xor != 0 {
-                    let match_byte = xor.trailing_zeros() as usize / 8;
+                    let match_byte = ctzl(xor) as usize / 8;
                     scan = scan.add(match_byte);
                     break;
                 } else {

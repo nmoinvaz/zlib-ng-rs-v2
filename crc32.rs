@@ -21,13 +21,13 @@
   DYNAMIC_CRC_TABLE and MAKECRCH can be #defined to write out crc32.rs.
  */
 
-#[cfg(feature = "x86_pclmulqdq_crc")]
-use crate::crc_folding::*;
+#[cfg(not(feature = "x86_pclmulqdq_crc"))]
 use crate::deflate::deflate_state;
-#[cfg(feature = "x86_pclmulqdq_crc")]
-use crate::x86::x86_cpu_has_pclmulqdq;
 use crate::zutil::*;
-use core::ffi::{c_long, c_uchar, c_void};
+use core::ffi::{c_uchar, c_void};
+#[cfg(not(feature = "x86_pclmulqdq_crc"))]
+use core::ffi::c_ulong;
+#[cfg(not(feature = "x86_pclmulqdq_crc"))]
 use core::ptr::copy_nonoverlapping;
 
 #[cfg(feature = "dynamic_crc_table")]
@@ -597,7 +597,7 @@ pub unsafe extern "C" fn get_crc_table() -> *const u32 {
 
 /* ========================================================================= */
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn crc32_z(mut crc: u32, mut buf: *const c_uchar, mut len: usize) -> u32 {
+pub unsafe extern "C" fn crc32_z(crc: u32, buf: *const c_uchar, len: usize) -> u32 {
     if buf.is_null() {
         return 0;
     }
@@ -614,6 +614,11 @@ pub unsafe extern "C" fn crc32_z(mut crc: u32, mut buf: *const c_uchar, mut len:
         return crc32_big(crc, buf, len);
     }
 
+    crc32_generic(crc, buf, len as z_off64_t)
+}
+
+/* ========================================================================= */
+unsafe fn crc32_generic(mut crc: u32, mut buf: *const c_uchar, mut len: z_off64_t) -> u32 {
     macro_rules! DO1 {
         () => {
             crc = crc_table[0][((crc ^ *buf as u32) & 0xff) as usize] as u32 ^ (crc >> 8);
@@ -838,28 +843,13 @@ pub unsafe extern "C" fn crc32_combine64(crc1: u32, crc2: u32, len2: z_off64_t) 
     crc32_combine_(crc1, crc2, len2)
 }
 
+#[cfg(not(feature = "x86_pclmulqdq_crc"))]
 pub unsafe fn crc_reset(s: *mut deflate_state) {
-    #[cfg(feature = "x86_pclmulqdq_crc")]
-    if x86_cpu_has_pclmulqdq != 0 {
-        crc_fold_init(s);
-        return;
-    }
     (*(*s).strm).adler = crc32(0, core::ptr::null(), 0);
 }
 
-pub unsafe fn crc_finalize(s: *mut deflate_state) {
-    #[cfg(feature = "x86_pclmulqdq_crc")]
-    if x86_cpu_has_pclmulqdq != 0 {
-        (*(*s).strm).adler = crc_fold_512to32(s);
-    }
-}
-
-pub unsafe fn copy_with_crc(strm: *mut z_stream, dst: *mut c_uchar, size: c_long) {
-    #[cfg(feature = "x86_pclmulqdq_crc")]
-    if x86_cpu_has_pclmulqdq != 0 {
-        crc_fold_copy((*strm).state as *mut deflate_state, dst, (*strm).next_in, size);
-        return;
-    }
+#[cfg(not(feature = "x86_pclmulqdq_crc"))]
+pub unsafe fn copy_with_crc(strm: *mut z_stream, dst: *mut c_uchar, size: c_ulong) {
     copy_nonoverlapping((*strm).next_in, dst, size as usize);
     (*strm).adler = crc32((*strm).adler, dst, size as u32);
 }

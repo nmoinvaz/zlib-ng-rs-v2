@@ -22,6 +22,7 @@ use core::ffi::c_int;
 pub static mut x86_cpu_has_sse2: c_int = 0;
 pub static mut x86_cpu_has_sse42: c_int = 0;
 pub static mut x86_cpu_has_pclmulqdq: c_int = 0;
+pub static mut x86_cpu_has_tzcnt: c_int = 0;
 
 pub unsafe fn x86_check_features() {
     let CpuidResult { ecx, edx, .. } = __cpuid(1);
@@ -29,4 +30,8 @@ pub unsafe fn x86_check_features() {
     x86_cpu_has_sse2 = (edx & 0x4000000) as c_int;
     x86_cpu_has_sse42 = (ecx & 0x100000) as c_int;
     x86_cpu_has_pclmulqdq = (ecx & 0x2) as c_int;
+
+    let CpuidResult { ecx, .. } = __cpuid(7);
+
+    x86_cpu_has_tzcnt = (ecx & 0x8) as c_int;
 }

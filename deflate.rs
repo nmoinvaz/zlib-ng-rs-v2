@@ -10,7 +10,10 @@
 
 /* @(#) $Id$ */
 
-use crate::crc32::{copy_with_crc, crc_finalize, crc_reset};
+#[cfg(not(feature = "x86_pclmulqdq_crc"))]
+use crate::crc32::{copy_with_crc, crc_reset};
+#[cfg(feature = "x86_pclmulqdq_crc")]
+use crate::crc_pclmulqdq::{copy_with_crc, crc_finalize, crc_reset};
 use crate::deflate_fast::deflate_fast;
 #[cfg(feature = "medium_strategy")]
 use crate::deflate_medium::deflate_medium;
@@ -746,7 +749,7 @@ pub unsafe extern "C" fn deflateInit2_(
      * output size for (length,distance) codes is <= 24 bits.
      */
 
-    #[cfg(any(feature = "x86_sse2_fill_window", feature = "x86_sse4_2_crc_hash"))]
+    #[cfg(feature = "x86_cpuid")]
     x86_check_features();
 
     if version.is_null() || *version != *my_version.as_ptr() ||
@@ -1601,6 +1604,7 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: c_int) -> c_int {
 
     /* Write the trailer */
     if cfg!(not(feature = "no_gzip")) && (*s).wrap == 2 {
+        #[cfg(feature = "x86_pclmulqdq_crc")]
         crc_finalize(s);
         put_byte!(s, (*strm).adler & 0xff);
         put_byte!(s, ((*strm).adler >> 8) & 0xff);
@@ -1722,7 +1726,7 @@ pub unsafe fn read_buf(strm: *mut z_stream, buf: *mut c_uchar, size: c_uint) -> 
     (*strm).avail_in -= len;
 
     if cfg!(not(feature = "no_gzip")) && (*state).wrap == 2 {
-        copy_with_crc(strm, buf, len as c_long);
+        copy_with_crc(strm, buf, len as c_ulong);
     } else {
         copy_nonoverlapping((*strm).next_in, buf, len as usize);
         if (*state).wrap == 1 {
