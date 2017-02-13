@@ -1102,9 +1102,8 @@ pub unsafe extern "C" fn deflateParams(strm: *mut z_stream, mut level: c_int, st
             if (*s).matches == 1 {
                 slide_hash(s);
             } else {
-                *(*s).head.add(((*s).hash_size - 1) as usize) = NIL as Pos;
+                CLEAR_HASH!(s);
             }
-            write_bytes((*s).head as *mut c_uchar, 0, ((*s).hash_size - 1) as usize * size_of::<Pos>());
             (*s).matches = 0;
         }
         (*s).level = level;
