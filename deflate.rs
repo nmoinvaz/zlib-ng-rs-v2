@@ -459,7 +459,7 @@ macro_rules! UPDATE_HASH {
 macro_rules! UPDATE_HASH {
     ($s:expr, $h:expr, $i:expr) => {
         $h = (($h << (*$s).hash_shift) ^
-            *(*$s).window.add(($i).wrapping_add(MIN_MATCH - 1) as usize) as uInt) & (*$s).hash_mask
+            *(*$s).window.add(($i).wrapping_add($crate::zutil::MIN_MATCH - 1) as usize) as c_uint) & (*$s).hash_mask
     };
 }
 pub(crate) use UPDATE_HASH;
