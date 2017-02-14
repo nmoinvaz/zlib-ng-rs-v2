@@ -76,17 +76,18 @@ unsafe fn insert_match(s: *mut deflate_state, mut r#match: r#match) {
         }
         #[cfg(not(feature = "not_tweak_compiler"))]
         {
-            if likely(r#match.match_length == 1) {
-                r#match.strstart += 1;
-                r#match.match_length = 0;
-            } else {
-                r#match.strstart += 1;
-                r#match.match_length -= 1;
+            r#match.strstart += 1;
+            r#match.match_length -= 1;
+            if r#match.match_length > 0 {
                 if r#match.strstart >= r#match.orgstart {
-                    insert_string(s, r#match.strstart as Pos, r#match.match_length);
+                    if r#match.strstart + r#match.match_length - 1 >= r#match.orgstart {
+                        insert_string(s, r#match.strstart as Pos, r#match.match_length);
+                    } else {
+                        insert_string(s, r#match.strstart as Pos, r#match.orgstart - r#match.strstart + 1);
+                    }
+                    r#match.strstart += r#match.match_length;
+                    r#match.match_length = 0;
                 }
-                r#match.strstart += r#match.match_length;
-                r#match.match_length = 0;
             }
         }
         return;
@@ -116,7 +117,11 @@ unsafe fn insert_match(s: *mut deflate_state, mut r#match: r#match) {
         #[cfg(not(feature = "not_tweak_compiler"))]
         {
             if likely(r#match.strstart >= r#match.orgstart) {
-                insert_string(s, r#match.strstart as Pos, r#match.match_length);
+                if likely(r#match.strstart + r#match.match_length - 1 >= r#match.orgstart) {
+                    insert_string(s, r#match.strstart as Pos, r#match.match_length);
+                } else {
+                    insert_string(s, r#match.strstart as Pos, r#match.orgstart - r#match.strstart + 1);
+                }
             }
             r#match.strstart += r#match.match_length;
             r#match.match_length = 0;
@@ -125,7 +130,7 @@ unsafe fn insert_match(s: *mut deflate_state, mut r#match: r#match) {
         r#match.strstart += r#match.match_length;
         r#match.match_length = 0;
         (*s).ins_h = *(*s).window.add(r#match.strstart as usize) as c_uint;
-        if r#match.strstart >= 1 {
+        if r#match.strstart >= MIN_MATCH - 2 {
             #[cfg(not(feature = "not_tweak_compiler"))]
             insert_string(s, (r#match.strstart + 2 - MIN_MATCH) as Pos, MIN_MATCH - 2);
             #[cfg(feature = "not_tweak_compiler")]
