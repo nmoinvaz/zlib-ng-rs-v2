@@ -1869,13 +1869,11 @@ unsafe fn fill_window_c(s: *mut deflate_state) {
             let mut str: c_uint = (*s).strstart - (*s).insert;
             (*s).ins_h = *(*s).window.add(str as usize) as c_uint;
             if str >= 1 {
-                UPDATE_HASH!(s, (*s).ins_h, str + 1 - (MIN_MATCH - 1));
+                insert_string(s, (str + 2 - MIN_MATCH) as Pos, 1);
             }
-            const _: () = assert!(MIN_MATCH == 3, "Call UPDATE_HASH() MIN_MATCH-3 more times");
+            const _: () = assert!(MIN_MATCH == 3, "Call insert_string() MIN_MATCH-3 more times");
             while (*s).insert != 0 {
-                UPDATE_HASH!(s, (*s).ins_h, str);
-                *(*s).prev.add((str & (*s).w_mask) as usize) = *(*s).head.add((*s).ins_h as usize);
-                *(*s).head.add((*s).ins_h as usize) = str as Pos;
+                insert_string(s, str as Pos, 1);
                 str += 1;
                 (*s).insert -= 1;
                 if (*s).lookahead + (*s).insert < MIN_MATCH {
