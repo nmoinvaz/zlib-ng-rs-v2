@@ -1,6 +1,7 @@
 cmake_minimum_required(VERSION 4.4)
 cmake_policy(SET CMP0077 OLD) # option() replaces an earlier set()
 set(CMAKE_ALLOW_LOOSE_LOOP_CONSTRUCTS ON)
+set(CMAKE_MACOSX_RPATH 1)
 
 # CMake accepts only the value that its own version expects. This one is for 4.4 and 4.5.
 if(NOT DEFINED CMAKE_EXPERIMENTAL_RUST)
@@ -72,7 +73,7 @@ add_feature_info(WITH_NEW_STRATEGIES WITH_NEW_STRATEGIES "Use new strategies")
 #
 # Check to see if we have large file support
 #
-set(CMAKE_REQUIRED_DEFINITIONS -D_LARGEFILE64_SOURCE=1)
+set(CMAKE_REQUIRED_DEFINITIONS -D_LARGEFILE64_SOURCE=1 -D__USE_LARGEFILE64)
 check_type_size(off64_t OFF64_T)
 if(HAVE_OFF64_T)
    add_feature(_largefile64_source)
@@ -80,6 +81,8 @@ else()
    check_type_size(_off64_t _OFF64_T)
    if (HAVE__OFF64_T)
       add_feature(_largefile64_source)
+   else()
+      check_type_size(__off64_t __OFF64_T)
    endif()
 endif()
 set(CMAKE_REQUIRED_DEFINITIONS) # clear variable
@@ -152,7 +155,11 @@ if("${ARCHDIR}" MATCHES "arch/x86" AND WITH_OPTIM)
     if(HAVE_PCLMULQDQ_INTRIN)
         add_feature(x86_pclmulqdq_crc)
         set(ZLIB_ARCH_SRCS ${ZLIB_ARCH_SRCS} ${ARCHDIR}/crc_folding.rs ${ARCHDIR}/crc_pclmulqdq.rs)
-        add_feature_info(PCLMUL_CRC 1 "Support CRC hash generation using PCLMULQDQ")
+        if(HAVE_SSE42_INTRIN)
+            add_feature_info(PCLMUL_CRC 1 "Support CRC hash generation using PCLMULQDQ")
+        else()
+            add_feature_info(PCLMUL_CRC 1 "Support CRC hash generation using PCLMULQDQ")
+        endif()
     endif()
 endif()
 message(STATUS "Architecture-specific source files: ${ZLIB_ARCH_SRCS}")
