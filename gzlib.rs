@@ -27,7 +27,7 @@ macro_rules! LSEEK {
 }
 
 /* Reset gzip file state */
-unsafe fn gz_reset(state: gz_statep) {
+unsafe fn gz_reset(state: *mut gz_state) {
     (*state).x.have = 0;            /* no output data available */
     if (*state).mode == GZ_READ {   /* for reading ... */
         (*state).eof = 0;           /* not at end of file */
@@ -42,7 +42,7 @@ unsafe fn gz_reset(state: gz_statep) {
 
 /* Open a gzip file either by name or file descriptor. */
 unsafe fn gz_open(path: *const c_void, fd: c_int, mut mode: *const c_char) -> gzFile {
-    let state: gz_statep;
+    let state: *mut gz_state;
     let len: usize;
     let oflag: c_int;
     let mut cloexec: c_int = 0;
@@ -54,7 +54,7 @@ unsafe fn gz_open(path: *const c_void, fd: c_int, mut mode: *const c_char) -> gz
     }
 
     /* allocate gzFile structure to return */
-    state = malloc(size_of::<gz_state>()) as gz_statep;
+    state = malloc(size_of::<gz_state>()) as *mut gz_state;
     if state.is_null() {
         return null_mut();
     }
@@ -233,13 +233,13 @@ pub unsafe extern "C" fn gzopen_w(path: *const u16, mode: *const c_char) -> gzFi
 /* -- see zlib.rs -- */
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn gzbuffer(file: gzFile, mut size: c_uint) -> c_int {
-    let state: gz_statep;
+    let state: *mut gz_state;
 
     /* get internal structure and check integrity */
     if file.is_null() {
         return -1;
     }
-    state = file as gz_statep;
+    state = file as *mut gz_state;
     if (*state).mode != GZ_READ && (*state).mode != GZ_WRITE {
         return -1;
     }
@@ -263,13 +263,13 @@ pub unsafe extern "C" fn gzbuffer(file: gzFile, mut size: c_uint) -> c_int {
 /* -- see zlib.rs -- */
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn gzrewind(file: gzFile) -> c_int {
-    let state: gz_statep;
+    let state: *mut gz_state;
 
     /* get internal structure */
     if file.is_null() {
         return -1;
     }
-    state = file as gz_statep;
+    state = file as *mut gz_state;
 
     /* check that we're reading and that there's no error */
     if (*state).mode != GZ_READ ||
@@ -290,13 +290,13 @@ pub unsafe extern "C" fn gzrewind(file: gzFile) -> c_int {
 pub unsafe extern "C" fn gzseek64(file: gzFile, mut offset: z_off64_t, whence: c_int) -> z_off64_t {
     let n: c_uint;
     let ret: z_off64_t;
-    let state: gz_statep;
+    let state: *mut gz_state;
 
     /* get internal structure and check integrity */
     if file.is_null() {
         return -1;
     }
-    state = file as gz_statep;
+    state = file as *mut gz_state;
     if (*state).mode != GZ_READ && (*state).mode != GZ_WRITE {
         return -1;
     }
@@ -379,13 +379,13 @@ pub unsafe extern "C" fn gzseek(file: gzFile, offset: z_off_t, whence: c_int) ->
 /* -- see zlib.rs -- */
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn gztell64(file: gzFile) -> z_off64_t {
-    let state: gz_statep;
+    let state: *mut gz_state;
 
     /* get internal structure and check integrity */
     if file.is_null() {
         return -1;
     }
-    state = file as gz_statep;
+    state = file as *mut gz_state;
     if (*state).mode != GZ_READ && (*state).mode != GZ_WRITE {
         return -1;
     }
@@ -407,13 +407,13 @@ pub unsafe extern "C" fn gztell(file: gzFile) -> z_off_t {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn gzoffset64(file: gzFile) -> z_off64_t {
     let mut offset: z_off64_t;
-    let state: gz_statep;
+    let state: *mut gz_state;
 
     /* get internal structure and check integrity */
     if file.is_null() {
         return -1;
     }
-    state = file as gz_statep;
+    state = file as *mut gz_state;
     if (*state).mode != GZ_READ && (*state).mode != GZ_WRITE {
         return -1;
     }
@@ -441,13 +441,13 @@ pub unsafe extern "C" fn gzoffset(file: gzFile) -> z_off_t {
 /* -- see zlib.rs -- */
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn gzeof(file: gzFile) -> c_int {
-    let state: gz_statep;
+    let state: *mut gz_state;
 
     /* get internal structure and check integrity */
     if file.is_null() {
         return 0;
     }
-    state = file as gz_statep;
+    state = file as *mut gz_state;
     if (*state).mode != GZ_READ && (*state).mode != GZ_WRITE {
         return 0;
     }
@@ -459,13 +459,13 @@ pub unsafe extern "C" fn gzeof(file: gzFile) -> c_int {
 /* -- see zlib.rs -- */
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn gzerror(file: gzFile, errnum: *mut c_int) -> *const c_char {
-    let state: gz_statep;
+    let state: *mut gz_state;
 
     /* get internal structure and check integrity */
     if file.is_null() {
         return null();
     }
-    state = file as gz_statep;
+    state = file as *mut gz_state;
     if (*state).mode != GZ_READ && (*state).mode != GZ_WRITE {
         return null();
     }
@@ -486,13 +486,13 @@ pub unsafe extern "C" fn gzerror(file: gzFile, errnum: *mut c_int) -> *const c_c
 /* -- see zlib.rs -- */
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn gzclearerr(file: gzFile) {
-    let state: gz_statep;
+    let state: *mut gz_state;
 
     /* get internal structure and check integrity */
     if file.is_null() {
         return;
     }
-    state = file as gz_statep;
+    state = file as *mut gz_state;
     if (*state).mode != GZ_READ && (*state).mode != GZ_WRITE {
         return;
     }
@@ -511,7 +511,7 @@ pub unsafe extern "C" fn gzclearerr(file: gzFile) {
    memory).  Simply save the error message as a static string.  If there is an
    allocation failure constructing the error message, then convert the error to
    out of memory. */
-pub unsafe fn gz_error(state: gz_statep, err: c_int, msg: *const c_char) {
+pub unsafe fn gz_error(state: *mut gz_state, err: c_int, msg: *const c_char) {
     /* free previously allocated message and clear */
     if !(*state).msg.is_null() {
         if (*state).err != Z_MEM_ERROR {
