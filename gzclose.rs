@@ -13,12 +13,12 @@ use core::ffi::c_int;
 pub unsafe extern "C" fn gzclose(file: gzFile) -> c_int {
     #[cfg(not(feature = "no_gzcompress"))]
     {
-        let state: gz_statep;
+        let state: *mut gz_state;
 
         if file.is_null() {
             return Z_STREAM_ERROR;
         }
-        state = file as gz_statep;
+        state = file as *mut gz_state;
 
         if (*state).mode == GZ_READ { gzclose_r(file) } else { gzclose_w(file) }
     }
