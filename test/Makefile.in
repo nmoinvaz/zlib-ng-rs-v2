@@ -17,7 +17,7 @@ oldtests: #set by ../configure
 
 teststatic:
 	@TMPST=tmpst_$$; \
-	if echo hello world | ../minigzip | ../minigzip -d && ../example $$TMPST ; then \
+	if echo hello world | ../minigzip$(EXE) | ../minigzip$(EXE) -d && ../example$(EXE) $$TMPST ; then \
 	  echo '		*** zlib test OK ***'; \
 	else \
 	  echo '		*** zlib test FAILED ***'; exit 1; \
@@ -30,7 +30,7 @@ cvetests: testCVEinputs
 compattests: testCVE-2003-0107
 
 testCVEinputs:
-	@$(SRCDIR)/testCVEinputs.sh
+	@EXE=$(EXE) $(SRCDIR)/testCVEinputs.sh
 
 testCVE-2003-0107: CVE-2003-0107$(EXE)
 	@if ./CVE-2003-0107$(EXE); then \
