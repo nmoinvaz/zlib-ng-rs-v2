@@ -11,7 +11,7 @@ use core::ptr::{copy_nonoverlapping, null, null_mut};
    state->fd, and update state->eof, state->err, and state->msg as appropriate.
    This function needs to loop on read(), since read() is not guaranteed to
    read the number of bytes requested, depending on the type of descriptor. */
-unsafe fn gz_load(state: gz_statep, buf: *mut c_uchar, len: c_uint, have: *mut c_uint) -> c_int {
+unsafe fn gz_load(state: *mut gz_state, buf: *mut c_uchar, len: c_uint, have: *mut c_uint) -> c_int {
     let mut ret: isize;
 
     *have = 0;
@@ -42,7 +42,7 @@ unsafe fn gz_load(state: gz_statep, buf: *mut c_uchar, len: c_uint, have: *mut c
    If strm->avail_in != 0, then the current data is moved to the beginning of
    the input buffer, and then the remainder of the buffer is loaded with the
    available data from the input file. */
-unsafe fn gz_avail(state: gz_statep) -> c_int {
+unsafe fn gz_avail(state: *mut gz_state) -> c_int {
     let mut got: c_uint = 0;
     let strm: *mut z_stream = &raw mut (*state).strm;
 
@@ -83,7 +83,7 @@ unsafe fn gz_avail(state: gz_statep) -> c_int {
    case, all further file reads will be directly to either the output buffer or
    a user buffer.  If decompressing, the inflate state will be initialized.
    gz_look() will return 0 on success or -1 on failure. */
-unsafe fn gz_look(state: gz_statep) -> c_int {
+unsafe fn gz_look(state: *mut gz_state) -> c_int {
     let strm: *mut z_stream = &raw mut (*state).strm;
 
     /* allocate read buffers and inflate memory */
@@ -167,7 +167,7 @@ unsafe fn gz_look(state: gz_statep) -> c_int {
    data.  If the gzip stream completes, state->how is reset to LOOK to look for
    the next gzip stream or raw data, once state->x.have is depleted.  Returns 0
    on success, -1 on failure. */
-unsafe fn gz_decomp(state: gz_statep) -> c_int {
+unsafe fn gz_decomp(state: *mut gz_state) -> c_int {
     let mut ret: c_int = Z_OK;
     let had: c_uint;
     let strm: *mut z_stream = &raw mut (*state).strm;
@@ -224,7 +224,7 @@ unsafe fn gz_decomp(state: gz_statep) -> c_int {
    looked for to determine whether to copy or decompress.  Returns -1 on error,
    otherwise 0.  gz_fetch() will leave state->how as COPY or GZIP unless the
    end of the input file has been reached and all data has been processed.  */
-unsafe fn gz_fetch(state: gz_statep) -> c_int {
+unsafe fn gz_fetch(state: *mut gz_state) -> c_int {
     let strm: *mut z_stream = &raw mut (*state).strm;
 
     loop {
@@ -261,7 +261,7 @@ unsafe fn gz_fetch(state: gz_statep) -> c_int {
 }
 
 /* Skip len uncompressed bytes of output.  Return -1 on error, 0 on success. */
-unsafe fn gz_skip(state: gz_statep, mut len: z_off64_t) -> c_int {
+unsafe fn gz_skip(state: *mut gz_state, mut len: z_off64_t) -> c_int {
     let mut n: c_uint;
 
     /* skip over len bytes or reach end-of-file, whichever comes first */
@@ -295,7 +295,7 @@ unsafe fn gz_skip(state: gz_statep, mut len: z_off64_t) -> c_int {
    input.  Return the number of bytes read.  If zero is returned, either the
    end of file was reached, or there was an error.  state->err must be
    consulted in that case to determine which. */
-unsafe fn gz_read(state: gz_statep, mut buf: *mut c_void, mut len: usize) -> usize {
+unsafe fn gz_read(state: *mut gz_state, mut buf: *mut c_void, mut len: usize) -> usize {
     let mut got: usize;
     let mut n: c_uint;
 
@@ -384,13 +384,13 @@ unsafe fn gz_read(state: gz_statep, mut buf: *mut c_void, mut len: usize) -> usi
 /* -- see zlib.rs -- */
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn gzread(file: gzFile, buf: *mut c_void, mut len: c_uint) -> c_int {
-    let state: gz_statep;
+    let state: *mut gz_state;
 
     /* get internal structure */
     if file.is_null() {
         return -1;
     }
-    state = file as gz_statep;
+    state = file as *mut gz_state;
 
     /* check that we're reading and that there's no (serious) error */
     if (*state).mode != GZ_READ ||
@@ -421,13 +421,13 @@ pub unsafe extern "C" fn gzread(file: gzFile, buf: *mut c_void, mut len: c_uint)
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn gzfread(buf: *mut c_void, size: usize, nitems: usize, file: gzFile) -> usize {
     let len: usize;
-    let state: gz_statep;
+    let state: *mut gz_state;
 
     /* get internal structure */
     if file.is_null() {
         return 0;
     }
-    state = file as gz_statep;
+    state = file as *mut gz_state;
 
     /* check that we're reading and that there's no (serious) error */
     if (*state).mode != GZ_READ ||
@@ -451,13 +451,13 @@ pub unsafe extern "C" fn gzfread(buf: *mut c_void, size: usize, nitems: usize, f
 pub unsafe extern "C" fn gzgetc(file: gzFile) -> c_int {
     let ret: c_int;
     let mut buf: [c_uchar; 1] = [0];
-    let state: gz_statep;
+    let state: *mut gz_state;
 
     /* get internal structure */
     if file.is_null() {
         return -1;
     }
-    state = file as gz_statep;
+    state = file as *mut gz_state;
 
     /* check that we're reading and that there's no (serious) error */
     if (*state).mode != GZ_READ ||
@@ -486,13 +486,13 @@ pub unsafe extern "C" fn gzgetc_(file: gzFile) -> c_int {
 /* -- see zlib.rs -- */
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn gzungetc(c: c_int, file: gzFile) -> c_int {
-    let state: gz_statep;
+    let state: *mut gz_state;
 
     /* get internal structure */
     if file.is_null() {
         return -1;
     }
-    state = file as gz_statep;
+    state = file as *mut gz_state;
 
     /* check that we're reading and that there's no (serious) error */
     if (*state).mode != GZ_READ ||
@@ -555,13 +555,13 @@ pub unsafe extern "C" fn gzgets(file: gzFile, mut buf: *mut c_char, len: c_int) 
     let mut n: c_uint;
     let str: *mut c_char;
     let mut eol: *mut c_uchar;
-    let state: gz_statep;
+    let state: *mut gz_state;
 
     /* check parameters and get internal structure */
     if file.is_null() || buf.is_null() || len < 1 {
         return null_mut();
     }
-    state = file as gz_statep;
+    state = file as *mut gz_state;
 
     /* check that we're reading and that there's no (serious) error */
     if (*state).mode != GZ_READ ||
@@ -622,13 +622,13 @@ pub unsafe extern "C" fn gzgets(file: gzFile, mut buf: *mut c_char, len: c_int) 
 /* -- see zlib.rs -- */
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn gzdirect(file: gzFile) -> c_int {
-    let state: gz_statep;
+    let state: *mut gz_state;
 
     /* get internal structure */
     if file.is_null() {
         return 0;
     }
-    state = file as gz_statep;
+    state = file as *mut gz_state;
 
     /* if the state is not known, but we can find out, then do so (this is
        mainly for right after a gzopen() or gzdopen()) */
@@ -645,13 +645,13 @@ pub unsafe extern "C" fn gzdirect(file: gzFile) -> c_int {
 pub unsafe extern "C" fn gzclose_r(file: gzFile) -> c_int {
     let ret: c_int;
     let err: c_int;
-    let state: gz_statep;
+    let state: *mut gz_state;
 
     /* get internal structure */
     if file.is_null() {
         return Z_STREAM_ERROR;
     }
-    state = file as gz_statep;
+    state = file as *mut gz_state;
 
     /* check that we're reading */
     if (*state).mode != GZ_READ {
