@@ -10,7 +10,7 @@ use core::ptr::{copy_nonoverlapping, null, null_mut, write_bytes};
 /* Initialize state for writing a gzip file.  Mark initialization by setting
    state->size to non-zero.  Return -1 on a memory allocation failure, or 0 on
    success. */
-unsafe fn gz_init(state: gz_statep) -> c_int {
+unsafe fn gz_init(state: *mut gz_state) -> c_int {
     let ret: c_int;
     let strm: *mut z_stream = &raw mut (*state).strm;
 
@@ -64,7 +64,7 @@ unsafe fn gz_init(state: gz_statep) -> c_int {
    deflate() flush value.  If flush is Z_FINISH, then the deflate() state is
    reset to start a new gzip stream.  If gz->direct is true, then simply write
    to the output file without compressing, and ignore flush. */
-unsafe fn gz_comp(state: gz_statep, flush: c_int) -> c_int {
+unsafe fn gz_comp(state: *mut gz_state, flush: c_int) -> c_int {
     let mut ret: c_int;
     let mut got: isize;
     let mut have: c_uint;
@@ -134,7 +134,7 @@ unsafe fn gz_comp(state: gz_statep, flush: c_int) -> c_int {
 
 /* Compress len zeros to output.  Return -1 on a write error or memory
    allocation failure by gz_comp(), or 0 on success. */
-unsafe fn gz_zero(state: gz_statep, mut len: z_off64_t) -> c_int {
+unsafe fn gz_zero(state: *mut gz_state, mut len: z_off64_t) -> c_int {
     let mut first: c_int;
     let mut n: c_uint;
     let strm: *mut z_stream = &raw mut (*state).strm;
@@ -165,7 +165,7 @@ unsafe fn gz_zero(state: gz_statep, mut len: z_off64_t) -> c_int {
 
 /* Write len bytes from buf to file.  Return the number of bytes written.  If
    the returned value is less than len, then there was an error. */
-unsafe fn gz_write(state: gz_statep, mut buf: *const c_void, mut len: usize) -> usize {
+unsafe fn gz_write(state: *mut gz_state, mut buf: *const c_void, mut len: usize) -> usize {
     let put: usize = len;
 
     /* if len is zero, avoid unnecessary operations */
@@ -245,13 +245,13 @@ unsafe fn gz_write(state: gz_statep, mut buf: *const c_void, mut len: usize) -> 
 /* -- see zlib.rs -- */
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn gzwrite(file: gzFile, buf: *const c_void, len: c_uint) -> c_int {
-    let state: gz_statep;
+    let state: *mut gz_state;
 
     /* get internal structure */
     if file.is_null() {
         return 0;
     }
-    state = file as gz_statep;
+    state = file as *mut gz_state;
 
     /* check that we're writing and that there's no error */
     if (*state).mode != GZ_WRITE || (*state).err != Z_OK {
@@ -273,13 +273,13 @@ pub unsafe extern "C" fn gzwrite(file: gzFile, buf: *const c_void, len: c_uint) 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn gzfwrite(buf: *const c_void, size: usize, nitems: usize, file: gzFile) -> usize {
     let len: usize;
-    let state: gz_statep;
+    let state: *mut gz_state;
 
     /* get internal structure */
     if file.is_null() {
         return 0;
     }
-    state = file as gz_statep;
+    state = file as *mut gz_state;
 
     /* check that we're writing and that there's no error */
     if (*state).mode != GZ_WRITE || (*state).err != Z_OK {
@@ -302,14 +302,14 @@ pub unsafe extern "C" fn gzfwrite(buf: *const c_void, size: usize, nitems: usize
 pub unsafe extern "C" fn gzputc(file: gzFile, c: c_int) -> c_int {
     let have: c_uint;
     let mut buf: [c_uchar; 1] = [0];
-    let state: gz_statep;
+    let state: *mut gz_state;
     let strm: *mut z_stream;
 
     /* get internal structure */
     if file.is_null() {
         return -1;
     }
-    state = file as gz_statep;
+    state = file as *mut gz_state;
     strm = &raw mut (*state).strm;
 
     /* check that we're writing and that there's no error */
@@ -353,13 +353,13 @@ pub unsafe extern "C" fn gzputc(file: gzFile, c: c_int) -> c_int {
 pub unsafe extern "C" fn gzputs(file: gzFile, str: *const c_char) -> c_int {
     let ret: c_int;
     let len: usize;
-    let state: gz_statep;
+    let state: *mut gz_state;
 
     /* get internal structure */
     if file.is_null() {
         return -1;
     }
-    state = file as gz_statep;
+    state = file as *mut gz_state;
 
     /* check that we're writing and that there's no error */
     if (*state).mode != GZ_WRITE || (*state).err != Z_OK {
@@ -378,14 +378,14 @@ pub unsafe extern "C" fn gzvprintf(file: gzFile, format: *const c_char, va: VaLi
     let len: c_int;
     let left: c_uint;
     let next: *mut c_char;
-    let state: gz_statep;
+    let state: *mut gz_state;
     let strm: *mut z_stream;
 
     /* get internal structure */
     if file.is_null() {
         return Z_STREAM_ERROR;
     }
-    state = file as gz_statep;
+    state = file as *mut gz_state;
     strm = &raw mut (*state).strm;
 
     /* check that we're writing and that there's no error */
@@ -447,13 +447,13 @@ pub unsafe extern "C" fn gzprintf(file: gzFile, format: *const c_char, va: ...) 
 /* -- see zlib.rs -- */
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn gzflush(file: gzFile, flush: c_int) -> c_int {
-    let state: gz_statep;
+    let state: *mut gz_state;
 
     /* get internal structure */
     if file.is_null() {
         return Z_STREAM_ERROR;
     }
-    state = file as gz_statep;
+    state = file as *mut gz_state;
 
     /* check that we're writing and that there's no error */
     if (*state).mode != GZ_WRITE || (*state).err != Z_OK {
@@ -481,14 +481,14 @@ pub unsafe extern "C" fn gzflush(file: gzFile, flush: c_int) -> c_int {
 /* -- see zlib.rs -- */
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn gzsetparams(file: gzFile, level: c_int, strategy: c_int) -> c_int {
-    let state: gz_statep;
+    let state: *mut gz_state;
     let strm: *mut z_stream;
 
     /* get internal structure */
     if file.is_null() {
         return Z_STREAM_ERROR;
     }
-    state = file as gz_statep;
+    state = file as *mut gz_state;
     strm = &raw mut (*state).strm;
 
     /* check that we're writing and that there's no error */
@@ -526,13 +526,13 @@ pub unsafe extern "C" fn gzsetparams(file: gzFile, level: c_int, strategy: c_int
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn gzclose_w(file: gzFile) -> c_int {
     let mut ret: c_int = Z_OK;
-    let state: gz_statep;
+    let state: *mut gz_state;
 
     /* get internal structure */
     if file.is_null() {
         return Z_STREAM_ERROR;
     }
-    state = file as gz_statep;
+    state = file as *mut gz_state;
 
     /* check that we're writing */
     if (*state).mode != GZ_WRITE {
