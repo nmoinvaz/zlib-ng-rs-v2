@@ -81,7 +81,7 @@ unsafe fn test_gzio(
     eprintln!("NO_GZCOMPRESS -- gz* functions cannot compress");
     #[cfg(not(feature = "no_gzcompress"))]
     {
-        let uncomprLen: c_ulong = uncompr.len() as c_ulong;
+        let uncomprLen: usize = uncompr.len();
         let mut err: c_int = 0;
         let len: c_int = hello.count_bytes() as c_int + 1;
         let mut file: gzFile;
