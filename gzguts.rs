@@ -176,7 +176,6 @@ pub struct gz_state {
         /* zlib inflate or deflate stream */
     pub strm: z_stream,     /* stream structure in-place (not a pointer) */
 }
-pub type gz_statep = *mut gz_state;
 
 /* shared functions */
 pub use crate::gzlib::gz_error;
