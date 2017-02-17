@@ -432,7 +432,7 @@ unsafe fn stdout_file() -> File {
  *   -f : compress with Z_FILTERED
  *   -h : compress with Z_HUFFMAN_ONLY
  *   -r : compress with Z_RLE
- *   -1 to -9 : compression level
+ *   -0 to -9 : compression level
  */
 
 fn main() {
@@ -464,7 +464,7 @@ fn main() {
             outmode[3] = b'h';
         } else if arg == b"-r" {
             outmode[3] = b'R';
-        } else if arg.len() == 2 && arg[0] == b'-' && arg[1] >= b'1' && arg[1] <= b'9' {
+        } else if arg.len() == 2 && arg[0] == b'-' && arg[1] >= b'0' && arg[1] <= b'9' {
             outmode[2] = arg[1];
         } else {
             break;
