@@ -165,6 +165,7 @@ pub struct deflate_state {
     pub hash_bits: c_uint, /* log2(hash_size) */
     pub hash_mask: c_uint, /* hash_size-1 */
 
+    #[cfg(not(target_arch = "x86_64"))]
     pub hash_shift: c_uint,
     /* Number of bits by which ins_h must be shifted at each input
      * step. It must be such that after MIN_MATCH steps, the oldest
@@ -438,7 +439,7 @@ pub const TRIGGER_LEVEL: c_int = 6;
 #[cfg(not(feature = "not_tweak_compiler"))]
 pub const TRIGGER_LEVEL: c_int = 5;
 
-#[cfg(feature = "x86_sse4_2_crc_hash")]
+#[cfg(target_arch = "x86_64")]
 macro_rules! UPDATE_HASH {
     ($s:expr, $h:expr, $i:expr) => {{
         let i: c_uint = $i;
@@ -455,7 +456,7 @@ macro_rules! UPDATE_HASH {
         }
     }};
 }
-#[cfg(not(feature = "x86_sse4_2_crc_hash"))]
+#[cfg(not(target_arch = "x86_64"))]
 macro_rules! UPDATE_HASH {
     ($s:expr, $h:expr, $i:expr) => {
         $h = (($h << (*$s).hash_shift) ^
@@ -816,7 +817,10 @@ pub unsafe extern "C" fn deflateInit2_(
 
     (*s).hash_size = 1 << (*s).hash_bits;
     (*s).hash_mask = (*s).hash_size - 1;
-    (*s).hash_shift = ((*s).hash_bits + MIN_MATCH - 1) / MIN_MATCH;
+    #[cfg(not(target_arch = "x86_64"))]
+    {
+        (*s).hash_shift = ((*s).hash_bits + MIN_MATCH - 1) / MIN_MATCH;
+    }
 
     (*s).window = ZALLOC!(strm, (*s).w_size + window_padding, 2 * size_of::<c_uchar>()) as *mut c_uchar;
     (*s).prev = ZALLOC!(strm, (*s).w_size, size_of::<Pos>()) as *mut Pos;
