@@ -266,7 +266,7 @@ endif()
 
 add_executable(example test/example.rs)
 target_link_libraries(example zlibcrate)
-add_test(example example)
+add_test(example example${CMAKE_EXECUTABLE_SUFFIX})
 
 add_executable(minigzip test/minigzip.rs)
 target_link_libraries(minigzip zlibcrate)
