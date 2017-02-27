@@ -17,6 +17,7 @@ use crate::inflate::*;
 use crate::inftrees::*;
 use crate::zutil::*;
 use core::ffi::{c_uchar, c_uint, c_ulong};
+use core::ptr::write_bytes;
 use inflate_mode::*;
 
 /* Return the low n bits of the bit accumulator (n < 16) */
@@ -319,29 +320,34 @@ pub unsafe fn inflate_fast(
                             }
                         } else {
                             from = out.wrapping_sub(dist as usize); /* copy direct from output */
-                            loop { /* minimum length is three */
-                                *out = *from;
-                                out = out.add(1);
-                                from = from.add(1);
-                                *out = *from;
-                                out = out.add(1);
-                                from = from.add(1);
-                                *out = *from;
-                                out = out.add(1);
-                                from = from.add(1);
-                                len -= 3;
-                                if !(len > 2) {
-                                    break;
-                                }
-                            }
-                            if len != 0 {
-                                *out = *from;
-                                out = out.add(1);
-                                from = from.add(1);
-                                if len > 1 {
+                            if dist == 1 {
+                                write_bytes(out, *from, len as usize);
+                                out = out.add(len as usize);
+                            } else {
+                                loop { /* minimum length is three */
                                     *out = *from;
                                     out = out.add(1);
                                     from = from.add(1);
+                                    *out = *from;
+                                    out = out.add(1);
+                                    from = from.add(1);
+                                    *out = *from;
+                                    out = out.add(1);
+                                    from = from.add(1);
+                                    len -= 3;
+                                    if !(len > 2) {
+                                        break;
+                                    }
+                                }
+                                if len != 0 {
+                                    *out = *from;
+                                    out = out.add(1);
+                                    from = from.add(1);
+                                    if len > 1 {
+                                        *out = *from;
+                                        out = out.add(1);
+                                        from = from.add(1);
+                                    }
                                 }
                             }
                         }
