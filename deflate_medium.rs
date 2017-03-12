@@ -171,13 +171,6 @@ unsafe fn fizzle_matches(s: *mut deflate_state, current: &mut r#match, next: &mu
         return;
     }
 
-    /* check the overlap case and just give up. We can do better in theory,
-     * but unlikely to be worth it
-     */
-    if next.match_start + next.match_length >= current.strstart {
-        return;
-    }
-
     c = *current;
     n = *next;
 
