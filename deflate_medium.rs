@@ -36,7 +36,7 @@ unsafe fn tr_tally_lit(s: *mut deflate_state, c: c_int) -> c_int {
 unsafe fn emit_match(s: *mut deflate_state, mut r#match: r#match) -> c_int {
     let mut flush: c_int = 0;
 
-    /* matches that are not long enough we need to emit as litterals */
+    /* matches that are not long enough we need to emit as literals */
     if r#match.match_length < MIN_MATCH {
         while r#match.match_length != 0 {
             flush += tr_tally_lit(s, *(*s).window.add(r#match.strstart as usize) as c_int);
@@ -61,7 +61,7 @@ unsafe fn insert_match(s: *mut deflate_state, mut r#match: r#match) {
         return;
     }
 
-    /* matches that are not long enough we need to emit as litterals */
+    /* matches that are not long enough we need to emit as literals */
     if r#match.match_length < MIN_MATCH {
         #[cfg(feature = "not_tweak_compiler")]
         while r#match.match_length != 0 {
