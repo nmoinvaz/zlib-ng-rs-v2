@@ -49,12 +49,10 @@ mandir = ${prefix}/share/man
 man3dir = ${mandir}/man3
 pkgconfigdir = ${libdir}/pkgconfig
 
-SRCS = $(addprefix $(SRCDIR)/,lib.rs adler32.rs compress.rs crc32.rs arch/arm/crc32_acle.rs arch/aarch64/crc32_acle.rs \
-	arch/x86/crc_folding.rs arch/x86/crc_pclmulqdq.rs arch/arm/ctzl.rs arch/x86/ctzl.rs deflate.rs deflate_fast.rs \
-	deflate_medium.rs deflate_p.rs arch/x86/deflate_quick.rs deflate_slow.rs arch/arm/fill_window_arm.rs \
-	arch/aarch64/fill_window_arm.rs arch/x86/fill_window_sse.rs gzclose.rs gzguts.rs gzlib.rs gzread.rs gzwrite.rs \
-	infback.rs inffast.rs inffixed.rs inflate.rs inftrees.rs arch/arm/insert_string_acle.rs \
-	arch/aarch64/insert_string_acle.rs arch/x86/insert_string_sse.rs match.rs trees.rs uncompr.rs arch/x86/x86.rs zconf.rs \
+SRCS = $(addprefix $(SRCDIR)/,lib.rs adler32.rs compress.rs crc32.rs arch/x86/crc_folding.rs arch/x86/crc_pclmulqdq.rs \
+	arch/x86/ctzl.rs deflate.rs deflate_fast.rs deflate_medium.rs deflate_p.rs arch/x86/deflate_quick.rs deflate_slow.rs \
+	arch/x86/fill_window_sse.rs gzclose.rs gzguts.rs gzlib.rs gzread.rs gzwrite.rs infback.rs inffast.rs inffixed.rs \
+	inflate.rs inftrees.rs arch/x86/insert_string_sse.rs match.rs memcopy.rs trees.rs uncompr.rs arch/x86/x86.rs zconf.rs \
 	zlib.rs zutil.rs)
 
 all: static shared
