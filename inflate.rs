@@ -15,6 +15,7 @@ use crate::inffast::*;
 #[cfg(not(feature = "buildfixed"))]
 use crate::inffixed::*;
 use crate::inftrees::{codetype::*, *};
+use crate::memcopy::*;
 use crate::zutil::*;
 use core::ffi::{c_char, c_int, c_long, c_uchar, c_uint, c_ulong};
 #[cfg(any(all(target_arch = "arm", target_feature = "neon"), all(target_arch = "aarch64", target_vendor = "apple")))]
@@ -1463,22 +1464,29 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                     if copy > (*state).length {
                         copy = (*state).length;
                     }
+                    if copy > left {
+                        copy = left;
+                    }
+                    left -= copy;
+                    (*state).length -= copy;
+                    if copy >= size_of::<u64>() as c_uint {
+                        put = chunk_memcpy(put, from, copy);
+                    } else {
+                        put = copy_bytes(put, from, copy);
+                    }
                 } else { /* copy from output */
-                    from = put.sub((*state).offset as usize);
+                    let offset: c_uint = (*state).offset;
+                    from = put.sub(offset as usize);
                     copy = (*state).length;
-                }
-                if copy > left {
-                    copy = left;
-                }
-                left -= copy;
-                (*state).length -= copy;
-                loop {
-                    *put = *from;
-                    put = put.add(1);
-                    from = from.add(1);
-                    copy -= 1;
-                    if copy == 0 {
-                        break;
+                    if copy > left {
+                        copy = left;
+                    }
+                    left -= copy;
+                    (*state).length -= copy;
+                    if copy >= size_of::<u64>() as c_uint {
+                        put = chunk_memset(put, from, offset, copy);
+                    } else {
+                        put = set_bytes(put, from, offset, copy);
                     }
                 }
                 if (*state).length == 0 {
