@@ -15,10 +15,11 @@
 
 use crate::inflate::*;
 use crate::inftrees::*;
+use crate::memcopy::*;
 use crate::zutil::*;
-use core::ffi::{c_uchar, c_uint, c_ulong};
 #[cfg(not(any(all(target_arch = "arm", target_feature = "neon"), all(target_arch = "aarch64", target_vendor = "apple"))))]
-use core::ptr::write_bytes;
+use core::ffi::c_int;
+use core::ffi::{c_uchar, c_uint, c_ulong};
 use inflate_mode::*;
 
 /* The registers of a wide copy, on targets that have them. */
@@ -228,12 +229,9 @@ pub unsafe fn inflate_fast(
        input data or output space */
     'decode: loop {
         if bits < 15 {
-            hold += (*r#in as u32) << bits;
-            r#in = r#in.add(1);
-            bits += 8;
-            hold += (*r#in as u32) << bits;
-            r#in = r#in.add(1);
-            bits += 8;
+            hold += load_short(r#in, bits);
+            r#in = r#in.add(2);
+            bits += 16;
         }
         here = *lcode.add((hold & lmask) as usize);
         'dolen: loop {
@@ -258,12 +256,9 @@ pub unsafe fn inflate_fast(
                 }
                 Tracevv!("inflate:         length {}\n", len);
                 if bits < 15 {
-                    hold += (*r#in as u32) << bits;
-                    r#in = r#in.add(1);
-                    bits += 8;
-                    hold += (*r#in as u32) << bits;
-                    r#in = r#in.add(1);
-                    bits += 8;
+                    hold += load_short(r#in, bits);
+                    r#in = r#in.add(2);
+                    bits += 16;
                 }
                 here = *dcode.add((hold & dmask) as usize);
                 'dodist: loop {
@@ -360,10 +355,18 @@ pub unsafe fn inflate_fast(
                                 if op < len { /* still need some from output */
                                     len -= op;
                                     out = chunkcopysafe(out, from, op, safe);
-                                    out = chunkunroll(out, &mut dist, &mut len);
-                                    out = chunkcopysafe(out, out.wrapping_sub(dist as usize), len, safe);
+                                    if dist == 1 {
+                                        out = byte_memset(out, len);
+                                    } else {
+                                        out = chunkunroll(out, &mut dist, &mut len);
+                                        out = chunkcopysafe(out, out.wrapping_sub(dist as usize), len, safe);
+                                    }
                                 } else {
-                                    out = chunkcopysafe(out, from, len, safe);
+                                    if (from as isize).wrapping_sub(out as isize) == 1 {
+                                        out = byte_memset(out, len);
+                                    } else {
+                                        out = chunkcopysafe(out, from, len, safe);
+                                    }
                                 }
                             }
                             #[cfg(not(any(all(target_arch = "arm", target_feature = "neon"), all(target_arch = "aarch64", target_vendor = "apple"))))]
@@ -430,73 +433,33 @@ pub unsafe fn inflate_fast(
                                         from = out.wrapping_sub(dist as usize); /* rest from output */
                                     }
                                 }
-                                while len > 2 {
-                                    *out = *from;
-                                    out = out.add(1);
-                                    from = from.add(1);
-                                    *out = *from;
-                                    out = out.add(1);
-                                    from = from.add(1);
-                                    *out = *from;
-                                    out = out.add(1);
-                                    from = from.add(1);
-                                    len -= 3;
-                                }
-                                if len != 0 {
-                                    *out = *from;
-                                    out = out.add(1);
-                                    from = from.add(1);
-                                    if len > 1 {
-                                        *out = *from;
-                                        out = out.add(1);
-                                        from = from.add(1);
-                                    }
-                                }
+
+                                out = chunk_copy(out, from, (out as isize).wrapping_sub(from as isize) as c_int, len);
                             }
                         } else {
                             #[cfg(any(all(target_arch = "arm", target_feature = "neon"), all(target_arch = "aarch64", target_vendor = "apple")))]
                             {
-                                /* Whole reference is in range of current output.  No
-                                   range checks are necessary because we start with room
-                                   for at least 258 bytes of output, so unroll and roundoff
-                                   operations can write beyond `out+len` so long as they
-                                   stay within 258 bytes of `out`.
-                                 */
-                                out = chunkunroll(out, &mut dist, &mut len);
-                                out = chunkcopy(out, out.wrapping_sub(dist as usize), len);
+                                if dist == 1 && len >= size_of::<u64>() as c_uint {
+                                    out = byte_memset(out, len);
+                                } else {
+                                    /* Whole reference is in range of current output.  No
+                                       range checks are necessary because we start with room
+                                       for at least 258 bytes of output, so unroll and roundoff
+                                       operations can write beyond `out+len` so long as they
+                                       stay within 258 bytes of `out`.
+                                     */
+                                    out = chunkunroll(out, &mut dist, &mut len);
+                                    out = chunkcopy(out, out.wrapping_sub(dist as usize), len);
+                                }
                             }
                             #[cfg(not(any(all(target_arch = "arm", target_feature = "neon"), all(target_arch = "aarch64", target_vendor = "apple"))))]
                             {
-                                from = out.wrapping_sub(dist as usize); /* copy direct from output */
-                                if dist == 1 {
-                                    write_bytes(out, *from, len as usize);
-                                    out = out.add(len as usize);
+                                if len < size_of::<u64>() as c_uint {
+                                    out = set_bytes(out, out.wrapping_sub(dist as usize), dist, len);
+                                } else if dist == 1 {
+                                    out = byte_memset(out, len);
                                 } else {
-                                    loop { /* minimum length is three */
-                                        *out = *from;
-                                        out = out.add(1);
-                                        from = from.add(1);
-                                        *out = *from;
-                                        out = out.add(1);
-                                        from = from.add(1);
-                                        *out = *from;
-                                        out = out.add(1);
-                                        from = from.add(1);
-                                        len -= 3;
-                                        if !(len > 2) {
-                                            break;
-                                        }
-                                    }
-                                    if len != 0 {
-                                        *out = *from;
-                                        out = out.add(1);
-                                        from = from.add(1);
-                                        if len > 1 {
-                                            *out = *from;
-                                            out = out.add(1);
-                                            from = from.add(1);
-                                        }
-                                    }
+                                    out = chunk_memset(out, out.wrapping_sub(dist as usize), dist, len);
                                 }
                             }
                         }
