@@ -49,6 +49,7 @@ pub mod inftrees;
 #[path = "arch/x86/insert_string_sse.rs"]
 mod insert_string_sse;
 mod r#match;
+mod memcopy;
 mod trees;
 mod uncompr;
 #[cfg(feature = "x86_cpuid")]
