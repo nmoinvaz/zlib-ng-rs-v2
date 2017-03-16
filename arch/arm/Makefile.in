@@ -7,6 +7,3 @@ all:
 mostlyclean: clean
 clean:
 	rm -f *~
-
-distclean:
-	rm -f Makefile
