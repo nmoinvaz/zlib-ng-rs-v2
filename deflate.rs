@@ -21,8 +21,6 @@ use crate::deflate_p::*;
 #[cfg(feature = "x86_quick_strategy")]
 use crate::deflate_quick::deflate_quick;
 use crate::deflate_slow::deflate_slow;
-#[cfg(any(target_arch = "arm", all(target_arch = "aarch64", not(target_env = "msvc"))))]
-use crate::fill_window_arm::fill_window_arm;
 #[cfg(feature = "x86_sse2_fill_window")]
 use crate::fill_window_sse::fill_window_sse;
 use crate::trees::*;
@@ -1811,9 +1809,7 @@ pub unsafe fn fill_window(s: *mut deflate_state) {
     } else {
         fill_window_c(s);
     }
-    #[cfg(any(target_arch = "arm", all(target_arch = "aarch64", not(target_env = "msvc"))))]
-    fill_window_arm(s);
-    #[cfg(not(any(feature = "x86_sse2_fill_window", target_arch = "arm", all(target_arch = "aarch64", not(target_env = "msvc")))))]
+    #[cfg(not(feature = "x86_sse2_fill_window"))]
     fill_window_c(s);
 }
 
