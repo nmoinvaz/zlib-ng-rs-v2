@@ -80,7 +80,9 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
             c"need lookahead");
     'search: loop {
         'next: {
-            Assert!(cur_match < (*s).strstart, c"no future");
+            if cur_match >= (*s).strstart {
+                break 'search;
+            }
             r#match = (*s).window.add(cur_match as usize);
 
             /*
@@ -239,7 +241,9 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
     'search: loop {
         'next: {
             let mut r#match: *mut c_uchar;
-            Assert!(cur_match < (*s).strstart, c"no future");
+            if cur_match >= (*s).strstart {
+                break 'search;
+            }
             r#match = (*s).window.add(cur_match as usize);
 
             /*
@@ -449,7 +453,9 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
 
     'search: loop {
         'next: {
-            Assert!(cur_match < (*s).strstart, c"no future");
+            if cur_match >= (*s).strstart {
+                break 'search;
+            }
 
             /* Skip to next match if the match length cannot increase
              * or if the match length is less than 2.  Note that the checks below
