@@ -13,7 +13,7 @@ use crate::deflate_p::*;
 use crate::r#match::longest_match;
 use crate::trees::*;
 use crate::zutil::*;
-use core::ffi::{c_int, c_uchar, c_uint};
+use core::ffi::{c_int, c_uchar, c_uint, c_ulong};
 
 #[derive(Clone, Copy, Default)]
 struct r#match {
@@ -286,7 +286,8 @@ pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state
         insert_match(s, current_match);
 
         /* now, look ahead one */
-        if (*s).lookahead > MIN_LOOKAHEAD {
+        if (*s).lookahead > MIN_LOOKAHEAD &&
+            ((current_match.strstart + current_match.match_length) as c_ulong) < (*s).window_size - MIN_LOOKAHEAD as c_ulong {
             (*s).strstart = current_match.strstart + current_match.match_length;
             hash_head = insert_string(s, (*s).strstart as Pos, 1) as IPos;
 
