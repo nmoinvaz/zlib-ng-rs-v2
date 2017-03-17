@@ -1863,20 +1863,20 @@ unsafe fn fill_window_c(s: *mut deflate_state) {
 
         /* Initialize the hash value now that we have some input: */
         if (*s).lookahead + (*s).insert >= MIN_MATCH {
-            let mut str: c_uint = (*s).strstart - (*s).insert;
+            let str: c_uint = (*s).strstart - (*s).insert;
             (*s).ins_h = *(*s).window.add(str as usize) as c_uint;
             if str >= 1 {
                 insert_string(s, (str + 2 - MIN_MATCH) as Pos, 1);
             }
             const _: () = assert!(MIN_MATCH == 3, "Call insert_string() MIN_MATCH-3 more times");
-            while (*s).insert != 0 {
-                insert_string(s, str as Pos, 1);
-                str += 1;
-                (*s).insert -= 1;
-                if (*s).lookahead + (*s).insert < MIN_MATCH {
-                    break;
-                }
+            let count: c_uint;
+            if unlikely((*s).lookahead == 1) {
+                count = (*s).insert - 1;
+            } else {
+                count = (*s).insert;
             }
+            insert_string(s, str as Pos, count);
+            (*s).insert -= count;
         }
         /* If the whole input has less than MIN_MATCH bytes, ins_h is garbage,
          * but this is not important since only literal bytes will be emitted.
