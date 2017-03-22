@@ -17,6 +17,8 @@ use crate::inffixed::*;
 use crate::inftrees::{codetype::*, *};
 use crate::zutil::*;
 use core::ffi::{c_char, c_int, c_long, c_uchar, c_uint, c_ulong};
+#[cfg(any(all(target_arch = "arm", target_feature = "neon"), all(target_arch = "aarch64", target_vendor = "apple")))]
+use core::ptr::write_bytes;
 use core::ptr::{copy_nonoverlapping, null, null_mut};
 use inflate_mode::*;
 
@@ -551,9 +553,21 @@ unsafe fn updatewindow(strm: *mut z_stream, end: *const c_uchar, mut copy: u32) 
 
     /* if it hasn't been done already, allocate space for the window */
     if (*state).window.is_null() {
-        (*state).window = ZALLOC!(strm, 1 << (*state).wbits, size_of::<c_uchar>()) as *mut c_uchar;
-        if (*state).window.is_null() {
-            return 1;
+        #[cfg(any(all(target_arch = "arm", target_feature = "neon"), all(target_arch = "aarch64", target_vendor = "apple")))]
+        {
+            let wsize: c_uint = 1 << (*state).wbits;
+            (*state).window = ZALLOC!(strm, wsize + INFFAST_CHUNKSIZE, size_of::<c_uchar>()) as *mut c_uchar;
+            if (*state).window.is_null() {
+                return 1;
+            }
+            write_bytes((*state).window.add(wsize as usize), 0, INFFAST_CHUNKSIZE as usize);
+        }
+        #[cfg(not(any(all(target_arch = "arm", target_feature = "neon"), all(target_arch = "aarch64", target_vendor = "apple"))))]
+        {
+            (*state).window = ZALLOC!(strm, 1 << (*state).wbits, size_of::<c_uchar>()) as *mut c_uchar;
+            if (*state).window.is_null() {
+                return 1;
+            }
         }
     }
 
