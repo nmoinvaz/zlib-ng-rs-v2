@@ -423,6 +423,11 @@ pub unsafe extern "C" fn gzfread(buf: *mut c_void, size: usize, nitems: usize, f
     let len: usize;
     let state: *mut gz_state;
 
+    /* Exit early if size is zero, also prevents potential division by zero */
+    if size == 0 {
+        return 0;
+    }
+
     /* get internal structure */
     if file.is_null() {
         return 0;
