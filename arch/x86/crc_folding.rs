@@ -63,7 +63,6 @@ pub unsafe fn crc_fold_init(s: *mut deflate_state) {
 
 #[target_feature(enable = "pclmulqdq,sse4.2")]
 unsafe fn fold_1(
-    s: *mut deflate_state,
     xmm_crc0: &mut __m128i,
     xmm_crc1: &mut __m128i,
     xmm_crc2: &mut __m128i,
@@ -93,7 +92,6 @@ unsafe fn fold_1(
 
 #[target_feature(enable = "pclmulqdq,sse4.2")]
 unsafe fn fold_2(
-    s: *mut deflate_state,
     xmm_crc0: &mut __m128i,
     xmm_crc1: &mut __m128i,
     xmm_crc2: &mut __m128i,
@@ -135,7 +133,6 @@ unsafe fn fold_2(
 
 #[target_feature(enable = "pclmulqdq,sse4.2")]
 unsafe fn fold_3(
-    s: *mut deflate_state,
     xmm_crc0: &mut __m128i,
     xmm_crc1: &mut __m128i,
     xmm_crc2: &mut __m128i,
@@ -183,7 +180,6 @@ unsafe fn fold_3(
 
 #[target_feature(enable = "pclmulqdq,sse4.2")]
 unsafe fn fold_4(
-    s: *mut deflate_state,
     xmm_crc0: &mut __m128i,
     xmm_crc1: &mut __m128i,
     xmm_crc2: &mut __m128i,
@@ -268,7 +264,6 @@ static pshufb_shf_table: aligned32<[c_uint; 60]> = aligned32([
 
 #[target_feature(enable = "pclmulqdq,sse4.2")]
 unsafe fn partial_fold(
-    s: *mut deflate_state,
     len: usize,
     xmm_crc0: &mut __m128i,
     xmm_crc1: &mut __m128i,
@@ -352,8 +347,7 @@ pub unsafe fn crc_fold_copy(s: *mut deflate_state, mut dst: *mut c_uchar, mut sr
                 src = src.add(algn_diff);
                 len -= algn_diff as c_long;
 
-                partial_fold(s, algn_diff, &mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3,
-                             &mut xmm_crc_part);
+                partial_fold(algn_diff, &mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3, &mut xmm_crc_part);
             }
 
             loop {
@@ -366,7 +360,7 @@ pub unsafe fn crc_fold_copy(s: *mut deflate_state, mut dst: *mut c_uchar, mut sr
                 xmm_t2 = _mm_load_si128((src as *const __m128i).add(2));
                 xmm_t3 = _mm_load_si128((src as *const __m128i).add(3));
 
-                fold_4(s, &mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3);
+                fold_4(&mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3);
 
                 _mm_storeu_si128(dst as *mut __m128i, xmm_t0);
                 _mm_storeu_si128((dst as *mut __m128i).add(1), xmm_t1);
@@ -392,7 +386,7 @@ pub unsafe fn crc_fold_copy(s: *mut deflate_state, mut dst: *mut c_uchar, mut sr
                 xmm_t1 = _mm_load_si128((src as *const __m128i).add(1));
                 xmm_t2 = _mm_load_si128((src as *const __m128i).add(2));
 
-                fold_3(s, &mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3);
+                fold_3(&mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3);
 
                 _mm_storeu_si128(dst as *mut __m128i, xmm_t0);
                 _mm_storeu_si128((dst as *mut __m128i).add(1), xmm_t1);
@@ -414,7 +408,7 @@ pub unsafe fn crc_fold_copy(s: *mut deflate_state, mut dst: *mut c_uchar, mut sr
                 xmm_t0 = _mm_load_si128(src as *const __m128i);
                 xmm_t1 = _mm_load_si128((src as *const __m128i).add(1));
 
-                fold_2(s, &mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3);
+                fold_2(&mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3);
 
                 _mm_storeu_si128(dst as *mut __m128i, xmm_t0);
                 _mm_storeu_si128((dst as *mut __m128i).add(1), xmm_t1);
@@ -433,7 +427,7 @@ pub unsafe fn crc_fold_copy(s: *mut deflate_state, mut dst: *mut c_uchar, mut sr
 
                 xmm_t0 = _mm_load_si128(src as *const __m128i);
 
-                fold_1(s, &mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3);
+                fold_1(&mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3);
 
                 _mm_storeu_si128(dst as *mut __m128i, xmm_t0);
 
@@ -455,8 +449,7 @@ pub unsafe fn crc_fold_copy(s: *mut deflate_state, mut dst: *mut c_uchar, mut sr
         }
 
         _mm_storeu_si128(dst as *mut __m128i, xmm_crc_part);
-        partial_fold(s, len as usize, &mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3,
-                     &mut xmm_crc_part);
+        partial_fold(len as usize, &mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3, &mut xmm_crc_part);
     }
     CRC_SAVE!(s, xmm_crc0, xmm_crc1, xmm_crc2, xmm_crc3, xmm_crc_part);
 }
