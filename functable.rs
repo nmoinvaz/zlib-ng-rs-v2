@@ -16,6 +16,8 @@ use crate::adler32_neon::adler32_neon;
 use crate::adler32_power8::adler32_power8;
 #[cfg(feature = "x86_ssse3_adler32")]
 use crate::adler32_ssse3::adler32_ssse3;
+#[cfg(feature = "ppc_vmx_adler32")]
+use crate::adler32_vmx::adler32_vmx;
 use crate::chunkset::*;
 #[cfg(feature = "x86_avx_chunkset")]
 use crate::chunkset_avx::*;
@@ -54,6 +56,8 @@ use crate::slide_hash_neon::slide_hash_neon;
 use crate::slide_hash_power8::slide_hash_power8;
 #[cfg(feature = "x86_sse2")]
 use crate::slide_hash_sse::slide_hash_sse2;
+#[cfg(feature = "ppc_vmx_slidehash")]
+use crate::slide_hash_vmx::slide_hash_vmx;
 #[cfg(feature = "x86_features")]
 use crate::x86::*;
 use core::ffi::{c_int, c_uchar, c_uint, c_void};
@@ -87,7 +91,7 @@ unsafe fn cpu_check_features() {
     x86_check_features();
     #[cfg(feature = "arm_features")]
     crate::arm::arm_check_features();
-    #[cfg(feature = "power_features")]
+    #[cfg(any(feature = "ppc_features", feature = "power_features"))]
     crate::power::power_check_features();
     #[cfg(feature = "s390_features")]
     crate::s390::s390_check_features();
@@ -167,6 +171,10 @@ unsafe fn slide_hash_stub(s: *mut deflate_state) {
     if x86_cpu_has_avx2 != 0 {
         table.slide_hash = slide_hash_avx2;
     }
+    #[cfg(feature = "ppc_vmx_slidehash")]
+    if crate::power::power_cpu_has_altivec != 0 {
+        table.slide_hash = slide_hash_vmx;
+    }
     #[cfg(feature = "power8_vsx_slidehash")]
     if crate::power::power_cpu_has_arch_2_07 != 0 {
         table.slide_hash = slide_hash_power8;
@@ -193,6 +201,10 @@ unsafe fn adler32_stub(adler: u32, buf: *const c_uchar, len: usize) -> u32 {
     #[cfg(feature = "x86_avx2_adler32")]
     if x86_cpu_has_avx2 != 0 {
         table.adler32 = adler32_avx2;
+    }
+    #[cfg(feature = "ppc_vmx_adler32")]
+    if crate::power::power_cpu_has_altivec != 0 {
+        table.adler32 = adler32_vmx;
     }
     #[cfg(feature = "power8_vsx_adler32")]
     if crate::power::power_cpu_has_arch_2_07 != 0 {
