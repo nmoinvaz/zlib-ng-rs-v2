@@ -26,6 +26,14 @@ macro(check_pclmulqdq_intrinsics)
     endif()
 endmacro()
 
+macro(check_ppc_intrinsics)
+    # Check if compiler supports AltiVec
+    check_target_feature(altivec HAVE_ALTIVEC)
+
+    # Check if we have what we need for AltiVec optimizations
+    check_target_feature(altivec HAVE_VMX)
+endmacro()
+
 macro(check_power8_intrinsics)
     # Check if we have what we need for POWER8 optimizations
     check_target_feature(power8-vector HAVE_POWER8_INTRIN)
