@@ -64,6 +64,7 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	adler32.rs \
 	adler32_p.rs \
 	arch/power/adler32_power8.rs \
+	arch/power/adler32_vmx.rs \
 	arch/arm/adler32_neon.rs \
 	arch/x86/adler32_avx.rs \
 	arch/x86/adler32_ssse3.rs \
@@ -125,6 +126,7 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	arch/arm/slide_hash_neon.rs \
 	arch/x86/slide_hash_avx.rs \
 	arch/power/slide_hash_power8.rs \
+	arch/power/slide_hash_vmx.rs \
 	arch/x86/slide_hash_sse.rs \
 	trees.rs \
 	trees_emit.rs \
