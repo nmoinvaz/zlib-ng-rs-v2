@@ -19,6 +19,9 @@ mod adler32_power8;
 #[cfg(feature = "x86_ssse3_adler32")]
 #[path = "arch/x86/adler32_ssse3.rs"]
 mod adler32_ssse3;
+#[cfg(feature = "ppc_vmx_adler32")]
+#[path = "arch/power/adler32_vmx.rs"]
+mod adler32_vmx;
 #[cfg(feature = "arm_features")]
 #[path = "arch/arm/arm.rs"]
 mod arm;
@@ -114,7 +117,7 @@ mod insert_string_acle;
 mod insert_string_sse;
 mod insert_string_tpl;
 mod match_tpl;
-#[cfg(feature = "power_features")]
+#[cfg(any(feature = "ppc_features", feature = "power_features"))]
 #[path = "arch/power/power.rs"]
 mod power;
 #[cfg(feature = "s390_features")]
@@ -133,6 +136,9 @@ mod slide_hash_power8;
 #[cfg(feature = "x86_sse2")]
 #[path = "arch/x86/slide_hash_sse.rs"]
 mod slide_hash_sse;
+#[cfg(feature = "ppc_vmx_slidehash")]
+#[path = "arch/power/slide_hash_vmx.rs"]
+mod slide_hash_vmx;
 #[doc(hidden)]
 pub mod trees;
 mod trees_emit;
