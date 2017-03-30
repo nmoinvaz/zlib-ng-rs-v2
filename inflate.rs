@@ -1886,7 +1886,7 @@ pub unsafe extern "C" fn inflateValidate(strm: *mut z_stream, check: c_int) -> c
         return Z_STREAM_ERROR;
     }
     state = (*strm).state as *mut inflate_state;
-    if check != 0 {
+    if check != 0 && (*state).wrap != 0 {
         (*state).wrap |= 4;
     } else {
         (*state).wrap &= !4;
