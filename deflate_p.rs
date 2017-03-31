@@ -7,6 +7,8 @@
  */
 
 use crate::deflate::*;
+#[cfg(feature = "arm_acle_crc_hash")]
+use crate::insert_string_acle::insert_string_acle;
 #[cfg(feature = "x86_sse4_2_crc_hash")]
 use crate::insert_string_sse::insert_string_sse;
 #[cfg(feature = "x86_sse4_2_crc_hash")]
@@ -40,6 +42,9 @@ pub unsafe fn insert_string(s: *mut deflate_state, str: Pos, count: c_uint) -> P
     if x86_cpu_has_sse42 != 0 {
         return insert_string_sse(s, str, count);
     }
+    #[cfg(feature = "arm_acle_crc_hash")]
+    return insert_string_acle(s, str, count);
+    #[cfg(not(feature = "arm_acle_crc_hash"))]
     insert_string_c(s, str, count)
 }
 
