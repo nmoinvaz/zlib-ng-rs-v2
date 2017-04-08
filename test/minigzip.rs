@@ -63,8 +63,16 @@ mod solo {
     unsafe extern "C" fn myalloc(q: voidpf, n: c_uint, m: c_uint) -> voidpf {
         unsafe extern "C" {
             fn calloc(n: usize, m: usize) -> voidpf;
+            fn malloc(n: usize) -> voidpf;
+            #[cfg(not(any(windows, target_vendor = "apple")))]
+            fn memalign(alignment: usize, n: usize) -> voidpf;
         }
-        calloc(n as usize, m as usize)
+        #[cfg(all(not(feature = "unaligned_ok"), not(any(windows, target_vendor = "apple"))))]
+        return memalign(16, n.wrapping_mul(m) as usize);
+        #[cfg(all(not(feature = "unaligned_ok"), any(windows, target_vendor = "apple")))]
+        return malloc(n.wrapping_mul(m) as usize);
+        #[cfg(feature = "unaligned_ok")]
+        return calloc(n as usize, m as usize);
     }
 
     unsafe extern "C" fn myfree(q: voidpf, p: voidpf) {
