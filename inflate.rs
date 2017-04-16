@@ -1774,6 +1774,9 @@ pub unsafe extern "C" fn inflateSync(strm: *mut z_stream) -> c_int {
     if (*state).have != 4 {
         return Z_DATA_ERROR;
     }
+    if (*state).mode == HEAD {
+        (*state).wrap = 0; /* never processed header, so assume raw */
+    }
     r#in = (*strm).total_in;
     out = (*strm).total_out;
     inflateReset(strm);
