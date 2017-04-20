@@ -3,6 +3,7 @@
  *
  * Authors:
  * Mika T. Lindqvist <postmaster@raasu.org>
+ * Jun He <jun.he@arm.com>
  *
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
@@ -16,6 +17,42 @@ use crate::zutil::*;
 use core::arch::aarch64::*;
 use core::ffi::{c_long, c_uint, c_ulong};
 use core::ptr::{copy_nonoverlapping, write_bytes};
+
+/* SIMD version of hash_chain rebase */
+#[cfg(target_feature = "neon")]
+#[inline(always)]
+unsafe fn slide_hash_chain(table: *mut Pos, entries: c_uint, window_size: u16) {
+    let v: uint16x8_t;
+    let mut p: *mut u16;
+    let mut n: usize;
+
+    let size: usize = entries as usize * size_of::<Pos>();
+    Assert!(size % size_of::<uint16x8_t>() * 8 == 0, c"hash table size err");
+
+    Assert!(size_of::<Pos>() == 2, c"Wrong Pos size");
+    v = vdupq_n_u16(window_size);
+
+    p = table;
+    n = size / (size_of::<uint16x8_t>() * 8);
+    loop {
+        for k in 0..8 {
+            vst1q_u16(p.add(k * 8), vqsubq_u16(vld1q_u16(p.add(k * 8)), v));
+        }
+        p = p.add(8 * 8);
+        n -= 1;
+        if n == 0 {
+            break;
+        }
+    }
+}
+/* generic version for hash rebase */
+#[cfg(not(target_feature = "neon"))]
+#[inline(always)]
+unsafe fn slide_hash_chain(table: *mut Pos, entries: c_uint, window_size: u16) {
+    for i in 0..entries as usize {
+        *table.add(i) = if *table.add(i) >= window_size { *table.add(i) - window_size } else { NIL as Pos };
+    }
+}
 
 pub unsafe fn fill_window_arm(s: *mut deflate_state) {
     let mut n: c_uint;
@@ -43,42 +80,8 @@ pub unsafe fn fill_window_arm(s: *mut deflate_state) {
                zlib, so we don't care about this pathological case.)
              */
 
-            n = (*s).hash_size;
-            #[cfg(target_feature = "neon")]
-            {
-                let neon_wsize: uint16x8_t = vdupq_n_u16(wsize as u16);
-                let mut p: *mut u16 = (*s).head;
-                for _ in (0..n).step_by(8) {
-                    let h: uint16x8_t = vld1q_u16(p);
-                    vst1q_u16(p, vqsubq_u16(h, neon_wsize));
-                    p = p.add(8);
-                }
-
-                p = (*s).prev;
-                for _ in (0..wsize).step_by(8) {
-                    let h: uint16x8_t = vld1q_u16(p);
-                    vst1q_u16(p, vqsubq_u16(h, neon_wsize));
-                    p = p.add(8);
-                }
-            }
-            #[cfg(not(target_feature = "neon"))]
-            {
-                for i in 0..n as usize {
-                    if *(*s).head.add(i) as c_uint >= wsize {
-                        *(*s).head.add(i) -= wsize as Pos;
-                    } else {
-                        *(*s).head.add(i) = NIL as Pos;
-                    }
-                }
-
-                for i in 0..wsize as usize {
-                    if *(*s).prev.add(i) as c_uint >= wsize {
-                        *(*s).prev.add(i) -= wsize as Pos;
-                    } else {
-                        *(*s).prev.add(i) = NIL as Pos;
-                    }
-                }
-            }
+            slide_hash_chain((*s).head, (*s).hash_size, wsize as u16);
+            slide_hash_chain((*s).prev, wsize, wsize as u16);
             more += wsize as c_ulong;
         }
         if (*(*s).strm).avail_in == 0 {
