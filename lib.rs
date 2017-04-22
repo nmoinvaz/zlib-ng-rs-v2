@@ -5,6 +5,10 @@
 pub mod zutil;
 
 mod adler32;
+#[cfg(all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon", not(target_env = "msvc")))]
+#[cfg_attr(target_arch = "arm", path = "arch/arm/adler32_neon.rs")]
+#[cfg_attr(target_arch = "aarch64", path = "arch/aarch64/adler32_neon.rs")]
+mod adler32_neon;
 mod compress;
 mod crc32;
 #[cfg(all(any(target_arch = "arm", target_arch = "aarch64"), any(target_feature = "crc", feature = "arm_acle_crc_hash")))]
