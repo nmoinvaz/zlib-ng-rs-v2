@@ -5,8 +5,7 @@
 
 /* @(#) $Id$ */
 
-#[cfg(all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon", not(target_env = "msvc")))]
-use crate::adler32_neon::adler32_neon;
+use crate::functable::*;
 use crate::zutil::*;
 use core::ffi::{c_uchar, c_uint};
 
@@ -201,16 +200,19 @@ pub unsafe fn adler32_c(mut adler: u32, mut buf: *const c_uchar, mut len: usize)
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn adler32_z(adler: u32, buf: *const c_uchar, len: usize) -> u32 {
-    #[cfg(all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon", not(target_env = "msvc")))]
-    return adler32_neon(adler, buf, len);
-    #[cfg(not(all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon", not(target_env = "msvc"))))]
-    adler32_c(adler, buf, len)
+    if { functable.adler32 }.is_none() {
+        functableInit();
+    }
+    (functable.adler32.unwrap())(adler, buf, len)
 }
 
 /* ========================================================================= */
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn adler32(adler: u32, buf: *const c_uchar, len: u32) -> u32 {
-    adler32_z(adler, buf, len as usize)
+    if { functable.adler32 }.is_none() {
+        functableInit();
+    }
+    (functable.adler32.unwrap())(adler, buf, len as usize)
 }
 
 /* ========================================================================= */
