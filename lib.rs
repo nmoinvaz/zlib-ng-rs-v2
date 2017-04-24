@@ -34,6 +34,7 @@ mod deflate_p;
 #[path = "arch/x86/deflate_quick.rs"]
 mod deflate_quick;
 mod deflate_slow;
+mod functable;
 #[cfg(any(target_arch = "arm", all(target_arch = "aarch64", not(target_env = "msvc"))))]
 #[cfg_attr(target_arch = "arm", path = "arch/arm/fill_window_arm.rs")]
 #[cfg_attr(target_arch = "aarch64", path = "arch/aarch64/fill_window_arm.rs")]
