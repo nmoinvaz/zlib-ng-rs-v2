@@ -444,7 +444,11 @@ arm | armv[3467]l | armv4b | armv4tl | armv5tel | armv5tejl | armv[67]hl | armv7
     CARGOFLAGS="$CARGOFLAGS --features unaligned_ok,unroll_less";;
   armv8-a+crc | armv8-a+crc+simd | armv8.[12]-a)
     if test $native -eq 0 && test $cover -eq 0; then
-      CARGO="env RUSTFLAGS=-Ctarget-feature=+crc $CARGO"
+      if test $buildneon -eq 1; then
+        CARGO="env RUSTFLAGS=-Ctarget-feature=+crc,+neon $CARGO"
+      else
+        CARGO="env RUSTFLAGS=-Ctarget-feature=+crc $CARGO"
+      fi
     fi
     CARGOFLAGS="$CARGOFLAGS --features arm_acle_crc_hash,unaligned_ok,unroll_less";;
   esac;;

@@ -7,7 +7,6 @@
 use crate::deflate::block_state::*;
 use crate::deflate::*;
 use crate::deflate_p::*;
-use crate::functable::*;
 use crate::r#match::longest_match;
 use crate::trees::*;
 use crate::zutil::*;
@@ -31,7 +30,7 @@ pub unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
          * string following the next match.
          */
         if (*s).lookahead < MIN_LOOKAHEAD {
-            (functable.fill_window.unwrap())(s);
+            fill_window(s);
             if (*s).lookahead < MIN_LOOKAHEAD && flush == Z_NO_FLUSH {
                 return need_more;
             }
@@ -45,7 +44,7 @@ pub unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
          */
         hash_head = NIL;
         if (*s).lookahead >= MIN_MATCH {
-            hash_head = (functable.insert_string.unwrap())(s, (*s).strstart as Pos, 1) as IPos;
+            hash_head = insert_string(s, (*s).strstart as Pos, 1) as IPos;
         }
 
         /* Find the longest match, discarding those <= prev_length.
@@ -79,7 +78,7 @@ pub unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
                 (*s).strstart += 1;
                 #[cfg(feature = "not_tweak_compiler")]
                 loop {
-                    (functable.insert_string.unwrap())(s, (*s).strstart as Pos, 1);
+                    insert_string(s, (*s).strstart as Pos, 1);
                     (*s).strstart += 1;
                     /* strstart never exceeds WSIZE-MAX_MATCH, so there are
                      * always MIN_MATCH bytes ahead.
@@ -91,7 +90,7 @@ pub unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
                 }
                 #[cfg(not(feature = "not_tweak_compiler"))]
                 {
-                    (functable.insert_string.unwrap())(s, (*s).strstart as Pos, (*s).match_length);
+                    insert_string(s, (*s).strstart as Pos, (*s).match_length);
                     (*s).strstart += (*s).match_length;
                     (*s).match_length = 0;
                 }
@@ -100,9 +99,9 @@ pub unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
                 (*s).match_length = 0;
                 (*s).ins_h = *(*s).window.add((*s).strstart as usize) as c_uint;
                 #[cfg(not(feature = "not_tweak_compiler"))]
-                (functable.insert_string.unwrap())(s, ((*s).strstart + 2 - MIN_MATCH) as Pos, MIN_MATCH - 2);
+                insert_string(s, ((*s).strstart + 2 - MIN_MATCH) as Pos, MIN_MATCH - 2);
                 #[cfg(feature = "not_tweak_compiler")]
-                (functable.insert_string.unwrap())(s, ((*s).strstart + 2 - MIN_MATCH) as Pos, 1);
+                insert_string(s, ((*s).strstart + 2 - MIN_MATCH) as Pos, 1);
                 #[cfg(feature = "not_tweak_compiler")]
                 const _: () = assert!(MIN_MATCH == 3, "Call insert_string() MIN_MATCH-3 more times");
                 /* If lookahead < MIN_MATCH, ins_h is garbage, but it does not
