@@ -20,8 +20,7 @@
 use core::arch::aarch64::*;
 use core::ffi::{c_int, c_uchar, c_uint};
 
-unsafe fn NEON_accum32(s: &mut [u32; 2], mut buf: *const c_uchar,
-                       mut len: usize) {
+unsafe fn NEON_accum32(s: &mut [u32; 2], mut buf: *const c_uchar, mut len: usize) {
     static taps: [u8; 32] = [
         32, 31, 30, 29, 28, 27, 26, 25,
         24, 23, 22, 21, 20, 19, 18, 17,
@@ -71,8 +70,7 @@ unsafe fn NEON_accum32(s: &mut [u32; 2], mut buf: *const c_uchar,
     s[1] = vget_lane_u32(r#as, 1);
 }
 
-unsafe fn NEON_handle_tail(pair: &mut [u32; 2], buf: *const c_uchar,
-                           len: usize) {
+unsafe fn NEON_handle_tail(pair: &mut [u32; 2], buf: *const c_uchar, len: usize) {
     /* Oldie K&R code integration. */
     for i in 0..len {
         pair[0] += *buf.add(i) as u32;
@@ -80,8 +78,7 @@ unsafe fn NEON_handle_tail(pair: &mut [u32; 2], buf: *const c_uchar,
     }
 }
 
-pub unsafe fn adler32_neon(mut adler: u32, buf: *const c_uchar,
-                           len: usize) -> u32 {
+pub unsafe fn adler32_neon(mut adler: u32, buf: *const c_uchar, len: usize) -> u32 {
     if buf.is_null() {
         return 1;
     }
