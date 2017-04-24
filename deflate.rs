@@ -891,7 +891,7 @@ pub unsafe extern "C" fn deflateSetDictionary(
 
     /* when using zlib wrappers, compute Adler-32 for provided dictionary */
     if wrap == 1 {
-        (*strm).adler = adler32((*strm).adler, dictionary, dictLength);
+        (*strm).adler = (functable.adler32.unwrap())((*strm).adler, dictionary, dictLength as usize);
     }
     (*s).wrap = 0;                  /* avoid computing Adler-32 in read_buf */
 
@@ -988,7 +988,7 @@ pub unsafe extern "C" fn deflateResetKeep(strm: *mut z_stream) -> c_int {
     if cfg!(not(feature = "no_gzip")) && (*s).wrap == 2 {
         crc_reset(s);
     } else {
-        (*strm).adler = adler32(0, core::ptr::null_mut(), 0);
+        (*strm).adler = (functable.adler32.unwrap())(0, core::ptr::null_mut(), 0);
     }
     (*s).last_flush = Z_NO_FLUSH;
 
@@ -1354,7 +1354,7 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: c_int) -> c_int {
             putShortMSB(s, ((*strm).adler >> 16) as u16);
             putShortMSB(s, (*strm).adler as u16);
         }
-        (*strm).adler = adler32(0, core::ptr::null_mut(), 0);
+        (*strm).adler = (functable.adler32.unwrap())(0, core::ptr::null_mut(), 0);
         (*s).status = BUSY_STATE;
 
         /* Compression must start with an empty pending buffer */
@@ -1727,7 +1727,7 @@ pub unsafe fn read_buf(strm: *mut z_stream, buf: *mut c_uchar, size: c_uint) -> 
     } else {
         copy_nonoverlapping((*strm).next_in, buf, len as usize);
         if (*state).wrap == 1 {
-            (*strm).adler = adler32((*strm).adler, buf, len);
+            (*strm).adler = (functable.adler32.unwrap())((*strm).adler, buf, len as usize);
         }
     }
     (*strm).next_in = (*strm).next_in.add(len as usize);
