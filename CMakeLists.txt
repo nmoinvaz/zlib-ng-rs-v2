@@ -68,6 +68,10 @@ if(WITH_NATIVE_INSTRUCTIONS)
     set(NATIVEFLAG "-C target-cpu=native")
     string(APPEND CMAKE_Rust_FLAGS " ${NATIVEFLAG}")
 endif()
+if("${ARCH}" MATCHES "arm")
+    execute_process(COMMAND "${CC}" "-dumpmachine"
+                    OUTPUT_VARIABLE GCC_MACHINE)
+endif()
 
 add_feature_info(ZLIB_COMPAT ZLIB_COMPAT "Provide a zlib-compatible API")
 add_feature_info(WITH_GZFILEOP WITH_GZFILEOP "Compile with support for gzFile-related functions")
@@ -224,7 +228,6 @@ set(ZLIB_SRCS
     deflate_fast.rs
     deflate_medium.rs
     deflate_slow.rs
-    functable.rs
     inflate.rs
     infback.rs
     inftrees.rs

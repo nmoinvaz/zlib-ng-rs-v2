@@ -7,6 +7,12 @@
  */
 
 use crate::deflate::*;
+#[cfg(feature = "arm_acle_crc_hash")]
+use crate::insert_string_acle::insert_string_acle;
+#[cfg(feature = "x86_sse4_2_crc_hash")]
+use crate::insert_string_sse::insert_string_sse;
+#[cfg(feature = "x86_sse4_2_crc_hash")]
+use crate::x86::x86_cpu_has_sse42;
 use core::ffi::c_uint;
 
 /* ===========================================================================
@@ -17,7 +23,7 @@ use core::ffi::c_uint;
  *    input characters and the first MIN_MATCH bytes of str are valid
  *    (except for the last MIN_MATCH-1 bytes of the input file).
  */
-pub unsafe fn insert_string_c(s: *mut deflate_state, str: Pos, count: c_uint) -> Pos {
+unsafe fn insert_string_c(s: *mut deflate_state, str: Pos, count: c_uint) -> Pos {
     let ret: Pos;
 
     for idx in 0..count {
@@ -29,6 +35,17 @@ pub unsafe fn insert_string_c(s: *mut deflate_state, str: Pos, count: c_uint) ->
     }
     ret = *(*s).prev.add(((str as c_uint).wrapping_add(count).wrapping_sub(1) & (*s).w_mask) as usize);
     ret
+}
+
+pub unsafe fn insert_string(s: *mut deflate_state, str: Pos, count: c_uint) -> Pos {
+    #[cfg(feature = "x86_sse4_2_crc_hash")]
+    if x86_cpu_has_sse42 != 0 {
+        return insert_string_sse(s, str, count);
+    }
+    #[cfg(feature = "arm_acle_crc_hash")]
+    return insert_string_acle(s, str, count);
+    #[cfg(not(feature = "arm_acle_crc_hash"))]
+    insert_string_c(s, str, count)
 }
 
 /* ===========================================================================
