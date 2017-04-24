@@ -173,6 +173,5 @@ pub unsafe fn fill_window_arm(s: *mut deflate_state) {
         }
     }
 
-    Assert!((*s).strstart as c_ulong <= (*s).window_size - MIN_LOOKAHEAD as c_ulong,
-            c"not enough room for search");
+    Assert!((*s).strstart as c_ulong <= (*s).window_size - MIN_LOOKAHEAD as c_ulong, c"not enough room for search");
 }
