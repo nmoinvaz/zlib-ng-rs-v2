@@ -99,112 +99,112 @@ macro_rules! MOD63 {
 }
 
 /* ========================================================================= */
-#[cfg_attr(all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon", not(target_env = "msvc")), allow(unused_mut))]
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn adler32_z(mut adler: u32, mut buf: *const c_uchar, mut len: usize) -> u32 {
-    #[cfg(all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon", not(target_env = "msvc")))]
-    return adler32_neon(adler, buf, len);
+pub unsafe fn adler32_c(mut adler: u32, mut buf: *const c_uchar, mut len: usize) -> u32 {
+    let mut sum2: u32;
+    let mut n: c_uint;
 
-    #[cfg(not(all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon", not(target_env = "msvc"))))]
-    {
-        let mut sum2: u32;
-        let mut n: c_uint;
+    /* split Adler-32 into component sums */
+    sum2 = (adler >> 16) & 0xffff;
+    adler &= 0xffff;
 
-        /* split Adler-32 into component sums */
-        sum2 = (adler >> 16) & 0xffff;
-        adler &= 0xffff;
+    /* in case user likes doing a byte at a time, keep it fast */
+    if len == 1 {
+        adler += *buf as u32;
+        if adler >= BASE {
+            adler -= BASE;
+        }
+        sum2 += adler;
+        if sum2 >= BASE {
+            sum2 -= BASE;
+        }
+        return adler | (sum2 << 16);
+    }
 
-        /* in case user likes doing a byte at a time, keep it fast */
-        if len == 1 {
+    /* initial Adler-32 value (deferred check for len == 1 speed) */
+    if buf.is_null() {
+        return 1;
+    }
+
+    /* in case short lengths are provided, keep it somewhat fast */
+    if len < 16 {
+        while len != 0 {
+            len -= 1;
             adler += *buf as u32;
-            if adler >= BASE {
-                adler -= BASE;
-            }
+            buf = buf.add(1);
             sum2 += adler;
-            if sum2 >= BASE {
-                sum2 -= BASE;
-            }
-            return adler | (sum2 << 16);
         }
-
-        /* initial Adler-32 value (deferred check for len == 1 speed) */
-        if buf.is_null() {
-            return 1;
+        if adler >= BASE {
+            adler -= BASE;
         }
+        MOD28!(sum2); /* only added so many BASE's */
+        return adler | (sum2 << 16);
+    }
 
-        /* in case short lengths are provided, keep it somewhat fast */
-        if len < 16 {
-            while len != 0 {
-                len -= 1;
-                adler += *buf as u32;
-                buf = buf.add(1);
-                sum2 += adler;
-            }
-            if adler >= BASE {
-                adler -= BASE;
-            }
-            MOD28!(sum2); /* only added so many BASE's */
-            return adler | (sum2 << 16);
+    /* do length NMAX blocks -- requires just one modulo operation */
+    while len >= NMAX as usize {
+        len -= NMAX as usize;
+        #[cfg(not(feature = "unroll_less"))]
+        {
+            n = NMAX / 16; /* NMAX is divisible by 16 */
         }
-
-        /* do length NMAX blocks -- requires just one modulo operation */
-        while len >= NMAX as usize {
-            len -= NMAX as usize;
+        #[cfg(feature = "unroll_less")]
+        {
+            n = NMAX / 8; /* NMAX is divisible by 8 */
+        }
+        loop {
             #[cfg(not(feature = "unroll_less"))]
             {
-                n = NMAX / 16; /* NMAX is divisible by 16 */
-            }
-            #[cfg(feature = "unroll_less")]
-            {
-                n = NMAX / 8; /* NMAX is divisible by 8 */
-            }
-            loop {
-                #[cfg(not(feature = "unroll_less"))]
-                {
-                    DO16!(buf, adler, sum2); /* 16 sums unrolled */
-                    buf = buf.add(16);
-                }
-                #[cfg(feature = "unroll_less")]
-                {
-                    DO8!(buf, 0, adler, sum2); /* 8 sums unrolled */
-                    buf = buf.add(8);
-                }
-                n -= 1;
-                if n == 0 {
-                    break;
-                }
-            }
-            MOD!(adler);
-            MOD!(sum2);
-        }
-
-        /* do remaining bytes (less than NMAX, still just one modulo) */
-        if len != 0 { /* avoid modulos if none remaining */
-            #[cfg(not(feature = "unroll_less"))]
-            while len >= 16 {
-                len -= 16;
-                DO16!(buf, adler, sum2);
+                DO16!(buf, adler, sum2); /* 16 sums unrolled */
                 buf = buf.add(16);
             }
             #[cfg(feature = "unroll_less")]
-            while len >= 8 {
-                len -= 8;
-                DO8!(buf, 0, adler, sum2);
+            {
+                DO8!(buf, 0, adler, sum2); /* 8 sums unrolled */
                 buf = buf.add(8);
             }
-            while len != 0 {
-                len -= 1;
-                adler += *buf as u32;
-                buf = buf.add(1);
-                sum2 += adler;
+            n -= 1;
+            if n == 0 {
+                break;
             }
-            MOD!(adler);
-            MOD!(sum2);
         }
-
-        /* return recombined sums */
-        adler | (sum2 << 16)
+        MOD!(adler);
+        MOD!(sum2);
     }
+
+    /* do remaining bytes (less than NMAX, still just one modulo) */
+    if len != 0 { /* avoid modulos if none remaining */
+        #[cfg(not(feature = "unroll_less"))]
+        while len >= 16 {
+            len -= 16;
+            DO16!(buf, adler, sum2);
+            buf = buf.add(16);
+        }
+        #[cfg(feature = "unroll_less")]
+        while len >= 8 {
+            len -= 8;
+            DO8!(buf, 0, adler, sum2);
+            buf = buf.add(8);
+        }
+        while len != 0 {
+            len -= 1;
+            adler += *buf as u32;
+            buf = buf.add(1);
+            sum2 += adler;
+        }
+        MOD!(adler);
+        MOD!(sum2);
+    }
+
+    /* return recombined sums */
+    adler | (sum2 << 16)
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn adler32_z(adler: u32, buf: *const c_uchar, len: usize) -> u32 {
+    #[cfg(all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon", not(target_env = "msvc")))]
+    return adler32_neon(adler, buf, len);
+    #[cfg(not(all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon", not(target_env = "msvc"))))]
+    adler32_c(adler, buf, len)
 }
 
 /* ========================================================================= */
