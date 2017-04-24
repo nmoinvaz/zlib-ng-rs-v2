@@ -7,7 +7,6 @@
 use crate::deflate::block_state::*;
 use crate::deflate::*;
 use crate::deflate_p::*;
-use crate::functable::*;
 use crate::r#match::longest_match;
 use crate::trees::*;
 use crate::zutil::*;
@@ -37,7 +36,7 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
          * string following the next match.
          */
         if (*s).lookahead < MIN_LOOKAHEAD {
-            (functable.fill_window.unwrap())(s);
+            fill_window(s);
             if (*s).lookahead < MIN_LOOKAHEAD && flush == Z_NO_FLUSH {
                 return need_more;
             }
@@ -51,7 +50,7 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
          */
         hash_head = NIL;
         if (*s).lookahead >= MIN_MATCH {
-            hash_head = (functable.insert_string.unwrap())(s, (*s).strstart as Pos, 1) as IPos;
+            hash_head = insert_string(s, (*s).strstart as Pos, 1) as IPos;
         }
 
         /* Find the longest match, discarding those <= prev_length.
@@ -108,7 +107,7 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
                 loop {
                     (*s).strstart += 1;
                     if (*s).strstart <= max_insert {
-                        (functable.insert_string.unwrap())(s, (*s).strstart as Pos, 1);
+                        insert_string(s, (*s).strstart as Pos, 1);
                     }
                     (*s).prev_length -= 1;
                     if (*s).prev_length == 0 {
@@ -127,7 +126,7 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
                     insert_cnt = max_insert - (*s).strstart;
                 }
 
-                (functable.insert_string.unwrap())(s, ((*s).strstart + 1) as Pos, insert_cnt);
+                insert_string(s, ((*s).strstart + 1) as Pos, insert_cnt);
                 (*s).prev_length = 0;
                 (*s).match_available = 0;
                 (*s).match_length = MIN_MATCH - 1;

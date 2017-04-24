@@ -11,7 +11,7 @@
 /* @(#) $Id$ */
 
 use crate::deflate::*;
-use crate::functable::*;
+use crate::deflate_p::*;
 use crate::zutil::*;
 use core::ffi::{c_long, c_uint, c_ulong};
 use core::ptr::{copy_nonoverlapping, write_bytes};
@@ -122,7 +122,7 @@ pub unsafe fn fill_window_arm(s: *mut deflate_state) {
                 insert_cnt += MIN_MATCH - 2;
             }
             if insert_cnt > 0 {
-                (functable.insert_string.unwrap())(s, str as Pos, insert_cnt);
+                insert_string(s, str as Pos, insert_cnt);
                 (*s).insert -= slen;
             }
         }
@@ -170,5 +170,6 @@ pub unsafe fn fill_window_arm(s: *mut deflate_state) {
         }
     }
 
-    Assert!((*s).strstart as c_ulong <= (*s).window_size - MIN_LOOKAHEAD as c_ulong, c"not enough room for search");
+    Assert!((*s).strstart as c_ulong <= (*s).window_size - MIN_LOOKAHEAD as c_ulong,
+            c"not enough room for search");
 }
