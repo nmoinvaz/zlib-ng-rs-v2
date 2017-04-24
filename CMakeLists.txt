@@ -228,6 +228,7 @@ set(ZLIB_SRCS
     deflate_fast.rs
     deflate_medium.rs
     deflate_slow.rs
+    functable.rs
     inflate.rs
     infback.rs
     inftrees.rs
