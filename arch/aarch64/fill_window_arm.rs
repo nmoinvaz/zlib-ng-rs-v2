@@ -11,7 +11,7 @@
 /* @(#) $Id$ */
 
 use crate::deflate::*;
-use crate::deflate_p::*;
+use crate::functable::*;
 use crate::zutil::*;
 #[cfg(target_feature = "neon")]
 use core::arch::aarch64::*;
@@ -125,7 +125,7 @@ pub unsafe fn fill_window_arm(s: *mut deflate_state) {
                 insert_cnt += MIN_MATCH - 2;
             }
             if insert_cnt > 0 {
-                insert_string(s, str as Pos, insert_cnt);
+                (functable.insert_string.unwrap())(s, str as Pos, insert_cnt);
                 (*s).insert -= slen;
             }
         }
