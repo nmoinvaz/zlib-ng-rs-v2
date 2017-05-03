@@ -329,8 +329,6 @@ pub unsafe extern "C" fn inflateInit2_(
     let ret: c_int;
     let state: *mut inflate_state;
 
-    functableInit();
-
     if version.is_null() || *version != *ZLIB_VERSION.as_ptr() ||
         stream_size != size_of::<z_stream>() as c_int {
         return Z_VERSION_ERROR;
@@ -616,13 +614,13 @@ unsafe fn updatewindow(strm: *mut z_stream, end: *const c_uchar, mut copy: u32) 
 #[cfg(not(feature = "no_gzip"))]
 macro_rules! UPDATE {
     ($state:expr, $check:expr, $buf:expr, $len:expr) => {
-        if (*$state).flags != 0 { crc32($check as u32, $buf, $len) as c_ulong } else { (functable.adler32.unwrap())($check as u32, $buf, $len as usize) as c_ulong }
+        if (*$state).flags != 0 { crc32($check as u32, $buf, $len) as c_ulong } else { (functable.adler32)($check as u32, $buf, $len as usize) as c_ulong }
     };
 }
 #[cfg(feature = "no_gzip")]
 macro_rules! UPDATE {
     ($state:expr, $check:expr, $buf:expr, $len:expr) => {
-        (functable.adler32.unwrap())($check as u32, $buf, $len as usize) as c_ulong
+        (functable.adler32)($check as u32, $buf, $len as usize) as c_ulong
     };
 }
 
@@ -891,7 +889,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                 }
                 (*state).dmax = 1 << len;
                 Tracev!("inflate:   zlib header ok\n");
-                (*state).check = (functable.adler32.unwrap())(0, null_mut(), 0) as c_ulong;
+                (*state).check = (functable.adler32)(0, null_mut(), 0) as c_ulong;
                 (*strm).adler = (*state).check as u32;
                 (*state).mode = if hold & 0x200 != 0 { DICTID } else { TYPE };
                 INITBITS!();
@@ -1086,7 +1084,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                     RESTORE!();
                     return Z_NEED_DICT;
                 }
-                (*state).check = (functable.adler32.unwrap())(0, null_mut(), 0) as c_ulong;
+                (*state).check = (functable.adler32)(0, null_mut(), 0) as c_ulong;
                 (*strm).adler = (*state).check as u32;
                 (*state).mode = TYPE;
             }
@@ -1651,8 +1649,8 @@ pub unsafe extern "C" fn inflateSetDictionary(strm: *mut z_stream, dictionary: *
 
     /* check for correct dictionary identifier */
     if (*state).mode == DICT {
-        dictid = (functable.adler32.unwrap())(0, null_mut(), 0) as c_ulong;
-        dictid = (functable.adler32.unwrap())(dictid as u32, dictionary, dictLength as usize) as c_ulong;
+        dictid = (functable.adler32)(0, null_mut(), 0) as c_ulong;
+        dictid = (functable.adler32)(dictid as u32, dictionary, dictLength as usize) as c_ulong;
         if dictid != (*state).check {
             return Z_DATA_ERROR;
         }
