@@ -128,7 +128,7 @@ pub unsafe fn fill_window_sse(s: *mut deflate_state) {
             let str: c_uint = (*s).strstart - (*s).insert;
             (*s).ins_h = *(*s).window.add(str as usize) as c_uint;
             if str >= 1 {
-                (functable.insert_string.unwrap())(s, (str + 2 - MIN_MATCH) as Pos, 1);
+                (functable.insert_string)(s, (str + 2 - MIN_MATCH) as Pos, 1);
             }
             const _: () = assert!(MIN_MATCH == 3, "Call insert_string() MIN_MATCH-3 more times");
             let count: c_uint;
@@ -137,7 +137,7 @@ pub unsafe fn fill_window_sse(s: *mut deflate_state) {
             } else {
                 count = (*s).insert;
             }
-            (functable.insert_string.unwrap())(s, str as Pos, count);
+            (functable.insert_string)(s, str as Pos, count);
             (*s).insert -= count;
         }
         /* If the whole input has less than MIN_MATCH bytes, ins_h is garbage,
