@@ -122,7 +122,7 @@ pub unsafe fn fill_window_arm(s: *mut deflate_state) {
                 insert_cnt += MIN_MATCH - 2;
             }
             if insert_cnt > 0 {
-                (functable.insert_string.unwrap())(s, str as Pos, insert_cnt);
+                (functable.insert_string)(s, str as Pos, insert_cnt);
                 (*s).insert -= slen;
             }
         }
