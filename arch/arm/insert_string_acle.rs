@@ -21,11 +21,13 @@ use core::ffi::c_uint;
 pub unsafe fn insert_string_acle(s: *mut deflate_state, str: Pos, count: c_uint) -> Pos {
     let mut p: Pos;
     let lp: Pos;
+    let mut ret: Pos;
 
     if unlikely(count == 0) {
         return *(*s).prev.add((str as c_uint & (*s).w_mask) as usize);
     }
 
+    ret = 0;
     lp = (str as c_uint + count - 1) as Pos; /* last position */
 
     p = str;
@@ -43,8 +45,11 @@ pub unsafe fn insert_string_acle(s: *mut deflate_state, str: Pos, count: c_uint)
         if *(*s).head.add(hm) != p {
             *(*s).prev.add((p as c_uint & (*s).w_mask) as usize) = *(*s).head.add(hm);
             *(*s).head.add(hm) = p;
+            if p == lp {
+                ret = *(*s).prev.add((lp as c_uint & (*s).w_mask) as usize);
+            }
         }
         p += 1;
     }
-    *(*s).prev.add((lp as c_uint & (*s).w_mask) as usize)
+    ret
 }
