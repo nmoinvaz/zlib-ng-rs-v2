@@ -63,7 +63,6 @@ if("${ARCH}" MATCHES "arm" OR "${ARCH}" MATCHES "aarch64")
     option(WITH_NEON "Build with NEON intrinsics" OFF)
 endif()
 
-execute_process(COMMAND ${CMAKE_C_COMPILER} --version OUTPUT_VARIABLE COMPILER_VERSION)
 if(WITH_NATIVE_INSTRUCTIONS)
     set(NATIVEFLAG "-C target-cpu=native")
     string(APPEND CMAKE_Rust_FLAGS " ${NATIVEFLAG}")
