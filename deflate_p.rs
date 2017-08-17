@@ -18,16 +18,18 @@ use core::ffi::c_uint;
  *    (except for the last MIN_MATCH-1 bytes of the input file).
  */
 pub unsafe fn insert_string_c(s: *mut deflate_state, str: Pos, count: c_uint) -> Pos {
-    let ret: Pos;
+    let mut ret: Pos = 0;
 
     for idx in 0..count {
         UPDATE_HASH!(s, (*s).ins_h, str as c_uint + idx);
         if *(*s).head.add((*s).ins_h as usize) as c_uint != str as c_uint + idx {
             *(*s).prev.add(((str as c_uint + idx) & (*s).w_mask) as usize) = *(*s).head.add((*s).ins_h as usize);
             *(*s).head.add((*s).ins_h as usize) = (str as c_uint + idx) as Pos;
+            if idx == count - 1 {
+                ret = *(*s).prev.add(((str as c_uint + idx) & (*s).w_mask) as usize);
+            }
         }
     }
-    ret = *(*s).prev.add(((str as c_uint).wrapping_add(count).wrapping_sub(1) & (*s).w_mask) as usize);
     ret
 }
 
