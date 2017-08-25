@@ -104,6 +104,8 @@ pub struct z_stream {
     pub data_type: c_int,    /* best guess about the data type: binary or text
                                 for deflate, or the decoding state for inflate */
     pub adler: u32,        /* Adler-32 or CRC-32 value of the uncompressed data */
+    #[cfg(all(feature = "zlib_compat", feature = "x86_64"))]
+    pub padding: u32,      /* pad out to the same size as the zlib struct */
     pub reserved: c_ulong,   /* reserved for future use */
 }
 

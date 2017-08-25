@@ -1,0 +1,127 @@
+/* Copyright (C) 1995-2011, 2016 Mark Adler
+ * Copyright (C) 2017 ARM Holdings Inc.
+ * Author: Adenilson Cavalcanti <adenilson.cavalcanti@arm.com>
+ *
+ * This software is provided 'as-is', without any express or implied
+ * warranty.  In no event will the authors be held liable for any damages
+ * arising from the use of this software.
+ * Permission is granted to anyone to use this software for any purpose,
+ * including commercial applications, and to alter it and redistribute it
+ * freely, subject to the following restrictions:
+ * 1. The origin of this software must not be misrepresented; you must not
+ *  claim that you wrote the original software. If you use this software
+ *    in a product, an acknowledgment in the product documentation would be
+ *    appreciated but is not required.
+ * 2. Altered source versions must be plainly marked as such, and must not be
+ *    misrepresented as being the original software.
+ * 3. This notice may not be removed or altered from any source distribution.
+ */
+
+use core::ffi::{c_int, c_uchar, c_uint};
+
+/* The intrinsics of core::arch::arm are not stable yet, so this leaves the vectors to the compiler. */
+unsafe fn NEON_accum32(s: &mut [u32; 2], mut buf: *const c_uchar, mut len: usize) {
+    static taps: [u8; 32] = [
+        32, 31, 30, 29, 28, 27, 26, 25,
+        24, 23, 22, 21, 20, 19, 18, 17,
+        16, 15, 14, 13, 12, 11, 10, 9,
+        8, 7, 6, 5, 4, 3, 2, 1 ];
+
+    let mut adacc: u32 = s[0];
+    let mut s2acc: u32 = s[1];
+
+    while len >= 2 {
+        let d: &[u8; 32] = &*(buf as *const [u8; 32]);
+        let mut adler: u32 = 0;
+        let mut sum2: u32 = 0;
+        s2acc += adacc << 5;
+        for k in 0..32 {
+            adler += d[k] as u32;
+            sum2 += taps[k] as u32 * d[k] as u32;
+        }
+        adacc += adler;
+        s2acc += sum2;
+        len -= 2;
+        buf = buf.add(32);
+    }
+
+    while len > 0 {
+        let d: &[u8; 16] = &*(buf as *const [u8; 16]);
+        let mut adler: u32 = 0;
+        let mut sum2: u32 = 0;
+        s2acc += adacc << 4;
+        for k in 0..16 {
+            adler += d[k] as u32;
+            sum2 += taps[k + 16] as u32 * d[k] as u32;
+        }
+        adacc += adler;
+        s2acc += sum2;
+        buf = buf.add(16);
+        len -= 1;
+    }
+
+    s[0] = adacc;
+    s[1] = s2acc;
+}
+
+unsafe fn NEON_handle_tail(pair: &mut [u32; 2], buf: *const c_uchar, len: usize) {
+    /* Oldie K&R code integration. */
+    for i in 0..len {
+        pair[0] += *buf.add(i) as u32;
+        pair[1] += pair[0];
+    }
+}
+
+pub unsafe fn adler32_neon(mut adler: u32, buf: *const c_uchar, len: usize) -> u32 {
+    if buf.is_null() {
+        return 1;
+    }
+
+    /* The largest prime smaller than 65536. */
+    const M_BASE: u32 = 65521;
+    /* This is the threshold where doing accumulation may overflow. */
+    const M_NMAX: c_int = 5552;
+
+    let sum2: u32;
+    let mut pair: [u32; 2] = [0; 2];
+    let mut n: c_int = M_NMAX;
+    let mut done: c_uint = 0;
+    /* Oldie K&R code integration. */
+    let mut i: c_uint;
+
+    /* Split Adler-32 into component sums, it can be supplied by
+     * the caller sites (e.g. in a PNG file).
+     */
+    sum2 = (adler >> 16) & 0xffff;
+    adler &= 0xffff;
+    pair[0] = adler;
+    pair[1] = sum2;
+
+    i = 0;
+    while (i as usize) < len {
+        if i.wrapping_add(n as c_uint) as usize > len {
+            n = (len - i as usize) as c_int;
+        }
+
+        if n < 16 {
+            break;
+        }
+
+        NEON_accum32(&mut pair, buf.add(i as usize), n as usize / 16);
+        pair[0] %= M_BASE;
+        pair[1] %= M_BASE;
+
+        done = done.wrapping_add((n / 16 * 16) as c_uint);
+        i = i.wrapping_add(n as c_uint);
+    }
+
+    /* Handle the tail elements. */
+    if (done as usize) < len {
+        NEON_handle_tail(&mut pair, buf.add(done as usize), len - done as usize);
+        pair[0] %= M_BASE;
+        pair[1] %= M_BASE;
+    }
+
+    /* D = B * 65536 + A, see: https://en.wikipedia.org/wiki/Adler-32. */
+    (pair[1] << 16) | pair[0]
+}

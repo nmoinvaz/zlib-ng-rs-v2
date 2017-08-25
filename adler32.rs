@@ -5,6 +5,7 @@
 
 /* @(#) $Id$ */
 
+use crate::functable::*;
 use crate::zutil::*;
 use core::ffi::{c_uchar, c_uint};
 
@@ -97,8 +98,7 @@ macro_rules! MOD63 {
 }
 
 /* ========================================================================= */
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn adler32_z(mut adler: u32, mut buf: *const c_uchar, mut len: usize) -> u32 {
+pub unsafe fn adler32_c(mut adler: u32, mut buf: *const c_uchar, mut len: usize) -> u32 {
     let mut sum2: u32;
     let mut n: c_uint;
 
@@ -198,10 +198,15 @@ pub unsafe extern "C" fn adler32_z(mut adler: u32, mut buf: *const c_uchar, mut 
     adler | (sum2 << 16)
 }
 
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn adler32_z(adler: u32, buf: *const c_uchar, len: usize) -> u32 {
+    (functable.adler32)(adler, buf, len)
+}
+
 /* ========================================================================= */
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn adler32(adler: u32, buf: *const c_uchar, len: u32) -> u32 {
-    adler32_z(adler, buf, len as usize)
+    (functable.adler32)(adler, buf, len as usize)
 }
 
 /* ========================================================================= */
