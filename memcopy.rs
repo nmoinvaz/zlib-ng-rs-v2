@@ -1,0 +1,336 @@
+/* memcopy.rs -- inline functions to copy small data chunks.
+ * For conditions of distribution and use, see copyright notice in zlib.rs
+ */
+
+use core::ffi::{c_int, c_uchar, c_uint};
+use core::ptr::write_bytes;
+
+const SZ: c_uint = size_of::<u64>() as c_uint;
+
+/* Load a short from IN and place the bytes at offset BITS in the result. */
+#[inline(always)]
+pub unsafe fn load_short(r#in: *const c_uchar, bits: c_uint) -> u32 {
+    (u16::from_le_bytes((r#in as *const [u8; 2]).read()) as u32) << bits
+}
+
+#[inline(always)]
+unsafe fn copy_1_bytes(out: *mut c_uchar, from: *const c_uchar) -> *mut c_uchar {
+    *out = *from;
+    out.add(1)
+}
+
+#[inline(always)]
+unsafe fn copy_2_bytes(out: *mut c_uchar, from: *const c_uchar) -> *mut c_uchar {
+    let chunk: u16 = (from as *const u16).read_unaligned();
+    (out as *mut u16).write_unaligned(chunk);
+    out.add(size_of::<u16>())
+}
+
+#[inline(always)]
+unsafe fn copy_3_bytes(mut out: *mut c_uchar, from: *const c_uchar) -> *mut c_uchar {
+    out = copy_1_bytes(out, from);
+    copy_2_bytes(out, from.add(1))
+}
+
+#[inline(always)]
+unsafe fn copy_4_bytes(out: *mut c_uchar, from: *const c_uchar) -> *mut c_uchar {
+    let chunk: u32 = (from as *const u32).read_unaligned();
+    (out as *mut u32).write_unaligned(chunk);
+    out.add(size_of::<u32>())
+}
+
+#[inline(always)]
+unsafe fn copy_5_bytes(mut out: *mut c_uchar, from: *const c_uchar) -> *mut c_uchar {
+    out = copy_1_bytes(out, from);
+    copy_4_bytes(out, from.add(1))
+}
+
+#[inline(always)]
+unsafe fn copy_6_bytes(mut out: *mut c_uchar, from: *const c_uchar) -> *mut c_uchar {
+    out = copy_2_bytes(out, from);
+    copy_4_bytes(out, from.add(2))
+}
+
+#[inline(always)]
+unsafe fn copy_7_bytes(mut out: *mut c_uchar, from: *const c_uchar) -> *mut c_uchar {
+    out = copy_3_bytes(out, from);
+    copy_4_bytes(out, from.add(3))
+}
+
+#[inline(always)]
+unsafe fn copy_8_bytes(out: *mut c_uchar, from: *const c_uchar) -> *mut c_uchar {
+    let chunk: u64 = (from as *const u64).read_unaligned();
+    (out as *mut u64).write_unaligned(chunk);
+    out.add(size_of::<u64>())
+}
+
+/* Copy LEN bytes (7 or fewer) from FROM into OUT. Return OUT + LEN. */
+#[inline]
+pub unsafe fn copy_bytes(out: *mut c_uchar, from: *const c_uchar, len: c_uint) -> *mut c_uchar {
+    Assert!(len < 8, c"copy_bytes should be called with less than 8 bytes");
+
+    #[cfg(not(feature = "unaligned_ok"))]
+    {
+        let (mut out, mut from, mut len) = (out, from, len);
+        while len != 0 {
+            len -= 1;
+            *out = *from;
+            out = out.add(1);
+            from = from.add(1);
+        }
+        out
+    }
+    #[cfg(feature = "unaligned_ok")]
+    {
+        match len {
+            7 => return copy_7_bytes(out, from),
+            6 => return copy_6_bytes(out, from),
+            5 => return copy_5_bytes(out, from),
+            4 => return copy_4_bytes(out, from),
+            3 => return copy_3_bytes(out, from),
+            2 => return copy_2_bytes(out, from),
+            1 => return copy_1_bytes(out, from),
+            0 => return out,
+            _ => {
+                Assert!(false, c"should not happen");
+            }
+        }
+
+        out
+    }
+}
+
+/* Copy LEN bytes (7 or fewer) from FROM into OUT. Return OUT + LEN. */
+#[inline]
+pub unsafe fn set_bytes(mut out: *mut c_uchar, from: *const c_uchar, dist: c_uint, len: c_uint) -> *mut c_uchar {
+    Assert!(len < 8, c"set_bytes should be called with less than 8 bytes");
+
+    #[cfg(not(feature = "unaligned_ok"))]
+    {
+        let (mut from, mut len) = (from, len);
+        while len != 0 {
+            len -= 1;
+            *out = *from;
+            out = out.add(1);
+            from = from.add(1);
+        }
+        out
+    }
+    #[cfg(feature = "unaligned_ok")]
+    {
+        if dist >= len {
+            return copy_bytes(out, from, len);
+        }
+
+        match dist {
+            6 => {
+                Assert!(len == 7, c"len should be exactly 7");
+                out = copy_6_bytes(out, from);
+                return copy_1_bytes(out, from);
+            }
+            5 => {
+                Assert!(len == 6 || len == 7, c"len should be either 6 or 7");
+                out = copy_5_bytes(out, from);
+                return copy_bytes(out, from, len - 5);
+            }
+            4 => {
+                Assert!(len == 5 || len == 6 || len == 7, c"len should be either 5, 6, or 7");
+                out = copy_4_bytes(out, from);
+                return copy_bytes(out, from, len - 4);
+            }
+            3 => {
+                Assert!(4 <= len && len <= 7, c"len should be between 4 and 7");
+                out = copy_3_bytes(out, from);
+                match len {
+                    7 => return copy_4_bytes(out, from),
+                    6 => return copy_3_bytes(out, from),
+                    5 => return copy_2_bytes(out, from),
+                    4 => return copy_1_bytes(out, from),
+                    _ => {
+                        Assert!(false, c"should not happen");
+                    }
+                }
+            }
+            2 => {
+                Assert!(3 <= len && len <= 7, c"len should be between 3 and 7");
+                out = copy_2_bytes(out, from);
+                match len {
+                    7 => {
+                        out = copy_4_bytes(out, from);
+                        out = copy_1_bytes(out, from);
+                        return out;
+                    }
+                    6 => {
+                        out = copy_4_bytes(out, from);
+                        return out;
+                    }
+                    5 => {
+                        out = copy_2_bytes(out, from);
+                        out = copy_1_bytes(out, from);
+                        return out;
+                    }
+                    4 => {
+                        out = copy_2_bytes(out, from);
+                        return out;
+                    }
+                    3 => {
+                        out = copy_1_bytes(out, from);
+                        return out;
+                    }
+                    _ => {
+                        Assert!(false, c"should not happen");
+                    }
+                }
+            }
+            1 => {
+                Assert!(2 <= len && len <= 7, c"len should be between 2 and 7");
+                let c: c_uchar = *from;
+                match len {
+                    7 => {
+                        write_bytes(out, c, 7);
+                        return out.add(7);
+                    }
+                    6 => {
+                        write_bytes(out, c, 6);
+                        return out.add(6);
+                    }
+                    5 => {
+                        write_bytes(out, c, 5);
+                        return out.add(5);
+                    }
+                    4 => {
+                        write_bytes(out, c, 4);
+                        return out.add(4);
+                    }
+                    3 => {
+                        write_bytes(out, c, 3);
+                        return out.add(3);
+                    }
+                    2 => {
+                        write_bytes(out, c, 2);
+                        return out.add(2);
+                    }
+                    _ => {
+                        Assert!(false, c"should not happen");
+                    }
+                }
+            }
+            _ => {}
+        }
+        out
+    }
+}
+
+/* Byte by byte semantics: copy LEN bytes from OUT + DIST and write them to OUT. Return OUT + LEN. */
+#[inline]
+pub unsafe fn chunk_memcpy(mut out: *mut c_uchar, mut from: *const c_uchar, mut len: c_uint) -> *mut c_uchar {
+    Assert!(len >= SZ, c"chunk_memcpy should be called on larger chunks");
+
+    /* Copy a few bytes to make sure the loop below has a multiple of SZ bytes to be copied. */
+    copy_8_bytes(out, from);
+
+    let rem: c_uint = len % SZ;
+    len /= SZ;
+    out = out.add(rem as usize);
+    from = from.add(rem as usize);
+
+    let by8: c_uint = len % SZ;
+    len -= by8;
+    for _ in 0..by8 {
+        out = copy_8_bytes(out, from);
+        from = from.add(SZ as usize);
+    }
+
+    while len != 0 {
+        for _ in 0..8 {
+            out = copy_8_bytes(out, from);
+            from = from.add(SZ as usize);
+        }
+
+        len -= 8;
+    }
+
+    out
+}
+
+/* Memset LEN bytes in OUT with the value at OUT - 1. Return OUT + LEN. */
+#[inline]
+pub unsafe fn byte_memset(mut out: *mut c_uchar, mut len: c_uint) -> *mut c_uchar {
+    Assert!(len >= SZ, c"byte_memset should be called on larger chunks");
+
+    let c: c_uchar = *out.sub(1);
+
+    /* First, deal with the case when LEN is not a multiple of SZ. */
+    write_bytes(out, c, SZ as usize);
+    let rem: c_uint = len % SZ;
+    len /= SZ;
+    out = out.add(rem as usize);
+
+    let by8: c_uint = len % 8;
+    len -= by8;
+    for _ in 0..by8 {
+        write_bytes(out, c, SZ as usize);
+        out = out.add(SZ as usize);
+    }
+
+    while len != 0 {
+        /* When SZ is a constant, the compiler replaces write_bytes with an
+           inline version that does not incur a function call overhead. */
+        for _ in 0..8 {
+            write_bytes(out, c, SZ as usize);
+            out = out.add(SZ as usize);
+        }
+        len -= 8;
+    }
+
+    out
+}
+
+/* Copy DIST bytes from OUT - DIST into OUT + DIST * k, for 0 <= k < LEN/DIST. Return OUT + LEN. */
+#[inline]
+pub unsafe fn chunk_memset(mut out: *mut c_uchar, from: *const c_uchar, mut dist: c_uint, mut len: c_uint) -> *mut c_uchar {
+    if dist >= len {
+        return chunk_memcpy(out, from, len);
+    }
+
+    Assert!(len >= SZ, c"chunk_memset should be called on larger chunks");
+
+    /* Double up the size of the memset pattern until reaching the largest pattern of size less than SZ. */
+    while dist < len && dist < SZ {
+        copy_8_bytes(out, from);
+
+        out = out.add(dist as usize);
+        len -= dist;
+        dist += dist;
+
+        /* Make sure the next memcpy has at least SZ bytes to be copied.  */
+        if len < SZ {
+            /* Finish up byte by byte when there are not enough bytes left. */
+            return set_bytes(out, from, dist, len);
+        }
+    }
+
+    chunk_memcpy(out, from, len)
+}
+
+/* Byte by byte semantics: copy LEN bytes from FROM and write them to OUT. Return OUT + LEN. */
+#[inline]
+pub unsafe fn chunk_copy(out: *mut c_uchar, from: *const c_uchar, dist: c_int, len: c_uint) -> *mut c_uchar {
+    if len < SZ {
+        if dist > 0 {
+            return set_bytes(out, from, dist as c_uint, len);
+        }
+
+        return copy_bytes(out, from, len);
+    }
+
+    if dist == 1 {
+        return byte_memset(out, len);
+    }
+
+    if dist > 0 {
+        return chunk_memset(out, from, dist as c_uint, len);
+    }
+
+    chunk_memcpy(out, from, len)
+}

@@ -8,15 +8,18 @@
    subject to change. Applications should only use zlib.rs.
  */
 
-use crate::adler32::adler32;
 #[cfg(not(feature = "no_gzip"))]
 use crate::crc32::crc32;
+use crate::functable::*;
 use crate::inffast::*;
 #[cfg(not(feature = "buildfixed"))]
 use crate::inffixed::*;
 use crate::inftrees::{codetype::*, *};
+use crate::memcopy::*;
 use crate::zutil::*;
 use core::ffi::{c_char, c_int, c_long, c_uchar, c_uint, c_ulong};
+#[cfg(any(all(target_arch = "arm", target_feature = "neon"), all(target_arch = "aarch64", target_vendor = "apple")))]
+use core::ptr::write_bytes;
 use core::ptr::{copy_nonoverlapping, null, null_mut};
 use inflate_mode::*;
 
@@ -551,9 +554,21 @@ unsafe fn updatewindow(strm: *mut z_stream, end: *const c_uchar, mut copy: u32) 
 
     /* if it hasn't been done already, allocate space for the window */
     if (*state).window.is_null() {
-        (*state).window = ZALLOC!(strm, 1 << (*state).wbits, size_of::<c_uchar>()) as *mut c_uchar;
-        if (*state).window.is_null() {
-            return 1;
+        #[cfg(any(all(target_arch = "arm", target_feature = "neon"), all(target_arch = "aarch64", target_vendor = "apple")))]
+        {
+            let wsize: c_uint = 1 << (*state).wbits;
+            (*state).window = ZALLOC!(strm, wsize + INFFAST_CHUNKSIZE, size_of::<c_uchar>()) as *mut c_uchar;
+            if (*state).window.is_null() {
+                return 1;
+            }
+            write_bytes((*state).window.add(wsize as usize), 0, INFFAST_CHUNKSIZE as usize);
+        }
+        #[cfg(not(any(all(target_arch = "arm", target_feature = "neon"), all(target_arch = "aarch64", target_vendor = "apple"))))]
+        {
+            (*state).window = ZALLOC!(strm, 1 << (*state).wbits, size_of::<c_uchar>()) as *mut c_uchar;
+            if (*state).window.is_null() {
+                return 1;
+            }
         }
     }
 
@@ -599,13 +614,13 @@ unsafe fn updatewindow(strm: *mut z_stream, end: *const c_uchar, mut copy: u32) 
 #[cfg(not(feature = "no_gzip"))]
 macro_rules! UPDATE {
     ($state:expr, $check:expr, $buf:expr, $len:expr) => {
-        if (*$state).flags != 0 { crc32($check as u32, $buf, $len) as c_ulong } else { adler32($check as u32, $buf, $len) as c_ulong }
+        if (*$state).flags != 0 { crc32($check as u32, $buf, $len) as c_ulong } else { (functable.adler32)($check as u32, $buf, $len as usize) as c_ulong }
     };
 }
 #[cfg(feature = "no_gzip")]
 macro_rules! UPDATE {
     ($state:expr, $check:expr, $buf:expr, $len:expr) => {
-        adler32($check as u32, $buf, $len) as c_ulong
+        (functable.adler32)($check as u32, $buf, $len as usize) as c_ulong
     };
 }
 
@@ -874,7 +889,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                 }
                 (*state).dmax = 1 << len;
                 Tracev!("inflate:   zlib header ok\n");
-                (*state).check = adler32(0, null_mut(), 0) as c_ulong;
+                (*state).check = (functable.adler32)(0, null_mut(), 0) as c_ulong;
                 (*strm).adler = (*state).check as u32;
                 (*state).mode = if hold & 0x200 != 0 { DICTID } else { TYPE };
                 INITBITS!();
@@ -1069,7 +1084,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                     RESTORE!();
                     return Z_NEED_DICT;
                 }
-                (*state).check = adler32(0, null_mut(), 0) as c_ulong;
+                (*state).check = (functable.adler32)(0, null_mut(), 0) as c_ulong;
                 (*strm).adler = (*state).check as u32;
                 (*state).mode = TYPE;
             }
@@ -1449,22 +1464,29 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                     if copy > (*state).length {
                         copy = (*state).length;
                     }
+                    if copy > left {
+                        copy = left;
+                    }
+                    left -= copy;
+                    (*state).length -= copy;
+                    if copy >= size_of::<u64>() as c_uint {
+                        put = chunk_memcpy(put, from, copy);
+                    } else {
+                        put = copy_bytes(put, from, copy);
+                    }
                 } else { /* copy from output */
-                    from = put.sub((*state).offset as usize);
+                    let offset: c_uint = (*state).offset;
+                    from = put.sub(offset as usize);
                     copy = (*state).length;
-                }
-                if copy > left {
-                    copy = left;
-                }
-                left -= copy;
-                (*state).length -= copy;
-                loop {
-                    *put = *from;
-                    put = put.add(1);
-                    from = from.add(1);
-                    copy -= 1;
-                    if copy == 0 {
-                        break;
+                    if copy > left {
+                        copy = left;
+                    }
+                    left -= copy;
+                    (*state).length -= copy;
+                    if copy >= size_of::<u64>() as c_uint {
+                        put = chunk_memset(put, from, offset, copy);
+                    } else {
+                        put = set_bytes(put, from, offset, copy);
                     }
                 }
                 if (*state).length == 0 {
@@ -1627,8 +1649,8 @@ pub unsafe extern "C" fn inflateSetDictionary(strm: *mut z_stream, dictionary: *
 
     /* check for correct dictionary identifier */
     if (*state).mode == DICT {
-        dictid = adler32(0, null_mut(), 0) as c_ulong;
-        dictid = adler32(dictid as u32, dictionary, dictLength) as c_ulong;
+        dictid = (functable.adler32)(0, null_mut(), 0) as c_ulong;
+        dictid = (functable.adler32)(dictid as u32, dictionary, dictLength as usize) as c_ulong;
         if dictid != (*state).check {
             return Z_DATA_ERROR;
         }

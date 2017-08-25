@@ -1,0 +1,93 @@
+# Makefile for zlib using Microsoft (Visual) C
+# zlib is copyright (C) 1995-2006 Jean-loup Gailly and Mark Adler
+#
+# Usage:
+#   nmake -f win32/Makefile.arm                          (standard build)
+#   nmake -f win32/Makefile.arm LOC=foo                  (nonstandard build)
+
+# The toplevel directory of the source tree.
+#
+TOP = .
+
+# optional features
+LOC =
+
+# variables
+STATICLIB = zlib.lib
+SHAREDLIB = zlib1.dll
+IMPLIB    = zdll.lib
+
+CARGO = cargo
+AR = lib
+CP = copy /y
+TARGET = thumbv7a-pc-windows-msvc
+MACHINE = arm
+CARGOFLAGS = --release --target $(TARGET) --target-dir target --manifest-path $(TOP)/Cargo.toml
+FEATURES = unaligned_ok unroll_less
+ARFLAGS = -nologo
+DEFFILE = zlib.def
+WITH_GZFILEOP =
+WITH_ACLE =
+WITH_NEON =
+WITH_VFPV3 =
+NEON_ARCH = +neon,+vfp4
+
+!if "$(WITH_GZFILEOP)" != ""
+FEATURES = $(FEATURES) with_gzfileop
+DEFFILE = zlibcompat.def
+!endif
+!if "$(WITH_ACLE)" != ""
+FEATURES = $(FEATURES) arm_acle_crc_hash
+!endif
+!if "$(WITH_VFPV3)" != ""
+NEON_ARCH = +neon,+vfp3
+!endif
+!if "$(WITH_NEON)" != ""
+CARGOFLAGS = $(CARGOFLAGS) --config "build.rustflags=['-Ctarget-feature=$(NEON_ARCH)']"
+!endif
+
+# targets
+all: $(STATICLIB) $(SHAREDLIB) $(IMPLIB) example.exe minigzip.exe
+
+$(STATICLIB): FORCE
+	$(CARGO) build $(CARGOFLAGS) --features "$(LOC) $(FEATURES)" --lib
+	$(CP) target\$(TARGET)\release\z.lib $@
+
+$(SHAREDLIB): FORCE
+	$(CARGO) rustc $(CARGOFLAGS) --features "$(LOC) $(FEATURES)" --lib --crate-type cdylib
+	$(CP) target\$(TARGET)\release\z.dll $@
+
+$(IMPLIB): $(SHAREDLIB) $(TOP)/win32/$(DEFFILE)
+	$(AR) $(ARFLAGS) -def:$(TOP)/win32/$(DEFFILE) -name:$(SHAREDLIB) -machine:$(MACHINE) -out:$@
+
+example.exe: FORCE
+	$(CARGO) build $(CARGOFLAGS) --features "$(LOC) $(FEATURES) with_gzfileop" --bin example
+	$(CP) target\$(TARGET)\release\example.exe $@
+
+minigzip.exe: FORCE
+	$(CARGO) build $(CARGOFLAGS) --features "$(LOC) $(FEATURES) with_gzfileop" --bin minigzip
+	$(CP) target\$(TARGET)\release\minigzip.exe $@
+
+FORCE:
+
+# testing
+test: example.exe minigzip.exe
+	example
+	echo hello world | minigzip | minigzip -d
+
+# The test programs contain the library, so this looks for all functions in the DLL
+testdll: $(SHAREDLIB) $(TOP)/win32/$(DEFFILE)
+	dumpbin -nologo -exports $(SHAREDLIB) > exports.txt
+	for /f %%f in ('findstr /b /c:"    " $(TOP)\win32\$(DEFFILE)') do @findstr /r /c:" %%f$$" /c:" %%f " exports.txt > nul || (echo $(SHAREDLIB) has no %%f & exit 1)
+
+# cleanup
+clean:
+	-del $(STATICLIB)
+	-del $(SHAREDLIB)
+	-del $(IMPLIB)
+	-del *.exp
+	-del *.exe
+	-del exports.txt
+	-rd /s /q target
+
+distclean: clean
