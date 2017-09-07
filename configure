@@ -527,6 +527,8 @@ sed < $SRCDIR/Makefile.in "
 /^SHAREDLIBV *=/s#=.*#=$SHAREDLIBV#
 /^SHAREDLIBM *=/s#=.*#=$SHAREDLIBM#
 /^IMPORTLIB *=/s#=.*#=$IMPORTLIB#
+/^VER *=/s#=.*#=$VER#
+/^VER1 *=/s#=.*#=$VER1#
 /^SHAREDTARGET *=/s#=.*#=$SHAREDTARGET#
 /^STRIP *=/s#=.*#=$STRIP#
 /^LDCONFIG *=/s#=.*#=$LDCONFIG#
