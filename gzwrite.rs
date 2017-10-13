@@ -5,7 +5,7 @@
 
 use crate::gzguts::*;
 use core::ffi::{VaList, c_char, c_int, c_uchar, c_uint, c_void};
-use core::ptr::{copy_nonoverlapping, null, null_mut, write_bytes};
+use core::ptr::{copy, copy_nonoverlapping, null, null_mut, write_bytes};
 
 /* Initialize state for writing a gzip file.  Mark initialization by setting
    state->size to non-zero.  Return -1 on a memory allocation failure, or 0 on
@@ -440,7 +440,7 @@ pub unsafe extern "C" fn gzvprintf(file: gzFile, format: *const c_char, va: VaLi
         if gz_comp(state, Z_NO_FLUSH) == -1 {
             return (*state).err;
         }
-        copy_nonoverlapping((*state).r#in.add((*state).size as usize), (*state).r#in, left as usize);
+        copy((*state).r#in.add((*state).size as usize), (*state).r#in, left as usize);
         (*strm).next_in = (*state).r#in;
         (*strm).avail_in = left;
     }
