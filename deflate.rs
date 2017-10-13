@@ -977,10 +977,8 @@ pub unsafe extern "C" fn deflateResetKeep(strm: *mut z_stream) -> c_int {
     }
     (*s).status = if cfg!(not(feature = "no_gzip")) && (*s).wrap == 2 {
         GZIP_STATE
-    } else if (*s).wrap != 0 {
-        INIT_STATE
     } else {
-        BUSY_STATE
+        INIT_STATE
     };
 
     if cfg!(not(feature = "no_gzip")) && (*s).wrap == 2 {
@@ -1325,6 +1323,9 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: c_int) -> c_int {
     }
 
     /* Write the header */
+    if (*s).status == INIT_STATE && (*s).wrap == 0 {
+        (*s).status = BUSY_STATE;
+    }
     if (*s).status == INIT_STATE {
         /* zlib header */
         let mut header: c_uint = (Z_DEFLATED as c_uint + (((*s).w_bits - 8) << 4)) << 8;
