@@ -359,7 +359,7 @@ pub unsafe extern "C" fn gzputc(file: gzFile, c: c_int) -> c_int {
 /* -- see zlib.rs -- */
 #[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_gzputs"))]
-pub unsafe extern "C" fn gzputs(file: gzFile, str: *const c_char) -> c_int {
+pub unsafe extern "C" fn gzputs(file: gzFile, s: *const c_char) -> c_int {
     let ret: c_int;
     let len: usize;
     let state: *mut gz_state;
@@ -376,8 +376,8 @@ pub unsafe extern "C" fn gzputs(file: gzFile, str: *const c_char) -> c_int {
     }
 
     /* write string */
-    len = strlen(str) as usize;
-    ret = gz_write(state, str as *const c_void, len) as c_int;
+    len = strlen(s) as usize;
+    ret = gz_write(state, s as *const c_void, len) as c_int;
     if ret == 0 && len != 0 { -1 } else { ret }
 }
 
