@@ -109,7 +109,7 @@ pub struct z_stream {
     pub reserved: c_ulong,   /* reserved for future use */
 }
 
-pub type z_streamp = *mut z_stream; // Obsolete type, retained for compatability only
+pub type z_streamp = *mut z_stream; /* Obsolete type, retained for compatibility only */
 
 /*
     gzip header information passed to and from zlib routines.  See RFC 1952
