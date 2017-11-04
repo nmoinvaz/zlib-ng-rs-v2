@@ -24,7 +24,8 @@ use core::ffi::{c_int, c_uchar, c_uint};
    Z_DATA_ERROR if the input data was corrupted, including if the input data is
    an incomplete zlib stream.
 */
-#[unsafe(export_name = "zng_uncompress2")]
+#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_uncompress2"))]
 pub unsafe extern "C" fn uncompress2(mut dest: *mut c_uchar, destLen: *mut usize, source: *const c_uchar, sourceLen: *mut usize) -> c_int {
     let mut stream: z_stream = core::mem::zeroed();
     let mut err: c_int;
@@ -90,7 +91,8 @@ pub unsafe extern "C" fn uncompress2(mut dest: *mut c_uchar, destLen: *mut usize
     }
 }
 
-#[unsafe(export_name = "zng_uncompress")]
+#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_uncompress"))]
 pub unsafe extern "C" fn uncompress(dest: *mut c_uchar, destLen: *mut usize, source: *const c_uchar, mut sourceLen: usize) -> c_int {
     uncompress2(dest, destLen, source, &mut sourceLen)
 }

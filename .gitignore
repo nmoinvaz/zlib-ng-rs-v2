@@ -16,10 +16,12 @@
 /example64
 /examplesh
 /libz.so*
+/libz-ng.so*
 /minigzip
 /minigzip64
 /minigzipsh
 /zlib.pc
+/zlib-ng.pc
 /CVE-2003-0107
 /target
 /Cargo.lock
