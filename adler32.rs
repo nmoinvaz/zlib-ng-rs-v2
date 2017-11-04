@@ -198,13 +198,15 @@ pub unsafe fn adler32_c(mut adler: u32, mut buf: *const c_uchar, mut len: usize)
     adler | (sum2 << 16)
 }
 
-#[unsafe(export_name = "zng_adler32_z")]
+#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_adler32_z"))]
 pub unsafe extern "C" fn adler32_z(adler: u32, buf: *const c_uchar, len: usize) -> u32 {
     (functable.adler32)(adler, buf, len)
 }
 
 /* ========================================================================= */
-#[unsafe(export_name = "zng_adler32")]
+#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_adler32"))]
 pub unsafe extern "C" fn adler32(adler: u32, buf: *const c_uchar, len: u32) -> u32 {
     (functable.adler32)(adler, buf, len as usize)
 }
@@ -244,12 +246,14 @@ unsafe fn adler32_combine_(adler1: u32, adler2: u32, mut len2: z_off64_t) -> u32
 }
 
 /* ========================================================================= */
-#[unsafe(export_name = "zng_adler32_combine")]
+#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_adler32_combine"))]
 pub unsafe extern "C" fn adler32_combine(adler1: u32, adler2: u32, len2: z_off_t) -> u32 {
     adler32_combine_(adler1, adler2, len2 as z_off64_t)
 }
 
-#[unsafe(export_name = "zng_adler32_combine64")]
+#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_adler32_combine64"))]
 pub unsafe extern "C" fn adler32_combine64(adler1: u32, adler2: u32, len2: z_off64_t) -> u32 {
     adler32_combine_(adler1, adler2, len2)
 }
