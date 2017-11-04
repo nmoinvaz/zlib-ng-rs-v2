@@ -243,7 +243,8 @@ unsafe fn gz_write(state: *mut gz_state, mut buf: *const c_void, mut len: usize)
 }
 
 /* -- see zlib.rs -- */
-#[unsafe(export_name = "zng_gzwrite")]
+#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_gzwrite"))]
 pub unsafe extern "C" fn gzwrite(file: gzFile, buf: *const c_void, len: c_uint) -> c_int {
     let state: *mut gz_state;
 
@@ -270,7 +271,8 @@ pub unsafe extern "C" fn gzwrite(file: gzFile, buf: *const c_void, len: c_uint) 
 }
 
 /* -- see zlib.rs -- */
-#[unsafe(export_name = "zng_gzfwrite")]
+#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_gzfwrite"))]
 pub unsafe extern "C" fn gzfwrite(buf: *const c_void, size: usize, nitems: usize, file: gzFile) -> usize {
     let len: usize;
     let state: *mut gz_state;
@@ -303,7 +305,8 @@ pub unsafe extern "C" fn gzfwrite(buf: *const c_void, size: usize, nitems: usize
 }
 
 /* -- see zlib.rs -- */
-#[unsafe(export_name = "zng_gzputc")]
+#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_gzputc"))]
 pub unsafe extern "C" fn gzputc(file: gzFile, c: c_int) -> c_int {
     let have: c_uint;
     let mut buf: [c_uchar; 1] = [0];
@@ -354,7 +357,8 @@ pub unsafe extern "C" fn gzputc(file: gzFile, c: c_int) -> c_int {
 }
 
 /* -- see zlib.rs -- */
-#[unsafe(export_name = "zng_gzputs")]
+#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_gzputs"))]
 pub unsafe extern "C" fn gzputs(file: gzFile, str: *const c_char) -> c_int {
     let ret: c_int;
     let len: usize;
@@ -378,7 +382,8 @@ pub unsafe extern "C" fn gzputs(file: gzFile, str: *const c_char) -> c_int {
 }
 
 /* -- see zlib.rs -- */
-#[unsafe(export_name = "zng_gzvprintf")]
+#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_gzvprintf"))]
 pub unsafe extern "C" fn gzvprintf(file: gzFile, format: *const c_char, va: VaList) -> c_int {
     let len: c_int;
     let left: c_uint;
@@ -442,7 +447,8 @@ pub unsafe extern "C" fn gzvprintf(file: gzFile, format: *const c_char, va: VaLi
     len
 }
 
-#[unsafe(export_name = "zng_gzprintf")]
+#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_gzprintf"))]
 pub unsafe extern "C" fn gzprintf(file: gzFile, format: *const c_char, va: ...) -> c_int {
     #[cfg(target_os = "cygwin")]
     let va = *(&raw const va as *const VaList);
@@ -450,7 +456,8 @@ pub unsafe extern "C" fn gzprintf(file: gzFile, format: *const c_char, va: ...) 
 }
 
 /* -- see zlib.rs -- */
-#[unsafe(export_name = "zng_gzflush")]
+#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_gzflush"))]
 pub unsafe extern "C" fn gzflush(file: gzFile, flush: c_int) -> c_int {
     let state: *mut gz_state;
 
@@ -484,7 +491,8 @@ pub unsafe extern "C" fn gzflush(file: gzFile, flush: c_int) -> c_int {
 }
 
 /* -- see zlib.rs -- */
-#[unsafe(export_name = "zng_gzsetparams")]
+#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_gzsetparams"))]
 pub unsafe extern "C" fn gzsetparams(file: gzFile, level: c_int, strategy: c_int) -> c_int {
     let state: *mut gz_state;
     let strm: *mut z_stream;
@@ -528,7 +536,8 @@ pub unsafe extern "C" fn gzsetparams(file: gzFile, level: c_int, strategy: c_int
 }
 
 /* -- see zlib.rs -- */
-#[unsafe(export_name = "zng_gzclose_w")]
+#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_gzclose_w"))]
 pub unsafe extern "C" fn gzclose_w(file: gzFile) -> c_int {
     let mut ret: c_int = Z_OK;
     let state: *mut gz_state;

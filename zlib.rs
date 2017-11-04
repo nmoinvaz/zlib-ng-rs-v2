@@ -207,6 +207,7 @@ pub const Z_UNKNOWN: c_int = 2;
 pub const Z_DEFLATED: c_int = 8;
 /* The deflate compression method (the only one supported in this version) */
 
+#[cfg(feature = "zlib_compat")]
 #[inline]
 pub unsafe fn zlib_version() -> *const c_char {
     zlibVersion()
@@ -216,7 +217,9 @@ pub unsafe fn zlib_version() -> *const c_char {
 
                         /* basic functions */
 
-pub use crate::zutil::{zlibVersion, zlibng_version};
+pub use crate::zutil::zlibng_version;
+#[cfg(feature = "zlib_compat")]
+pub use crate::zutil::zlibVersion;
 /* The application can compare zlibVersion and ZLIB_VERSION for consistency.
    If the first character differs, the library code actually used is not
    compatible with the zlib.rs header file used by the application.  This check
@@ -1740,23 +1743,23 @@ pub use crate::infback::inflateBackInit_;
 
 #[inline]
 pub unsafe fn deflateInit(strm: *mut z_stream, level: c_int) -> c_int {
-    deflateInit_(strm, level, ZLIB_VERSION.as_ptr(), size_of::<z_stream>() as c_int)
+    deflateInit_(strm, level, crate::PREFIX2!(VERSION).as_ptr(), size_of::<z_stream>() as c_int)
 }
 #[inline]
 pub unsafe fn inflateInit(strm: *mut z_stream) -> c_int {
-    inflateInit_(strm, ZLIB_VERSION.as_ptr(), size_of::<z_stream>() as c_int)
+    inflateInit_(strm, crate::PREFIX2!(VERSION).as_ptr(), size_of::<z_stream>() as c_int)
 }
 #[inline]
 pub unsafe fn deflateInit2(strm: *mut z_stream, level: c_int, method: c_int, windowBits: c_int, memLevel: c_int, strategy: c_int) -> c_int {
-    deflateInit2_(strm, level, method, windowBits, memLevel, strategy, ZLIB_VERSION.as_ptr(), size_of::<z_stream>() as c_int)
+    deflateInit2_(strm, level, method, windowBits, memLevel, strategy, crate::PREFIX2!(VERSION).as_ptr(), size_of::<z_stream>() as c_int)
 }
 #[inline]
 pub unsafe fn inflateInit2(strm: *mut z_stream, windowBits: c_int) -> c_int {
-    inflateInit2_(strm, windowBits, ZLIB_VERSION.as_ptr(), size_of::<z_stream>() as c_int)
+    inflateInit2_(strm, windowBits, crate::PREFIX2!(VERSION).as_ptr(), size_of::<z_stream>() as c_int)
 }
 #[inline]
 pub unsafe fn inflateBackInit(strm: *mut z_stream, windowBits: c_int, window: *mut c_uchar) -> c_int {
-    inflateBackInit_(strm, windowBits, window, ZLIB_VERSION.as_ptr(), size_of::<z_stream>() as c_int)
+    inflateBackInit_(strm, windowBits, window, crate::PREFIX2!(VERSION).as_ptr(), size_of::<z_stream>() as c_int)
 }
 
 /* gzgetc() and its supporting function and exposed data structure.  Note
