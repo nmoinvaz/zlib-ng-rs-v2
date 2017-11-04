@@ -7,6 +7,23 @@
 
 use core::ffi::{c_char, c_int, c_long, c_uchar, c_uint, c_ulong, c_void};
 
+#[cfg(feature = "zlib_compat")]
+#[macro_export]
+macro_rules! PREFIX2 {
+    (VERSION) => { $crate::zlib::ZLIB_VERSION };
+    (VERNUM) => { $crate::zlib::ZLIB_VERNUM };
+}
+#[cfg(not(feature = "zlib_compat"))]
+#[macro_export]
+macro_rules! PREFIX2 {
+    (VERSION) => { $crate::zlib::ZLIBNG_VERSION };
+    (VERNUM) => { $crate::zlib::ZLIBNG_VERNUM };
+}
+#[cfg(feature = "zlib_compat")]
+pub use crate::zutil::zlibVersion as zVersion;
+#[cfg(not(feature = "zlib_compat"))]
+pub use crate::zutil::zlibng_version as zVersion;
+
 /* Maximum value for memLevel in deflateInit2 */
 pub const MAX_MEM_LEVEL: c_int = 9;
 
