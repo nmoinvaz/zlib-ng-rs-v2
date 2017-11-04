@@ -35,6 +35,11 @@ NEON_ARCH = +neon,+vfp4
 !if "$(WITH_GZFILEOP)" != ""
 FEATURES = $(FEATURES) with_gzfileop
 DEFFILE = zlibcompat.def
+!else
+STATICLIB = zlib-ng.lib
+SHAREDLIB = zlib-ng1.dll
+IMPLIB = zngdll.lib
+DEFFILE = zlib-ng.def
 !endif
 !if "$(WITH_ACLE)" != ""
 FEATURES = $(FEATURES) arm_acle_crc_hash
