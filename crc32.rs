@@ -588,7 +588,8 @@ static crc_table: [[u32; 256]; 8] = [
 /* =========================================================================
  * This function can be used by asm versions of crc32()
  */
-#[unsafe(export_name = "zng_get_crc_table")]
+#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_get_crc_table"))]
 pub unsafe extern "C" fn get_crc_table() -> *const u32 {
     #[cfg(feature = "dynamic_crc_table")]
     if (&raw const crc_table_empty).read_volatile() {
@@ -598,7 +599,8 @@ pub unsafe extern "C" fn get_crc_table() -> *const u32 {
 }
 
 /* ========================================================================= */
-#[unsafe(export_name = "zng_crc32_z")]
+#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_crc32_z"))]
 pub unsafe extern "C" fn crc32_z(crc: u32, buf: *const c_uchar, len: usize) -> u32 {
     if buf.is_null() {
         return 0;
@@ -655,7 +657,8 @@ unsafe fn crc32_generic(mut crc: u32, mut buf: *const c_uchar, mut len: z_off64_
     crc ^ 0xffffffff
 }
 
-#[unsafe(export_name = "zng_crc32")]
+#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_crc32"))]
 pub unsafe extern "C" fn crc32(crc: u32, buf: *const c_uchar, len: u32) -> u32 {
     crc32_z(crc, buf, len as usize)
 }
@@ -838,12 +841,14 @@ unsafe fn crc32_combine_(mut crc1: u32, crc2: u32, mut len2: z_off64_t) -> u32 {
 }
 
 /* ========================================================================= */
-#[unsafe(export_name = "zng_crc32_combine")]
+#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_crc32_combine"))]
 pub unsafe extern "C" fn crc32_combine(crc1: u32, crc2: u32, len2: z_off_t) -> u32 {
     crc32_combine_(crc1, crc2, len2 as z_off64_t)
 }
 
-#[unsafe(export_name = "zng_crc32_combine64")]
+#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_crc32_combine64"))]
 pub unsafe extern "C" fn crc32_combine64(crc1: u32, crc2: u32, len2: z_off64_t) -> u32 {
     crc32_combine_(crc1, crc2, len2)
 }

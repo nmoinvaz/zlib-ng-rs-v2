@@ -9,7 +9,8 @@ use core::ffi::c_int;
 /* gzclose() is in a separate file so that it is linked in only if it is used.
    That way the other gzclose functions can be used instead to avoid linking in
    unneeded compression or decompression routines. */
-#[unsafe(export_name = "zng_gzclose")]
+#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_gzclose"))]
 pub unsafe extern "C" fn gzclose(file: gzFile) -> c_int {
     #[cfg(not(feature = "no_gzcompress"))]
     {
