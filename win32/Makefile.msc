@@ -36,6 +36,11 @@ WITH_GZFILEOP =
 !if "$(WITH_GZFILEOP)" != ""
 FEATURES = $(FEATURES) with_gzfileop
 DEFFILE = zlibcompat.def
+!else
+STATICLIB = zlib-ng.lib
+SHAREDLIB = zlib-ng1.dll
+IMPLIB = zngdll.lib
+DEFFILE = zlib-ng.def
 !endif
 
 # targets
