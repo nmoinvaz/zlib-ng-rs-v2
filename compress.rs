@@ -7,6 +7,13 @@
 
 use crate::zlib::*;
 use core::ffi::{c_int, c_uchar, c_uint};
+#[cfg(feature = "zlib_compat")]
+use core::ffi::c_ulong;
+
+#[cfg(feature = "zlib_compat")]
+type z_size_t = c_ulong;
+#[cfg(not(feature = "zlib_compat"))]
+type z_size_t = usize;
 
 /* ===========================================================================
      Compresses the source buffer into the destination buffer. The level
@@ -23,15 +30,15 @@ use core::ffi::{c_int, c_uchar, c_uint};
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_compress2"))]
 pub unsafe extern "C" fn compress2(
     dest: *mut c_uchar,
-    destLen: *mut usize,
+    destLen: *mut z_size_t,
     source: *const c_uchar,
-    mut sourceLen: usize,
+    mut sourceLen: z_size_t,
     level: c_int,
 ) -> c_int {
     let mut stream: z_stream = core::mem::zeroed();
     let mut err: c_int;
     let max: c_uint = c_uint::MAX;
-    let mut left: usize;
+    let mut left: z_size_t;
 
     left = *destLen;
     *destLen = 0;
@@ -52,12 +59,12 @@ pub unsafe extern "C" fn compress2(
 
     loop {
         if stream.avail_out == 0 {
-            stream.avail_out = if left > max as usize { max } else { left as c_uint };
-            left -= stream.avail_out as usize;
+            stream.avail_out = if left > max as z_size_t { max } else { left as c_uint };
+            left -= stream.avail_out as z_size_t;
         }
         if stream.avail_in == 0 {
-            stream.avail_in = if sourceLen > max as usize { max } else { sourceLen as c_uint };
-            sourceLen -= stream.avail_in as usize;
+            stream.avail_in = if sourceLen > max as z_size_t { max } else { sourceLen as c_uint };
+            sourceLen -= stream.avail_in as z_size_t;
         }
         err = deflate(&mut stream, if sourceLen != 0 { Z_NO_FLUSH } else { Z_FINISH });
         if err != Z_OK {
@@ -65,7 +72,7 @@ pub unsafe extern "C" fn compress2(
         }
     }
 
-    *destLen = stream.total_out;
+    *destLen = stream.total_out as z_size_t;
     deflateEnd(&mut stream);
     if err == Z_STREAM_END { Z_OK } else { err }
 }
@@ -74,7 +81,7 @@ pub unsafe extern "C" fn compress2(
  */
 #[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_compress"))]
-pub unsafe extern "C" fn compress(dest: *mut c_uchar, destLen: *mut usize, source: *const c_uchar, sourceLen: usize) -> c_int {
+pub unsafe extern "C" fn compress(dest: *mut c_uchar, destLen: *mut z_size_t, source: *const c_uchar, sourceLen: z_size_t) -> c_int {
     compress2(dest, destLen, source, sourceLen, Z_DEFAULT_COMPRESSION)
 }
 
@@ -84,7 +91,7 @@ pub unsafe extern "C" fn compress(dest: *mut c_uchar, destLen: *mut usize, sourc
  */
 #[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_compressBound"))]
-pub unsafe extern "C" fn compressBound(sourceLen: usize) -> usize {
+pub unsafe extern "C" fn compressBound(sourceLen: z_size_t) -> z_size_t {
     sourceLen.wrapping_add(sourceLen >> 12).wrapping_add(sourceLen >> 14)
         .wrapping_add(sourceLen >> 25).wrapping_add(13)
 }
