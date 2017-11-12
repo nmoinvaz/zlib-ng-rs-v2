@@ -7,6 +7,13 @@
 
 use crate::zlib::*;
 use core::ffi::{c_int, c_uchar, c_uint};
+#[cfg(feature = "zlib_compat")]
+use core::ffi::c_ulong;
+
+#[cfg(feature = "zlib_compat")]
+type z_size_t = c_ulong;
+#[cfg(not(feature = "zlib_compat"))]
+type z_size_t = usize;
 
 /* ===========================================================================
      Decompresses the source buffer into the destination buffer.  *sourceLen is
@@ -26,12 +33,12 @@ use core::ffi::{c_int, c_uchar, c_uint};
 */
 #[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_uncompress2"))]
-pub unsafe extern "C" fn uncompress2(mut dest: *mut c_uchar, destLen: *mut usize, source: *const c_uchar, sourceLen: *mut usize) -> c_int {
+pub unsafe extern "C" fn uncompress2(mut dest: *mut c_uchar, destLen: *mut z_size_t, source: *const c_uchar, sourceLen: *mut z_size_t) -> c_int {
     let mut stream: z_stream = core::mem::zeroed();
     let mut err: c_int;
     let max: c_uint = c_uint::MAX;
-    let mut len: usize;
-    let mut left: usize;
+    let mut len: z_size_t;
+    let mut left: z_size_t;
     let mut buf: [c_uchar; 1] = [0]; /* for detection of incomplete stream when *destLen == 0 */
 
     len = *sourceLen;
@@ -59,12 +66,12 @@ pub unsafe extern "C" fn uncompress2(mut dest: *mut c_uchar, destLen: *mut usize
 
     loop {
         if stream.avail_out == 0 {
-            stream.avail_out = if left > max as usize { max } else { left as c_uint };
-            left -= stream.avail_out as usize;
+            stream.avail_out = if left > max as z_size_t { max } else { left as c_uint };
+            left -= stream.avail_out as z_size_t;
         }
         if stream.avail_in == 0 {
-            stream.avail_in = if len > max as usize { max } else { len as c_uint };
-            len -= stream.avail_in as usize;
+            stream.avail_in = if len > max as z_size_t { max } else { len as c_uint };
+            len -= stream.avail_in as z_size_t;
         }
         err = inflate(&mut stream, Z_NO_FLUSH);
         if err != Z_OK {
@@ -72,9 +79,9 @@ pub unsafe extern "C" fn uncompress2(mut dest: *mut c_uchar, destLen: *mut usize
         }
     }
 
-    *sourceLen -= len + stream.avail_in as usize;
+    *sourceLen -= len + stream.avail_in as z_size_t;
     if dest != buf.as_mut_ptr() {
-        *destLen = stream.total_out;
+        *destLen = stream.total_out as z_size_t;
     } else if stream.total_out != 0 && err == Z_BUF_ERROR {
         left = 1;
     }
@@ -84,7 +91,7 @@ pub unsafe extern "C" fn uncompress2(mut dest: *mut c_uchar, destLen: *mut usize
         Z_OK
     } else if err == Z_NEED_DICT {
         Z_DATA_ERROR
-    } else if err == Z_BUF_ERROR && left + stream.avail_out as usize != 0 {
+    } else if err == Z_BUF_ERROR && left + stream.avail_out as z_size_t != 0 {
         Z_DATA_ERROR
     } else {
         err
@@ -93,6 +100,6 @@ pub unsafe extern "C" fn uncompress2(mut dest: *mut c_uchar, destLen: *mut usize
 
 #[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_uncompress"))]
-pub unsafe extern "C" fn uncompress(dest: *mut c_uchar, destLen: *mut usize, source: *const c_uchar, mut sourceLen: usize) -> c_int {
+pub unsafe extern "C" fn uncompress(dest: *mut c_uchar, destLen: *mut z_size_t, source: *const c_uchar, mut sourceLen: z_size_t) -> c_int {
     uncompress2(dest, destLen, source, &mut sourceLen)
 }

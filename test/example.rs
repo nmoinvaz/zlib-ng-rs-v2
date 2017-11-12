@@ -53,12 +53,12 @@ unsafe fn test_compress(compr: &mut [c_uchar], uncompr: &mut [c_uchar]) {
     let mut err: c_int;
     let len: usize = hello.count_bytes() as usize + 1;
 
-    err = compress(compr.as_mut_ptr(), &mut comprLen, hello.as_ptr() as *const c_uchar, len);
+    err = compress(compr.as_mut_ptr(), (&raw mut comprLen).cast(), hello.as_ptr() as *const c_uchar, len as _);
     CHECK_ERR!(err, "compress");
 
     strcpy(uncompr, c"garbage");
 
-    err = uncompress(uncompr.as_mut_ptr(), &mut uncomprLen, compr.as_mut_ptr(), comprLen);
+    err = uncompress(uncompr.as_mut_ptr(), (&raw mut uncomprLen).cast(), compr.as_mut_ptr(), comprLen as _);
     CHECK_ERR!(err, "uncompress");
 
     if string(uncompr) != hello {
