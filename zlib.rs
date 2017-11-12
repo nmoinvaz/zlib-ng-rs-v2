@@ -1260,7 +1260,7 @@ pub use crate::uncompr::uncompress2;
    wrapper, documented in RFC 1952, wrapped around a deflate stream.
 */
 
-#[cfg(feature = "with_gzfileop")]
+#[cfg(any(feature = "zlib_compat", feature = "with_gzfileop"))]
 pub type gzFile = *mut gzFile_s;    /* semi-opaque gzip file descriptor */
 
 #[cfg(feature = "with_gzfileop")]
@@ -1769,7 +1769,7 @@ pub unsafe fn inflateBackInit(strm: *mut z_stream, windowBits: c_int, window: *m
  * behavior could change in the future, perhaps even capriciously.  They can
  * only be used by gzgetc().  You have been warned.
  */
-#[cfg(feature = "with_gzfileop")]
+#[cfg(any(feature = "zlib_compat", feature = "with_gzfileop"))]
 #[repr(C)]
 pub struct gzFile_s {
     pub have: c_uint,
