@@ -34,8 +34,6 @@ else()
     add_feature_info(CMAKE_BUILD_TYPE 1 "Build type: ${CMAKE_BUILD_TYPE} (selected)")
 endif()
 
-enable_testing()
-
 #
 # Options parsing
 #
@@ -336,11 +334,15 @@ endif()
 # Example binaries
 #============================================================================
 
-add_executable(example test/example.rs)
-target_link_libraries(example zlibcrate)
-add_test(example example${CMAKE_EXECUTABLE_SUFFIX})
+option(ZLIB_ENABLE_TESTS "Build test binaries" ON)
+if (ZLIB_ENABLE_TESTS)
+    enable_testing()
+    add_executable(example test/example.rs)
+    target_link_libraries(example zlibcrate)
+    add_test(example example${CMAKE_EXECUTABLE_SUFFIX})
 
-add_executable(minigzip test/minigzip.rs)
-target_link_libraries(minigzip zlibcrate)
+    add_executable(minigzip test/minigzip.rs)
+    target_link_libraries(minigzip zlibcrate)
+endif()
 
 FEATURE_SUMMARY(WHAT ALL INCLUDE_QUIET_PACKAGES)
