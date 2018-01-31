@@ -19,7 +19,7 @@ use core::ffi::{c_int, c_uchar, c_uint};
    memory, Z_BUF_ERROR if there was not enough room in the output buffer,
    Z_STREAM_ERROR if the level parameter is invalid.
 */
-#[unsafe(no_mangle)]
+#[unsafe(export_name = "zng_compress2")]
 pub unsafe extern "C" fn compress2(
     dest: *mut c_uchar,
     destLen: *mut usize,
@@ -71,7 +71,7 @@ pub unsafe extern "C" fn compress2(
 
 /* ===========================================================================
  */
-#[unsafe(no_mangle)]
+#[unsafe(export_name = "zng_compress")]
 pub unsafe extern "C" fn compress(dest: *mut c_uchar, destLen: *mut usize, source: *const c_uchar, sourceLen: usize) -> c_int {
     compress2(dest, destLen, source, sourceLen, Z_DEFAULT_COMPRESSION)
 }
@@ -80,7 +80,7 @@ pub unsafe extern "C" fn compress(dest: *mut c_uchar, destLen: *mut usize, sourc
    If the default memLevel or windowBits for deflateInit() is changed, then
    this function needs to be updated.
  */
-#[unsafe(no_mangle)]
+#[unsafe(export_name = "zng_compressBound")]
 pub unsafe extern "C" fn compressBound(sourceLen: usize) -> usize {
     sourceLen.wrapping_add(sourceLen >> 12).wrapping_add(sourceLen >> 14)
         .wrapping_add(sourceLen >> 25).wrapping_add(13)

@@ -183,6 +183,11 @@ pub unsafe extern "C" fn zlibVersion() -> *const c_char {
 }
 
 #[unsafe(no_mangle)]
+pub unsafe extern "C" fn zlibng_version() -> *const c_char {
+    ZLIBNG_VERSION.as_ptr()
+}
+
+#[unsafe(export_name = "zng_zlibCompileFlags")]
 pub unsafe extern "C" fn zlibCompileFlags() -> c_ulong {
     let mut flags: c_ulong;
 
@@ -246,7 +251,7 @@ pub fn z_error(m: &CStr) -> ! {
 /* exported to allow conversion of error code to string for compress() and
  * uncompress()
  */
-#[unsafe(no_mangle)]
+#[unsafe(export_name = "zng_zError")]
 pub unsafe extern "C" fn zError(err: c_int) -> *const c_char {
     ERR_MSG!(err)
 }
