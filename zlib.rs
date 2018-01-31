@@ -216,7 +216,7 @@ pub unsafe fn zlib_version() -> *const c_char {
 
                         /* basic functions */
 
-pub use crate::zutil::zlibVersion;
+pub use crate::zutil::{zlibVersion, zlibng_version};
 /* The application can compare zlibVersion and ZLIB_VERSION for consistency.
    If the first character differs, the library code actually used is not
    compatible with the zlib.rs header file used by the application.  This check
