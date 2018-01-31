@@ -542,8 +542,7 @@ pub use crate::inflate::inflateEnd;
                               windowBits: c_int, memLevel: c_int, strategy: c_int) -> c_int;
 
      This is another version of deflateInit with more compression options.  The
-   fields next_in, zalloc, zfree and opaque must be initialized before by the
-   caller.
+   fields zalloc, zfree and opaque must be initialized before by the caller.
 
      The method parameter is the compression method.  It must be Z_DEFLATED in
    this version of the library.
