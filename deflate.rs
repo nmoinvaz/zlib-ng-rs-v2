@@ -707,7 +707,7 @@ unsafe fn slide_hash(s: *mut deflate_state) {
 }
 
 /* ========================================================================= */
-#[unsafe(no_mangle)]
+#[unsafe(export_name = "zng_deflateInit_")]
 pub unsafe extern "C" fn deflateInit_(
     strm: *mut z_stream,
     level: c_int,
@@ -719,7 +719,7 @@ pub unsafe extern "C" fn deflateInit_(
 }
 
 /* ========================================================================= */
-#[unsafe(no_mangle)]
+#[unsafe(export_name = "zng_deflateInit2_")]
 pub unsafe extern "C" fn deflateInit2_(
     strm: *mut z_stream,
     mut level: c_int,
@@ -865,7 +865,7 @@ unsafe fn deflateStateCheck(strm: *mut z_stream) -> bool {
 }
 
 /* ========================================================================= */
-#[unsafe(no_mangle)]
+#[unsafe(export_name = "zng_deflateSetDictionary")]
 pub unsafe extern "C" fn deflateSetDictionary(
     strm: *mut z_stream,
     mut dictionary: *const c_uchar,
@@ -933,7 +933,7 @@ pub unsafe extern "C" fn deflateSetDictionary(
 }
 
 /* ========================================================================= */
-#[unsafe(no_mangle)]
+#[unsafe(export_name = "zng_deflateGetDictionary")]
 pub unsafe extern "C" fn deflateGetDictionary(strm: *mut z_stream, dictionary: *mut c_uchar, dictLength: *mut c_uint) -> c_int {
     let s: *mut deflate_state;
 
@@ -955,7 +955,7 @@ pub unsafe extern "C" fn deflateGetDictionary(strm: *mut z_stream, dictionary: *
 }
 
 /* ========================================================================= */
-#[unsafe(no_mangle)]
+#[unsafe(export_name = "zng_deflateResetKeep")]
 pub unsafe extern "C" fn deflateResetKeep(strm: *mut z_stream) -> c_int {
     let s: *mut deflate_state;
 
@@ -994,7 +994,7 @@ pub unsafe extern "C" fn deflateResetKeep(strm: *mut z_stream) -> c_int {
 }
 
 /* ========================================================================= */
-#[unsafe(no_mangle)]
+#[unsafe(export_name = "zng_deflateReset")]
 pub unsafe extern "C" fn deflateReset(strm: *mut z_stream) -> c_int {
     let ret: c_int;
 
@@ -1006,7 +1006,7 @@ pub unsafe extern "C" fn deflateReset(strm: *mut z_stream) -> c_int {
 }
 
 /* ========================================================================= */
-#[unsafe(no_mangle)]
+#[unsafe(export_name = "zng_deflateSetHeader")]
 pub unsafe extern "C" fn deflateSetHeader(strm: *mut z_stream, head: gz_headerp) -> c_int {
     if deflateStateCheck(strm) || (*((*strm).state as *mut deflate_state)).wrap != 2 {
         return Z_STREAM_ERROR;
@@ -1016,7 +1016,7 @@ pub unsafe extern "C" fn deflateSetHeader(strm: *mut z_stream, head: gz_headerp)
 }
 
 /* ========================================================================= */
-#[unsafe(no_mangle)]
+#[unsafe(export_name = "zng_deflatePending")]
 pub unsafe extern "C" fn deflatePending(strm: *mut z_stream, pending: *mut u32, bits: *mut c_int) -> c_int {
     if deflateStateCheck(strm) {
         return Z_STREAM_ERROR;
@@ -1031,7 +1031,7 @@ pub unsafe extern "C" fn deflatePending(strm: *mut z_stream, pending: *mut u32, 
 }
 
 /* ========================================================================= */
-#[unsafe(no_mangle)]
+#[unsafe(export_name = "zng_deflatePrime")]
 pub unsafe extern "C" fn deflatePrime(strm: *mut z_stream, mut bits: c_int, mut value: c_int) -> c_int {
     let s: *mut deflate_state;
     let mut put: c_int;
@@ -1061,7 +1061,7 @@ pub unsafe extern "C" fn deflatePrime(strm: *mut z_stream, mut bits: c_int, mut 
 }
 
 /* ========================================================================= */
-#[unsafe(no_mangle)]
+#[unsafe(export_name = "zng_deflateParams")]
 pub unsafe extern "C" fn deflateParams(strm: *mut z_stream, mut level: c_int, strategy: c_int) -> c_int {
     let s: *mut deflate_state;
     let func: compress_func;
@@ -1109,7 +1109,7 @@ pub unsafe extern "C" fn deflateParams(strm: *mut z_stream, mut level: c_int, st
 }
 
 /* ========================================================================= */
-#[unsafe(no_mangle)]
+#[unsafe(export_name = "zng_deflateTune")]
 pub unsafe extern "C" fn deflateTune(
     strm: *mut z_stream,
     good_length: c_int,
@@ -1147,7 +1147,7 @@ pub unsafe extern "C" fn deflateTune(
  * upper bound of about 14% expansion does not seem onerous for output buffer
  * allocation.
  */
-#[unsafe(no_mangle)]
+#[unsafe(export_name = "zng_deflateBound")]
 pub unsafe extern "C" fn deflateBound(strm: *mut z_stream, sourceLen: c_ulong) -> c_ulong {
     let s: *mut deflate_state;
     let complen: c_ulong;
@@ -1273,7 +1273,7 @@ macro_rules! HCRC_UPDATE {
 }
 
 /* ========================================================================= */
-#[unsafe(no_mangle)]
+#[unsafe(export_name = "zng_deflate")]
 pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: c_int) -> c_int {
     let old_flush: c_int; /* value of flush param for previous deflate call */
     let s: *mut deflate_state;
@@ -1625,7 +1625,7 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: c_int) -> c_int {
 }
 
 /* ========================================================================= */
-#[unsafe(no_mangle)]
+#[unsafe(export_name = "zng_deflateEnd")]
 pub unsafe extern "C" fn deflateEnd(strm: *mut z_stream) -> c_int {
     let status: c_int;
 
@@ -1651,7 +1651,7 @@ pub unsafe extern "C" fn deflateEnd(strm: *mut z_stream) -> c_int {
 /* =========================================================================
  * Copy the source state to the destination state.
  */
-#[unsafe(no_mangle)]
+#[unsafe(export_name = "zng_deflateCopy")]
 pub unsafe extern "C" fn deflateCopy(dest: *mut z_stream, source: *mut z_stream) -> c_int {
     let ds: *mut deflate_state;
     let ss: *mut deflate_state;
