@@ -19,15 +19,19 @@ TARGET=target/release
 #CARGOFLAGS=--features zlib_debug
 #TARGET=target/debug
 
+LIBNAME1=libz-ng
+LIBNAME2=zlib-ng
+SUFFIX=-ng
 LDSHARED=$(CARGO) rustc --crate-type cdylib
 LDSHAREDFLAGS=
 
-STATICLIB=libz.a
-SHAREDLIB=libz.so
-SHAREDLIBV=libz.so.1.2.11
-SHAREDLIBM=libz.so.1
+STATICLIB=$(LIBNAME1).a
+SHAREDLIB=$(LIBNAME1).so
+SHAREDLIBV=$(LIBNAME1).so.1.2.11
+SHAREDLIBM=$(LIBNAME1).so.1
 IMPORTLIB=
-SHAREDTARGET=libz.so.1.2.11
+SHAREDTARGET=$(LIBNAME1).so.1.2.11
+PKGFILE=$(LIBNAME2).pc
 
 LIBS=$(STATICLIB) $(SHAREDTARGET)
 
@@ -83,7 +87,7 @@ cover: infcover$(EXE)
 
 $(STATICLIB): $(SRCS) $(SRCDIR)/Cargo.toml
 	$(CARGO) build $(CARGOFLAGS) --lib
-	cp $(TARGET)/$@ $@
+	cp $(TARGET)/libz.a $@
 
 $(SHAREDTARGET): $(SRCS) $(SRCDIR)/Cargo.toml
 ifneq ($(SHAREDTARGET),)
@@ -144,12 +148,12 @@ install-static: $(STATICLIB)
 install-libs: install-shared install-static
 	-@if [ ! -d $(DESTDIR)$(man3dir)      ]; then mkdir -p $(DESTDIR)$(man3dir); fi
 	-@if [ ! -d $(DESTDIR)$(pkgconfigdir) ]; then mkdir -p $(DESTDIR)$(pkgconfigdir); fi
-	rm -f $(DESTDIR)$(man3dir)/zlib.3
-	cp $(SRCDIR)/zlib.3 $(DESTDIR)$(man3dir)
-	chmod 644 $(DESTDIR)$(man3dir)/zlib.3
-	rm -f $(DESTDIR)$(pkgconfigdir)/zlib.pc
-	cp zlib.pc $(DESTDIR)$(pkgconfigdir)
-	chmod 644 $(DESTDIR)$(pkgconfigdir)/zlib.pc
+	rm -f $(DESTDIR)$(man3dir)/zlib$(SUFFIX).3
+	cp $(SRCDIR)/zlib.3 $(DESTDIR)$(man3dir)/zlib$(SUFFIX).3
+	chmod 644 $(DESTDIR)$(man3dir)/zlib$(SUFFIX).3
+	rm -f $(DESTDIR)$(pkgconfigdir)/$(PKGFILE)
+	cp $(PKGFILE) $(DESTDIR)$(pkgconfigdir)
+	chmod 644 $(DESTDIR)$(pkgconfigdir)/$(PKGFILE)
 
 install: install-libs
 
@@ -165,8 +169,8 @@ ifneq ($(IMPORTLIB),)
 endif
 
 uninstall: uninstall-static uninstall-shared
-	cd $(DESTDIR)$(man3dir) && rm -f zlib.3
-	cd $(DESTDIR)$(pkgconfigdir) && rm -f zlib.pc
+	cd $(DESTDIR)$(man3dir) && rm -f zlib$(SUFFIX).3
+	cd $(DESTDIR)$(pkgconfigdir) && rm -f $(PKGFILE)
 
 docs: zlib.3.pdf
 
@@ -183,11 +187,12 @@ clean:
 	   foo.gz so_locations \
 	   maketree
 	rm -f *.profraw *.profdata
+	rm -f *.pc
 
 maintainer-clean: distclean
 distclean: clean
 	@if [ -f test/Makefile ]; then $(MAKE) -C test distclean; fi
-	rm -f zlib.pc configure.log
+	rm -f $(PKGFILE) configure.log
 	-@rm -f .DS_Store
 # Reset Makefile if building inside source tree
 	@if [ -f Makefile.in ]; then \
