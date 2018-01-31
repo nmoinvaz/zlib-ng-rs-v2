@@ -236,7 +236,7 @@ unsafe fn inflateStateCheck(strm: *mut z_stream) -> bool {
     mode < HEAD as c_int || mode > SYNC as c_int
 }
 
-#[unsafe(no_mangle)]
+#[unsafe(export_name = "zng_inflateResetKeep")]
 pub unsafe extern "C" fn inflateResetKeep(strm: *mut z_stream) -> c_int {
     let state: *mut inflate_state;
 
@@ -267,7 +267,7 @@ pub unsafe extern "C" fn inflateResetKeep(strm: *mut z_stream) -> c_int {
     Z_OK
 }
 
-#[unsafe(no_mangle)]
+#[unsafe(export_name = "zng_inflateReset")]
 pub unsafe extern "C" fn inflateReset(strm: *mut z_stream) -> c_int {
     let state: *mut inflate_state;
 
@@ -281,7 +281,7 @@ pub unsafe extern "C" fn inflateReset(strm: *mut z_stream) -> c_int {
     inflateResetKeep(strm)
 }
 
-#[unsafe(no_mangle)]
+#[unsafe(export_name = "zng_inflateReset2")]
 pub unsafe extern "C" fn inflateReset2(strm: *mut z_stream, mut windowBits: c_int) -> c_int {
     let wrap: c_int;
     let state: *mut inflate_state;
@@ -319,7 +319,7 @@ pub unsafe extern "C" fn inflateReset2(strm: *mut z_stream, mut windowBits: c_in
     inflateReset(strm)
 }
 
-#[unsafe(no_mangle)]
+#[unsafe(export_name = "zng_inflateInit2_")]
 pub unsafe extern "C" fn inflateInit2_(
     strm: *mut z_stream,
     windowBits: c_int,
@@ -361,12 +361,12 @@ pub unsafe extern "C" fn inflateInit2_(
     ret
 }
 
-#[unsafe(no_mangle)]
+#[unsafe(export_name = "zng_inflateInit_")]
 pub unsafe extern "C" fn inflateInit_(strm: *mut z_stream, version: *const c_char, stream_size: c_int) -> c_int {
     inflateInit2_(strm, DEF_WBITS, version, stream_size)
 }
 
-#[unsafe(no_mangle)]
+#[unsafe(export_name = "zng_inflatePrime")]
 pub unsafe extern "C" fn inflatePrime(strm: *mut z_stream, bits: c_int, mut value: c_int) -> c_int {
     let state: *mut inflate_state;
 
@@ -706,7 +706,7 @@ macro_rules! UPDATE {
    will return Z_BUF_ERROR if it has not reached the end of the stream.
  */
 
-#[unsafe(no_mangle)]
+#[unsafe(export_name = "zng_inflate")]
 pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
     let state: *mut inflate_state;
     let mut next: *const c_uchar; /* next input */
@@ -1595,7 +1595,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
     ret
 }
 
-#[unsafe(no_mangle)]
+#[unsafe(export_name = "zng_inflateEnd")]
 pub unsafe extern "C" fn inflateEnd(strm: *mut z_stream) -> c_int {
     let state: *mut inflate_state;
     if inflateStateCheck(strm) {
@@ -1611,7 +1611,7 @@ pub unsafe extern "C" fn inflateEnd(strm: *mut z_stream) -> c_int {
     Z_OK
 }
 
-#[unsafe(no_mangle)]
+#[unsafe(export_name = "zng_inflateGetDictionary")]
 pub unsafe extern "C" fn inflateGetDictionary(strm: *mut z_stream, dictionary: *mut c_uchar, dictLength: *mut c_uint) -> c_int {
     let state: *mut inflate_state;
 
@@ -1632,7 +1632,7 @@ pub unsafe extern "C" fn inflateGetDictionary(strm: *mut z_stream, dictionary: *
     Z_OK
 }
 
-#[unsafe(no_mangle)]
+#[unsafe(export_name = "zng_inflateSetDictionary")]
 pub unsafe extern "C" fn inflateSetDictionary(strm: *mut z_stream, dictionary: *const c_uchar, dictLength: c_uint) -> c_int {
     let state: *mut inflate_state;
     let mut dictid: c_ulong;
@@ -1668,7 +1668,7 @@ pub unsafe extern "C" fn inflateSetDictionary(strm: *mut z_stream, dictionary: *
     Z_OK
 }
 
-#[unsafe(no_mangle)]
+#[unsafe(export_name = "zng_inflateGetHeader")]
 pub unsafe extern "C" fn inflateGetHeader(strm: *mut z_stream, head: gz_headerp) -> c_int {
     let state: *mut inflate_state;
 
@@ -1718,7 +1718,7 @@ unsafe fn syncsearch(have: *mut u32, buf: *const c_uchar, len: u32) -> c_uint {
     next
 }
 
-#[unsafe(no_mangle)]
+#[unsafe(export_name = "zng_inflateSync")]
 pub unsafe extern "C" fn inflateSync(strm: *mut z_stream) -> c_int {
     let mut len: c_uint;              /* number of bytes to look at or looked at */
     let r#in: usize;                  /* temporary to save total_in */
@@ -1778,7 +1778,7 @@ pub unsafe extern "C" fn inflateSync(strm: *mut z_stream) -> c_int {
    block. When decompressing, PPP checks that at the end of input packet,
    inflate is waiting for these length bytes.
  */
-#[unsafe(no_mangle)]
+#[unsafe(export_name = "zng_inflateSyncPoint")]
 pub unsafe extern "C" fn inflateSyncPoint(strm: *mut z_stream) -> c_int {
     let state: *mut inflate_state;
 
@@ -1789,7 +1789,7 @@ pub unsafe extern "C" fn inflateSyncPoint(strm: *mut z_stream) -> c_int {
     ((*state).mode == STORED && (*state).bits == 0) as c_int
 }
 
-#[unsafe(no_mangle)]
+#[unsafe(export_name = "zng_inflateCopy")]
 pub unsafe extern "C" fn inflateCopy(dest: *mut z_stream, source: *mut z_stream) -> c_int {
     let state: *mut inflate_state;
     let copy: *mut inflate_state;
@@ -1837,7 +1837,7 @@ pub unsafe extern "C" fn inflateCopy(dest: *mut z_stream, source: *mut z_stream)
     Z_OK
 }
 
-#[unsafe(no_mangle)]
+#[unsafe(export_name = "zng_inflateUndermine")]
 pub unsafe extern "C" fn inflateUndermine(strm: *mut z_stream, subvert: c_int) -> c_int {
     let state: *mut inflate_state;
 
@@ -1857,7 +1857,7 @@ pub unsafe extern "C" fn inflateUndermine(strm: *mut z_stream, subvert: c_int) -
     }
 }
 
-#[unsafe(no_mangle)]
+#[unsafe(export_name = "zng_inflateValidate")]
 pub unsafe extern "C" fn inflateValidate(strm: *mut z_stream, check: c_int) -> c_int {
     let state: *mut inflate_state;
 
@@ -1873,7 +1873,7 @@ pub unsafe extern "C" fn inflateValidate(strm: *mut z_stream, check: c_int) -> c
     Z_OK
 }
 
-#[unsafe(no_mangle)]
+#[unsafe(export_name = "zng_inflateMark")]
 pub unsafe extern "C" fn inflateMark(strm: *mut z_stream) -> c_long {
     let state: *mut inflate_state;
 
@@ -1891,7 +1891,7 @@ pub unsafe extern "C" fn inflateMark(strm: *mut z_stream) -> c_long {
         }) as c_long
 }
 
-#[unsafe(no_mangle)]
+#[unsafe(export_name = "zng_inflateCodesUsed")]
 pub unsafe extern "C" fn inflateCodesUsed(strm: *mut z_stream) -> c_ulong {
     let state: *mut inflate_state;
     if strm.is_null() || (*strm).state.is_null() {
