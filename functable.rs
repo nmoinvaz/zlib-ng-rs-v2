@@ -8,7 +8,12 @@
  */
 
 use crate::adler32::adler32_c;
-#[cfg(all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon", not(target_env = "msvc")))]
+#[cfg(all(
+    any(target_arch = "arm", target_arch = "aarch64"),
+    target_feature = "neon",
+    not(target_env = "msvc"),
+    feature = "arm_neon_adler32"
+))]
 use crate::adler32_neon::adler32_neon;
 use crate::deflate::*;
 use crate::deflate_p::*;
@@ -70,7 +75,12 @@ unsafe fn adler32_stub(adler: u32, buf: *const c_uchar, len: usize) -> u32 {
     // Initialize default
     functable.adler32 = adler32_c;
 
-    #[cfg(all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon", not(target_env = "msvc")))]
+    #[cfg(all(
+        any(target_arch = "arm", target_arch = "aarch64"),
+        target_feature = "neon",
+        not(target_env = "msvc"),
+        feature = "arm_neon_adler32"
+    ))]
     {
         functable.adler32 = adler32_neon;
     }
