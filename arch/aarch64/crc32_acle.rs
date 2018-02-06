@@ -41,19 +41,19 @@ pub unsafe fn crc32_acle(crc: u32, mut buf: *const c_uchar, mut len: usize) -> u
 
     #[cfg(not(feature = "unroll_less"))]
     while len >= 32 {
-        c = __crc32b(c, buf8.read_unaligned() as u8);
+        c = __crc32d(c, buf8.read_unaligned());
         buf8 = buf8.add(1);
-        c = __crc32b(c, buf8.read_unaligned() as u8);
+        c = __crc32d(c, buf8.read_unaligned());
         buf8 = buf8.add(1);
-        c = __crc32b(c, buf8.read_unaligned() as u8);
+        c = __crc32d(c, buf8.read_unaligned());
         buf8 = buf8.add(1);
-        c = __crc32b(c, buf8.read_unaligned() as u8);
+        c = __crc32d(c, buf8.read_unaligned());
         buf8 = buf8.add(1);
         len -= 32;
     }
 
     while len >= 8 {
-        c = __crc32b(c, buf8.read_unaligned() as u8);
+        c = __crc32d(c, buf8.read_unaligned());
         buf8 = buf8.add(1);
         len -= 8;
     }
