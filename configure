@@ -443,11 +443,17 @@ arm | armv[3467]l | armv4b | armv4tl | armv5tel | armv5tejl | armv[67]hl | armv7
     # provide performance improvements, totaling about 1.5% for the two.
     CARGOFLAGS="$CARGOFLAGS --features unaligned_ok,unroll_less";;
   arm | armv7* | armv8-a | armv8-a+simd)
+    if test $buildneon -eq 1; then
+      CARGOFLAGS="$CARGOFLAGS --features arm_neon_adler32"
+    fi
     if test $buildneon -eq 1 && test $native -eq 0 && test $cover -eq 0; then
       CARGO="env RUSTFLAGS=-Ctarget-feature=+neon $CARGO"
     fi
     CARGOFLAGS="$CARGOFLAGS --features unaligned_ok,unroll_less";;
   armv8-a+crc | armv8-a+crc+simd | armv8.[12]-a)
+    if test $buildneon -eq 1; then
+      CARGOFLAGS="$CARGOFLAGS --features arm_neon_adler32"
+    fi
     if test $native -eq 0 && test $cover -eq 0; then
       if test $buildneon -eq 1; then
         CARGO="env RUSTFLAGS=-Ctarget-feature=+crc,+neon $CARGO"
@@ -466,6 +472,9 @@ aarch64)
       CARGO="env RUSTFLAGS=-Ctarget-feature=+crc $CARGO"
     fi
     CARGOFLAGS="$CARGOFLAGS --features arm_acle_crc_hash"
+  fi
+  if test $buildneon -eq 1; then
+    CARGOFLAGS="$CARGOFLAGS --features arm_neon_adler32"
   fi
   CARGOFLAGS="$CARGOFLAGS --features unaligned_ok,unroll_less";;
 esac
