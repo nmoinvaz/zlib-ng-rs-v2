@@ -5,7 +5,12 @@
 pub mod zutil;
 
 mod adler32;
-#[cfg(all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon", not(target_env = "msvc")))]
+#[cfg(all(
+    any(target_arch = "arm", target_arch = "aarch64"),
+    target_feature = "neon",
+    not(target_env = "msvc"),
+    feature = "arm_neon_adler32"
+))]
 #[cfg_attr(target_arch = "arm", path = "arch/arm/adler32_neon.rs")]
 #[cfg_attr(target_arch = "aarch64", path = "arch/aarch64/adler32_neon.rs")]
 mod adler32_neon;
