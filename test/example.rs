@@ -494,7 +494,7 @@ fn main() {
         .collect();
     let mut comprLen: usize = 10000 * size_of::<c_int>(); /* don't overflow on MSDOS */
     let uncomprLen: usize = comprLen;
-    static myVersion: &CStr = ZLIB_VERSION;
+    static myVersion: &CStr = z::PREFIX2!(VERSION);
     let mut compr: Vec<c_uchar> = vec![0; comprLen];
     let mut uncompr: Vec<c_uchar> = vec![0; uncomprLen];
     /* compr and uncompr are cleared to avoid reading uninitialized
@@ -502,16 +502,16 @@ fn main() {
      */
 
     unsafe {
-        if *zlibVersion() != *myVersion.as_ptr() {
+        if *zVersion() != *myVersion.as_ptr() {
             eprintln!("incompatible zlib version");
             exit(1);
 
-        } else if CStr::from_ptr(zlibVersion()) != ZLIB_VERSION {
+        } else if CStr::from_ptr(zVersion()) != z::PREFIX2!(VERSION) {
             eprintln!("warning: different zlib version");
         }
 
         println!("zlib version {} = 0x{:04x}, compile flags = 0x{:x}",
-            ZLIB_VERSION.to_string_lossy(), ZLIB_VERNUM, zlibCompileFlags());
+            z::PREFIX2!(VERSION).to_string_lossy(), z::PREFIX2!(VERNUM), zlibCompileFlags());
 
         test_compress(&mut compr, &mut uncompr);
 
