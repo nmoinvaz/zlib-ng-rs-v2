@@ -29,6 +29,7 @@ test = false
 name = "infcover"
 path = "test/infcover.rs"
 test = false
+required-features = ["zlib_compat"]
 
 [[bin]]
 name = "CVE-2003-0107"

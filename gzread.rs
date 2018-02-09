@@ -382,7 +382,8 @@ unsafe fn gz_read(state: *mut gz_state, mut buf: *mut c_void, mut len: usize) ->
 }
 
 /* -- see zlib.rs -- */
-#[unsafe(no_mangle)]
+#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_gzread"))]
 pub unsafe extern "C" fn gzread(file: gzFile, buf: *mut c_void, mut len: c_uint) -> c_int {
     let state: *mut gz_state;
 
@@ -418,7 +419,8 @@ pub unsafe extern "C" fn gzread(file: gzFile, buf: *mut c_void, mut len: c_uint)
 }
 
 /* -- see zlib.rs -- */
-#[unsafe(no_mangle)]
+#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_gzfread"))]
 pub unsafe extern "C" fn gzfread(buf: *mut c_void, size: usize, nitems: usize, file: gzFile) -> usize {
     let len: usize;
     let state: *mut gz_state;
@@ -452,7 +454,8 @@ pub unsafe extern "C" fn gzfread(buf: *mut c_void, size: usize, nitems: usize, f
 }
 
 /* -- see zlib.rs -- */
-#[unsafe(no_mangle)]
+#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_gzgetc"))]
 pub unsafe extern "C" fn gzgetc(file: gzFile) -> c_int {
     let ret: c_int;
     let mut buf: [c_uchar; 1] = [0];
@@ -483,13 +486,15 @@ pub unsafe extern "C" fn gzgetc(file: gzFile) -> c_int {
     if ret < 1 { -1 } else { buf[0] as c_int }
 }
 
-#[unsafe(no_mangle)]
+#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_gzgetc_"))]
 pub unsafe extern "C" fn gzgetc_(file: gzFile) -> c_int {
     gzgetc(file)
 }
 
 /* -- see zlib.rs -- */
-#[unsafe(no_mangle)]
+#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_gzungetc"))]
 pub unsafe extern "C" fn gzungetc(c: c_int, file: gzFile) -> c_int {
     let state: *mut gz_state;
 
@@ -554,7 +559,8 @@ pub unsafe extern "C" fn gzungetc(c: c_int, file: gzFile) -> c_int {
 }
 
 /* -- see zlib.rs -- */
-#[unsafe(no_mangle)]
+#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_gzgets"))]
 pub unsafe extern "C" fn gzgets(file: gzFile, mut buf: *mut c_char, len: c_int) -> *mut c_char {
     let mut left: c_uint;
     let mut n: c_uint;
@@ -625,7 +631,8 @@ pub unsafe extern "C" fn gzgets(file: gzFile, mut buf: *mut c_char, len: c_int) 
 }
 
 /* -- see zlib.rs -- */
-#[unsafe(no_mangle)]
+#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_gzdirect"))]
 pub unsafe extern "C" fn gzdirect(file: gzFile) -> c_int {
     let state: *mut gz_state;
 
@@ -646,7 +653,8 @@ pub unsafe extern "C" fn gzdirect(file: gzFile) -> c_int {
 }
 
 /* -- see zlib.rs -- */
-#[unsafe(no_mangle)]
+#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_gzclose_r"))]
 pub unsafe extern "C" fn gzclose_r(file: gzFile) -> c_int {
     let ret: c_int;
     let err: c_int;
