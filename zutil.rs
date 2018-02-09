@@ -177,12 +177,19 @@ pub static z_errmsg: [&CStr; 10] = [ /* indexed by 2-zlib_error */
 #[unsafe(no_mangle)]
 pub static zlibng_string: [u8; 40] = *b" zlib-ng 1.9.9 forked from zlib 1.2.11 \0";
 
+#[cfg(feature = "zlib_compat")]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn zlibVersion() -> *const c_char {
     ZLIB_VERSION.as_ptr()
 }
 
 #[unsafe(no_mangle)]
+pub unsafe extern "C" fn zlibng_version() -> *const c_char {
+    ZLIBNG_VERSION.as_ptr()
+}
+
+#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_zlibCompileFlags"))]
 pub unsafe extern "C" fn zlibCompileFlags() -> c_ulong {
     let mut flags: c_ulong;
 
@@ -246,7 +253,8 @@ pub fn z_error(m: &CStr) -> ! {
 /* exported to allow conversion of error code to string for compress() and
  * uncompress()
  */
-#[unsafe(no_mangle)]
+#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_zError"))]
 pub unsafe extern "C" fn zError(err: c_int) -> *const c_char {
     ERR_MSG!(err)
 }
