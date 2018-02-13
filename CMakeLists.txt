@@ -1,5 +1,4 @@
 cmake_minimum_required(VERSION 4.4)
-cmake_policy(SET CMP0077 OLD) # option() replaces an earlier set()
 set(CMAKE_ALLOW_LOOSE_LOOP_CONSTRUCTS ON)
 set(CMAKE_MACOSX_RPATH 1)
 
@@ -48,6 +47,7 @@ else()
 endif()
 message(STATUS "Architecture: ${ARCH}")
 
+option (WITH_GZFILEOP "Compile with support for gzFile related functions" OFF)
 option (ZLIB_COMPAT "Compile with zlib compatible API" OFF)
 if (ZLIB_COMPAT)
     add_feature(zlib_compat)
@@ -61,7 +61,6 @@ else()
     set (SUFFIX "-ng")
 endif (ZLIB_COMPAT)
 
-option (WITH_GZFILEOP "Compile with support for gzFile related functions" OFF)
 if (WITH_GZFILEOP)
     add_feature(with_gzfileop)
 endif (WITH_GZFILEOP)
