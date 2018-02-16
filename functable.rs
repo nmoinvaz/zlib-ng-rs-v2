@@ -15,6 +15,13 @@ use crate::adler32::adler32_c;
     feature = "arm_neon_adler32"
 ))]
 use crate::adler32_neon::adler32_neon;
+#[cfg(target_endian = "big")]
+use crate::crc32::crc32_big;
+use crate::crc32::crc32_generic;
+#[cfg(all(target_endian = "little", not(all(any(target_arch = "arm", target_arch = "aarch64"), any(target_feature = "crc", feature = "arm_acle_crc_hash")))))]
+use crate::crc32::crc32_little;
+#[cfg(all(any(target_arch = "arm", target_arch = "aarch64"), any(target_feature = "crc", feature = "arm_acle_crc_hash")))]
+use crate::crc32_acle::crc32_acle;
 use crate::deflate::*;
 use crate::deflate_p::*;
 #[cfg(any(target_arch = "arm", all(target_arch = "aarch64", not(target_env = "msvc"))))]
@@ -27,16 +34,21 @@ use crate::insert_string_acle::insert_string_acle;
 use crate::insert_string_sse::insert_string_sse;
 #[cfg(feature = "x86_cpuid")]
 use crate::x86::*;
-use core::ffi::{c_uchar, c_uint};
+use core::ffi::{c_uchar, c_uint, c_void};
 
 pub struct functable_s {
     pub fill_window: unsafe fn(s: *mut deflate_state),
     pub insert_string: unsafe fn(s: *mut deflate_state, str: Pos, count: c_uint) -> Pos,
     pub adler32: unsafe fn(adler: u32, buf: *const c_uchar, len: usize) -> u32,
+    pub crc32: unsafe fn(crc: u32, buf: *const c_uchar, len: u64) -> u32,
 }
 
-pub static mut functable: functable_s =
-    functable_s { fill_window: fill_window_stub, insert_string: insert_string_stub, adler32: adler32_stub };
+pub static mut functable: functable_s = functable_s {
+    fill_window: fill_window_stub,
+    insert_string: insert_string_stub,
+    adler32: adler32_stub,
+    crc32: crc32_stub,
+};
 
 /* stub functions */
 unsafe fn insert_string_stub(s: *mut deflate_state, str: Pos, count: c_uint) -> Pos {
@@ -86,4 +98,36 @@ unsafe fn adler32_stub(adler: u32, buf: *const c_uchar, len: usize) -> u32 {
     }
 
     (functable.adler32)(adler, buf, len)
+}
+
+unsafe fn crc32_stub(crc: u32, buf: *const c_uchar, len: u64) -> u32 {
+    Assert!(size_of::<u64>() >= size_of::<usize>(), c"crc32_z takes size_t but internally we have a uint64_t len");
+    /* return a function pointer for optimized arches here after a capability test */
+
+    #[cfg(all(feature = "dynamic_crc_table", not(feature = "makecrch")))]
+    if (&raw const crc_table_empty).read_volatile() {
+        make_crc_table();
+    }
+
+    if size_of::<*const c_void>() == size_of::<isize>() {
+        #[cfg(target_endian = "little")]
+        {
+            #[cfg(all(any(target_arch = "arm", target_arch = "aarch64"), any(target_feature = "crc", feature = "arm_acle_crc_hash")))]
+            {
+                functable.crc32 = crc32_acle;
+            }
+            #[cfg(not(all(any(target_arch = "arm", target_arch = "aarch64"), any(target_feature = "crc", feature = "arm_acle_crc_hash"))))]
+            {
+                functable.crc32 = crc32_little;
+            }
+        }
+        #[cfg(target_endian = "big")]
+        {
+            functable.crc32 = crc32_big;
+        }
+    } else {
+        functable.crc32 = crc32_generic;
+    }
+
+    (functable.crc32)(crc, buf, len)
 }
