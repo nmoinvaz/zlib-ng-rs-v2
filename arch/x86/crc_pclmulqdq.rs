@@ -17,12 +17,12 @@ pub unsafe fn crc_reset(s: *mut deflate_state) {
         crc_fold_init(s);
         return;
     }
-    (*(*s).strm).adler = crc32(0, core::ptr::null(), 0);
+    (*(*s).strm).adler = crc32(0, core::ptr::null(), 0) as _;
 }
 
 pub unsafe fn crc_finalize(s: *mut deflate_state) {
     if x86_cpu_has_pclmulqdq != 0 {
-        (*(*s).strm).adler = crc_fold_512to32(s);
+        (*(*s).strm).adler = crc_fold_512to32(s) as _;
     }
 }
 
@@ -32,5 +32,5 @@ pub unsafe fn copy_with_crc(strm: *mut z_stream, dst: *mut c_uchar, size: c_ulon
         return;
     }
     copy_nonoverlapping((*strm).next_in, dst, size as usize);
-    (*strm).adler = crc32((*strm).adler, dst, size as u32);
+    (*strm).adler = crc32((*strm).adler as u32, dst, size as u32) as _;
 }
