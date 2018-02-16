@@ -839,11 +839,11 @@ pub unsafe extern "C" fn crc32_combine64(crc1: u32, crc2: u32, len2: z_off64_t) 
 
 #[cfg(not(feature = "x86_pclmulqdq_crc"))]
 pub unsafe fn crc_reset(s: *mut deflate_state) {
-    (*(*s).strm).adler = crc32(0, core::ptr::null(), 0);
+    (*(*s).strm).adler = crc32(0, core::ptr::null(), 0) as _;
 }
 
 #[cfg(not(feature = "x86_pclmulqdq_crc"))]
 pub unsafe fn copy_with_crc(strm: *mut z_stream, dst: *mut c_uchar, size: c_ulong) {
     copy_nonoverlapping((*strm).next_in, dst, size as usize);
-    (*strm).adler = crc32((*strm).adler, dst, size as u32);
+    (*strm).adler = crc32((*strm).adler as u32, dst, size as u32) as _;
 }
