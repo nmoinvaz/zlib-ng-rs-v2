@@ -458,7 +458,7 @@ i386 | i486 | i586 | i686 | x86_64)
   fi;;
 
 # ARM specific optimizations
-arm | armv[3467]l | armv4b | armv4tl | armv5tel | armv5tejl | armv[67]hl | armv7hnl | armv[78]-a | armv8-a+* | armv8.[12]-a)
+arm | armv[3467]l | armv4b | armv4tl | armv5tel | armv5tejl | armv[67]hl | armv7hnl | armv[78]-a | armv8-a+* | armv8.[1234]-a | armv8.[1234]-a+*)
   ARCHDIR=arch/arm
 
   case "$ARCH" in
@@ -466,7 +466,7 @@ arm | armv[3467]l | armv4b | armv4tl | armv5tel | armv5tejl | armv[67]hl | armv7
     # Tests done on Raspberry pi (armv6hl) indicate that UNALIGNED_OK and UNROLL_LESS both
     # provide performance improvements, totaling about 1.5% for the two.
     CARGOFLAGS="$CARGOFLAGS --features unaligned_ok,unroll_less";;
-  arm | armv7* | armv8-a | armv8-a+simd)
+  arm | armv7*)
     if test $buildneon -eq 1; then
       CARGOFLAGS="$CARGOFLAGS --features arm_neon_adler32"
     fi
@@ -474,16 +474,17 @@ arm | armv[3467]l | armv4b | armv4tl | armv5tel | armv5tejl | armv[67]hl | armv7
       CARGO="env RUSTFLAGS=-Ctarget-feature=+neon $CARGO"
     fi
     CARGOFLAGS="$CARGOFLAGS --features unaligned_ok,unroll_less";;
-  armv8-a+crc | armv8-a+crc+simd | armv8.[12]-a)
+  armv8-a | armv8-a+simd)
+    if test $buildneon -eq 1; then
+      CARGOFLAGS="$CARGOFLAGS --features arm_neon_adler32"
+    fi
+    CARGOFLAGS="$CARGOFLAGS --features unaligned_ok,unroll_less";;
+  armv8-a+crc | armv8-a+crc+simd | armv8.[1234]-a | armv8.[1234]-a+simd)
     if test $buildneon -eq 1; then
       CARGOFLAGS="$CARGOFLAGS --features arm_neon_adler32"
     fi
     if test $native -eq 0 && test $cover -eq 0; then
-      if test $buildneon -eq 1; then
-        CARGO="env RUSTFLAGS=-Ctarget-feature=+crc,+neon $CARGO"
-      else
-        CARGO="env RUSTFLAGS=-Ctarget-feature=+crc $CARGO"
-      fi
+      CARGO="env RUSTFLAGS=-Ctarget-feature=+crc $CARGO"
     fi
     CARGOFLAGS="$CARGOFLAGS --features arm_acle_crc_hash,unaligned_ok,unroll_less";;
   esac;;
