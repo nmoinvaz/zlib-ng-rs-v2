@@ -250,7 +250,7 @@ pub unsafe extern "C" fn inflateResetKeep(strm: *mut z_stream) -> c_int {
     (*strm).total_in = 0;
     (*strm).msg = null();
     if (*state).wrap != 0 { /* to support ill-conceived Java test suite */
-        (*strm).adler = ((*state).wrap & 1) as u32;
+        (*strm).adler = ((*state).wrap & 1) as _;
     }
     (*state).mode = HEAD;
     (*state).last = 0;
@@ -897,7 +897,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                 (*state).dmax = 1 << len;
                 Tracev!("inflate:   zlib header ok\n");
                 (*state).check = (functable.adler32)(0, null_mut(), 0) as c_ulong;
-                (*strm).adler = (*state).check as u32;
+                (*strm).adler = (*state).check as _;
                 (*state).mode = if hold & 0x200 != 0 { DICTID } else { TYPE };
                 INITBITS!();
             }
@@ -1076,13 +1076,13 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                     (*(*state).head).done = 1;
                 }
                 (*state).check = crc32(0, null_mut(), 0) as c_ulong;
-                (*strm).adler = (*state).check as u32;
+                (*strm).adler = (*state).check as _;
                 (*state).mode = TYPE;
             }
             DICTID => {
                 NEEDBITS!(32);
                 (*state).check = ZSWAP32!(hold) as c_ulong;
-                (*strm).adler = (*state).check as u32;
+                (*strm).adler = (*state).check as _;
                 INITBITS!();
                 (*state).mode = DICT;
             }
@@ -1092,7 +1092,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                     return Z_NEED_DICT;
                 }
                 (*state).check = (functable.adler32)(0, null_mut(), 0) as c_ulong;
-                (*strm).adler = (*state).check as u32;
+                (*strm).adler = (*state).check as _;
                 (*state).mode = TYPE;
             }
             TYPE | TYPEDO => {
@@ -1517,7 +1517,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                     (*state).total += out as c_ulong;
                     if (*state).wrap & 4 != 0 && out != 0 {
                         (*state).check = UPDATE!(state, (*state).check, put.sub(out as usize), out);
-                        (*strm).adler = (*state).check as u32;
+                        (*strm).adler = (*state).check as _;
                     }
                     out = left;
                     if (*state).wrap & 4 != 0 && (if cfg!(not(feature = "no_gzip")) && (*state).flags != 0 {
@@ -1591,7 +1591,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
     (*state).total += out as c_ulong;
     if (*state).wrap & 4 != 0 && out != 0 {
         (*state).check = UPDATE!(state, (*state).check, (*strm).next_out.sub(out as usize), out);
-        (*strm).adler = (*state).check as u32;
+        (*strm).adler = (*state).check as _;
     }
     (*strm).data_type = (*state).bits as c_int + (if (*state).last != 0 { 64 } else { 0 }) +
         (if (*state).mode == TYPE { 128 } else { 0 }) +
