@@ -58,7 +58,7 @@ pub unsafe fn crc_fold_init(s: *mut deflate_state) {
 
     CRC_SAVE!(s, xmm_crc0, xmm_crc1, xmm_crc2, xmm_crc3, xmm_crc_part);
 
-    (*(*s).strm).adler = 0;
+    (*(*s).strm).adler = 0 as _;
 }
 
 #[target_feature(enable = "pclmulqdq,sse4.2")]

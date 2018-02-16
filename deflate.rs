@@ -892,7 +892,7 @@ pub unsafe extern "C" fn deflateSetDictionary(
 
     /* when using zlib wrappers, compute Adler-32 for provided dictionary */
     if wrap == 1 {
-        (*strm).adler = (functable.adler32)((*strm).adler, dictionary, dictLength as usize);
+        (*strm).adler = (functable.adler32)((*strm).adler as u32, dictionary, dictLength as usize) as _;
     }
     (*s).wrap = 0;                  /* avoid computing Adler-32 in read_buf */
 
@@ -989,7 +989,7 @@ pub unsafe extern "C" fn deflateResetKeep(strm: *mut z_stream) -> c_int {
     if cfg!(not(feature = "no_gzip")) && (*s).wrap == 2 {
         crc_reset(s);
     } else {
-        (*strm).adler = (functable.adler32)(0, core::ptr::null_mut(), 0);
+        (*strm).adler = (functable.adler32)(0, core::ptr::null_mut(), 0) as _;
     }
     (*s).last_flush = Z_NO_FLUSH;
 
@@ -1278,8 +1278,8 @@ pub unsafe fn flush_pending(strm: *mut z_stream) {
 macro_rules! HCRC_UPDATE {
     ($strm:expr, $s:expr, $beg:expr) => {
         if (*(*$s).gzhead).hcrc != 0 && (*$s).pending > $beg {
-            (*$strm).adler = crc32((*$strm).adler, (*$s).pending_buf.add($beg as usize),
-                                   (*$s).pending - $beg);
+            (*$strm).adler = crc32((*$strm).adler as u32, (*$s).pending_buf.add($beg as usize),
+                                   (*$s).pending - $beg) as _;
         }
     };
 }
@@ -1366,7 +1366,7 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: c_int) -> c_int {
             putShortMSB(s, ((*strm).adler >> 16) as u16);
             putShortMSB(s, (*strm).adler as u16);
         }
-        (*strm).adler = (functable.adler32)(0, core::ptr::null_mut(), 0);
+        (*strm).adler = (functable.adler32)(0, core::ptr::null_mut(), 0) as _;
         (*s).status = BUSY_STATE;
 
         /* Compression must start with an empty pending buffer */
@@ -1429,7 +1429,7 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: c_int) -> c_int {
                     put_byte!(s, ((*(*s).gzhead).extra_len >> 8) & 0xff);
                 }
                 if (*(*s).gzhead).hcrc != 0 {
-                    (*strm).adler = crc32((*strm).adler, (*s).pending_buf, (*s).pending);
+                    (*strm).adler = crc32((*strm).adler as u32, (*s).pending_buf, (*s).pending) as _;
                 }
                 (*s).gzindex = 0;
                 (*s).status = EXTRA_STATE;
@@ -1741,7 +1741,7 @@ pub unsafe fn read_buf(strm: *mut z_stream, buf: *mut c_uchar, size: c_uint) -> 
     } else {
         copy_nonoverlapping((*strm).next_in, buf, len as usize);
         if (*state).wrap == 1 {
-            (*strm).adler = (functable.adler32)((*strm).adler, buf, len as usize);
+            (*strm).adler = (functable.adler32)((*strm).adler as u32, buf, len as usize) as _;
         }
     }
     (*strm).next_in = (*strm).next_in.add(len as usize);
