@@ -8,7 +8,7 @@
 use core::arch::aarch64::*;
 use core::ffi::c_uchar;
 
-pub unsafe fn crc32_acle(crc: u32, mut buf: *const c_uchar, mut len: usize) -> u32 {
+pub unsafe fn crc32_acle(crc: u32, mut buf: *const c_uchar, mut len: u64) -> u32 {
     let mut c: u32;
     let mut buf2: *const u16;
     let mut buf4: *const u32;
