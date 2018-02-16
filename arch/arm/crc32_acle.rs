@@ -22,7 +22,7 @@ crc32!(__crc32b, "crc32b", u8);
 crc32!(__crc32h, "crc32h", u16);
 crc32!(__crc32w, "crc32w", u32);
 
-pub unsafe fn crc32_acle(crc: u32, mut buf: *const c_uchar, mut len: usize) -> u32 {
+pub unsafe fn crc32_acle(crc: u32, mut buf: *const c_uchar, mut len: u64) -> u32 {
     let mut c: u32;
     let mut buf2: *const u16;
     let mut buf4: *const u32;
