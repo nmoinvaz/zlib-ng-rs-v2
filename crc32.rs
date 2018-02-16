@@ -21,12 +21,11 @@
   DYNAMIC_CRC_TABLE and MAKECRCH can be #defined to write out crc32.rs.
  */
 
-#[cfg(all(any(target_arch = "arm", target_arch = "aarch64"), any(target_feature = "crc", feature = "arm_acle_crc_hash")))]
-use crate::crc32_acle::crc32_acle;
 #[cfg(not(feature = "x86_pclmulqdq_crc"))]
 use crate::deflate::deflate_state;
+use crate::functable::functable;
 use crate::zutil::*;
-use core::ffi::{c_uchar, c_void};
+use core::ffi::c_uchar;
 #[cfg(not(feature = "x86_pclmulqdq_crc"))]
 use core::ffi::c_ulong;
 #[cfg(not(feature = "x86_pclmulqdq_crc"))]
@@ -606,26 +605,11 @@ pub unsafe extern "C" fn crc32_z(crc: u32, buf: *const c_uchar, len: usize) -> u
         return 0;
     }
 
-    #[cfg(feature = "dynamic_crc_table")]
-    if (&raw const crc_table_empty).read_volatile() {
-        make_crc_table();
-    }
-
-    if size_of::<*const c_void>() == size_of::<isize>() {
-        #[cfg(target_endian = "little")]
-        #[cfg(all(any(target_arch = "arm", target_arch = "aarch64"), any(target_feature = "crc", feature = "arm_acle_crc_hash")))]
-        return crc32_acle(crc, buf, len);
-        #[cfg(not(all(any(target_arch = "arm", target_arch = "aarch64"), any(target_feature = "crc", feature = "arm_acle_crc_hash"))))]
-        return crc32_little(crc, buf, len);
-        #[cfg(target_endian = "big")]
-        return crc32_big(crc, buf, len);
-    }
-
-    crc32_generic(crc, buf, len as z_off64_t)
+    (functable.crc32)(crc, buf, len as u64)
 }
 
 /* ========================================================================= */
-unsafe fn crc32_generic(mut crc: u32, mut buf: *const c_uchar, mut len: z_off64_t) -> u32 {
+pub unsafe fn crc32_generic(mut crc: u32, mut buf: *const c_uchar, mut len: u64) -> u32 {
     macro_rules! DO1 {
         () => {
             crc = crc_table[0][((crc ^ *buf as u32) & 0xff) as usize] as u32 ^ (crc >> 8);
@@ -665,7 +649,7 @@ pub unsafe extern "C" fn crc32(crc: u32, buf: *const c_uchar, len: u32) -> u32 {
 
 /* ========================================================================= */
 #[cfg(target_endian = "little")]
-unsafe fn crc32_little(crc: u32, mut buf: *const c_uchar, mut len: usize) -> u32 {
+pub unsafe fn crc32_little(crc: u32, mut buf: *const c_uchar, mut len: u64) -> u32 {
     let mut c: u32;
     let mut buf4: *const u32;
 
@@ -713,7 +697,7 @@ unsafe fn crc32_little(crc: u32, mut buf: *const c_uchar, mut len: usize) -> u32
 
 /* ========================================================================= */
 #[cfg(target_endian = "big")]
-unsafe fn crc32_big(crc: u32, mut buf: *const c_uchar, mut len: usize) -> u32 {
+pub unsafe fn crc32_big(crc: u32, mut buf: *const c_uchar, mut len: u64) -> u32 {
     let mut c: u32;
     let mut buf4: *const u32;
 
