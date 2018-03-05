@@ -1709,7 +1709,7 @@ pub unsafe extern "C" fn inflateGetHeader(strm: *mut z_stream, head: gz_headerp)
    called again with more data and the *have state.  *have is initialized to
    zero for the first call.
  */
-unsafe fn syncsearch(have: *mut u32, buf: *const c_uchar, len: u32) -> c_uint {
+unsafe fn syncsearch(have: *mut u32, buf: *const c_uchar, len: u32) -> u32 {
     let mut got: u32;
     let mut next: u32;
 
