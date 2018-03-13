@@ -5,16 +5,12 @@
 
 /* @(#) $Id$ */
 
+use z::zbuild::*;
 use z::zlib::*;
 use std::ffi::{CStr, CString, c_int, c_uchar, c_uint, c_ulong};
 #[cfg(feature = "with_gzfileop")]
 use std::ffi::{c_char, c_void};
 use std::process::exit;
-
-#[cfg(feature = "zlib_compat")]
-type z_size_t = c_ulong;
-#[cfg(not(feature = "zlib_compat"))]
-type z_size_t = usize;
 
 macro_rules! CHECK_ERR {
     ($err:expr, $msg:expr) => {

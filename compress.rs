@@ -5,15 +5,9 @@
 
 /* @(#) $Id$ */
 
+use crate::zbuild::*;
 use crate::zlib::*;
 use core::ffi::{c_int, c_uchar, c_uint};
-#[cfg(feature = "zlib_compat")]
-use core::ffi::c_ulong;
-
-#[cfg(feature = "zlib_compat")]
-type z_size_t = c_ulong;
-#[cfg(not(feature = "zlib_compat"))]
-type z_size_t = usize;
 
 /* ===========================================================================
      Compresses the source buffer into the destination buffer. The level
