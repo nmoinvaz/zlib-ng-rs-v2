@@ -187,7 +187,7 @@ CYGWIN* | Cygwin* | cygwin*)
              SHAREDLIB=cygz$shared_ext
            fi
            SHAREDTARGET=$SHAREDLIB
-           IMPORTLIB='${LIBNAME}.dll.a'
+           IMPORTLIB="${LIBNAME}.dll.a"
            LDSHARED=${LDSHARED-"$CARGO rustc --crate-type cdylib"}
            LDSHAREDFLAGS=""
            STRIP='strip'
@@ -203,7 +203,7 @@ MSYS* | msys*)
              SHAREDLIB=msys-z$shared_ext
            fi
            SHAREDTARGET=$SHAREDLIB
-           IMPORTLIB='${LIBNAME}.dll.a'
+           IMPORTLIB="${LIBNAME}.dll.a"
            LDSHARED=${LDSHARED-"$CARGO rustc --crate-type cdylib"}
            LDSHAREDFLAGS=""
            STRIP='strip'
@@ -215,7 +215,7 @@ MINGW* | mingw*)
            SHAREDLIBV=''
            SHAREDLIB=${LIBNAME}-$VER1$shared_ext
            SHAREDTARGET=$SHAREDLIB
-           IMPORTLIB='${LIBNAME}.dll.a'
+           IMPORTLIB="${LIBNAME}.dll.a"
            LDSHARED=${LDSHARED-"$CARGO rustc --crate-type cdylib"}
            LDSHAREDFLAGS=""
            STRIP='strip'
