@@ -78,5 +78,7 @@ mod uncompr;
 #[cfg(feature = "x86_cpuid")]
 #[path = "arch/x86/x86.rs"]
 mod x86;
+#[doc(hidden)]
+pub mod zbuild;
 pub mod zconf;
 pub mod zlib;
