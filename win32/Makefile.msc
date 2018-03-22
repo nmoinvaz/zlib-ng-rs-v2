@@ -32,15 +32,21 @@ FEATURES = x86_pclmulqdq_crc x86_sse2_fill_window x86_cpuid x86_sse4_2_crc_hash 
 ARFLAGS = -nologo
 DEFFILE = zlib.def
 WITH_GZFILEOP =
+ZLIB_COMPAT =
 
-!if "$(WITH_GZFILEOP)" != ""
-FEATURES = $(FEATURES) with_gzfileop
+!if "$(ZLIB_COMPAT)" != ""
+WITH_GZFILEOP = yes
+FEATURES = $(FEATURES) zlib_compat
 DEFFILE = zlibcompat.def
 !else
 STATICLIB = zlib-ng.lib
 SHAREDLIB = zlib-ng1.dll
 IMPLIB = zngdll.lib
 DEFFILE = zlib-ng.def
+!endif
+
+!if "$(WITH_GZFILEOP)" != ""
+FEATURES = $(FEATURES) with_gzfileop
 !endif
 
 # targets
