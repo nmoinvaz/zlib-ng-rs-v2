@@ -11,6 +11,11 @@ use std::ffi::{CStr, CString, c_int, c_uchar, c_uint, c_ulong};
 use std::ffi::{c_char, c_void};
 use std::process::exit;
 
+#[cfg(feature = "zlib_compat")]
+type z_size_t = c_ulong;
+#[cfg(not(feature = "zlib_compat"))]
+type z_size_t = usize;
+
 macro_rules! CHECK_ERR {
     ($err:expr, $msg:expr) => {
         if $err != Z_OK {
@@ -48,17 +53,17 @@ static zfree: free_func = None;
  * Test compress() and uncompress()
  */
 unsafe fn test_compress(compr: &mut [c_uchar], uncompr: &mut [c_uchar]) {
-    let mut comprLen: usize = compr.len() as usize;
-    let mut uncomprLen: usize = uncompr.len() as usize;
+    let mut comprLen: z_size_t = compr.len() as z_size_t;
+    let mut uncomprLen: z_size_t = uncompr.len() as z_size_t;
     let mut err: c_int;
     let len: usize = hello.count_bytes() as usize + 1;
 
-    err = compress(compr.as_mut_ptr(), (&raw mut comprLen).cast(), hello.as_ptr() as *const c_uchar, len as _);
+    err = compress(compr.as_mut_ptr(), &mut comprLen, hello.as_ptr() as *const c_uchar, len as z_size_t);
     CHECK_ERR!(err, "compress");
 
     strcpy(uncompr, c"garbage");
 
-    err = uncompress(uncompr.as_mut_ptr(), (&raw mut uncomprLen).cast(), compr.as_mut_ptr(), comprLen as _);
+    err = uncompress(uncompr.as_mut_ptr(), &mut uncomprLen, compr.as_mut_ptr(), comprLen);
     CHECK_ERR!(err, "uncompress");
 
     if string(uncompr) != hello {
@@ -81,7 +86,7 @@ unsafe fn test_gzio(
     eprintln!("NO_GZCOMPRESS -- gz* functions cannot compress");
     #[cfg(not(feature = "no_gzcompress"))]
     {
-        let uncomprLen: usize = uncompr.len();
+        let uncomprLen: z_size_t = uncompr.len() as z_size_t;
         let mut err: c_int = 0;
         let len: c_int = hello.count_bytes() as c_int + 1;
         let mut file: gzFile;
@@ -328,7 +333,7 @@ unsafe fn test_large_inflate(compr: &mut [c_uchar], uncompr: &mut [c_uchar]) {
 /* ===========================================================================
  * Test deflate() with full flush
  */
-unsafe fn test_flush(compr: &mut [c_uchar], comprLen: &mut usize) {
+unsafe fn test_flush(compr: &mut [c_uchar], comprLen: &mut z_size_t) {
     let mut c_stream: z_stream = std::mem::zeroed(); /* compression stream */
     let mut err: c_int;
     let len: c_int = hello.count_bytes() as c_int + 1;
@@ -357,7 +362,7 @@ unsafe fn test_flush(compr: &mut [c_uchar], comprLen: &mut usize) {
     err = deflateEnd(&mut c_stream);
     CHECK_ERR!(err, "deflateEnd");
 
-    *comprLen = c_stream.total_out;
+    *comprLen = c_stream.total_out as z_size_t;
 }
 
 /* ===========================================================================
@@ -492,11 +497,11 @@ fn main() {
     let argv: Vec<CString> = std::env::args_os()
         .map(|arg| CString::new(arg.into_encoded_bytes()).unwrap())
         .collect();
-    let mut comprLen: usize = 10000 * size_of::<c_int>(); /* don't overflow on MSDOS */
-    let uncomprLen: usize = comprLen;
+    let mut comprLen: z_size_t = 10000 * size_of::<c_int>() as z_size_t; /* don't overflow on MSDOS */
+    let uncomprLen: z_size_t = comprLen;
     static myVersion: &CStr = z::PREFIX2!(VERSION);
-    let mut compr: Vec<c_uchar> = vec![0; comprLen];
-    let mut uncompr: Vec<c_uchar> = vec![0; uncomprLen];
+    let mut compr: Vec<c_uchar> = vec![0; comprLen as usize];
+    let mut uncompr: Vec<c_uchar> = vec![0; uncomprLen as usize];
     /* compr and uncompr are cleared to avoid reading uninitialized
      * data and to ensure that uncompr compresses well.
      */
@@ -528,10 +533,10 @@ fn main() {
         test_large_inflate(&mut compr, &mut uncompr);
 
         test_flush(&mut compr, &mut comprLen);
-        test_sync(&mut compr[..comprLen], &mut uncompr);
+        test_sync(&mut compr[..comprLen as usize], &mut uncompr);
         comprLen = uncomprLen;
 
-        test_dict_deflate(&mut compr[..comprLen]);
-        test_dict_inflate(&mut compr[..comprLen], &mut uncompr);
+        test_dict_deflate(&mut compr[..comprLen as usize]);
+        test_dict_inflate(&mut compr[..comprLen as usize], &mut uncompr);
     }
 }
