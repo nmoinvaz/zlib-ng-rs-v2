@@ -76,6 +76,7 @@ x86_pclmulqdq_crc = []
 x86_quick_strategy = []
 x86_sse2_fill_window = []
 x86_sse4_2_crc_hash = []
+x86_sse4_2_crc_intrin = []
 zlib_compat = []
 zlib_debug = []
 
