@@ -25,15 +25,21 @@ pub static mut x86_cpu_has_pclmulqdq: c_int = 0;
 pub static mut x86_cpu_has_tzcnt: c_int = 0;
 
 pub unsafe fn x86_check_features() {
+    let CpuidResult { eax: maxbasic, .. } = __cpuid(0);
+
     let CpuidResult { ecx, edx, .. } = __cpuid(1);
 
     x86_cpu_has_sse2 = (edx & 0x4000000) as c_int;
     x86_cpu_has_sse42 = (ecx & 0x100000) as c_int;
     x86_cpu_has_pclmulqdq = (ecx & 0x2) as c_int;
 
-    let CpuidResult { ebx, .. } = __cpuid(7);
+    if maxbasic >= 7 {
+        let CpuidResult { ebx, .. } = __cpuid(7);
 
-    // check BMI1 bit
-    // Reference: https://software.intel.com/sites/default/files/article/405250/how-to-detect-new-instruction-support-in-the-4th-generation-intel-core-processor-family.pdf
-    x86_cpu_has_tzcnt = (ebx & 0x8) as c_int;
+        // check BMI1 bit
+        // Reference: https://software.intel.com/sites/default/files/article/405250/how-to-detect-new-instruction-support-in-the-4th-generation-intel-core-processor-family.pdf
+        x86_cpu_has_tzcnt = (ebx & 0x8) as c_int;
+    } else {
+        x86_cpu_has_tzcnt = 0;
+    }
 }
