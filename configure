@@ -464,11 +464,27 @@ arm | armv[3467]l | armv4b | armv4tl | armv5tel | armv5tejl | armv[67]hl | armv7
   ARCHDIR=arch/arm
 
   case "$ARCH" in
+  armv[345]*)
+    if test $buildacle -eq 1; then
+      echo ACLE support not available
+    fi
+    if test $buildneon -eq 1; then
+      echo NEON support not available
+    fi;;
   armv6l | armv6hl)
+    if test $buildacle -eq 1; then
+      echo ACLE support not available
+    fi
+    if test $buildneon -eq 1; then
+      echo NEON support not available
+    fi
     # Tests done on Raspberry pi (armv6hl) indicate that UNALIGNED_OK and UNROLL_LESS both
     # provide performance improvements, totaling about 1.5% for the two.
     CARGOFLAGS="$CARGOFLAGS --features unaligned_ok,unroll_less";;
   arm | armv7*)
+    if test $buildacle -eq 1; then
+      echo ACLE support not available
+    fi
     if test $buildneon -eq 1; then
       CARGOFLAGS="$CARGOFLAGS --features arm_neon_adler32"
     fi
@@ -477,6 +493,9 @@ arm | armv[3467]l | armv4b | armv4tl | armv5tel | armv5tejl | armv[67]hl | armv7
     fi
     CARGOFLAGS="$CARGOFLAGS --features unaligned_ok,unroll_less";;
   armv8-a | armv8-a+simd)
+    if test $buildacle -eq 1; then
+      echo ACLE support not available
+    fi
     if test $buildneon -eq 1; then
       CARGOFLAGS="$CARGOFLAGS --features arm_neon_adler32"
     fi
