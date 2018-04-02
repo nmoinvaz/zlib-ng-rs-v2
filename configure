@@ -105,8 +105,11 @@ case "$CARGOFLAGS" in
   RUST_ARCH=`${RUSTC-rustc} -vV | sed -n 's/^host: \([^-]*\).*/\1/p'`
   case $RUST_ARCH in
     i386 | i486 | i586 | i686 | x86_64) ARCH=$RUST_ARCH;;
-    aarch64) ARCH=aarch64;;
+    aarch64 | aarch64_be) ARCH=aarch64;;
     arm*)
+      if test $ARCH = armv8l; then
+        ARCH=armv8-a
+      fi
       if test $buildacle -eq 1; then
         ARCH=armv8-a+crc
       fi;;
