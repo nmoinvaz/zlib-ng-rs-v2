@@ -114,8 +114,10 @@ if test $native -eq 1 && test $cover -eq 0; then
   CARGO="env RUSTFLAGS=-Ctarget-cpu=native $CARGO"
 fi
 CARGOFLAGS=${CARGOFLAGS-"--release"}
+cross=0
 case "$CARGOFLAGS" in
-*--target[\ =]*) ARCH=`echo "$CARGOFLAGS" | sed -e 's/.*--target[ =]*\([^-]*\)-.*/\1/'`;;
+*--target[\ =]*) ARCH=`echo "$CARGOFLAGS" | sed -e 's/.*--target[ =]*\([^-]*\)-.*/\1/'`
+  cross=1;;
 *)              ARCH=`uname -m`
 # Re-check arch, since the default target of rustc can differ
   RUST_ARCH=`${RUSTC-rustc} -vV | sed -n 's/^host: \([^-]*\).*/\1/p'`
@@ -458,6 +460,7 @@ i386 | i486 | i586 | i686 | x86_64)
 
 # ARM specific optimizations
 arm | armv[3467]l | armv4b | armv4tl | armv5tel | armv5tejl | armv[67]hl | armv7hnl | armv[78]-a | armv8-a+* | armv8.[1234]-a | armv8.[1234]-a+*)
+  test $cross -eq 1 && QEMU_ARCH=arm
   ARCHDIR=arch/arm
 
   case "$ARCH" in
@@ -490,6 +493,7 @@ arm | armv[3467]l | armv4b | armv4tl | armv5tel | armv5tejl | armv[67]hl | armv7
 
 # 64-bit ARM specific optimizations
 aarch64)
+  test $cross -eq 1 && QEMU_ARCH=aarch64
   ARCHDIR=arch/aarch64
   if test $buildacle -eq 1; then
     if test $native -eq 0 && test $cover -eq 0; then
@@ -501,6 +505,13 @@ aarch64)
     CARGOFLAGS="$CARGOFLAGS --features arm_neon_adler32"
   fi
   CARGOFLAGS="$CARGOFLAGS --features unaligned_ok,unroll_less";;
+
+powerpc)
+  test $cross -eq 1 && QEMU_ARCH=ppc;;
+powerpc64)
+  test $cross -eq 1 && QEMU_ARCH=ppc64;;
+*)
+  test $cross -eq 1 && QEMU_ARCH=$ARCH;;
 esac
 
 echo "ARCH: $ARCH"
@@ -582,6 +593,7 @@ sed < $SRCDIR/Makefile.in "
 # Generate Makefile in test dir
 mkdir -p test
 if test $compat -eq 1; then COMPATTESTS="compattests"; fi
+if test $QEMU_ARCH; then QEMU_RUN="qemu-$QEMU_ARCH -L /usr/${CHOST}/"; fi
 sed < $SRCDIR/test/Makefile.in "
 /^CARGO *=/s#=.*#=$CARGO#
 /^CARGOFLAGS *=/s#=.*#=$CARGOFLAGS#
@@ -591,6 +603,7 @@ sed < $SRCDIR/test/Makefile.in "
 /^SRCDIR *=/s#=.*#=$SRCDIR/test#
 /^SRCTOP *=/s#=.*#=$SRCDIR#
 /^COMPATTESTS *=/s#=.*#=$COMPATTESTS#
+/^QEMU_RUN *=/s#=.*#=$QEMU_RUN#
 " > test/Makefile
 
 sed < $SRCDIR/zlib.pc.in "
