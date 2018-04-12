@@ -28,4 +28,63 @@ matrix:
     - os: osx
       env: BUILDDIR=../build TOOL="cmake ../zlib-ng"
 
+    # Cross compiling for arm variants
+    - os: linux
+      addons:
+        apt:
+          packages:
+            - qemu
+            - gcc-aarch64-linux-gnu
+            - libc-dev-arm64-cross
+      # For all aarch64 implementations NEON is mandatory, while crypto/crc are not.
+      # So for aarch64 NEON should be automatically enabled, and "acle" should be explicitly defined
+      env: CHOST=aarch64-linux-gnu RUST_TARGET=aarch64-unknown-linux-gnu BUILDDIR=. TOOL="./configure --warn --zlib-compat"
+    # Hard-float subsets
+    - os: linux
+      addons:
+        apt:
+          packages:
+            - qemu
+            - gcc-arm-linux-gnueabihf
+            - libc-dev-armhf-cross
+      env: CHOST=arm-linux-gnueabihf RUST_TARGET=armv7-unknown-linux-gnueabihf BUILDDIR=. TOOL="./configure --warn"
+    - os: linux
+      addons:
+        apt:
+          packages:
+            - qemu
+            - gcc-arm-linux-gnueabihf
+            - libc-dev-armhf-cross
+      env: CHOST=arm-linux-gnueabihf RUST_TARGET=armv7-unknown-linux-gnueabihf BUILDDIR=. TOOL="./configure --warn --zlib-compat --neon"
+    - os: linux
+      addons:
+        apt:
+          packages:
+            - qemu
+            - gcc-arm-linux-gnueabihf
+            - libc-dev-armhf-cross
+      env: CHOST=arm-linux-gnueabihf RUST_TARGET=armv7-unknown-linux-gnueabihf BUILDDIR=. TOOL="./configure --warn --zlib-compat"
+    # Soft-float subset
+    - os: linux
+      addons:
+        apt:
+          packages:
+            - qemu
+            - gcc-arm-linux-gnueabi
+            - libc-dev-armel-cross
+      env: CHOST=arm-linux-gnueabi RUST_TARGET=arm-unknown-linux-gnueabi BUILDDIR=. TOOL="./configure"
+    - os: linux
+      addons:
+        apt:
+          packages:
+            - qemu
+            - gcc-arm-linux-gnueabi
+            - libc-dev-armel-cross
+      env: CHOST=arm-linux-gnueabi RUST_TARGET=arm-unknown-linux-gnueabi BUILDDIR=. TOOL="./configure --zlib-compat"
+
+before_script:
+  - if [ -n "$RUST_TARGET" ]; then rustup target add $RUST_TARGET;
+      export CARGOFLAGS="--release --target $RUST_TARGET" TARGET=target/$RUST_TARGET/release;
+      export CARGO_TARGET_$(echo $RUST_TARGET | tr a-z- A-Z_)_LINKER=$CHOST-gcc; fi
+
 script: mkdir -p $BUILDDIR && cd $BUILDDIR && $TOOL && make -j2 && make test
