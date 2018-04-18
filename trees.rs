@@ -508,7 +508,7 @@ unsafe fn init_block(s: *mut deflate_state) {
     (*s).static_len = 0;
     (*s).opt_len = 0;
     (*s).matches = 0;
-    (*s).last_lit = 0;
+    (*s).sym_next = 0;
 }
 
 const SMALLEST: usize = 1;
@@ -1142,7 +1142,7 @@ pub unsafe fn _tr_flush_block(
         Tracev!(
             "\nopt {}({}) stat {}({}) stored {} lit {} ",
             opt_lenb, (*s).opt_len, static_lenb, (*s).static_len, stored_len,
-            (*s).last_lit
+            (*s).sym_next / 3
         );
 
         if static_lenb <= opt_lenb {
@@ -1206,10 +1206,15 @@ pub unsafe fn _tr_tally(
     mut dist: c_uint, /* distance of matched string */
     lc: c_uint,       /* match length-MIN_MATCH or unmatched char (if dist==0) */
 ) -> c_int {
-    *(*s).d_buf.add((*s).last_lit as usize) = dist as u16;
-    let last_lit = (*s).last_lit;
-    (*s).last_lit += 1;
-    *(*s).l_buf.add(last_lit as usize) = lc as c_uchar;
+    let sym_next = (*s).sym_next;
+    (*s).sym_next += 1;
+    *(*s).sym_buf.add(sym_next as usize) = dist as c_uchar;
+    let sym_next = (*s).sym_next;
+    (*s).sym_next += 1;
+    *(*s).sym_buf.add(sym_next as usize) = (dist >> 8) as c_uchar;
+    let sym_next = (*s).sym_next;
+    (*s).sym_next += 1;
+    *(*s).sym_buf.add(sym_next as usize) = lc as c_uchar;
     if dist == 0 {
         /* lc is the unmatched char */
         (*s).dyn_ltree[lc as usize].fc.freq += 1;
@@ -1227,34 +1232,7 @@ pub unsafe fn _tr_tally(
         (*s).dyn_ltree[_length_code[lc as usize] as usize + LITERALS + 1].fc.freq += 1;
         (*s).dyn_dtree[d_code!(dist) as usize].fc.freq += 1;
     }
-
-    #[cfg(feature = "truncate_block")]
-    {
-        /* Try to guess if it is profitable to stop the current block here */
-        if ((*s).last_lit & 0x1fff) == 0 && (*s).level > 2 {
-            /* Compute an upper bound for the compressed length */
-            let mut out_length: c_ulong = (*s).last_lit as c_ulong * 8;
-            let in_length: c_ulong = ((*s).strstart as core::ffi::c_long - (*s).block_start) as c_ulong;
-            for dcode in 0..D_CODES {
-                out_length += (*s).dyn_dtree[dcode].fc.freq as c_ulong *
-                    (5 + extra_dbits[dcode]) as c_ulong;
-            }
-            out_length >>= 3;
-            Tracev!(
-                "\nlast_lit {}, in {}, out ~{}({}%) ",
-                (*s).last_lit, in_length, out_length,
-                100 - (out_length * 100 / in_length) as core::ffi::c_long
-            );
-            if (*s).matches < (*s).last_lit / 2 && out_length < in_length / 2 {
-                return 1;
-            }
-        }
-    }
-    ((*s).last_lit == (*s).lit_bufsize - 1) as c_int
-    /* We avoid equality with lit_bufsize because of wraparound at 64K
-     * on 16 bit machines and because stored blocks are restricted to
-     * 64K-1 bytes.
-     */
+    ((*s).sym_next == (*s).sym_end) as c_int
 }
 
 /* ===========================================================================
@@ -1267,15 +1245,18 @@ unsafe fn compress_block(
 ) {
     let mut dist: c_uint;   /* distance of matched string */
     let mut lc: c_int;      /* match length or unmatched char (if dist == 0) */
-    let mut lx: c_uint = 0; /* running index in l_buf */
+    let mut sx: c_uint = 0; /* running index in sym_buf */
     let mut code: c_int;    /* the code to send */
     let mut extra: c_int;   /* number of extra bits to send */
 
-    if (*s).last_lit != 0 {
+    if (*s).sym_next != 0 {
         loop {
-            dist = *(*s).d_buf.add(lx as usize) as c_uint;
-            lc = *(*s).l_buf.add(lx as usize) as c_int;
-            lx += 1;
+            dist = *(*s).sym_buf.add(sx as usize) as c_uint & 0xff;
+            sx += 1;
+            dist += (*(*s).sym_buf.add(sx as usize) as c_uint & 0xff) << 8;
+            sx += 1;
+            lc = *(*s).sym_buf.add(sx as usize) as c_int;
+            sx += 1;
             if dist == 0 {
                 send_code!(s, lc, ltree); /* send a literal byte */
                 Tracecv!((lc as u8).is_ascii_graphic(), " '{}' ", lc as u8 as char);
@@ -1300,10 +1281,10 @@ unsafe fn compress_block(
                 }
             } /* literal or match pair ? */
 
-            /* Check that the overlay between pending_buf and d_buf+l_buf is ok: */
-            Assert!((*s).pending < (*s).lit_bufsize + 2 * lx, c"pendingBuf overflow");
+            /* Check that the overlay between pending_buf and sym_buf is ok: */
+            Assert!((*s).pending < (*s).lit_bufsize + sx, c"pendingBuf overflow");
 
-            if !(lx < (*s).last_lit) {
+            if !(sx < (*s).sym_next) {
                 break;
             }
         }
