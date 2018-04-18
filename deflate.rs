@@ -1088,7 +1088,8 @@ pub unsafe extern "C" fn deflatePrime(strm: *mut z_stream, mut bits: c_int, mut 
         return Z_STREAM_ERROR;
     }
     s = (*strm).state as *mut deflate_state;
-    if (*s).sym_buf < (*s).pending_out.wrapping_add((Buf_size as usize + 7) >> 3) {
+    if bits < 0 || bits > 16 ||
+        (*s).sym_buf < (*s).pending_out.wrapping_add((Buf_size as usize + 7) >> 3) {
         return Z_BUF_ERROR;
     }
     loop {
