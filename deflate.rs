@@ -233,7 +233,7 @@ pub struct deflate_state {
     /* Depth of each subtree used as tie breaker for trees of equal frequency
      */
 
-    pub l_buf: *mut c_uchar, /* buffer for literals or lengths */
+    pub sym_buf: *mut c_uchar, /* buffer for distances and literals/lengths */
 
     pub lit_bufsize: c_uint,
     /* Size of match buffer for literals/lengths.  There are 4 reasons for
@@ -255,13 +255,8 @@ pub struct deflate_state {
      *   - I can't count above 4
      */
 
-    pub last_lit: c_uint, /* running index in l_buf */
-
-    pub d_buf: *mut u16,
-    /* Buffer for distances. To simplify the code, d_buf and l_buf have
-     * the same number of elements. To use different lengths, an extra flag
-     * array would be necessary.
-     */
+    pub sym_next: c_uint, /* running index in sym_buf */
+    pub sym_end: c_uint,  /* symbol table full when sym_next reaches this */
 
     pub opt_len: c_ulong,    /* bit length of current block with optimal trees */
     pub static_len: c_ulong, /* bit length of current block with static trees */
@@ -383,12 +378,17 @@ pub(crate) use d_code;
 macro_rules! _tr_tally_lit {
     ($s:expr, $c:expr, $flush:ident) => {{
         let cc: core::ffi::c_uchar = $c;
-        *(*$s).d_buf.add((*$s).last_lit as usize) = 0;
-        let last_lit = (*$s).last_lit;
-        (*$s).last_lit += 1;
-        *(*$s).l_buf.add(last_lit as usize) = cc;
+        let sym_next = (*$s).sym_next;
+        (*$s).sym_next += 1;
+        *(*$s).sym_buf.add(sym_next as usize) = 0;
+        let sym_next = (*$s).sym_next;
+        (*$s).sym_next += 1;
+        *(*$s).sym_buf.add(sym_next as usize) = 0;
+        let sym_next = (*$s).sym_next;
+        (*$s).sym_next += 1;
+        *(*$s).sym_buf.add(sym_next as usize) = cc;
         (*$s).dyn_ltree[cc as usize].fc.freq += 1;
-        $flush = ((*$s).last_lit == (*$s).lit_bufsize - 1) as c_int;
+        $flush = ((*$s).sym_next == (*$s).sym_end) as c_int;
     }};
 }
 #[cfg(not(feature = "zlib_debug"))]
@@ -396,14 +396,19 @@ macro_rules! _tr_tally_dist {
     ($s:expr, $distance:expr, $length:expr, $flush:ident) => {{
         let len: core::ffi::c_uchar = $length as core::ffi::c_uchar;
         let mut dist: u16 = $distance as u16;
-        *(*$s).d_buf.add((*$s).last_lit as usize) = dist;
-        let last_lit = (*$s).last_lit;
-        (*$s).last_lit += 1;
-        *(*$s).l_buf.add(last_lit as usize) = len;
+        let sym_next = (*$s).sym_next;
+        (*$s).sym_next += 1;
+        *(*$s).sym_buf.add(sym_next as usize) = dist as core::ffi::c_uchar;
+        let sym_next = (*$s).sym_next;
+        (*$s).sym_next += 1;
+        *(*$s).sym_buf.add(sym_next as usize) = (dist >> 8) as core::ffi::c_uchar;
+        let sym_next = (*$s).sym_next;
+        (*$s).sym_next += 1;
+        *(*$s).sym_buf.add(sym_next as usize) = len;
         dist = dist.wrapping_sub(1);
         (*$s).dyn_ltree[_length_code[len as usize] as usize + LITERALS + 1].fc.freq += 1;
         (*$s).dyn_dtree[d_code!(dist) as usize].fc.freq += 1;
-        $flush = ((*$s).last_lit == (*$s).lit_bufsize - 1) as c_int;
+        $flush = ((*$s).sym_next == (*$s).sym_end) as c_int;
     }};
 }
 #[cfg(feature = "zlib_debug")]
@@ -737,11 +742,6 @@ pub unsafe extern "C" fn deflateInit2_(
     let mut wrap: c_int = 1;
     static my_version: &CStr = crate::PREFIX2!(VERSION);
 
-    let overlay: *mut u16;
-    /* We overlay pending_buf and d_buf+l_buf. This works since the average
-     * output size for (length,distance) codes is <= 24 bits.
-     */
-
     #[cfg(feature = "x86_cpuid")]
     x86_check_features();
 
@@ -823,9 +823,47 @@ pub unsafe extern "C" fn deflateInit2_(
 
     (*s).lit_bufsize = 1 << (memLevel + 6); /* 16K elements by default */
 
-    overlay = ZALLOC!(strm, (*s).lit_bufsize, size_of::<u16>() + 2) as *mut u16;
-    (*s).pending_buf = overlay as *mut c_uchar;
-    (*s).pending_buf_size = (*s).lit_bufsize as c_ulong * (size_of::<u16>() as c_ulong + 2);
+    /* We overlay pending_buf and sym_buf. This works since the average size
+     * for length/distance pairs over any compressed block is assured to be 31
+     * bits or less.
+     *
+     * Analysis: The longest fixed codes are a length code of 8 bits plus 5
+     * extra bits, for lengths 131 to 257. The longest fixed distance codes are
+     * 5 bits plus 13 extra bits, for distances 16385 to 32768. The longest
+     * possible fixed-codes length/distance pair is then 31 bits total.
+     *
+     * sym_buf starts one-fourth of the way into pending_buf. So there are
+     * three bytes in sym_buf for every four bytes in pending_buf. Each symbol
+     * in sym_buf is three bytes -- two for the distance and one for the
+     * literal/length. As each symbol is consumed, the pointer to the next
+     * sym_buf value to read moves forward three bytes. From that symbol, up to
+     * 31 bits are written to pending_buf. The closest the written pending_buf
+     * bits gets to the next sym_buf symbol to read is just before the last
+     * code is written. At that time, 31*(n-2) bits have been written, just
+     * after 24*(n-2) bits have been consumed from sym_buf. sym_buf starts at
+     * 8*n bits into pending_buf. (Note that the symbol buffer fills when n-1
+     * symbols are written.) The closest the writing gets to what is unread is
+     * then n+14 bits. Here n is lit_bufsize, which is 16384 by default, and
+     * can range from 128 to 32768.
+     *
+     * Therefore, at a minimum, there are 142 bits of space between what is
+     * written and what is read in the overlain buffers, so the symbols cannot
+     * be overwritten by the compressed data. That space is actually 139 bits,
+     * due to the three-bit fixed-code block header.
+     *
+     * That covers the case where either Z_FIXED is specified, forcing fixed
+     * codes, or when the use of fixed codes is chosen, because that choice
+     * results in a smaller compressed block than dynamic codes. That latter
+     * condition then assures that the above analysis also covers all dynamic
+     * blocks. A dynamic-code block will only be chosen to be emitted if it has
+     * fewer bits than a fixed-code block would for the same set of symbols.
+     * Therefore its average symbol length is assured to be less than 31. So
+     * the compressed data for a dynamic block also cannot overwrite the
+     * symbols from which it is being constructed.
+     */
+
+    (*s).pending_buf = ZALLOC!(strm, (*s).lit_bufsize, 4) as *mut c_uchar;
+    (*s).pending_buf_size = (*s).lit_bufsize as c_ulong * 4;
 
     if (*s).window.is_null() || (*s).prev.is_null() || (*s).head.is_null() ||
         (*s).pending_buf.is_null() {
@@ -834,8 +872,12 @@ pub unsafe extern "C" fn deflateInit2_(
         deflateEnd(strm);
         return Z_MEM_ERROR;
     }
-    (*s).d_buf = overlay.add((*s).lit_bufsize as usize / size_of::<u16>());
-    (*s).l_buf = (*s).pending_buf.add((1 + size_of::<u16>()) * (*s).lit_bufsize as usize);
+    (*s).sym_buf = (*s).pending_buf.add((*s).lit_bufsize as usize);
+    (*s).sym_end = ((*s).lit_bufsize - 1) * 3;
+    /* We avoid equality with lit_bufsize*3 because of wraparound at 64K
+     * on 16 bit machines and because stored blocks are restricted to
+     * 64K-1 bytes.
+     */
 
     (*s).level = level;
     (*s).strategy = strategy;
@@ -1050,7 +1092,7 @@ pub unsafe extern "C" fn deflatePrime(strm: *mut z_stream, mut bits: c_int, mut 
         return Z_STREAM_ERROR;
     }
     s = (*strm).state as *mut deflate_state;
-    if ((*s).d_buf as *mut c_uchar) < (*s).pending_out.wrapping_add((Buf_size as usize + 7) >> 3) {
+    if (*s).sym_buf < (*s).pending_out.wrapping_add((Buf_size as usize + 7) >> 3) {
         return Z_BUF_ERROR;
     }
     loop {
@@ -1671,7 +1713,6 @@ pub unsafe extern "C" fn deflateEnd(strm: *mut z_stream) -> c_int {
 pub unsafe extern "C" fn deflateCopy(dest: *mut z_stream, source: *mut z_stream) -> c_int {
     let ds: *mut deflate_state;
     let ss: *mut deflate_state;
-    let overlay: *mut u16;
 
     if deflateStateCheck(source) || dest.is_null() {
         return Z_STREAM_ERROR;
@@ -1692,8 +1733,7 @@ pub unsafe extern "C" fn deflateCopy(dest: *mut z_stream, source: *mut z_stream)
     (*ds).window = ZALLOC!(dest, (*ds).w_size, 2 * size_of::<c_uchar>()) as *mut c_uchar;
     (*ds).prev = ZALLOC!(dest, (*ds).w_size, size_of::<Pos>()) as *mut Pos;
     (*ds).head = ZALLOC!(dest, (*ds).hash_size, size_of::<Pos>()) as *mut Pos;
-    overlay = ZALLOC!(dest, (*ds).lit_bufsize, size_of::<u16>() + 2) as *mut u16;
-    (*ds).pending_buf = overlay as *mut c_uchar;
+    (*ds).pending_buf = ZALLOC!(dest, (*ds).lit_bufsize, 4) as *mut c_uchar;
 
     if (*ds).window.is_null() || (*ds).prev.is_null() || (*ds).head.is_null() ||
         (*ds).pending_buf.is_null() {
@@ -1707,8 +1747,7 @@ pub unsafe extern "C" fn deflateCopy(dest: *mut z_stream, source: *mut z_stream)
     copy_nonoverlapping((*ss).pending_buf, (*ds).pending_buf, (*ds).pending_buf_size as usize);
 
     (*ds).pending_out = (*ds).pending_buf.offset((*ss).pending_out.offset_from((*ss).pending_buf));
-    (*ds).d_buf = overlay.add((*ds).lit_bufsize as usize / size_of::<u16>());
-    (*ds).l_buf = (*ds).pending_buf.add((1 + size_of::<u16>()) * (*ds).lit_bufsize as usize);
+    (*ds).sym_buf = (*ds).pending_buf.add((*ds).lit_bufsize as usize);
 
     (*ds).l_desc.dyn_tree = &raw mut (*ds).dyn_ltree as *mut ct_data;
     (*ds).d_desc.dyn_tree = &raw mut (*ds).dyn_dtree as *mut ct_data;
@@ -2210,7 +2249,7 @@ unsafe fn deflate_rle(s: *mut deflate_state, flush: c_int) -> block_state {
         FLUSH_BLOCK!(s, true);
         return finish_done;
     }
-    if (*s).last_lit != 0 {
+    if (*s).sym_next != 0 {
         FLUSH_BLOCK!(s, false);
     }
     block_done
@@ -2250,7 +2289,7 @@ unsafe fn deflate_huff(s: *mut deflate_state, flush: c_int) -> block_state {
         FLUSH_BLOCK!(s, true);
         return finish_done;
     }
-    if (*s).last_lit != 0 {
+    if (*s).sym_next != 0 {
         FLUSH_BLOCK!(s, false);
     }
     block_done
