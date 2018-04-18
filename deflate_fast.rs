@@ -125,7 +125,7 @@ pub unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
         FLUSH_BLOCK!(s, true);
         return finish_done;
     }
-    if (*s).last_lit != 0 {
+    if (*s).sym_next != 0 {
         FLUSH_BLOCK!(s, false);
     }
     block_done
