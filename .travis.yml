@@ -28,6 +28,15 @@ matrix:
     - os: osx
       env: BUILDDIR=../build TOOL="cmake ../zlib-ng"
 
+    # compiling for linux-ppc64le variants
+    - os: linux-ppc64le
+      env: BUILDDIR=. TOOL="cmake ."
+    - os: linux-ppc64le
+      env: BUILDDIR=../build TOOL="cmake ../zlib-ng"
+
+    - os: linux-ppc64le
+      env: BUILDDIR=. TOOL="./configure --warn --zlib-compat"
+
     # Cross compiling for arm variants
     - os: linux
       addons:
