@@ -124,8 +124,10 @@ add_feature(have_builtin_ctzl)
 add_debug_feature(zlib_debug)
 
 check_target_feature(sse2 HAVE_SSE2_INTRIN)
+
 check_target_feature(sse4.2 HAVE_SSE42_INTRIN)
 check_target_feature(sse4.2 HAVE_SSE42CRC_INTRIN)
+
 if(NOT (APPLE AND ${ARCH} MATCHES "i386"))
     # the pclmul code currently crashes on Mac in 32bit mode. Avoid for now.
     check_target_feature(pclmulqdq HAVE_PCLMULQDQ_INTRIN)
