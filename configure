@@ -454,6 +454,15 @@ fi
 
 fi
 
+# Check whether the target feature neon is available
+if ${RUSTC-rustc} --print target-features 2>/dev/null | grep -q '^ *neon '; then
+  NEON_AVAILABLE=1
+  echo "Check whether neon is available ... Yes." | tee -a configure.log
+else
+  NEON_AVAILABLE=0
+  echo "Check whether neon is available ... No." | tee -a configure.log
+fi
+
 ARCHDIR=arch/generic
 
 # Set ARCH specific features
@@ -553,6 +562,9 @@ arm | armv[3467]l | armv4b | armv4tl | armv5tel | armv5tejl | armv[67]hl | armv7
       echo ACLE support not available
     fi
     if test $buildneon -eq 1; then
+      if test $NEON_AVAILABLE -eq 1 && test $native -eq 0 && test $cover -eq 0; then
+        CARGO="env RUSTFLAGS=-Ctarget-feature=+neon $CARGO"
+      fi
       CARGOFLAGS="$CARGOFLAGS --features arm_neon_adler32"
     fi
     CARGOFLAGS="$CARGOFLAGS --features unaligned_ok,unroll_less";;
@@ -561,7 +573,11 @@ arm | armv[3467]l | armv4b | armv4tl | armv5tel | armv5tejl | armv[67]hl | armv7
       CARGOFLAGS="$CARGOFLAGS --features arm_neon_adler32"
     fi
     if test $native -eq 0 && test $cover -eq 0; then
-      CARGO="env RUSTFLAGS=-Ctarget-feature=+crc $CARGO"
+      if test $buildneon -eq 1 && test $NEON_AVAILABLE -eq 1; then
+        CARGO="env RUSTFLAGS=-Ctarget-feature=+crc,+neon $CARGO"
+      else
+        CARGO="env RUSTFLAGS=-Ctarget-feature=+crc $CARGO"
+      fi
     fi
     CARGOFLAGS="$CARGOFLAGS --features arm_acle_crc_hash,unaligned_ok,unroll_less";;
   esac;;
