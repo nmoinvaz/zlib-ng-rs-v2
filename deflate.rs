@@ -892,7 +892,7 @@ pub unsafe extern "C" fn deflateSetDictionary(
 
     /* when using zlib wrappers, compute Adler-32 for provided dictionary */
     if wrap == 1 {
-        (*strm).adler = (functable.adler32)((*strm).adler as u32, dictionary, dictLength as usize) as _;
+        (*strm).adler = (functable.get().adler32)((*strm).adler as u32, dictionary, dictLength as usize) as _;
     }
     (*s).wrap = 0;                  /* avoid computing Adler-32 in read_buf */
 
@@ -913,14 +913,14 @@ pub unsafe extern "C" fn deflateSetDictionary(
     next = (*strm).next_in;
     (*strm).avail_in = dictLength;
     (*strm).next_in = dictionary;
-    (functable.fill_window)(s);
+    (functable.get().fill_window)(s);
     while (*s).lookahead >= MIN_MATCH {
         str = (*s).strstart;
         n = (*s).lookahead - (MIN_MATCH - 1);
-        (functable.insert_string)(s, str as Pos, n);
+        (functable.get().insert_string)(s, str as Pos, n);
         (*s).strstart = str + n;
         (*s).lookahead = MIN_MATCH - 1;
-        (functable.fill_window)(s);
+        (functable.get().fill_window)(s);
     }
     (*s).strstart += (*s).lookahead;
     (*s).block_start = (*s).strstart as c_long;
@@ -989,7 +989,7 @@ pub unsafe extern "C" fn deflateResetKeep(strm: *mut z_stream) -> c_int {
     if cfg!(not(feature = "no_gzip")) && (*s).wrap == 2 {
         crc_reset(s);
     } else {
-        (*strm).adler = (functable.adler32)(0, core::ptr::null_mut(), 0) as _;
+        (*strm).adler = (functable.get().adler32)(0, core::ptr::null_mut(), 0) as _;
     }
     (*s).last_flush = Z_NO_FLUSH;
 
@@ -1366,7 +1366,7 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: c_int) -> c_int {
             putShortMSB(s, ((*strm).adler >> 16) as u16);
             putShortMSB(s, (*strm).adler as u16);
         }
-        (*strm).adler = (functable.adler32)(0, core::ptr::null_mut(), 0) as _;
+        (*strm).adler = (functable.get().adler32)(0, core::ptr::null_mut(), 0) as _;
         (*s).status = BUSY_STATE;
 
         /* Compression must start with an empty pending buffer */
@@ -1741,7 +1741,7 @@ pub unsafe fn read_buf(strm: *mut z_stream, buf: *mut c_uchar, size: c_uint) -> 
     } else {
         copy_nonoverlapping((*strm).next_in, buf, len as usize);
         if (*state).wrap == 1 {
-            (*strm).adler = (functable.adler32)((*strm).adler as u32, buf, len as usize) as _;
+            (*strm).adler = (functable.get().adler32)((*strm).adler as u32, buf, len as usize) as _;
         }
     }
     (*strm).next_in = (*strm).next_in.add(len as usize);
@@ -1871,7 +1871,7 @@ pub unsafe fn fill_window_c(s: *mut deflate_state) {
             let str: c_uint = (*s).strstart - (*s).insert;
             (*s).ins_h = *(*s).window.add(str as usize) as c_uint;
             if str >= 1 {
-                (functable.insert_string)(s, (str + 2 - MIN_MATCH) as Pos, 1);
+                (functable.get().insert_string)(s, (str + 2 - MIN_MATCH) as Pos, 1);
             }
             const _: () = assert!(MIN_MATCH == 3, "Call insert_string() MIN_MATCH-3 more times");
             let count: c_uint;
@@ -1880,7 +1880,7 @@ pub unsafe fn fill_window_c(s: *mut deflate_state) {
             } else {
                 count = (*s).insert;
             }
-            (functable.insert_string)(s, str as Pos, count);
+            (functable.get().insert_string)(s, str as Pos, count);
             (*s).insert -= count;
         }
         /* If the whole input has less than MIN_MATCH bytes, ins_h is garbage,
@@ -2149,7 +2149,7 @@ unsafe fn deflate_rle(s: *mut deflate_state, flush: c_int) -> block_state {
          * for the longest run, plus one for the unrolled loop.
          */
         if (*s).lookahead <= MAX_MATCH {
-            (functable.fill_window)(s);
+            (functable.get().fill_window)(s);
             if (*s).lookahead <= MAX_MATCH && flush == Z_NO_FLUSH {
                 return need_more;
             }
@@ -2225,7 +2225,7 @@ unsafe fn deflate_huff(s: *mut deflate_state, flush: c_int) -> block_state {
     loop {
         /* Make sure that we have a literal to write. */
         if (*s).lookahead == 0 {
-            (functable.fill_window)(s);
+            (functable.get().fill_window)(s);
             if (*s).lookahead == 0 {
                 if flush == Z_NO_FLUSH {
                     return need_more;
