@@ -605,7 +605,7 @@ pub unsafe extern "C" fn crc32_z(crc: u32, buf: *const c_uchar, len: usize) -> u
         return 0;
     }
 
-    (functable.crc32)(crc, buf, len as u64)
+    (functable.get().crc32)(crc, buf, len as u64)
 }
 
 /* ========================================================================= */
