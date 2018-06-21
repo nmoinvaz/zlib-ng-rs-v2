@@ -35,7 +35,9 @@ use crate::insert_string_sse::insert_string_sse;
 #[cfg(feature = "x86_cpuid")]
 use crate::x86::*;
 use core::ffi::{c_uchar, c_uint, c_void};
+use std::cell::Cell;
 
+#[derive(Clone, Copy)]
 pub struct functable_s {
     pub fill_window: unsafe fn(s: *mut deflate_state),
     pub insert_string: unsafe fn(s: *mut deflate_state, str: Pos, count: c_uint) -> Pos,
@@ -43,49 +45,58 @@ pub struct functable_s {
     pub crc32: unsafe fn(crc: u32, buf: *const c_uchar, len: u64) -> u32,
 }
 
-pub static mut functable: functable_s = functable_s {
-    fill_window: fill_window_stub,
-    insert_string: insert_string_stub,
-    adler32: adler32_stub,
-    crc32: crc32_stub,
-};
+thread_local! {
+    pub static functable: Cell<functable_s> = const {
+        Cell::new(functable_s {
+            fill_window: fill_window_stub,
+            insert_string: insert_string_stub,
+            adler32: adler32_stub,
+            crc32: crc32_stub,
+        })
+    };
+}
 
 /* stub functions */
 unsafe fn insert_string_stub(s: *mut deflate_state, str: Pos, count: c_uint) -> Pos {
+    let mut table: functable_s = functable.get();
     // Initialize default
-    functable.insert_string = insert_string_c;
+    table.insert_string = insert_string_c;
 
     #[cfg(feature = "x86_sse4_2_crc_hash")]
     if x86_cpu_has_sse42 != 0 {
-        functable.insert_string = insert_string_sse;
+        table.insert_string = insert_string_sse;
     }
     #[cfg(feature = "arm_acle_crc_hash")]
     {
-        functable.insert_string = insert_string_acle;
+        table.insert_string = insert_string_acle;
     }
 
-    (functable.insert_string)(s, str, count)
+    functable.set(table);
+    (table.insert_string)(s, str, count)
 }
 
 unsafe fn fill_window_stub(s: *mut deflate_state) {
+    let mut table: functable_s = functable.get();
     // Initialize default
-    functable.fill_window = fill_window_c;
+    table.fill_window = fill_window_c;
 
     #[cfg(feature = "x86_sse2_fill_window")]
     if cfg!(feature = "x86_nocheck_sse2") || x86_cpu_has_sse2 != 0 {
-        functable.fill_window = fill_window_sse;
+        table.fill_window = fill_window_sse;
     }
     #[cfg(any(target_arch = "arm", all(target_arch = "aarch64", not(target_env = "msvc"))))]
     {
-        functable.fill_window = fill_window_arm;
+        table.fill_window = fill_window_arm;
     }
 
-    (functable.fill_window)(s)
+    functable.set(table);
+    (table.fill_window)(s)
 }
 
 unsafe fn adler32_stub(adler: u32, buf: *const c_uchar, len: usize) -> u32 {
+    let mut table: functable_s = functable.get();
     // Initialize default
-    functable.adler32 = adler32_c;
+    table.adler32 = adler32_c;
 
     #[cfg(all(
         any(target_arch = "arm", target_arch = "aarch64"),
@@ -94,13 +105,15 @@ unsafe fn adler32_stub(adler: u32, buf: *const c_uchar, len: usize) -> u32 {
         feature = "arm_neon_adler32"
     ))]
     {
-        functable.adler32 = adler32_neon;
+        table.adler32 = adler32_neon;
     }
 
-    (functable.adler32)(adler, buf, len)
+    functable.set(table);
+    (table.adler32)(adler, buf, len)
 }
 
 unsafe fn crc32_stub(crc: u32, buf: *const c_uchar, len: u64) -> u32 {
+    let mut table: functable_s = functable.get();
     Assert!(size_of::<u64>() >= size_of::<usize>(), c"crc32_z takes size_t but internally we have a uint64_t len");
     /* return a function pointer for optimized arches here after a capability test */
 
@@ -114,20 +127,21 @@ unsafe fn crc32_stub(crc: u32, buf: *const c_uchar, len: u64) -> u32 {
         {
             #[cfg(all(any(target_arch = "arm", target_arch = "aarch64"), any(target_feature = "crc", feature = "arm_acle_crc_hash")))]
             {
-                functable.crc32 = crc32_acle;
+                table.crc32 = crc32_acle;
             }
             #[cfg(not(all(any(target_arch = "arm", target_arch = "aarch64"), any(target_feature = "crc", feature = "arm_acle_crc_hash"))))]
             {
-                functable.crc32 = crc32_little;
+                table.crc32 = crc32_little;
             }
         }
         #[cfg(target_endian = "big")]
         {
-            functable.crc32 = crc32_big;
+            table.crc32 = crc32_big;
         }
     } else {
-        functable.crc32 = crc32_generic;
+        table.crc32 = crc32_generic;
     }
 
-    (functable.crc32)(crc, buf, len)
+    functable.set(table);
+    (table.crc32)(crc, buf, len)
 }
