@@ -71,7 +71,7 @@ unsafe fn insert_match(s: *mut deflate_state, mut r#match: r#match) {
 
             if r#match.match_length != 0 {
                 if r#match.strstart >= r#match.orgstart {
-                    (functable.insert_string)(s, r#match.strstart as Pos, 1);
+                    (functable.get().insert_string)(s, r#match.strstart as Pos, 1);
                 }
             }
         }
@@ -82,9 +82,9 @@ unsafe fn insert_match(s: *mut deflate_state, mut r#match: r#match) {
             if r#match.match_length > 0 {
                 if r#match.strstart >= r#match.orgstart {
                     if r#match.strstart + r#match.match_length - 1 >= r#match.orgstart {
-                        (functable.insert_string)(s, r#match.strstart as Pos, r#match.match_length);
+                        (functable.get().insert_string)(s, r#match.strstart as Pos, r#match.match_length);
                     } else {
-                        (functable.insert_string)(s, r#match.strstart as Pos, r#match.orgstart - r#match.strstart + 1);
+                        (functable.get().insert_string)(s, r#match.strstart as Pos, r#match.orgstart - r#match.strstart + 1);
                     }
                     r#match.strstart += r#match.match_length;
                     r#match.match_length = 0;
@@ -104,7 +104,7 @@ unsafe fn insert_match(s: *mut deflate_state, mut r#match: r#match) {
         #[cfg(feature = "not_tweak_compiler")]
         loop {
             if likely(r#match.strstart >= r#match.orgstart) {
-                (functable.insert_string)(s, r#match.strstart as Pos, 1);
+                (functable.get().insert_string)(s, r#match.strstart as Pos, 1);
             }
             r#match.strstart += 1;
             /* strstart never exceeds WSIZE-MAX_MATCH, so there are
@@ -119,9 +119,9 @@ unsafe fn insert_match(s: *mut deflate_state, mut r#match: r#match) {
         {
             if likely(r#match.strstart >= r#match.orgstart) {
                 if likely(r#match.strstart + r#match.match_length - 1 >= r#match.orgstart) {
-                    (functable.insert_string)(s, r#match.strstart as Pos, r#match.match_length);
+                    (functable.get().insert_string)(s, r#match.strstart as Pos, r#match.match_length);
                 } else {
-                    (functable.insert_string)(s, r#match.strstart as Pos, r#match.orgstart - r#match.strstart + 1);
+                    (functable.get().insert_string)(s, r#match.strstart as Pos, r#match.orgstart - r#match.strstart + 1);
                 }
             }
             r#match.strstart += r#match.match_length;
@@ -133,9 +133,9 @@ unsafe fn insert_match(s: *mut deflate_state, mut r#match: r#match) {
         (*s).ins_h = *(*s).window.add(r#match.strstart as usize) as c_uint;
         if r#match.strstart >= MIN_MATCH - 2 {
             #[cfg(not(feature = "not_tweak_compiler"))]
-            (functable.insert_string)(s, (r#match.strstart + 2 - MIN_MATCH) as Pos, MIN_MATCH - 2);
+            (functable.get().insert_string)(s, (r#match.strstart + 2 - MIN_MATCH) as Pos, MIN_MATCH - 2);
             #[cfg(feature = "not_tweak_compiler")]
-            (functable.insert_string)(s, (r#match.strstart + 2 - MIN_MATCH) as Pos, 1);
+            (functable.get().insert_string)(s, (r#match.strstart + 2 - MIN_MATCH) as Pos, 1);
         }
         #[cfg(feature = "not_tweak_compiler")]
         const _: () = assert!(MIN_MATCH == 3, "Call insert_string() MIN_MATCH-3 more times");
@@ -231,7 +231,7 @@ pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state
          * string following the next current_match.
          */
         if (*s).lookahead < MIN_LOOKAHEAD {
-            (functable.fill_window)(s);
+            (functable.get().fill_window)(s);
             if (*s).lookahead < MIN_LOOKAHEAD && flush == Z_NO_FLUSH {
                 return need_more;
             }
@@ -254,7 +254,7 @@ pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state
         } else {
             hash_head = 0;
             if (*s).lookahead >= MIN_MATCH {
-                hash_head = (functable.insert_string)(s, (*s).strstart as Pos, 1) as IPos;
+                hash_head = (functable.get().insert_string)(s, (*s).strstart as Pos, 1) as IPos;
             }
 
             /* set up the initial match to be a 1 byte literal */
@@ -290,7 +290,7 @@ pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state
         if (*s).lookahead > MIN_LOOKAHEAD &&
             ((current_match.strstart + current_match.match_length) as c_ulong) < (*s).window_size - MIN_LOOKAHEAD as c_ulong {
             (*s).strstart = current_match.strstart + current_match.match_length;
-            hash_head = (functable.insert_string)(s, (*s).strstart as Pos, 1) as IPos;
+            hash_head = (functable.get().insert_string)(s, (*s).strstart as Pos, 1) as IPos;
 
             /* set up the initial match to be a 1 byte literal */
             next_match.match_start = 0;

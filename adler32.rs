@@ -201,14 +201,14 @@ pub unsafe fn adler32_c(mut adler: u32, mut buf: *const c_uchar, mut len: usize)
 #[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_adler32_z"))]
 pub unsafe extern "C" fn adler32_z(adler: u32, buf: *const c_uchar, len: usize) -> u32 {
-    (functable.adler32)(adler, buf, len)
+    (functable.get().adler32)(adler, buf, len)
 }
 
 /* ========================================================================= */
 #[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_adler32"))]
 pub unsafe extern "C" fn adler32(adler: u32, buf: *const c_uchar, len: u32) -> u32 {
-    (functable.adler32)(adler, buf, len as usize)
+    (functable.get().adler32)(adler, buf, len as usize)
 }
 
 /* ========================================================================= */
