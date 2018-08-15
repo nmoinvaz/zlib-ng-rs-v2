@@ -188,7 +188,7 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
                 hash_head = quick_insert_string(s, (*s).strstart as Pos) as IPos;
                 dist = (*s).strstart.wrapping_sub(hash_head);
 
-                if dist.wrapping_sub(1) < (*s).w_size - 1 {
+                if dist > 0 && dist - 1 < (*s).w_size - 1 {
                     match_len = compare258((*s).window.add((*s).strstart as usize),
                                            (*s).window.add(((*s).strstart - dist) as usize)) as c_uint;
 
