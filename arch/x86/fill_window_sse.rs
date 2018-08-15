@@ -52,7 +52,7 @@ pub unsafe fn fill_window_sse(s: *mut deflate_state) {
         if (*s).strstart >= wsize + MAX_DIST!(s) {
 
             copy_nonoverlapping((*s).window.add(wsize as usize), (*s).window, wsize as usize);
-            (*s).match_start = (*s).match_start.wrapping_sub(wsize);
+            (*s).match_start = if (*s).match_start >= wsize { (*s).match_start - wsize } else { 0 };
             (*s).strstart -= wsize; /* we now have strstart >= MAX_DIST */
 
             (*s).block_start -= wsize as c_long;
