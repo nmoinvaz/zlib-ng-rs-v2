@@ -1772,6 +1772,7 @@ unsafe fn lm_init(s: *mut deflate_state) {
     (*s).prev_length = MIN_MATCH - 1;
     (*s).match_length = (*s).prev_length;
     (*s).match_available = 0;
+    (*s).match_start = 0;
     (*s).ins_h = 0;
 }
 
