@@ -191,7 +191,7 @@ unsafe fn fizzle_matches(s: *mut deflate_state, current: &mut r#match, next: &mu
         if n.match_length >= 256 {
             break;
         }
-        if n.match_start <= 0 {
+        if n.match_start <= 1 {
             break;
         }
 
