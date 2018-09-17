@@ -7,7 +7,7 @@ matrix:
     - os: linux
       env: BUILDDIR=. TOOL="./configure --warn"
     - os: linux
-      env: BUILDDIR=. TOOL="./configure --warn --zlib-compat --native"
+      env: BUILDDIR=. TOOL="cmake . -DZLIB_COMPAT=OFF -DWITH_GZFILEOP=ON -DWITH_NEW_STRATEGIES=YES -DWITH_OPTIM=ON"
     - os: linux
       env: BUILDDIR=../build TOOL="../zlib-ng/configure --warn --zlib-compat"
     - os: linux
