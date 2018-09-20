@@ -109,10 +109,6 @@ pub type IPos = c_uint;
  * save space in the various tables. IPos is used only for parameter passing.
  */
 
-#[cfg(feature = "x86_pclmulqdq_crc")]
-#[repr(C, align(16))]
-pub struct aligned_crc0([c_uint; 4 * 5]);
-
 #[repr(C)]
 pub struct deflate_state {
     pub strm: *mut z_stream,    /* pointer back to this zlib stream */
@@ -128,7 +124,7 @@ pub struct deflate_state {
     pub last_flush: c_int,      /* value of flush param for previous deflate call */
 
     #[cfg(feature = "x86_pclmulqdq_crc")]
-    pub crc0: aligned_crc0,
+    pub crc0: [c_uint; 4 * 5],
 
                 /* used by deflate.rs: */
 
