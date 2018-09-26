@@ -678,10 +678,9 @@ unsafe fn gen_bitlen(
             }
             if (*tree.add(m as usize)).dl.len as c_uint != bits {
                 Trace!("code {} bits {}->{}\n", m, (*tree.add(m as usize)).dl.len, bits);
-                (*s).opt_len = (*s).opt_len.wrapping_add(
-                    bits.wrapping_sub((*tree.add(m as usize)).dl.len as c_uint)
-                        .wrapping_mul((*tree.add(m as usize)).fc.freq as c_uint) as c_ulong,
-                );
+                (*s).opt_len = (*s).opt_len.wrapping_add((bits * (*tree.add(m as usize)).fc.freq as c_uint) as c_ulong);
+                (*s).opt_len = (*s).opt_len
+                    .wrapping_sub(((*tree.add(m as usize)).dl.len as c_uint * (*tree.add(m as usize)).fc.freq as c_uint) as c_ulong);
                 (*tree.add(m as usize)).dl.len = bits as u16;
             }
             n -= 1;
