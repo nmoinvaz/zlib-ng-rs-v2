@@ -234,6 +234,8 @@ unsafe fn test_inflate(compr: &mut [c_uchar], uncompr: &mut [c_uchar]) {
     }
 }
 
+static mut diff: c_uint = 0;
+
 /* ===========================================================================
  * Test deflate() with large buffers and dynamic change of compression level
  */
@@ -266,7 +268,8 @@ unsafe fn test_large_deflate(compr: &mut [c_uchar], uncompr: &mut [c_uchar]) {
     /* Feed in already compressed data and switch to no compression: */
     deflateParams(&mut c_stream, Z_NO_COMPRESSION, Z_DEFAULT_STRATEGY);
     c_stream.next_in = compr.as_mut_ptr();
-    c_stream.avail_in = compr.len() as c_uint / 2;
+    diff = c_stream.next_out.offset_from(compr.as_ptr()) as c_uint;
+    c_stream.avail_in = diff;
     err = deflate(&mut c_stream, Z_NO_FLUSH);
     CHECK_ERR!(err, "deflate");
 
@@ -318,7 +321,7 @@ unsafe fn test_large_inflate(compr: &mut [c_uchar], uncompr: &mut [c_uchar]) {
     err = inflateEnd(&mut d_stream);
     CHECK_ERR!(err, "inflateEnd");
 
-    if d_stream.total_out != (2 * uncompr.len() + compr.len() / 2) as usize {
+    if d_stream.total_out != 2 * uncompr.len() + diff as usize {
         eprintln!("bad large inflate: {}", d_stream.total_out);
         exit(1);
     } else {
