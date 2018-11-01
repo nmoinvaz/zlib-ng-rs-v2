@@ -14,10 +14,6 @@ mod adler32;
 #[cfg_attr(target_arch = "arm", path = "arch/arm/adler32_neon.rs")]
 #[cfg_attr(target_arch = "aarch64", path = "arch/aarch64/adler32_neon.rs")]
 mod adler32_neon;
-#[cfg(any(target_arch = "arm", all(target_arch = "aarch64", not(target_env = "msvc"))))]
-#[cfg_attr(target_arch = "arm", path = "arch/arm/armfeature.rs")]
-#[cfg_attr(target_arch = "aarch64", path = "arch/aarch64/armfeature.rs")]
-mod armfeature;
 mod compress;
 mod crc32;
 #[cfg(all(any(target_arch = "arm", target_arch = "aarch64"), any(target_feature = "crc", feature = "arm_acle_crc_hash")))]
@@ -68,7 +64,7 @@ mod inffixed;
 pub mod inflate;
 #[doc(hidden)]
 pub mod inftrees;
-#[cfg(all(any(target_arch = "arm", all(target_arch = "aarch64", target_feature = "crc")), feature = "arm_acle_crc_hash"))]
+#[cfg(feature = "arm_acle_crc_hash")]
 #[cfg_attr(target_arch = "arm", path = "arch/arm/insert_string_acle.rs")]
 #[cfg_attr(target_arch = "aarch64", path = "arch/aarch64/insert_string_acle.rs")]
 mod insert_string_acle;

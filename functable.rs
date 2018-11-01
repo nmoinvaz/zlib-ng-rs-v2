@@ -18,9 +18,9 @@ use crate::adler32_neon::adler32_neon;
 #[cfg(target_endian = "big")]
 use crate::crc32::crc32_big;
 use crate::crc32::crc32_generic;
-#[cfg(target_endian = "little")]
+#[cfg(all(target_endian = "little", not(all(any(target_arch = "arm", target_arch = "aarch64"), any(target_feature = "crc", feature = "arm_acle_crc_hash")))))]
 use crate::crc32::crc32_little;
-#[cfg(all(any(target_arch = "arm", all(target_arch = "aarch64", target_feature = "crc")), feature = "arm_acle_crc_hash"))]
+#[cfg(all(any(target_arch = "arm", target_arch = "aarch64"), any(target_feature = "crc", feature = "arm_acle_crc_hash")))]
 use crate::crc32_acle::crc32_acle;
 use crate::deflate::*;
 use crate::deflate_p::*;
@@ -28,7 +28,7 @@ use crate::deflate_p::*;
 use crate::fill_window_arm::fill_window_arm;
 #[cfg(feature = "x86_sse2_fill_window")]
 use crate::fill_window_sse::fill_window_sse;
-#[cfg(all(any(target_arch = "arm", all(target_arch = "aarch64", target_feature = "crc")), feature = "arm_acle_crc_hash"))]
+#[cfg(feature = "arm_acle_crc_hash")]
 use crate::insert_string_acle::insert_string_acle;
 #[cfg(feature = "x86_sse4_2_crc_hash")]
 use crate::insert_string_sse::insert_string_sse;
@@ -66,8 +66,8 @@ unsafe fn insert_string_stub(s: *mut deflate_state, str: Pos, count: c_uint) -> 
     if x86_cpu_has_sse42 != 0 {
         table.insert_string = insert_string_sse;
     }
-    #[cfg(all(any(target_arch = "arm", all(target_arch = "aarch64", target_feature = "crc")), feature = "arm_acle_crc_hash"))]
-    if crate::armfeature::arm_has_crc32() != 0 {
+    #[cfg(feature = "arm_acle_crc_hash")]
+    {
         table.insert_string = insert_string_acle;
     }
 
@@ -104,7 +104,7 @@ unsafe fn adler32_stub(adler: u32, buf: *const c_uchar, len: usize) -> u32 {
         not(target_env = "msvc"),
         feature = "arm_neon_adler32"
     ))]
-    if crate::armfeature::arm_has_neon() != 0 {
+    {
         table.adler32 = adler32_neon;
     }
 
@@ -125,10 +125,13 @@ unsafe fn crc32_stub(crc: u32, buf: *const c_uchar, len: u64) -> u32 {
     if size_of::<*const c_void>() == size_of::<isize>() {
         #[cfg(target_endian = "little")]
         {
-            table.crc32 = crc32_little;
-            #[cfg(all(any(target_arch = "arm", all(target_arch = "aarch64", target_feature = "crc")), feature = "arm_acle_crc_hash"))]
-            if crate::armfeature::arm_has_crc32() != 0 {
+            #[cfg(all(any(target_arch = "arm", target_arch = "aarch64"), any(target_feature = "crc", feature = "arm_acle_crc_hash")))]
+            {
                 table.crc32 = crc32_acle;
+            }
+            #[cfg(not(all(any(target_arch = "arm", target_arch = "aarch64"), any(target_feature = "crc", feature = "arm_acle_crc_hash"))))]
+            {
+                table.crc32 = crc32_little;
             }
         }
         #[cfg(target_endian = "big")]
