@@ -1152,3 +1152,73 @@ pub unsafe fn copy_with_crc(strm: *mut z_stream, dst: *mut c_uchar, size: c_ulon
     copy_nonoverlapping((*strm).next_in, dst, size as usize);
     (*strm).adler = crc32((*strm).adler as u32, dst, size as u32) as _;
 }
+
+/* ========================================================================= */
+unsafe fn crc32_combine_gen_(op: *mut u32, mut len2: z_off64_t) {
+    let mut row: u32;
+    let mut i: usize;
+
+    #[cfg(feature = "dynamic_crc_table")]
+    if (&raw const crc_table_empty).read_volatile() {
+        make_crc_table();
+    }
+
+    /* if len2 is zero or negative, return the identity matrix */
+    if len2 <= 0 {
+        row = 1;
+        for j in 0..GF2_DIM {
+            *op.add(j) = row;
+            row <<= 1;
+        }
+        return;
+    }
+
+    /* at least one bit in len2 is set -- find it, and copy the operator
+       corresponding to that position into op */
+    i = 0;
+    loop {
+        if len2 & 1 != 0 {
+            for j in 0..GF2_DIM {
+                *op.add(j) = crc_comb[i][j];
+            }
+            break;
+        }
+        len2 >>= 1;
+        i = (i + 1) % GF2_DIM;
+    }
+
+    /* for each remaining bit set in len2 (if any), multiply op by the operator
+       corresponding to that position */
+    loop {
+        len2 >>= 1;
+        i = (i + 1) % GF2_DIM;
+        if len2 == 0 {
+            break;
+        }
+        if len2 & 1 != 0 {
+            for j in 0..GF2_DIM {
+                *op.add(j) = gf2_matrix_times((&raw const crc_comb[i]) as *const u32, *op.add(j));
+            }
+        }
+    }
+}
+
+/* ========================================================================= */
+#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_crc32_combine_gen"))]
+pub unsafe extern "C" fn crc32_combine_gen(op: *mut u32, len2: z_off_t) {
+    crc32_combine_gen_(op, len2 as z_off64_t);
+}
+
+#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_crc32_combine_gen64"))]
+pub unsafe extern "C" fn crc32_combine_gen64(op: *mut u32, len2: z_off64_t) {
+    crc32_combine_gen_(op, len2);
+}
+
+/* ========================================================================= */
+#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_crc32_combine_op"))]
+pub unsafe extern "C" fn crc32_combine_op(crc1: u32, crc2: u32, op: *const u32) -> u32 {
+    gf2_matrix_times(op, crc1) ^ crc2
+}
