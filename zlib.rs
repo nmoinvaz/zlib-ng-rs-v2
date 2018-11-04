@@ -1732,6 +1732,21 @@ pub unsafe extern "C" fn crc32_combine(crc1: u32, crc2: u32, len2: z_off_t) -> u
    len2.
 */
 
+/*
+pub unsafe extern "C" fn crc32_combine_gen(op: *mut u32, len2: z_off_t);
+
+     Generate the operator op corresponding to length len2, to be used with
+   crc32_combine_op(). op must have room for 32 z_crc_t values. (32 is the
+   number of bits in the CRC.)
+*/
+
+pub use crate::crc32::crc32_combine_op;
+/*
+     Give the same result as crc32_combine(), using op in place of len2. op is
+   is generated from len2 by crc32_combine_gen(). This will be faster than
+   crc32_combine() if the generated op is used many times.
+*/
+
 
                         /* various hacks, don't look :) */
 
@@ -1803,9 +1818,12 @@ pub use gzlib::{gzopen, gzseek, gztell, gzoffset};
 pub use crate::adler32::adler32_combine64;
 #[cfg(all(feature = "_largefile64_source", any(target_os = "linux", target_os = "android")))]
 pub use crate::crc32::crc32_combine64;
+#[cfg(all(feature = "_largefile64_source", any(target_os = "linux", target_os = "android")))]
+pub use crate::crc32::crc32_combine_gen64;
 
 pub use crate::adler32::adler32_combine;
 pub use crate::crc32::crc32_combine;
+pub use crate::crc32::crc32_combine_gen;
 
 #[repr(C)]
 pub struct internal_state {
