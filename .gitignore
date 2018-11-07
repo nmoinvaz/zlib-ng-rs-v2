@@ -18,6 +18,7 @@
 /libz.so*
 /libz-ng.so*
 /minigzip
+*_fuzzer
 /minigzip64
 /minigzipsh
 /zlib.pc
