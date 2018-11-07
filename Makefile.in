@@ -15,6 +15,11 @@
 CARGO=cargo
 
 CARGOFLAGS=--release
+WITH_SANITIZERS=
+WITH_MSAN=
+WITH_FUZZERS=
+SANITIZERS_RUSTFLAGS=
+MSAN_RUSTFLAGS=
 TARGET=target/release
 #CARGOFLAGS=--features zlib_debug
 #TARGET=target/debug
@@ -66,11 +71,42 @@ SRCS = $(addprefix $(SRCDIR)/,lib.rs adler32.rs arch/arm/adler32_neon.rs arch/aa
 
 all: static shared
 
-static: example$(EXE) minigzip$(EXE)
+static: example$(EXE) minigzip$(EXE) fuzzers
 
 shared: $(SHAREDTARGET)
 
 check: test
+
+# By default, use our own standalone_fuzz_target_runner.
+# This runner does no fuzzing, but simply executes the inputs
+# provided via parameters.
+# Run e.g. "make all LIB_FUZZING_ENGINE=/path/to/libFuzzer.a"
+# to link the fuzzer(s) against a real fuzzing engine.
+ifneq (,$(LIB_FUZZING_ENGINE))
+  # OSS-Fuzz will define its own value for LIB_FUZZING_ENGINE.
+  WITH_FUZZERS=1
+  FUZZFLAGS = --features with_fuzzers,lib_fuzzing_engine
+  FUZZLDFLAGS = -Clink-arg=$(LIB_FUZZING_ENGINE)
+else
+  FUZZFLAGS = --features with_fuzzers
+  ifeq (1,$(WITH_SANITIZERS))
+  export RUSTFLAGS := $(RUSTFLAGS) $(SANITIZERS_RUSTFLAGS)
+  else
+    ifeq (1,$(WITH_MSAN))
+    export RUSTFLAGS := $(RUSTFLAGS) $(MSAN_RUSTFLAGS)
+    endif
+  endif
+endif
+
+ifeq (1,$(WITH_FUZZERS))
+fuzzers: checksum_fuzzer$(EXE) compress_fuzzer$(EXE) example_small_fuzzer$(EXE) example_large_fuzzer$(EXE) example_flush_fuzzer$(EXE) example_dict_fuzzer$(EXE) minigzip_fuzzer$(EXE)
+else
+fuzzers:
+endif
+
+%_fuzzer$(EXE): $(SRCDIR)/test/fuzz/%_fuzzer.rs $(SRCDIR)/test/fuzz/standalone_fuzz_target_runner.rs $(STATICLIB)
+	$(CARGO) rustc $(CARGOFLAGS) $(FUZZFLAGS) --bin $*_fuzzer -- $(FUZZLDFLAGS)
+	cp $(TARGET)/$@ $@
 
 test: all
 	$(MAKE) -C test
@@ -185,6 +221,8 @@ clean:
 	@if [ -f test/Makefile ]; then $(MAKE) -C test clean; fi
 	$(CARGO) clean --manifest-path $(SRCDIR)/Cargo.toml --target-dir target
 	rm -f *~ example$(EXE) minigzip$(EXE) \
+	   checksum_fuzzer$(EXE) compress_fuzzer$(EXE) example_small_fuzzer$(EXE) example_large_fuzzer$(EXE) \
+	   example_flush_fuzzer$(EXE) example_dict_fuzzer$(EXE) minigzip_fuzzer$(EXE) \
 	   infcover \
 	   $(STATICLIB) $(IMPORTLIB) $(SHAREDLIB) $(SHAREDLIBV) $(SHAREDLIBM) \
 	   foo.gz so_locations \
