@@ -28,6 +28,9 @@ pub type inffast_chunk_t = [u8; 16];
 #[cfg(any(all(target_arch = "arm", target_feature = "neon"), all(target_arch = "aarch64", target_vendor = "apple")))]
 pub const INFFAST_CHUNKSIZE: c_uint = size_of::<inffast_chunk_t>() as c_uint;
 
+pub const INFLATE_FAST_MIN_HAVE: c_uint = 8;
+pub const INFLATE_FAST_MIN_LEFT: c_uint = 258;
+
 /* Return the low n bits of the bit accumulator (n < 16) */
 macro_rules! BITS {
     ($hold:ident, $n:expr) => {
@@ -144,8 +147,8 @@ unsafe fn chunkunroll(mut out: *mut c_uchar, dist: &mut c_uint, len: &mut c_uint
    Entry assumptions:
 
         state->mode == LEN
-        strm->avail_in >= 6
-        strm->avail_out >= 258
+        strm->avail_in >= INFLATE_FAST_MIN_HAVE
+        strm->avail_out >= INFLATE_FAST_MIN_LEFT
         start >= strm->avail_out
         state->bits < 8
 
@@ -162,6 +165,10 @@ unsafe fn chunkunroll(mut out: *mut c_uchar, dist: &mut c_uint, len: &mut c_uint
       and 13 bits for the distance extra.  This totals 48 bits, or six bytes.
       Therefore if strm->avail_in >= 6, then there is enough input to avoid
       checking for available input while decoding.
+
+    - On some architectures, it can be significantly faster (e.g. up to 1.2x
+      faster on x86_64) to load from strm->next_in 64 bits, or 8 bytes, at a
+      time, so INFLATE_FAST_MIN_HAVE == 8.
 
     - The maximum bytes that a single length/distance pair can output is 258
       bytes, which is the maximum length that can be coded.  inflate_fast()
@@ -186,7 +193,45 @@ pub unsafe fn inflate_fast(
     let whave: c_uint;          /* valid bytes in the window */
     let wnext: c_uint;          /* window write index */
     let window: *mut c_uchar;   /* allocated sliding window, if wsize != 0 */
-    let mut hold: u32;          /* local strm->hold */
+
+    /* hold is a local copy of strm->hold. By default, hold satisfies the same
+       invariants that strm->hold does, namely that (hold >> bits) == 0. This
+       invariant is kept by loading bits into hold one byte at a time, like:
+
+       hold |= next_byte_of_input << bits; in++; bits += 8;
+
+       If we need to ensure that bits >= 15 then this code snippet is simply
+       repeated. Over one iteration of the outermost do/while loop, this
+       happens up to six times (48 bits of input), as described in the NOTES
+       above.
+
+       However, on some little endian architectures, it can be significantly
+       faster to load 64 bits once instead of 8 bits six times:
+
+       if (bits <= 16) {
+         hold |= next_8_bytes_of_input << bits; in += 6; bits += 48;
+       }
+
+       Unlike the simpler one byte load, shifting the next_8_bytes_of_input
+       by bits will overflow and lose those high bits, up to 2 bytes' worth.
+       The conservative estimate is therefore that we have read only 6 bytes
+       (48 bits). Again, as per the NOTES above, 48 bits is sufficient for the
+       rest of the iteration, and we will not need to load another 8 bytes.
+
+       Inside this function, we no longer satisfy (hold >> bits) == 0, but
+       this is not problematic, even if that overflow does not land on an 8 bit
+       byte boundary. Those excess bits will eventually shift down lower as the
+       Huffman decoder consumes input, and when new input bits need to be loaded
+       into the bits variable, the same input bits will be or'ed over those
+       existing bits. A bitwise or is idempotent: (a | b | b) equals (a | b).
+       Note that we therefore write that load operation as "hold |= etc" and not
+       "hold += etc".
+
+       Outside that loop, at the end of the function, hold is bitwise and'ed
+       with (1<<bits)-1 to drop those excess bits so that, on function exit, we
+       keep the invariant that (state->hold >> state->bits) == 0.
+    */
+    let mut hold: u64;          /* local strm->hold */
     let mut bits: c_uint;       /* local strm->bits */
     let lcode: *const code;     /* local strm->lencode */
     let dcode: *const code;     /* local strm->distcode */
@@ -202,10 +247,10 @@ pub unsafe fn inflate_fast(
     /* copy state to local variables */
     state = (*strm).state as *mut inflate_state;
     r#in = (*strm).next_in;
-    last = r#in.wrapping_add(((*strm).avail_in - 5) as usize);
+    last = r#in.wrapping_add(((*strm).avail_in - (INFLATE_FAST_MIN_HAVE - 1)) as usize);
     out = (*strm).next_out;
     beg = out.wrapping_sub((start - (*strm).avail_out as c_ulong) as usize);
-    end = out.wrapping_add(((*strm).avail_out - 257) as usize);
+    end = out.wrapping_add(((*strm).avail_out - (INFLATE_FAST_MIN_LEFT - 1)) as usize);
     #[cfg(any(all(target_arch = "arm", target_feature = "neon"), all(target_arch = "aarch64", target_vendor = "apple")))]
     {
         safe = out.wrapping_add(((*strm).avail_out - INFFAST_CHUNKSIZE) as usize);
@@ -218,7 +263,7 @@ pub unsafe fn inflate_fast(
     whave = (*state).whave;
     wnext = (*state).wnext;
     window = (*state).window;
-    hold = (*state).hold;
+    hold = (*state).hold as u64;
     bits = (*state).bits;
     lcode = (*state).lencode;
     dcode = (*state).distcode;
@@ -229,11 +274,11 @@ pub unsafe fn inflate_fast(
        input data or output space */
     'decode: loop {
         if bits < 15 {
-            hold += load_short(r#in, bits);
-            r#in = r#in.add(2);
-            bits += 16;
+            hold |= load_64_bits(r#in, bits);
+            r#in = r#in.add(6);
+            bits += 48;
         }
-        here = *lcode.add((hold & lmask) as usize);
+        here = *lcode.add((hold & lmask as u64) as usize);
         'dolen: loop {
             DROPBITS!(hold, bits, here.bits);
             op = here.op as c_uint;
@@ -247,20 +292,20 @@ pub unsafe fn inflate_fast(
                 op &= 15; /* number of extra bits */
                 if op != 0 {
                     if bits < op {
-                        hold += (*r#in as u32) << bits;
-                        r#in = r#in.add(1);
-                        bits += 8;
+                        hold |= load_64_bits(r#in, bits);
+                        r#in = r#in.add(6);
+                        bits += 48;
                     }
-                    len += BITS!(hold, op);
+                    len += BITS!(hold, op) as c_uint;
                     DROPBITS!(hold, bits, op);
                 }
                 Tracevv!("inflate:         length {}\n", len);
                 if bits < 15 {
-                    hold += load_short(r#in, bits);
-                    r#in = r#in.add(2);
-                    bits += 16;
+                    hold |= load_64_bits(r#in, bits);
+                    r#in = r#in.add(6);
+                    bits += 48;
                 }
-                here = *dcode.add((hold & dmask) as usize);
+                here = *dcode.add((hold & dmask as u64) as usize);
                 'dodist: loop {
                     DROPBITS!(hold, bits, here.bits);
                     op = here.op as c_uint;
@@ -268,16 +313,11 @@ pub unsafe fn inflate_fast(
                         dist = here.val as c_uint;
                         op &= 15; /* number of extra bits */
                         if bits < op {
-                            hold += (*r#in as u32) << bits;
-                            r#in = r#in.add(1);
-                            bits += 8;
-                            if bits < op {
-                                hold += (*r#in as u32) << bits;
-                                r#in = r#in.add(1);
-                                bits += 8;
-                            }
+                            hold |= load_64_bits(r#in, bits);
+                            r#in = r#in.add(6);
+                            bits += 48;
                         }
-                        dist += BITS!(hold, op);
+                        dist += BITS!(hold, op) as c_uint;
                         #[cfg(feature = "inflate_strict")]
                         if dist > dmax {
                             (*strm).msg = c"invalid distance too far back".as_ptr();
@@ -501,9 +541,17 @@ pub unsafe fn inflate_fast(
     /* update state and return */
     (*strm).next_in = r#in;
     (*strm).next_out = out;
-    (*strm).avail_in = (if r#in < last { 5 + last.offset_from(r#in) } else { 5 - r#in.offset_from(last) }) as c_uint;
-    (*strm).avail_out = (if out < end { 257 + end.offset_from(out) } else { 257 - out.offset_from(end) }) as c_uint;
-    (*state).hold = hold;
+    (*strm).avail_in = (if r#in < last {
+        (INFLATE_FAST_MIN_HAVE - 1) as isize + last.offset_from(r#in)
+    } else {
+        (INFLATE_FAST_MIN_HAVE - 1) as isize - r#in.offset_from(last)
+    }) as c_uint;
+    (*strm).avail_out = (if out < end {
+        (INFLATE_FAST_MIN_LEFT - 1) as isize + end.offset_from(out)
+    } else {
+        (INFLATE_FAST_MIN_LEFT - 1) as isize - out.offset_from(end)
+    }) as c_uint;
+    (*state).hold = hold as u32;
     (*state).bits = bits;
 }
 
