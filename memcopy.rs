@@ -7,10 +7,16 @@ use core::ptr::write_bytes;
 
 const SZ: c_uint = size_of::<u64>() as c_uint;
 
-/* Load a short from IN and place the bytes at offset BITS in the result. */
+/* Load 64 bits from IN and place the bytes at offset BITS in the result. */
 #[inline(always)]
-pub unsafe fn load_short(r#in: *const c_uchar, bits: c_uint) -> u32 {
-    (u16::from_le_bytes((r#in as *const [u8; 2]).read()) as u32) << bits
+pub unsafe fn load_64_bits(r#in: *const c_uchar, bits: c_uint) -> u64 {
+    let chunk: u64 = (r#in as *const u64).read_unaligned();
+
+    if cfg!(target_endian = "little") {
+        chunk << bits
+    } else {
+        ZSWAP64!(chunk) << bits
+    }
 }
 
 #[inline(always)]
