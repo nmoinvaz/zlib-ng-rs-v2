@@ -34,6 +34,9 @@ mandir=${mandir-'${prefix}/share/man'}
 STRIP=
 shared_ext='.so'
 shared=1
+with_sanitizers=0
+with_msan=0
+with_fuzzers=0
 gzfileops=0
 compat=0
 cover=0
@@ -65,6 +68,9 @@ case "$1" in
       echo '    [--without-optimizations]   Compiles without support for optional instruction sets' | tee -a configure.log
       echo '    [--without-new-strategies]  Compiles without using new additional deflate strategies' | tee -a configure.log
       echo '    [--acle] [--neon]           Compiles with additional instruction set enabled' | tee -a configure.log
+      echo '    [--with-sanitizers]         Build with address sanitizer and all supported sanitizers other than memory sanitizer (disabled by default)' | tee -a configure.log
+      echo '    [--with-msan]               Build with memory sanitizer (disabled by default)' | tee -a configure.log
+      echo '    [--with-fuzzers]            Build test/fuzz (disabled by default)' | tee -a configure.log
         exit 0;;
     -p*=* | --prefix=*) prefix=`echo $1 | sed 's/.*=//'`; shift;;
     -e*=* | --eprefix=*) exec_prefix=`echo $1 | sed 's/.*=//'`; shift;;
@@ -80,6 +86,9 @@ case "$1" in
     -t | --static) shared=0; shift;;
     --zlib-compat) compat=1; shift;;
     --with-gzfileops) gzfileops=1; shift;;
+    --with-sanitizers) with_sanitizers=1; shift ;;
+    --with-msan) with_msan=1; shift ;;
+    --with-fuzzers) with_fuzzers=1; shift ;;
     --cover) cover=1; shift;;
     -3* | --32) echo "ignored option: --32" | tee -a configure.log; shift;;
     -6* | --64) echo "ignored option: --64" | tee -a configure.log; shift;;
@@ -363,6 +372,52 @@ rm -f ztest$$.rs ztest$$
 echo "Checking for __builtin_ctzl ... Yes." | tee -a configure.log
 CARGOFLAGS="$CARGOFLAGS --features have_builtin_ctzl"
 
+cat > ztest$$.rs <<EOF
+fn main() {}
+EOF
+if test $with_sanitizers -eq 1; then
+    if test $with_msan -eq 1; then
+        echo "Error: --with-sanitizers and --with-msan cannot be used together"
+        exit 1
+    fi
+    echo -n "Checking for sanitizers... " | tee -a configure.log
+    sanitizers=""
+    for san in address; do
+        if try ${RUSTC-rustc} --edition 2024 -Zsanitizer=$san -o ztest$$ ztest$$.rs ; then
+            if test -n "$sanitizers"; then
+                sanitizers="$sanitizers,$san"
+            else
+                sanitizers="$san"
+            fi
+        fi
+    done
+
+    SANITIZERS_RUSTFLAGS=""
+    if test -n "$sanitizers"; then
+        echo "-Zsanitizer=$sanitizers" | tee -a configure.log
+        SANITIZERS_RUSTFLAGS="-Zsanitizer=$sanitizers"
+    else
+        echo No | tee -a configure.log
+        with_sanitizers=0
+    fi
+
+    echo >> configure.log
+fi
+
+if test $with_msan -eq 1; then
+    echo -n "Checking for MSan... " | tee -a configure.log
+    if try ${RUSTC-rustc} --edition 2024 -Zsanitizer=memory -o ztest$$ ztest$$.rs ; then
+        echo "-Zsanitizer=memory" | tee -a configure.log
+        MSAN_RUSTFLAGS="-Zsanitizer=memory"
+    else
+        echo No | tee -a configure.log
+        MSAN_RUSTFLAGS=""
+        with_msan=0
+    fi
+
+    echo >> configure.log
+fi
+
 # Check for SSE2 intrinsics
 if test "$ARCH" = "i686"; then
 cat > ztest$$.rs <<EOF
@@ -639,6 +694,11 @@ echo >> configure.log
 sed < $SRCDIR/Makefile.in "
 /^CARGO *=/s#=.*#=$CARGO#
 /^CARGOFLAGS *=/s#=.*#=$CARGOFLAGS#
+/^WITH_SANITIZERS *=/s#=.*#=$with_sanitizers#
+/^WITH_MSAN *=/s#=.*#=$with_msan#
+/^WITH_FUZZERS *=/s#=.*#=$with_fuzzers#
+/^SANITIZERS_RUSTFLAGS *=/s#=.*#=$SANITIZERS_RUSTFLAGS#
+/^MSAN_RUSTFLAGS *=/s#=.*#=$MSAN_RUSTFLAGS#
 /^TARGET *=/s#=.*#=$TARGET#
 /^LDSHARED *=/s#=.*#=$LDSHARED#
 /^LDSHAREDFLAGS *=/s#=.*#=$LDSHAREDFLAGS#
@@ -683,6 +743,7 @@ sed < $SRCDIR/test/Makefile.in "
 /^SRCTOP *=/s#=.*#=$SRCDIR#
 /^COMPATTESTS *=/s#=.*#=$COMPATTESTS#
 /^QEMU_RUN *=/s#=.*#=$QEMU_RUN#
+/^WITH_FUZZERS *=/s#=.*#=$with_fuzzers#
 " > test/Makefile
 
 sed < $SRCDIR/zlib.pc.in "

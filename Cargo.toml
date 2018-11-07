@@ -37,6 +37,48 @@ path = "test/CVE-2003-0107.rs"
 test = false
 required-features = ["with_gzfileop"]
 
+[[bin]]
+name = "checksum_fuzzer"
+path = "test/fuzz/checksum_fuzzer.rs"
+test = false
+required-features = ["with_fuzzers"]
+
+[[bin]]
+name = "compress_fuzzer"
+path = "test/fuzz/compress_fuzzer.rs"
+test = false
+required-features = ["with_fuzzers"]
+
+[[bin]]
+name = "example_small_fuzzer"
+path = "test/fuzz/example_small_fuzzer.rs"
+test = false
+required-features = ["with_fuzzers"]
+
+[[bin]]
+name = "example_large_fuzzer"
+path = "test/fuzz/example_large_fuzzer.rs"
+test = false
+required-features = ["with_fuzzers"]
+
+[[bin]]
+name = "example_flush_fuzzer"
+path = "test/fuzz/example_flush_fuzzer.rs"
+test = false
+required-features = ["with_fuzzers"]
+
+[[bin]]
+name = "example_dict_fuzzer"
+path = "test/fuzz/example_dict_fuzzer.rs"
+test = false
+required-features = ["with_fuzzers"]
+
+[[bin]]
+name = "minigzip_fuzzer"
+path = "test/fuzz/minigzip_fuzzer.rs"
+test = false
+required-features = ["with_fuzzers"]
+
 # Each feature is the C macro of the same name in upper case.
 [features]
 _largefile64_source = []
@@ -51,6 +93,7 @@ gen_trees_h = []
 have_builtin_ctzl = []
 inflate_allow_invalid_distance_toofar_arrr = []
 inflate_strict = []
+lib_fuzzing_engine = []
 makecrch = ["dynamic_crc_table"]
 makefixed = ["buildfixed"]
 medium_strategy = []
@@ -67,6 +110,7 @@ truncate_block = []
 unaligned_ok = []
 unroll_less = []
 use_mmap = []
+with_fuzzers = []
 with_gzfileop = []
 x86 = []
 x86_64 = []
