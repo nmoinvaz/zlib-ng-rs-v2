@@ -32,7 +32,7 @@ pub unsafe fn crc32_acle(crc: u32, mut buf: *const c_uchar, mut len: u64) -> u32
     }
 
     if len > 4 && (buf as isize & 4) != 0 {
-        c = __crc32b(c, *buf4 as u8);
+        c = __crc32w(c, *buf4);
         buf4 = buf4.add(1);
         len -= 4;
     }
