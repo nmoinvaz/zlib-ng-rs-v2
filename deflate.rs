@@ -816,6 +816,7 @@ pub unsafe extern "C" fn deflateInit2_(
 
     (*s).window = ZALLOC!(strm, (*s).w_size + window_padding, 2 * size_of::<c_uchar>()) as *mut c_uchar;
     (*s).prev = ZALLOC!(strm, (*s).w_size, size_of::<Pos>()) as *mut Pos;
+    core::ptr::write_bytes((*s).prev, 0, (*s).w_size as usize);
     (*s).head = ZALLOC!(strm, (*s).hash_size, size_of::<Pos>()) as *mut Pos;
 
     (*s).high_water = 0; /* nothing written to s->window yet */
