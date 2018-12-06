@@ -42,12 +42,15 @@ pub unsafe fn insert_string_acle(s: *mut deflate_state, str: Pos, count: c_uint)
         let h: c_uint = __crc32w(0, val);
         let hm: usize = (h & (*s).hash_mask) as usize;
 
-        if *(*s).head.add(hm) != p {
-            *(*s).prev.add((p as c_uint & (*s).w_mask) as usize) = *(*s).head.add(hm);
+        let head: Pos = *(*s).head.add(hm);
+        if head != p {
+            *(*s).prev.add((p as c_uint & (*s).w_mask) as usize) = head;
             *(*s).head.add(hm) = p;
             if p == lp {
-                ret = *(*s).prev.add((lp as c_uint & (*s).w_mask) as usize);
+                ret = head;
             }
+        } else if p == lp {
+            ret = p;
         }
         p += 1;
     }

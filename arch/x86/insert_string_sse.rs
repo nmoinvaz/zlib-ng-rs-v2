@@ -43,12 +43,15 @@ pub unsafe fn insert_string_sse(s: *mut deflate_state, str: Pos, count: uInt) ->
         #[cfg(not(feature = "x86_sse4_2_crc_intrin"))]
         core::arch::asm!("crc32 {0:e}, {1:e}", inout(reg) h, in(reg) val, options(nomem, nostack));
 
-        if *(*s).head.add((h & (*s).hash_mask) as usize) as uInt != str as uInt + idx {
-            *(*s).prev.add(((str as uInt + idx) & (*s).w_mask) as usize) = *(*s).head.add((h & (*s).hash_mask) as usize);
+        let head: Pos = *(*s).head.add((h & (*s).hash_mask) as usize);
+        if head as uInt != str as uInt + idx {
+            *(*s).prev.add(((str as uInt + idx) & (*s).w_mask) as usize) = head;
             *(*s).head.add((h & (*s).hash_mask) as usize) = (str as uInt + idx) as Pos;
             if idx == count - 1 {
-                ret = *(*s).prev.add(((str as uInt + idx) & (*s).w_mask) as usize);
+                ret = head;
             }
+        } else if idx == count - 1 {
+            ret = (str as uInt + idx) as Pos;
         }
     }
     ret
