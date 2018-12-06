@@ -22,12 +22,16 @@ pub unsafe fn insert_string_c(s: *mut deflate_state, str: Pos, count: c_uint) ->
 
     for idx in 0..count {
         UPDATE_HASH!(s, (*s).ins_h, str as c_uint + idx);
-        if *(*s).head.add((*s).ins_h as usize) as c_uint != str as c_uint + idx {
-            *(*s).prev.add(((str as c_uint + idx) & (*s).w_mask) as usize) = *(*s).head.add((*s).ins_h as usize);
+
+        let head: Pos = *(*s).head.add((*s).ins_h as usize);
+        if head as c_uint != str as c_uint + idx {
+            *(*s).prev.add(((str as c_uint + idx) & (*s).w_mask) as usize) = head;
             *(*s).head.add((*s).ins_h as usize) = (str as c_uint + idx) as Pos;
             if idx == count - 1 {
-                ret = *(*s).prev.add(((str as c_uint + idx) & (*s).w_mask) as usize);
+                ret = head;
             }
+        } else if idx == count - 1 {
+            ret = (str as c_uint + idx) as Pos;
         }
     }
     ret
