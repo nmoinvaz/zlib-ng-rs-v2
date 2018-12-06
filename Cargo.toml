@@ -127,6 +127,7 @@ zlib_debug = []
 panic = "abort"
 
 [profile.release]
+opt-level = 2
 panic = "abort"
 
 # The sources keep the names and the shape of the C sources.
