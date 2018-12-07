@@ -321,21 +321,14 @@ pub(crate) use put_byte;
  * Output a short LSB first on the stream.
  * IN assertion: there is enough room in pendingBuf.
  */
-#[cfg(feature = "unaligned_ok")]
-macro_rules! put_short {
-    ($s:expr, $w:expr) => {
-        ((*$s).pending_buf.add((*$s).pending as usize) as *mut u16).write_unaligned($w as u16);
-        (*$s).pending += 2;
-    };
+#[inline]
+pub unsafe fn put_short(s: *mut deflate_state, mut w: u16) {
+    if cfg!(target_endian = "big") {
+        w = ZSWAP16!(w);
+    }
+    ((*s).pending_buf.add((*s).pending as usize) as *mut u16).write_unaligned(w);
+    (*s).pending += 2;
 }
-#[cfg(not(feature = "unaligned_ok"))]
-macro_rules! put_short {
-    ($s:expr, $w:expr) => {
-        put_byte!($s, ($w & 0xff) as c_uchar);
-        put_byte!($s, ($w as u16 >> 8) as c_uchar);
-    };
-}
-pub(crate) use put_short;
 
 
 pub const MIN_LOOKAHEAD: c_uint = MAX_MATCH + MIN_MATCH + 1;
@@ -490,7 +483,7 @@ pub unsafe fn send_bits(
      */
     if (*s).bi_valid > Buf_size - length {
         (*s).bi_buf |= ((value as u16 as c_int) << (*s).bi_valid) as u16;
-        put_short!(s, (*s).bi_buf);
+        put_short(s, (*s).bi_buf);
         (*s).bi_buf = (value as u16 as c_int >> (Buf_size - (*s).bi_valid)) as u16;
         (*s).bi_valid += length - Buf_size;
     } else {
