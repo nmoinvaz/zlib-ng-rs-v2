@@ -1063,8 +1063,8 @@ pub unsafe fn _tr_stored_block(
 ) {
     send_bits(s, (STORED_BLOCK << 1) + last, 3); /* send block type */
     bi_windup(s);        /* align on byte boundary */
-    put_short!(s, stored_len as u16);
-    put_short!(s, !stored_len as u16);
+    put_short(s, stored_len as u16);
+    put_short(s, !stored_len as u16);
     if stored_len != 0 {
         core::ptr::copy_nonoverlapping(buf, (*s).pending_buf.add((*s).pending as usize), stored_len as usize);
     }
@@ -1369,7 +1369,7 @@ unsafe fn bi_reverse(
  */
 unsafe fn bi_flush(s: *mut deflate_state) {
     if (*s).bi_valid == 16 {
-        put_short!(s, (*s).bi_buf);
+        put_short(s, (*s).bi_buf);
         (*s).bi_buf = 0;
         (*s).bi_valid = 0;
     } else if (*s).bi_valid >= 8 {
@@ -1384,7 +1384,7 @@ unsafe fn bi_flush(s: *mut deflate_state) {
  */
 pub unsafe fn bi_windup(s: *mut deflate_state) {
     if (*s).bi_valid > 8 {
-        put_short!(s, (*s).bi_buf);
+        put_short(s, (*s).bi_buf);
     } else if (*s).bi_valid > 0 {
         put_byte!(s, (*s).bi_buf);
     }
