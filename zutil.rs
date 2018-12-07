@@ -148,7 +148,6 @@ macro_rules! TRY_FREE {
 
 /* Reverse the bytes in a value. Use compiler intrinsics when
    possible to take advantage of hardware implementations. */
-#[allow(unused_macros)]
 macro_rules! ZSWAP16 {
     ($q:expr) => {
         (($q) as u16).swap_bytes()
