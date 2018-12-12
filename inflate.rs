@@ -253,6 +253,7 @@ pub unsafe extern "C" fn inflateResetKeep(strm: *mut z_stream) -> c_int {
         (*strm).adler = ((*state).wrap & 1) as _;
     }
     (*state).mode = HEAD;
+    (*state).check = (functable.get().adler32)(0, null(), 0) as _;
     (*state).last = 0;
     (*state).havedict = 0;
     (*state).dmax = 32768;
