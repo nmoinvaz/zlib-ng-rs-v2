@@ -166,6 +166,8 @@ unsafe fn test_deflate(compr: &mut [c_uchar]) {
     c_stream.zalloc = zalloc;
     c_stream.zfree = zfree;
     c_stream.opaque = std::ptr::null_mut();
+    c_stream.total_in = 0;
+    c_stream.total_out = 0;
 
     err = deflateInit(&mut c_stream, Z_DEFAULT_COMPRESSION);
     CHECK_ERR!(err, "deflateInit");
@@ -209,6 +211,8 @@ unsafe fn test_inflate(compr: &mut [c_uchar], uncompr: &mut [c_uchar]) {
     d_stream.next_in = compr.as_mut_ptr();
     d_stream.avail_in = 0;
     d_stream.next_out = uncompr.as_mut_ptr();
+    d_stream.total_in = 0;
+    d_stream.total_out = 0;
 
     err = inflateInit(&mut d_stream);
     CHECK_ERR!(err, "inflateInit");
@@ -304,6 +308,8 @@ unsafe fn test_large_inflate(compr: &mut [c_uchar], uncompr: &mut [c_uchar]) {
 
     d_stream.next_in = compr.as_mut_ptr();
     d_stream.avail_in = compr.len() as c_uint;
+    d_stream.total_in = 0;
+    d_stream.total_out = 0;
 
     err = inflateInit(&mut d_stream);
     CHECK_ERR!(err, "inflateInit");
@@ -415,6 +421,7 @@ unsafe fn test_dict_deflate(compr: &mut [c_uchar]) {
     c_stream.zalloc = zalloc;
     c_stream.zfree = zfree;
     c_stream.opaque = std::ptr::null_mut();
+    c_stream.adler = 0;
 
     err = deflateInit(&mut c_stream, Z_BEST_COMPRESSION);
     CHECK_ERR!(err, "deflateInit");
@@ -446,12 +453,13 @@ unsafe fn test_dict_inflate(compr: &mut [c_uchar], uncompr: &mut [c_uchar]) {
     let mut err: c_int;
     let mut d_stream: z_stream = std::mem::zeroed(); /* decompression stream */
 
-    strcpy(uncompr, c"garbage");
+    let garbage_str = c"garbage garbage garbage";
+    strcpy(uncompr, garbage_str);
 
     d_stream.zalloc = zalloc;
     d_stream.zfree = zfree;
     d_stream.opaque = std::ptr::null_mut();
-
+    d_stream.adler = 0;
     d_stream.next_in = compr.as_mut_ptr();
     d_stream.avail_in = compr.len() as c_uint;
 
@@ -480,7 +488,7 @@ unsafe fn test_dict_inflate(compr: &mut [c_uchar], uncompr: &mut [c_uchar]) {
     err = inflateEnd(&mut d_stream);
     CHECK_ERR!(err, "inflateEnd");
 
-    if string(uncompr) != hello {
+    if uncompr[..hello.count_bytes() + 1] != *hello.to_bytes_with_nul() {
         eprintln!("bad inflate with dict");
         exit(1);
     } else {
