@@ -412,14 +412,16 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
             ($p as *const u16).read_unaligned()
         };
     }
+    let strstart: c_uint = (*s).strstart;
     let mut chain_length: c_uint = (*s).max_chain_length; /* max hash chain length */
-    let mut scan: *mut c_uchar = (*s).window.add((*s).strstart as usize); /* current string */
+    let window: *mut c_uchar = (*s).window;
+    let mut scan: *mut c_uchar = window.add(strstart as usize); /* current string */
     let mut r#match: *mut c_uchar;                       /* matched string */
     let mut len: c_uint;                              /* length of current match */
     let mut best_len: c_uint = (*s).prev_length;      /* best match length so far */
     let mut nice_match: c_uint = (*s).nice_match as c_uint; /* stop if match long enough */
-    let limit: IPos = if (*s).strstart > MAX_DIST!(s) {
-        (*s).strstart - MAX_DIST!(s)
+    let limit: IPos = if strstart > MAX_DIST!(s) {
+        strstart - MAX_DIST!(s)
     } else {
         NIL
     };
@@ -429,7 +431,7 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
     let prev: *mut Pos = (*s).prev;
     let wmask: c_uint = (*s).w_mask;
 
-    let strend: *mut c_uchar = (*s).window.add((*s).strstart as usize).add(MAX_MATCH as usize);
+    let strend: *mut c_uchar = window.add(strstart as usize).add(MAX_MATCH as usize);
     let scan_start: u16 = ushort!(scan);
     let mut scan_end: u16 = ushort!(scan.add(best_len as usize).sub(1));
 
@@ -449,11 +451,11 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
         nice_match = (*s).lookahead;
     }
 
-    Assert!((*s).strstart as core::ffi::c_ulong <= (*s).window_size - MIN_LOOKAHEAD as core::ffi::c_ulong, c"need lookahead");
+    Assert!(strstart as core::ffi::c_ulong <= (*s).window_size - MIN_LOOKAHEAD as core::ffi::c_ulong, c"need lookahead");
 
     'search: loop {
         'next: {
-            if cur_match >= (*s).strstart {
+            if cur_match >= strstart {
                 break 'search;
             }
 
@@ -465,9 +467,8 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
              * However the length of the match is limited to the lookahead, so
              * the output of deflate is not affected by the uninitialized values.
              */
-            let win: *mut c_uchar = (*s).window;
             loop {
-                r#match = win.add(cur_match as usize);
+                r#match = window.add(cur_match as usize);
                 if likely(ushort!(r#match.add(best_len as usize).sub(1)) != scan_end) {
                     cur_match = *prev.add((cur_match & wmask) as usize) as IPos;
                     if cur_match <= limit {
@@ -519,7 +520,7 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
                 scan = strend;
             }
 
-            Assert!(scan <= (*s).window.add((*s).window_size as usize - 1), c"wild scan");
+            Assert!(scan <= window.add((*s).window_size as usize - 1), c"wild scan");
 
             len = (MAX_MATCH as c_int - strend.offset_from(scan) as c_int) as c_uint;
             scan = strend.sub(MAX_MATCH as usize);
