@@ -515,7 +515,7 @@ case "$ARCH" in
 i386 | i486 | i586 | i686)
   ARCHDIR=arch/x86
 
-  CARGOFLAGS="$CARGOFLAGS --features x86,unaligned_ok"
+  CARGOFLAGS="$CARGOFLAGS --features unaligned_ok"
 
   # Enable arch-specific optimizations?
   if test $without_optimizations -eq 0; then
