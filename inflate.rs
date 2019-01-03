@@ -111,7 +111,8 @@ pub struct inflate_state {
     pub wrap: c_int,            /* bit 0 true for zlib, bit 1 true for gzip,
                                    bit 2 true to validate check value */
     pub havedict: c_int,        /* true if dictionary provided */
-    pub flags: c_int,           /* gzip header method and flags (0 if zlib) */
+    pub flags: c_int,           /* gzip header method and flags, 0 if zlib, or
+                                   -1 if raw or no header yet */
     pub dmax: c_uint,           /* zlib header max distance (inflate_strict) */
     pub check: c_ulong,         /* protected copy of check value */
     pub total: c_ulong,         /* protected copy of output count */
@@ -235,6 +236,7 @@ pub unsafe extern "C" fn inflateResetKeep(strm: *mut z_stream) -> c_int {
     (*state).check = (functable.get().adler32)(0, null(), 0) as _;
     (*state).last = 0;
     (*state).havedict = 0;
+    (*state).flags = -1;
     (*state).dmax = 32768;
     (*state).head = null_mut();
     (*state).hold = 0;
@@ -637,7 +639,6 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                         (*state).mode = FLAGS;
                         continue;
                     }
-                    (*state).flags = 0; /* expect zlib header */
                 if !(*state).head.is_null() {
                     (*(*state).head).done = -1;
                 }
@@ -664,6 +665,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                     continue;
                 }
                 (*state).dmax = 1 << len;
+                (*state).flags = 0; /* indicate zlib header */
                 Tracev!("inflate:   zlib header ok\n");
                 (*state).check = (functable.get().adler32)(0, null_mut(), 0) as c_ulong;
                 (*strm).adler = (*state).check as _;
@@ -1380,7 +1382,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
             LENGTH => {
                 if (*state).wrap != 0 && (*state).flags != 0 {
                     NEEDBITS!(32);
-                    if hold as c_ulong != ((*state).total & 0xffffffff) {
+                    if (*state).wrap & 4 != 0 && hold as c_ulong != ((*state).total & 0xffffffff) {
                         (*strm).msg = c"incorrect length check".as_ptr();
                         (*state).mode = BAD;
                         continue;
@@ -1575,6 +1577,7 @@ unsafe fn syncsearch(have: *mut u32, buf: *const c_uchar, len: u32) -> u32 {
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_inflateSync"))]
 pub unsafe extern "C" fn inflateSync(strm: *mut z_stream) -> c_int {
     let mut len: c_uint;              /* number of bytes to look at or looked at */
+    let flags: c_int;                 /* temporary to save header status */
     let r#in: usize;                  /* temporary to save total_in */
     let out: usize;                   /* temporary to save total_out */
     let mut buf: [c_uchar; 4] = [0; 4]; /* to restore bit buffer to byte string */
@@ -1615,14 +1618,18 @@ pub unsafe extern "C" fn inflateSync(strm: *mut z_stream) -> c_int {
     if (*state).have != 4 {
         return Z_DATA_ERROR;
     }
-    if (*state).mode == HEAD {
-        (*state).wrap = 0; /* never processed header, so assume raw */
+    if (*state).flags == -1 {
+        (*state).wrap = 0;   /* if no header yet, treat as raw */
+    } else {
+        (*state).wrap &= !4; /* no point in computing a check value now */
     }
+    flags = (*state).flags;
     r#in = (*strm).total_in;
     out = (*strm).total_out;
     inflateReset(strm);
     (*strm).total_in = r#in;
     (*strm).total_out = out;
+    (*state).flags = flags;
     (*state).mode = TYPE;
     Z_OK
 }
