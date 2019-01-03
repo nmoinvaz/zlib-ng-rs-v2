@@ -455,9 +455,8 @@ unsafe fn test_sync(compr: &mut [c_uchar], uncompr: &mut [c_uchar]) {
     CHECK_ERR!(err, "inflateSync");
 
     err = inflate(&mut d_stream, Z_FINISH);
-    if err != Z_DATA_ERROR {
-        eprintln!("inflate should report DATA_ERROR");
-        /* Because of incorrect adler32 */
+    if err != Z_STREAM_END {
+        eprintln!("inflate should report Z_STREAM_END");
         exit(1);
     }
     err = inflateEnd(&mut d_stream);
