@@ -75,7 +75,7 @@ mod insert_string_acle;
 #[cfg(feature = "x86_sse4_2_crc_hash")]
 #[path = "arch/x86/insert_string_sse.rs"]
 mod insert_string_sse;
-mod r#match;
+mod match_p;
 mod memcopy;
 mod trees;
 mod uncompr;
