@@ -278,7 +278,6 @@ set(ZLIB_SRCS
     infback.rs
     inftrees.rs
     inffast.rs
-    match.rs
     trees.rs
     uncompr.rs
     zutil.rs
