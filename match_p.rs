@@ -24,6 +24,7 @@ use core::ffi::{c_int, c_uchar, c_uint};
  *
  */
 #[cfg(not(feature = "unaligned_ok"))]
+#[inline]
 pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uint {
     let wmask: c_uint = (*s).w_mask;
     let prev: *const Pos = (*s).prev;
@@ -179,6 +180,7 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
     feature = "unaligned_ok",
     not(any(all(feature = "have_builtin_ctzl", target_endian = "little"), target_env = "msvc"))
 ))]
+#[inline]
 pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uint {
     let wmask: c_uint = (*s).w_mask;
     let prev: *const Pos = (*s).prev;
@@ -406,6 +408,7 @@ unsafe fn ctzl(value: c_ulong) -> c_uint {
     feature = "unaligned_ok",
     any(all(feature = "have_builtin_ctzl", target_endian = "little"), target_env = "msvc")
 ))]
+#[inline]
 pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uint {
     macro_rules! ushort {
         ($p:expr) => {
