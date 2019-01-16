@@ -392,13 +392,11 @@ if test $with_sanitizers -eq 1; then
         fi
     done
 
-    SANITIZERS_RUSTFLAGS=""
     if test -n "$sanitizers"; then
         echo "-Zsanitizer=$sanitizers" | tee -a configure.log
-        SANITIZERS_RUSTFLAGS="-Zsanitizer=$sanitizers"
+        RUSTFLAGS="$RUSTFLAGS -Zsanitizer=$sanitizers"
     else
         echo No | tee -a configure.log
-        with_sanitizers=0
     fi
 
     echo >> configure.log
@@ -408,11 +406,9 @@ if test $with_msan -eq 1; then
     echo -n "Checking for MSan... " | tee -a configure.log
     if try ${RUSTC-rustc} --edition 2024 -Zsanitizer=memory -o ztest$$ ztest$$.rs ; then
         echo "-Zsanitizer=memory" | tee -a configure.log
-        MSAN_RUSTFLAGS="-Zsanitizer=memory"
+        RUSTFLAGS="$RUSTFLAGS -Zsanitizer=memory"
     else
         echo No | tee -a configure.log
-        MSAN_RUSTFLAGS=""
-        with_msan=0
     fi
 
     echo >> configure.log
@@ -699,11 +695,8 @@ echo >> configure.log
 sed < $SRCDIR/Makefile.in "
 /^CARGO *=/s#=.*#=$CARGO#
 /^CARGOFLAGS *=/s#=.*#=$CARGOFLAGS#
-/^WITH_SANITIZERS *=/s#=.*#=$with_sanitizers#
-/^WITH_MSAN *=/s#=.*#=$with_msan#
+/^RUSTFLAGS *=/s#=.*#=$RUSTFLAGS#
 /^WITH_FUZZERS *=/s#=.*#=$with_fuzzers#
-/^SANITIZERS_RUSTFLAGS *=/s#=.*#=$SANITIZERS_RUSTFLAGS#
-/^MSAN_RUSTFLAGS *=/s#=.*#=$MSAN_RUSTFLAGS#
 /^TARGET *=/s#=.*#=$TARGET#
 /^LDSHARED *=/s#=.*#=$LDSHARED#
 /^LDSHAREDFLAGS *=/s#=.*#=$LDSHAREDFLAGS#
