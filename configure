@@ -443,7 +443,7 @@ if test $with_msan -eq 1; then
 fi
 
 # Check for SSE2 intrinsics
-if test "$ARCH" = "i686"; then
+if test "$ARCH" = "i386" -o "$ARCH" = "i686"; then
 cat > ztest$$.rs <<EOF
 #[cfg(target_arch = "x86")]
 use std::arch::x86::*;
@@ -464,7 +464,7 @@ fi
 fi
 
 # Check for SSE4.2 CRC intrinsics
-if test "$ARCH" = "i686" || test "$ARCH" = "x86_64"; then
+if test "$ARCH" = "i386" -o "$ARCH" = "i686" -o "$ARCH" = "x86_64"; then
 cat > ztest$$.rs <<EOF
 #[cfg(target_arch = "x86")]
 use std::arch::x86::*;
@@ -489,7 +489,7 @@ fi
 fi
 
 # Check for PCLMULQDQ intrinsics
-if test "$ARCH" = "i686" || test "$ARCH" = "x86_64"; then
+if test "$ARCH" = "i386" -o "$ARCH" = "i686" -o "$ARCH" = "x86_64"; then
 cat > ztest$$.rs <<EOF
 #[cfg(target_arch = "x86")]
 use std::arch::x86::*;
