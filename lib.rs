@@ -36,7 +36,7 @@ mod crc_pclmulqdq;
 mod ctzl;
 mod deflate;
 mod deflate_fast;
-#[cfg(feature = "medium_strategy")]
+#[cfg(not(feature = "no_medium_strategy"))]
 mod deflate_medium;
 mod deflate_p;
 #[cfg(feature = "x86_quick_strategy")]
