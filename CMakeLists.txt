@@ -2,13 +2,22 @@ cmake_minimum_required(VERSION 4.4)
 
 set(CMAKE_MACOSX_RPATH 1)
 
+# parse the full version number from zlib.rs and include in ZLIB_FULL_VERSION
+file(READ ${CMAKE_CURRENT_SOURCE_DIR}/zlib.rs _zlib_h_contents)
+string(REGEX REPLACE ".*const ZLIB_VERSION: &CStr = c\"([0-9]+.[0-9]+.[0-9]+).*\".*"
+        "\\1" ZLIB_HEADER_VERSION ${_zlib_h_contents})
+string(REGEX REPLACE ".*const ZLIBNG_VERSION: &CStr = c\"([-0-9A-Za-z.]+)\".*"
+        "\\1" ZLIBNG_HEADER_VERSION ${_zlib_h_contents})
+message(STATUS "ZLIB_HEADER_VERSION: ${ZLIB_HEADER_VERSION}")
+message(STATUS "ZLIBNG_HEADER_VERSION: ${ZLIBNG_HEADER_VERSION}")
+
 # CMake accepts only the value that its own version expects. This one is for 4.4 and 4.5.
 if(NOT DEFINED CMAKE_EXPERIMENTAL_RUST)
     set(CMAKE_EXPERIMENTAL_RUST "b6fdddce-bf66-41a5-bc5f-077f6fa4d2a1")
 endif()
 
 project(zlib 
-  VERSION 1.2.11
+  VERSION ${ZLIB_HEADER_VERSION}
   LANGUAGES C Rust)
 
 include(cmake/rust.cmake)
@@ -288,14 +297,10 @@ else()
     )
 endif (WITH_GZFILEOP)
 
-# parse the full version number from zlib.rs and include in ZLIB_FULL_VERSION
-file(READ ${CMAKE_CURRENT_SOURCE_DIR}/zlib.rs _zlib_h_contents)
 if (ZLIB_COMPAT)
-    string(REGEX REPLACE ".*const ZLIB_VERSION: &CStr = c\"([-0-9A-Za-z.]+)\".*"
-        "\\1" ZLIB_FULL_VERSION ${_zlib_h_contents})
+    set(ZLIB_FULL_VERSION ${ZLIB_HEADER_VERSION})
 else()
-    string(REGEX REPLACE ".*const ZLIBNG_VERSION: &CStr = c\"([-0-9A-Za-z.]+)\".*"
-        "\\1" ZLIB_FULL_VERSION ${_zlib_h_contents})
+    set(ZLIB_FULL_VERSION ${ZLIBNG_HEADER_VERSION})
 endif()
 
 add_crate_root(${ZLIB_SRCS} ${ZLIB_GZFILE_SRCS} ${ZLIB_ARCH_SRCS} ${ZLIB_PUBLIC_HDRS} ${ZLIB_PRIVATE_HDRS})
