@@ -7,11 +7,13 @@ if(NOT DEFINED CMAKE_EXPERIMENTAL_RUST)
     set(CMAKE_EXPERIMENTAL_RUST "b6fdddce-bf66-41a5-bc5f-077f6fa4d2a1")
 endif()
 
-project(zlib C Rust)
+project(zlib 
+  VERSION 1.2.11
+  LANGUAGES C Rust)
 
 include(cmake/rust.cmake)
 
-set(VERSION "1.2.11")
+set(VERSION "${zlib_VERSION}")
 
 set(INSTALL_BIN_DIR "${CMAKE_INSTALL_PREFIX}/bin" CACHE PATH "Installation directory for executables")
 set(INSTALL_LIB_DIR "${CMAKE_INSTALL_PREFIX}/lib" CACHE PATH "Installation directory for libraries")
