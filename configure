@@ -514,8 +514,8 @@ else
 fi
 
 # Enable deflate_medium at level 4-6
-if test $without_new_strategies -eq 0; then
-  CARGOFLAGS="$CARGOFLAGS --features medium_strategy"
+if test $without_new_strategies -eq 1; then
+  CARGOFLAGS="$CARGOFLAGS --features no_medium_strategy"
 fi
 
 fi
