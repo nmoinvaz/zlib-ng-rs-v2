@@ -39,7 +39,7 @@ pub unsafe fn crc32_acle(crc: u32, mut buf: *const c_uchar, mut len: u64) -> u32
 
     buf8 = buf4 as *const u64;
 
-    #[cfg(not(feature = "unroll_less"))]
+    #[cfg(feature = "unroll_more")]
     while len >= 32 {
         c = __crc32d(c, buf8.read_unaligned());
         buf8 = buf8.add(1);
