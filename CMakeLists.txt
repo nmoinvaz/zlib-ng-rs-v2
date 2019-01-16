@@ -155,8 +155,8 @@ endif()
 #
 # Enable deflate_medium at level 4-6
 #
-if(WITH_NEW_STRATEGIES)
-    add_feature(medium_strategy)
+if(NOT WITH_NEW_STRATEGIES)
+    add_feature(no_medium_strategy)
 endif()
 
 set(ZLIB_ARCH_SRCS)
