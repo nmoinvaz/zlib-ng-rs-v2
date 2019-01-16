@@ -15,7 +15,7 @@ use crate::crc32::{copy_with_crc, crc_reset};
 #[cfg(feature = "x86_pclmulqdq_crc")]
 use crate::crc_pclmulqdq::{copy_with_crc, crc_finalize, crc_reset};
 use crate::deflate_fast::deflate_fast;
-#[cfg(feature = "medium_strategy")]
+#[cfg(not(feature = "no_medium_strategy"))]
 use crate::deflate_medium::deflate_medium;
 use crate::deflate_p::*;
 use crate::functable::*;
@@ -592,18 +592,18 @@ static configuration_table: [config; 10] = [
 
 /* 3 */ config(4,    6, 32,   32, deflate_fast),
 
-#[cfg(feature = "medium_strategy")]
-/* 4 */ config(4,    4, 16,   16, deflate_medium),  /* lazy matches */
-#[cfg(feature = "medium_strategy")]
-/* 5 */ config(8,   16, 32,   32, deflate_medium),
-#[cfg(feature = "medium_strategy")]
-/* 6 */ config(8,   16, 128, 128, deflate_medium),
-#[cfg(not(feature = "medium_strategy"))]
+#[cfg(feature = "no_medium_strategy")]
 /* 4 */ config(4,    4, 16,   16, deflate_slow),  /* lazy matches */
-#[cfg(not(feature = "medium_strategy"))]
+#[cfg(feature = "no_medium_strategy")]
 /* 5 */ config(8,   16, 32,   32, deflate_slow),
-#[cfg(not(feature = "medium_strategy"))]
+#[cfg(feature = "no_medium_strategy")]
 /* 6 */ config(8,   16, 128, 128, deflate_slow),
+#[cfg(not(feature = "no_medium_strategy"))]
+/* 4 */ config(4,    4, 16,   16, deflate_medium),  /* lazy matches */
+#[cfg(not(feature = "no_medium_strategy"))]
+/* 5 */ config(8,   16, 32,   32, deflate_medium),
+#[cfg(not(feature = "no_medium_strategy"))]
+/* 6 */ config(8,   16, 128, 128, deflate_medium),
 
 /* 7 */ config(8,   32, 128, 256, deflate_slow),
 /* 8 */ config(32, 128, 258, 1024, deflate_slow),
