@@ -1,5 +1,4 @@
 cmake_minimum_required(VERSION 4.4)
-set(CMAKE_ALLOW_LOOSE_LOOP_CONSTRUCTS ON)
 set(CMAKE_MACOSX_RPATH 1)
 
 # CMake accepts only the value that its own version expects. This one is for 4.4 and 4.5.
