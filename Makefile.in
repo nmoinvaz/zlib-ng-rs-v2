@@ -15,11 +15,7 @@
 CARGO=cargo
 
 CARGOFLAGS=--release
-WITH_SANITIZERS=
-WITH_MSAN=
-WITH_FUZZERS=
-SANITIZERS_RUSTFLAGS=
-MSAN_RUSTFLAGS=
+RUSTFLAGS=
 TARGET=target/release
 #CARGOFLAGS=--features zlib_debug
 #TARGET=target/debug
@@ -59,6 +55,10 @@ mandir = ${prefix}/share/man
 man3dir = ${mandir}/man3
 pkgconfigdir = ${libdir}/pkgconfig
 
+ifneq (,$(RUSTFLAGS))
+export RUSTFLAGS
+endif
+
 SRCS = $(addprefix $(SRCDIR)/,lib.rs adler32.rs arch/arm/adler32_neon.rs arch/aarch64/adler32_neon.rs arch/arm/armfeature.rs arch/aarch64/armfeature.rs compress.rs \
 	crc32.rs arch/arm/crc32_acle.rs arch/aarch64/crc32_acle.rs arch/x86/crc_folding.rs arch/x86/crc_pclmulqdq.rs \
 	arch/arm/ctzl.rs arch/x86/ctzl.rs deflate.rs deflate_fast.rs deflate_medium.rs deflate_p.rs arch/x86/deflate_quick.rs \
@@ -75,25 +75,21 @@ shared: $(SHAREDTARGET)
 
 check: test
 
+# This variable is set by configure.
+WITH_FUZZERS=
+
 # By default, use our own standalone_fuzz_target_runner.
 # This runner does no fuzzing, but simply executes the inputs
 # provided via parameters.
 # Run e.g. "make all LIB_FUZZING_ENGINE=/path/to/libFuzzer.a"
 # to link the fuzzer(s) against a real fuzzing engine.
-ifneq (,$(LIB_FUZZING_ENGINE))
+ifeq (,$(LIB_FUZZING_ENGINE))
+  FUZZFLAGS = --features with_fuzzers
+else
   # OSS-Fuzz will define its own value for LIB_FUZZING_ENGINE.
   WITH_FUZZERS=1
   FUZZFLAGS = --features with_fuzzers,lib_fuzzing_engine
   FUZZLDFLAGS = -Clink-arg=$(LIB_FUZZING_ENGINE)
-else
-  FUZZFLAGS = --features with_fuzzers
-  ifeq (1,$(WITH_SANITIZERS))
-  export RUSTFLAGS := $(RUSTFLAGS) $(SANITIZERS_RUSTFLAGS)
-  else
-    ifeq (1,$(WITH_MSAN))
-    export RUSTFLAGS := $(RUSTFLAGS) $(MSAN_RUSTFLAGS)
-    endif
-  endif
 endif
 
 ifeq (1,$(WITH_FUZZERS))
