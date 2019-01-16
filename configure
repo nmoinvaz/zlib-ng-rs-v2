@@ -38,6 +38,14 @@ if [ -n "${CHOST}" ]; then
   RUSTC=$rustc
 fi
 
+# the flags of the linker, for the Rust compiler
+for flag in $LDFLAGS; do
+  case $flag in
+    -static) RUSTFLAGS="$RUSTFLAGS -Ctarget-feature=+crt-static";;
+    *) RUSTFLAGS="$RUSTFLAGS -Clink-arg=$flag";;
+  esac
+done
+
 # destination name for windows import library
 IMPORTLIB=
 
@@ -127,7 +135,7 @@ done
 CARGO=${CARGO-cargo}
 # RUSTFLAGS is set again for coverage
 if test $native -eq 1 && test $cover -eq 0; then
-  CARGO="env RUSTFLAGS=-Ctarget-cpu=native $CARGO"
+  RUSTFLAGS="$RUSTFLAGS -Ctarget-cpu=native"
 fi
 CARGOFLAGS=${CARGOFLAGS-"--release"}
 cross=0
@@ -334,7 +342,7 @@ fi
 echo >> configure.log
 
 if test $cover -eq 1; then
-  CARGO="env RUSTFLAGS=-Cinstrument-coverage $CARGO"
+  RUSTFLAGS="$RUSTFLAGS -Cinstrument-coverage"
 fi
 
 cat > ztest$$.rs <<EOF
@@ -416,13 +424,11 @@ if test $with_sanitizers -eq 1; then
         fi
     done
 
-    SANITIZERS_RUSTFLAGS=""
     if test -n "$sanitizers"; then
         echo "-Zsanitizer=$sanitizers" | tee -a configure.log
-        SANITIZERS_RUSTFLAGS="-Zsanitizer=$sanitizers"
+        RUSTFLAGS="$RUSTFLAGS -Zsanitizer=$sanitizers"
     else
         echo No | tee -a configure.log
-        with_sanitizers=0
     fi
 
     echo >> configure.log
@@ -432,11 +438,9 @@ if test $with_msan -eq 1; then
     echo -n "Checking for MSan... " | tee -a configure.log
     if try ${RUSTC-rustc} --edition 2024 -Zsanitizer=memory -o ztest$$ ztest$$.rs ; then
         echo "-Zsanitizer=memory" | tee -a configure.log
-        MSAN_RUSTFLAGS="-Zsanitizer=memory"
+        RUSTFLAGS="$RUSTFLAGS -Zsanitizer=memory"
     else
         echo No | tee -a configure.log
-        MSAN_RUSTFLAGS=""
-        with_msan=0
     fi
 
     echo >> configure.log
@@ -515,6 +519,7 @@ EOF
       echo "Checking for PCLMULQDQ intrinsics ... No." | tee -a configure.log
       HAVE_PCLMULQDQ_INTRIN=0
     fi
+    rm -f ztest$$.rs ztest$$
 
     # Enable deflate_medium at level 4-6
     if test $without_new_strategies -eq 1; then
@@ -625,7 +630,7 @@ arm | armv[3467]l | armv4b | armv4tl | armv5tel | armv5tejl | armv[67]hl | armv7
       CARGOFLAGS="$CARGOFLAGS --features arm_neon_adler32"
     fi
     if test $buildneon -eq 1 && test $native -eq 0 && test $cover -eq 0; then
-      CARGO="env RUSTFLAGS=-Ctarget-feature=+neon $CARGO"
+      RUSTFLAGS="$RUSTFLAGS -Ctarget-feature=+neon"
     fi
     CARGOFLAGS="$CARGOFLAGS --features unaligned_ok";;
   armv8-a | armv8-a+simd)
@@ -634,7 +639,7 @@ arm | armv[3467]l | armv4b | armv4tl | armv5tel | armv5tejl | armv[67]hl | armv7
     fi
     if test $buildneon -eq 1; then
       if test $NEON_AVAILABLE -eq 1 && test $native -eq 0 && test $cover -eq 0; then
-        CARGO="env RUSTFLAGS=-Ctarget-feature=+neon $CARGO"
+        RUSTFLAGS="$RUSTFLAGS -Ctarget-feature=+neon"
       fi
       CARGOFLAGS="$CARGOFLAGS --features arm_neon_adler32"
     fi
@@ -645,9 +650,9 @@ arm | armv[3467]l | armv4b | armv4tl | armv5tel | armv5tejl | armv[67]hl | armv7
     fi
     if test $native -eq 0 && test $cover -eq 0; then
       if test $buildneon -eq 1 && test $NEON_AVAILABLE -eq 1; then
-        CARGO="env RUSTFLAGS=-Ctarget-feature=+crc,+neon $CARGO"
+        RUSTFLAGS="$RUSTFLAGS -Ctarget-feature=+crc,+neon"
       else
-        CARGO="env RUSTFLAGS=-Ctarget-feature=+crc $CARGO"
+        RUSTFLAGS="$RUSTFLAGS -Ctarget-feature=+crc"
       fi
     fi
     CARGOFLAGS="$CARGOFLAGS --features arm_acle_crc_hash,unaligned_ok";;
@@ -659,7 +664,7 @@ aarch64)
   ARCHDIR=arch/aarch64
   if test $buildacle -eq 1; then
     if test $native -eq 0 && test $cover -eq 0; then
-      CARGO="env RUSTFLAGS=-Ctarget-feature=+crc $CARGO"
+      RUSTFLAGS="$RUSTFLAGS -Ctarget-feature=+crc"
     fi
     CARGOFLAGS="$CARGOFLAGS --features arm_acle_crc_hash"
   fi
@@ -722,11 +727,8 @@ echo >> configure.log
 sed < $SRCDIR/Makefile.in "
 /^CARGO *=/s#=.*#=$CARGO#
 /^CARGOFLAGS *=/s#=.*#=$CARGOFLAGS#
-/^WITH_SANITIZERS *=/s#=.*#=$with_sanitizers#
-/^WITH_MSAN *=/s#=.*#=$with_msan#
+/^RUSTFLAGS *=/s#=.*#=$RUSTFLAGS#
 /^WITH_FUZZERS *=/s#=.*#=$with_fuzzers#
-/^SANITIZERS_RUSTFLAGS *=/s#=.*#=$SANITIZERS_RUSTFLAGS#
-/^MSAN_RUSTFLAGS *=/s#=.*#=$MSAN_RUSTFLAGS#
 /^TARGET *=/s#=.*#=$TARGET#
 /^LDSHARED *=/s#=.*#=$LDSHARED#
 /^LDSHAREDFLAGS *=/s#=.*#=$LDSHAREDFLAGS#
