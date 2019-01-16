@@ -982,22 +982,22 @@ pub unsafe fn crc32_generic(mut crc: u32, mut buf: *const c_uchar, mut len: u64)
             buf = buf.add(1);
         };
     }
-    #[cfg(not(feature = "unroll_less"))]
+    #[cfg(feature = "unroll_more")]
     macro_rules! DO8 { () => { DO1!(); DO1!(); DO1!(); DO1!(); DO1!(); DO1!(); DO1!(); DO1!(); }; }
-    #[cfg(feature = "unroll_less")]
+    #[cfg(not(feature = "unroll_more"))]
     macro_rules! DO4 { () => { DO1!(); DO1!(); DO1!(); DO1!(); }; }
 
     crc = crc ^ 0xffffffff;
 
-    #[cfg(feature = "unroll_less")]
-    while len >= 4 {
-        DO4!();
-        len -= 4;
-    }
-    #[cfg(not(feature = "unroll_less"))]
+    #[cfg(feature = "unroll_more")]
     while len >= 8 {
         DO8!();
         len -= 8;
+    }
+    #[cfg(not(feature = "unroll_more"))]
+    while len >= 4 {
+        DO4!();
+        len -= 4;
     }
 
     while len != 0 {
@@ -1027,7 +1027,7 @@ pub unsafe fn crc32_little(crc: u32, mut buf: *const c_uchar, mut len: u64) -> u
                 crc_table[1][((c >> 16) & 0xff) as usize] ^ crc_table[0][(c >> 24) as usize];
         };
     }
-    #[cfg(not(feature = "unroll_less"))]
+    #[cfg(feature = "unroll_more")]
     macro_rules! DOLIT32 { () => { DOLIT4!(); DOLIT4!(); DOLIT4!(); DOLIT4!(); DOLIT4!(); DOLIT4!(); DOLIT4!(); DOLIT4!(); }; }
 
     c = crc;
@@ -1040,7 +1040,7 @@ pub unsafe fn crc32_little(crc: u32, mut buf: *const c_uchar, mut len: u64) -> u
 
     buf4 = buf as *const u32;
 
-    #[cfg(not(feature = "unroll_less"))]
+    #[cfg(feature = "unroll_more")]
     while len >= 32 {
         DOLIT32!();
         len -= 32;
@@ -1087,7 +1087,7 @@ pub unsafe fn crc32_big(crc: u32, mut buf: *const c_uchar, mut len: u64) -> u32 
 
     buf4 = buf as *const u32;
 
-    #[cfg(not(feature = "unroll_less"))]
+    #[cfg(feature = "unroll_more")]
     while len >= 32 {
         DOBIG32!();
         len -= 32;
