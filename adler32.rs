@@ -28,7 +28,7 @@ macro_rules! DO4 {
 macro_rules! DO8 {
     ($buf:ident, $i:expr, $($s:ident),*) => { DO4!($buf, $i, $($s),*); DO4!($buf, $i + 4, $($s),*); };
 }
-#[cfg(not(feature = "unroll_less"))]
+#[cfg(feature = "unroll_more")]
 macro_rules! DO16 {
     ($buf:ident, $($s:ident),*) => { DO8!($buf, 0, $($s),*); DO8!($buf, 8, $($s),*); };
 }
@@ -142,21 +142,21 @@ pub unsafe fn adler32_c(mut adler: u32, mut buf: *const c_uchar, mut len: usize)
     /* do length NMAX blocks -- requires just one modulo operation */
     while len >= NMAX as usize {
         len -= NMAX as usize;
-        #[cfg(not(feature = "unroll_less"))]
+        #[cfg(feature = "unroll_more")]
         {
             n = NMAX / 16; /* NMAX is divisible by 16 */
         }
-        #[cfg(feature = "unroll_less")]
+        #[cfg(not(feature = "unroll_more"))]
         {
             n = NMAX / 8; /* NMAX is divisible by 8 */
         }
         loop {
-            #[cfg(not(feature = "unroll_less"))]
+            #[cfg(feature = "unroll_more")]
             {
                 DO16!(buf, adler, sum2); /* 16 sums unrolled */
                 buf = buf.add(16);
             }
-            #[cfg(feature = "unroll_less")]
+            #[cfg(not(feature = "unroll_more"))]
             {
                 DO8!(buf, 0, adler, sum2); /* 8 sums unrolled */
                 buf = buf.add(8);
@@ -172,13 +172,13 @@ pub unsafe fn adler32_c(mut adler: u32, mut buf: *const c_uchar, mut len: usize)
 
     /* do remaining bytes (less than NMAX, still just one modulo) */
     if len != 0 { /* avoid modulos if none remaining */
-        #[cfg(not(feature = "unroll_less"))]
+        #[cfg(feature = "unroll_more")]
         while len >= 16 {
             len -= 16;
             DO16!(buf, adler, sum2);
             buf = buf.add(16);
         }
-        #[cfg(feature = "unroll_less")]
+        #[cfg(not(feature = "unroll_more"))]
         while len >= 8 {
             len -= 8;
             DO8!(buf, 0, adler, sum2);
