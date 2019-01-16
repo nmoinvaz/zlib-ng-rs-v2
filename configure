@@ -539,7 +539,7 @@ case "$ARCH" in
 i386 | i486 | i586 | i686)
   ARCHDIR=arch/x86
 
-  CARGOFLAGS="$CARGOFLAGS --features x86,unaligned_ok,unroll_less"
+  CARGOFLAGS="$CARGOFLAGS --features x86,unaligned_ok"
 
   # Enable arch-specific optimizations?
   if test $without_optimizations -eq 0; then
@@ -570,7 +570,7 @@ i386 | i486 | i586 | i686)
 x86_64)
   ARCHDIR=arch/x86
 
-  CARGOFLAGS="$CARGOFLAGS --features x86_64,x86_nocheck_sse2,unaligned_ok,unroll_less"
+  CARGOFLAGS="$CARGOFLAGS --features x86_64,x86_nocheck_sse2,unaligned_ok"
 
   # Enable arch-specific optimizations?
   if test $without_optimizations -eq 0; then
@@ -610,9 +610,7 @@ arm | armv[3467]l | armv4b | armv4tl | armv5tel | armv5tejl | armv[67]hl | armv7
     if test $buildneon -eq 1; then
       echo NEON support not available
     fi
-    # Tests done on Raspberry pi (armv6hl) indicate that UNALIGNED_OK and UNROLL_LESS both
-    # provide performance improvements, totaling about 1.5% for the two.
-    CARGOFLAGS="$CARGOFLAGS --features unaligned_ok,unroll_less";;
+    CARGOFLAGS="$CARGOFLAGS --features unaligned_ok";;
   arm | armv7*)
     if test $buildacle -eq 1; then
       echo ACLE support not available
@@ -623,7 +621,7 @@ arm | armv[3467]l | armv4b | armv4tl | armv5tel | armv5tejl | armv[67]hl | armv7
     if test $buildneon -eq 1 && test $native -eq 0 && test $cover -eq 0; then
       CARGO="env RUSTFLAGS=-Ctarget-feature=+neon $CARGO"
     fi
-    CARGOFLAGS="$CARGOFLAGS --features unaligned_ok,unroll_less";;
+    CARGOFLAGS="$CARGOFLAGS --features unaligned_ok";;
   armv8-a | armv8-a+simd)
     if test $buildacle -eq 1; then
       echo ACLE support not available
@@ -634,7 +632,7 @@ arm | armv[3467]l | armv4b | armv4tl | armv5tel | armv5tejl | armv[67]hl | armv7
       fi
       CARGOFLAGS="$CARGOFLAGS --features arm_neon_adler32"
     fi
-    CARGOFLAGS="$CARGOFLAGS --features unaligned_ok,unroll_less";;
+    CARGOFLAGS="$CARGOFLAGS --features unaligned_ok";;
   armv8-a+crc | armv8-a+crc+simd | armv8.[1234]-a | armv8.[1234]-a+simd)
     if test $buildneon -eq 1; then
       CARGOFLAGS="$CARGOFLAGS --features arm_neon_adler32"
@@ -646,7 +644,7 @@ arm | armv[3467]l | armv4b | armv4tl | armv5tel | armv5tejl | armv[67]hl | armv7
         CARGO="env RUSTFLAGS=-Ctarget-feature=+crc $CARGO"
       fi
     fi
-    CARGOFLAGS="$CARGOFLAGS --features arm_acle_crc_hash,unaligned_ok,unroll_less";;
+    CARGOFLAGS="$CARGOFLAGS --features arm_acle_crc_hash,unaligned_ok";;
   esac;;
 
 # 64-bit ARM specific optimizations
@@ -662,7 +660,7 @@ aarch64)
   if test $buildneon -eq 1; then
     CARGOFLAGS="$CARGOFLAGS --features arm_neon_adler32"
   fi
-  CARGOFLAGS="$CARGOFLAGS --features unaligned_ok,unroll_less";;
+  CARGOFLAGS="$CARGOFLAGS --features unaligned_ok";;
 
 powerpc)
   test $cross -eq 1 && QEMU_ARCH=ppc;;
