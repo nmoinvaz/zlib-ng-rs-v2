@@ -45,8 +45,6 @@ LIBS=$(STATICLIB) $(SHAREDTARGET)
 
 STRIP=
 LDCONFIG=ldconfig
-TAR=tar
-SHELL=/bin/sh
 EXE=
 
 SRCDIR=.
