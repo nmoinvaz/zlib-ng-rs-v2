@@ -14,7 +14,7 @@ use crate::deflate::*;
 use crate::zutil::*;
 #[cfg(all(
     feature = "unaligned_ok",
-    any(all(feature = "have_builtin_ctzl", target_endian = "little"), target_env = "msvc")
+    any(all(feature = "have_builtin_ctzl", target_endian = "little", not(target_arch = "arm")), target_env = "msvc")
 ))]
 use core::ffi::c_ulong;
 use core::ffi::{c_int, c_uchar, c_uint};
@@ -176,9 +176,10 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
  * UNALIGNED_OK longest_match
  *
  */
+/* ARM 32-bit builds perform better, on average, with std2. */
 #[cfg(all(
     feature = "unaligned_ok",
-    not(any(all(feature = "have_builtin_ctzl", target_endian = "little"), target_env = "msvc"))
+    not(any(all(feature = "have_builtin_ctzl", target_endian = "little", not(target_arch = "arm")), target_env = "msvc"))
 ))]
 #[inline]
 pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uint {
@@ -397,7 +398,12 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
  *       -------------------------------------------------
  */
 
-#[cfg(all(feature = "unaligned_ok", feature = "have_builtin_ctzl", target_endian = "little", not(target_env = "msvc")))]
+#[cfg(all(
+    feature = "unaligned_ok",
+    feature = "have_builtin_ctzl",
+    target_endian = "little",
+    not(any(target_arch = "arm", target_env = "msvc"))
+))]
 #[inline(always)]
 unsafe fn ctzl(value: c_ulong) -> c_uint {
     value.trailing_zeros()
@@ -406,7 +412,7 @@ unsafe fn ctzl(value: c_ulong) -> c_uint {
 /* The count of trailing zeros only gives the first different byte on little endian machines. */
 #[cfg(all(
     feature = "unaligned_ok",
-    any(all(feature = "have_builtin_ctzl", target_endian = "little"), target_env = "msvc")
+    any(all(feature = "have_builtin_ctzl", target_endian = "little", not(target_arch = "arm")), target_env = "msvc")
 ))]
 #[inline]
 pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uint {
