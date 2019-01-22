@@ -306,11 +306,11 @@ case "$LDSHAREDFLAGS" in
 esac
 
 if test $shared -eq 1; then
-  echo Checking for shared library support... | tee -a configure.log
+  echo -n "Checking for shared library support... " | tee -a configure.log
   if try $LDSHARED $CARGOFLAGS --quiet --lib -- $LDSHAREDFLAGS; then
-    echo Building shared library $SHAREDTARGET with $CARGO. | tee -a configure.log
+    echo "Building shared library $SHAREDTARGET with $CARGO." | tee -a configure.log
   elif test -z "$old_cargo" -a -z "$old_cargoflags"; then
-    echo No shared library support. | tee -a configure.log
+    echo "No shared library support." | tee -a configure.log
     shared=0;
   else
     echo 'No shared library support; try without defining CARGO and CARGOFLAGS' | tee -a configure.log
