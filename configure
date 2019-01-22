@@ -443,8 +443,9 @@ if test $with_msan -eq 1; then
 fi
 
 # Check for SSE2 intrinsics
-if test "$ARCH" = "i386" -o "$ARCH" = "i686"; then
-cat > ztest$$.rs <<EOF
+case "$ARCH" in
+  i386 | i486 | i586 | i686)
+    cat > ztest$$.rs <<EOF
 #[cfg(target_arch = "x86")]
 use std::arch::x86::*;
 #[cfg(target_arch = "x86_64")]
@@ -453,19 +454,20 @@ fn main() {
     let _zero = unsafe { _mm_setzero_si128() };
 }
 EOF
-if try ${RUSTC-rustc} ztest$$.rs; then
-  echo "Checking for SSE2 intrinsics ... Yes." | tee -a configure.log
-  HAVE_SSE2_INTRIN=1
-else
-  echo "Checking for SSE2 intrinsics ... No." | tee -a configure.log
-  HAVE_SSE2_INTRIN=0
-fi
-
-fi
+    if try ${RUSTC-rustc} ztest$$.rs; then
+      echo "Checking for SSE2 intrinsics ... Yes." | tee -a configure.log
+      HAVE_SSE2_INTRIN=1
+    else
+      echo "Checking for SSE2 intrinsics ... No." | tee -a configure.log
+      HAVE_SSE2_INTRIN=0
+    fi
+    ;;
+esac
 
 # Check for SSE4.2 CRC intrinsics
-if test "$ARCH" = "i386" -o "$ARCH" = "i686" -o "$ARCH" = "x86_64"; then
-cat > ztest$$.rs <<EOF
+case "$ARCH" in
+  i386 | i486 | i586 | i686 | x86_64)
+    cat > ztest$$.rs <<EOF
 #[cfg(target_arch = "x86")]
 use std::arch::x86::*;
 #[cfg(target_arch = "x86_64")]
@@ -478,19 +480,20 @@ fn main() {
     unsafe { crc() };
 }
 EOF
-if try ${RUSTC-rustc} ztest$$.rs; then
-  echo "Checking for SSE4.2 CRC intrinsics ... Yes." | tee -a configure.log
-  HAVE_SSE42CRC_INTRIN=1
-else
-  echo "Checking for SSE4.2 CRC intrinsics ... No." | tee -a configure.log
-  HAVE_SSE42CRC_INTRIN=0
-fi
-
-fi
+    if try ${RUSTC-rustc} ztest$$.rs; then
+      echo "Checking for SSE4.2 CRC intrinsics ... Yes." | tee -a configure.log
+      HAVE_SSE42CRC_INTRIN=1
+    else
+      echo "Checking for SSE4.2 CRC intrinsics ... No." | tee -a configure.log
+      HAVE_SSE42CRC_INTRIN=0
+    fi
+    ;;
+esac
 
 # Check for PCLMULQDQ intrinsics
-if test "$ARCH" = "i386" -o "$ARCH" = "i686" -o "$ARCH" = "x86_64"; then
-cat > ztest$$.rs <<EOF
+case "$ARCH" in
+  i386 | i486 | i586 | i686 | x86_64)
+    cat > ztest$$.rs <<EOF
 #[cfg(target_arch = "x86")]
 use std::arch::x86::*;
 #[cfg(target_arch = "x86_64")]
@@ -505,21 +508,21 @@ fn main() {
     unsafe { clmul() };
 }
 EOF
-if try ${RUSTC-rustc} ztest$$.rs; then
-  echo "Checking for PCLMULQDQ intrinsics ... Yes." | tee -a configure.log
-  HAVE_PCLMULQDQ_INTRIN=1
-else
-  echo "Checking for PCLMULQDQ intrinsics ... No." | tee -a configure.log
-  HAVE_PCLMULQDQ_INTRIN=0
-fi
-rm -f ztest$$.rs ztest$$
+    if try ${RUSTC-rustc} ztest$$.rs; then
+      echo "Checking for PCLMULQDQ intrinsics ... Yes." | tee -a configure.log
+      HAVE_PCLMULQDQ_INTRIN=1
+    else
+      echo "Checking for PCLMULQDQ intrinsics ... No." | tee -a configure.log
+      HAVE_PCLMULQDQ_INTRIN=0
+    fi
+    rm -f ztest$$.rs ztest$$
 
-# Enable deflate_medium at level 4-6
-if test $without_new_strategies -eq 1; then
-  CARGOFLAGS="$CARGOFLAGS --features no_medium_strategy"
-fi
-
-fi
+    # Enable deflate_medium at level 4-6
+    if test $without_new_strategies -eq 1; then
+      CARGOFLAGS="$CARGOFLAGS --features no_medium_strategy"
+    fi
+    ;;
+esac
 
 # Check whether the target feature neon is available
 if ${RUSTC-rustc} --print target-features 2>/dev/null | grep -q '^ *neon '; then
