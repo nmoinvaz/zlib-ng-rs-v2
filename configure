@@ -524,14 +524,18 @@ EOF
     ;;
 esac
 
-# Check whether the target feature neon is available
-if ${RUSTC-rustc} --print target-features 2>/dev/null | grep -q '^ *neon '; then
-  NEON_AVAILABLE=1
-  echo "Check whether neon is available ... Yes." | tee -a configure.log
-else
-  NEON_AVAILABLE=0
-  echo "Check whether neon is available ... No." | tee -a configure.log
-fi
+# Check whether the target feature neon is available on ARM processors.
+case "$ARCH" in
+  arm*)
+    if ${RUSTC-rustc} --print target-features 2>/dev/null | grep -q '^ *neon '; then
+      NEON_AVAILABLE=1
+      echo "Check whether neon is available ... Yes." | tee -a configure.log
+    else
+      NEON_AVAILABLE=0
+      echo "Check whether neon is available ... No." | tee -a configure.log
+    fi
+    ;;
+esac
 
 ARCHDIR=arch/generic
 
