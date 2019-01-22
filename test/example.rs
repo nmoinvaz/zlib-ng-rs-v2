@@ -453,8 +453,7 @@ unsafe fn test_dict_inflate(compr: &mut [c_uchar], uncompr: &mut [c_uchar]) {
     let mut err: c_int;
     let mut d_stream: z_stream = std::mem::zeroed(); /* decompression stream */
 
-    let garbage_str = c"garbage garbage garbage";
-    strcpy(uncompr, garbage_str);
+    strcpy(uncompr, c"garbage garbage garbage");
 
     d_stream.zalloc = zalloc;
     d_stream.zfree = zfree;
