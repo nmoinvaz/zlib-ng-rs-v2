@@ -23,14 +23,16 @@
   executable.
  */
 
-#[cfg(not(feature = "x86_pclmulqdq_crc"))]
+#[cfg(feature = "x86_pclmulqdq_crc")]
+use crate::crc_folding::*;
 use crate::deflate::deflate_state;
 use crate::functable::functable;
+#[cfg(feature = "x86_pclmulqdq_crc")]
+use crate::x86::x86_cpu_has_pclmulqdq;
 use crate::zutil::*;
-use core::ffi::c_uchar;
-#[cfg(not(feature = "x86_pclmulqdq_crc"))]
-use core::ffi::c_ulong;
-#[cfg(not(feature = "x86_pclmulqdq_crc"))]
+#[cfg(feature = "x86_pclmulqdq_crc")]
+use core::ffi::c_long;
+use core::ffi::{c_uchar, c_ulong};
 use core::ptr::copy_nonoverlapping;
 
 const GF2_DIM: usize = 32; /* dimension of GF(2) vectors (length of CRC) */
@@ -1142,13 +1144,28 @@ pub unsafe extern "C" fn crc32_combine64(crc1: u32, crc2: u32, len2: z_off64_t) 
     crc32_combine_(crc1, crc2, len2)
 }
 
-#[cfg(not(feature = "x86_pclmulqdq_crc"))]
+#[cfg(feature = "x86_pclmulqdq_crc")]
+pub unsafe fn crc_finalize(s: *mut deflate_state) {
+    if x86_cpu_has_pclmulqdq != 0 {
+        (*(*s).strm).adler = crc_fold_512to32(s) as _;
+    }
+}
+
 pub unsafe fn crc_reset(s: *mut deflate_state) {
+    #[cfg(feature = "x86_pclmulqdq_crc")]
+    if x86_cpu_has_pclmulqdq != 0 {
+        crc_fold_init(s);
+        return;
+    }
     (*(*s).strm).adler = crc32(0, core::ptr::null(), 0) as _;
 }
 
-#[cfg(not(feature = "x86_pclmulqdq_crc"))]
 pub unsafe fn copy_with_crc(strm: *mut z_stream, dst: *mut c_uchar, size: c_ulong) {
+    #[cfg(feature = "x86_pclmulqdq_crc")]
+    if x86_cpu_has_pclmulqdq != 0 {
+        crc_fold_copy((*strm).state as *mut deflate_state, dst, (*strm).next_in, size as c_long);
+        return;
+    }
     copy_nonoverlapping((*strm).next_in, dst, size as usize);
     (*strm).adler = crc32((*strm).adler as u32, dst, size as u32) as _;
 }
