@@ -27,9 +27,6 @@ mod crc32_acle;
 #[cfg(feature = "x86_pclmulqdq_crc")]
 #[path = "arch/x86/crc_folding.rs"]
 mod crc_folding;
-#[cfg(feature = "x86_pclmulqdq_crc")]
-#[path = "arch/x86/crc_pclmulqdq.rs"]
-mod crc_pclmulqdq;
 #[cfg(all(feature = "unaligned_ok", target_env = "msvc"))]
 #[cfg_attr(target_arch = "arm", path = "arch/arm/ctzl.rs")]
 #[cfg_attr(not(target_arch = "arm"), path = "arch/x86/ctzl.rs")]
