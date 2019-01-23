@@ -23,40 +23,15 @@ use core::arch::x86::*;
 use core::arch::x86_64::*;
 use core::ffi::{c_long, c_uchar, c_uint};
 
-macro_rules! CRC_LOAD {
-    ($s:expr) => {{
-        let crc0 = &raw const (*$s).crc0 as *const __m128i;
-        (
-            _mm_loadu_si128(crc0),
-            _mm_loadu_si128(crc0.add(1)),
-            _mm_loadu_si128(crc0.add(2)),
-            _mm_loadu_si128(crc0.add(3)),
-            _mm_loadu_si128(crc0.add(4)),
-        )
-    }};
-}
-
-macro_rules! CRC_SAVE {
-    ($s:expr, $crc0:expr, $crc1:expr, $crc2:expr, $crc3:expr, $crc_part:expr) => {
-        let crc0 = &raw mut (*$s).crc0 as *mut __m128i;
-        _mm_storeu_si128(crc0, $crc0);
-        _mm_storeu_si128(crc0.add(1), $crc1);
-        _mm_storeu_si128(crc0.add(2), $crc2);
-        _mm_storeu_si128(crc0.add(3), $crc3);
-        _mm_storeu_si128(crc0.add(4), $crc_part);
-    };
-}
-
 #[target_feature(enable = "pclmulqdq,sse4.2")]
 pub unsafe fn crc_fold_init(s: *mut deflate_state) {
-    let (mut xmm_crc0, mut xmm_crc1, mut xmm_crc2, mut xmm_crc3, xmm_crc_part) = CRC_LOAD!(s);
+    let crc0 = &raw mut (*s).crc0 as *mut __m128i;
 
-    xmm_crc0 = _mm_cvtsi32_si128(0x9db42487_u32 as i32);
-    xmm_crc1 = _mm_setzero_si128();
-    xmm_crc2 = _mm_setzero_si128();
-    xmm_crc3 = _mm_setzero_si128();
-
-    CRC_SAVE!(s, xmm_crc0, xmm_crc1, xmm_crc2, xmm_crc3, xmm_crc_part);
+    /* CRC_SAVE */
+    _mm_storeu_si128(crc0, _mm_cvtsi32_si128(0x9db42487_u32 as i32));
+    _mm_storeu_si128(crc0.add(1), _mm_setzero_si128());
+    _mm_storeu_si128(crc0.add(2), _mm_setzero_si128());
+    _mm_storeu_si128(crc0.add(3), _mm_setzero_si128());
 
     (*(*s).strm).adler = 0 as _;
 }
@@ -326,7 +301,14 @@ pub unsafe fn crc_fold_copy(s: *mut deflate_state, mut dst: *mut c_uchar, mut sr
     let algn_diff: usize;
     let (mut xmm_t0, mut xmm_t1, mut xmm_t2, mut xmm_t3): (__m128i, __m128i, __m128i, __m128i);
 
-    let (mut xmm_crc0, mut xmm_crc1, mut xmm_crc2, mut xmm_crc3, mut xmm_crc_part) = CRC_LOAD!(s);
+    let crc0 = &raw mut (*s).crc0 as *mut __m128i;
+
+    /* CRC_LOAD */
+    let mut xmm_crc0: __m128i = _mm_loadu_si128(crc0);
+    let mut xmm_crc1: __m128i = _mm_loadu_si128(crc0.add(1));
+    let mut xmm_crc2: __m128i = _mm_loadu_si128(crc0.add(2));
+    let mut xmm_crc3: __m128i = _mm_loadu_si128(crc0.add(3));
+    let mut xmm_crc_part: __m128i = _mm_setzero_si128();
 
     'done: {
         'partial: {
@@ -355,6 +337,7 @@ pub unsafe fn crc_fold_copy(s: *mut deflate_state, mut dst: *mut c_uchar, mut sr
                 if len < 0 {
                     break;
                 }
+                /* CRC_LOAD */
                 xmm_t0 = _mm_load_si128(src as *const __m128i);
                 xmm_t1 = _mm_load_si128((src as *const __m128i).add(1));
                 xmm_t2 = _mm_load_si128((src as *const __m128i).add(2));
@@ -362,6 +345,7 @@ pub unsafe fn crc_fold_copy(s: *mut deflate_state, mut dst: *mut c_uchar, mut sr
 
                 fold_4(&mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3);
 
+                /* CRC_SAVE */
                 _mm_storeu_si128(dst as *mut __m128i, xmm_t0);
                 _mm_storeu_si128((dst as *mut __m128i).add(1), xmm_t1);
                 _mm_storeu_si128((dst as *mut __m128i).add(2), xmm_t2);
@@ -451,7 +435,12 @@ pub unsafe fn crc_fold_copy(s: *mut deflate_state, mut dst: *mut c_uchar, mut sr
         _mm_storeu_si128(dst as *mut __m128i, xmm_crc_part);
         partial_fold(len as usize, &mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3, &mut xmm_crc_part);
     }
-    CRC_SAVE!(s, xmm_crc0, xmm_crc1, xmm_crc2, xmm_crc3, xmm_crc_part);
+    /* CRC_SAVE */
+    _mm_storeu_si128(crc0, xmm_crc0);
+    _mm_storeu_si128(crc0.add(1), xmm_crc1);
+    _mm_storeu_si128(crc0.add(2), xmm_crc2);
+    _mm_storeu_si128(crc0.add(3), xmm_crc3);
+    _mm_storeu_si128(crc0.add(4), xmm_crc_part);
 }
 
 static crc_k: aligned16<[c_uint; 12]> = aligned16([
@@ -482,7 +471,12 @@ pub unsafe fn crc_fold_512to32(s: *mut deflate_state) -> u32 {
     let x_tmp2: __m128i;
     let mut crc_fold: __m128i;
 
-    let (mut xmm_crc0, mut xmm_crc1, mut xmm_crc2, mut xmm_crc3, _) = CRC_LOAD!(s);
+    /* CRC_LOAD */
+    let crc0 = &raw const (*s).crc0 as *const __m128i;
+    let mut xmm_crc0: __m128i = _mm_loadu_si128(crc0);
+    let mut xmm_crc1: __m128i = _mm_loadu_si128(crc0.add(1));
+    let mut xmm_crc2: __m128i = _mm_loadu_si128(crc0.add(2));
+    let mut xmm_crc3: __m128i = _mm_loadu_si128(crc0.add(3));
 
     /*
      * k1
