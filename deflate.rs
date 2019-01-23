@@ -10,10 +10,9 @@
 
 /* @(#) $Id$ */
 
-#[cfg(not(feature = "x86_pclmulqdq_crc"))]
-use crate::crc32::{copy_with_crc, crc_reset};
 #[cfg(feature = "x86_pclmulqdq_crc")]
-use crate::crc_pclmulqdq::{copy_with_crc, crc_finalize, crc_reset};
+use crate::crc32::crc_finalize;
+use crate::crc32::{copy_with_crc, crc_reset};
 use crate::deflate_fast::deflate_fast;
 #[cfg(not(feature = "no_medium_strategy"))]
 use crate::deflate_medium::deflate_medium;
