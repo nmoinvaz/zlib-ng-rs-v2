@@ -10,6 +10,8 @@
 
 /* @(#) $Id$ */
 
+#[cfg(any(target_arch = "arm", all(target_arch = "aarch64", not(target_env = "msvc"))))]
+use crate::arm::arm_check_features;
 #[cfg(feature = "x86_pclmulqdq_crc")]
 use crate::crc32::crc_finalize;
 use crate::crc32::{copy_with_crc, crc_reset};
@@ -734,6 +736,8 @@ pub unsafe extern "C" fn deflateInit2_(
 
     #[cfg(feature = "x86_cpuid")]
     x86_check_features();
+    #[cfg(any(target_arch = "arm", all(target_arch = "aarch64", not(target_env = "msvc"))))]
+    arm_check_features();
 
     if version.is_null() || *version != *my_version.as_ptr() ||
         stream_size != size_of::<z_stream>() as c_int {
