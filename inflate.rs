@@ -8,6 +8,8 @@
    subject to change. Applications should only use zlib.rs.
  */
 
+#[cfg(any(target_arch = "arm", all(target_arch = "aarch64", not(target_env = "msvc"))))]
+use crate::arm::arm_check_features;
 #[cfg(not(feature = "no_gzip"))]
 use crate::crc32::crc32;
 use crate::functable::*;
@@ -16,6 +18,8 @@ use crate::inffast::*;
 use crate::inffixed::*;
 use crate::inftrees::{codetype::*, *};
 use crate::memcopy::*;
+#[cfg(feature = "x86_cpuid")]
+use crate::x86::x86_check_features;
 use crate::zutil::*;
 use core::ffi::{c_char, c_int, c_long, c_uchar, c_uint, c_ulong};
 #[cfg(any(all(target_arch = "arm", target_feature = "neon"), all(target_arch = "aarch64", target_vendor = "apple")))]
@@ -333,6 +337,11 @@ pub unsafe extern "C" fn inflateInit2_(
 ) -> c_int {
     let ret: c_int;
     let state: *mut inflate_state;
+
+    #[cfg(feature = "x86_cpuid")]
+    x86_check_features();
+    #[cfg(any(target_arch = "arm", all(target_arch = "aarch64", not(target_env = "msvc"))))]
+    arm_check_features();
 
     if version.is_null() || *version != *crate::PREFIX2!(VERSION).as_ptr() ||
         stream_size != size_of::<z_stream>() as c_int {

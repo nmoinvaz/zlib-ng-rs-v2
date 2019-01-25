@@ -67,7 +67,7 @@ unsafe fn insert_string_stub(s: *mut deflate_state, str: Pos, count: c_uint) -> 
         table.insert_string = insert_string_sse;
     }
     #[cfg(all(any(target_arch = "arm", all(target_arch = "aarch64", target_feature = "crc")), feature = "arm_acle_crc_hash"))]
-    if crate::armfeature::arm_has_crc32() != 0 {
+    if crate::arm::arm_cpu_has_crc32 != 0 {
         table.insert_string = insert_string_acle;
     }
 
@@ -104,7 +104,7 @@ unsafe fn adler32_stub(adler: u32, buf: *const c_uchar, len: usize) -> u32 {
         not(target_env = "msvc"),
         feature = "arm_neon_adler32"
     ))]
-    if crate::armfeature::arm_has_neon() != 0 {
+    if crate::arm::arm_cpu_has_neon != 0 {
         table.adler32 = adler32_neon;
     }
 
@@ -127,7 +127,7 @@ unsafe fn crc32_stub(crc: u32, buf: *const c_uchar, len: u64) -> u32 {
         {
             table.crc32 = crc32_little;
             #[cfg(all(any(target_arch = "arm", all(target_arch = "aarch64", target_feature = "crc")), feature = "arm_acle_crc_hash"))]
-            if crate::armfeature::arm_has_crc32() != 0 {
+            if crate::arm::arm_cpu_has_crc32 != 0 {
                 table.crc32 = crc32_acle;
             }
         }
