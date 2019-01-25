@@ -59,7 +59,7 @@ ifneq (,$(RUSTFLAGS))
 export RUSTFLAGS
 endif
 
-SRCS = $(addprefix $(SRCDIR)/,lib.rs adler32.rs arch/arm/adler32_neon.rs arch/aarch64/adler32_neon.rs arch/arm/armfeature.rs arch/aarch64/armfeature.rs compress.rs \
+SRCS = $(addprefix $(SRCDIR)/,lib.rs adler32.rs arch/arm/adler32_neon.rs arch/aarch64/adler32_neon.rs arch/arm/arm.rs arch/aarch64/arm.rs arch/arm/armfeature.rs arch/aarch64/armfeature.rs compress.rs \
 	crc32.rs arch/arm/crc32_acle.rs arch/aarch64/crc32_acle.rs arch/x86/crc_folding.rs \
 	arch/arm/ctzl.rs arch/x86/ctzl.rs deflate.rs deflate_fast.rs deflate_medium.rs deflate_p.rs arch/x86/deflate_quick.rs \
 	deflate_slow.rs arch/arm/fill_window_arm.rs arch/aarch64/fill_window_arm.rs arch/x86/fill_window_sse.rs functable.rs \
