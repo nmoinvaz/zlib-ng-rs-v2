@@ -15,6 +15,10 @@ mod adler32;
 #[cfg_attr(target_arch = "aarch64", path = "arch/aarch64/adler32_neon.rs")]
 mod adler32_neon;
 #[cfg(any(target_arch = "arm", all(target_arch = "aarch64", not(target_env = "msvc"))))]
+#[cfg_attr(target_arch = "arm", path = "arch/arm/arm.rs")]
+#[cfg_attr(target_arch = "aarch64", path = "arch/aarch64/arm.rs")]
+mod arm;
+#[cfg(any(target_arch = "arm", all(target_arch = "aarch64", not(target_env = "msvc"))))]
 #[cfg_attr(target_arch = "arm", path = "arch/arm/armfeature.rs")]
 #[cfg_attr(target_arch = "aarch64", path = "arch/aarch64/armfeature.rs")]
 mod armfeature;
