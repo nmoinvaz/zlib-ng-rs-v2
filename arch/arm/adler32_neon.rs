@@ -17,6 +17,7 @@
  * 3. This notice may not be removed or altered from any source distribution.
  */
 
+use crate::adler32_p::*;
 #[cfg(target_arch = "aarch64")]
 use core::arch::aarch64::*;
 use core::ffi::{c_int, c_uchar, c_uint};
@@ -127,8 +128,23 @@ unsafe fn NEON_handle_tail(pair: &mut [u32; 2], buf: *const c_uchar, len: usize)
 }
 
 pub unsafe fn adler32_neon(mut adler: u32, buf: *const c_uchar, len: usize) -> u32 {
+    /* split Adler-32 into component sums */
+    let sum2: u32 = (adler >> 16) & 0xffff;
+    adler &= 0xffff;
+
+    /* in case user likes doing a byte at a time, keep it fast */
+    if len == 1 {
+        return adler32_len_1(adler, buf, sum2);
+    }
+
+    /* initial Adler-32 value (deferred check for len == 1 speed) */
     if buf.is_null() {
         return 1;
+    }
+
+    /* in case short lengths are provided, keep it somewhat fast */
+    if len < 16 {
+        return adler32_len_16(adler, buf, len, sum2);
     }
 
     /* The largest prime smaller than 65536. */
@@ -136,7 +152,6 @@ pub unsafe fn adler32_neon(mut adler: u32, buf: *const c_uchar, len: usize) -> u
     /* This is the threshold where doing accumulation may overflow. */
     const M_NMAX: c_int = 5552;
 
-    let sum2: u32;
     let mut pair: [u32; 2] = [0; 2];
     let mut n: c_int = M_NMAX;
     let mut done: c_uint = 0;
@@ -146,8 +161,6 @@ pub unsafe fn adler32_neon(mut adler: u32, buf: *const c_uchar, len: usize) -> u
     /* Split Adler-32 into component sums, it can be supplied by
      * the caller sites (e.g. in a PNG file).
      */
-    sum2 = (adler >> 16) & 0xffff;
-    adler &= 0xffff;
     pair[0] = adler;
     pair[1] = sum2;
 
