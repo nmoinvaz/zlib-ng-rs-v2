@@ -4,6 +4,8 @@
 #[macro_use]
 pub mod zutil;
 
+#[macro_use]
+mod adler32_p;
 mod adler32;
 #[cfg(all(
     any(target_arch = "arm", target_arch = "aarch64"),
