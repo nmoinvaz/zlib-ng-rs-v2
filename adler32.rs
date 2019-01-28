@@ -5,11 +5,11 @@
 
 /* @(#) $Id$ */
 
+use crate::adler32_p::*;
 use crate::functable::*;
 use crate::zutil::*;
 use core::ffi::{c_uchar, c_uint};
 
-const BASE: u32 = 65521; /* largest prime smaller than 65536 */
 const NMAX: c_uint = 5552;
 /* NMAX is the largest n such that 255n(n+1)/2 + (n+1)(BASE-1) <= 2^32-1 */
 
@@ -33,70 +33,6 @@ macro_rules! DO16 {
     ($buf:ident, $($s:ident),*) => { DO8!($buf, 0, $($s),*); DO8!($buf, 8, $($s),*); };
 }
 
-/* use NO_DIVIDE if your processor does not do division in hardware --
-   try it both ways to see which is faster */
-/* note that this assumes BASE is 65521, where 65536 % 65521 == 15
-   (thank you to John Reiser for pointing this out) */
-#[cfg(feature = "no_divide")]
-macro_rules! CHOP {
-    ($a:ident) => {
-        let tmp = $a >> 16;
-        $a &= 0xffff;
-        $a += (tmp << 4) - tmp;
-    };
-}
-#[cfg(feature = "no_divide")]
-macro_rules! MOD28 {
-    ($a:ident) => {
-        CHOP!($a);
-        if $a >= BASE {
-            $a -= BASE;
-        }
-    };
-}
-#[cfg(feature = "no_divide")]
-macro_rules! MOD {
-    ($a:ident) => {
-        CHOP!($a);
-        MOD28!($a);
-    };
-}
-#[cfg(feature = "no_divide")]
-macro_rules! MOD63 {
-    ($a:ident) => { /* this assumes a is not negative */
-        let mut tmp: z_off64_t = $a >> 32;
-        $a &= 0xffffffff;
-        $a += (tmp << 8) - (tmp << 5) + tmp;
-        tmp = $a >> 16;
-        $a &= 0xffff;
-        $a += (tmp << 4) - tmp;
-        tmp = $a >> 16;
-        $a &= 0xffff;
-        $a += (tmp << 4) - tmp;
-        if $a >= BASE as z_off64_t {
-            $a -= BASE as z_off64_t;
-        }
-    };
-}
-#[cfg(not(feature = "no_divide"))]
-macro_rules! MOD {
-    ($a:ident) => {
-        $a %= BASE;
-    };
-}
-#[cfg(not(feature = "no_divide"))]
-macro_rules! MOD28 {
-    ($a:ident) => {
-        $a %= BASE;
-    };
-}
-#[cfg(not(feature = "no_divide"))]
-macro_rules! MOD63 {
-    ($a:ident) => {
-        $a %= BASE as z_off64_t;
-    };
-}
-
 /* ========================================================================= */
 pub unsafe fn adler32_c(mut adler: u32, mut buf: *const c_uchar, mut len: usize) -> u32 {
     let mut sum2: u32;
@@ -108,15 +44,7 @@ pub unsafe fn adler32_c(mut adler: u32, mut buf: *const c_uchar, mut len: usize)
 
     /* in case user likes doing a byte at a time, keep it fast */
     if len == 1 {
-        adler += *buf as u32;
-        if adler >= BASE {
-            adler -= BASE;
-        }
-        sum2 += adler;
-        if sum2 >= BASE {
-            sum2 -= BASE;
-        }
-        return adler | (sum2 << 16);
+        return adler32_len_1(adler, buf, sum2);
     }
 
     /* initial Adler-32 value (deferred check for len == 1 speed) */
@@ -126,17 +54,7 @@ pub unsafe fn adler32_c(mut adler: u32, mut buf: *const c_uchar, mut len: usize)
 
     /* in case short lengths are provided, keep it somewhat fast */
     if len < 16 {
-        while len != 0 {
-            len -= 1;
-            adler += *buf as u32;
-            buf = buf.add(1);
-            sum2 += adler;
-        }
-        if adler >= BASE {
-            adler -= BASE;
-        }
-        MOD28!(sum2); /* only added so many BASE's */
-        return adler | (sum2 << 16);
+        return adler32_len_16(adler, buf, len, sum2);
     }
 
     /* do length NMAX blocks -- requires just one modulo operation */
