@@ -22,12 +22,6 @@ use core::ffi::c_int;
 use core::ffi::{c_uchar, c_uint, c_ulong};
 use inflate_mode::*;
 
-/* The registers of a wide copy, on targets that have them. */
-#[cfg(any(all(target_arch = "arm", target_feature = "neon"), all(target_arch = "aarch64", target_vendor = "apple")))]
-pub type inffast_chunk_t = [u8; 16];
-#[cfg(any(all(target_arch = "arm", target_feature = "neon"), all(target_arch = "aarch64", target_vendor = "apple")))]
-pub const INFFAST_CHUNKSIZE: c_uint = size_of::<inffast_chunk_t>() as c_uint;
-
 pub const INFLATE_FAST_MIN_HAVE: c_uint = 8;
 pub const INFLATE_FAST_MIN_LEFT: c_uint = 258;
 
@@ -44,96 +38,6 @@ macro_rules! DROPBITS {
         $hold >>= $n;
         $bits -= $n as c_uint;
     };
-}
-
-/*
-   Ask the compiler to perform a wide, unaligned load with an machine
-   instruction appropriate for the inffast_chunk_t type.
- */
-#[cfg(any(all(target_arch = "arm", target_feature = "neon"), all(target_arch = "aarch64", target_vendor = "apple")))]
-#[inline(always)]
-unsafe fn loadchunk(s: *const c_uchar) -> inffast_chunk_t {
-    (s as *const inffast_chunk_t).read_unaligned()
-}
-
-/*
-   Ask the compiler to perform a wide, unaligned store with an machine
-   instruction appropriate for the inffast_chunk_t type.
- */
-#[cfg(any(all(target_arch = "arm", target_feature = "neon"), all(target_arch = "aarch64", target_vendor = "apple")))]
-#[inline(always)]
-unsafe fn storechunk(d: *mut c_uchar, c: inffast_chunk_t) {
-    (d as *mut inffast_chunk_t).write_unaligned(c);
-}
-
-/*
-   Behave like memcpy, but assume that it's OK to overwrite at least
-   INFFAST_CHUNKSIZE bytes of output even if the length is shorter than this,
-   that the length is non-zero, and that `from` lags `out` by at least
-   INFFAST_CHUNKSIZE bytes (or that they don't overlap at all or simply that
-   the distance is less than the length of the copy).
-
-   Aside from better memory bus utilisation, this means that short copies
-   (INFFAST_CHUNKSIZE bytes or fewer) will fall straight through the loop
-   without iteration, which will hopefully make the branch prediction more
-   reliable.
- */
-#[cfg(any(all(target_arch = "arm", target_feature = "neon"), all(target_arch = "aarch64", target_vendor = "apple")))]
-#[inline]
-unsafe fn chunkcopy(mut out: *mut c_uchar, mut from: *const c_uchar, mut len: c_uint) -> *mut c_uchar {
-    len -= 1;
-    storechunk(out, loadchunk(from));
-    out = out.add((len % INFFAST_CHUNKSIZE) as usize + 1);
-    from = from.add((len % INFFAST_CHUNKSIZE) as usize + 1);
-    len /= INFFAST_CHUNKSIZE;
-    while len > 0 {
-        storechunk(out, loadchunk(from));
-        out = out.add(INFFAST_CHUNKSIZE as usize);
-        from = from.add(INFFAST_CHUNKSIZE as usize);
-        len -= 1;
-    }
-    out
-}
-
-/*
-   Behave like chunkcopy, but avoid writing beyond of legal output.
- */
-#[cfg(any(all(target_arch = "arm", target_feature = "neon"), all(target_arch = "aarch64", target_vendor = "apple")))]
-#[inline]
-unsafe fn chunkcopysafe(mut out: *mut c_uchar, mut from: *const c_uchar, mut len: c_uint, safe: *mut c_uchar) -> *mut c_uchar {
-    if out > safe {
-        while len > 0 {
-            *out = *from;
-            out = out.add(1);
-            from = from.add(1);
-            len -= 1;
-        }
-        return out;
-    }
-    chunkcopy(out, from, len)
-}
-
-/*
-   Perform short copies until distance can be rewritten as being at least
-   INFFAST_CHUNKSIZE.
-
-   This assumes that it's OK to overwrite at least the first
-   2*INFFAST_CHUNKSIZE bytes of output even if the copy is shorter than this.
-   This assumption holds because inflate_fast() starts every iteration with at
-   least 258 bytes of output space available (258 being the maximum length
-   output from a single token; see inflate_fast()'s assumptions below).
- */
-#[cfg(any(all(target_arch = "arm", target_feature = "neon"), all(target_arch = "aarch64", target_vendor = "apple")))]
-#[inline]
-unsafe fn chunkunroll(mut out: *mut c_uchar, dist: &mut c_uint, len: &mut c_uint) -> *mut c_uchar {
-    let from: *const c_uchar = out.wrapping_sub(*dist as usize);
-    while *dist < *len && *dist < INFFAST_CHUNKSIZE {
-        storechunk(out, loadchunk(from));
-        out = out.add(*dist as usize);
-        *len -= *dist;
-        *dist += *dist;
-    }
-    out
 }
 
 /*
