@@ -26,7 +26,7 @@ use crate::deflate::*;
 use crate::deflate_p::*;
 #[cfg(any(target_arch = "arm", all(target_arch = "aarch64", not(target_env = "msvc"))))]
 use crate::fill_window_arm::fill_window_arm;
-#[cfg(feature = "x86_sse2_fill_window")]
+#[cfg(feature = "x86_sse2")]
 use crate::fill_window_sse::fill_window_sse;
 #[cfg(all(any(target_arch = "arm", all(target_arch = "aarch64", target_feature = "crc")), feature = "arm_acle_crc_hash"))]
 use crate::insert_string_acle::insert_string_acle;
@@ -80,7 +80,7 @@ unsafe fn fill_window_stub(s: *mut deflate_state) {
     // Initialize default
     table.fill_window = fill_window_c;
 
-    #[cfg(feature = "x86_sse2_fill_window")]
+    #[cfg(feature = "x86_sse2")]
     if cfg!(feature = "x86_nocheck_sse2") || x86_cpu_has_sse2 != 0 {
         table.fill_window = fill_window_sse;
     }
