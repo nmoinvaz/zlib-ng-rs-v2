@@ -551,6 +551,8 @@ pub unsafe fn inflate_fast(
     } else {
         (INFLATE_FAST_MIN_LEFT - 1) as isize - out.offset_from(end)
     }) as c_uint;
+
+    Assert!(bits <= 32, c"Remaining bits greater than 32");
     (*state).hold = hold as u32;
     (*state).bits = bits;
 }
