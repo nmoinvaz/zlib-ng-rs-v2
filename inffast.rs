@@ -17,7 +17,11 @@ use crate::inflate::*;
 use crate::inftrees::*;
 use crate::memcopy::*;
 use crate::zutil::*;
-#[cfg(not(any(all(target_arch = "arm", target_feature = "neon"), all(target_arch = "aarch64", target_vendor = "apple"))))]
+#[cfg(not(any(
+    feature = "x86_sse2",
+    all(target_arch = "arm", target_feature = "neon"),
+    all(target_arch = "aarch64", target_vendor = "apple")
+)))]
 use core::ffi::c_int;
 use core::ffi::{c_uchar, c_uint, c_ulong};
 use inflate_mode::*;
@@ -89,7 +93,11 @@ pub unsafe fn inflate_fast(
     let mut out: *mut c_uchar;  /* local strm->next_out */
     let beg: *mut c_uchar;      /* inflate()'s initial strm->next_out */
     let end: *mut c_uchar;      /* while out < end, enough space available */
-    #[cfg(any(all(target_arch = "arm", target_feature = "neon"), all(target_arch = "aarch64", target_vendor = "apple")))]
+    #[cfg(any(
+        feature = "x86_sse2",
+        all(target_arch = "arm", target_feature = "neon"),
+        all(target_arch = "aarch64", target_vendor = "apple")
+    ))]
     let safe: *mut c_uchar;     /* can use chunkcopy provided out < safe */
     #[cfg(feature = "inflate_strict")]
     let dmax: c_uint;                 /* maximum distance from zlib header */
@@ -155,7 +163,11 @@ pub unsafe fn inflate_fast(
     out = (*strm).next_out;
     beg = out.wrapping_sub((start - (*strm).avail_out as c_ulong) as usize);
     end = out.wrapping_add(((*strm).avail_out - (INFLATE_FAST_MIN_LEFT - 1)) as usize);
-    #[cfg(any(all(target_arch = "arm", target_feature = "neon"), all(target_arch = "aarch64", target_vendor = "apple")))]
+    #[cfg(any(
+        feature = "x86_sse2",
+        all(target_arch = "arm", target_feature = "neon"),
+        all(target_arch = "aarch64", target_vendor = "apple")
+    ))]
     {
         safe = out.wrapping_add(((*strm).avail_out - INFFAST_CHUNKSIZE) as usize);
     }
@@ -276,7 +288,11 @@ pub unsafe fn inflate_fast(
                                     }
                                 }
                             }
-                            #[cfg(any(all(target_arch = "arm", target_feature = "neon"), all(target_arch = "aarch64", target_vendor = "apple")))]
+                            #[cfg(any(
+                                feature = "x86_sse2",
+                                all(target_arch = "arm", target_feature = "neon"),
+                                all(target_arch = "aarch64", target_vendor = "apple")
+                            ))]
                             {
                                 from = window;
                                 if wnext == 0 { /* very common case */
@@ -313,7 +329,11 @@ pub unsafe fn inflate_fast(
                                     }
                                 }
                             }
-                            #[cfg(not(any(all(target_arch = "arm", target_feature = "neon"), all(target_arch = "aarch64", target_vendor = "apple"))))]
+                            #[cfg(not(any(
+                                feature = "x86_sse2",
+                                all(target_arch = "arm", target_feature = "neon"),
+                                all(target_arch = "aarch64", target_vendor = "apple")
+                            )))]
                             {
                                 from = window;
                                 if wnext == 0 { /* very common case */
@@ -381,7 +401,11 @@ pub unsafe fn inflate_fast(
                                 out = chunk_copy(out, from, (out as isize).wrapping_sub(from as isize) as c_int, len);
                             }
                         } else {
-                            #[cfg(any(all(target_arch = "arm", target_feature = "neon"), all(target_arch = "aarch64", target_vendor = "apple")))]
+                            #[cfg(any(
+                                feature = "x86_sse2",
+                                all(target_arch = "arm", target_feature = "neon"),
+                                all(target_arch = "aarch64", target_vendor = "apple")
+                            ))]
                             {
                                 if dist == 1 && len >= size_of::<u64>() as c_uint {
                                     out = byte_memset(out, len);
@@ -396,7 +420,11 @@ pub unsafe fn inflate_fast(
                                     out = chunkcopy(out, out.wrapping_sub(dist as usize), len);
                                 }
                             }
-                            #[cfg(not(any(all(target_arch = "arm", target_feature = "neon"), all(target_arch = "aarch64", target_vendor = "apple"))))]
+                            #[cfg(not(any(
+                                feature = "x86_sse2",
+                                all(target_arch = "arm", target_feature = "neon"),
+                                all(target_arch = "aarch64", target_vendor = "apple")
+                            )))]
                             {
                                 if len < size_of::<u64>() as c_uint {
                                     out = set_bytes(out, out.wrapping_sub(dist as usize), dist, len);
