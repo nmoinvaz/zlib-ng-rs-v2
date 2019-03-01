@@ -4,7 +4,11 @@
 
 use core::ffi::{c_int, c_uchar, c_uint};
 use core::ptr::write_bytes;
-#[cfg(any(all(target_arch = "arm", target_feature = "neon"), all(target_arch = "aarch64", target_vendor = "apple")))]
+#[cfg(any(
+    feature = "x86_sse2",
+    all(target_arch = "arm", target_feature = "neon"),
+    all(target_arch = "aarch64", target_vendor = "apple")
+))]
 pub use inffast_chunk::*;
 
 const SZ: c_uint = size_of::<u64>() as c_uint;
@@ -22,7 +26,11 @@ pub unsafe fn load_64_bits(r#in: *const c_uchar, bits: c_uint) -> u64 {
 }
 
 /* The registers of a wide copy, on targets that have them. */
-#[cfg(any(all(target_arch = "arm", target_feature = "neon"), all(target_arch = "aarch64", target_vendor = "apple")))]
+#[cfg(any(
+    feature = "x86_sse2",
+    all(target_arch = "arm", target_feature = "neon"),
+    all(target_arch = "aarch64", target_vendor = "apple")
+))]
 mod inffast_chunk {
     use core::ffi::{c_uchar, c_uint};
 
