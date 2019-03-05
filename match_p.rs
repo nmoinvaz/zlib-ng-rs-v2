@@ -276,19 +276,39 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
              * put more guard bytes at the end of the window, or to check
              * more often for insufficient lookahead.
              */
-            macro_rules! next2_equal {
-                () => {{
-                    scan = scan.add(2);
-                    r#match = r#match.add(2);
-                    ushort!(scan) == ushort!(r#match)
-                }};
-            }
             Assert!(*scan.add(2) == *r#match.add(2), c"scan[2]?");
             scan = scan.add(1);
             r#match = r#match.add(1);
 
-            while next2_equal!() && next2_equal!() && next2_equal!() && next2_equal!() &&
-                scan < strend {}
+            loop {
+                if ushort!(r#match) != ushort!(scan) {
+                    break;
+                }
+                r#match = r#match.add(2);
+                scan = scan.add(2);
+
+                if ushort!(r#match) != ushort!(scan) {
+                    break;
+                }
+                r#match = r#match.add(2);
+                scan = scan.add(2);
+
+                if ushort!(r#match) != ushort!(scan) {
+                    break;
+                }
+                r#match = r#match.add(2);
+                scan = scan.add(2);
+
+                if ushort!(r#match) != ushort!(scan) {
+                    break;
+                }
+                r#match = r#match.add(2);
+                scan = scan.add(2);
+
+                if scan >= strend {
+                    break;
+                }
+            }
 
             /*
              * Here, scan <= window + strstart + 257
