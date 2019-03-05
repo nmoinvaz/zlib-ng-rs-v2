@@ -636,7 +636,7 @@ arm | armv[3467]l | armv4b | armv4tl | armv5tel | armv5tejl | armv[67]hl | armv7
 # 64-bit ARM specific optimizations
 aarch64)
   test $cross -eq 1 && QEMU_ARCH=aarch64
-  ARCHDIR=arch/aarch64
+  ARCHDIR=arch/arm
   if test $buildacle -eq 1; then
     if test $native -eq 0 && test $cover -eq 0; then
       CARGO="env RUSTFLAGS=-Ctarget-feature=+crc $CARGO"
