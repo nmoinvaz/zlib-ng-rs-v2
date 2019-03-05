@@ -11,22 +11,18 @@ mod adler32;
     not(target_env = "msvc"),
     feature = "arm_neon_adler32"
 ))]
-#[cfg_attr(target_arch = "arm", path = "arch/arm/adler32_neon.rs")]
-#[cfg_attr(target_arch = "aarch64", path = "arch/aarch64/adler32_neon.rs")]
+#[path = "arch/arm/adler32_neon.rs"]
 mod adler32_neon;
 #[cfg(any(target_arch = "arm", all(target_arch = "aarch64", not(target_env = "msvc"))))]
-#[cfg_attr(target_arch = "arm", path = "arch/arm/arm.rs")]
-#[cfg_attr(target_arch = "aarch64", path = "arch/aarch64/arm.rs")]
+#[path = "arch/arm/arm.rs"]
 mod arm;
 #[cfg(any(target_arch = "arm", all(target_arch = "aarch64", not(target_env = "msvc"))))]
-#[cfg_attr(target_arch = "arm", path = "arch/arm/armfeature.rs")]
-#[cfg_attr(target_arch = "aarch64", path = "arch/aarch64/armfeature.rs")]
+#[path = "arch/arm/armfeature.rs"]
 mod armfeature;
 mod compress;
 mod crc32;
 #[cfg(all(any(target_arch = "arm", target_arch = "aarch64"), any(target_feature = "crc", feature = "arm_acle_crc_hash")))]
-#[cfg_attr(target_arch = "arm", path = "arch/arm/crc32_acle.rs")]
-#[cfg_attr(target_arch = "aarch64", path = "arch/aarch64/crc32_acle.rs")]
+#[path = "arch/arm/crc32_acle.rs"]
 mod crc32_acle;
 #[cfg(feature = "x86_pclmulqdq_crc")]
 #[path = "arch/x86/crc_folding.rs"]
@@ -46,8 +42,7 @@ mod deflate_quick;
 mod deflate_slow;
 mod functable;
 #[cfg(any(target_arch = "arm", all(target_arch = "aarch64", not(target_env = "msvc"))))]
-#[cfg_attr(target_arch = "arm", path = "arch/arm/fill_window_arm.rs")]
-#[cfg_attr(target_arch = "aarch64", path = "arch/aarch64/fill_window_arm.rs")]
+#[path = "arch/arm/fill_window_arm.rs"]
 mod fill_window_arm;
 #[cfg(feature = "x86_sse2")]
 #[path = "arch/x86/fill_window_sse.rs"]
@@ -70,8 +65,7 @@ pub mod inflate;
 #[doc(hidden)]
 pub mod inftrees;
 #[cfg(all(any(target_arch = "arm", all(target_arch = "aarch64", target_feature = "crc")), feature = "arm_acle_crc_hash"))]
-#[cfg_attr(target_arch = "arm", path = "arch/arm/insert_string_acle.rs")]
-#[cfg_attr(target_arch = "aarch64", path = "arch/aarch64/insert_string_acle.rs")]
+#[path = "arch/arm/insert_string_acle.rs"]
 mod insert_string_acle;
 #[cfg(feature = "x86_sse4_2_crc_hash")]
 #[path = "arch/x86/insert_string_sse.rs"]
