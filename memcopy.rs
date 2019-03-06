@@ -33,6 +33,8 @@ pub unsafe fn load_64_bits(r#in: *const c_uchar, bits: c_uint) -> u64 {
 ))]
 mod inffast_chunk {
     use core::ffi::{c_uchar, c_uint};
+    use core::mem::transmute;
+    use core::ptr::copy_nonoverlapping;
 
     pub type inffast_chunk_t = [u8; 16];
     pub const INFFAST_CHUNKSIZE: c_uint = size_of::<inffast_chunk_t>() as c_uint;
@@ -87,13 +89,26 @@ mod inffast_chunk {
        Behave like chunkcopy, but avoid writing beyond of legal output.
      */
     #[inline]
-    pub unsafe fn chunkcopysafe(mut out: *mut c_uchar, mut from: *const c_uchar, mut len: c_uint, safe: *mut c_uchar) -> *mut c_uchar {
-        if out > safe {
-            while len > 0 {
+    pub unsafe fn chunkcopysafe(mut out: *mut c_uchar, mut from: *const c_uchar, len: c_uint, safe: *mut c_uchar) -> *mut c_uchar {
+        if (safe as isize).wrapping_sub(out as isize) < INFFAST_CHUNKSIZE as isize {
+            if len & 8 != 0 {
+                copy_nonoverlapping(from, out, 8);
+                out = out.add(8);
+                from = from.add(8);
+            }
+            if len & 4 != 0 {
+                copy_nonoverlapping(from, out, 4);
+                out = out.add(4);
+                from = from.add(4);
+            }
+            if len & 2 != 0 {
+                copy_nonoverlapping(from, out, 2);
+                out = out.add(2);
+                from = from.add(2);
+            }
+            if len & 1 != 0 {
                 *out = *from;
                 out = out.add(1);
-                from = from.add(1);
-                len -= 1;
             }
             return out;
         }
@@ -120,6 +135,169 @@ mod inffast_chunk {
             *dist += *dist;
         }
         out
+    }
+
+    #[inline(always)]
+    unsafe fn chunkmemset_1(from: *const c_uchar) -> inffast_chunk_t {
+        [*from; 16]
+    }
+
+    #[inline(always)]
+    unsafe fn chunkmemset_2(from: *const c_uchar) -> inffast_chunk_t {
+        let c: i16 = (from as *const i16).read_unaligned();
+        transmute([c; 8])
+    }
+
+    #[inline(always)]
+    unsafe fn chunkmemset_4(from: *const c_uchar) -> inffast_chunk_t {
+        let c: i32 = (from as *const i32).read_unaligned();
+        transmute([c; 4])
+    }
+
+    #[inline(always)]
+    unsafe fn chunkmemset_8(from: *const c_uchar) -> inffast_chunk_t {
+        let c: i64 = (from as *const i64).read_unaligned();
+        transmute([c; 2])
+    }
+
+    #[cfg(target_feature = "neon")]
+    #[inline]
+    unsafe fn chunkmemset_3(mut out: *mut c_uchar, from: *const c_uchar, mut dist: c_uint, mut len: c_uint) -> *mut c_uchar {
+        let chunks: [[u8; 3]; 8];
+        let sz: c_uint = size_of::<[[u8; 3]; 8]>() as c_uint;
+        if len < sz {
+            out = chunkunroll(out, &mut dist, &mut len);
+            return chunkcopy(out, out.wrapping_sub(dist as usize), len);
+        }
+
+        /* Load 3 bytes 'a,b,c' from FROM and repeat them 8 times. */
+        chunks = [*(from as *const [u8; 3]); 8];
+
+        let mut rem: c_uint = len % sz;
+        len -= rem;
+        while len != 0 {
+            /* Store "a,b,c, ..., a,b,c". */
+            *(out as *mut [[u8; 3]; 8]) = chunks;
+            out = out.add(sz as usize);
+            len -= sz;
+        }
+
+        if rem == 0 {
+            return out;
+        }
+
+        /* Last, deal with the case when LEN is not a multiple of SZ. */
+        out = chunkunroll(out, &mut dist, &mut rem);
+        chunkcopy(out, out.wrapping_sub(dist as usize), rem)
+    }
+
+    #[cfg(target_arch = "aarch64")]
+    #[inline]
+    unsafe fn chunkmemset_6(mut out: *mut c_uchar, from: *const c_uchar, mut dist: c_uint, mut len: c_uint) -> *mut c_uchar {
+        let chunks: [[u8; 6]; 8];
+        let sz: c_uint = size_of::<[[u8; 6]; 8]>() as c_uint;
+        if len < sz {
+            out = chunkunroll(out, &mut dist, &mut len);
+            return chunkcopy(out, out.wrapping_sub(dist as usize), len);
+        }
+
+        /* Load 6 bytes 'ab,cd,ef' from FROM and repeat them 8 times. */
+        chunks = [*(from as *const [u8; 6]); 8];
+
+        let mut rem: c_uint = len % sz;
+        len -= rem;
+        while len != 0 {
+            /* Store "ab,cd,ef, ..., ab,cd,ef". */
+            *(out as *mut [[u8; 6]; 8]) = chunks;
+            out = out.add(sz as usize);
+            len -= sz;
+        }
+
+        if rem != 0 {
+            return out;
+        }
+
+        /* Last, deal with the case when LEN is not a multiple of SZ. */
+        out = chunkunroll(out, &mut dist, &mut rem);
+        chunkcopy(out, out.wrapping_sub(dist as usize), rem)
+    }
+
+    /* Copy DIST bytes from OUT - DIST into OUT + DIST * k, for 0 <= k < LEN/DIST. Return OUT + LEN. */
+    #[inline]
+    pub unsafe fn chunkmemset(mut out: *mut c_uchar, mut dist: c_uint, mut len: c_uint) -> *mut c_uchar {
+        Assert!(len >= size_of::<u64>() as c_uint, c"chunkmemset should be called on larger chunks");
+        Assert!(dist > 0, c"cannot have a distance 0");
+
+        let mut from: *const c_uchar = out.wrapping_sub(dist as usize);
+        let chunk: inffast_chunk_t;
+        let sz: c_uint = size_of::<inffast_chunk_t>() as c_uint;
+        if len < sz {
+            loop {
+                *out = *from;
+                out = out.add(1);
+                from = from.add(1);
+                len -= 1;
+                if len == 0 {
+                    break;
+                }
+            }
+            return out;
+        }
+
+        match dist {
+            1 => {
+                chunk = chunkmemset_1(from);
+            }
+            2 => {
+                chunk = chunkmemset_2(from);
+            }
+            #[cfg(target_feature = "neon")]
+            3 => return chunkmemset_3(out, from, dist, len),
+            4 => {
+                chunk = chunkmemset_4(from);
+            }
+            #[cfg(target_arch = "aarch64")]
+            6 => return chunkmemset_6(out, from, dist, len),
+            8 => {
+                chunk = chunkmemset_8(from);
+            }
+            16 => {
+                chunk = loadchunk(from);
+            }
+            _ => {
+                out = chunkunroll(out, &mut dist, &mut len);
+                return chunkcopy(out, out.wrapping_sub(dist as usize), len);
+            }
+        }
+
+        let rem: c_uint = len % sz;
+        len -= rem;
+        while len != 0 {
+            storechunk(out, chunk);
+            out = out.add(sz as usize);
+            len -= sz;
+        }
+
+        /* Last, deal with the case when LEN is not a multiple of SZ. */
+        if rem != 0 {
+            copy_nonoverlapping(chunk.as_ptr(), out, rem as usize);
+        }
+        out = out.add(rem as usize);
+        out
+    }
+
+    #[inline]
+    pub unsafe fn chunkmemsetsafe(mut out: *mut c_uchar, dist: c_uint, mut len: c_uint, left: c_uint) -> *mut c_uchar {
+        if left < 3 * INFFAST_CHUNKSIZE {
+            while len > 0 {
+                *out = *out.wrapping_sub(dist as usize);
+                out = out.add(1);
+                len -= 1;
+            }
+            return out;
+        }
+
+        chunkmemset(out, dist, len)
     }
 }
 
@@ -402,7 +580,6 @@ pub unsafe fn chunk_memset(mut out: *mut c_uchar, from: *const c_uchar, mut dist
     if dist >= len {
         return chunk_memcpy(out, from, len);
     }
-
     Assert!(len >= SZ, c"chunk_memset should be called on larger chunks");
 
     /* Double up the size of the memset pattern until reaching the largest pattern of size less than SZ. */
