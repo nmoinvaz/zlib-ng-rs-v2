@@ -81,7 +81,7 @@ unsafe fn fill_window_stub(s: *mut deflate_state) {
     table.fill_window = fill_window_c;
 
     #[cfg(feature = "x86_sse2")]
-    if cfg!(feature = "x86_nocheck_sse2") || x86_cpu_has_sse2 != 0 {
+    if cfg!(any(target_arch = "x86_64", feature = "x86_nocheck_sse2")) || x86_cpu_has_sse2 != 0 {
         table.fill_window = fill_window_sse;
     }
     #[cfg(any(target_arch = "arm", all(target_arch = "aarch64", not(target_env = "msvc"))))]
