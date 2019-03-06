@@ -30,6 +30,7 @@ set(INSTALL_PKGCONFIG_DIR "${CMAKE_INSTALL_PREFIX}/share/pkgconfig" CACHE PATH "
 
 include(CheckTypeSize)
 include(CheckFunctionExists)
+include(CMakeDependentOption)
 include(FeatureSummary)
 
 # make sure we use an appropriate BUILD_TYPE by default, "Release" to be exact
@@ -164,6 +165,11 @@ else()
     set(HAVE_PCLMULQDQ_INTRIN NO)
 endif()
 
+# FORCE_SSE2 option will only be shown if HAVE_SSE2_INTRIN is true
+if("${ARCH}" MATCHES "i[3-6]86")
+    cmake_dependent_option(FORCE_SSE2 "Always assume CPU is SSE2 capable" OFF "HAVE_SSE2_INTRIN" OFF)
+endif()
+
 #
 # Enable deflate_medium at level 4-6
 #
@@ -176,9 +182,6 @@ set(ARCHDIR "arch/generic")
 if("${ARCH}" MATCHES "x86_64" OR "${ARCH}" MATCHES "AMD64" OR "${ARCH}" MATCHES "i[3-6]86")
     set(ARCHDIR "arch/x86")
     add_feature(unaligned_ok)
-    if("${ARCH}" MATCHES "x86_64" OR "${ARCH}" MATCHES "AMD64")
-      add_feature(x86_nocheck_sse2)
-    endif()
     add_feature_info(SSE2 1 "Support the SSE2 instruction set")
 elseif("${ARCH}" MATCHES "arm")
     set(ARCHDIR "arch/arm")
@@ -239,6 +242,12 @@ if(WITH_OPTIM)
         if(HAVE_SSE2_INTRIN)
             add_feature(x86_sse2)
             set(ZLIB_ARCH_SRCS ${ZLIB_ARCH_SRCS} ${ARCHDIR}/fill_window_sse.rs)
+            if(NOT ${ARCH} MATCHES "x86_64")
+                add_feature_info(FORCE_SSE2 FORCE_SSE2 "Assume CPU is SSE2 capable")
+                if(FORCE_SSE2)
+                    add_feature(x86_nocheck_sse2)
+                endif()
+            endif()
         endif()
         if(HAVE_PCLMULQDQ_INTRIN)
             add_feature(x86_pclmulqdq_crc)
