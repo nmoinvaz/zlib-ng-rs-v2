@@ -1497,28 +1497,24 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                     if copy > left {
                         copy = left;
                     }
-                    left -= copy;
-                    (*state).length -= copy;
                     if copy >= size_of::<u64>() as c_uint {
                         put = chunk_memcpy(put, from, copy);
                     } else {
                         put = copy_bytes(put, from, copy);
                     }
                 } else { /* copy from output */
-                    let offset: c_uint = (*state).offset;
-                    from = put.sub(offset as usize);
                     copy = (*state).length;
                     if copy > left {
                         copy = left;
                     }
-                    left -= copy;
-                    (*state).length -= copy;
                     if copy >= size_of::<u64>() as c_uint {
-                        put = chunk_memset(put, from, offset, copy);
+                        put = chunk_memset(put, put.sub((*state).offset as usize), (*state).offset, copy);
                     } else {
-                        put = set_bytes(put, from, offset, copy);
+                        put = set_bytes(put, put.sub((*state).offset as usize), (*state).offset, copy);
                     }
                 }
+                left -= copy;
+                (*state).length -= copy;
                 if (*state).length == 0 {
                     (*state).mode = LEN;
                 }
