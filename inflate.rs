@@ -1497,6 +1497,19 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                     if copy > left {
                         copy = left;
                     }
+                    #[cfg(any(
+                        feature = "x86_sse2",
+                        all(target_arch = "arm", target_feature = "neon"),
+                        all(target_arch = "aarch64", target_vendor = "apple")
+                    ))]
+                    {
+                        put = chunkcopysafe(put, from, copy, put.add(left as usize));
+                    }
+                    #[cfg(not(any(
+                        feature = "x86_sse2",
+                        all(target_arch = "arm", target_feature = "neon"),
+                        all(target_arch = "aarch64", target_vendor = "apple")
+                    )))]
                     if copy >= size_of::<u64>() as c_uint {
                         put = chunk_memcpy(put, from, copy);
                     } else {
@@ -1507,6 +1520,19 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                     if copy > left {
                         copy = left;
                     }
+                    #[cfg(any(
+                        feature = "x86_sse2",
+                        all(target_arch = "arm", target_feature = "neon"),
+                        all(target_arch = "aarch64", target_vendor = "apple")
+                    ))]
+                    {
+                        put = chunkmemsetsafe(put, (*state).offset, copy, left);
+                    }
+                    #[cfg(not(any(
+                        feature = "x86_sse2",
+                        all(target_arch = "arm", target_feature = "neon"),
+                        all(target_arch = "aarch64", target_vendor = "apple")
+                    )))]
                     if copy >= size_of::<u64>() as c_uint {
                         put = chunk_memset(put, put.sub((*state).offset as usize), (*state).offset, copy);
                     } else {
