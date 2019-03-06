@@ -315,18 +315,10 @@ pub unsafe fn inflate_fast(
                                 if op < len { /* still need some from output */
                                     len -= op;
                                     out = chunkcopysafe(out, from, op, safe);
-                                    if dist == 1 {
-                                        out = byte_memset(out, len);
-                                    } else {
-                                        out = chunkunroll(out, &mut dist, &mut len);
-                                        out = chunkcopysafe(out, out.wrapping_sub(dist as usize), len, safe);
-                                    }
+                                    out = chunkunroll(out, &mut dist, &mut len);
+                                    out = chunkcopysafe(out, out.wrapping_sub(dist as usize), len, safe);
                                 } else {
-                                    if (from as isize).wrapping_sub(out as isize) == 1 {
-                                        out = byte_memset(out, len);
-                                    } else {
-                                        out = chunkcopysafe(out, from, len, safe);
-                                    }
+                                    out = chunkcopysafe(out, from, len, safe);
                                 }
                             }
                             #[cfg(not(any(
@@ -407,17 +399,16 @@ pub unsafe fn inflate_fast(
                                 all(target_arch = "aarch64", target_vendor = "apple")
                             ))]
                             {
-                                if dist == 1 && len >= size_of::<u64>() as c_uint {
-                                    out = byte_memset(out, len);
-                                } else {
-                                    /* Whole reference is in range of current output.  No
-                                       range checks are necessary because we start with room
-                                       for at least 258 bytes of output, so unroll and roundoff
-                                       operations can write beyond `out+len` so long as they
-                                       stay within 258 bytes of `out`.
-                                     */
-                                    out = chunkunroll(out, &mut dist, &mut len);
+                                /* Whole reference is in range of current output.  No
+                                   range checks are necessary because we start with room
+                                   for at least 258 bytes of output, so unroll and roundoff
+                                   operations can write beyond `out+len` so long as they
+                                   stay within 258 bytes of `out`.
+                                */
+                                if dist >= len || dist >= INFFAST_CHUNKSIZE {
                                     out = chunkcopy(out, out.wrapping_sub(dist as usize), len);
+                                } else {
+                                    out = chunkmemset(out, dist, len);
                                 }
                             }
                             #[cfg(not(any(
