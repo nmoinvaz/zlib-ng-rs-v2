@@ -169,7 +169,7 @@ pub unsafe fn inflate_fast(
         all(target_arch = "aarch64", target_vendor = "apple")
     ))]
     {
-        safe = out.wrapping_add(((*strm).avail_out - INFFAST_CHUNKSIZE) as usize);
+        safe = out.wrapping_add((*strm).avail_out as usize);
     }
     #[cfg(feature = "inflate_strict")]
     {
