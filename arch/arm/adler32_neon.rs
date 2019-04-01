@@ -120,7 +120,6 @@ unsafe fn NEON_accum32(s: &mut [u32; 2], mut buf: *const c_uchar, mut len: usize
 }
 
 unsafe fn NEON_handle_tail(pair: &mut [u32; 2], buf: *const c_uchar, len: usize) {
-    /* Oldie K&R code integration. */
     for i in 0..len {
         pair[0] += *buf.add(i) as u32;
         pair[1] += pair[0];
@@ -147,15 +146,9 @@ pub unsafe fn adler32_neon(mut adler: u32, buf: *const c_uchar, len: usize) -> u
         return adler32_len_16(adler, buf, len, sum2);
     }
 
-    /* The largest prime smaller than 65536. */
-    const M_BASE: u32 = 65521;
-    /* This is the threshold where doing accumulation may overflow. */
-    const M_NMAX: c_int = 5552;
-
     let mut pair: [u32; 2] = [0; 2];
-    let mut n: c_int = M_NMAX;
+    let mut n: c_int = NMAX as c_int;
     let mut done: c_uint = 0;
-    /* Oldie K&R code integration. */
     let mut i: c_uint;
 
     /* Split Adler-32 into component sums, it can be supplied by
@@ -175,8 +168,8 @@ pub unsafe fn adler32_neon(mut adler: u32, buf: *const c_uchar, len: usize) -> u
         }
 
         NEON_accum32(&mut pair, buf.add(i as usize), n as usize / 16);
-        pair[0] %= M_BASE;
-        pair[1] %= M_BASE;
+        pair[0] %= BASE;
+        pair[1] %= BASE;
 
         done = done.wrapping_add((n / 16 * 16) as c_uint);
         i = i.wrapping_add(n as c_uint);
@@ -185,8 +178,8 @@ pub unsafe fn adler32_neon(mut adler: u32, buf: *const c_uchar, len: usize) -> u
     /* Handle the tail elements. */
     if (done as usize) < len {
         NEON_handle_tail(&mut pair, buf.add(done as usize), len - done as usize);
-        pair[0] %= M_BASE;
-        pair[1] %= M_BASE;
+        pair[0] %= BASE;
+        pair[1] %= BASE;
     }
 
     /* D = B * 65536 + A, see: https://en.wikipedia.org/wiki/Adler-32. */

@@ -10,9 +10,6 @@ use crate::functable::*;
 use crate::zutil::*;
 use core::ffi::{c_uchar, c_uint};
 
-const NMAX: c_uint = 5552;
-/* NMAX is the largest n such that 255n(n+1)/2 + (n+1)(BASE-1) <= 2^32-1 */
-
 macro_rules! DO1 {
     ($buf:ident, $i:expr, $s1:ident, $s2:ident) => {
         $s1 += *$buf.add($i) as u32;
