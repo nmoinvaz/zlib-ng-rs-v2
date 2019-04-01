@@ -5,9 +5,11 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-use core::ffi::c_uchar;
+use core::ffi::{c_uchar, c_uint};
 
 pub const BASE: u32 = 65521; /* largest prime smaller than 65536 */
+pub const NMAX: c_uint = 5552;
+/* NMAX is the largest n such that 255n(n+1)/2 + (n+1)(BASE-1) <= 2^32-1 */
 
 /* use NO_DIVIDE if your processor does not do division in hardware --
    try it both ways to see which is faster */
