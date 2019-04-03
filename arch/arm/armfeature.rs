@@ -24,6 +24,8 @@ unsafe fn arm_has_crc32() -> c_int {
     return 0;
 }
 
+/* AArch64 has neon. */
+#[cfg(not(target_arch = "aarch64"))]
 #[inline]
 unsafe fn arm_has_neon() -> c_int {
     #[cfg(all(any(target_os = "linux", target_os = "android"), target_arch = "arm"))]
