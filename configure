@@ -68,6 +68,8 @@ compat=0
 cover=0
 buildacle=1
 buildneon=1
+builddfltccdeflate=0
+builddfltccinflate=0
 native=0
 forcesse2=0
 without_optimizations=0
@@ -96,6 +98,8 @@ case "$1" in
       echo '    [--without-new-strategies]  Compiles without using new additional deflate strategies' | tee -a configure.log
       echo '    [--without-acle]            Compiles without ARM C Language Extensions' | tee -a configure.log
       echo '    [--without-neon]            Compiles without ARM Neon SIMD instruction set' | tee -a configure.log
+      echo '    [--with-dfltcc-deflate]     Use DEFLATE COMPRESSION CALL instruction for compression on IBM Z' | tee -a configure.log
+      echo '    [--with-dfltcc-inflate]     Use DEFLATE COMPRESSION CALL instruction for decompression on IBM Z' | tee -a configure.log
       echo '    [--force-sse2]              Assume SSE2 instructions are always available (disabled by default on x86, enabled on x86_64)' | tee -a configure.log
       echo '    [--with-sanitizers]         Build with address sanitizer and all supported sanitizers other than memory sanitizer (disabled by default)' | tee -a configure.log
       echo '    [--with-msan]               Build with memory sanitizer (disabled by default)' | tee -a configure.log
@@ -123,6 +127,8 @@ case "$1" in
     -6* | --64) echo "ignored option: --64" | tee -a configure.log; shift;;
     --without-acle) buildacle=0; shift;;
     --without-neon) buildneon=0; shift;;
+    --with-dfltcc-deflate) builddfltccdeflate=1; shift ;;
+    --with-dfltcc-inflate) builddfltccinflate=1; shift ;;
     --force-sse2) forcesse2=1; shift;;
     -n | --native) native=1; shift;;
     -a*=* | --archs=*) echo "ignored option: --archs" | tee -a configure.log; shift;;
@@ -685,6 +691,17 @@ powerpc)
   test $cross -eq 1 && QEMU_ARCH=ppc;;
 powerpc64)
   test $cross -eq 1 && QEMU_ARCH=ppc64;;
+s390x)
+  test $cross -eq 1 && QEMU_ARCH=s390x
+  ARCHDIR=arch/s390
+  if test $builddfltccdeflate -eq 1; then
+    CARGOFLAGS="$CARGOFLAGS --features s390_dfltcc_deflate"
+    ARCH="${ARCH}+dfltcc-deflate"
+  fi
+  if test $builddfltccinflate -eq 1; then
+    CARGOFLAGS="$CARGOFLAGS --features s390_dfltcc_inflate"
+    ARCH="${ARCH}+dfltcc-inflate"
+  fi;;
 *)
   test $cross -eq 1 && QEMU_ARCH=$ARCH;;
 esac
