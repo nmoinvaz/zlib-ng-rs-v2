@@ -552,6 +552,45 @@ pub unsafe extern "C" fn makefixed() {
     println!("\n];");
 }
 
+pub unsafe fn inflate_ensure_window(state: *mut inflate_state) -> c_int {
+    /* if it hasn't been done already, allocate space for the window */
+    if (*state).window.is_null() {
+        #[cfg(any(
+            feature = "x86_sse2",
+            all(target_arch = "arm", target_feature = "neon"),
+            all(target_arch = "aarch64", target_vendor = "apple")
+        ))]
+        {
+            let wsize: c_uint = 1 << (*state).wbits;
+            (*state).window = ZALLOC!((*state).strm, wsize + INFFAST_CHUNKSIZE, size_of::<c_uchar>()) as *mut c_uchar;
+            if (*state).window.is_null() {
+                return 1;
+            }
+            write_bytes((*state).window.add(wsize as usize), 0, INFFAST_CHUNKSIZE as usize);
+        }
+        #[cfg(not(any(
+            feature = "x86_sse2",
+            all(target_arch = "arm", target_feature = "neon"),
+            all(target_arch = "aarch64", target_vendor = "apple")
+        )))]
+        {
+            (*state).window = ZALLOC!((*state).strm, 1 << (*state).wbits, size_of::<c_uchar>()) as *mut c_uchar;
+            if (*state).window.is_null() {
+                return 1;
+            }
+        }
+    }
+
+    /* if window not in use yet, initialize */
+    if (*state).wsize == 0 {
+        (*state).wsize = 1 << (*state).wbits;
+        (*state).wnext = 0;
+        (*state).whave = 0;
+    }
+
+    0
+}
+
 /*
    Update the window with the last wsize (normally 32K) bytes written before
    returning.  If window does not exist yet, create it.  This is only called
@@ -572,39 +611,8 @@ unsafe fn updatewindow(strm: *mut z_stream, end: *const c_uchar, mut copy: u32) 
 
     state = (*strm).state as *mut inflate_state;
 
-    /* if it hasn't been done already, allocate space for the window */
-    if (*state).window.is_null() {
-        #[cfg(any(
-            feature = "x86_sse2",
-            all(target_arch = "arm", target_feature = "neon"),
-            all(target_arch = "aarch64", target_vendor = "apple")
-        ))]
-        {
-            let wsize: c_uint = 1 << (*state).wbits;
-            (*state).window = ZALLOC!(strm, wsize + INFFAST_CHUNKSIZE, size_of::<c_uchar>()) as *mut c_uchar;
-            if (*state).window.is_null() {
-                return 1;
-            }
-            write_bytes((*state).window.add(wsize as usize), 0, INFFAST_CHUNKSIZE as usize);
-        }
-        #[cfg(not(any(
-            feature = "x86_sse2",
-            all(target_arch = "arm", target_feature = "neon"),
-            all(target_arch = "aarch64", target_vendor = "apple")
-        )))]
-        {
-            (*state).window = ZALLOC!(strm, 1 << (*state).wbits, size_of::<c_uchar>()) as *mut c_uchar;
-            if (*state).window.is_null() {
-                return 1;
-            }
-        }
-    }
-
-    /* if window not in use yet, initialize */
-    if (*state).wsize == 0 {
-        (*state).wsize = 1 << (*state).wbits;
-        (*state).wnext = 0;
-        (*state).whave = 0;
+    if inflate_ensure_window(state) != 0 {
+        return 1;
     }
 
     /* copy state->wsize or less output bytes into the circular window */
