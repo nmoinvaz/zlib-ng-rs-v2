@@ -12,6 +12,8 @@
 use crate::arm::arm_check_features;
 #[cfg(not(feature = "no_gzip"))]
 use crate::crc32::crc32;
+#[cfg(feature = "s390_dfltcc_inflate")]
+use crate::dfltcc_inflate::*;
 use crate::functable::*;
 use crate::inffast::*;
 #[cfg(not(feature = "buildfixed"))]
@@ -231,46 +233,50 @@ pub struct inflate_state {
  */
 
 /* Architecture-specific hooks. */
-/* Memory management for the inflate state. Useful for allocating arch-specific extension blocks. */
-macro_rules! ZALLOC_STATE {
-    ($strm:expr, $items:expr, $size:expr) => { ZALLOC!($strm, $items, $size) };
-}
-macro_rules! ZFREE_STATE {
-    ($strm:expr, $addr:expr) => { ZFREE!($strm, $addr) };
-}
-macro_rules! ZCOPY_STATE {
-    ($dst:expr, $src:expr, $size:expr) => { copy_nonoverlapping($src as *const c_uchar, $dst as *mut c_uchar, $size) };
-}
-/* Memory management for the window. Useful for allocation the aligned window. */
-macro_rules! ZALLOC_WINDOW {
-    ($strm:expr, $items:expr, $size:expr) => { ZALLOC!($strm, $items, $size) };
-}
-macro_rules! ZFREE_WINDOW {
-    ($strm:expr, $addr:expr) => { ZFREE!($strm, $addr) };
-}
-/* Invoked at the end of inflateResetKeep(). Useful for initializing arch-specific extension blocks. */
-macro_rules! INFLATE_RESET_KEEP_HOOK {
-    ($strm:expr) => {};
-}
-/* Invoked at the beginning of inflatePrime(). Useful for updating arch-specific buffers. */
-macro_rules! INFLATE_PRIME_HOOK {
-    ($strm:expr, $bits:expr, $value:expr) => {};
-}
-/* Invoked at the beginning of each block. Useful for plugging arch-specific inflation code. */
-macro_rules! INFLATE_TYPEDO_HOOK {
-    ($inf_leave:lifetime, $strm:expr, $flush:expr, $ret:ident) => {};
-}
-/* Returns whether zlib-ng should compute a checksum. Set to 0 if arch-specific inflation code already does that. */
-macro_rules! INFLATE_NEED_CHECKSUM {
-    ($strm:expr) => { true };
-}
-/* Returns whether zlib-ng should update a window. Set to 0 if arch-specific inflation code already does that. */
-macro_rules! INFLATE_NEED_UPDATEWINDOW {
-    ($strm:expr) => { true };
-}
-/* Invoked at the beginning of inflateMark(). Useful for updating arch-specific pointers and offsets. */
-macro_rules! INFLATE_MARK_HOOK {
-    ($strm:expr) => {};
+#[cfg(not(feature = "s390_dfltcc_inflate"))]
+#[macro_use]
+mod hooks {
+    /* Memory management for the inflate state. Useful for allocating arch-specific extension blocks. */
+    macro_rules! ZALLOC_STATE {
+        ($strm:expr, $items:expr, $size:expr) => { ZALLOC!($strm, $items, $size) };
+    }
+    macro_rules! ZFREE_STATE {
+        ($strm:expr, $addr:expr) => { ZFREE!($strm, $addr) };
+    }
+    macro_rules! ZCOPY_STATE {
+        ($dst:expr, $src:expr, $size:expr) => { copy_nonoverlapping($src as *const c_uchar, $dst as *mut c_uchar, $size) };
+    }
+    /* Memory management for the window. Useful for allocation the aligned window. */
+    macro_rules! ZALLOC_WINDOW {
+        ($strm:expr, $items:expr, $size:expr) => { ZALLOC!($strm, $items, $size) };
+    }
+    macro_rules! ZFREE_WINDOW {
+        ($strm:expr, $addr:expr) => { ZFREE!($strm, $addr) };
+    }
+    /* Invoked at the end of inflateResetKeep(). Useful for initializing arch-specific extension blocks. */
+    macro_rules! INFLATE_RESET_KEEP_HOOK {
+        ($strm:expr) => {};
+    }
+    /* Invoked at the beginning of inflatePrime(). Useful for updating arch-specific buffers. */
+    macro_rules! INFLATE_PRIME_HOOK {
+        ($strm:expr, $bits:expr, $value:expr) => {};
+    }
+    /* Invoked at the beginning of each block. Useful for plugging arch-specific inflation code. */
+    macro_rules! INFLATE_TYPEDO_HOOK {
+        ($inf_leave:lifetime, $strm:expr, $flush:expr, $ret:ident) => {};
+    }
+    /* Returns whether zlib-ng should compute a checksum. Set to 0 if arch-specific inflation code already does that. */
+    macro_rules! INFLATE_NEED_CHECKSUM {
+        ($strm:expr) => { true };
+    }
+    /* Returns whether zlib-ng should update a window. Set to 0 if arch-specific inflation code already does that. */
+    macro_rules! INFLATE_NEED_UPDATEWINDOW {
+        ($strm:expr) => { true };
+    }
+    /* Invoked at the beginning of inflateMark(). Useful for updating arch-specific pointers and offsets. */
+    macro_rules! INFLATE_MARK_HOOK {
+        ($strm:expr) => {};
+    }
 }
 
 unsafe fn inflateStateCheck(strm: *mut z_stream) -> bool {
