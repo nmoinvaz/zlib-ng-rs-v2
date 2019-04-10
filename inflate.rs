@@ -230,6 +230,49 @@ pub struct inflate_state {
  * The history for versions after 1.2.0 are in ChangeLog in zlib distribution.
  */
 
+/* Architecture-specific hooks. */
+/* Memory management for the inflate state. Useful for allocating arch-specific extension blocks. */
+macro_rules! ZALLOC_STATE {
+    ($strm:expr, $items:expr, $size:expr) => { ZALLOC!($strm, $items, $size) };
+}
+macro_rules! ZFREE_STATE {
+    ($strm:expr, $addr:expr) => { ZFREE!($strm, $addr) };
+}
+macro_rules! ZCOPY_STATE {
+    ($dst:expr, $src:expr, $size:expr) => { copy_nonoverlapping($src as *const c_uchar, $dst as *mut c_uchar, $size) };
+}
+/* Memory management for the window. Useful for allocation the aligned window. */
+macro_rules! ZALLOC_WINDOW {
+    ($strm:expr, $items:expr, $size:expr) => { ZALLOC!($strm, $items, $size) };
+}
+macro_rules! ZFREE_WINDOW {
+    ($strm:expr, $addr:expr) => { ZFREE!($strm, $addr) };
+}
+/* Invoked at the end of inflateResetKeep(). Useful for initializing arch-specific extension blocks. */
+macro_rules! INFLATE_RESET_KEEP_HOOK {
+    ($strm:expr) => {};
+}
+/* Invoked at the beginning of inflatePrime(). Useful for updating arch-specific buffers. */
+macro_rules! INFLATE_PRIME_HOOK {
+    ($strm:expr, $bits:expr, $value:expr) => {};
+}
+/* Invoked at the beginning of each block. Useful for plugging arch-specific inflation code. */
+macro_rules! INFLATE_TYPEDO_HOOK {
+    ($inf_leave:lifetime, $strm:expr, $flush:expr, $ret:ident) => {};
+}
+/* Returns whether zlib-ng should compute a checksum. Set to 0 if arch-specific inflation code already does that. */
+macro_rules! INFLATE_NEED_CHECKSUM {
+    ($strm:expr) => { true };
+}
+/* Returns whether zlib-ng should update a window. Set to 0 if arch-specific inflation code already does that. */
+macro_rules! INFLATE_NEED_UPDATEWINDOW {
+    ($strm:expr) => { true };
+}
+/* Invoked at the beginning of inflateMark(). Useful for updating arch-specific pointers and offsets. */
+macro_rules! INFLATE_MARK_HOOK {
+    ($strm:expr) => {};
+}
+
 unsafe fn inflateStateCheck(strm: *mut z_stream) -> bool {
     let state: *mut inflate_state;
     if strm.is_null() || (*strm).zalloc.is_none() || (*strm).zfree.is_none() {
@@ -273,6 +316,7 @@ pub unsafe extern "C" fn inflateResetKeep(strm: *mut z_stream) -> c_int {
     (*state).lencode = (*state).next;
     (*state).sane = 1;
     (*state).back = -1;
+    INFLATE_RESET_KEEP_HOOK!(strm); /* hook for IBM Z DFLTCC */
     Tracev!("inflate: reset\n");
     Z_OK
 }
@@ -321,7 +365,7 @@ pub unsafe extern "C" fn inflateReset2(strm: *mut z_stream, mut windowBits: c_in
         return Z_STREAM_ERROR;
     }
     if !(*state).window.is_null() && (*state).wbits != windowBits as c_uint {
-        ZFREE!(strm, (*state).window);
+        ZFREE_WINDOW!(strm, (*state).window);
         (*state).window = null_mut();
     }
 
@@ -362,7 +406,7 @@ pub unsafe extern "C" fn inflateInit2_(
     if (*strm).zfree.is_none() {
         (*strm).zfree = Some(zcfree);
     }
-    state = ZALLOC!(strm, 1, size_of::<inflate_state>()) as *mut inflate_state;
+    state = ZALLOC_STATE!(strm, 1, size_of::<inflate_state>()) as *mut inflate_state;
     if state.is_null() {
         return Z_MEM_ERROR;
     }
@@ -373,7 +417,7 @@ pub unsafe extern "C" fn inflateInit2_(
     (*state).mode = HEAD; /* to pass state test in inflateReset2() */
     ret = inflateReset2(strm, windowBits);
     if ret != Z_OK {
-        ZFREE!(strm, state);
+        ZFREE_STATE!(strm, state);
         (*strm).state = null_mut();
     }
     ret
@@ -393,6 +437,7 @@ pub unsafe extern "C" fn inflatePrime(strm: *mut z_stream, bits: c_int, mut valu
     if inflateStateCheck(strm) {
         return Z_STREAM_ERROR;
     }
+    INFLATE_PRIME_HOOK!(strm, bits, value); /* hook for IBM Z DFLTCC */
     state = (*strm).state as *mut inflate_state;
     if bits < 0 {
         (*state).hold = 0;
@@ -562,7 +607,7 @@ pub unsafe fn inflate_ensure_window(state: *mut inflate_state) -> c_int {
         ))]
         {
             let wsize: c_uint = 1 << (*state).wbits;
-            (*state).window = ZALLOC!((*state).strm, wsize + INFFAST_CHUNKSIZE, size_of::<c_uchar>()) as *mut c_uchar;
+            (*state).window = ZALLOC_WINDOW!((*state).strm, wsize + INFFAST_CHUNKSIZE, size_of::<c_uchar>()) as *mut c_uchar;
             if (*state).window.is_null() {
                 return 1;
             }
@@ -574,7 +619,7 @@ pub unsafe fn inflate_ensure_window(state: *mut inflate_state) -> c_int {
             all(target_arch = "aarch64", target_vendor = "apple")
         )))]
         {
-            (*state).window = ZALLOC!((*state).strm, 1 << (*state).wbits, size_of::<c_uchar>()) as *mut c_uchar;
+            (*state).window = ZALLOC_WINDOW!((*state).strm, 1 << (*state).wbits, size_of::<c_uchar>()) as *mut c_uchar;
             if (*state).window.is_null() {
                 return 1;
             }
@@ -1129,6 +1174,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                 if (*state).mode == TYPE && (flush == Z_BLOCK || flush == Z_TREES) {
                     break 'inf_leave;
                 }
+                INFLATE_TYPEDO_HOOK!('inf_leave, strm, flush, ret); /* hook for IBM Z DFLTCC */
                 if (*state).last != 0 {
                     BYTEBITS!();
                     (*state).mode = CHECK;
@@ -1568,7 +1614,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                     out -= left;
                     (*strm).total_out += out as usize;
                     (*state).total += out as c_ulong;
-                    if (*state).wrap & 4 != 0 && out != 0 {
+                    if INFLATE_NEED_CHECKSUM!(strm) && (*state).wrap & 4 != 0 && out != 0 {
                         (*state).check = UPDATE!(state, (*state).check, put.sub(out as usize), out);
                         (*strm).adler = (*state).check as _;
                     }
@@ -1630,8 +1676,9 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
        Note: a memory error from inflate() is non-recoverable.
      */
     RESTORE!();
-    if (*state).wsize != 0 || (out != (*strm).avail_out && (*state).mode < BAD &&
-            ((*state).mode < CHECK || flush != Z_FINISH)) {
+    if INFLATE_NEED_UPDATEWINDOW!(strm) &&
+        ((*state).wsize != 0 || (out != (*strm).avail_out && (*state).mode < BAD &&
+            ((*state).mode < CHECK || flush != Z_FINISH))) {
         if updatewindow(strm, (*strm).next_out, out - (*strm).avail_out) != 0 {
             (*state).mode = MEM;
             return Z_MEM_ERROR;
@@ -1642,7 +1689,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
     (*strm).total_in += r#in as usize;
     (*strm).total_out += out as usize;
     (*state).total += out as c_ulong;
-    if (*state).wrap & 4 != 0 && out != 0 {
+    if INFLATE_NEED_CHECKSUM!(strm) && (*state).wrap & 4 != 0 && out != 0 {
         (*state).check = UPDATE!(state, (*state).check, (*strm).next_out.sub(out as usize), out);
         (*strm).adler = (*state).check as _;
     }
@@ -1664,9 +1711,9 @@ pub unsafe extern "C" fn inflateEnd(strm: *mut z_stream) -> c_int {
     }
     state = (*strm).state as *mut inflate_state;
     if !(*state).window.is_null() {
-        ZFREE!(strm, (*state).window);
+        ZFREE_WINDOW!(strm, (*state).window);
     }
-    ZFREE!(strm, (*strm).state);
+    ZFREE_STATE!(strm, (*strm).state);
     (*strm).state = null_mut();
     Tracev!("inflate: end\n");
     Z_OK
@@ -1873,22 +1920,22 @@ pub unsafe extern "C" fn inflateCopy(dest: *mut z_stream, source: *mut z_stream)
     state = (*source).state as *mut inflate_state;
 
     /* allocate space */
-    copy = ZALLOC!(source, 1, size_of::<inflate_state>()) as *mut inflate_state;
+    copy = ZALLOC_STATE!(source, 1, size_of::<inflate_state>()) as *mut inflate_state;
     if copy.is_null() {
         return Z_MEM_ERROR;
     }
     window = null_mut();
     if !(*state).window.is_null() {
-        window = ZALLOC!(source, 1 << (*state).wbits, size_of::<c_uchar>()) as *mut c_uchar;
+        window = ZALLOC_WINDOW!(source, 1 << (*state).wbits, size_of::<c_uchar>()) as *mut c_uchar;
         if window.is_null() {
-            ZFREE!(source, copy);
+            ZFREE_STATE!(source, copy);
             return Z_MEM_ERROR;
         }
     }
 
     /* copy state */
     copy_nonoverlapping(source as *const c_uchar, dest as *mut c_uchar, size_of::<z_stream>());
-    copy_nonoverlapping(state as *const c_uchar, copy as *mut c_uchar, size_of::<inflate_state>());
+    ZCOPY_STATE!(copy, state, size_of::<inflate_state>());
     (*copy).strm = dest;
     let codes = &raw const (*state).codes as usize;
     let copied = &raw mut (*copy).codes as *mut u8;
@@ -1953,6 +2000,7 @@ pub unsafe extern "C" fn inflateMark(strm: *mut z_stream) -> c_long {
     if inflateStateCheck(strm) {
         return -65536;
     }
+    INFLATE_MARK_HOOK!(strm); /* hook for IBM Z DFLTCC */
     state = (*strm).state as *mut inflate_state;
     (((*state).back as c_long) << 16) +
         (if (*state).mode == COPY {

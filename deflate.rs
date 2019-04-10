@@ -553,6 +553,61 @@ pub static deflate_copyright: [u8; 71] = *b" deflate 1.2.11.f Copyright 1995-201
   copyright string in the executable of your product.
  */
 
+/* ===========================================================================
+ *  Architecture-specific hooks.
+ */
+/* Memory management for the deflate state. Useful for allocating arch-specific extension blocks. */
+macro_rules! ZALLOC_STATE {
+    ($strm:expr, $items:expr, $size:expr) => { ZALLOC!($strm, $items, $size) };
+}
+macro_rules! ZFREE_STATE {
+    ($strm:expr, $addr:expr) => { ZFREE!($strm, $addr) };
+}
+macro_rules! ZCOPY_STATE {
+    ($dst:expr, $src:expr, $size:expr) => { copy_nonoverlapping($src as *const c_uchar, $dst as *mut c_uchar, $size) };
+}
+/* Memory management for the window. Useful for allocation the aligned window. */
+macro_rules! ZALLOC_WINDOW {
+    ($strm:expr, $items:expr, $size:expr) => { ZALLOC!($strm, $items, $size) };
+}
+macro_rules! TRY_FREE_WINDOW {
+    ($strm:expr, $addr:expr) => { TRY_FREE!($strm, $addr) };
+}
+/* Invoked at the beginning of deflateSetDictionary(). Useful for checking arch-specific window data. */
+macro_rules! DEFLATE_SET_DICTIONARY_HOOK {
+    ($strm:expr, $dict:expr, $dict_len:expr) => {};
+}
+/* Invoked at the beginning of deflateGetDictionary(). Useful for adjusting arch-specific window data. */
+macro_rules! DEFLATE_GET_DICTIONARY_HOOK {
+    ($strm:expr, $dict:expr, $dict_len:expr) => {};
+}
+/* Invoked at the end of deflateResetKeep(). Useful for initializing arch-specific extension blocks. */
+macro_rules! DEFLATE_RESET_KEEP_HOOK {
+    ($strm:expr) => {};
+}
+/* Invoked at the beginning of deflateParams(). Useful for updating arch-specific compression parameters. */
+macro_rules! DEFLATE_PARAMS_HOOK {
+    ($strm:expr, $level:expr, $strategy:expr) => {};
+}
+/* Adjusts the upper bound on compressed data length based on compression parameters and uncompressed data length.
+ * Useful when arch-specific deflation code behaves differently than regular zlib-ng algorithms. */
+macro_rules! DEFLATE_BOUND_ADJUST_COMPLEN {
+    ($strm:expr, $complen:expr, $sourceLen:expr) => {};
+}
+/* Returns whether an optimistic upper bound on compressed data length should *not* be used.
+ * Useful when arch-specific deflation code behaves differently than regular zlib-ng algorithms. */
+macro_rules! DEFLATE_NEED_CONSERVATIVE_BOUND {
+    ($strm:expr) => { false };
+}
+/* Invoked for each deflate() call. Useful for plugging arch-specific deflation code. */
+macro_rules! DEFLATE_HOOK {
+    ($strm:expr, $flush:expr, $bstate:expr) => { false };
+}
+/* Returns whether zlib-ng should compute a checksum. Set to 0 if arch-specific deflation code already does that. */
+macro_rules! DEFLATE_NEED_CHECKSUM {
+    ($strm:expr) => { true };
+}
+
 use block_state::*;
 
 type compress_func = unsafe fn(s: *mut deflate_state, flush: c_int) -> block_state;
@@ -781,7 +836,7 @@ pub unsafe extern "C" fn deflateInit2_(
         windowBits = 13;
     }
 
-    s = ZALLOC!(strm, 1, size_of::<deflate_state>()) as *mut deflate_state;
+    s = ZALLOC_STATE!(strm, 1, size_of::<deflate_state>()) as *mut deflate_state;
     if s.is_null() {
         return Z_MEM_ERROR;
     }
@@ -808,7 +863,7 @@ pub unsafe extern "C" fn deflateInit2_(
         (*s).hash_shift = ((*s).hash_bits + MIN_MATCH - 1) / MIN_MATCH;
     }
 
-    (*s).window = ZALLOC!(strm, (*s).w_size + window_padding, 2 * size_of::<c_uchar>()) as *mut c_uchar;
+    (*s).window = ZALLOC_WINDOW!(strm, (*s).w_size + window_padding, 2 * size_of::<c_uchar>()) as *mut c_uchar;
     (*s).prev = ZALLOC!(strm, (*s).w_size, size_of::<Pos>()) as *mut Pos;
     core::ptr::write_bytes((*s).prev, 0, (*s).w_size as usize);
     (*s).head = ZALLOC!(strm, (*s).hash_size, size_of::<Pos>()) as *mut Pos;
@@ -931,6 +986,7 @@ pub unsafe extern "C" fn deflateSetDictionary(
     if wrap == 1 {
         (*strm).adler = (functable.get().adler32)((*strm).adler as u32, dictionary, dictLength as usize) as _;
     }
+    DEFLATE_SET_DICTIONARY_HOOK!(strm, dictionary, dictLength); /* hook for IBM Z DFLTCC */
     (*s).wrap = 0;                  /* avoid computing Adler-32 in read_buf */
 
     /* if dictionary would fill window, just replace the history */
@@ -981,6 +1037,7 @@ pub unsafe extern "C" fn deflateGetDictionary(strm: *mut z_stream, dictionary: *
     if deflateStateCheck(strm) {
         return Z_STREAM_ERROR;
     }
+    DEFLATE_GET_DICTIONARY_HOOK!(strm, dictionary, dictLength); /* hook for IBM Z DFLTCC */
     s = (*strm).state as *mut deflate_state;
     let mut len: c_uint = (*s).strstart + (*s).lookahead;
     if len > (*s).w_size {
@@ -1031,6 +1088,8 @@ pub unsafe extern "C" fn deflateResetKeep(strm: *mut z_stream) -> c_int {
     (*s).last_flush = -2;
 
     _tr_init(s);
+
+    DEFLATE_RESET_KEEP_HOOK!(strm); /* hook for IBM Z DFLTCC */
 
     Z_OK
 }
@@ -1125,6 +1184,7 @@ pub unsafe extern "C" fn deflateParams(strm: *mut z_stream, mut level: c_int, st
     if level < 0 || level > 9 || strategy < 0 || strategy > Z_FIXED {
         return Z_STREAM_ERROR;
     }
+    DEFLATE_PARAMS_HOOK!(strm, level, strategy); /* hook for IBM Z DFLTCC */
     func = configuration_table[(*s).level as usize].func;
 
     if (strategy != (*s).strategy || func as usize != configuration_table[level as usize].func as usize) &&
@@ -1201,13 +1261,15 @@ pub unsafe extern "C" fn deflateTune(
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_deflateBound"))]
 pub unsafe extern "C" fn deflateBound(strm: *mut z_stream, sourceLen: c_ulong) -> c_ulong {
     let s: *mut deflate_state;
-    let complen: c_ulong;
+    #[allow(unused_mut)]
+    let mut complen: c_ulong;
     #[cfg_attr(feature = "no_gzip", allow(unused_mut))]
     let mut wraplen: c_ulong;
 
     /* conservative upper bound for compressed data */
     complen = sourceLen.wrapping_add(sourceLen.wrapping_add(7) >> 3)
         .wrapping_add(sourceLen.wrapping_add(63) >> 6).wrapping_add(5);
+    DEFLATE_BOUND_ADJUST_COMPLEN!(strm, complen, sourceLen); /* hook for IBM Z DFLTCC */
 
     /* if can't get parameters, return conservative bound plus zlib wrapper */
     if deflateStateCheck(strm) {
@@ -1262,7 +1324,8 @@ pub unsafe extern "C" fn deflateBound(strm: *mut z_stream, sourceLen: c_ulong) -
     }
 
     /* if not default parameters, return conservative bound */
-    if (*s).w_bits != 15 || (*s).hash_bits != 8 + 7 {
+    if DEFLATE_NEED_CONSERVATIVE_BOUND!(strm) || /* hook for IBM Z DFLTCC */
+        (*s).w_bits != 15 || (*s).hash_bits != 8 + 7 {
         return complen.wrapping_add(wraplen);
     }
 
@@ -1583,9 +1646,11 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: c_int) -> c_int {
      */
     if (*strm).avail_in != 0 || (*s).lookahead != 0 ||
         (flush != Z_NO_FLUSH && (*s).status != FINISH_STATE) {
-        let bstate: block_state;
+        let mut bstate: block_state = need_more;
 
-        bstate = if (*s).level == 0 {
+        bstate = if DEFLATE_HOOK!(strm, flush, &mut bstate) { /* hook for IBM Z DFLTCC */
+            bstate
+        } else if (*s).level == 0 {
             deflate_stored(s, flush)
         } else if (*s).strategy == Z_HUFFMAN_ONLY {
             deflate_huff(s, flush)
@@ -1693,9 +1758,9 @@ pub unsafe extern "C" fn deflateEnd(strm: *mut z_stream) -> c_int {
     TRY_FREE!(strm, (*state).pending_buf);
     TRY_FREE!(strm, (*state).head);
     TRY_FREE!(strm, (*state).prev);
-    TRY_FREE!(strm, (*state).window);
+    TRY_FREE_WINDOW!(strm, (*state).window);
 
-    ZFREE!(strm, state);
+    ZFREE_STATE!(strm, state);
     (*strm).state = core::ptr::null_mut();
 
     if status == BUSY_STATE { Z_DATA_ERROR } else { Z_OK }
@@ -1718,15 +1783,15 @@ pub unsafe extern "C" fn deflateCopy(dest: *mut z_stream, source: *mut z_stream)
 
     copy_nonoverlapping(source as *const c_uchar, dest as *mut c_uchar, size_of::<z_stream>());
 
-    ds = ZALLOC!(dest, 1, size_of::<deflate_state>()) as *mut deflate_state;
+    ds = ZALLOC_STATE!(dest, 1, size_of::<deflate_state>()) as *mut deflate_state;
     if ds.is_null() {
         return Z_MEM_ERROR;
     }
     (*dest).state = ds as *mut internal_state;
-    copy_nonoverlapping(ss as *const c_uchar, ds as *mut c_uchar, size_of::<deflate_state>());
+    ZCOPY_STATE!(ds, ss, size_of::<deflate_state>());
     (*ds).strm = dest;
 
-    (*ds).window = ZALLOC!(dest, (*ds).w_size, 2 * size_of::<c_uchar>()) as *mut c_uchar;
+    (*ds).window = ZALLOC_WINDOW!(dest, (*ds).w_size, 2 * size_of::<c_uchar>()) as *mut c_uchar;
     (*ds).prev = ZALLOC!(dest, (*ds).w_size, size_of::<Pos>()) as *mut Pos;
     (*ds).head = ZALLOC!(dest, (*ds).hash_size, size_of::<Pos>()) as *mut Pos;
     (*ds).pending_buf = ZALLOC!(dest, (*ds).lit_bufsize, 4) as *mut c_uchar;
@@ -1772,7 +1837,9 @@ pub unsafe fn read_buf(strm: *mut z_stream, buf: *mut c_uchar, size: c_uint) -> 
 
     (*strm).avail_in -= len;
 
-    if cfg!(not(feature = "no_gzip")) && (*state).wrap == 2 {
+    if !DEFLATE_NEED_CHECKSUM!(strm) {
+        copy_nonoverlapping((*strm).next_in, buf, len as usize);
+    } else if cfg!(not(feature = "no_gzip")) && (*state).wrap == 2 {
         copy_with_crc(strm, buf, len as c_ulong);
     } else {
         copy_nonoverlapping((*strm).next_in, buf, len as usize);
