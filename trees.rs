@@ -1347,7 +1347,7 @@ unsafe fn detect_data_type(s: *mut deflate_state) -> c_int {
  * method would use a table)
  * IN assertion: 1 <= len <= 15
  */
-unsafe fn bi_reverse(
+pub unsafe fn bi_reverse(
     mut code: c_uint, /* the value to invert */
     mut len: c_int,   /* its bit length */
 ) -> c_uint {
