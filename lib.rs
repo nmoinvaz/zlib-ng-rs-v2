@@ -42,6 +42,18 @@ mod deflate_p;
 #[path = "arch/x86/deflate_quick.rs"]
 mod deflate_quick;
 mod deflate_slow;
+#[cfg(any(feature = "s390_dfltcc_deflate", feature = "s390_dfltcc_inflate"))]
+#[path = "arch/s390/dfltcc_common.rs"]
+mod dfltcc_common;
+#[cfg(feature = "s390_dfltcc_deflate")]
+#[path = "arch/s390/dfltcc_deflate.rs"]
+mod dfltcc_deflate;
+#[cfg(any(feature = "s390_dfltcc_deflate", feature = "s390_dfltcc_inflate"))]
+#[path = "arch/s390/dfltcc_detail.rs"]
+mod dfltcc_detail;
+#[cfg(feature = "s390_dfltcc_inflate")]
+#[path = "arch/s390/dfltcc_inflate.rs"]
+mod dfltcc_inflate;
 mod functable;
 #[cfg(any(target_arch = "arm", all(target_arch = "aarch64", not(target_env = "msvc"))))]
 #[path = "arch/arm/fill_window_arm.rs"]

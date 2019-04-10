@@ -23,6 +23,8 @@ use crate::functable::*;
 #[cfg(feature = "x86_quick_strategy")]
 use crate::deflate_quick::deflate_quick;
 use crate::deflate_slow::deflate_slow;
+#[cfg(feature = "s390_dfltcc_deflate")]
+use crate::dfltcc_deflate::*;
 use crate::trees::*;
 #[cfg(feature = "x86_cpuid")]
 use crate::x86::*;
@@ -556,56 +558,60 @@ pub static deflate_copyright: [u8; 71] = *b" deflate 1.2.11.f Copyright 1995-201
 /* ===========================================================================
  *  Architecture-specific hooks.
  */
-/* Memory management for the deflate state. Useful for allocating arch-specific extension blocks. */
-macro_rules! ZALLOC_STATE {
-    ($strm:expr, $items:expr, $size:expr) => { ZALLOC!($strm, $items, $size) };
-}
-macro_rules! ZFREE_STATE {
-    ($strm:expr, $addr:expr) => { ZFREE!($strm, $addr) };
-}
-macro_rules! ZCOPY_STATE {
-    ($dst:expr, $src:expr, $size:expr) => { copy_nonoverlapping($src as *const c_uchar, $dst as *mut c_uchar, $size) };
-}
-/* Memory management for the window. Useful for allocation the aligned window. */
-macro_rules! ZALLOC_WINDOW {
-    ($strm:expr, $items:expr, $size:expr) => { ZALLOC!($strm, $items, $size) };
-}
-macro_rules! TRY_FREE_WINDOW {
-    ($strm:expr, $addr:expr) => { TRY_FREE!($strm, $addr) };
-}
-/* Invoked at the beginning of deflateSetDictionary(). Useful for checking arch-specific window data. */
-macro_rules! DEFLATE_SET_DICTIONARY_HOOK {
-    ($strm:expr, $dict:expr, $dict_len:expr) => {};
-}
-/* Invoked at the beginning of deflateGetDictionary(). Useful for adjusting arch-specific window data. */
-macro_rules! DEFLATE_GET_DICTIONARY_HOOK {
-    ($strm:expr, $dict:expr, $dict_len:expr) => {};
-}
-/* Invoked at the end of deflateResetKeep(). Useful for initializing arch-specific extension blocks. */
-macro_rules! DEFLATE_RESET_KEEP_HOOK {
-    ($strm:expr) => {};
-}
-/* Invoked at the beginning of deflateParams(). Useful for updating arch-specific compression parameters. */
-macro_rules! DEFLATE_PARAMS_HOOK {
-    ($strm:expr, $level:expr, $strategy:expr) => {};
-}
-/* Adjusts the upper bound on compressed data length based on compression parameters and uncompressed data length.
- * Useful when arch-specific deflation code behaves differently than regular zlib-ng algorithms. */
-macro_rules! DEFLATE_BOUND_ADJUST_COMPLEN {
-    ($strm:expr, $complen:expr, $sourceLen:expr) => {};
-}
-/* Returns whether an optimistic upper bound on compressed data length should *not* be used.
- * Useful when arch-specific deflation code behaves differently than regular zlib-ng algorithms. */
-macro_rules! DEFLATE_NEED_CONSERVATIVE_BOUND {
-    ($strm:expr) => { false };
-}
-/* Invoked for each deflate() call. Useful for plugging arch-specific deflation code. */
-macro_rules! DEFLATE_HOOK {
-    ($strm:expr, $flush:expr, $bstate:expr) => { false };
-}
-/* Returns whether zlib-ng should compute a checksum. Set to 0 if arch-specific deflation code already does that. */
-macro_rules! DEFLATE_NEED_CHECKSUM {
-    ($strm:expr) => { true };
+#[cfg(not(feature = "s390_dfltcc_deflate"))]
+#[macro_use]
+mod hooks {
+    /* Memory management for the deflate state. Useful for allocating arch-specific extension blocks. */
+    macro_rules! ZALLOC_STATE {
+        ($strm:expr, $items:expr, $size:expr) => { ZALLOC!($strm, $items, $size) };
+    }
+    macro_rules! ZFREE_STATE {
+        ($strm:expr, $addr:expr) => { ZFREE!($strm, $addr) };
+    }
+    macro_rules! ZCOPY_STATE {
+        ($dst:expr, $src:expr, $size:expr) => { copy_nonoverlapping($src as *const c_uchar, $dst as *mut c_uchar, $size) };
+    }
+    /* Memory management for the window. Useful for allocation the aligned window. */
+    macro_rules! ZALLOC_WINDOW {
+        ($strm:expr, $items:expr, $size:expr) => { ZALLOC!($strm, $items, $size) };
+    }
+    macro_rules! TRY_FREE_WINDOW {
+        ($strm:expr, $addr:expr) => { TRY_FREE!($strm, $addr) };
+    }
+    /* Invoked at the beginning of deflateSetDictionary(). Useful for checking arch-specific window data. */
+    macro_rules! DEFLATE_SET_DICTIONARY_HOOK {
+        ($strm:expr, $dict:expr, $dict_len:expr) => {};
+    }
+    /* Invoked at the beginning of deflateGetDictionary(). Useful for adjusting arch-specific window data. */
+    macro_rules! DEFLATE_GET_DICTIONARY_HOOK {
+        ($strm:expr, $dict:expr, $dict_len:expr) => {};
+    }
+    /* Invoked at the end of deflateResetKeep(). Useful for initializing arch-specific extension blocks. */
+    macro_rules! DEFLATE_RESET_KEEP_HOOK {
+        ($strm:expr) => {};
+    }
+    /* Invoked at the beginning of deflateParams(). Useful for updating arch-specific compression parameters. */
+    macro_rules! DEFLATE_PARAMS_HOOK {
+        ($strm:expr, $level:expr, $strategy:expr) => {};
+    }
+    /* Adjusts the upper bound on compressed data length based on compression parameters and uncompressed data length.
+     * Useful when arch-specific deflation code behaves differently than regular zlib-ng algorithms. */
+    macro_rules! DEFLATE_BOUND_ADJUST_COMPLEN {
+        ($strm:expr, $complen:expr, $sourceLen:expr) => {};
+    }
+    /* Returns whether an optimistic upper bound on compressed data length should *not* be used.
+     * Useful when arch-specific deflation code behaves differently than regular zlib-ng algorithms. */
+    macro_rules! DEFLATE_NEED_CONSERVATIVE_BOUND {
+        ($strm:expr) => { false };
+    }
+    /* Invoked for each deflate() call. Useful for plugging arch-specific deflation code. */
+    macro_rules! DEFLATE_HOOK {
+        ($strm:expr, $flush:expr, $bstate:expr) => { false };
+    }
+    /* Returns whether zlib-ng should compute a checksum. Set to 0 if arch-specific deflation code already does that. */
+    macro_rules! DEFLATE_NEED_CHECKSUM {
+        ($strm:expr) => { true };
+    }
 }
 
 use block_state::*;
