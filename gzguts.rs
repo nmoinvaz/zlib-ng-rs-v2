@@ -203,6 +203,7 @@ pub struct gz_state {
         /* just for writing */
     pub level: c_int,       /* compression level */
     pub strategy: c_int,    /* compression strategy */
+    pub reset: c_int,       /* true if a reset is pending after a Z_FINISH */
         /* seek request */
     pub skip: z_off64_t,    /* amount to skip (already rewound if backwards) */
     pub seek: c_int,        /* true if seek request pending */

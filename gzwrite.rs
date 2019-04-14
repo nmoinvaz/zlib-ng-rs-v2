@@ -87,6 +87,16 @@ unsafe fn gz_comp(state: *mut gz_state, flush: c_int) -> c_int {
         return 0;
     }
 
+    /* check for a pending reset */
+    if (*state).reset != 0 {
+        /* don't start a new gzip member unless there is data to write */
+        if (*strm).avail_in == 0 {
+            return 0;
+        }
+        deflateReset(strm);
+        (*state).reset = 0;
+    }
+
     /* run deflate() on provided input until it produces no more output */
     ret = Z_OK;
     loop {
@@ -126,9 +136,8 @@ unsafe fn gz_comp(state: *mut gz_state, flush: c_int) -> c_int {
 
     /* if that completed a deflate stream, allow another to start */
     if flush == Z_FINISH {
-        deflateReset(strm);
+        (*state).reset = 1;
     }
-
     /* all done, no errors */
     0
 }
