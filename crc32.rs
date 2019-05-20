@@ -51,7 +51,7 @@ unsafe fn gf2_matrix_times(mut mat: *const u32, mut vec: u32) -> u32 {
 }
 
 #[cfg(feature = "dynamic_crc_table")]
-static mut crc_table_empty: bool = true;
+pub static mut crc_table_empty: bool = true;
 #[cfg(feature = "dynamic_crc_table")]
 static mut crc_table: [[u32; 256]; 8] = [[0; 256]; 8];
 #[cfg(feature = "dynamic_crc_table")]
@@ -92,7 +92,7 @@ unsafe fn gf2_matrix_square(square: *mut u32, mat: *const u32) {
   endian machines, where a word is four bytes.
 */
 #[cfg(feature = "dynamic_crc_table")]
-unsafe fn make_crc_table() {
+pub unsafe fn make_crc_table() {
     let mut c: u32;
     let mut poly: u32; /* polynomial exclusive-or pattern */
     /* terms of polynomial defining this crc (except x^32): */
