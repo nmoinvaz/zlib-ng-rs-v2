@@ -30,6 +30,8 @@ use crate::trees::*;
 use crate::x86::*;
 use crate::zutil::*;
 use core::ffi::{CStr, c_char, c_int, c_long, c_uchar, c_uint, c_ulong};
+#[cfg(not(feature = "zlib_compat"))]
+use core::ptr::null_mut;
 use core::ptr::{copy_nonoverlapping, write_bytes};
 
 /* define the no_gzip feature when compiling if you want to disable gzip header and
@@ -2372,4 +2374,147 @@ unsafe fn deflate_huff(s: *mut deflate_state, flush: c_int) -> block_state {
         FLUSH_BLOCK!(s, false);
     }
     block_done
+}
+
+/* =========================================================================
+ * Checks whether buffer size is sufficient and whether this parameter is a duplicate.
+ */
+#[cfg(not(feature = "zlib_compat"))]
+unsafe fn deflateSetParamPre(out: &mut *mut zng_deflate_param_value, min_size: usize, param: *mut zng_deflate_param_value) -> bool {
+    let mut buf_error: bool = (*param).size < min_size;
+
+    if !(*out).is_null() {
+        (**out).status = Z_BUF_ERROR;
+        buf_error = true;
+    }
+    *out = param;
+    buf_error
+}
+
+/* ========================================================================= */
+#[cfg(not(feature = "zlib_compat"))]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zng_deflateSetParams(strm: *mut z_stream, params: *mut zng_deflate_param_value, count: usize) -> c_int {
+    let s: *mut deflate_state;
+    let mut new_level: *mut zng_deflate_param_value = null_mut();
+    let mut new_strategy: *mut zng_deflate_param_value = null_mut();
+    let mut param_buf_error: bool;
+    let mut version_error: bool = false;
+    let mut buf_error: bool = false;
+    let mut stream_error: bool = false;
+    let ret: c_int;
+
+    /* Initialize the statuses. */
+    for i in 0..count {
+        (*params.add(i)).status = Z_OK;
+    }
+
+    /* Check whether the stream state is consistent. */
+    if deflateStateCheck(strm) {
+        return Z_STREAM_ERROR;
+    }
+    s = (*strm).state as *mut deflate_state;
+
+    /* Check buffer sizes and detect duplicates. */
+    for i in 0..count {
+        match (*params.add(i)).param {
+            Z_DEFLATE_LEVEL => {
+                param_buf_error = deflateSetParamPre(&mut new_level, size_of::<c_int>(), params.add(i));
+            }
+            Z_DEFLATE_STRATEGY => {
+                param_buf_error = deflateSetParamPre(&mut new_strategy, size_of::<c_int>(), params.add(i));
+            }
+            _ => {
+                (*params.add(i)).status = Z_VERSION_ERROR;
+                version_error = true;
+                param_buf_error = false;
+            }
+        }
+        if param_buf_error {
+            (*params.add(i)).status = Z_BUF_ERROR;
+            buf_error = true;
+        }
+    }
+    /* Exit early if small buffers or duplicates are detected. */
+    if buf_error {
+        return Z_BUF_ERROR;
+    }
+
+    /* Apply changes, remember if there were errors. */
+    if !new_level.is_null() || !new_strategy.is_null() {
+        ret = deflateParams(strm, if new_level.is_null() { (*s).level } else { *((*new_level).buf as *mut c_int) },
+                            if new_strategy.is_null() { (*s).strategy } else { *((*new_strategy).buf as *mut c_int) });
+        if ret != Z_OK {
+            if !new_level.is_null() {
+                (*new_level).status = Z_STREAM_ERROR;
+            }
+            if !new_strategy.is_null() {
+                (*new_strategy).status = Z_STREAM_ERROR;
+            }
+            stream_error = true;
+        }
+    }
+
+    /* Report version errors only if there are no real errors. */
+    if stream_error {
+        Z_STREAM_ERROR
+    } else if version_error {
+        Z_VERSION_ERROR
+    } else {
+        Z_OK
+    }
+}
+
+/* ========================================================================= */
+#[cfg(not(feature = "zlib_compat"))]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zng_deflateGetParams(strm: *mut z_stream, params: *mut zng_deflate_param_value, count: usize) -> c_int {
+    let s: *mut deflate_state;
+    let mut buf_error: bool = false;
+    let mut version_error: bool = false;
+
+    /* Initialize the statuses. */
+    for i in 0..count {
+        (*params.add(i)).status = Z_OK;
+    }
+
+    /* Check whether the stream state is consistent. */
+    if deflateStateCheck(strm) {
+        return Z_STREAM_ERROR;
+    }
+    s = (*strm).state as *mut deflate_state;
+
+    for i in 0..count {
+        let param = params.add(i);
+        match (*param).param {
+            Z_DEFLATE_LEVEL => {
+                if (*param).size < size_of::<c_int>() {
+                    (*param).status = Z_BUF_ERROR;
+                } else {
+                    *((*param).buf as *mut c_int) = (*s).level;
+                }
+            }
+            Z_DEFLATE_STRATEGY => {
+                if (*param).size < size_of::<c_int>() {
+                    (*param).status = Z_BUF_ERROR;
+                } else {
+                    *((*param).buf as *mut c_int) = (*s).strategy;
+                }
+            }
+            _ => {
+                (*param).status = Z_VERSION_ERROR;
+                version_error = true;
+            }
+        }
+        if (*param).status == Z_BUF_ERROR {
+            buf_error = true;
+        }
+    }
+    if buf_error {
+        Z_BUF_ERROR
+    } else if version_error {
+        Z_VERSION_ERROR
+    } else {
+        Z_OK
+    }
 }
