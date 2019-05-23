@@ -240,9 +240,18 @@ static mut diff: c_uint = 0;
 /* ===========================================================================
  * Test deflate() with large buffers and dynamic change of compression level
  */
-unsafe fn test_large_deflate(compr: &mut [c_uchar], uncompr: &mut [c_uchar]) {
+unsafe fn test_large_deflate(compr: &mut [c_uchar], uncompr: &mut [c_uchar], zng_params: bool) {
     let mut c_stream: z_stream = std::mem::zeroed(); /* compression stream */
     let mut err: c_int;
+    #[cfg(not(feature = "zlib_compat"))]
+    let mut level: c_int = -1;
+    #[cfg(not(feature = "zlib_compat"))]
+    let mut strategy: c_int = -1;
+    #[cfg(not(feature = "zlib_compat"))]
+    let mut params = [
+        zng_deflate_param_value { param: Z_DEFLATE_LEVEL, buf: &raw mut level as *mut c_void, size: size_of_val(&level), status: 0 },
+        zng_deflate_param_value { param: Z_DEFLATE_STRATEGY, buf: &raw mut strategy as *mut c_void, size: size_of_val(&strategy), status: 0 },
+    ];
 
     c_stream.zalloc = zalloc;
     c_stream.zfree = zfree;
@@ -267,7 +276,30 @@ unsafe fn test_large_deflate(compr: &mut [c_uchar], uncompr: &mut [c_uchar]) {
     }
 
     /* Feed in already compressed data and switch to no compression: */
-    deflateParams(&mut c_stream, Z_NO_COMPRESSION, Z_DEFAULT_STRATEGY);
+    if zng_params {
+        #[cfg(not(feature = "zlib_compat"))]
+        {
+            zng_deflateGetParams(&mut c_stream, params.as_mut_ptr(), params.len());
+            if level != Z_BEST_SPEED {
+                eprintln!("Expected compression level Z_BEST_SPEED, got {}", level);
+                exit(1);
+            }
+            if strategy != Z_DEFAULT_STRATEGY {
+                eprintln!("Expected compression strategy Z_DEFAULT_STRATEGY, got {}", strategy);
+                exit(1);
+            }
+            level = Z_NO_COMPRESSION;
+            strategy = Z_DEFAULT_STRATEGY;
+            zng_deflateSetParams(&mut c_stream, params.as_mut_ptr(), params.len());
+        }
+        #[cfg(feature = "zlib_compat")]
+        {
+            eprintln!("test_large_deflate() called with zng_params=1 in compat mode");
+            exit(1);
+        }
+    } else {
+        deflateParams(&mut c_stream, Z_NO_COMPRESSION, Z_DEFAULT_STRATEGY);
+    }
     c_stream.next_in = compr.as_mut_ptr();
     diff = c_stream.next_out.offset_from(compr.as_ptr()) as c_uint;
     c_stream.avail_in = diff;
@@ -275,7 +307,32 @@ unsafe fn test_large_deflate(compr: &mut [c_uchar], uncompr: &mut [c_uchar]) {
     CHECK_ERR!(err, "deflate");
 
     /* Switch back to compressing mode: */
-    deflateParams(&mut c_stream, Z_BEST_COMPRESSION, Z_FILTERED);
+    if zng_params {
+        #[cfg(not(feature = "zlib_compat"))]
+        {
+            level = -1;
+            strategy = -1;
+            zng_deflateGetParams(&mut c_stream, params.as_mut_ptr(), params.len());
+            if level != Z_NO_COMPRESSION {
+                eprintln!("Expected compression level Z_NO_COMPRESSION, got {}", level);
+                exit(1);
+            }
+            if strategy != Z_DEFAULT_STRATEGY {
+                eprintln!("Expected compression strategy Z_DEFAULT_STRATEGY, got {}", strategy);
+                exit(1);
+            }
+            level = Z_BEST_COMPRESSION;
+            strategy = Z_FILTERED;
+            zng_deflateSetParams(&mut c_stream, params.as_mut_ptr(), params.len());
+        }
+        #[cfg(feature = "zlib_compat")]
+        {
+            eprintln!("test_large_deflate() called with zng_params=1 in compat mode");
+            exit(1);
+        }
+    } else {
+        deflateParams(&mut c_stream, Z_BEST_COMPRESSION, Z_FILTERED);
+    }
     c_stream.next_in = uncompr.as_mut_ptr();
     c_stream.avail_in = uncompr.len() as c_uint;
     err = deflate(&mut c_stream, Z_NO_FLUSH);
@@ -531,8 +588,14 @@ fn main() {
         test_deflate(&mut compr);
         test_inflate(&mut compr, &mut uncompr);
 
-        test_large_deflate(&mut compr, &mut uncompr);
+        test_large_deflate(&mut compr, &mut uncompr, false);
         test_large_inflate(&mut compr, &mut uncompr);
+
+        #[cfg(not(feature = "zlib_compat"))]
+        {
+            test_large_deflate(&mut compr, &mut uncompr, true);
+            test_large_inflate(&mut compr, &mut uncompr);
+        }
 
         test_flush(&mut compr, &mut comprLen);
         test_sync(&mut compr[..comprLen as usize], &mut uncompr);
