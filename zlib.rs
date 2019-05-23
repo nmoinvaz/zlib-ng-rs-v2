@@ -1809,6 +1809,52 @@ pub unsafe fn gzgetc(g: gzFile) -> c_int {
     }
 }
 
+#[cfg(not(feature = "zlib_compat"))]
+pub type zng_deflate_param = c_uint;
+#[cfg(not(feature = "zlib_compat"))]
+pub const Z_DEFLATE_LEVEL: zng_deflate_param = 0;    /* compression level, represented as an int */
+#[cfg(not(feature = "zlib_compat"))]
+pub const Z_DEFLATE_STRATEGY: zng_deflate_param = 1; /* compression strategy, represented as an int */
+
+#[cfg(not(feature = "zlib_compat"))]
+#[repr(C)]
+pub struct zng_deflate_param_value {
+    pub param: zng_deflate_param, /* parameter ID */
+    pub buf: *mut c_void,     /* parameter value */
+    pub size: usize,          /* parameter value size */
+    pub status: c_int,        /* result of the last set/get call */
+}
+
+#[cfg(not(feature = "zlib_compat"))]
+pub use crate::deflate::zng_deflateSetParams;
+/*
+     Sets the values of the given zlib-ng deflate stream parameters. All the buffers are copied internally, so the
+   caller still owns them after this function returns. Returns Z_OK if success.
+
+     If the size of at least one of the buffers is too small to hold the entire value of the corresponding parameter,
+   or if the same parameter is specified multiple times, Z_BUF_ERROR is returned. The caller may inspect status fields
+   in order to determine which of the parameters caused this error. No other changes are performed.
+
+     If the stream state is inconsistent or if at least one of the values cannot be updated, Z_STREAM_ERROR is
+   returned. The caller may inspect status fields in order to determine which of the parameters caused this error.
+   Parameters, whose status field is equal to Z_OK, have been applied successfully. If all status fields are not equal
+   to Z_STREAM_ERROR, then the error was caused by a stream state inconsistency.
+
+     If there are no other errors, but at least one parameter is not supported by the current zlib-ng version,
+   Z_VERSION_ERROR is returned. The caller may inspect status fields in order to determine which of the parameters
+   caused this error.
+*/
+
+#[cfg(not(feature = "zlib_compat"))]
+pub use crate::deflate::zng_deflateGetParams;
+/*
+     Copies the values of the given zlib-ng deflate stream parameters into the user-provided buffers. Returns Z_OK if
+   success, Z_VERSION_ERROR if at least one parameter is not supported by the current zlib-ng version, Z_STREAM_ERROR
+   if the stream state is inconsistent, and Z_BUF_ERROR if the size of at least one buffer is too small to hold the
+   entire value of the corresponding parameter.
+*/
+
+
 #[cfg(feature = "with_gzfileop")]
 #[cfg(all(feature = "_largefile64_source", any(target_os = "linux", target_os = "android")))]
 pub use gzlib::{gzopen64, gzseek64, gztell64, gzoffset64};
