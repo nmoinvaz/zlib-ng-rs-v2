@@ -289,6 +289,9 @@ pub struct deflate_state {
      * This is set to 1 if there is an active block, or 0 if the block was just
      * closed.
      */
+    pub reproducible: c_int,
+    /* Whether reproducible compression results are required.
+     */
 }
 
 impl deflate_state {
@@ -613,6 +616,10 @@ mod hooks {
     /* Returns whether zlib-ng should compute a checksum. Set to 0 if arch-specific deflation code already does that. */
     macro_rules! DEFLATE_NEED_CHECKSUM {
         ($strm:expr) => { true };
+    }
+    /* Returns whether reproducibility parameter can be set to a given value. */
+    macro_rules! DEFLATE_CAN_SET_REPRODUCIBLE {
+        ($strm:expr, $reproducible:expr) => { true };
     }
 }
 
@@ -940,6 +947,7 @@ pub unsafe extern "C" fn deflateInit2_(
     (*s).strategy = strategy;
     (*s).method = method as c_uchar;
     (*s).block_open = 0;
+    (*s).reproducible = 0;
 
     deflateReset(strm)
 }
@@ -2398,11 +2406,13 @@ pub unsafe extern "C" fn zng_deflateSetParams(strm: *mut z_stream, params: *mut 
     let s: *mut deflate_state;
     let mut new_level: *mut zng_deflate_param_value = null_mut();
     let mut new_strategy: *mut zng_deflate_param_value = null_mut();
+    let mut new_reproducible: *mut zng_deflate_param_value = null_mut();
     let mut param_buf_error: bool;
     let mut version_error: bool = false;
     let mut buf_error: bool = false;
     let mut stream_error: bool = false;
     let ret: c_int;
+    let val: c_int;
 
     /* Initialize the statuses. */
     for i in 0..count {
@@ -2423,6 +2433,9 @@ pub unsafe extern "C" fn zng_deflateSetParams(strm: *mut z_stream, params: *mut 
             }
             Z_DEFLATE_STRATEGY => {
                 param_buf_error = deflateSetParamPre(&mut new_strategy, size_of::<c_int>(), params.add(i));
+            }
+            Z_DEFLATE_REPRODUCIBLE => {
+                param_buf_error = deflateSetParamPre(&mut new_reproducible, size_of::<c_int>(), params.add(i));
             }
             _ => {
                 (*params.add(i)).status = Z_VERSION_ERROR;
@@ -2451,6 +2464,15 @@ pub unsafe extern "C" fn zng_deflateSetParams(strm: *mut z_stream, params: *mut 
             if !new_strategy.is_null() {
                 (*new_strategy).status = Z_STREAM_ERROR;
             }
+            stream_error = true;
+        }
+    }
+    if !new_reproducible.is_null() {
+        val = *((*new_reproducible).buf as *mut c_int);
+        if DEFLATE_CAN_SET_REPRODUCIBLE!(strm, val) {
+            (*s).reproducible = val;
+        } else {
+            (*new_reproducible).status = Z_STREAM_ERROR;
             stream_error = true;
         }
     }
@@ -2499,6 +2521,13 @@ pub unsafe extern "C" fn zng_deflateGetParams(strm: *mut z_stream, params: *mut 
                     (*param).status = Z_BUF_ERROR;
                 } else {
                     *((*param).buf as *mut c_int) = (*s).strategy;
+                }
+            }
+            Z_DEFLATE_REPRODUCIBLE => {
+                if (*param).size < size_of::<c_int>() {
+                    (*param).status = Z_BUF_ERROR;
+                } else {
+                    *((*param).buf as *mut c_int) = (*s).reproducible;
                 }
             }
             _ => {
