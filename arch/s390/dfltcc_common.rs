@@ -42,7 +42,7 @@ pub(crate) use TRY_FREE_WINDOW;
 /*
    Memory management.
 
-   DFLTCC requires parameter blocks and window to be aligned. zlib allows
+   DFLTCC requires parameter blocks and window to be aligned. zlib-ng allows
    users to specify their own allocation functions, so using e.g.
    `posix_memalign' is not an option. Thus, we overallocate and take the
    aligned portion of the buffer.
@@ -83,7 +83,7 @@ pub unsafe fn dfltcc_reset(strm: *mut z_stream, size: c_uint) {
 
 pub unsafe fn dfltcc_alloc_state(strm: *mut z_stream, items: c_uint, size: c_uint) -> *mut c_void {
     Assert!((items * size) % 8 == 0,
-            c"The size of zlib state must be a multiple of 8");
+            c"The size of zlib-ng state must be a multiple of 8");
     ZALLOC!(strm, (items * size) as usize + size_of::<dfltcc_state>(), size_of::<c_uchar>())
 }
 
