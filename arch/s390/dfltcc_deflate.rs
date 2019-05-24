@@ -79,11 +79,18 @@ macro_rules! DEFLATE_NEED_CHECKSUM {
 }
 pub(crate) use DEFLATE_NEED_CHECKSUM;
 
+macro_rules! DEFLATE_CAN_SET_REPRODUCIBLE {
+    ($strm:expr, $reproducible:expr) => { dfltcc_can_set_reproducible($strm, $reproducible) };
+}
+#[cfg(not(feature = "zlib_compat"))]
+pub(crate) use DEFLATE_CAN_SET_REPRODUCIBLE;
+
 #[inline]
-fn dfltcc_are_params_ok(level: c_int, window_bits: c_uint, strategy: c_int, level_mask: u16) -> bool {
+fn dfltcc_are_params_ok(level: c_int, window_bits: c_uint, strategy: c_int, level_mask: u16, reproducible: c_int) -> bool {
     (level_mask & (1 << level)) != 0 &&
         (window_bits == HB_BITS) &&
-        (strategy == Z_FIXED || strategy == Z_DEFAULT_STRATEGY)
+        (strategy == Z_FIXED || strategy == Z_DEFAULT_STRATEGY) &&
+        reproducible == 0
 }
 
 
@@ -92,7 +99,8 @@ pub unsafe fn dfltcc_can_deflate(strm: *mut z_stream) -> bool {
     let dfltcc_state = GET_DFLTCC_STATE!(state);
 
     /* Unsupported compression settings */
-    if !dfltcc_are_params_ok((*state).level, (*state).w_bits, (*state).strategy, (*dfltcc_state).level_mask) {
+    if !dfltcc_are_params_ok((*state).level, (*state).w_bits, (*state).strategy, (*dfltcc_state).level_mask,
+                             (*state).reproducible) {
         return false;
     }
 
@@ -352,25 +360,38 @@ pub unsafe fn dfltcc_deflate(strm: *mut z_stream, flush: c_int, result: *mut blo
    fly with deflateParams, we need to convert between hardware and software
    window formats.
 */
+unsafe fn dfltcc_was_deflate_used(strm: *mut z_stream) -> bool {
+    let state = (*strm).state as *mut deflate_state;
+    let param = &raw mut (*GET_DFLTCC_STATE!(state)).param;
+
+    (*strm).total_in > 0 || (*param).nt() == 0 || (*param).hl > 0
+}
+
 pub unsafe fn dfltcc_deflate_params(strm: *mut z_stream, level: c_int, strategy: c_int) -> c_int {
     let state = (*strm).state as *mut deflate_state;
     let dfltcc_state = GET_DFLTCC_STATE!(state);
-    let param = &raw mut (*dfltcc_state).param;
     let could_deflate = dfltcc_can_deflate(strm);
-    let can_deflate = dfltcc_are_params_ok(level, (*state).w_bits, strategy, (*dfltcc_state).level_mask);
+    let can_deflate = dfltcc_are_params_ok(level, (*state).w_bits, strategy, (*dfltcc_state).level_mask,
+                                           (*state).reproducible);
 
     if can_deflate == could_deflate {
         /* We continue to work in the same mode - no changes needed */
         return Z_OK;
     }
 
-    if (*strm).total_in == 0 && (*param).nt() == 1 && (*param).hl == 0 {
+    if !dfltcc_was_deflate_used(strm) {
         /* DFLTCC was not used yet - no changes needed */
         return Z_OK;
     }
 
     /* Switching between hardware and software is not implemented */
     Z_STREAM_ERROR
+}
+
+pub unsafe fn dfltcc_can_set_reproducible(strm: *mut z_stream, reproducible: c_int) -> bool {
+    let state = (*strm).state as *mut deflate_state;
+
+    reproducible != (*state).reproducible && !dfltcc_was_deflate_used(strm)
 }
 
 /*
