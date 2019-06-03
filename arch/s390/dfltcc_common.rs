@@ -4,7 +4,7 @@ use crate::dfltcc_detail::*;
 use crate::zutil::*;
 use core::arch::asm;
 use core::ffi::{c_uchar, c_uint, c_void};
-use core::mem::{MaybeUninit, zeroed};
+use core::mem::zeroed;
 use core::ptr::{copy, copy_nonoverlapping, null_mut};
 
 macro_rules! ZALLOC_STATE {
@@ -49,11 +49,11 @@ pub(crate) use TRY_FREE_WINDOW;
 */
 #[inline]
 unsafe fn is_dfltcc_enabled() -> bool {
-    let mut facilities: MaybeUninit<[u64; (DFLTCC_FACILITY / 64) as usize + 1]> = MaybeUninit::uninit();
+    let mut facilities = [0u64; (DFLTCC_FACILITY / 64) as usize + 1];
 
     asm!("stfle 0({facilities})",
          facilities = in(reg_addr) facilities.as_mut_ptr(),
-         in("r0") size_of_val(&facilities) / size_of::<u64>());
+         inout("r0") facilities.len() - 1 => _);
     is_bit_set(facilities.as_ptr() as *const u8, DFLTCC_FACILITY)
 }
 
