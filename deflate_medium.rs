@@ -123,6 +123,8 @@ unsafe fn insert_match(s: *mut deflate_state, mut r#match: r#match) {
                 } else {
                     (functable.get().insert_string)(s, r#match.strstart as Pos, r#match.orgstart - r#match.strstart + 1);
                 }
+            } else if r#match.orgstart < r#match.strstart + r#match.match_length {
+                (functable.get().insert_string)(s, r#match.orgstart as Pos, r#match.strstart + r#match.match_length - r#match.orgstart);
             }
             r#match.strstart += r#match.match_length;
             r#match.match_length = 0;
