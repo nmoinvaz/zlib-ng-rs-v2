@@ -7,9 +7,7 @@
 
 use z::zbuild::*;
 use z::zlib::*;
-use std::ffi::{CStr, CString, c_int, c_uchar, c_uint, c_ulong};
-#[cfg(feature = "with_gzfileop")]
-use std::ffi::{c_char, c_void};
+use std::ffi::{CStr, CString, c_char, c_int, c_uchar, c_uint, c_ulong, c_void};
 use std::process::exit;
 
 macro_rules! CHECK_ERR {
@@ -73,7 +71,6 @@ unsafe fn test_compress(compr: &mut [c_uchar], uncompr: &mut [c_uchar]) {
 /* ===========================================================================
  * Test read/write of .gz files
  */
-#[cfg(feature = "with_gzfileop")]
 unsafe fn test_gzio(
     fname: &CStr,
     uncompr: &mut [c_uchar],
@@ -526,8 +523,7 @@ fn main() {
 
         test_compress(&mut compr, &mut uncompr);
 
-        #[cfg(feature = "with_gzfileop")]
-    test_gzio(
+        test_gzio(
             argv.get(1).map_or(TESTFILE, |arg| arg),
             &mut uncompr,
         );
