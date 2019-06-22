@@ -19,11 +19,13 @@ doctest = false
 name = "example"
 path = "test/example.rs"
 test = false
+required-features = ["with_gzfileop"]
 
 [[bin]]
 name = "minigzip"
 path = "test/minigzip.rs"
 test = false
+required-features = ["with_gzfileop"]
 
 [[bin]]
 name = "infcover"
@@ -41,43 +43,43 @@ required-features = ["with_gzfileop"]
 name = "checksum_fuzzer"
 path = "test/fuzz/checksum_fuzzer.rs"
 test = false
-required-features = ["with_fuzzers"]
+required-features = ["with_fuzzers", "with_gzfileop"]
 
 [[bin]]
 name = "compress_fuzzer"
 path = "test/fuzz/compress_fuzzer.rs"
 test = false
-required-features = ["with_fuzzers"]
+required-features = ["with_fuzzers", "with_gzfileop"]
 
 [[bin]]
 name = "example_small_fuzzer"
 path = "test/fuzz/example_small_fuzzer.rs"
 test = false
-required-features = ["with_fuzzers"]
+required-features = ["with_fuzzers", "with_gzfileop"]
 
 [[bin]]
 name = "example_large_fuzzer"
 path = "test/fuzz/example_large_fuzzer.rs"
 test = false
-required-features = ["with_fuzzers"]
+required-features = ["with_fuzzers", "with_gzfileop"]
 
 [[bin]]
 name = "example_flush_fuzzer"
 path = "test/fuzz/example_flush_fuzzer.rs"
 test = false
-required-features = ["with_fuzzers"]
+required-features = ["with_fuzzers", "with_gzfileop"]
 
 [[bin]]
 name = "example_dict_fuzzer"
 path = "test/fuzz/example_dict_fuzzer.rs"
 test = false
-required-features = ["with_fuzzers"]
+required-features = ["with_fuzzers", "with_gzfileop"]
 
 [[bin]]
 name = "minigzip_fuzzer"
 path = "test/fuzz/minigzip_fuzzer.rs"
 test = false
-required-features = ["with_fuzzers"]
+required-features = ["with_fuzzers", "with_gzfileop"]
 
 # Each feature is the C macro of the same name in upper case.
 [features]
