@@ -306,25 +306,17 @@ set(ZLIB_SRCS
     uncompr.rs
     zutil.rs
 )
-if (WITH_GZFILEOP)
-    set(ZLIB_GZFILE_SRCS
-        gzclose.rs
-        gzlib.rs
-        gzread.rs
-        gzwrite.rs
-    )
-else()
-    set(ZLIB_GZFILE_SRCS
-    )
-endif (WITH_GZFILEOP)
 
-add_crate_root(${ZLIB_SRCS} ${ZLIB_GZFILE_SRCS} ${ZLIB_ARCH_SRCS} ${ZLIB_PUBLIC_HDRS} ${ZLIB_PRIVATE_HDRS})
+add_crate_root(${ZLIB_SRCS} ${ZLIB_ARCH_SRCS} ${ZLIB_PUBLIC_HDRS} ${ZLIB_PRIVATE_HDRS})
 
-add_library(zlib SHARED ${ZLIB_ROOT} ${ZLIB_SRCS} ${ZLIB_GZFILE_SRCS} ${ZLIB_ARCH_SRCS} ${ZLIB_PUBLIC_HDRS} ${ZLIB_PRIVATE_HDRS})
-add_library(zlibstatic STATIC ${ZLIB_ROOT} ${ZLIB_SRCS} ${ZLIB_GZFILE_SRCS} ${ZLIB_ARCH_SRCS} ${ZLIB_PUBLIC_HDRS} ${ZLIB_PRIVATE_HDRS})
+add_library(zlib SHARED ${ZLIB_ROOT} ${ZLIB_SRCS} ${ZLIB_ARCH_SRCS} ${ZLIB_PUBLIC_HDRS} ${ZLIB_PRIVATE_HDRS})
+add_library(zlibstatic STATIC ${ZLIB_ROOT} ${ZLIB_SRCS} ${ZLIB_ARCH_SRCS} ${ZLIB_PUBLIC_HDRS} ${ZLIB_PRIVATE_HDRS})
 
 # The programs and tests use this.
 add_crate(zlibstatic zlib)
+if(NOT WITH_GZFILEOP)
+    target_compile_options(zlibcrate PRIVATE "--cfg=feature=\"with_gzfileop\"")
+endif()
 
 set_target_properties(zlib PROPERTIES SOVERSION 1)
 
@@ -383,19 +375,26 @@ endif()
 option(ZLIB_ENABLE_TESTS "Build test binaries" ON)
 if (ZLIB_ENABLE_TESTS)
     enable_testing()
+    macro(configure_test_executable target)
+        target_link_libraries(${target} zlibcrate)
+        if(NOT WITH_GZFILEOP)
+            target_link_options(${target} PRIVATE "--cfg=feature=\"with_gzfileop\"")
+        endif()
+    endmacro()
+
     add_executable(example test/example.rs)
-    target_link_libraries(example zlibcrate)
+    configure_test_executable(example)
     add_test(NAME example COMMAND example${CMAKE_EXECUTABLE_SUFFIX})
 
     add_executable(minigzip test/minigzip.rs)
-    target_link_libraries(minigzip zlibcrate)
+    configure_test_executable(minigzip)
 
     if(WITH_FUZZERS)
         set(FUZZERS checksum compress example_small example_large example_flush example_dict minigzip)
         file(GLOB ALL_SRC_FILES "${CMAKE_CURRENT_SOURCE_DIR}/*")
         foreach(FUZZER ${FUZZERS})
             add_executable(${FUZZER}_fuzzer test/fuzz/${FUZZER}_fuzzer.rs)
-            target_link_libraries(${FUZZER}_fuzzer zlibcrate)
+            configure_test_executable(${FUZZER}_fuzzer)
             add_test(${FUZZER}_fuzzer ${FUZZER}_fuzzer${CMAKE_EXECUTABLE_SUFFIX} ${ALL_SRC_FILES})
         endforeach()
     endif()
