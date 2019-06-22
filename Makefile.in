@@ -84,11 +84,11 @@ WITH_FUZZERS=
 # Run e.g. "make all LIB_FUZZING_ENGINE=/path/to/libFuzzer.a"
 # to link the fuzzer(s) against a real fuzzing engine.
 ifeq (,$(LIB_FUZZING_ENGINE))
-  FUZZFLAGS = --features with_fuzzers
+  FUZZFLAGS = --features with_fuzzers,with_gzfileop
 else
   # OSS-Fuzz will define its own value for LIB_FUZZING_ENGINE.
   WITH_FUZZERS=1
-  FUZZFLAGS = --features with_fuzzers,lib_fuzzing_engine
+  FUZZFLAGS = --features with_fuzzers,with_gzfileop,lib_fuzzing_engine
   FUZZLDFLAGS = -Clink-arg=$(LIB_FUZZING_ENGINE)
 endif
 
@@ -143,14 +143,14 @@ endif
 endif
 
 example$(EXE): $(SRCDIR)/test/example.rs $(STATICLIB)
-	$(CARGO) build $(CARGOFLAGS) --bin example
+	$(CARGO) build $(CARGOFLAGS) --features with_gzfileop --bin example
 	cp $(TARGET)/$@ $@
 ifneq ($(STRIP),)
 	$(STRIP) $@
 endif
 
 minigzip$(EXE): $(SRCDIR)/test/minigzip.rs $(STATICLIB)
-	$(CARGO) build $(CARGOFLAGS) --bin minigzip
+	$(CARGO) build $(CARGOFLAGS) --features with_gzfileop --bin minigzip
 	cp $(TARGET)/$@ $@
 ifneq ($(STRIP),)
 	$(STRIP) $@
