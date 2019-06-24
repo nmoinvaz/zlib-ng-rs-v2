@@ -40,6 +40,11 @@ test = false
 required-features = ["with_gzfileop"]
 
 [[bin]]
+name = "switchlevels"
+path = "test/switchlevels.rs"
+test = false
+
+[[bin]]
 name = "checksum_fuzzer"
 path = "test/fuzz/checksum_fuzzer.rs"
 test = false
