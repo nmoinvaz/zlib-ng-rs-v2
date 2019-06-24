@@ -73,15 +73,22 @@ CVE-2003-0107$(EXE): $(SRCDIR)/CVE-2003-0107.rs
 
 
 .PHONY: ghtests
-ghtests: testGH-361
+ghtests: testGH-361 testGH-364
 
 .PHONY: testGH-361
 testGH-361:
 	$(QEMU_RUN) ../minigzip$(EXE) -4 <$(SRCDIR)/GH-361/test.txt >/dev/null
 
+switchlevels$(EXE): $(SRCDIR)/switchlevels.rs
+	cd .. && $(CARGO) build $(CARGOFLAGS) --bin switchlevels && cp $(TARGET)/$@ test/$@
+
+.PHONY: testGH-364
+testGH-364: switchlevels$(EXE)
+	$(QEMU_RUN) ./switchlevels$(EXE) 1 5 9 3 <$(SRCDIR)/GH-364/test.bin >/dev/null
+
 clean:
 	rm -f *.profraw *.profdata
-	rm -f CVE-2003-0107$(EXE)
+	rm -f CVE-2003-0107$(EXE) switchlevels$(EXE)
 
 distclean:
 	rm -f Makefile
