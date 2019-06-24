@@ -46,7 +46,7 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
     /*
      * Do not waste too much time if we already have a good match
      */
-    best_len = (*s).prev_length;
+    best_len = if (*s).prev_length != 0 { (*s).prev_length } else { 1 };
     chain_length = (*s).max_chain_length;
     if best_len >= (*s).good_match {
         chain_length >>= 2;
@@ -208,7 +208,7 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
     /*
      * Do not waste too much time if we already have a good match
      */
-    best_len = (*s).prev_length;
+    best_len = if (*s).prev_length != 0 { (*s).prev_length } else { 1 };
     chain_length = (*s).max_chain_length;
     if best_len >= (*s).good_match {
         chain_length >>= 2;
@@ -447,7 +447,7 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
     let mut scan: *mut c_uchar = window.add(strstart as usize); /* current string */
     let mut r#match: *mut c_uchar;                       /* matched string */
     let mut len: c_uint;                              /* length of current match */
-    let mut best_len: c_uint = (*s).prev_length;      /* best match length so far */
+    let mut best_len: c_uint = if (*s).prev_length != 0 { (*s).prev_length } else { 1 };     /* best match length so far */
     let mut nice_match: c_uint = (*s).nice_match as c_uint; /* stop if match long enough */
     let limit: IPos = if strstart > MAX_DIST!(s) {
         strstart - MAX_DIST!(s)
