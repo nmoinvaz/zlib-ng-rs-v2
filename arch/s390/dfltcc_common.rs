@@ -51,14 +51,21 @@ pub(crate) use TRY_FREE_WINDOW;
 unsafe fn is_dfltcc_enabled() -> bool {
     let mut facilities = [0u64; (DFLTCC_FACILITY / 64) as usize + 1];
 
-    asm!("stfle 0({facilities})",
+    /* STFLE is supported since z9-109 and only in z/Architecture mode. When
+     * compiling with -m31, gcc defaults to ESA mode, however, since the kernel
+     * is 64-bit, it's always z/Architecture mode at runtime.
+     */
+    asm!(".machinemode push",
+         ".machinemode zarch",
+         "stfle 0({facilities})",
+         ".machinemode pop",
          facilities = in(reg_addr) facilities.as_mut_ptr(),
          inout("r0") facilities.len() - 1 => _);
     is_bit_set(facilities.as_ptr() as *const u8, DFLTCC_FACILITY)
 }
 
 pub unsafe fn dfltcc_reset(strm: *mut z_stream, size: c_uint) {
-    let dfltcc_state = ((*strm).state as *mut c_uchar).add(size as usize) as *mut dfltcc_state;
+    let dfltcc_state = ((*strm).state as *mut c_uchar).add(ALIGN_UP!(size, 8)) as *mut dfltcc_state;
     let param = &raw mut (*dfltcc_state).param as *mut dfltcc_qaf_param;
 
     /* Initialize available functions */
@@ -82,22 +89,14 @@ pub unsafe fn dfltcc_reset(strm: *mut z_stream, size: c_uint) {
 }
 
 pub unsafe fn dfltcc_alloc_state(strm: *mut z_stream, items: c_uint, size: c_uint) -> *mut c_void {
-    Assert!((items * size) % 8 == 0,
-            c"The size of zlib-ng state must be a multiple of 8");
-    ZALLOC!(strm, (items * size) as usize + size_of::<dfltcc_state>(), size_of::<c_uchar>())
+    ZALLOC!(strm, ALIGN_UP!(items * size, 8) + size_of::<dfltcc_state>(), size_of::<c_uchar>())
 }
 
 pub unsafe fn dfltcc_copy_state(dst: *mut c_void, src: *const c_void, size: c_uint) {
-    copy_nonoverlapping(src as *const u8, dst as *mut u8, size as usize + size_of::<dfltcc_state>());
+    copy_nonoverlapping(src as *const u8, dst as *mut u8, ALIGN_UP!(size, 8) + size_of::<dfltcc_state>());
 }
 
 const PAGE_ALIGN: usize = 0x1000;
-
-macro_rules! ALIGN_UP {
-    ($p:expr, $size:expr) => {
-        ($p as usize + ($size - 1)) & !($size - 1)
-    };
-}
 
 pub unsafe fn dfltcc_alloc_window(strm: *mut z_stream, items: c_uint, size: c_uint) -> *mut c_void {
     let p: *mut c_void;
