@@ -191,9 +191,16 @@ pub struct dfltcc_state {
     pub msg: [u8; 64],                 /* Buffer for strm->msg */
 }
 
+macro_rules! ALIGN_UP {
+    ($p:expr, $size:expr) => {
+        ($p as usize + ($size - 1)) & !($size - 1)
+    };
+}
+pub(crate) use ALIGN_UP;
+
 macro_rules! GET_DFLTCC_STATE {
     ($state:expr) => {
-        $state.add(1) as *mut dfltcc_state
+        ($state as *mut u8).add(ALIGN_UP!(size_of_val(&*$state), 8)) as *mut dfltcc_state
     };
 }
 pub(crate) use GET_DFLTCC_STATE;
