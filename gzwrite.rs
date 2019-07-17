@@ -20,6 +20,7 @@ unsafe fn gz_init(state: *mut gz_state) -> c_int {
         gz_error(state, Z_MEM_ERROR, c"out of memory".as_ptr());
         return -1;
     }
+    write_bytes((*state).r#in, 0, ((*state).want << 1) as usize);
 
     /* only need output buffer and deflate state if compressing */
     if (*state).direct == 0 {
