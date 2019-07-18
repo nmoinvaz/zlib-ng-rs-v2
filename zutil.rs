@@ -20,7 +20,7 @@ pub type ulg = c_ulong;
 
 macro_rules! ERR_MSG {
     ($err:expr) => {
-        $crate::zutil::z_errmsg[($crate::zlib::Z_NEED_DICT - ($err)) as usize].as_ptr()
+        $crate::zutil::zng_errmsg[($crate::zlib::Z_NEED_DICT - ($err)) as usize].as_ptr()
     };
 }
 
@@ -171,7 +171,7 @@ macro_rules! ZSWAP64 {
 
 /* @(#) $Id$ */
 
-pub static z_errmsg: [&CStr; 10] = [ /* indexed by 2-zlib_error */
+pub static zng_errmsg: [&CStr; 10] = [ /* indexed by 2-zlib_error */
     c"need dictionary",      /* Z_NEED_DICT       2  */
     c"stream end",           /* Z_STREAM_END      1  */
     c"",                     /* Z_OK              0  */
@@ -270,7 +270,7 @@ pub unsafe extern "C" fn zError(err: c_int) -> *const c_char {
 }
 
 
-pub unsafe extern "C" fn zcalloc(opaque: *mut c_void, items: c_uint, size: c_uint) -> *mut c_void {
+pub unsafe extern "C" fn zng_calloc(opaque: *mut c_void, items: c_uint, size: c_uint) -> *mut c_void {
     #[cfg(not(feature = "unaligned_ok"))]
     {
         memalign(16, items.wrapping_mul(size) as usize)
@@ -298,7 +298,7 @@ unsafe fn memalign(alignment: usize, size: usize) -> *mut c_void {
     malloc(size)
 }
 
-pub unsafe extern "C" fn zcfree(opaque: *mut c_void, ptr: *mut c_void) {
+pub unsafe extern "C" fn zng_cfree(opaque: *mut c_void, ptr: *mut c_void) {
     unsafe extern "C" {
         fn free(ptr: *mut c_void);
     }
