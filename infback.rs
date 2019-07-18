@@ -14,6 +14,7 @@ use crate::inffast::*;
 #[cfg(not(feature = "buildfixed"))]
 use crate::inffixed::*;
 use crate::inflate::{inflate_mode::*, *};
+use crate::inflate_p::*;
 use crate::inftrees::{codetype::*, *};
 use crate::zutil::*;
 use core::ffi::{c_char, c_int, c_uchar, c_uint, c_ulong, c_void};
@@ -192,62 +193,8 @@ pub unsafe extern "C" fn inflateBack(
     static order: [u16; 19] = /* permutation of code lengths */
         [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15];
 
-    /* Macros for inflateBack(): */
-
-    /* Load returned state from inflate_fast() */
-    macro_rules! LOAD {
-        () => {
-            put = (*strm).next_out;
-            left = (*strm).avail_out;
-            next = (*strm).next_in;
-            have = (*strm).avail_in;
-            hold = (*state).hold;
-            bits = (*state).bits;
-        };
-    }
-
-    /* Set state from registers for inflate_fast() */
-    macro_rules! RESTORE {
-        () => {
-            (*strm).next_out = put;
-            (*strm).avail_out = left;
-            (*strm).next_in = next;
-            (*strm).avail_in = have;
-            (*state).hold = hold;
-            (*state).bits = bits;
-        };
-    }
-
-    /* Clear the input bit accumulator */
-    macro_rules! INITBITS {
-        () => {
-            hold = 0;
-            bits = 0;
-        };
-    }
-
-    /* Return the low n bits of the bit accumulator (n < 16) */
-    macro_rules! BITS {
-        ($n:expr) => {
-            (hold & ((1 << ($n)) - 1))
-        };
-    }
-
-    /* Remove n bits from the bit accumulator */
-    macro_rules! DROPBITS {
-        ($n:expr) => {
-            hold >>= $n;
-            bits -= ($n) as c_uint;
-        };
-    }
-
-    /* Remove zero to seven bits as needed to go to a byte boundary */
-    macro_rules! BYTEBITS {
-        () => {
-            hold >>= bits & 7;
-            bits -= bits & 7;
-        };
-    }
+    state_macros!(strm, state, next, put, have, left, hold, bits);
+    bit_macros!($, hold, bits);
 
     /* Check that the strm exists and that the state was initialized */
     if strm.is_null() || (*strm).state.is_null() {
@@ -269,6 +216,11 @@ pub unsafe extern "C" fn inflateBack(
 
     /* Inflate until end of block marked as last */
     'inf_leave: loop {
+        /*
+           Private macros for inflateBack()
+           Look in inflate_p.rs for macros shared with inflate()
+        */
+
         /* Assure that some input is available.  If input is requested, but denied,
            then return a Z_BUF_ERROR from inflateBack(). */
         macro_rules! PULL {
@@ -293,17 +245,6 @@ pub unsafe extern "C" fn inflateBack(
                 hold += (*next as u32) << bits;
                 next = next.add(1);
                 bits += 8;
-            };
-        }
-
-        /* Assure that there are at least n bits in the bit accumulator.  If there is
-           not enough available input to do that, then return from inflateBack() with
-           an error. */
-        macro_rules! NEEDBITS {
-            ($n:expr) => {
-                while bits < ($n) as c_uint {
-                    PULLBYTE!();
-                }
             };
         }
 
