@@ -360,19 +360,19 @@ pub const WIN_INIT: c_uint = MAX_MATCH;
 
 macro_rules! d_code {
     ($dist:expr) => {
-        if $dist < 256 { _dist_code[$dist as usize] } else { _dist_code[256 + ($dist >> 7) as usize] }
+        if $dist < 256 { zng_dist_code[$dist as usize] } else { zng_dist_code[256 + ($dist >> 7) as usize] }
     };
 }
 pub(crate) use d_code;
 /* Mapping from a distance to a distance code. dist is the distance - 1 and
- * must not have side effects. _dist_code[256] and _dist_code[257] are never
+ * must not have side effects. zng_dist_code[256] and zng_dist_code[257] are never
  * used.
  */
 
 /* Inline versions of _tr_tally for speed: */
 
 #[cfg(not(feature = "zlib_debug"))]
-macro_rules! _tr_tally_lit {
+macro_rules! zng_tr_tally_lit {
     ($s:expr, $c:expr, $flush:ident) => {{
         let cc: core::ffi::c_uchar = $c;
         let sym_next = (*$s).sym_next;
@@ -389,7 +389,7 @@ macro_rules! _tr_tally_lit {
     }};
 }
 #[cfg(not(feature = "zlib_debug"))]
-macro_rules! _tr_tally_dist {
+macro_rules! zng_tr_tally_dist {
     ($s:expr, $distance:expr, $length:expr, $flush:ident) => {{
         let len: core::ffi::c_uchar = $length as core::ffi::c_uchar;
         let mut dist: u16 = $distance as u16;
@@ -403,21 +403,21 @@ macro_rules! _tr_tally_dist {
         (*$s).sym_next += 1;
         *(*$s).sym_buf.add(sym_next as usize) = len;
         dist = dist.wrapping_sub(1);
-        (*$s).dyn_ltree[_length_code[len as usize] as usize + LITERALS + 1].fc.freq += 1;
+        (*$s).dyn_ltree[zng_length_code[len as usize] as usize + LITERALS + 1].fc.freq += 1;
         (*$s).dyn_dtree[d_code!(dist) as usize].fc.freq += 1;
         $flush = ((*$s).sym_next == (*$s).sym_end) as c_int;
     }};
 }
 #[cfg(feature = "zlib_debug")]
-macro_rules! _tr_tally_lit {
-    ($s:expr, $c:expr, $flush:ident) => { $flush = _tr_tally($s, 0, $c as core::ffi::c_uint) };
+macro_rules! zng_tr_tally_lit {
+    ($s:expr, $c:expr, $flush:ident) => { $flush = zng_tr_tally($s, 0, $c as core::ffi::c_uint) };
 }
 #[cfg(feature = "zlib_debug")]
-macro_rules! _tr_tally_dist {
-    ($s:expr, $distance:expr, $length:expr, $flush:ident) => { $flush = _tr_tally($s, $distance, $length) };
+macro_rules! zng_tr_tally_dist {
+    ($s:expr, $distance:expr, $length:expr, $flush:ident) => { $flush = zng_tr_tally($s, $distance, $length) };
 }
 
-pub(crate) use {_tr_tally_dist, _tr_tally_lit};
+pub(crate) use {zng_tr_tally_dist, zng_tr_tally_lit};
 
 /* ===========================================================================
  * Update a hash value with the given input byte
@@ -552,7 +552,7 @@ pub unsafe fn send_bits(
 /* @(#) $Id$ */
 
 #[used]
-pub static deflate_copyright: [u8; 71] = *b" deflate 1.2.11.f Copyright 1995-2016 Jean-loup Gailly and Mark Adler \0";
+pub static zng_deflate_copyright: [u8; 71] = *b" deflate 1.2.11.f Copyright 1995-2016 Jean-loup Gailly and Mark Adler \0";
 /*
   If you use the zlib library in a product, an acknowledgment is welcome
   in the documentation of your product. If for some reason you cannot
@@ -819,11 +819,11 @@ pub unsafe extern "C" fn deflateInit2_(
 
     (*strm).msg = core::ptr::null();
     if (*strm).zalloc.is_none() {
-        (*strm).zalloc = Some(zcalloc);
+        (*strm).zalloc = Some(zng_calloc);
         (*strm).opaque = core::ptr::null_mut();
     }
     if (*strm).zfree.is_none() {
-        (*strm).zfree = Some(zcfree);
+        (*strm).zfree = Some(zng_cfree);
     }
 
     if level == Z_DEFAULT_COMPRESSION {
@@ -1103,7 +1103,7 @@ pub unsafe extern "C" fn deflateResetKeep(strm: *mut z_stream) -> c_int {
     }
     (*s).last_flush = -2;
 
-    _tr_init(s);
+    zng_tr_init(s);
 
     DEFLATE_RESET_KEEP_HOOK!(strm); /* hook for IBM Z DFLTCC */
 
@@ -1172,7 +1172,7 @@ pub unsafe extern "C" fn deflatePrime(strm: *mut z_stream, mut bits: c_int, mut 
         }
         (*s).bi_buf |= (value & 1i32.wrapping_shl(put as u32).wrapping_sub(1)).wrapping_shl((*s).bi_valid as u32) as u16;
         (*s).bi_valid += put;
-        _tr_flush_bits(s);
+        zng_tr_flush_bits(s);
         value = value.wrapping_shr(put as u32);
         bits -= put;
         if bits == 0 {
@@ -1370,7 +1370,7 @@ pub unsafe fn flush_pending(strm: *mut z_stream) {
     let mut len: u32;
     let s = (*strm).state as *mut deflate_state;
 
-    _tr_flush_bits(s);
+    zng_tr_flush_bits(s);
     len = (*s).pending;
     if len > (*strm).avail_out {
         len = (*strm).avail_out;
@@ -1701,9 +1701,9 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: c_int) -> c_int {
         }
         if bstate == block_done {
             if flush == Z_PARTIAL_FLUSH {
-                _tr_align(s);
+                zng_tr_align(s);
             } else if flush != Z_BLOCK { /* FULL_FLUSH or SYNC_FLUSH */
-                _tr_stored_block(s, core::ptr::null_mut(), 0, 0);
+                zng_tr_stored_block(s, core::ptr::null_mut(), 0, 0);
                 /* For a full flush, this empty block will be recognized
                  * as a special marker by inflate_sync().
                  */
@@ -2115,7 +2115,7 @@ unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state {
          * including any pending bits. This also updates the debugging counts.
          */
         last = (flush == Z_FINISH && len == left.wrapping_add((*(*s).strm).avail_in)) as c_int;
-        _tr_stored_block(s, core::ptr::null_mut(), 0, last);
+        zng_tr_stored_block(s, core::ptr::null_mut(), 0, last);
 
         /* Replace the lengths in the dummy stored block with len. */
         *(*s).pending_buf.add((*s).pending as usize - 4) = len as c_uchar;
@@ -2252,7 +2252,7 @@ unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state {
         len = MIN!(left, have);
         last = (flush == Z_FINISH && (*(*s).strm).avail_in == 0 &&
                 len == left) as c_int;
-        _tr_stored_block(s, (*s).window.offset((*s).block_start as isize), len as c_ulong, last);
+        zng_tr_stored_block(s, (*s).window.offset((*s).block_start as isize), len as c_ulong, last);
         (*s).block_start += len as c_long;
         flush_pending((*s).strm);
     }
@@ -2317,7 +2317,7 @@ unsafe fn deflate_rle(s: *mut deflate_state, flush: c_int) -> block_state {
         if (*s).match_length >= MIN_MATCH {
             check_match(s, (*s).strstart, (*s).strstart - 1, (*s).match_length as c_int);
 
-            _tr_tally_dist!(s, 1, (*s).match_length - MIN_MATCH, bflush);
+            zng_tr_tally_dist!(s, 1, (*s).match_length - MIN_MATCH, bflush);
 
             (*s).lookahead -= (*s).match_length;
             (*s).strstart += (*s).match_length;
@@ -2325,7 +2325,7 @@ unsafe fn deflate_rle(s: *mut deflate_state, flush: c_int) -> block_state {
         } else {
             /* No match, output a literal byte */
             Tracevv!("{}", *(*s).window.add((*s).strstart as usize) as char);
-            _tr_tally_lit!(s, *(*s).window.add((*s).strstart as usize), bflush);
+            zng_tr_tally_lit!(s, *(*s).window.add((*s).strstart as usize), bflush);
             (*s).lookahead -= 1;
             (*s).strstart += 1;
         }
@@ -2366,7 +2366,7 @@ unsafe fn deflate_huff(s: *mut deflate_state, flush: c_int) -> block_state {
         /* Output a literal byte */
         (*s).match_length = 0;
         Tracevv!("{}", *(*s).window.add((*s).strstart as usize) as char);
-        _tr_tally_lit!(s, *(*s).window.add((*s).strstart as usize), bflush);
+        zng_tr_tally_lit!(s, *(*s).window.add((*s).strstart as usize), bflush);
         (*s).lookahead -= 1;
         (*s).strstart += 1;
         if bflush != 0 {
