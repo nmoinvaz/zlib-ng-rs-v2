@@ -14,6 +14,7 @@
  */
 
 use crate::inflate::*;
+use crate::inflate_p::*;
 use crate::inftrees::*;
 use crate::memcopy::*;
 use crate::zutil::*;
@@ -28,21 +29,6 @@ use inflate_mode::*;
 
 pub const INFLATE_FAST_MIN_HAVE: c_uint = 8;
 pub const INFLATE_FAST_MIN_LEFT: c_uint = 258;
-
-/* Return the low n bits of the bit accumulator (n < 16) */
-macro_rules! BITS {
-    ($hold:ident, $n:expr) => {
-        $hold & ((1 << $n) - 1)
-    };
-}
-
-/* Remove n bits from the bit accumulator */
-macro_rules! DROPBITS {
-    ($hold:ident, $bits:ident, $n:expr) => {
-        $hold >>= $n;
-        $bits -= $n as c_uint;
-    };
-}
 
 /*
    Decode literal, length, and distance codes and write out the resulting
@@ -156,6 +142,8 @@ pub unsafe fn zng_inflate_fast(
     let mut dist: c_uint;       /* match distance */
     let mut from: *mut c_uchar; /* where to copy match from */
 
+    bit_macros!($, hold, bits);
+
     /* copy state to local variables */
     state = (*strm).state as *mut inflate_state;
     r#in = (*strm).next_in;
@@ -196,7 +184,7 @@ pub unsafe fn zng_inflate_fast(
         }
         here = lcode.add((hold & lmask as u64) as usize);
         'dolen: loop {
-            DROPBITS!(hold, bits, (*here).bits);
+            DROPBITS!((*here).bits);
             op = (*here).op as c_uint;
             if op == 0 { /* literal */
                 Tracecv!((*here).val >= 0x20 && (*here).val < 0x7f, "inflate:         literal '{}'\n", (*here).val as u8 as char);
@@ -212,8 +200,8 @@ pub unsafe fn zng_inflate_fast(
                         r#in = r#in.add(6);
                         bits += 48;
                     }
-                    len += BITS!(hold, op) as c_uint;
-                    DROPBITS!(hold, bits, op);
+                    len += BITS!(op) as c_uint;
+                    DROPBITS!(op);
                 }
                 Tracevv!("inflate:         length {}\n", len);
                 if bits < 15 {
@@ -223,7 +211,7 @@ pub unsafe fn zng_inflate_fast(
                 }
                 here = dcode.add((hold & dmask as u64) as usize);
                 'dodist: loop {
-                    DROPBITS!(hold, bits, (*here).bits);
+                    DROPBITS!((*here).bits);
                     op = (*here).op as c_uint;
                     if op & 16 != 0 { /* distance base */
                         dist = (*here).val as c_uint;
@@ -233,14 +221,14 @@ pub unsafe fn zng_inflate_fast(
                             r#in = r#in.add(6);
                             bits += 48;
                         }
-                        dist += BITS!(hold, op) as c_uint;
+                        dist += BITS!(op) as c_uint;
                         #[cfg(feature = "inflate_strict")]
                         if dist > dmax {
                             (*strm).msg = c"invalid distance too far back".as_ptr();
                             (*state).mode = BAD;
                             break 'decode;
                         }
-                        DROPBITS!(hold, bits, op);
+                        DROPBITS!(op);
                         Tracevv!("inflate:         distance {}\n", dist);
                         op = out.offset_from(beg) as c_uint; /* max distance in output */
                         if dist > op { /* see if copy from window */
@@ -427,7 +415,7 @@ pub unsafe fn zng_inflate_fast(
                             }
                         }
                     } else if op & 64 == 0 { /* 2nd level distance code */
-                        here = dcode.add((*here).val as usize + BITS!(hold, op) as usize);
+                        here = dcode.add((*here).val as usize + BITS!(op) as usize);
                         continue 'dodist;
                     } else {
                         (*strm).msg = c"invalid distance code".as_ptr();
@@ -437,7 +425,7 @@ pub unsafe fn zng_inflate_fast(
                     break;
                 }
             } else if op & 64 == 0 { /* 2nd level length code */
-                here = lcode.add((*here).val as usize + BITS!(hold, op) as usize);
+                here = lcode.add((*here).val as usize + BITS!(op) as usize);
                 continue 'dolen;
             } else if op & 32 != 0 { /* end-of-block */
                 Tracevv!("inflate:         end of block\n");

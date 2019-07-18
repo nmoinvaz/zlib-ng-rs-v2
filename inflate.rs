@@ -18,6 +18,7 @@ use crate::functable::*;
 use crate::inffast::*;
 #[cfg(not(feature = "buildfixed"))]
 use crate::inffixed::*;
+use crate::inflate_p::*;
 use crate::inftrees::{codetype::*, *};
 use crate::memcopy::*;
 #[cfg(feature = "x86_cpuid")]
@@ -695,22 +696,6 @@ unsafe fn updatewindow(strm: *mut z_stream, end: *const c_uchar, mut copy: u32) 
     0
 }
 
-/* Macros for inflate(): */
-
-/* check function to use adler32() for zlib or crc32() for gzip */
-#[cfg(not(feature = "no_gzip"))]
-macro_rules! UPDATE {
-    ($state:expr, $check:expr, $buf:expr, $len:expr) => {
-        if (*$state).flags != 0 { crc32($check as u32, $buf, $len) as c_ulong } else { (functable.get().adler32)($check as u32, $buf, $len as usize) as c_ulong }
-    };
-}
-#[cfg(feature = "no_gzip")]
-macro_rules! UPDATE {
-    ($state:expr, $check:expr, $buf:expr, $len:expr) => {
-        (functable.get().adler32)($check as u32, $buf, $len as usize) as c_ulong
-    };
-}
-
 /*
    inflate() uses a state machine to process as much input data and generate as
    much output data as possible before returning.  The state machine is
@@ -816,81 +801,8 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
     static order: [u16; 19] = /* permutation of code lengths */
         [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15];
 
-    /* check macros for header crc */
-    #[cfg(not(feature = "no_gzip"))]
-    macro_rules! CRC2 {
-        ($check:expr, $word:expr) => {
-            hbuf[0] = ($word) as c_uchar;
-            hbuf[1] = (($word) >> 8) as c_uchar;
-            $check = crc32($check as u32, hbuf.as_ptr(), 2) as c_ulong;
-        };
-    }
-
-    #[cfg(not(feature = "no_gzip"))]
-    macro_rules! CRC4 {
-        ($check:expr, $word:expr) => {
-            hbuf[0] = ($word) as c_uchar;
-            hbuf[1] = (($word) >> 8) as c_uchar;
-            hbuf[2] = (($word) >> 16) as c_uchar;
-            hbuf[3] = (($word) >> 24) as c_uchar;
-            $check = crc32($check as u32, hbuf.as_ptr(), 4) as c_ulong;
-        };
-    }
-
-    /* Load registers with state in inflate() for speed */
-    macro_rules! LOAD {
-        () => {
-            put = (*strm).next_out;
-            left = (*strm).avail_out;
-            next = (*strm).next_in;
-            have = (*strm).avail_in;
-            hold = (*state).hold;
-            bits = (*state).bits;
-        };
-    }
-
-    /* Restore state from registers in inflate() */
-    macro_rules! RESTORE {
-        () => {
-            (*strm).next_out = put;
-            (*strm).avail_out = left;
-            (*strm).next_in = next;
-            (*strm).avail_in = have;
-            (*state).hold = hold;
-            (*state).bits = bits;
-        };
-    }
-
-    /* Clear the input bit accumulator */
-    macro_rules! INITBITS {
-        () => {
-            hold = 0;
-            bits = 0;
-        };
-    }
-
-    /* Return the low n bits of the bit accumulator (n < 16) */
-    macro_rules! BITS {
-        ($n:expr) => {
-            (hold & ((1 << ($n)) - 1))
-        };
-    }
-
-    /* Remove n bits from the bit accumulator */
-    macro_rules! DROPBITS {
-        ($n:expr) => {
-            hold >>= $n;
-            bits -= ($n) as c_uint;
-        };
-    }
-
-    /* Remove zero to seven bits as needed to go to a byte boundary */
-    macro_rules! BYTEBITS {
-        () => {
-            hold >>= bits & 7;
-            bits -= bits & 7;
-        };
-    }
+    state_macros!(strm, state, next, put, have, left, hold, bits);
+    bit_macros!($, hold, bits);
 
     if inflateStateCheck(strm) || (*strm).next_out.is_null() ||
         ((*strm).next_in.is_null() && (*strm).avail_in != 0) {
@@ -906,8 +818,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
     out = left;
     ret = Z_OK;
     'inf_leave: loop {
-        /* Get a byte of input into the bit accumulator, or return from inflate()
-           if there is no input available. */
+        /* Get a byte of input into the bit accumulator, or return from inflate() if there is no input available. */
         macro_rules! PULLBYTE {
             () => {
                 if have == 0 {
@@ -917,16 +828,6 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                 hold += (*next as u32) << bits;
                 next = next.add(1);
                 bits += 8;
-            };
-        }
-
-        /* Assure that there are at least n bits in the bit accumulator.  If there is
-           not enough available input to do that, then return from inflate(). */
-        macro_rules! NEEDBITS {
-            ($n:expr) => {
-                while bits < ($n) as c_uint {
-                    PULLBYTE!();
-                }
             };
         }
 
@@ -944,7 +845,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                             (*state).wbits = 15;
                         }
                         (*state).check = crc32(0, null_mut(), 0) as c_ulong;
-                        CRC2!((*state).check, hold);
+                        CRC2!(hbuf, (*state).check, hold);
                         INITBITS!();
                         (*state).mode = FLAGS;
                         continue;
@@ -1000,7 +901,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                     (*(*state).head).text = ((hold >> 8) & 1) as c_int;
                 }
                 if (*state).flags & 0x0200 != 0 && (*state).wrap & 4 != 0 {
-                    CRC2!((*state).check, hold);
+                    CRC2!(hbuf, (*state).check, hold);
                 }
                 INITBITS!();
                 (*state).mode = TIME;
@@ -1012,7 +913,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                     (*(*state).head).time = hold as c_ulong;
                 }
                 if (*state).flags & 0x0200 != 0 && (*state).wrap & 4 != 0 {
-                    CRC4!((*state).check, hold);
+                    CRC4!(hbuf, (*state).check, hold);
                 }
                 INITBITS!();
                 (*state).mode = OS;
@@ -1025,7 +926,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                     (*(*state).head).os = (hold >> 8) as c_int;
                 }
                 if (*state).flags & 0x0200 != 0 && (*state).wrap & 4 != 0 {
-                    CRC2!((*state).check, hold);
+                    CRC2!(hbuf, (*state).check, hold);
                 }
                 INITBITS!();
                 (*state).mode = EXLEN;
@@ -1039,7 +940,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                         (*(*state).head).extra_len = hold as u16 as c_uint;
                     }
                     if (*state).flags & 0x0200 != 0 && (*state).wrap & 4 != 0 {
-                        CRC2!((*state).check, hold);
+                        CRC2!(hbuf, (*state).check, hold);
                     }
                     INITBITS!();
                 } else if !(*state).head.is_null() {
