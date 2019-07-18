@@ -76,6 +76,7 @@ mod inffast;
 mod inffixed;
 #[doc(hidden)]
 pub mod inflate;
+mod inflate_p;
 #[doc(hidden)]
 pub mod inftrees;
 #[cfg(all(any(target_arch = "arm", all(target_arch = "aarch64", target_feature = "crc")), feature = "arm_acle_crc_hash"))]
