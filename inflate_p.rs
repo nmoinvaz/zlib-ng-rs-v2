@@ -1,0 +1,124 @@
+/* inflate_p.rs -- Private inline functions and macros shared with more than one deflate method
+ *
+ */
+
+/*
+ *   Macros shared by inflate() and inflateBack()
+ */
+
+/* check function to use adler32() for zlib or crc32() for gzip */
+#[cfg(not(feature = "no_gzip"))]
+macro_rules! UPDATE {
+    ($state:expr, $check:expr, $buf:expr, $len:expr) => {
+        if (*$state).flags != 0 { crc32($check as u32, $buf, $len) as c_ulong } else { (functable.get().adler32)($check as u32, $buf, $len as usize) as c_ulong }
+    };
+}
+#[cfg(feature = "no_gzip")]
+macro_rules! UPDATE {
+    ($state:expr, $check:expr, $buf:expr, $len:expr) => {
+        (functable.get().adler32)($check as u32, $buf, $len as usize) as c_ulong
+    };
+}
+pub(crate) use UPDATE;
+
+/* check macros for header crc */
+#[cfg(not(feature = "no_gzip"))]
+macro_rules! CRC2 {
+    ($hbuf:ident, $check:expr, $word:expr) => {
+        $hbuf[0] = ($word) as c_uchar;
+        $hbuf[1] = (($word) >> 8) as c_uchar;
+        $check = crc32($check as u32, $hbuf.as_ptr(), 2) as c_ulong;
+    };
+}
+#[cfg(not(feature = "no_gzip"))]
+pub(crate) use CRC2;
+
+#[cfg(not(feature = "no_gzip"))]
+macro_rules! CRC4 {
+    ($hbuf:ident, $check:expr, $word:expr) => {
+        $hbuf[0] = ($word) as c_uchar;
+        $hbuf[1] = (($word) >> 8) as c_uchar;
+        $hbuf[2] = (($word) >> 16) as c_uchar;
+        $hbuf[3] = (($word) >> 24) as c_uchar;
+        $check = crc32($check as u32, $hbuf.as_ptr(), 4) as c_ulong;
+    };
+}
+#[cfg(not(feature = "no_gzip"))]
+pub(crate) use CRC4;
+
+/* Defines LOAD!() and RESTORE!() for the local variables of a function. */
+macro_rules! state_macros {
+    ($strm:ident, $state:ident, $next:ident, $put:ident, $have:ident, $left:ident, $hold:ident, $bits:ident) => {
+        /* Load registers with state in inflate() for speed */
+        macro_rules! LOAD {
+            () => {
+                $put = (*$strm).next_out;
+                $left = (*$strm).avail_out;
+                $next = (*$strm).next_in;
+                $have = (*$strm).avail_in;
+                $hold = (*$state).hold;
+                $bits = (*$state).bits;
+            };
+        }
+
+        /* Restore state from registers in inflate() */
+        macro_rules! RESTORE {
+            () => {
+                (*$strm).next_out = $put;
+                (*$strm).avail_out = $left;
+                (*$strm).next_in = $next;
+                (*$strm).avail_in = $have;
+                (*$state).hold = $hold;
+                (*$state).bits = $bits;
+            };
+        }
+    };
+}
+pub(crate) use state_macros;
+
+/* Defines the macros for a bit accumulator in local variables. The first argument is a dollar sign. */
+macro_rules! bit_macros {
+    ($d:tt, $hold:ident, $bits:ident) => {
+        /* Clear the input bit accumulator */
+        macro_rules! INITBITS {
+            () => {
+                $hold = 0;
+                $bits = 0;
+            };
+        }
+
+        /* Ensure that there is at least n bits in the bit accumulator.  If there is
+           not enough available input to do that, then return from inflate()/inflateBack(). */
+        macro_rules! NEEDBITS {
+            ($d n:expr) => {
+                while $bits < ($d n) as c_uint {
+                    PULLBYTE!();
+                }
+            };
+        }
+
+        /* Return the low n bits of the bit accumulator (n < 16) */
+        macro_rules! BITS {
+            ($d n:expr) => {
+                ($hold & ((1 << ($d n)) - 1))
+            };
+        }
+
+        /* Remove n bits from the bit accumulator */
+        macro_rules! DROPBITS {
+            ($d n:expr) => {
+                $hold >>= $d n;
+                $bits -= ($d n) as c_uint;
+            };
+        }
+
+        /* Remove zero to seven bits as needed to go to a byte boundary */
+        macro_rules! BYTEBITS {
+            () => {
+                $hold >>= $bits & 7;
+                $bits -= $bits & 7;
+            };
+        }
+    };
+}
+pub(crate) use bit_macros;
