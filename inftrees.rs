@@ -76,7 +76,7 @@ pub enum codetype {
 const MAXBITS: usize = 15;
 
 #[unsafe(no_mangle)]
-pub static inflate_copyright: [u8; 50] = *b" inflate 1.2.11.f Copyright 1995-2016 Mark Adler \0";
+pub static zng_inflate_copyright: [u8; 50] = *b" inflate 1.2.11.f Copyright 1995-2016 Mark Adler \0";
 /*
   If you use the zlib library in a product, an acknowledgment is welcome
   in the documentation of your product. If for some reason you cannot
@@ -96,7 +96,7 @@ pub static inflate_copyright: [u8; 50] = *b" inflate 1.2.11.f Copyright 1995-201
    table index bits.  It will differ if the request is greater than the
    longest code or if it is less than the shortest code.
  */
-pub unsafe fn inflate_table(
+pub unsafe fn zng_inflate_table(
     r#type: codetype,
     lens: *mut u16,
     codes: c_uint,
