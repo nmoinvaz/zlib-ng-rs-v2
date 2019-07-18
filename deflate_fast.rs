@@ -62,7 +62,7 @@ pub unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
         if (*s).match_length >= MIN_MATCH {
             check_match(s, (*s).strstart, (*s).match_start, (*s).match_length as c_int);
 
-            _tr_tally_dist!(
+            zng_tr_tally_dist!(
                 s,
                 (*s).strstart - (*s).match_start,
                 (*s).match_length - MIN_MATCH,
@@ -112,7 +112,7 @@ pub unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
         } else {
             /* No match, output a literal byte */
             Tracevv!("{}", *(*s).window.add((*s).strstart as usize) as char);
-            _tr_tally_lit!(s, *(*s).window.add((*s).strstart as usize), bflush);
+            zng_tr_tally_lit!(s, *(*s).window.add((*s).strstart as usize), bflush);
             (*s).lookahead -= 1;
             (*s).strstart += 1;
         }

@@ -47,11 +47,11 @@ pub unsafe extern "C" fn inflateBackInit_(
     }
     (*strm).msg = null(); /* in case we return an error */
     if (*strm).zalloc.is_none() {
-        (*strm).zalloc = Some(zcalloc);
+        (*strm).zalloc = Some(zng_calloc);
         (*strm).opaque = null_mut();
     }
     if (*strm).zfree.is_none() {
-        (*strm).zfree = Some(zcfree);
+        (*strm).zfree = Some(zng_cfree);
     }
     state = ZALLOC!(strm, 1, size_of::<inflate_state>()) as *mut inflate_state;
     if state.is_null() {
@@ -115,7 +115,7 @@ unsafe fn fixedtables(state: *mut inflate_state) {
             next = &raw mut fixed as *mut code;
             lenfix = next;
             bits = 9;
-            inflate_table(LENS, lens, 288, &raw mut next, &raw mut bits, work);
+            zng_inflate_table(LENS, lens, 288, &raw mut next, &raw mut bits, work);
 
             /* distance table */
             sym = 0;
@@ -125,7 +125,7 @@ unsafe fn fixedtables(state: *mut inflate_state) {
             }
             distfix = next;
             bits = 5;
-            inflate_table(DISTS, lens, 32, &raw mut next, &raw mut bits, work);
+            zng_inflate_table(DISTS, lens, 32, &raw mut next, &raw mut bits, work);
 
             /* do this just once */
             virgin = false;
@@ -423,7 +423,7 @@ pub unsafe extern "C" fn inflateBack(
                 (*state).next = &raw mut (*state).codes as *mut code;
                 (*state).lencode = (*state).next;
                 (*state).lenbits = 7;
-                ret = inflate_table(CODES, &raw mut (*state).lens as *mut u16, 19, &raw mut (*state).next,
+                ret = zng_inflate_table(CODES, &raw mut (*state).lens as *mut u16, 19, &raw mut (*state).next,
                                     &raw mut (*state).lenbits, &raw mut (*state).work as *mut u16);
                 if ret != 0 {
                     (*strm).msg = c"invalid code lengths set".as_ptr();
@@ -502,7 +502,7 @@ pub unsafe extern "C" fn inflateBack(
                 (*state).next = &raw mut (*state).codes as *mut code;
                 (*state).lencode = (*state).next;
                 (*state).lenbits = 9;
-                ret = inflate_table(LENS, &raw mut (*state).lens as *mut u16, (*state).nlen, &raw mut (*state).next,
+                ret = zng_inflate_table(LENS, &raw mut (*state).lens as *mut u16, (*state).nlen, &raw mut (*state).next,
                                     &raw mut (*state).lenbits, &raw mut (*state).work as *mut u16);
                 if ret != 0 {
                     (*strm).msg = c"invalid literal/lengths set".as_ptr();
@@ -511,7 +511,7 @@ pub unsafe extern "C" fn inflateBack(
                 }
                 (*state).distcode = (*state).next;
                 (*state).distbits = 6;
-                ret = inflate_table(DISTS, (&raw mut (*state).lens as *mut u16).add((*state).nlen as usize), (*state).ndist,
+                ret = zng_inflate_table(DISTS, (&raw mut (*state).lens as *mut u16).add((*state).nlen as usize), (*state).ndist,
                                     &raw mut (*state).next, &raw mut (*state).distbits, &raw mut (*state).work as *mut u16);
                 if ret != 0 {
                     (*strm).msg = c"invalid distances set".as_ptr();
@@ -530,7 +530,7 @@ pub unsafe extern "C" fn inflateBack(
                     if (*state).whave < (*state).wsize {
                         (*state).whave = (*state).wsize - left;
                     }
-                    inflate_fast(strm, (*state).wsize as c_ulong);
+                    zng_inflate_fast(strm, (*state).wsize as c_ulong);
                     LOAD!();
                     continue;
                 }
