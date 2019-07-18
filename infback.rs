@@ -11,8 +11,6 @@
  */
 
 use crate::inffast::*;
-#[cfg(not(feature = "buildfixed"))]
-use crate::inffixed::*;
 use crate::inflate::{inflate_mode::*, *};
 use crate::inflate_p::*;
 use crate::inftrees::{codetype::*, *};
@@ -67,78 +65,6 @@ pub unsafe extern "C" fn inflateBackInit_(
     (*state).wnext = 0;
     (*state).whave = 0;
     Z_OK
-}
-
-/*
-   Return state with length and distance decoding tables and index sizes set to
-   fixed code decoding.  Normally this returns fixed tables from inffixed.rs.
-   If BUILDFIXED is defined, then instead this routine builds the tables the
-   first time it's called, and returns those tables the first time and
-   thereafter.  This reduces the size of the code by about 2K bytes, in
-   exchange for a little execution time.  However, BUILDFIXED should not be
-   used for threaded applications, since the rewriting of the tables and virgin
-   may not be thread-safe.
- */
-unsafe fn fixedtables(state: *mut inflate_state) {
-    #[cfg(feature = "buildfixed")]
-    let (lencode, distcode): (*const code, *const code) = {
-        static mut virgin: bool = true;
-        static mut lenfix: *mut code = null_mut();
-        static mut distfix: *mut code = null_mut();
-        static mut fixed: [code; 544] = [code(0, 0, 0); 544];
-
-        /* build fixed huffman tables if first call (may not be thread safe) */
-        if virgin {
-            let mut sym: usize;
-            let mut bits: c_uint;
-            static mut next: *mut code = null_mut();
-            let lens = &raw mut (*state).lens as *mut u16;
-            let work = &raw mut (*state).work as *mut u16;
-
-            /* literal/length table */
-            sym = 0;
-            while sym < 144 {
-                *lens.add(sym) = 8;
-                sym += 1;
-            }
-            while sym < 256 {
-                *lens.add(sym) = 9;
-                sym += 1;
-            }
-            while sym < 280 {
-                *lens.add(sym) = 7;
-                sym += 1;
-            }
-            while sym < 288 {
-                *lens.add(sym) = 8;
-                sym += 1;
-            }
-            next = &raw mut fixed as *mut code;
-            lenfix = next;
-            bits = 9;
-            zng_inflate_table(LENS, lens, 288, &raw mut next, &raw mut bits, work);
-
-            /* distance table */
-            sym = 0;
-            while sym < 32 {
-                *lens.add(sym) = 5;
-                sym += 1;
-            }
-            distfix = next;
-            bits = 5;
-            zng_inflate_table(DISTS, lens, 32, &raw mut next, &raw mut bits, work);
-
-            /* do this just once */
-            virgin = false;
-        }
-        (lenfix, distfix)
-    };
-    #[cfg(not(feature = "buildfixed"))]
-    let (lencode, distcode) = (&raw const lenfix as *const code, &raw const distfix as *const code);
-    (*state).lencode = lencode;
-    (*state).lenbits = 9;
-    (*state).distcode = distcode;
-    (*state).distbits = 5;
 }
 
 /*

@@ -470,7 +470,7 @@ pub unsafe extern "C" fn inflatePrime(strm: *mut z_stream, bits: c_int, mut valu
    used for threaded applications, since the rewriting of the tables and virgin
    may not be thread-safe.
  */
-unsafe fn fixedtables(state: *mut inflate_state) {
+pub unsafe fn fixedtables(state: *mut inflate_state) {
     #[cfg(feature = "buildfixed")]
     let (lencode, distcode): (*const code, *const code) = {
         static mut virgin: bool = true;
