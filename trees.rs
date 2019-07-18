@@ -83,7 +83,7 @@ const fn ct(code: u16, len: u16) -> ct_data {
 pub static mut static_ltree: [ct_data; L_CODES + 2] = [ct(0, 0); L_CODES + 2];
 /* The static literal tree. Since the bit lengths are imposed, there is no
  * need for the L_CODES extra codes used during heap construction. However
- * The codes 286 and 287 are needed to build a canonical tree (see _tr_init
+ * The codes 286 and 287 are needed to build a canonical tree (see zng_tr_init
  * below).
  */
 
@@ -94,14 +94,14 @@ static mut static_dtree: [ct_data; D_CODES] = [ct(0, 0); D_CODES];
  */
 
 #[cfg(feature = "gen_trees_h")]
-pub static mut _dist_code: [c_uchar; DIST_CODE_LEN] = [0; DIST_CODE_LEN];
+pub static mut zng_dist_code: [c_uchar; DIST_CODE_LEN] = [0; DIST_CODE_LEN];
 /* Distance codes. The first 256 values correspond to the distances
  * 3 .. 258, the last 256 values correspond to the top 8 bits of
  * the 15 bit distances.
  */
 
 #[cfg(feature = "gen_trees_h")]
-pub static mut _length_code: [c_uchar; (MAX_MATCH - MIN_MATCH + 1) as usize] = [0; (MAX_MATCH - MIN_MATCH + 1) as usize];
+pub static mut zng_length_code: [c_uchar; (MAX_MATCH - MIN_MATCH + 1) as usize] = [0; (MAX_MATCH - MIN_MATCH + 1) as usize];
 /* length code for each normalized match length (0 == MIN_MATCH) */
 
 #[cfg(feature = "gen_trees_h")]
@@ -187,7 +187,7 @@ ct(19,  5), ct(11,  5), ct(27,  5), ct( 7,  5), ct(23,  5)
 ];
 
 #[cfg(not(feature = "gen_trees_h"))]
-pub static _dist_code: [c_uchar; DIST_CODE_LEN] = [
+pub static zng_dist_code: [c_uchar; DIST_CODE_LEN] = [
  0,  1,  2,  3,  4,  4,  5,  5,  6,  6,  6,  6,  7,  7,  7,  7,  8,  8,  8,  8,
  8,  8,  8,  8,  9,  9,  9,  9,  9,  9,  9,  9, 10, 10, 10, 10, 10, 10, 10, 10,
 10, 10, 10, 10, 10, 10, 10, 10, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11,
@@ -217,7 +217,7 @@ pub static _dist_code: [c_uchar; DIST_CODE_LEN] = [
 ];
 
 #[cfg(not(feature = "gen_trees_h"))]
-pub static _length_code: [c_uchar; (MAX_MATCH - MIN_MATCH + 1) as usize] = [
+pub static zng_length_code: [c_uchar; (MAX_MATCH - MIN_MATCH + 1) as usize] = [
  0,  1,  2,  3,  4,  5,  6,  7,  8,  8,  9,  9, 10, 10, 11, 11, 12, 12, 12, 12,
 13, 13, 13, 13, 14, 14, 14, 14, 15, 15, 15, 15, 16, 16, 16, 16, 16, 16, 16, 16,
 17, 17, 17, 17, 17, 17, 17, 17, 18, 18, 18, 18, 18, 18, 18, 18, 19, 19, 19, 19,
@@ -326,7 +326,7 @@ unsafe fn tr_static_init() {
         while code < LENGTH_CODES - 1 {
             base_length[code] = length as c_int;
             for _ in 0..1 << extra_lbits[code] {
-                _length_code[length] = code as c_uchar;
+                zng_length_code[length] = code as c_uchar;
                 length += 1;
             }
             code += 1;
@@ -336,7 +336,7 @@ unsafe fn tr_static_init() {
          * in two different ways: code 284 + 5 bits or code 285, so we
          * overwrite length_code[255] to use the best encoding:
          */
-        _length_code[length - 1] = code as c_uchar;
+        zng_length_code[length - 1] = code as c_uchar;
 
         /* Initialize the mapping dist (0..32K) -> dist code (0..29) */
         dist = 0;
@@ -344,7 +344,7 @@ unsafe fn tr_static_init() {
         while code < 16 {
             base_dist[code] = dist as c_int;
             for _ in 0..1 << extra_dbits[code] {
-                _dist_code[dist] = code as c_uchar;
+                zng_dist_code[dist] = code as c_uchar;
                 dist += 1;
             }
             code += 1;
@@ -354,7 +354,7 @@ unsafe fn tr_static_init() {
         while code < D_CODES {
             base_dist[code] = (dist << 7) as c_int;
             for _ in 0..1 << (extra_dbits[code] - 7) {
-                _dist_code[256 + dist] = code as c_uchar;
+                zng_dist_code[256 + dist] = code as c_uchar;
                 dist += 1;
             }
             code += 1;
@@ -441,14 +441,14 @@ unsafe fn gen_trees_header() {
         print!("ct({:2}, {:2}){}", { static_dtree[i].fc.code }, { static_dtree[i].dl.len }, SEPARATOR!(i, D_CODES - 1, 5));
     }
 
-    print!("#[cfg(not(feature = \"gen_trees_h\"))]\npub static _dist_code: [c_uchar; DIST_CODE_LEN] = [\n");
+    print!("#[cfg(not(feature = \"gen_trees_h\"))]\npub static zng_dist_code: [c_uchar; DIST_CODE_LEN] = [\n");
     for i in 0..DIST_CODE_LEN {
-        print!("{:2}{}", { _dist_code[i] }, SEPARATOR!(i, DIST_CODE_LEN - 1, 20));
+        print!("{:2}{}", { zng_dist_code[i] }, SEPARATOR!(i, DIST_CODE_LEN - 1, 20));
     }
 
-    print!("#[cfg(not(feature = \"gen_trees_h\"))]\npub static _length_code: [c_uchar; (MAX_MATCH - MIN_MATCH + 1) as usize] = [\n");
+    print!("#[cfg(not(feature = \"gen_trees_h\"))]\npub static zng_length_code: [c_uchar; (MAX_MATCH - MIN_MATCH + 1) as usize] = [\n");
     for i in 0..(MAX_MATCH - MIN_MATCH + 1) as usize {
-        print!("{:2}{}", { _length_code[i] }, SEPARATOR!(i, (MAX_MATCH - MIN_MATCH) as usize, 20));
+        print!("{:2}{}", { zng_length_code[i] }, SEPARATOR!(i, (MAX_MATCH - MIN_MATCH) as usize, 20));
     }
 
     print!("#[cfg(not(feature = \"gen_trees_h\"))]\nstatic base_length: [c_int; LENGTH_CODES] = [\n");
@@ -465,7 +465,7 @@ unsafe fn gen_trees_header() {
 /* ===========================================================================
  * Initialize the tree data structures for a new zlib stream.
  */
-pub unsafe fn _tr_init(s: *mut deflate_state) {
+pub unsafe fn zng_tr_init(s: *mut deflate_state) {
     tr_static_init();
 
     (*s).l_desc.dyn_tree = &raw mut (*s).dyn_ltree as *mut ct_data;
@@ -1055,7 +1055,7 @@ unsafe fn send_all_trees(
 /* ===========================================================================
  * Send a stored block
  */
-pub unsafe fn _tr_stored_block(
+pub unsafe fn zng_tr_stored_block(
     s: *mut deflate_state,
     buf: *mut c_uchar, /* input block */
     stored_len: c_ulong, /* length of input block */
@@ -1081,7 +1081,7 @@ pub unsafe fn _tr_stored_block(
 /* ===========================================================================
  * Flush the bits in the bit buffer to pending output (leaves at most 7 bits)
  */
-pub unsafe fn _tr_flush_bits(s: *mut deflate_state) {
+pub unsafe fn zng_tr_flush_bits(s: *mut deflate_state) {
     bi_flush(s);
 }
 
@@ -1089,7 +1089,7 @@ pub unsafe fn _tr_flush_bits(s: *mut deflate_state) {
  * Send one empty static block to give enough lookahead for inflate.
  * This takes 10 bits, of which 7 may remain in the bit buffer.
  */
-pub unsafe fn _tr_align(s: *mut deflate_state) {
+pub unsafe fn zng_tr_align(s: *mut deflate_state) {
     send_bits(s, STATIC_TREES << 1, 3);
     send_code!(s, END_BLOCK, (&raw const static_ltree as *const ct_data));
     #[cfg(feature = "zlib_debug")]
@@ -1103,7 +1103,7 @@ pub unsafe fn _tr_align(s: *mut deflate_state) {
  * Determine the best encoding for the current block: dynamic trees, static
  * trees or store, and write out the encoded block.
  */
-pub unsafe fn _tr_flush_block(
+pub unsafe fn zng_tr_flush_block(
     s: *mut deflate_state,
     buf: *mut c_uchar, /* input block, or NULL if too old */
     stored_len: c_ulong, /* length of input block */
@@ -1162,7 +1162,7 @@ pub unsafe fn _tr_flush_block(
          * successful. If LIT_BUFSIZE <= WSIZE, it is never too late to
          * transform a block into a stored block.
          */
-        _tr_stored_block(s, buf, stored_len, last);
+        zng_tr_stored_block(s, buf, stored_len, last);
 
     } else if cfg!(feature = "force_static") || (*s).strategy == Z_FIXED || static_lenb == opt_lenb {
         send_bits(s, (STATIC_TREES << 1) + last, 3);
@@ -1200,7 +1200,7 @@ pub unsafe fn _tr_flush_block(
  * Save the match info and tally the frequency counts. Return true if
  * the current block must be flushed.
  */
-pub unsafe fn _tr_tally(
+pub unsafe fn zng_tr_tally(
     s: *mut deflate_state,
     mut dist: c_uint, /* distance of matched string */
     lc: c_uint,       /* match length-MIN_MATCH or unmatched char (if dist==0) */
@@ -1225,10 +1225,10 @@ pub unsafe fn _tr_tally(
             (dist as u16) < MAX_DIST!(s) as u16 &&
                 lc as u16 <= (MAX_MATCH - MIN_MATCH) as u16 &&
                 (d_code!(dist) as u16) < D_CODES as u16,
-            c"_tr_tally: bad match"
+            c"zng_tr_tally: bad match"
         );
 
-        (*s).dyn_ltree[_length_code[lc as usize] as usize + LITERALS + 1].fc.freq += 1;
+        (*s).dyn_ltree[zng_length_code[lc as usize] as usize + LITERALS + 1].fc.freq += 1;
         (*s).dyn_dtree[d_code!(dist) as usize].fc.freq += 1;
     }
     ((*s).sym_next == (*s).sym_end) as c_int
@@ -1261,7 +1261,7 @@ unsafe fn compress_block(
                 Tracecv!((lc as u8).is_ascii_graphic(), " '{}' ", lc as u8 as char);
             } else {
                 /* Here, lc is the match length - MIN_MATCH */
-                code = _length_code[lc as usize] as c_int;
+                code = zng_length_code[lc as usize] as c_int;
                 send_code!(s, code as usize + LITERALS + 1, ltree); /* send the length code */
                 extra = extra_lbits[code as usize];
                 if extra != 0 {
