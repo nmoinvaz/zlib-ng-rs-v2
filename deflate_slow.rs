@@ -88,7 +88,7 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
 
             check_match(s, (*s).strstart - 1, (*s).prev_match, (*s).prev_length as c_int);
 
-            _tr_tally_dist!(
+            zng_tr_tally_dist!(
                 s,
                 ((*s).strstart - 1).wrapping_sub((*s).prev_match),
                 (*s).prev_length - MIN_MATCH,
@@ -146,7 +146,7 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
              * is longer, truncate the previous match to a single literal.
              */
             Tracevv!("{}", *(*s).window.add((*s).strstart as usize - 1) as char);
-            _tr_tally_lit!(s, *(*s).window.add((*s).strstart as usize - 1), bflush);
+            zng_tr_tally_lit!(s, *(*s).window.add((*s).strstart as usize - 1), bflush);
             if bflush != 0 {
                 FLUSH_BLOCK_ONLY!(s, 0);
             }
@@ -167,7 +167,7 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
     Assert!(flush != Z_NO_FLUSH, c"no flush?");
     if (*s).match_available != 0 {
         Tracevv!("{}", *(*s).window.add((*s).strstart as usize - 1) as char);
-        _tr_tally_lit!(s, *(*s).window.add((*s).strstart as usize - 1), bflush);
+        zng_tr_tally_lit!(s, *(*s).window.add((*s).strstart as usize - 1), bflush);
         (*s).match_available = 0;
     }
     (*s).insert = if (*s).strstart < MIN_MATCH - 1 { (*s).strstart } else { MIN_MATCH - 1 };

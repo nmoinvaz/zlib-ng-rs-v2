@@ -27,11 +27,11 @@ struct r#match {
 const MAX_DIST2: c_uint = (1 << MAX_WBITS) - MIN_LOOKAHEAD;
 
 unsafe fn tr_tally_dist(s: *mut deflate_state, distance: c_int, length: c_int) -> c_int {
-    _tr_tally(s, distance as c_uint, length as c_uint)
+    zng_tr_tally(s, distance as c_uint, length as c_uint)
 }
 
 unsafe fn tr_tally_lit(s: *mut deflate_state, c: c_int) -> c_int {
-    _tr_tally(s, 0, c as c_uint)
+    zng_tr_tally(s, 0, c as c_uint)
 }
 
 unsafe fn emit_match(s: *mut deflate_state, mut r#match: r#match) -> c_int {
