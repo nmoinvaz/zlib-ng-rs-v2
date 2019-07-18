@@ -83,7 +83,7 @@ macro_rules! DROPBITS {
       requires strm->avail_out >= 258 for each loop to avoid checking for
       output space.
  */
-pub unsafe fn inflate_fast(
+pub unsafe fn zng_inflate_fast(
     strm: *mut z_stream,
     start: c_ulong, /* inflate()'s starting value for strm->avail_out */
 ) {

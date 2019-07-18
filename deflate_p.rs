@@ -43,7 +43,7 @@ pub unsafe fn insert_string_c(s: *mut deflate_state, str: Pos, count: c_uint) ->
  */
 macro_rules! FLUSH_BLOCK_ONLY {
     ($s:expr, $last:expr) => {
-        _tr_flush_block(
+        zng_tr_flush_block(
             $s,
             if (*$s).block_start >= 0 {
                 (*$s).window.add((*$s).block_start as usize)
