@@ -27,8 +27,7 @@ use crate::zutil::*;
 use core::ffi::{c_char, c_int, c_long, c_uchar, c_uint, c_ulong};
 #[cfg(any(
     feature = "x86_sse2",
-    all(target_arch = "arm", target_feature = "neon"),
-    all(target_arch = "aarch64", target_vendor = "apple")
+    all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon", not(target_env = "msvc"))
 ))]
 use core::ptr::write_bytes;
 use core::ptr::{copy_nonoverlapping, null, null_mut};
@@ -609,8 +608,7 @@ pub unsafe fn inflate_ensure_window(state: *mut inflate_state) -> c_int {
     if (*state).window.is_null() {
         #[cfg(any(
             feature = "x86_sse2",
-            all(target_arch = "arm", target_feature = "neon"),
-            all(target_arch = "aarch64", target_vendor = "apple")
+            all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon", not(target_env = "msvc"))
         ))]
         {
             let wsize: c_uint = 1 << (*state).wbits;
@@ -622,8 +620,7 @@ pub unsafe fn inflate_ensure_window(state: *mut inflate_state) -> c_int {
         }
         #[cfg(not(any(
             feature = "x86_sse2",
-            all(target_arch = "arm", target_feature = "neon"),
-            all(target_arch = "aarch64", target_vendor = "apple")
+            all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon", not(target_env = "msvc"))
         )))]
         {
             (*state).window = ZALLOC_WINDOW!((*state).strm, 1 << (*state).wbits, size_of::<c_uchar>()) as *mut c_uchar;
@@ -1460,16 +1457,14 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                     }
                     #[cfg(any(
                         feature = "x86_sse2",
-                        all(target_arch = "arm", target_feature = "neon"),
-                        all(target_arch = "aarch64", target_vendor = "apple")
+                        all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon", not(target_env = "msvc"))
                     ))]
                     {
                         put = chunkcopysafe(put, from, copy, put.add(left as usize));
                     }
                     #[cfg(not(any(
                         feature = "x86_sse2",
-                        all(target_arch = "arm", target_feature = "neon"),
-                        all(target_arch = "aarch64", target_vendor = "apple")
+                        all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon", not(target_env = "msvc"))
                     )))]
                     if copy >= size_of::<u64>() as c_uint {
                         put = chunk_memcpy(put, from, copy);
@@ -1483,16 +1478,14 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                     }
                     #[cfg(any(
                         feature = "x86_sse2",
-                        all(target_arch = "arm", target_feature = "neon"),
-                        all(target_arch = "aarch64", target_vendor = "apple")
+                        all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon", not(target_env = "msvc"))
                     ))]
                     {
                         put = chunkmemsetsafe(put, (*state).offset, copy, left);
                     }
                     #[cfg(not(any(
                         feature = "x86_sse2",
-                        all(target_arch = "arm", target_feature = "neon"),
-                        all(target_arch = "aarch64", target_vendor = "apple")
+                        all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon", not(target_env = "msvc"))
                     )))]
                     if copy >= size_of::<u64>() as c_uint {
                         put = chunk_memset(put, put.sub((*state).offset as usize), (*state).offset, copy);
