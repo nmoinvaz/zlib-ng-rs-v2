@@ -216,7 +216,7 @@ mod inffast_chunk {
             len -= sz;
         }
 
-        if rem != 0 {
+        if rem == 0 {
             return out;
         }
 
