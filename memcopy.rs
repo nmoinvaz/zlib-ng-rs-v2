@@ -4,15 +4,13 @@
 
 #[cfg(not(any(
     feature = "x86_sse2",
-    all(target_arch = "arm", target_feature = "neon"),
-    all(target_arch = "aarch64", target_vendor = "apple")
+    all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon", not(target_env = "msvc"))
 )))]
 pub use byte_chunk::*;
 use core::ffi::{c_uchar, c_uint};
 #[cfg(any(
     feature = "x86_sse2",
-    all(target_arch = "arm", target_feature = "neon"),
-    all(target_arch = "aarch64", target_vendor = "apple")
+    all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon", not(target_env = "msvc"))
 ))]
 pub use inffast_chunk::*;
 
@@ -31,8 +29,7 @@ pub unsafe fn load_64_bits(r#in: *const c_uchar, bits: c_uint) -> u64 {
 /* The registers of a wide copy, on targets that have them. */
 #[cfg(any(
     feature = "x86_sse2",
-    all(target_arch = "arm", target_feature = "neon"),
-    all(target_arch = "aarch64", target_vendor = "apple")
+    all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon", not(target_env = "msvc"))
 ))]
 mod inffast_chunk {
     use core::ffi::{c_uchar, c_uint};
@@ -307,8 +304,7 @@ mod inffast_chunk {
 /* The copies for all other targets. */
 #[cfg(not(any(
     feature = "x86_sse2",
-    all(target_arch = "arm", target_feature = "neon"),
-    all(target_arch = "aarch64", target_vendor = "apple")
+    all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon", not(target_env = "msvc"))
 )))]
 mod byte_chunk {
     use core::ffi::{c_int, c_uchar, c_uint};
