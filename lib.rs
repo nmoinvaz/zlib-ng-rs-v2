@@ -28,7 +28,8 @@ mod crc32_acle;
 #[cfg(feature = "x86_pclmulqdq_crc")]
 #[path = "arch/x86/crc_folding.rs"]
 mod crc_folding;
-mod deflate;
+#[doc(hidden)]
+pub mod deflate;
 mod deflate_fast;
 #[cfg(not(feature = "no_medium_strategy"))]
 mod deflate_medium;

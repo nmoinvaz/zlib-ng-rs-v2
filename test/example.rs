@@ -5,6 +5,7 @@
 
 /* @(#) $Id$ */
 
+use z::deflate::deflate_state;
 use z::zbuild::*;
 use z::zlib::*;
 use std::ffi::{CStr, CString, c_char, c_int, c_uchar, c_uint, c_ulong, c_void};
@@ -81,7 +82,7 @@ unsafe fn test_gzio(
     {
         let uncomprLen: z_size_t = uncompr.len() as z_size_t;
         let mut err: c_int = 0;
-        let len: c_int = hello.count_bytes() as c_int + 1;
+        let len: usize = hello.count_bytes() + 1;
         let mut file: gzFile;
         let pos: z_off_t;
 
@@ -109,7 +110,7 @@ unsafe fn test_gzio(
         }
         strcpy(uncompr, c"garbage");
 
-        if gzread(file, uncompr.as_mut_ptr() as *mut c_void, uncomprLen as c_uint) != len {
+        if gzread(file, uncompr.as_mut_ptr() as *mut c_void, uncomprLen as c_uint) as usize != len {
             eprintln!("gzread err: {}", CStr::from_ptr(gzerror(file, &mut err)).to_string_lossy());
             exit(1);
         }
@@ -550,9 +551,339 @@ unsafe fn test_dict_inflate(compr: &mut [c_uchar], uncompr: &mut [c_uchar]) {
 }
 
 /* ===========================================================================
+ * Test deflateBound() with small buffers
+ */
+unsafe fn test_deflate_bound(_compr: &mut [c_uchar]) {
+    let mut c_stream: z_stream = std::mem::zeroed(); /* compression stream */
+    let mut err: c_int;
+    let len: c_uint = hello.count_bytes() as c_uint + 1;
+    let estimateLen: c_int;
+    let mut outBuf: Vec<c_uchar>;
+
+    c_stream.zalloc = zalloc;
+    c_stream.zfree = zfree;
+    c_stream.opaque = std::ptr::null_mut();
+    c_stream.avail_in = len;
+    c_stream.next_in = hello.as_ptr() as *const c_uchar;
+    c_stream.avail_out = 0;
+    c_stream.next_out = std::ptr::null_mut();
+
+    err = deflateInit(&mut c_stream, Z_DEFAULT_COMPRESSION);
+    CHECK_ERR!(err, "deflateInit");
+
+    /* calculate actual output length and update structure */
+    estimateLen = deflateBound(&mut c_stream, len as _) as c_int;
+    outBuf = vec![0; estimateLen as usize];
+
+    /* update zlib configuration */
+    c_stream.avail_out = estimateLen as c_uint;
+    c_stream.next_out = outBuf.as_mut_ptr();
+
+    /* do the compression */
+    err = deflate(&mut c_stream, Z_FINISH);
+    if err == Z_STREAM_END {
+        println!("deflateBound(): OK");
+    } else {
+        CHECK_ERR!(err, "deflate");
+    }
+
+    err = deflateEnd(&mut c_stream);
+    CHECK_ERR!(err, "deflateEnd");
+}
+
+/* ===========================================================================
+ * Test deflateCopy() with small buffers
+ */
+unsafe fn test_deflate_copy(compr: &mut [c_uchar]) {
+    let mut c_stream: z_stream = std::mem::zeroed(); /* compression stream */
+    let mut c_stream_copy: z_stream = std::mem::zeroed();
+    let mut err: c_int;
+    let len: usize = hello.count_bytes() + 1;
+
+    c_stream.zalloc = zalloc;
+    c_stream.zfree = zfree;
+    c_stream.opaque = std::ptr::null_mut();
+
+    err = deflateInit(&mut c_stream, Z_DEFAULT_COMPRESSION);
+    CHECK_ERR!(err, "deflateInit");
+
+    c_stream.next_in = hello.as_ptr() as *const c_uchar;
+    c_stream.next_out = compr.as_mut_ptr();
+
+    while c_stream.total_in != len && c_stream.total_out < compr.len() {
+        c_stream.avail_out = 1; /* force small buffers */
+        c_stream.avail_in = 1;
+        err = deflate(&mut c_stream, Z_NO_FLUSH);
+        CHECK_ERR!(err, "deflate");
+    }
+
+    /* Finish the stream, still forcing small buffers: */
+    loop {
+        c_stream.avail_out = 1;
+        err = deflate(&mut c_stream, Z_FINISH);
+        if err == Z_STREAM_END {
+            break;
+        }
+        CHECK_ERR!(err, "deflate");
+    }
+
+    err = deflateCopy(&mut c_stream_copy, &mut c_stream);
+    CHECK_ERR!(err, "deflate_copy");
+
+    if (*(c_stream.state as *mut deflate_state)).status == (*(c_stream_copy.state as *mut deflate_state)).status {
+        println!("deflate_copy(): OK");
+    }
+
+    err = deflateEnd(&mut c_stream);
+    CHECK_ERR!(err, "deflateEnd");
+}
+
+/* ===========================================================================
+ * Test deflateGetDictionary() with small buffers
+ */
+unsafe fn test_deflate_get_dict(compr: &mut [c_uchar]) {
+    let mut c_stream: z_stream = std::mem::zeroed(); /* compression stream */
+    let mut err: c_int;
+    let mut dictNew: Vec<c_uchar>;
+    let mut dictLen: c_uint;
+
+    c_stream.zalloc = zalloc;
+    c_stream.zfree = zfree;
+    c_stream.opaque = std::ptr::null_mut();
+
+    err = deflateInit(&mut c_stream, Z_BEST_COMPRESSION);
+    CHECK_ERR!(err, "deflateInit");
+
+    c_stream.next_out = compr.as_mut_ptr();
+    c_stream.avail_out = compr.len() as c_uint;
+
+    c_stream.next_in = hello.as_ptr() as *const c_uchar;
+    c_stream.avail_in = hello.count_bytes() as c_uint + 1;
+
+    err = deflate(&mut c_stream, Z_FINISH);
+
+    if err != Z_STREAM_END {
+        eprintln!("deflate should report Z_STREAM_END");
+        exit(1);
+    }
+
+    dictNew = vec![0; 256];
+    dictLen = 0;
+    err = deflateGetDictionary(&mut c_stream, dictNew.as_mut_ptr(), &mut dictLen);
+
+    CHECK_ERR!(err, "deflateGetDictionary");
+    if err == Z_OK {
+        println!("deflateGetDictionary(): {}", string(&dictNew).to_string_lossy());
+    }
+
+    err = deflateEnd(&mut c_stream);
+    CHECK_ERR!(err, "deflateEnd");
+}
+
+/* ===========================================================================
+ * Test deflatePending() with small buffers
+ */
+unsafe fn test_deflate_pending(compr: &mut [c_uchar]) {
+    let mut c_stream: z_stream = std::mem::zeroed(); /* compression stream */
+    let mut err: c_int;
+    let mut bits: c_int = 0;
+    let mut ped: c_uint = 0;
+    let len: usize = hello.count_bytes() + 1;
+
+
+    c_stream.zalloc = zalloc;
+    c_stream.zfree = zfree;
+    c_stream.opaque = std::ptr::null_mut();
+
+    err = deflateInit(&mut c_stream, Z_DEFAULT_COMPRESSION);
+    CHECK_ERR!(err, "deflateInit");
+
+    c_stream.next_in = hello.as_ptr() as *const c_uchar;
+    c_stream.next_out = compr.as_mut_ptr();
+
+    while c_stream.total_in != len && c_stream.total_out < compr.len() {
+        c_stream.avail_out = 1; /* force small buffers */
+        c_stream.avail_in = 1;
+        err = deflate(&mut c_stream, Z_NO_FLUSH);
+        CHECK_ERR!(err, "deflate");
+    }
+
+    err = deflatePending(&mut c_stream, &mut ped, &mut bits);
+    CHECK_ERR!(err, "deflatePending");
+
+    #[allow(unused_comparisons)]
+    if bits >= 0 && bits <= 7 && ped >= 0 {
+        println!("deflatePending(): OK");
+    } else {
+        println!("deflatePending(): error");
+    }
+
+    /* Finish the stream, still forcing small buffers: */
+    loop {
+        c_stream.avail_out = 1;
+        err = deflate(&mut c_stream, Z_FINISH);
+        if err == Z_STREAM_END {
+            break;
+        }
+        CHECK_ERR!(err, "deflate");
+    }
+
+    err = deflateEnd(&mut c_stream);
+    CHECK_ERR!(err, "deflateEnd");
+}
+
+/* ===========================================================================
+ * Test deflatePrime() with small buffers
+ */
+unsafe fn test_deflate_prime(compr: &mut [c_uchar]) {
+    let mut c_stream: z_stream = std::mem::zeroed(); /* compression stream */
+    let mut err: c_int;
+    let bits: c_int = 0;
+    let values: c_int = 0;
+    let len: usize = hello.count_bytes() + 1;
+
+
+    c_stream.zalloc = zalloc;
+    c_stream.zfree = zfree;
+    c_stream.opaque = std::ptr::null_mut();
+
+    // windowBits can also be -8..-15 for raw deflate,The default value is 15
+    err = deflateInit2(&mut c_stream, Z_DEFAULT_COMPRESSION, Z_DEFLATED, -MAX_WBITS, 8, Z_DEFAULT_STRATEGY);
+    CHECK_ERR!(err, "deflateInit2");
+
+    err = deflatePrime(&mut c_stream, bits, values);
+    CHECK_ERR!(err, "deflatePrime");
+
+    if err == Z_OK {
+        println!("deflatePrime(): OK");
+    }
+
+    c_stream.next_in = hello.as_ptr() as *const c_uchar;
+    c_stream.next_out = compr.as_mut_ptr();
+
+    while c_stream.total_in != len && c_stream.total_out < compr.len() {
+        c_stream.avail_out = 1; /* force small buffers */
+        c_stream.avail_in = 1;
+        err = deflate(&mut c_stream, Z_NO_FLUSH);
+        CHECK_ERR!(err, "deflate");
+    }
+
+    /* Finish the stream, still forcing small buffers: */
+    loop {
+        c_stream.avail_out = 1;
+        err = deflate(&mut c_stream, Z_FINISH);
+        if err == Z_STREAM_END {
+            break;
+        }
+        CHECK_ERR!(err, "deflate");
+    }
+
+    err = deflateEnd(&mut c_stream);
+    CHECK_ERR!(err, "deflateEnd");
+}
+
+/* ===========================================================================
+ * Test deflateSetHeader() with small buffers
+ */
+unsafe fn test_deflate_set_header(compr: &mut [c_uchar]) {
+    let mut head: gz_header = std::mem::zeroed();
+    let mut c_stream: z_stream = std::mem::zeroed(); /* compression stream */
+    let mut err: c_int;
+    let len: usize = hello.count_bytes() + 1;
+
+
+    c_stream.zalloc = zalloc;
+    c_stream.zfree = zfree;
+    c_stream.opaque = std::ptr::null_mut();
+
+    /* gzip */
+    err = deflateInit2(&mut c_stream, Z_DEFAULT_COMPRESSION, Z_DEFLATED, MAX_WBITS + 16, 8, Z_DEFAULT_STRATEGY);
+    CHECK_ERR!(err, "deflateInit2");
+
+    head.text = 1;
+    err = deflateSetHeader(&mut c_stream, &mut head);
+    CHECK_ERR!(err, "deflateSetHeader");
+    if err == Z_OK {
+        println!("deflateSetHeader(): OK");
+    }
+
+    c_stream.next_in = hello.as_ptr() as *const c_uchar;
+    c_stream.next_out = compr.as_mut_ptr();
+
+    while c_stream.total_in != len && c_stream.total_out < compr.len() {
+        c_stream.avail_out = 1; /* force small buffers */
+        c_stream.avail_in = 1;
+        err = deflate(&mut c_stream, Z_NO_FLUSH);
+        CHECK_ERR!(err, "deflate");
+    }
+
+    /* Finish the stream, still forcing small buffers: */
+    loop {
+        c_stream.avail_out = 1;
+        err = deflate(&mut c_stream, Z_FINISH);
+        if err == Z_STREAM_END {
+            break;
+        }
+        CHECK_ERR!(err, "deflate");
+    }
+
+    err = deflateEnd(&mut c_stream);
+    CHECK_ERR!(err, "deflateEnd");
+}
+
+/* ===========================================================================
+ * Test deflateTune() with small buffers
+ */
+unsafe fn test_deflate_tune(compr: &mut [c_uchar]) {
+    let mut c_stream: z_stream = std::mem::zeroed(); /* compression stream */
+    let mut err: c_int;
+    let good_length: c_int = 3;
+    let max_lazy: c_int = 5;
+    let nice_length: c_int = 18;
+    let max_chain: c_int = 6;
+    let len: usize = hello.count_bytes() + 1;
+
+
+    c_stream.zalloc = zalloc;
+    c_stream.zfree = zfree;
+    c_stream.opaque = std::ptr::null_mut();
+
+    err = deflateInit(&mut c_stream, Z_BEST_COMPRESSION);
+    CHECK_ERR!(err, "deflateInit");
+
+    err = deflateTune(&mut c_stream, good_length, max_lazy, nice_length, max_chain);
+    CHECK_ERR!(err, "deflateTune");
+    if err == Z_OK {
+        println!("deflateTune(): OK");
+    }
+
+    c_stream.next_in = hello.as_ptr() as *const c_uchar;
+    c_stream.next_out = compr.as_mut_ptr();
+
+    while c_stream.total_in != len && c_stream.total_out < compr.len() {
+        c_stream.avail_out = 1; /* force small buffers */
+        c_stream.avail_in = 1;
+        err = deflate(&mut c_stream, Z_NO_FLUSH);
+        CHECK_ERR!(err, "deflate");
+    }
+
+    /* Finish the stream, still forcing small buffers: */
+    loop {
+        c_stream.avail_out = 1;
+        err = deflate(&mut c_stream, Z_FINISH);
+        if err == Z_STREAM_END {
+            break;
+        }
+        CHECK_ERR!(err, "deflate");
+    }
+
+    err = deflateEnd(&mut c_stream);
+    CHECK_ERR!(err, "deflateEnd");
+}
+
+/* ===========================================================================
  * Usage:  example [output.gz  [input.gz]]
  */
-
 fn main() {
     let argv: Vec<CString> = std::env::args_os()
         .map(|arg| CString::new(arg.into_encoded_bytes()).unwrap())
@@ -603,5 +934,13 @@ fn main() {
 
         test_dict_deflate(&mut compr[..comprLen as usize]);
         test_dict_inflate(&mut compr[..comprLen as usize], &mut uncompr);
+
+        test_deflate_bound(&mut compr[..comprLen as usize]);
+        test_deflate_copy(&mut compr[..comprLen as usize]);
+        test_deflate_get_dict(&mut compr[..comprLen as usize]);
+        test_deflate_set_header(&mut compr[..comprLen as usize]);
+        test_deflate_tune(&mut compr[..comprLen as usize]);
+        test_deflate_pending(&mut compr[..comprLen as usize]);
+        test_deflate_prime(&mut compr[..comprLen as usize]);
     }
 }
