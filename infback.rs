@@ -274,9 +274,9 @@ pub unsafe extern "C" fn inflateBack(
                     continue;
                 }
                 Tracev!("inflate:       table sizes ok\n");
+                (*state).have = 0;
 
                 /* get code length code lengths (not a typo) */
-                (*state).have = 0;
                 while (*state).have < (*state).ncode {
                     NEEDBITS!(3);
                     (*state).lens[order[(*state).have as usize] as usize] = BITS!(3) as u16;
@@ -298,9 +298,9 @@ pub unsafe extern "C" fn inflateBack(
                     continue;
                 }
                 Tracev!("inflate:       code lengths ok\n");
+                (*state).have = 0;
 
                 /* get length and distance code code lengths */
-                (*state).have = 0;
                 while (*state).have < (*state).nlen + (*state).ndist {
                     loop {
                         here = *(*state).lencode.add(BITS!((*state).lenbits) as usize);
@@ -487,14 +487,15 @@ pub unsafe extern "C" fn inflateBack(
                     continue;
                 }
                 (*state).offset = here.val as c_uint;
+                (*state).extra = here.op as c_uint & 15;
 
                 /* get distance extra bits, if any */
-                (*state).extra = here.op as c_uint & 15;
                 if (*state).extra != 0 {
                     NEEDBITS!((*state).extra);
                     (*state).offset += BITS!((*state).extra);
                     DROPBITS!((*state).extra);
                 }
+                #[cfg(feature = "inflate_strict")]
                 if (*state).offset > (*state).wsize - (if (*state).whave < (*state).wsize { left } else { 0 }) {
                     (*strm).msg = c"invalid distance too far back".as_ptr();
                     (*state).mode = BAD;
@@ -505,7 +506,7 @@ pub unsafe extern "C" fn inflateBack(
                 /* copy match from window to output */
                 loop {
                     ROOM!();
-                    copy = (*state).wsize - (*state).offset;
+                    copy = (*state).wsize.wrapping_sub((*state).offset);
                     if copy < left {
                         from = put.wrapping_add(copy as usize);
                         copy = left - copy;

@@ -803,6 +803,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                 (*state).mode = if hold & 0x200 != 0 { DICTID } else { TYPE };
                 INITBITS!();
             }
+
             #[cfg(not(feature = "no_gzip"))]
             FLAGS => {
                 NEEDBITS!(16);
@@ -826,6 +827,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                 INITBITS!();
                 (*state).mode = TIME;
             }
+
             #[cfg(not(feature = "no_gzip"))]
             TIME => {
                 NEEDBITS!(32);
@@ -838,6 +840,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                 INITBITS!();
                 (*state).mode = OS;
             }
+
             #[cfg(not(feature = "no_gzip"))]
             OS => {
                 NEEDBITS!(16);
@@ -851,6 +854,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                 INITBITS!();
                 (*state).mode = EXLEN;
             }
+
             #[cfg(not(feature = "no_gzip"))]
             EXLEN => {
                 if (*state).flags & 0x0400 != 0 {
@@ -868,6 +872,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                 }
                 (*state).mode = EXTRA;
             }
+
             #[cfg(not(feature = "no_gzip"))]
             EXTRA => {
                 if (*state).flags & 0x0400 != 0 {
@@ -895,6 +900,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                 (*state).length = 0;
                 (*state).mode = NAME;
             }
+
             #[cfg(not(feature = "no_gzip"))]
             NAME => {
                 if (*state).flags & 0x0800 != 0 {
@@ -929,6 +935,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                 (*state).length = 0;
                 (*state).mode = COMMENT;
             }
+
             #[cfg(not(feature = "no_gzip"))]
             COMMENT => {
                 if (*state).flags & 0x1000 != 0 {
@@ -962,6 +969,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                 }
                 (*state).mode = HCRC;
             }
+
             #[cfg(not(feature = "no_gzip"))]
             HCRC => {
                 if (*state).flags & 0x0200 != 0 {
@@ -988,6 +996,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                 INITBITS!();
                 (*state).mode = DICT;
             }
+
             DICT => {
                 if (*state).havedict == 0 {
                     RESTORE!();
@@ -997,7 +1006,9 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                 (*strm).adler = (*state).check as _;
                 (*state).mode = TYPE;
             }
+
             TYPE | TYPEDO => {
+                /* determine and dispatch block type */
                 if (*state).mode == TYPE && (flush == Z_BLOCK || flush == Z_TREES) {
                     break 'inf_leave;
                 }
@@ -1035,7 +1046,9 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                 }
                 DROPBITS!(2);
             }
+
             STORED => {
+                /* get and verify stored block length */
                 BYTEBITS!(); /* go to byte boundary */
                 NEEDBITS!(32);
                 if (hold & 0xffff) != ((hold >> 16) ^ 0xffff) {
@@ -1051,10 +1064,13 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                     break 'inf_leave;
                 }
             }
+
             COPY_ => {
                 (*state).mode = COPY;
             }
+
             COPY => {
+                /* copy stored block from input to output */
                 copy = (*state).length;
                 if copy != 0 {
                     if copy > have {
@@ -1077,7 +1093,9 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                 Tracev!("inflate:       stored end\n");
                 (*state).mode = TYPE;
             }
+
             TABLE => {
+                /* get dynamic table entries descriptor */
                 NEEDBITS!(14);
                 (*state).nlen = BITS!(5) + 257;
                 DROPBITS!(5);
@@ -1094,7 +1112,9 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                 (*state).have = 0;
                 (*state).mode = LENLENS;
             }
+
             LENLENS => {
+                /* get code length code lengths (not a typo) */
                 while (*state).have < (*state).ncode {
                     NEEDBITS!(3);
                     (*state).lens[order[(*state).have as usize] as usize] = BITS!(3) as u16;
@@ -1119,7 +1139,9 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                 (*state).have = 0;
                 (*state).mode = CODELENS;
             }
+
             CODELENS => {
+                /* get length and distance code code lengths */
                 while (*state).have < (*state).nlen + (*state).ndist {
                     loop {
                         here = *(*state).lencode.add(BITS!((*state).lenbits) as usize);
@@ -1210,10 +1232,13 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                     break 'inf_leave;
                 }
             }
+
             LEN_ => {
                 (*state).mode = LEN;
             }
+
             LEN => {
+                /* use inflate_fast() if we have enough input and output */
                 if have >= INFLATE_FAST_MIN_HAVE &&
                     left >= INFLATE_FAST_MIN_LEFT {
                     RESTORE!();
@@ -1225,6 +1250,8 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                     continue;
                 }
                 (*state).back = 0;
+
+                /* get a literal, length, or end-of-block code */
                 loop {
                     here = *(*state).lencode.add(BITS!((*state).lenbits) as usize);
                     if here.bits as c_uint <= bits {
@@ -1248,27 +1275,37 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                 DROPBITS!(here.bits);
                 (*state).back += here.bits as c_int;
                 (*state).length = here.val as c_uint;
+
+                /* process literal */
                 if here.op == 0 {
                     Tracecv!(here.val >= 0x20 && here.val < 0x7f, "inflate:         literal '{}'\n", here.val as u8 as char);
                     Tracecv!(here.val < 0x20 || here.val >= 0x7f, "inflate:         literal 0x{:02x}\n", here.val);
                     (*state).mode = LIT;
                     continue;
                 }
+
+                /* process end of block */
                 if here.op & 32 != 0 {
                     Tracevv!("inflate:         end of block\n");
                     (*state).back = -1;
                     (*state).mode = TYPE;
                     continue;
                 }
+
+                /* invalid code */
                 if here.op & 64 != 0 {
                     (*strm).msg = c"invalid literal/length code".as_ptr();
                     (*state).mode = BAD;
                     continue;
                 }
+
+                /* length code */
                 (*state).extra = here.op as c_uint & 15;
                 (*state).mode = LENEXT;
             }
+
             LENEXT => {
+                /* get extra bits, if any */
                 if (*state).extra != 0 {
                     NEEDBITS!((*state).extra);
                     (*state).length += BITS!((*state).extra);
@@ -1279,7 +1316,9 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                 (*state).was = (*state).length;
                 (*state).mode = DIST;
             }
+
             DIST => {
+                /* get distance code */
                 loop {
                     here = *(*state).distcode.add(BITS!((*state).distbits) as usize);
                     if here.bits as c_uint <= bits {
@@ -1311,7 +1350,9 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                 (*state).extra = here.op as c_uint & 15;
                 (*state).mode = DISTEXT;
             }
+
             DISTEXT => {
+                /* get distance extra bits, if any */
                 if (*state).extra != 0 {
                     NEEDBITS!((*state).extra);
                     (*state).offset += BITS!((*state).extra);
@@ -1327,7 +1368,9 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                 Tracevv!("inflate:         distance {}\n", (*state).offset);
                 (*state).mode = MATCH;
             }
+
             MATCH => {
+                /* copy match from window to output */
                 if left == 0 {
                     break 'inf_leave;
                 }
@@ -1422,6 +1465,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                     (*state).mode = LEN;
                 }
             }
+
             LIT => {
                 if left == 0 {
                     break 'inf_leave;
@@ -1431,6 +1475,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                 left -= 1;
                 (*state).mode = LEN;
             }
+
             CHECK => {
                 if (*state).wrap != 0 {
                     NEEDBITS!(32);
@@ -1463,6 +1508,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                     (*state).mode = DONE;
                 }
             }
+
             #[cfg(not(feature = "no_gzip"))]
             LENGTH => {
                 if (*state).wrap != 0 && (*state).flags != 0 {
@@ -1477,18 +1523,24 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                 }
                 (*state).mode = DONE;
             }
+
             DONE => {
+                /* inflate stream terminated properly */
                 ret = Z_STREAM_END;
                 break 'inf_leave;
             }
+
             BAD => {
                 ret = Z_DATA_ERROR;
                 break 'inf_leave;
             }
+
             MEM => return Z_MEM_ERROR,
+
             SYNC => return Z_STREAM_ERROR,
+
             #[cfg(feature = "no_gzip")]
-            _ => return Z_STREAM_ERROR,
+            _ => return Z_STREAM_ERROR, /* can't happen, but makes compilers happy */
         }
     }
 
