@@ -5,41 +5,58 @@ dist: xenial
 matrix:
   include:
     # Linux x86-64 tests
+    #   configure
     - os: linux
       env: BUILDDIR=. TOOL="./configure --warn"
     - os: linux
-      env: BUILDDIR=. TOOL="cmake . -DZLIB_COMPAT=OFF -DWITH_GZFILEOP=ON -DWITH_NEW_STRATEGIES=YES -DWITH_OPTIM=ON"
-    - os: linux
-      env: BUILDDIR=../build TOOL="../zlib-ng/configure --warn --zlib-compat"
-    - os: linux
       env: BUILDDIR=. TOOL="./configure --warn --zlib-compat --without-optimizations --without-new-strategies"
     - os: linux
-      env: BUILDDIR=. TOOL="cmake ."
-    - os: linux
-      env: BUILDDIR=../build TOOL="cmake ../zlib-ng"
+      env: BUILDDIR=../build TOOL="../zlib-ng/configure --warn --zlib-compat"
     - os: linux
       env: BUILDDIR=. TOOL="./configure --warn --zlib-compat"
 
+    #   cmake
+    - os: linux
+      env: BUILDDIR=. TOOL="cmake ." TESTER="ctest --verbose -C Release"
+    - os: linux
+      env: BUILDDIR=. TOOL="cmake . -DWITH_NEW_STRATEGIES=NO -DWITH_OPTIM=NO" TESTER="ctest --verbose -C Release"
+    - os: linux
+      env: BUILDDIR=../build TOOL="cmake ../zlib-ng -DZLIB_COMPAT=ON" TESTER="ctest --verbose -C Release"
+    - os: linux
+      env: BUILDDIR=../build TOOL="cmake ../zlib-ng" TESTER="ctest --verbose -C Release"
+
     # OSX tests
+    #   configure
     - os: osx
-      env: BUILDDIR=. TOOL="./configure --warn --zlib-compat"
+      env: BUILDDIR=. TOOL="./configure --warn"
     - os: osx
       env: BUILDDIR=../build TOOL="../zlib-ng/configure --warn --zlib-compat"
     - os: osx
-      env: BUILDDIR=. TOOL="cmake ."
+      env: BUILDDIR=. TOOL="./configure --warn --zlib-compat"
+
+    #   cmake
     - os: osx
-      env: BUILDDIR=../build TOOL="cmake ../zlib-ng"
+      env: BUILDDIR=. TOOL="cmake ." TESTER="ctest --verbose -C Release"
+    - os: osx
+      env: BUILDDIR=../build TOOL="cmake ../zlib-ng" TESTER="ctest --verbose -C Release"
 
-    # compiling for linux-ppc64le variants
+
+    # Linux ppc64le
+    #   cmake
     - os: linux-ppc64le
       env: BUILDDIR=. TOOL="cmake ."
     - os: linux-ppc64le
-      env: BUILDDIR=../build TOOL="cmake ../zlib-ng"
+      env: BUILDDIR=../build TOOL="cmake ../zlib-ng -DZLIB_COMPAT=ON" TESTER="ctest --verbose -C Release"
+    - os: linux-ppc64le
+      env: BUILDDIR=../build TOOL="cmake ../zlib-ng" TESTER="ctest --verbose -C Release"
 
+    #   configure
     - os: linux-ppc64le
       env: BUILDDIR=. TOOL="./configure --warn --zlib-compat"
 
-    # Cross compiling for arm variants
+
+    # Linux AARCH64, cross compiled + qemu
+    #   configure
     - os: linux
       addons:
         apt:
@@ -48,8 +65,18 @@ matrix:
             - gcc-aarch64-linux-gnu
             - libc-dev-arm64-cross
       # For all aarch64 implementations NEON is mandatory, while crypto/crc are not.
-      env: CHOST=aarch64-linux-gnu RUST_TARGET=aarch64-unknown-linux-gnu BUILDDIR=. TOOL="./configure --warn --zlib-compat"
-    # Hard-float subsets
+      env: CHOST=aarch64-linux-gnu RUST_TARGET=aarch64-unknown-linux-gnu BUILDDIR=. TOOL="./configure --warn"
+    - os: linux
+      addons:
+        apt:
+          packages:
+            - qemu
+            - gcc-aarch64-linux-gnu
+            - libc-dev-arm64-cross
+      env: CHOST=aarch64-linux-gnu RUST_TARGET=aarch64-unknown-linux-gnu BUILDDIR=../build TOOL="../zlib-ng/configure --warn --zlib-compat"
+
+    # Linux ARM Hard-float, cross compiled + qemu
+    #   configure
     - os: linux
       addons:
         apt:
@@ -74,7 +101,9 @@ matrix:
             - gcc-arm-linux-gnueabihf
             - libc-dev-armhf-cross
       env: CHOST=arm-linux-gnueabihf RUST_TARGET=armv7-unknown-linux-gnueabihf BUILDDIR=. TOOL="./configure --warn --zlib-compat"
-    # Soft-float subset
+
+    # Linux ARM Soft-float, cross compiled + qemu
+    #   configure
     - os: linux
       addons:
         apt:
@@ -97,4 +126,4 @@ before_script:
       export CARGOFLAGS="--release --target $RUST_TARGET" TARGET=target/$RUST_TARGET/release;
       export CARGO_TARGET_$(echo $RUST_TARGET | tr a-z- A-Z_)_LINKER=$CHOST-gcc; fi
 
-script: mkdir -p $BUILDDIR && cd $BUILDDIR && $TOOL && make -j2 && make test
+script: mkdir -p $BUILDDIR && cd $BUILDDIR && $TOOL && make -j2 && ${TESTER:-make test}
