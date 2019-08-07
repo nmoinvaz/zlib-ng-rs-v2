@@ -4,6 +4,7 @@ dist: xenial
 
 matrix:
   include:
+    # Linux x86-64 tests
     - os: linux
       env: BUILDDIR=. TOOL="./configure --warn"
     - os: linux
@@ -19,6 +20,7 @@ matrix:
     - os: linux
       env: BUILDDIR=. TOOL="./configure --warn --zlib-compat"
 
+    # OSX tests
     - os: osx
       env: BUILDDIR=. TOOL="./configure --warn --zlib-compat"
     - os: osx
