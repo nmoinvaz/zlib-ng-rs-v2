@@ -17,6 +17,7 @@
 /examplesh
 /libz.so*
 /libz-ng.so*
+/makefixed
 /minigzip
 *_fuzzer
 /minigzip64
