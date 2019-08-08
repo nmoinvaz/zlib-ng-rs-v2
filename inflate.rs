@@ -16,7 +16,6 @@ use crate::crc32::crc32;
 use crate::dfltcc_inflate::*;
 use crate::functable::*;
 use crate::inffast::*;
-#[cfg(not(feature = "buildfixed"))]
 use crate::inffixed::*;
 use crate::inflate_p::*;
 use crate::inftrees::{codetype::*, *};
@@ -384,146 +383,14 @@ pub unsafe extern "C" fn inflatePrime(strm: *mut z_stream, bits: c_int, mut valu
 
 /*
    Return state with length and distance decoding tables and index sizes set to
-   fixed code decoding.  Normally this returns fixed tables from inffixed.rs.
-   If BUILDFIXED is defined, then instead this routine builds the tables the
-   first time it's called, and returns those tables the first time and
-   thereafter.  This reduces the size of the code by about 2K bytes, in
-   exchange for a little execution time.  However, BUILDFIXED should not be
-   used for threaded applications, since the rewriting of the tables and virgin
-   may not be thread-safe.
+   fixed code decoding.  This returns fixed tables from inffixed.rs.
  */
+
 pub unsafe fn fixedtables(state: *mut inflate_state) {
-    #[cfg(feature = "buildfixed")]
-    let (lencode, distcode): (*const code, *const code) = {
-        static mut virgin: bool = true;
-        static mut lenfix: *mut code = null_mut();
-        static mut distfix: *mut code = null_mut();
-        static mut fixed: [code; 544] = [code(0, 0, 0); 544];
-
-        /* build fixed huffman tables if first call (may not be thread safe) */
-        if virgin {
-            let mut sym: usize;
-            let mut bits: c_uint;
-            static mut next: *mut code = null_mut();
-            let lens = &raw mut (*state).lens as *mut u16;
-            let work = &raw mut (*state).work as *mut u16;
-
-            /* literal/length table */
-            sym = 0;
-            while sym < 144 {
-                *lens.add(sym) = 8;
-                sym += 1;
-            }
-            while sym < 256 {
-                *lens.add(sym) = 9;
-                sym += 1;
-            }
-            while sym < 280 {
-                *lens.add(sym) = 7;
-                sym += 1;
-            }
-            while sym < 288 {
-                *lens.add(sym) = 8;
-                sym += 1;
-            }
-            next = &raw mut fixed as *mut code;
-            lenfix = next;
-            bits = 9;
-            zng_inflate_table(LENS, lens, 288, &raw mut next, &raw mut bits, work);
-
-            /* distance table */
-            sym = 0;
-            while sym < 32 {
-                *lens.add(sym) = 5;
-                sym += 1;
-            }
-            distfix = next;
-            bits = 5;
-            zng_inflate_table(DISTS, lens, 32, &raw mut next, &raw mut bits, work);
-
-            /* do this just once */
-            virgin = false;
-        }
-        (lenfix, distfix)
-    };
-    #[cfg(not(feature = "buildfixed"))]
-    let (lencode, distcode) = (&raw const lenfix as *const code, &raw const distfix as *const code);
-    (*state).lencode = lencode;
+    (*state).lencode = &raw const lenfix as *const code;
     (*state).lenbits = 9;
-    (*state).distcode = distcode;
+    (*state).distcode = &raw const distfix as *const code;
     (*state).distbits = 5;
-}
-
-/*
-   Write out the inffixed.rs that is #include'd above.  Defining MAKEFIXED also
-   defines BUILDFIXED, so the tables are built on the fly.  makefixed() writes
-   those tables to stdout, which would be piped to inffixed.rs.  A small program
-   can simply call makefixed to do this:
-
-    void makefixed(void);
-
-    int main(void)
-    {
-        makefixed();
-        return 0;
-    }
-
-   Then that can be linked with zlib built with MAKEFIXED defined and run:
-
-    a.out > inffixed.rs
- */
-#[cfg(feature = "makefixed")]
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn makefixed() {
-    let mut low: c_uint;
-    let mut size: c_uint;
-    let mut room: core::mem::MaybeUninit<inflate_state> = core::mem::MaybeUninit::uninit();
-    let state: *mut inflate_state = room.as_mut_ptr();
-
-    fixedtables(state);
-    println!("/* inffixed.rs -- table for decoding fixed codes");
-    println!(" * Generated automatically by makefixed().");
-    println!(" */");
-    println!();
-    println!("/* WARNING: this file should *not* be used by applications.");
-    println!("   It is part of the implementation of this library and is");
-    println!("   subject to change. Applications should only use zlib.rs.");
-    println!(" */");
-    println!();
-    println!("use crate::inftrees::code;");
-    println!();
-    size = 1 << 9;
-    print!("pub static lenfix: [code; {}] = [", size);
-    low = 0;
-    loop {
-        if (low % 7) == 0 {
-            print!("\n    ");
-        }
-        let this = *(*state).lencode.add(low as usize);
-        print!("code({},{},{})", if (low & 127) == 99 { 64 } else { this.op }, this.bits, this.val);
-        low += 1;
-        if low == size {
-            break;
-        }
-        print!(",");
-    }
-    println!("\n];");
-    size = 1 << 5;
-    print!("\npub static distfix: [code; {}] = [", size);
-    low = 0;
-    loop {
-        if (low % 6) == 0 {
-            print!("\n    ");
-        }
-        let this = *(*state).distcode.add(low as usize);
-        print!("code({},{},{})", this.op, this.bits, this.val);
-        low += 1;
-        if low == size {
-            break;
-        }
-        print!(",");
-    }
-    println!("\n];");
 }
 
 pub unsafe fn inflate_ensure_window(state: *mut inflate_state) -> c_int {

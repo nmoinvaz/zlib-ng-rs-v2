@@ -390,6 +390,9 @@ if (ZLIB_ENABLE_TESTS)
     add_executable(switchlevels test/switchlevels.rs)
     configure_test_executable(switchlevels)
 
+    add_executable(makefixed tools/makefixed.rs)
+    configure_test_executable(makefixed)
+
     if(WITH_FUZZERS)
         set(FUZZERS checksum compress example_small example_large example_flush example_dict minigzip)
         file(GLOB ALL_SRC_FILES "${CMAKE_CURRENT_SOURCE_DIR}/*")
