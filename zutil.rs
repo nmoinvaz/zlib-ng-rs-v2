@@ -231,9 +231,6 @@ pub unsafe extern "C" fn zlibCompileFlags() -> c_ulong {
     if cfg!(feature = "zlib_debug") {
         flags += 1 << 8;
     }
-    if cfg!(feature = "buildfixed") {
-        flags += 1 << 12;
-    }
     if cfg!(feature = "dynamic_crc_table") {
         flags += 1 << 13;
     }
