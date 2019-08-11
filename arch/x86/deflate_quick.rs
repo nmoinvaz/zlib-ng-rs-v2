@@ -124,7 +124,7 @@ unsafe fn static_emit_tree(s: *mut deflate_state, flush: c_int) {
 
     last = if flush == Z_FINISH { 1 } else { 0 };
     Tracev!("\n--- Emit Tree: Last: {}\n", last);
-    send_bits(s, (STATIC_TREES << 1) + last as c_int, 3);
+    send_bits!(s, (STATIC_TREES << 1) + last as c_int, 3, (*s).bi_buf, (*s).bi_valid);
     #[cfg(feature = "zlib_debug")]
     {
         (*s).compressed_len += 3;
@@ -132,7 +132,7 @@ unsafe fn static_emit_tree(s: *mut deflate_state, flush: c_int) {
 }
 
 unsafe fn static_emit_end_block(s: *mut deflate_state, last: c_int) {
-    send_code!(s, END_BLOCK, (&raw const static_ltree as *const ct_data));
+    send_code!(s, END_BLOCK, (&raw const static_ltree as *const ct_data), (*s).bi_buf, (*s).bi_valid);
     #[cfg(feature = "zlib_debug")]
     {
         (*s).compressed_len += 7; /* 7 bits for EOB */
