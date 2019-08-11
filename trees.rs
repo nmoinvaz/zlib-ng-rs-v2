@@ -699,6 +699,10 @@ unsafe fn send_tree(
         min_count = 3;
     }
 
+    // Temp local variables
+    let mut filled: c_int = (*s).bi_valid;
+    let mut bit_buf: u16 = (*s).bi_buf;
+
     for n in 0..=max_code {
         curlen = nextlen;
         nextlen = (*tree.add(n as usize + 1)).dl.len as c_int;
@@ -707,26 +711,26 @@ unsafe fn send_tree(
             continue;
         } else if count < min_count {
             while count != 0 {
-                send_code!(s, curlen, bl_tree);
+                send_code!(s, curlen, bl_tree, bit_buf, filled);
                 count -= 1;
             }
 
         } else if curlen != 0 {
             if curlen != prevlen {
-                send_code!(s, curlen, bl_tree);
+                send_code!(s, curlen, bl_tree, bit_buf, filled);
                 count -= 1;
             }
             Assert!(count >= 3 && count <= 6, c" 3_6?");
-            send_code!(s, REP_3_6, bl_tree);
-            send_bits(s, count - 3, 2);
+            send_code!(s, REP_3_6, bl_tree, bit_buf, filled);
+            send_bits!(s, count - 3, 2, bit_buf, filled);
 
         } else if count <= 10 {
-            send_code!(s, REPZ_3_10, bl_tree);
-            send_bits(s, count - 3, 3);
+            send_code!(s, REPZ_3_10, bl_tree, bit_buf, filled);
+            send_bits!(s, count - 3, 3, bit_buf, filled);
 
         } else {
-            send_code!(s, REPZ_11_138, bl_tree);
-            send_bits(s, count - 11, 7);
+            send_code!(s, REPZ_11_138, bl_tree, bit_buf, filled);
+            send_bits!(s, count - 11, 7, bit_buf, filled);
         }
         count = 0;
         prevlen = curlen;
@@ -741,6 +745,10 @@ unsafe fn send_tree(
             min_count = 4;
         }
     }
+
+    // Store back temp variables
+    (*s).bi_buf = bit_buf;
+    (*s).bi_valid = filled;
 }
 
 /* ===========================================================================
@@ -795,12 +803,12 @@ unsafe fn send_all_trees(
         c"too many codes"
     );
     Tracev!("\nbl counts: ");
-    send_bits(s, lcodes - 257, 5); /* not +255 as stated in appnote.txt */
-    send_bits(s, dcodes - 1,   5);
-    send_bits(s, blcodes - 4,  4); /* not -3 as stated in appnote.txt */
+    send_bits!(s, lcodes - 257, 5, (*s).bi_buf, (*s).bi_valid); /* not +255 as stated in appnote.txt */
+    send_bits!(s, dcodes - 1,   5, (*s).bi_buf, (*s).bi_valid);
+    send_bits!(s, blcodes - 4,  4, (*s).bi_buf, (*s).bi_valid); /* not -3 as stated in appnote.txt */
     for rank in 0..blcodes as usize { /* index in bl_order */
         Tracev!("\nbl code {:2} ", bl_order[rank]);
-        send_bits(s, (*s).bl_tree[bl_order[rank] as usize].dl.len as c_int, 3);
+        send_bits!(s, (*s).bl_tree[bl_order[rank] as usize].dl.len as c_int, 3, (*s).bi_buf, (*s).bi_valid);
     }
     Tracev!("\nbl tree: sent {}", (*s).bits_sent);
 
@@ -820,7 +828,7 @@ pub unsafe fn zng_tr_stored_block(
     stored_len: c_ulong, /* length of input block */
     last: c_int,     /* one if this is the last block for a file */
 ) {
-    send_bits(s, (STORED_BLOCK << 1) + last, 3); /* send block type */
+    send_bits!(s, (STORED_BLOCK << 1) + last, 3, (*s).bi_buf, (*s).bi_valid); /* send block type */
     bi_windup(s);        /* align on byte boundary */
     put_short(s, stored_len as u16);
     put_short(s, !stored_len as u16);
@@ -849,8 +857,8 @@ pub unsafe fn zng_tr_flush_bits(s: *mut deflate_state) {
  * This takes 10 bits, of which 7 may remain in the bit buffer.
  */
 pub unsafe fn zng_tr_align(s: *mut deflate_state) {
-    send_bits(s, STATIC_TREES << 1, 3);
-    send_code!(s, END_BLOCK, (&raw const static_ltree as *const ct_data));
+    send_bits!(s, STATIC_TREES << 1, 3, (*s).bi_buf, (*s).bi_valid);
+    send_code!(s, END_BLOCK, (&raw const static_ltree as *const ct_data), (*s).bi_buf, (*s).bi_valid);
     #[cfg(feature = "zlib_debug")]
     {
         (*s).compressed_len += 10; /* 3 for block type, 7 for EOB */
@@ -924,14 +932,14 @@ pub unsafe fn zng_tr_flush_block(
         zng_tr_stored_block(s, buf, stored_len, last);
 
     } else if cfg!(feature = "force_static") || (*s).strategy == Z_FIXED || static_lenb == opt_lenb {
-        send_bits(s, (STATIC_TREES << 1) + last, 3);
+        send_bits!(s, (STATIC_TREES << 1) + last, 3, (*s).bi_buf, (*s).bi_valid);
         compress_block(s, &raw const static_ltree as *mut ct_data, &raw const static_dtree as *mut ct_data);
         #[cfg(feature = "zlib_debug")]
         {
             (*s).compressed_len += 3 + (*s).static_len;
         }
     } else {
-        send_bits(s, (DYN_TREES << 1) + last, 3);
+        send_bits!(s, (DYN_TREES << 1) + last, 3, (*s).bi_buf, (*s).bi_valid);
         send_all_trees(s, (*s).l_desc.max_code + 1, (*s).d_desc.max_code + 1, max_blindex + 1);
         compress_block(s, &raw mut (*s).dyn_ltree as *mut ct_data, &raw mut (*s).dyn_dtree as *mut ct_data);
         #[cfg(feature = "zlib_debug")]
@@ -1007,6 +1015,10 @@ unsafe fn compress_block(
     let mut code: c_int;    /* the code to send */
     let mut extra: c_int;   /* number of extra bits to send */
 
+    // Temp local variables
+    let mut filled: c_int = (*s).bi_valid;
+    let mut bit_buf: u16 = (*s).bi_buf;
+
     if (*s).sym_next != 0 {
         loop {
             dist = *(*s).sym_buf.add(sx as usize) as c_uint & 0xff;
@@ -1016,26 +1028,26 @@ unsafe fn compress_block(
             lc = *(*s).sym_buf.add(sx as usize) as c_int;
             sx += 1;
             if dist == 0 {
-                send_code!(s, lc, ltree); /* send a literal byte */
+                send_code!(s, lc, ltree, bit_buf, filled); /* send a literal byte */
                 Tracecv!((lc as u8).is_ascii_graphic(), " '{}' ", lc as u8 as char);
             } else {
                 /* Here, lc is the match length - MIN_MATCH */
                 code = zng_length_code[lc as usize] as c_int;
-                send_code!(s, code as usize + LITERALS + 1, ltree); /* send the length code */
+                send_code!(s, code as usize + LITERALS + 1, ltree, bit_buf, filled); /* send the length code */
                 extra = extra_lbits[code as usize];
                 if extra != 0 {
                     lc -= base_length[code as usize];
-                    send_bits(s, lc, extra); /* send the extra length bits */
+                    send_bits!(s, lc, extra, bit_buf, filled); /* send the extra length bits */
                 }
                 dist -= 1; /* dist is now the match distance - 1 */
                 code = d_code!(dist) as c_int;
                 Assert!(code < D_CODES as c_int, c"bad d_code");
 
-                send_code!(s, code, dtree); /* send the distance code */
+                send_code!(s, code, dtree, bit_buf, filled); /* send the distance code */
                 extra = extra_dbits[code as usize];
                 if extra != 0 {
                     dist -= base_dist[code as usize] as c_uint;
-                    send_bits(s, dist as c_int, extra); /* send the extra distance bits */
+                    send_bits!(s, dist as c_int, extra, bit_buf, filled); /* send the extra distance bits */
                 }
             } /* literal or match pair ? */
 
@@ -1048,7 +1060,11 @@ unsafe fn compress_block(
         }
     }
 
-    send_code!(s, END_BLOCK, ltree);
+    send_code!(s, END_BLOCK, ltree, bit_buf, filled);
+
+    // Store back temp variables
+    (*s).bi_buf = bit_buf;
+    (*s).bi_valid = filled;
 }
 
 /* ===========================================================================
