@@ -483,93 +483,88 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
     Assert!(strstart as core::ffi::c_ulong <= (*s).window_size - MIN_LOOKAHEAD as core::ffi::c_ulong, c"need lookahead");
 
     'search: loop {
-        'next: {
-            if cur_match >= strstart {
-                break 'search;
-            }
+        if cur_match >= strstart {
+            break 'search;
+        }
 
-            /* Skip to next match if the match length cannot increase
-             * or if the match length is less than 2.  Note that the checks below
-             * for insufficient lookahead only occur occasionally for performance
-             * reasons.  Therefore uninitialized memory will be accessed, and
-             * conditional jumps will be made that depend on those values.
-             * However the length of the match is limited to the lookahead, so
-             * the output of deflate is not affected by the uninitialized values.
-             */
-            loop {
-                r#match = window.add(cur_match as usize);
-                if likely(ushort!(r#match.add(best_len as usize).sub(1)) != scan_end) {
-                    cur_match = *prev.add((cur_match & wmask) as usize) as IPos;
-                    if cur_match <= limit {
-                        break 'search;
-                    }
-                    chain_length = chain_length.wrapping_sub(1);
-                    if chain_length == 0 {
-                        break 'search;
-                    }
-                    continue;
+        /* Skip to next match if the match length cannot increase
+         * or if the match length is less than 2.  Note that the checks below
+         * for insufficient lookahead only occur occasionally for performance
+         * reasons.  Therefore uninitialized memory will be accessed, and
+         * conditional jumps will be made that depend on those values.
+         * However the length of the match is limited to the lookahead, so
+         * the output of deflate is not affected by the uninitialized values.
+         */
+        loop {
+            r#match = window.add(cur_match as usize);
+            if likely(ushort!(r#match.add(best_len as usize).sub(1)) != scan_end
+                || ushort!(r#match) != scan_start) {
+                cur_match = *prev.add((cur_match & wmask) as usize) as IPos;
+                if cur_match <= limit {
+                    break 'search;
                 }
+                chain_length = chain_length.wrapping_sub(1);
+                if chain_length == 0 {
+                    break 'search;
+                }
+                continue;
+            }
+            break;
+        }
+
+        /* It is not necessary to compare scan[2] and match[2] since they are
+         * always equal when the other bytes match, given that the hash keys
+         * are equal and that HASH_BITS >= 8. Compare 2 bytes at a time at
+         * strstart+3, +5, ... up to strstart+257. We check for insufficient
+         * lookahead only every 4th comparison; the 128th check will be made
+         * at strstart+257. If MAX_MATCH-2 is not a multiple of 8, it is
+         * necessary to put more guard bytes at the end of the window, or
+         * to check more often for insufficient lookahead.
+         */
+        scan = scan.add(2);
+        r#match = r#match.add(2);
+        Assert!(*scan == *r#match, c"match[2]?");
+        loop {
+            let sv: c_ulong = (scan as *const c_ulong).read_unaligned();
+            let mv: c_ulong = (r#match as *const c_ulong).read_unaligned();
+            let xor: c_ulong = sv ^ mv;
+            if xor != 0 {
+                let match_byte = ctzl(xor) as usize / 8;
+                scan = scan.add(match_byte);
+                break;
+            } else {
+                scan = scan.add(size_of::<c_ulong>());
+                r#match = r#match.add(size_of::<c_ulong>());
+            }
+            if scan >= strend {
                 break;
             }
+        }
 
-            if ushort!(r#match) != scan_start {
-                break 'next;
+        if scan > strend {
+            scan = strend;
+        }
+
+        Assert!(scan <= window.add((*s).window_size as usize - 1), c"wild scan");
+
+        len = (MAX_MATCH as c_int - strend.offset_from(scan) as c_int) as c_uint;
+        scan = strend.sub(MAX_MATCH as usize);
+
+        if len > best_len {
+            (*s).match_start = cur_match;
+            best_len = len;
+            if len >= nice_match {
+                break 'search;
             }
-
-            /* It is not necessary to compare scan[2] and match[2] since they are
-             * always equal when the other bytes match, given that the hash keys
-             * are equal and that HASH_BITS >= 8. Compare 2 bytes at a time at
-             * strstart+3, +5, ... up to strstart+257. We check for insufficient
-             * lookahead only every 4th comparison; the 128th check will be made
-             * at strstart+257. If MAX_MATCH-2 is not a multiple of 8, it is
-             * necessary to put more guard bytes at the end of the window, or
-             * to check more often for insufficient lookahead.
+            scan_end = ushort!(scan.add(best_len as usize).sub(1));
+        } else {
+            /*
+             * The probability of finding a match later if we here
+             * is pretty low, so for performance it's best to
+             * outright stop here for the lower compression levels
              */
-            scan = scan.add(2);
-            r#match = r#match.add(2);
-            Assert!(*scan == *r#match, c"match[2]?");
-            loop {
-                let sv: c_ulong = (scan as *const c_ulong).read_unaligned();
-                let mv: c_ulong = (r#match as *const c_ulong).read_unaligned();
-                let xor: c_ulong = sv ^ mv;
-                if xor != 0 {
-                    let match_byte = ctzl(xor) as usize / 8;
-                    scan = scan.add(match_byte);
-                    break;
-                } else {
-                    scan = scan.add(size_of::<c_ulong>());
-                    r#match = r#match.add(size_of::<c_ulong>());
-                }
-                if scan >= strend {
-                    break;
-                }
-            }
-
-            if scan > strend {
-                scan = strend;
-            }
-
-            Assert!(scan <= window.add((*s).window_size as usize - 1), c"wild scan");
-
-            len = (MAX_MATCH as c_int - strend.offset_from(scan) as c_int) as c_uint;
-            scan = strend.sub(MAX_MATCH as usize);
-
-            if len > best_len {
-                (*s).match_start = cur_match;
-                best_len = len;
-                if len >= nice_match {
-                    break 'search;
-                }
-                scan_end = ushort!(scan.add(best_len as usize).sub(1));
-            } else {
-                /*
-                 * The probability of finding a match later if we here
-                 * is pretty low, so for performance it's best to
-                 * outright stop here for the lower compression levels
-                 */
-                if (*s).level < TRIGGER_LEVEL {
-                    break 'search;
-                }
+            if (*s).level < TRIGGER_LEVEL {
+                break 'search;
             }
         }
         cur_match = *prev.add((cur_match & wmask) as usize) as IPos;
