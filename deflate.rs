@@ -457,48 +457,58 @@ macro_rules! UPDATE_HASH {
 }
 pub(crate) use UPDATE_HASH;
 
+#[cfg(feature = "zlib_debug")]
 macro_rules! send_code {
-    ($s:expr, $c:expr, $tree:expr) => {
-        #[cfg(feature = "zlib_debug")]
+    ($s:expr, $c:expr, $tree:expr, $bit_buf:expr, $bits_valid:expr) => {
         if z_verbose > 2 {
             eprint!("\ncd {:3} ", $c);
         }
-        send_bits($s, (*$tree.add($c as usize)).fc.code as c_int, (*$tree.add($c as usize)).dl.len as c_int);
+        send_bits!($s, (*$tree.add($c as usize)).fc.code as c_int, (*$tree.add($c as usize)).dl.len as c_int, $bit_buf, $bits_valid);
+    };
+}
+#[cfg(not(feature = "zlib_debug"))]
+/* Send a code of the given tree. c and tree must not have side effects */
+macro_rules! send_code {
+    ($s:expr, $c:expr, $tree:expr, $bit_buf:expr, $bits_valid:expr) => {
+        send_bits!($s, (*$tree.add($c as usize)).fc.code as c_int, (*$tree.add($c as usize)).dl.len as c_int, $bit_buf, $bits_valid)
     };
 }
 pub(crate) use send_code;
-/* Send a code of the given tree. c and tree must not have side effects */
 
-/* ===========================================================================
- * Send a value on a given number of bits.
- * IN assertion: length <= 16 and value fits in length bits.
- */
-#[cfg_attr(not(feature = "zlib_debug"), inline(always))]
-pub unsafe fn send_bits(
-    s: *mut deflate_state,
-    value: c_int,
-    length: c_int,
-) {
-    #[cfg(feature = "zlib_debug")]
-    {
-        Tracevv!(" l {:2} v {:4x} ", length, value);
-        Assert!(length > 0 && length <= 15, c"invalid length");
-        (*s).bits_sent += length as c_ulong;
-    }
-    /* If not enough room in bi_buf, use (valid) bits from bi_buf and
-     * (16 - bi_valid) bits from value, leaving (width - (16-bi_valid))
-     * unused bits in value.
-     */
-    if (*s).bi_valid > Buf_size - length {
-        (*s).bi_buf |= ((value as u16 as c_int) << (*s).bi_valid) as u16;
-        put_short(s, (*s).bi_buf);
-        (*s).bi_buf = (value as u16 as c_int >> (Buf_size - (*s).bi_valid)) as u16;
-        (*s).bi_valid += length - Buf_size;
-    } else {
-        (*s).bi_buf |= ((value as u16 as c_int) << (*s).bi_valid) as u16;
-        (*s).bi_valid += length;
-    }
+
+#[cfg(feature = "zlib_debug")]
+macro_rules! send_debug_trace {
+    ($s:expr, $value:expr, $length:expr) => {
+        Tracevv!(" l {:2} v {:4x} ", $length, $value);
+        Assert!($length > 0 && $length <= 15, c"invalid length");
+        (*$s).bits_sent += $length as core::ffi::c_ulong;
+    };
 }
+#[cfg(not(feature = "zlib_debug"))]
+macro_rules! send_debug_trace {
+    ($s:expr, $value:expr, $length:expr) => {};
+}
+pub(crate) use send_debug_trace;
+
+/* If not enough room in bit_buf, use (valid) bits from bit_buf and
+ * (16 - bit_valid) bits from value, leaving (width - (16-bit_valid))
+ * unused bits in value.
+ */
+macro_rules! send_bits {
+    ($s:expr, $val:expr, $len:expr, $bit_buf:expr, $bits_valid:expr) => {{
+        $crate::deflate::send_debug_trace!($s, $val, $len);
+        if $bits_valid > Buf_size - $len {
+            $bit_buf |= (($val as u16 as c_int) << $bits_valid) as u16;
+            put_short($s, $bit_buf);
+            $bit_buf = ($val as u16 as c_int >> (Buf_size - $bits_valid)) as u16;
+            $bits_valid += $len - Buf_size;
+        } else {
+            $bit_buf |= (($val as u16 as c_int) << $bits_valid) as u16;
+            $bits_valid += $len;
+        }
+    }};
+}
+pub(crate) use send_bits;
 
 /* deflate.rs -- compress data using the deflation algorithm
  * Copyright (C) 1995-2016 Jean-loup Gailly and Mark Adler
