@@ -16,7 +16,7 @@ if(NOT DEFINED CMAKE_EXPERIMENTAL_RUST)
     set(CMAKE_EXPERIMENTAL_RUST "b6fdddce-bf66-41a5-bc5f-077f6fa4d2a1")
 endif()
 
-project(zlib 
+project(zlib
   VERSION ${ZLIB_HEADER_VERSION}
   LANGUAGES C Rust)
 
@@ -154,11 +154,15 @@ add_feature(have_builtin_ctzl)
 
 add_debug_feature(zlib_debug)
 
+# Check whether compiler supports SSE2 instrinics
 check_target_feature(sse2 HAVE_SSE2_INTRIN)
 
-check_target_feature(sse4.2 HAVE_SSE42_INTRIN)
+# Check whether compiler supports SSE4 CRC inline asm
+check_target_feature(sse4.2 HAVE_SSE42CRC_INLINE_ASM)
+# Check whether compiler supports SSE4 CRC instrinics
 check_target_feature(sse4.2 HAVE_SSE42CRC_INTRIN)
 
+# Check whether compiler supports PCLMULQDQ intrinics
 if(NOT (APPLE AND ${ARCH} MATCHES "i386"))
     # The pclmul code currently crashes on Mac in 32bit mode. Avoid for now.
     check_target_feature(pclmulqdq HAVE_PCLMULQDQ_INTRIN)
@@ -226,7 +230,7 @@ if(WITH_OPTIM)
     elseif("${ARCHDIR}" MATCHES "arch/x86")
         add_feature(x86_cpuid)
         set(ZLIB_ARCH_SRCS ${ZLIB_ARCH_SRCS} ${ARCHDIR}/x86.rs)
-        if(HAVE_SSE42_INTRIN)
+        if(HAVE_SSE42CRC_INLINE_ASM OR HAVE_SSE42CRC_INTRIN)
             add_feature(x86_sse4_2_crc_hash)
             set(ZLIB_ARCH_SRCS ${ZLIB_ARCH_SRCS} ${ARCHDIR}/insert_string_sse.rs)
             add_feature_info(SSE4_CRC 1 "Support CRC hash generation using the SSE4.2 instruction set")
@@ -436,4 +440,3 @@ if (ZLIB_ENABLE_TESTS)
 endif()
 
 FEATURE_SUMMARY(WHAT ALL INCLUDE_QUIET_PACKAGES)
-
