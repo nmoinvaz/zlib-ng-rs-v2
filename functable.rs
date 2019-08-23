@@ -33,6 +33,8 @@ use crate::fill_window_sse::fill_window_sse;
 use crate::insert_string_acle::insert_string_acle;
 #[cfg(feature = "x86_sse42_crc_hash")]
 use crate::insert_string_sse::insert_string_sse;
+#[cfg(feature = "x86_sse2")]
+use crate::slide_sse::slide_hash_sse2;
 #[cfg(feature = "x86_cpuid")]
 use crate::x86::*;
 use core::ffi::{c_uchar, c_uint, c_void};
@@ -44,6 +46,7 @@ pub struct functable_s {
     pub insert_string: unsafe fn(s: *mut deflate_state, str: Pos, count: c_uint) -> Pos,
     pub adler32: unsafe fn(adler: u32, buf: *const c_uchar, len: usize) -> u32,
     pub crc32: unsafe fn(crc: u32, buf: *const c_uchar, len: u64) -> u32,
+    pub slide_hash: unsafe fn(s: *mut deflate_state),
 }
 
 thread_local! {
@@ -53,6 +56,7 @@ thread_local! {
             insert_string: insert_string_stub,
             adler32: adler32_stub,
             crc32: crc32_stub,
+            slide_hash: slide_hash_stub,
         })
     };
 }
@@ -92,6 +96,20 @@ unsafe fn fill_window_stub(s: *mut deflate_state) {
 
     functable.set(table);
     (table.fill_window)(s)
+}
+
+unsafe fn slide_hash_stub(s: *mut deflate_state) {
+    let mut table: functable_s = functable.get();
+    // Initialize default
+    table.slide_hash = slide_hash_c;
+
+    #[cfg(feature = "x86_sse2")]
+    if cfg!(any(target_arch = "x86_64", feature = "x86_nocheck_sse2")) || x86_cpu_has_sse2 != 0 {
+        table.slide_hash = slide_hash_sse2;
+    }
+
+    functable.set(table);
+    (table.slide_hash)(s)
 }
 
 unsafe fn adler32_stub(adler: u32, buf: *const c_uchar, len: usize) -> u32 {
