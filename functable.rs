@@ -32,7 +32,7 @@ use crate::fill_window_arm::fill_window_arm;
 use crate::fill_window_sse::fill_window_sse;
 #[cfg(all(any(target_arch = "arm", all(target_arch = "aarch64", target_feature = "crc")), feature = "arm_acle_crc_hash"))]
 use crate::insert_string_acle::insert_string_acle;
-#[cfg(feature = "x86_sse4_2_crc_hash")]
+#[cfg(feature = "x86_sse42_crc_hash")]
 use crate::insert_string_sse::insert_string_sse;
 #[cfg(feature = "x86_cpuid")]
 use crate::x86::*;
@@ -64,7 +64,7 @@ unsafe fn insert_string_stub(s: *mut deflate_state, str: Pos, count: c_uint) -> 
     // Initialize default
     table.insert_string = insert_string_c;
 
-    #[cfg(feature = "x86_sse4_2_crc_hash")]
+    #[cfg(feature = "x86_sse42_crc_hash")]
     if x86_cpu_has_sse42 != 0 {
         table.insert_string = insert_string_sse;
     }
