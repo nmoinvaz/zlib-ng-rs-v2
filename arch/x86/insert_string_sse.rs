@@ -7,9 +7,9 @@
 
 use crate::deflate::*;
 use crate::zutil::*;
-#[cfg(all(feature = "x86_sse4_2_crc_intrin", target_arch = "x86"))]
+#[cfg(all(feature = "x86_sse42_crc_intrin", target_arch = "x86"))]
 use core::arch::x86::_mm_crc32_u32;
-#[cfg(all(feature = "x86_sse4_2_crc_intrin", target_arch = "x86_64"))]
+#[cfg(all(feature = "x86_sse42_crc_intrin", target_arch = "x86_64"))]
 use core::arch::x86_64::_mm_crc32_u32;
 use core::ffi::c_uint;
 
@@ -36,11 +36,11 @@ pub unsafe fn insert_string_sse(s: *mut deflate_state, str: Pos, count: uInt) ->
             val &= 0xFFFFFF;
         }
 
-        #[cfg(feature = "x86_sse4_2_crc_intrin")]
+        #[cfg(feature = "x86_sse42_crc_intrin")]
         {
             h = _mm_crc32_u32(h, val);
         }
-        #[cfg(not(feature = "x86_sse4_2_crc_intrin"))]
+        #[cfg(not(feature = "x86_sse42_crc_intrin"))]
         core::arch::asm!("crc32 {0:e}, {1:e}", inout(reg) h, in(reg) val, options(nomem, nostack));
 
         let head: Pos = *(*s).head.add((h & (*s).hash_mask) as usize);
