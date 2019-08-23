@@ -865,9 +865,9 @@ pub unsafe extern "C" fn deflateInit2_(
     (*s).w_size = 1 << (*s).w_bits;
     (*s).w_mask = (*s).w_size - 1;
 
-    #[cfg(feature = "x86_sse4_2_crc_hash")]
+    #[cfg(feature = "x86_sse42_crc_hash")]
     let hash_bits = if x86_cpu_has_sse42 != 0 { 15 } else { memLevel + 7 };
-    #[cfg(not(feature = "x86_sse4_2_crc_hash"))]
+    #[cfg(not(feature = "x86_sse42_crc_hash"))]
     let hash_bits = memLevel + 7;
     (*s).hash_bits = hash_bits as c_uint;
 
