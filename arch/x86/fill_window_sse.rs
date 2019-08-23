@@ -11,20 +11,14 @@
 
 use crate::deflate::*;
 use crate::functable::*;
+use crate::slide_sse::slide_hash_sse2;
 use crate::zutil::*;
-#[cfg(target_arch = "x86")]
-use core::arch::x86::*;
-#[cfg(target_arch = "x86_64")]
-use core::arch::x86_64::*;
 use core::ffi::{c_int, c_long, c_uint, c_ulong};
 use core::ptr::{copy_nonoverlapping, write_bytes};
 
 #[target_feature(enable = "sse2")]
 pub unsafe fn fill_window_sse(s: *mut deflate_state) {
-    let xmm_wsize: __m128i = _mm_set1_epi16((*s).w_size as i16);
-
     let mut n: c_uint;
-    let mut p: *mut Pos;
     let mut more: c_uint; /* Amount of free space at the end of the window. */
     let wsize: c_uint = (*s).w_size;
 
@@ -63,40 +57,7 @@ pub unsafe fn fill_window_sse(s: *mut deflate_state) {
                later. (Using level 0 permanently is not an optimal usage of
                zlib, so we don't care about this pathological case.)
              */
-            n = (*s).hash_size;
-            p = (*s).head.add(n as usize);
-            p = p.wrapping_sub(8);
-            loop {
-                let (value, result): (__m128i, __m128i);
-
-                value = _mm_loadu_si128(p as *const __m128i);
-                result = _mm_subs_epu16(value, xmm_wsize);
-                _mm_storeu_si128(p as *mut __m128i, result);
-
-                p = p.wrapping_sub(8);
-                n -= 8;
-                if n == 0 {
-                    break;
-                }
-            }
-
-            n = wsize;
-            p = (*s).prev.add(n as usize);
-            p = p.wrapping_sub(8);
-            loop {
-                let (value, result): (__m128i, __m128i);
-
-                value = _mm_loadu_si128(p as *const __m128i);
-                result = _mm_subs_epu16(value, xmm_wsize);
-                _mm_storeu_si128(p as *mut __m128i, result);
-
-                p = p.wrapping_sub(8);
-                n -= 8;
-                if n == 0 {
-                    break;
-                }
-            }
-
+            slide_hash_sse2(s);
             more += wsize;
         }
         if (*(*s).strm).avail_in == 0 {
