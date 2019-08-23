@@ -710,7 +710,7 @@ macro_rules! CLEAR_HASH {
  * bit values at the expense of memory usage). We slide even when level == 0 to
  * keep the hash table consistent if we switch back to level > 0 later.
  */
-unsafe fn slide_hash(s: *mut deflate_state) {
+pub unsafe fn slide_hash_c(s: *mut deflate_state) {
     let mut n: c_uint;
     let mut p: *mut Pos;
     let wsize: c_uint = (*s).w_size;
@@ -1217,7 +1217,7 @@ pub unsafe extern "C" fn deflateParams(strm: *mut z_stream, mut level: c_int, st
     if (*s).level != level {
         if (*s).level == 0 && (*s).matches != 0 {
             if (*s).matches == 1 {
-                slide_hash(s);
+                (functable.get().slide_hash)(s);
             } else {
                 CLEAR_HASH!(s);
             }
@@ -1960,7 +1960,7 @@ pub unsafe fn fill_window_c(s: *mut deflate_state) {
             if (*s).insert > (*s).strstart {
                 (*s).insert = (*s).strstart;
             }
-            slide_hash(s);
+            (functable.get().slide_hash)(s);
             more += wsize;
         }
         if (*(*s).strm).avail_in == 0 {
