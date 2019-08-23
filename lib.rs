@@ -84,6 +84,9 @@ mod insert_string_acle;
 mod insert_string_sse;
 mod match_p;
 mod memcopy;
+#[cfg(feature = "x86_sse2")]
+#[path = "arch/x86/slide_sse.rs"]
+mod slide_sse;
 mod trees;
 mod uncompr;
 #[cfg(feature = "x86_cpuid")]
