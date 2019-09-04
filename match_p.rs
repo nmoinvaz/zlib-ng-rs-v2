@@ -8,9 +8,9 @@
  * OUT assertion: the match length is not greater than s->lookahead
  */
 
-#[cfg(all(feature = "unaligned_ok", target_env = "msvc"))]
-use crate::ctzl::ctzl;
 use crate::deflate::*;
+#[cfg(all(feature = "unaligned_ok", target_env = "msvc"))]
+use crate::fallback_builtins::ctzl;
 use crate::zutil::*;
 #[cfg(all(
     feature = "unaligned_ok",

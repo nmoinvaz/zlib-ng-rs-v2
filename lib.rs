@@ -10,15 +10,14 @@ mod adler32;
 #[cfg(all(
     any(target_arch = "arm", target_arch = "aarch64"),
     target_feature = "neon",
-    not(target_env = "msvc"),
     feature = "arm_neon_adler32"
 ))]
 #[path = "arch/arm/adler32_neon.rs"]
 mod adler32_neon;
-#[cfg(any(target_arch = "arm", all(target_arch = "aarch64", not(target_env = "msvc"))))]
+#[cfg(any(target_arch = "arm", target_arch = "aarch64"))]
 #[path = "arch/arm/arm.rs"]
 mod arm;
-#[cfg(any(target_arch = "arm", all(target_arch = "aarch64", not(target_env = "msvc"))))]
+#[cfg(any(target_arch = "arm", target_arch = "aarch64"))]
 #[path = "arch/arm/armfeature.rs"]
 mod armfeature;
 mod compress;
@@ -29,10 +28,6 @@ mod crc32_acle;
 #[cfg(feature = "x86_pclmulqdq_crc")]
 #[path = "arch/x86/crc_folding.rs"]
 mod crc_folding;
-#[cfg(all(feature = "unaligned_ok", target_env = "msvc"))]
-#[cfg_attr(target_arch = "arm", path = "arch/arm/ctzl.rs")]
-#[cfg_attr(not(target_arch = "arm"), path = "arch/x86/ctzl.rs")]
-mod ctzl;
 mod deflate;
 mod deflate_fast;
 #[cfg(not(feature = "no_medium_strategy"))]
@@ -54,8 +49,10 @@ mod dfltcc_detail;
 #[cfg(feature = "s390_dfltcc_inflate")]
 #[path = "arch/s390/dfltcc_inflate.rs"]
 mod dfltcc_inflate;
+#[cfg(all(feature = "unaligned_ok", target_env = "msvc"))]
+mod fallback_builtins;
 mod functable;
-#[cfg(any(target_arch = "arm", all(target_arch = "aarch64", not(target_env = "msvc"))))]
+#[cfg(any(target_arch = "arm", target_arch = "aarch64"))]
 #[path = "arch/arm/fill_window_arm.rs"]
 mod fill_window_arm;
 #[cfg(feature = "x86_sse2")]

@@ -20,7 +20,7 @@ use crate::memcopy::*;
 use crate::zutil::*;
 #[cfg(not(any(
     feature = "x86_sse2",
-    all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon", not(target_env = "msvc"))
+    all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon")
 )))]
 use core::ffi::c_int;
 use core::ffi::{c_uchar, c_uint, c_ulong};
@@ -80,7 +80,7 @@ pub unsafe fn zng_inflate_fast(
     let end: *mut c_uchar;      /* while out < end, enough space available */
     #[cfg(any(
         feature = "x86_sse2",
-        all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon", not(target_env = "msvc"))
+        all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon")
     ))]
     let safe: *mut c_uchar;     /* can use chunkcopy provided out < safe */
     #[cfg(feature = "inflate_strict")]
@@ -151,7 +151,7 @@ pub unsafe fn zng_inflate_fast(
     end = out.wrapping_add(((*strm).avail_out - (INFLATE_FAST_MIN_LEFT - 1)) as usize);
     #[cfg(any(
         feature = "x86_sse2",
-        all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon", not(target_env = "msvc"))
+        all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon")
     ))]
     {
         safe = out.wrapping_add((*strm).avail_out as usize);
@@ -275,7 +275,7 @@ pub unsafe fn zng_inflate_fast(
                             }
                             #[cfg(any(
                                 feature = "x86_sse2",
-                                all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon", not(target_env = "msvc"))
+                                all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon")
                             ))]
                             {
                                 from = window;
@@ -307,7 +307,7 @@ pub unsafe fn zng_inflate_fast(
                             }
                             #[cfg(not(any(
                                 feature = "x86_sse2",
-                                all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon", not(target_env = "msvc"))
+                                all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon")
                             )))]
                             {
                                 from = window;
@@ -378,7 +378,7 @@ pub unsafe fn zng_inflate_fast(
                         } else {
                             #[cfg(any(
                                 feature = "x86_sse2",
-                                all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon", not(target_env = "msvc"))
+                                all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon")
                             ))]
                             {
                                 /* Whole reference is in range of current output.  No
@@ -395,7 +395,7 @@ pub unsafe fn zng_inflate_fast(
                             }
                             #[cfg(not(any(
                                 feature = "x86_sse2",
-                                all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon", not(target_env = "msvc"))
+                                all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon")
                             )))]
                             {
                                 if len < size_of::<u64>() as c_uint {
