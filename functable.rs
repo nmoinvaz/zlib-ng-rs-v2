@@ -11,7 +11,6 @@ use crate::adler32::adler32_c;
 #[cfg(all(
     any(target_arch = "arm", target_arch = "aarch64"),
     target_feature = "neon",
-    not(target_env = "msvc"),
     feature = "arm_neon_adler32"
 ))]
 use crate::adler32_neon::adler32_neon;
@@ -26,7 +25,7 @@ use crate::crc32::crc32_little;
 use crate::crc32_acle::crc32_acle;
 use crate::deflate::*;
 use crate::deflate_p::*;
-#[cfg(any(target_arch = "arm", all(target_arch = "aarch64", not(target_env = "msvc"))))]
+#[cfg(any(target_arch = "arm", target_arch = "aarch64"))]
 use crate::fill_window_arm::fill_window_arm;
 #[cfg(feature = "x86_sse2")]
 use crate::fill_window_sse::fill_window_sse;
@@ -86,7 +85,7 @@ unsafe fn fill_window_stub(s: *mut deflate_state) {
     if cfg!(any(target_arch = "x86_64", feature = "x86_nocheck_sse2")) || x86_cpu_has_sse2 != 0 {
         table.fill_window = fill_window_sse;
     }
-    #[cfg(any(target_arch = "arm", all(target_arch = "aarch64", not(target_env = "msvc"))))]
+    #[cfg(any(target_arch = "arm", target_arch = "aarch64"))]
     {
         table.fill_window = fill_window_arm;
     }
@@ -103,7 +102,6 @@ unsafe fn adler32_stub(adler: u32, buf: *const c_uchar, len: usize) -> u32 {
     #[cfg(all(
         any(target_arch = "arm", target_arch = "aarch64"),
         target_feature = "neon",
-        not(target_env = "msvc"),
         feature = "arm_neon_adler32"
     ))]
     if crate::arm::arm_cpu_has_neon != 0 {
