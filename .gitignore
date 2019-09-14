@@ -50,6 +50,7 @@ CMakeFiles
 Testing
 *.cmake
 *.stackdump
+*._h
 ztest*
 
 configure.log
