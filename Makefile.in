@@ -233,6 +233,7 @@ clean:
 	   maketree
 	rm -f *.profraw *.profdata
 	rm -f *.pc
+	rm -f *._h
 
 maintainer-clean: distclean
 distclean: clean
