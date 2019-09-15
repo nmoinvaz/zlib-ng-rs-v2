@@ -91,6 +91,11 @@ name = "makefixed"
 path = "tools/makefixed.rs"
 test = false
 
+[[bin]]
+name = "maketrees"
+path = "tools/maketrees.rs"
+test = false
+
 # Each feature is the C macro of the same name in upper case.
 [features]
 _largefile64_source = []
@@ -102,7 +107,6 @@ dump_bl_tree = ["zlib_debug"]
 dynamic_crc_table = []
 force_static = []
 force_stored = []
-gen_trees_h = []
 have_builtin_ctzl = []
 inflate_allow_invalid_distance_toofar_arrr = []
 inflate_strict = []
