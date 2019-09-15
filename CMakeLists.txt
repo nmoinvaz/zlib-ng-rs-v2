@@ -408,6 +408,9 @@ if (ZLIB_ENABLE_TESTS)
     add_executable(makefixed tools/makefixed.rs)
     target_link_libraries(makefixed zlibcrate)
 
+    add_executable(maketrees tools/maketrees.rs)
+    target_link_libraries(maketrees zlibcrate)
+
     if(WITH_FUZZERS)
         set(FUZZERS checksum compress example_small example_large example_flush example_dict minigzip)
         file(GLOB ALL_SRC_FILES "${CMAKE_CURRENT_SOURCE_DIR}/*")
