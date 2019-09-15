@@ -88,7 +88,10 @@ mod memcopy;
 #[cfg(feature = "x86_sse2")]
 #[path = "arch/x86/slide_sse.rs"]
 mod slide_sse;
-mod trees;
+#[doc(hidden)]
+pub mod trees;
+#[doc(hidden)]
+pub mod trees_p;
 mod uncompr;
 #[cfg(feature = "x86_cpuid")]
 #[path = "arch/x86/x86.rs"]
