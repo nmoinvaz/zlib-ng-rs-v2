@@ -65,11 +65,11 @@ SRCS = $(addprefix $(SRCDIR)/,lib.rs adler32.rs adler32_p.rs arch/arm/adler32_ne
 	deflate_slow.rs arch/s390/dfltcc_common.rs arch/s390/dfltcc_deflate.rs arch/s390/dfltcc_detail.rs arch/s390/dfltcc_inflate.rs fallback_builtins.rs arch/arm/fill_window_arm.rs arch/x86/fill_window_sse.rs functable.rs \
 	gzclose.rs gzguts.rs gzlib.rs gzread.rs gzwrite.rs infback.rs inffast.rs inffixed.rs inflate.rs inflate_p.rs inftrees.rs \
 	arch/arm/insert_string_acle.rs arch/x86/insert_string_sse.rs match_p.rs memcopy.rs arch/x86/slide_sse.rs \
-	trees.rs uncompr.rs arch/x86/x86.rs zbuild.rs zconf.rs zlib.rs zutil.rs)
+	trees.rs trees_p.rs uncompr.rs arch/x86/x86.rs zbuild.rs zconf.rs zlib.rs zutil.rs)
 
 all: static shared
 
-static: example$(EXE) minigzip$(EXE) fuzzers makefixed$(EXE)
+static: example$(EXE) minigzip$(EXE) fuzzers makefixed$(EXE) maketrees$(EXE)
 
 shared: $(SHAREDTARGET)
 
@@ -163,6 +163,13 @@ ifneq ($(STRIP),)
 	$(STRIP) $@
 endif
 
+maketrees$(EXE): $(SRCDIR)/tools/maketrees.rs $(STATICLIB)
+	$(CARGO) build $(CARGOFLAGS) --bin maketrees
+	cp $(TARGET)/$@ $@
+ifneq ($(STRIP),)
+	$(STRIP) $@
+endif
+
 install-shared: $(SHAREDTARGET)
 ifneq ($(SHAREDTARGET),)
 	-@if [ ! -d $(DESTDIR)$(sharedlibdir) ]; then mkdir -p $(DESTDIR)$(sharedlibdir); fi
@@ -227,7 +234,7 @@ clean:
 	rm -f *~ example$(EXE) minigzip$(EXE) \
 	   checksum_fuzzer$(EXE) compress_fuzzer$(EXE) example_small_fuzzer$(EXE) example_large_fuzzer$(EXE) \
 	   example_flush_fuzzer$(EXE) example_dict_fuzzer$(EXE) minigzip_fuzzer$(EXE) \
-	   infcover makefixed$(EXE) \
+	   infcover makefixed$(EXE) maketrees$(EXE) \
 	   $(STATICLIB) $(IMPORTLIB) dllname.def $(SHAREDLIB) $(SHAREDLIBV) $(SHAREDLIBM) \
 	   foo.gz so_locations \
 	   maketree

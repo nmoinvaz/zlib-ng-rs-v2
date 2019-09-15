@@ -32,39 +32,11 @@
 
 /* @(#) $Id$ */
 
-/* #define GEN_TREES_H */
-
 use crate::deflate::*;
+use crate::trees_p::*;
 use crate::zutil::*;
 use core::ffi::{c_int, c_uchar, c_uint, c_ulong};
 
-/* ===========================================================================
- * Constants
- */
-
-const MAX_BL_BITS: usize = 7;
-/* Bit length codes must not exceed MAX_BL_BITS bits */
-
-const REP_3_6: usize = 16;
-/* repeat previous bit length 3-6 times (2 bits of repeat count) */
-
-const REPZ_3_10: usize = 17;
-/* repeat a zero length 3-10 times  (3 bits of repeat count) */
-
-const REPZ_11_138: usize = 18;
-/* repeat a zero length 11-138 times  (7 bits of repeat count) */
-
-static extra_lbits: [c_int; LENGTH_CODES] /* extra bits for each length code */
-   = [0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0];
-
-static extra_dbits: [c_int; D_CODES] /* extra bits for each distance code */
-   = [0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13];
-
-static extra_blbits: [c_int; BL_CODES] /* extra bits for each bit length code */
-   = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,3,7];
-
-static bl_order: [c_uchar; BL_CODES]
-   = [16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15];
 /* The lengths of the bit length codes are sent in order of decreasing
  * probability, to avoid transmitting the lengths for unused bit length codes.
  */
@@ -73,48 +45,12 @@ static bl_order: [c_uchar; BL_CODES]
  * Local data. These are initialized only once.
  */
 
-const DIST_CODE_LEN: usize = 512; /* see definition of array dist_code below */
-
-const fn ct(code: u16, len: u16) -> ct_data {
+pub const fn ct(code: u16, len: u16) -> ct_data {
     ct_data { fc: ct_data_fc { code }, dl: ct_data_dl { len } }
 }
 
-#[cfg(feature = "gen_trees_h")]
-pub static mut static_ltree: [ct_data; L_CODES + 2] = [ct(0, 0); L_CODES + 2];
-/* The static literal tree. Since the bit lengths are imposed, there is no
- * need for the L_CODES extra codes used during heap construction. However
- * The codes 286 and 287 are needed to build a canonical tree (see zng_tr_init
- * below).
- */
-
-#[cfg(feature = "gen_trees_h")]
-static mut static_dtree: [ct_data; D_CODES] = [ct(0, 0); D_CODES];
-/* The static distance tree. (Actually a trivial tree since all codes use
- * 5 bits.)
- */
-
-#[cfg(feature = "gen_trees_h")]
-pub static mut zng_dist_code: [c_uchar; DIST_CODE_LEN] = [0; DIST_CODE_LEN];
-/* Distance codes. The first 256 values correspond to the distances
- * 3 .. 258, the last 256 values correspond to the top 8 bits of
- * the 15 bit distances.
- */
-
-#[cfg(feature = "gen_trees_h")]
-pub static mut zng_length_code: [c_uchar; (MAX_MATCH - MIN_MATCH + 1) as usize] = [0; (MAX_MATCH - MIN_MATCH + 1) as usize];
-/* length code for each normalized match length (0 == MIN_MATCH) */
-
-#[cfg(feature = "gen_trees_h")]
-static mut base_length: [c_int; LENGTH_CODES] = [0; LENGTH_CODES];
-/* First normalized length for each code (0 = MIN_MATCH) */
-
-#[cfg(feature = "gen_trees_h")]
-static mut base_dist: [c_int; D_CODES] = [0; D_CODES];
-/* First normalized distance for each code (0 = distance of 1) */
-
 /* header created automatically with -DGEN_TREES_H */
 
-#[cfg(not(feature = "gen_trees_h"))]
 pub static static_ltree: [ct_data; L_CODES + 2] = [
 ct( 12,   8), ct(140,   8), ct( 76,   8), ct(204,   8), ct( 44,   8),
 ct(172,   8), ct(108,   8), ct(236,   8), ct( 28,   8), ct(156,   8),
@@ -176,7 +112,6 @@ ct(  3,   8), ct(131,   8), ct( 67,   8), ct(195,   8), ct( 35,   8),
 ct(163,   8), ct( 99,   8), ct(227,   8)
 ];
 
-#[cfg(not(feature = "gen_trees_h"))]
 static static_dtree: [ct_data; D_CODES] = [
 ct( 0,  5), ct(16,  5), ct( 8,  5), ct(24,  5), ct( 4,  5),
 ct(20,  5), ct(12,  5), ct(28,  5), ct( 2,  5), ct(18,  5),
@@ -186,7 +121,6 @@ ct( 5,  5), ct(21,  5), ct(13,  5), ct(29,  5), ct( 3,  5),
 ct(19,  5), ct(11,  5), ct(27,  5), ct( 7,  5), ct(23,  5)
 ];
 
-#[cfg(not(feature = "gen_trees_h"))]
 pub static zng_dist_code: [c_uchar; DIST_CODE_LEN] = [
  0,  1,  2,  3,  4,  4,  5,  5,  6,  6,  6,  6,  7,  7,  7,  7,  8,  8,  8,  8,
  8,  8,  8,  8,  9,  9,  9,  9,  9,  9,  9,  9, 10, 10, 10, 10, 10, 10, 10, 10,
@@ -216,7 +150,6 @@ pub static zng_dist_code: [c_uchar; DIST_CODE_LEN] = [
 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29
 ];
 
-#[cfg(not(feature = "gen_trees_h"))]
 pub static zng_length_code: [c_uchar; (MAX_MATCH - MIN_MATCH + 1) as usize] = [
  0,  1,  2,  3,  4,  5,  6,  7,  8,  8,  9,  9, 10, 10, 11, 11, 12, 12, 12, 12,
 13, 13, 13, 13, 14, 14, 14, 14, 15, 15, 15, 15, 16, 16, 16, 16, 16, 16, 16, 16,
@@ -233,13 +166,11 @@ pub static zng_length_code: [c_uchar; (MAX_MATCH - MIN_MATCH + 1) as usize] = [
 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 28
 ];
 
-#[cfg(not(feature = "gen_trees_h"))]
 static base_length: [c_int; LENGTH_CODES] = [
 0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 14, 16, 20, 24, 28, 32, 40, 48, 56,
 64, 80, 96, 112, 128, 160, 192, 224, 0
 ];
 
-#[cfg(not(feature = "gen_trees_h"))]
 static base_dist: [c_int; D_CODES] = [
     0,     1,     2,     3,     4,     6,     8,    12,    16,    24,
    32,    48,    64,    96,   128,   192,   256,   384,   512,   768,
@@ -293,181 +224,9 @@ macro_rules! MAX {
 }
 
 /* ===========================================================================
- * Initialize the various 'constant' tables.
- */
-unsafe fn tr_static_init() {
-    #[cfg(feature = "gen_trees_h")]
-    {
-        static mut static_init_done: bool = false;
-        let mut n: c_int;      /* iterates over tree elements */
-        let mut length: usize; /* length value */
-        let mut code: usize;   /* code value */
-        let mut dist: usize;   /* distance index */
-        let mut bl_count: [u16; MAX_BITS + 1] = [0; MAX_BITS + 1];
-        /* number of codes at each bit length for an optimal tree */
-
-        if static_init_done {
-            return;
-        }
-
-        /* For some embedded targets, global variables are not initialized: */
-        #[cfg(feature = "no_init_global_pointers")]
-        {
-            static_l_desc.static_tree = &raw const static_ltree as *const ct_data;
-            static_l_desc.extra_bits = extra_lbits.as_ptr();
-            static_d_desc.static_tree = &raw const static_dtree as *const ct_data;
-            static_d_desc.extra_bits = extra_dbits.as_ptr();
-            static_bl_desc.extra_bits = extra_blbits.as_ptr();
-        }
-
-        /* Initialize the mapping length (0..255) -> length code (0..28) */
-        length = 0;
-        code = 0;
-        while code < LENGTH_CODES - 1 {
-            base_length[code] = length as c_int;
-            for _ in 0..1 << extra_lbits[code] {
-                zng_length_code[length] = code as c_uchar;
-                length += 1;
-            }
-            code += 1;
-        }
-        Assert!(length == 256, c"tr_static_init: length != 256");
-        /* Note that the length 255 (match length 258) can be represented
-         * in two different ways: code 284 + 5 bits or code 285, so we
-         * overwrite length_code[255] to use the best encoding:
-         */
-        zng_length_code[length - 1] = code as c_uchar;
-
-        /* Initialize the mapping dist (0..32K) -> dist code (0..29) */
-        dist = 0;
-        code = 0;
-        while code < 16 {
-            base_dist[code] = dist as c_int;
-            for _ in 0..1 << extra_dbits[code] {
-                zng_dist_code[dist] = code as c_uchar;
-                dist += 1;
-            }
-            code += 1;
-        }
-        Assert!(dist == 256, c"tr_static_init: dist != 256");
-        dist >>= 7; /* from now on, all distances are divided by 128 */
-        while code < D_CODES {
-            base_dist[code] = (dist << 7) as c_int;
-            for _ in 0..1 << (extra_dbits[code] - 7) {
-                zng_dist_code[256 + dist] = code as c_uchar;
-                dist += 1;
-            }
-            code += 1;
-        }
-        Assert!(dist == 256, c"tr_static_init: 256+dist != 512");
-
-        /* Construct the codes of the static literal tree */
-        for bits in 0..=MAX_BITS {
-            bl_count[bits] = 0;
-        }
-        n = 0;
-        while n <= 143 {
-            static_ltree[n as usize].dl.len = 8;
-            n += 1;
-            bl_count[8] += 1;
-        }
-        while n <= 255 {
-            static_ltree[n as usize].dl.len = 9;
-            n += 1;
-            bl_count[9] += 1;
-        }
-        while n <= 279 {
-            static_ltree[n as usize].dl.len = 7;
-            n += 1;
-            bl_count[7] += 1;
-        }
-        while n <= 287 {
-            static_ltree[n as usize].dl.len = 8;
-            n += 1;
-            bl_count[8] += 1;
-        }
-        /* Codes 286 and 287 do not exist, but we must include them in the
-         * tree construction to get a canonical Huffman tree (longest code
-         * all ones)
-         */
-        gen_codes(&raw mut static_ltree as *mut ct_data, L_CODES as c_int + 1, bl_count.as_mut_ptr());
-
-        /* The static distance tree is trivial: */
-        for n in 0..D_CODES {
-            static_dtree[n].dl.len = 5;
-            static_dtree[n].fc.code = bi_reverse(n as c_uint, 5) as u16;
-        }
-        static_init_done = true;
-
-        gen_trees_header();
-    }
-}
-
-/* ===========================================================================
- * Genererate the file trees.h describing the static trees.
- */
-#[cfg(feature = "gen_trees_h")]
-macro_rules! SEPARATOR {
-    ($i:expr, $last:expr, $width:expr) => {
-        if $i == $last {
-            "\n];\n\n"
-        } else if $i % $width == $width - 1 {
-            ",\n"
-        } else {
-            ", "
-        }
-    };
-}
-
-#[cfg(feature = "gen_trees_h")]
-unsafe fn gen_trees_header() {
-    use std::io::Write;
-    let header = std::fs::File::create("trees.h");
-
-    Assert!(header.is_ok(), c"Can't open trees.h");
-    let mut header = header.unwrap();
-    macro_rules! print {
-        ($($x:tt)*) => { write!(header, $($x)*).unwrap() };
-    }
-    print!("/* header created automatically with -DGEN_TREES_H */\n\n");
-
-    print!("#[cfg(not(feature = \"gen_trees_h\"))]\npub static static_ltree: [ct_data; L_CODES + 2] = [\n");
-    for i in 0..L_CODES + 2 {
-        print!("ct({:3}, {:3}){}", { static_ltree[i].fc.code }, { static_ltree[i].dl.len }, SEPARATOR!(i, L_CODES + 1, 5));
-    }
-
-    print!("#[cfg(not(feature = \"gen_trees_h\"))]\nstatic static_dtree: [ct_data; D_CODES] = [\n");
-    for i in 0..D_CODES {
-        print!("ct({:2}, {:2}){}", { static_dtree[i].fc.code }, { static_dtree[i].dl.len }, SEPARATOR!(i, D_CODES - 1, 5));
-    }
-
-    print!("#[cfg(not(feature = \"gen_trees_h\"))]\npub static zng_dist_code: [c_uchar; DIST_CODE_LEN] = [\n");
-    for i in 0..DIST_CODE_LEN {
-        print!("{:2}{}", { zng_dist_code[i] }, SEPARATOR!(i, DIST_CODE_LEN - 1, 20));
-    }
-
-    print!("#[cfg(not(feature = \"gen_trees_h\"))]\npub static zng_length_code: [c_uchar; (MAX_MATCH - MIN_MATCH + 1) as usize] = [\n");
-    for i in 0..(MAX_MATCH - MIN_MATCH + 1) as usize {
-        print!("{:2}{}", { zng_length_code[i] }, SEPARATOR!(i, (MAX_MATCH - MIN_MATCH) as usize, 20));
-    }
-
-    print!("#[cfg(not(feature = \"gen_trees_h\"))]\nstatic base_length: [c_int; LENGTH_CODES] = [\n");
-    for i in 0..LENGTH_CODES {
-        print!("{:1}{}", { base_length[i] }, SEPARATOR!(i, LENGTH_CODES - 1, 20));
-    }
-
-    print!("#[cfg(not(feature = \"gen_trees_h\"))]\nstatic base_dist: [c_int; D_CODES] = [\n");
-    for i in 0..D_CODES {
-        print!("{:5}{}", { base_dist[i] }, SEPARATOR!(i, D_CODES - 1, 10));
-    }
-}
-
-/* ===========================================================================
  * Initialize the tree data structures for a new zlib stream.
  */
 pub unsafe fn zng_tr_init(s: *mut deflate_state) {
-    tr_static_init();
-
     (*s).l_desc.dyn_tree = &raw mut (*s).dyn_ltree as *mut ct_data;
     (*s).l_desc.stat_desc = &raw const static_l_desc;
 
@@ -697,7 +456,7 @@ unsafe fn gen_bitlen(
  * OUT assertion: the field code is set for all tree elements of non
  *     zero code length.
  */
-unsafe fn gen_codes(
+pub unsafe fn gen_codes(
     tree: *mut ct_data, /* the tree to decorate */
     max_code: c_int,    /* largest code with non zero frequency */
     bl_count: *mut u16, /* number of codes at each bit length */
