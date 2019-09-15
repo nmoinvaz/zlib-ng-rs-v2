@@ -79,6 +79,7 @@ pub unsafe fn errno() -> *mut c_int {
 
 /* Diagnostic functions */
 
+#[macro_export]
 macro_rules! Assert {
     ($cond:expr, $msg:expr) => {
         #[cfg(feature = "zlib_debug")]
