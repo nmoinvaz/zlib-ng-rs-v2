@@ -310,7 +310,7 @@ pub unsafe fn crc_fold_copy(s: *mut deflate_state, mut dst: *mut c_uchar, mut sr
     let mut xmm_crc1: __m128i = _mm_loadu_si128(crc0.add(1));
     let mut xmm_crc2: __m128i = _mm_loadu_si128(crc0.add(2));
     let mut xmm_crc3: __m128i = _mm_loadu_si128(crc0.add(3));
-    let mut xmm_crc_part: __m128i = _mm_setzero_si128();
+    let mut xmm_crc_part: __m128i;
 
     'done: {
         'partial: {
@@ -335,6 +335,8 @@ pub unsafe fn crc_fold_copy(s: *mut deflate_state, mut dst: *mut c_uchar, mut sr
                 len -= algn_diff as c_long;
 
                 partial_fold(algn_diff, &mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3, &mut xmm_crc_part);
+            } else {
+                xmm_crc_part = _mm_setzero_si128();
             }
 
             loop {
