@@ -802,15 +802,24 @@ unsafe fn send_all_trees(
         lcodes <= L_CODES as c_int && dcodes <= D_CODES as c_int && blcodes <= BL_CODES as c_int,
         c"too many codes"
     );
+
+    // Temp local variables
+    let mut filled: c_int = (*s).bi_valid;
+    let mut bit_buf: u16 = (*s).bi_buf;
+
     Tracev!("\nbl counts: ");
-    send_bits!(s, lcodes - 257, 5, (*s).bi_buf, (*s).bi_valid); /* not +255 as stated in appnote.txt */
-    send_bits!(s, dcodes - 1,   5, (*s).bi_buf, (*s).bi_valid);
-    send_bits!(s, blcodes - 4,  4, (*s).bi_buf, (*s).bi_valid); /* not -3 as stated in appnote.txt */
+    send_bits!(s, lcodes - 257, 5, bit_buf, filled); /* not +255 as stated in appnote.txt */
+    send_bits!(s, dcodes - 1,   5, bit_buf, filled);
+    send_bits!(s, blcodes - 4,  4, bit_buf, filled); /* not -3 as stated in appnote.txt */
     for rank in 0..blcodes as usize { /* index in bl_order */
         Tracev!("\nbl code {:2} ", bl_order[rank]);
-        send_bits!(s, (*s).bl_tree[bl_order[rank] as usize].dl.len as c_int, 3, (*s).bi_buf, (*s).bi_valid);
+        send_bits!(s, (*s).bl_tree[bl_order[rank] as usize].dl.len as c_int, 3, bit_buf, filled);
     }
     Tracev!("\nbl tree: sent {}", (*s).bits_sent);
+
+    // Store back temp variables
+    (*s).bi_buf = bit_buf;
+    (*s).bi_valid = filled;
 
     send_tree(s, &raw mut (*s).dyn_ltree as *mut ct_data, lcodes - 1); /* literal tree */
     Tracev!("\nlit tree: sent {}", (*s).bits_sent);
