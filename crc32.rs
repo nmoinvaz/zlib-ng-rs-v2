@@ -11,6 +11,7 @@
 
 /* @(#) $Id$ */
 
+use crate::crc32_p::*;
 #[cfg(feature = "x86_pclmulqdq_crc")]
 use crate::crc_folding::*;
 use crate::deflate::deflate_state;
@@ -23,23 +24,8 @@ use core::ffi::c_long;
 use core::ffi::{c_uchar, c_ulong};
 use core::ptr::copy_nonoverlapping;
 
-const GF2_DIM: usize = 32; /* dimension of GF(2) vectors (length of CRC) */
-
-/* ========================================================================= */
-unsafe fn gf2_matrix_times(mut mat: *const u32, mut vec: u32) -> u32 {
-    let mut sum: u32 = 0;
-    while vec != 0 {
-        if vec & 1 != 0 {
-            sum ^= *mat;
-        }
-        vec >>= 1;
-        mat = mat.add(1);
-    }
-    sum
-}
-
 /* crc32.rs -- tables for rapid CRC calculation
- * Generated automatically by crc32.rs
+ * Generated automatically by makecrct.rs
  */
 
 static crc_table: [[u32; 256]; 8] = [
