@@ -495,16 +495,18 @@ pub(crate) use send_debug_trace;
  * unused bits in value.
  */
 macro_rules! send_bits {
-    ($s:expr, $val:expr, $len:expr, $bit_buf:expr, $bits_valid:expr) => {{
-        $crate::deflate::send_debug_trace!($s, $val, $len);
-        if $bits_valid > Buf_size - $len {
-            $bit_buf |= (($val as u16 as c_int) << $bits_valid) as u16;
+    ($s:expr, $t_val:expr, $t_len:expr, $bit_buf:expr, $bits_valid:expr) => {{
+        let val: c_int = $t_val;
+        let len: c_int = $t_len;
+        $crate::deflate::send_debug_trace!($s, val, len);
+        if $bits_valid > Buf_size - len {
+            $bit_buf |= ((val as u16 as c_int) << $bits_valid) as u16;
             put_short($s, $bit_buf);
-            $bit_buf = ($val as u16 as c_int >> (Buf_size - $bits_valid)) as u16;
-            $bits_valid += $len - Buf_size;
+            $bit_buf = (val as u16 as c_int >> (Buf_size - $bits_valid)) as u16;
+            $bits_valid += len - Buf_size;
         } else {
-            $bit_buf |= (($val as u16 as c_int) << $bits_valid) as u16;
-            $bits_valid += $len;
+            $bit_buf |= ((val as u16 as c_int) << $bits_valid) as u16;
+            $bits_valid += len;
         }
     }};
 }
