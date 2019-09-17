@@ -96,6 +96,11 @@ name = "maketrees"
 path = "tools/maketrees.rs"
 test = false
 
+[[bin]]
+name = "makecrct"
+path = "tools/makecrct.rs"
+test = false
+
 # Each feature is the C macro of the same name in upper case.
 [features]
 _largefile64_source = []
@@ -111,7 +116,6 @@ have_builtin_ctzl = []
 inflate_allow_invalid_distance_toofar_arrr = []
 inflate_strict = []
 lib_fuzzing_engine = []
-makecrch = ["dynamic_crc_table"]
 no_divide = []
 no_fseeko = []
 no_gzcompress = []
