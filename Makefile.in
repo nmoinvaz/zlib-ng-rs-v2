@@ -69,7 +69,7 @@ SRCS = $(addprefix $(SRCDIR)/,lib.rs adler32.rs adler32_p.rs arch/arm/adler32_ne
 
 all: static shared
 
-static: example$(EXE) minigzip$(EXE) fuzzers makefixed$(EXE) maketrees$(EXE)
+static: example$(EXE) minigzip$(EXE) fuzzers makefixed$(EXE) maketrees$(EXE) makecrct$(EXE)
 
 shared: $(SHAREDTARGET)
 
@@ -170,6 +170,13 @@ ifneq ($(STRIP),)
 	$(STRIP) $@
 endif
 
+makecrct$(EXE): $(SRCDIR)/tools/makecrct.rs $(STATICLIB)
+	$(CARGO) build $(CARGOFLAGS) --bin makecrct
+	cp $(TARGET)/$@ $@
+ifneq ($(STRIP),)
+	$(STRIP) $@
+endif
+
 install-shared: $(SHAREDTARGET)
 ifneq ($(SHAREDTARGET),)
 	-@if [ ! -d $(DESTDIR)$(sharedlibdir) ]; then mkdir -p $(DESTDIR)$(sharedlibdir); fi
@@ -234,7 +241,7 @@ clean:
 	rm -f *~ example$(EXE) minigzip$(EXE) \
 	   checksum_fuzzer$(EXE) compress_fuzzer$(EXE) example_small_fuzzer$(EXE) example_large_fuzzer$(EXE) \
 	   example_flush_fuzzer$(EXE) example_dict_fuzzer$(EXE) minigzip_fuzzer$(EXE) \
-	   infcover makefixed$(EXE) maketrees$(EXE) \
+	   infcover makefixed$(EXE) maketrees$(EXE) makecrct$(EXE) \
 	   $(STATICLIB) $(IMPORTLIB) dllname.def $(SHAREDLIB) $(SHAREDLIBV) $(SHAREDLIBM) \
 	   foo.gz so_locations \
 	   maketree
