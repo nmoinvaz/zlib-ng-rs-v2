@@ -22,6 +22,8 @@ mod arm;
 mod armfeature;
 mod compress;
 mod crc32;
+#[doc(hidden)]
+pub mod crc32_p;
 #[cfg(all(any(target_arch = "arm", target_arch = "aarch64"), any(target_feature = "crc", feature = "arm_acle_crc_hash")))]
 #[path = "arch/arm/crc32_acle.rs"]
 mod crc32_acle;
