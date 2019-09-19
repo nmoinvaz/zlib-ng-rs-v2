@@ -248,8 +248,8 @@ unsafe fn file_uncompress(file: &OsStr) {
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn LLVMFuzzerTestOneInput(data: *const u8, dataLen: usize) -> c_int {
-    let inFileName = OsStr::new("/tmp/minigzip_fuzzer.out");
-    let outFileName = OsStr::new("/tmp/minigzip_fuzzer.out.gz");
+    let inFileName = OsStr::new("minigzip_fuzzer.out");
+    let outFileName = OsStr::new("minigzip_fuzzer.out.gz");
     let mut outmode: [u8; 20] = [0; 20];
     let mut buf: [c_uchar; BUFLEN];
     let mut offset: u32 = 0;
