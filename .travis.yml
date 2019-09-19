@@ -1,7 +1,12 @@
 language: rust
 cache: cargo
-dist: xenial
 bundler_args: --retry 5
+dist: bionic
+
+env:
+  global:
+    # Shorthand variables
+    - CTEST="ctest -C Release --output-on-failure --max-width 120"
 
 matrix:
   include:
@@ -18,42 +23,33 @@ matrix:
 
     #   cmake
     - os: linux
-      env: BUILDDIR=. TOOL="cmake ." TESTER="ctest --verbose -C Release"
+      env: BUILDDIR=. TOOL="cmake ." TESTER="$CTEST"
     - os: linux
-      env: BUILDDIR=. TOOL="cmake . -DWITH_NEW_STRATEGIES=NO -DWITH_OPTIM=NO" TESTER="ctest --verbose -C Release"
+      env: BUILDDIR=. TOOL="cmake . -DWITH_NEW_STRATEGIES=NO -DWITH_OPTIM=NO" TESTER="$CTEST"
     - os: linux
-      env: BUILDDIR=../build TOOL="cmake ../zlib-ng -DZLIB_COMPAT=ON" TESTER="ctest --verbose -C Release"
+      env: BUILDDIR=../build TOOL="cmake ../zlib-ng -DZLIB_COMPAT=ON" TESTER="$CTEST"
     - os: linux
-      env: BUILDDIR=../build TOOL="cmake ../zlib-ng" TESTER="ctest --verbose -C Release"
-
-    # OSX tests
-    #   configure
-    - os: osx
-      env: BUILDDIR=. TOOL="./configure --warn"
-    - os: osx
-      env: BUILDDIR=../build TOOL="../zlib-ng/configure --warn --zlib-compat"
-    - os: osx
-      env: BUILDDIR=. TOOL="./configure --warn --zlib-compat"
-
-    #   cmake
-    - os: osx
-      env: BUILDDIR=. TOOL="cmake ." TESTER="ctest --verbose -C Release"
-    - os: osx
-      env: BUILDDIR=../build TOOL="cmake ../zlib-ng" TESTER="ctest --verbose -C Release"
+      env: BUILDDIR=../build TOOL="cmake ../zlib-ng" TESTER="$CTEST"
 
 
     # Linux ppc64le
     #   cmake
     - os: linux-ppc64le
+      dist: xenial
       env: BUILDDIR=. TOOL="cmake ."
     - os: linux-ppc64le
-      env: BUILDDIR=../build TOOL="cmake ../zlib-ng -DZLIB_COMPAT=ON" TESTER="ctest --verbose -C Release"
-    - os: linux-ppc64le
-      env: BUILDDIR=../build TOOL="cmake ../zlib-ng" TESTER="ctest --verbose -C Release"
+      dist: xenial
+      env: BUILDDIR=../build TOOL="cmake ../zlib-ng -DZLIB_COMPAT=ON -DWITH_NEW_STRATEGIES=NO -DWITH_OPTIM=NO" TESTER="$CTEST"
 
     #   configure
     - os: linux-ppc64le
+      dist: xenial
       env: BUILDDIR=. TOOL="./configure --warn --zlib-compat"
+
+    #   cmake
+    - os: linux-ppc64le
+      dist: xenial
+      env: BUILDDIR=. TOOL="cmake ." TESTER="$CTEST"
 
 
     # Linux AARCH64, cross compiled + qemu
@@ -66,6 +62,7 @@ matrix:
             - gcc-aarch64-linux-gnu
             - libc-dev-arm64-cross
       # For all aarch64 implementations NEON is mandatory, while crypto/crc are not.
+      # So for aarch64 NEON should be automatically enabled, and "acle" should be explicitly defined
       env: CHOST=aarch64-linux-gnu RUST_TARGET=aarch64-unknown-linux-gnu BUILDDIR=. TOOL="./configure --warn"
     - os: linux
       addons:
@@ -121,6 +118,25 @@ matrix:
             - gcc-arm-linux-gnueabi
             - libc-dev-armel-cross
       env: CHOST=arm-linux-gnueabi RUST_TARGET=arm-unknown-linux-gnueabi BUILDDIR=. TOOL="./configure --warn --zlib-compat"
+
+
+    # OSX tests
+    #   configure
+    - os: osx
+      env: BUILDDIR=. TOOL="./configure --warn"
+    - os: osx
+      env: BUILDDIR=../build TOOL="../zlib-ng/configure --warn --zlib-compat"
+    - os: osx
+      env: BUILDDIR=. TOOL="./configure --warn --zlib-compat"
+
+    #   cmake
+    - os: osx
+      env: BUILDDIR=. TOOL="cmake ." TESTER="$CTEST"
+    - os: osx
+      env: BUILDDIR=../build TOOL="cmake ../zlib-ng" TESTER="$CTEST"
+
+
+
 
 before_script:
   - if [ -n "$RUST_TARGET" ]; then rustup target add $RUST_TARGET;
