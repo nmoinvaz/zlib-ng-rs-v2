@@ -635,7 +635,10 @@ unsafe fn test_deflate_copy(compr: &mut [c_uchar]) {
     }
 
     err = deflateEnd(&mut c_stream);
-    CHECK_ERR!(err, "deflateEnd");
+    CHECK_ERR!(err, "deflateEnd original");
+
+    err = deflateEnd(&mut c_stream_copy);
+    CHECK_ERR!(err, "deflateEnd copy");
 }
 
 /* ===========================================================================
