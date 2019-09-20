@@ -104,7 +104,6 @@ if(WITH_NATIVE_INSTRUCTIONS)
     set(NATIVEFLAG "-C target-cpu=native")
     string(APPEND CMAKE_Rust_FLAGS " ${NATIVEFLAG}")
 endif()
-endif()
 
 #
 # Check to see if we have large file support
@@ -153,25 +152,27 @@ endif()
 
 add_debug_feature(zlib_debug)
 
-# Check whether compiler supports SSE2 instrinics
-check_target_feature(sse2 HAVE_SSE2_INTRIN)
+if(BASEARCH_X86_FOUND)
+    # Check whether compiler supports SSE2 instrinics
+    check_target_feature(sse2 HAVE_SSE2_INTRIN)
 
-# Check whether compiler supports SSE4 CRC inline asm
-check_target_feature(sse4.2 HAVE_SSE42CRC_INLINE_ASM)
-# Check whether compiler supports SSE4 CRC instrinics
-check_target_feature(sse4.2 HAVE_SSE42CRC_INTRIN)
+    # Check whether compiler supports SSE4 CRC inline asm
+    check_target_feature(sse4.2 HAVE_SSE42CRC_INLINE_ASM)
+    # Check whether compiler supports SSE4 CRC instrinics
+    check_target_feature(sse4.2 HAVE_SSE42CRC_INTRIN)
 
-# Check whether compiler supports PCLMULQDQ intrinics
-if(NOT (APPLE AND ${ARCH} MATCHES "i386"))
-    # The pclmul code currently crashes on Mac in 32bit mode. Avoid for now.
-    check_target_feature(pclmulqdq HAVE_PCLMULQDQ_INTRIN)
-else()
-    set(HAVE_PCLMULQDQ_INTRIN NO)
-endif()
+    # Check whether compiler supports PCLMULQDQ intrinics
+    if(NOT (APPLE AND ${ARCH} MATCHES "i386"))
+        # The pclmul code currently crashes on Mac in 32bit mode. Avoid for now.
+        check_target_feature(pclmulqdq HAVE_PCLMULQDQ_INTRIN)
+    else()
+        set(HAVE_PCLMULQDQ_INTRIN NO)
+    endif()
 
-# FORCE_SSE2 option will only be shown if HAVE_SSE2_INTRIN is true
-if("${ARCH}" MATCHES "i[3-6]86")
-    cmake_dependent_option(FORCE_SSE2 "Always assume CPU is SSE2 capable" OFF "HAVE_SSE2_INTRIN" OFF)
+    # FORCE_SSE2 option will only be shown if HAVE_SSE2_INTRIN is true
+    if("${ARCH}" MATCHES "i[3-6]86")
+        cmake_dependent_option(FORCE_SSE2 "Always assume CPU is SSE2 capable" OFF "HAVE_SSE2_INTRIN" OFF)
+    endif()
 endif()
 
 #
@@ -181,25 +182,14 @@ if(NOT WITH_NEW_STRATEGIES)
     add_feature(no_medium_strategy)
 endif()
 
-#
-# Macro to add either the given intrinsics option to the global compiler options,
-# or ${NATIVEFLAG} (-C target-cpu=native) if that is appropriate and possible.
-# An alternative version of this macro would take a file argument, and set ${flag}
-# only for that file as opposed to ${NATIVEFLAG} globally, to limit side-effect of
-# using ${flag} globally.
-#
-macro(add_intrinsics_option flag)
-    if(WITH_NATIVE_INSTRUCTIONS AND NATIVEFLAG)
-        string(APPEND CMAKE_Rust_FLAGS " ${NATIVEFLAG}")
-    endif()
-endmacro()
-
 set(ZLIB_ARCH_SRCS)
 set(ARCHDIR "arch/generic")
 if(BASEARCH_X86_FOUND)
     set(ARCHDIR "arch/x86")
     add_feature(unaligned_ok)
-    add_feature_info(SSE2 1 "Support the SSE2 instruction set")
+    if(NOT ${ARCH} MATCHES "x86_64")
+        add_feature_info(SSE2 1 "Support the SSE2 instruction set")
+    endif()
 elseif(BASEARCH_ARM_FOUND)
     set(ARCHDIR "arch/arm")
     add_feature(unaligned_ok)
@@ -222,10 +212,6 @@ if(WITH_OPTIM)
             list(APPEND ZLIB_ARCH_SRCS ${ARCHDIR}/crc32_acle.rs ${ARCHDIR}/insert_string_acle.rs)
             add_feature(arm_acle_crc_hash)
             string(APPEND CMAKE_Rust_FLAGS " -C target-feature=+crc")
-            # For ARM aarch64, we need to check WITH_NEON first
-            if("${ARCH}" MATCHES "arm" OR NOT WITH_NEON)
-                add_intrinsics_option("${ACLEFLAG}")
-            endif()
             add_feature_info(ACLE_CRC 1 "Support CRC hash generation using the ACLE instruction set")
         endif()
     elseif(BASEARCH_X86_FOUND)
