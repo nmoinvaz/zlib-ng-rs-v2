@@ -105,6 +105,7 @@ test = false
 [features]
 _largefile64_source = []
 arm_acle_crc_hash = []
+arm_getauxval = []
 arm_neon_adler32 = []
 arm_nocheck_acle = []
 arm_nocheck_neon = []
