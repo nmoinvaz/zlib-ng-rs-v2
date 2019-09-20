@@ -620,72 +620,101 @@ arm | armv[3467]l | armv4b | armv4tl | armv5tel | armv5tejl | armv[67]hl | armv7
   test $cross -eq 1 && QEMU_ARCH=arm
   ARCHDIR=arch/arm
 
+  if test $without_optimizations -eq 0; then
+    CARGOFLAGS="$CARGOFLAGS --features arm_getauxval"
+  fi
+
   case "$ARCH" in
   armv[345]*)
-    if test $buildacle -eq 1; then
-      echo ACLE support not available
-    fi
-    if test $buildneon -eq 1; then
-      echo NEON support not available
+    if test $without_optimizations -eq 0; then
+      if test $buildacle -eq 1; then
+        echo ACLE support not available
+      fi
+
+      if test $buildneon -eq 1; then
+        echo NEON support not available
+      fi
     fi;;
   armv6l | armv6hl)
-    if test $buildacle -eq 1; then
-      echo ACLE support not available
-    fi
-    if test $buildneon -eq 1; then
-      echo NEON support not available
-    fi
-    CARGOFLAGS="$CARGOFLAGS --features unaligned_ok";;
-  arm | armv7*)
-    if test $buildacle -eq 1; then
-      echo ACLE support not available
-    fi
-    if test $buildneon -eq 1; then
-      CARGOFLAGS="$CARGOFLAGS --features arm_neon_adler32"
-    fi
-    if test $buildneon -eq 1 && test $native -eq 0 && test $cover -eq 0; then
-      RUSTFLAGS="$RUSTFLAGS -Ctarget-feature=+neon"
-    fi
-    CARGOFLAGS="$CARGOFLAGS --features unaligned_ok";;
-  armv8-a | armv8-a+simd)
-    if test $buildacle -eq 1; then
-      echo ACLE support not available
-    fi
-    if test $buildneon -eq 1; then
-      if test $NEON_AVAILABLE -eq 1 && test $native -eq 0 && test $cover -eq 0; then
-        RUSTFLAGS="$RUSTFLAGS -Ctarget-feature=+neon"
+    CARGOFLAGS="$CARGOFLAGS --features unaligned_ok"
+
+    if test $without_optimizations -eq 0; then
+      if test $buildacle -eq 1; then
+        echo ACLE support not available
       fi
-      CARGOFLAGS="$CARGOFLAGS --features arm_neon_adler32"
-    fi
-    CARGOFLAGS="$CARGOFLAGS --features unaligned_ok";;
+
+      if test $buildneon -eq 1; then
+        echo NEON support not available
+      fi
+    fi;;
+  arm | armv7*)
+    CARGOFLAGS="$CARGOFLAGS --features unaligned_ok"
+
+    if test $without_optimizations -eq 0; then
+      if test $buildacle -eq 1; then
+        echo ACLE support not available
+      fi
+
+      if test $buildneon -eq 1; then
+        if test $native -eq 0 && test $cover -eq 0; then
+          RUSTFLAGS="$RUSTFLAGS -Ctarget-feature=+neon"
+        fi
+        CARGOFLAGS="$CARGOFLAGS --features arm_neon_adler32"
+      fi
+    fi;;
+  armv8-a | armv8-a+simd)
+    CARGOFLAGS="$CARGOFLAGS --features unaligned_ok"
+
+    if test $without_optimizations -eq 0; then
+      if test $buildacle -eq 1; then
+        echo ACLE support not available
+      fi
+
+      if test $buildneon -eq 1; then
+        if test $NEON_AVAILABLE -eq 1 && test $native -eq 0 && test $cover -eq 0; then
+          RUSTFLAGS="$RUSTFLAGS -Ctarget-feature=+neon"
+        fi
+        CARGOFLAGS="$CARGOFLAGS --features arm_neon_adler32"
+      fi
+    fi;;
   armv8-a+crc | armv8-a+crc+simd | armv8.[1234]-a | armv8.[1234]-a+simd)
-    if test $buildneon -eq 1; then
-      CARGOFLAGS="$CARGOFLAGS --features arm_neon_adler32"
-    fi
+    CARGOFLAGS="$CARGOFLAGS --features unaligned_ok"
+
     if test $native -eq 0 && test $cover -eq 0; then
-      if test $buildneon -eq 1 && test $NEON_AVAILABLE -eq 1; then
+      if test $without_optimizations -eq 0 && test $buildneon -eq 1 && test $NEON_AVAILABLE -eq 1; then
         RUSTFLAGS="$RUSTFLAGS -Ctarget-feature=+crc,+neon"
       else
         RUSTFLAGS="$RUSTFLAGS -Ctarget-feature=+crc"
       fi
     fi
-    CARGOFLAGS="$CARGOFLAGS --features arm_acle_crc_hash,unaligned_ok";;
+
+    if test $without_optimizations -eq 0; then
+      CARGOFLAGS="$CARGOFLAGS --features arm_acle_crc_hash"
+
+      if test $buildneon -eq 1; then
+        CARGOFLAGS="$CARGOFLAGS --features arm_neon_adler32"
+      fi
+    fi;;
   esac;;
 
 # 64-bit ARM specific optimizations
 aarch64)
   test $cross -eq 1 && QEMU_ARCH=aarch64
   ARCHDIR=arch/arm
-  if test $buildacle -eq 1; then
-    if test $native -eq 0 && test $cover -eq 0; then
-      RUSTFLAGS="$RUSTFLAGS -Ctarget-feature=+crc"
+
+  CARGOFLAGS="$CARGOFLAGS --features unaligned_ok"
+
+  if test $without_optimizations -eq 0; then
+    CARGOFLAGS="$CARGOFLAGS --features arm_getauxval"
+
+    if test $buildacle -eq 1; then
+      CARGOFLAGS="$CARGOFLAGS --features arm_acle_crc_hash"
     fi
-    CARGOFLAGS="$CARGOFLAGS --features arm_acle_crc_hash"
-  fi
-  if test $buildneon -eq 1; then
-    CARGOFLAGS="$CARGOFLAGS --features arm_neon_adler32"
-  fi
-  CARGOFLAGS="$CARGOFLAGS --features unaligned_ok";;
+
+    if test $buildneon -eq 1; then
+      CARGOFLAGS="$CARGOFLAGS --features arm_neon_adler32"
+    fi
+  fi;;
 
 powerpc)
   test $cross -eq 1 && QEMU_ARCH=ppc;;
@@ -694,13 +723,17 @@ powerpc64)
 s390x)
   test $cross -eq 1 && QEMU_ARCH=s390x
   ARCHDIR=arch/s390
-  if test $builddfltccdeflate -eq 1; then
-    CARGOFLAGS="$CARGOFLAGS --features s390_dfltcc_deflate"
-    ARCH="${ARCH}+dfltcc-deflate"
-  fi
-  if test $builddfltccinflate -eq 1; then
-    CARGOFLAGS="$CARGOFLAGS --features s390_dfltcc_inflate"
-    ARCH="${ARCH}+dfltcc-inflate"
+
+  if test $without_optimizations -eq 0; then
+    if test $builddfltccdeflate -eq 1; then
+      CARGOFLAGS="$CARGOFLAGS --features s390_dfltcc_deflate"
+      ARCH="${ARCH}+dfltcc-deflate"
+    fi
+
+    if test $builddfltccinflate -eq 1; then
+      CARGOFLAGS="$CARGOFLAGS --features s390_dfltcc_inflate"
+      ARCH="${ARCH}+dfltcc-inflate"
+    fi
   fi;;
 *)
   test $cross -eq 1 && QEMU_ARCH=$ARCH;;
