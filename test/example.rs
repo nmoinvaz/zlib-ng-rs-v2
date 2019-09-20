@@ -110,7 +110,7 @@ unsafe fn test_gzio(
         }
         strcpy(uncompr, c"garbage");
 
-        if gzread(file, uncompr.as_mut_ptr() as *mut c_void, uncomprLen as c_uint) as usize != len {
+        if gzread(file, uncompr.as_mut_ptr() as *mut c_void, uncomprLen as c_uint) != len as c_int {
             eprintln!("gzread err: {}", CStr::from_ptr(gzerror(file, &mut err)).to_string_lossy());
             exit(1);
         }
@@ -553,7 +553,7 @@ unsafe fn test_dict_inflate(compr: &mut [c_uchar], uncompr: &mut [c_uchar]) {
 /* ===========================================================================
  * Test deflateBound() with small buffers
  */
-unsafe fn test_deflate_bound(_compr: &mut [c_uchar]) {
+unsafe fn test_deflate_bound() {
     let mut c_stream: z_stream = std::mem::zeroed(); /* compression stream */
     let mut err: c_int;
     let len: c_uint = hello.count_bytes() as c_uint + 1;
@@ -714,8 +714,7 @@ unsafe fn test_deflate_pending(compr: &mut [c_uchar]) {
     err = deflatePending(&mut c_stream, &mut ped, &mut bits);
     CHECK_ERR!(err, "deflatePending");
 
-    #[allow(unused_comparisons)]
-    if bits >= 0 && bits <= 7 && ped >= 0 {
+    if bits >= 0 && bits <= 7 {
         println!("deflatePending(): OK");
     } else {
         println!("deflatePending(): error");
@@ -938,7 +937,7 @@ fn main() {
         test_dict_deflate(&mut compr[..comprLen as usize]);
         test_dict_inflate(&mut compr[..comprLen as usize], &mut uncompr);
 
-        test_deflate_bound(&mut compr[..comprLen as usize]);
+        test_deflate_bound();
         test_deflate_copy(&mut compr[..comprLen as usize]);
         test_deflate_get_dict(&mut compr[..comprLen as usize]);
         test_deflate_set_header(&mut compr[..comprLen as usize]);
