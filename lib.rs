@@ -14,10 +14,10 @@ mod adler32;
 ))]
 #[path = "arch/arm/adler32_neon.rs"]
 mod adler32_neon;
-#[cfg(any(target_arch = "arm", target_arch = "aarch64"))]
+#[cfg(feature = "arm_getauxval")]
 #[path = "arch/arm/arm.rs"]
 mod arm;
-#[cfg(any(target_arch = "arm", target_arch = "aarch64"))]
+#[cfg(feature = "arm_getauxval")]
 #[path = "arch/arm/armfeature.rs"]
 mod armfeature;
 mod compress;
@@ -55,7 +55,7 @@ mod dfltcc_inflate;
 #[cfg(all(feature = "unaligned_ok", target_env = "msvc"))]
 mod fallback_builtins;
 mod functable;
-#[cfg(any(target_arch = "arm", target_arch = "aarch64"))]
+#[cfg(feature = "arm_getauxval")]
 #[path = "arch/arm/fill_window_arm.rs"]
 mod fill_window_arm;
 #[cfg(feature = "x86_sse2")]
