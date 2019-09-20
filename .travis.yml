@@ -112,7 +112,7 @@ matrix:
             - qemu
             - gcc-arm-linux-gnueabi
             - libc-dev-armel-cross
-      env: CHOST=arm-linux-gnueabi RUST_TARGET=arm-unknown-linux-gnueabi BUILDDIR=. TOOL="./configure"
+      env: CHOST=arm-linux-gnueabi RUST_TARGET=arm-unknown-linux-gnueabi BUILDDIR=. TOOL="./configure --warn"
     - os: linux
       addons:
         apt:
@@ -120,7 +120,7 @@ matrix:
             - qemu
             - gcc-arm-linux-gnueabi
             - libc-dev-armel-cross
-      env: CHOST=arm-linux-gnueabi RUST_TARGET=arm-unknown-linux-gnueabi BUILDDIR=. TOOL="./configure --zlib-compat"
+      env: CHOST=arm-linux-gnueabi RUST_TARGET=arm-unknown-linux-gnueabi BUILDDIR=. TOOL="./configure --warn --zlib-compat"
 
 before_script:
   - if [ -n "$RUST_TARGET" ]; then rustup target add $RUST_TARGET;
@@ -128,3 +128,8 @@ before_script:
       export CARGO_TARGET_$(echo $RUST_TARGET | tr a-z- A-Z_)_LINKER=$CHOST-gcc; fi
 
 script: mkdir -p $BUILDDIR && cd $BUILDDIR && $TOOL && make -j2 && ${TESTER:-make test}
+
+after_failure:
+  - cd $BUILDDIR
+  - cat CMakeFiles/CMakeError.log || true
+  - cat configure.log || true
