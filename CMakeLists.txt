@@ -1,4 +1,5 @@
 cmake_minimum_required(VERSION 4.4)
+message(STATUS "Using CMake version ${CMAKE_VERSION}")
 
 set(CMAKE_MACOSX_RPATH 1)
 
@@ -33,6 +34,12 @@ include(CheckFunctionExists)
 include(CMakeDependentOption)
 include(FeatureSummary)
 
+include(cmake/archdetect.cmake)
+
+if(CMAKE_TOOLCHAIN_FILE)
+    message(STATUS "Using CMake toolchain: ${CMAKE_TOOLCHAIN_FILE}")
+endif()
+
 # Make sure we use an appropriate BUILD_TYPE by default, "Release" to be exact
 # this should select the maximum generic optimisation on the current platform (i.e. -O3 for gcc/clang)
 if(NOT CMAKE_BUILD_TYPE)
@@ -42,19 +49,6 @@ if(NOT CMAKE_BUILD_TYPE)
     add_feature_info(CMAKE_BUILD_TYPE 1 "Build type: ${CMAKE_BUILD_TYPE} (default)")
 else()
     add_feature_info(CMAKE_BUILD_TYPE 1 "Build type: ${CMAKE_BUILD_TYPE} (selected)")
-endif()
-
-if(CMAKE_OSX_ARCHITECTURES)
-    # If multiple architectures are requested (universal build), pick only the first
-    list(GET CMAKE_OSX_ARCHITECTURES 0 ARCH)
-else()
-    if(NOT ARCH)
-        set(ARCH ${CMAKE_SYSTEM_PROCESSOR})
-    endif()
-endif()
-message(STATUS "Architecture: ${ARCH}")
-if(CMAKE_TOOLCHAIN_FILE)
-    message(STATUS "Using cmake toolchain: ${CMAKE_TOOLCHAIN_FILE}")
 endif()
 
 #
@@ -70,10 +64,10 @@ option(WITH_OPTIM "Build with optimisation" ON)
 option(WITH_NEW_STRATEGIES "Use new strategies" ON)
 option(WITH_NATIVE_INSTRUCTIONS
     "Instruct the compiler to use the full instruction set on this host (rustc -C target-cpu=native)" OFF)
-if("${ARCH}" MATCHES "arm" OR "${ARCH}" MATCHES "aarch64")
+if(BASEARCH_ARM_FOUND)
     option(WITH_ACLE "Build with ACLE CRC" ON)
     option(WITH_NEON "Build with NEON intrinsics" ON)
-elseif("${ARCH}" MATCHES "s390x")
+elseif(BASEARCH_S360_FOUND AND "${ARCH}" MATCHES "s390x")
     option(WITH_DFLTCC_DEFLATE "Use DEFLATE CONVERSION CALL instruction for compression on IBM Z" OFF)
     option(WITH_DFLTCC_INFLATE "Use DEFLATE CONVERSION CALL instruction for decompression on IBM Z" OFF)
 endif()
@@ -85,7 +79,7 @@ add_feature_info(WITH_SANITIZERS WITH_SANITIZERS "Build with address sanitizer a
 add_feature_info(WITH_MSAN WITH_MSAN "Build with memory sanitizer")
 add_feature_info(WITH_FUZZERS WITH_FUZZERS "Build test/fuzz")
 add_feature_info(WITH_NEW_STRATEGIES WITH_NEW_STRATEGIES "Use new strategies")
-if("${ARCH}" MATCHES "arm" OR "${ARCH}" MATCHES "aarch64")
+if(BASEARCH_ARM_FOUND)
     add_feature_info(WITH_ACLE WITH_ACLE "Build with ACLE CRC")
     add_feature_info(WITH_NEON WITH_NEON "Build with NEON intrinsics")
 endif()
@@ -109,6 +103,7 @@ endif()
 if(WITH_NATIVE_INSTRUCTIONS)
     set(NATIVEFLAG "-C target-cpu=native")
     string(APPEND CMAKE_Rust_FLAGS " ${NATIVEFLAG}")
+endif()
 endif()
 
 #
@@ -184,25 +179,37 @@ if(NOT WITH_NEW_STRATEGIES)
     add_feature(no_medium_strategy)
 endif()
 
+#
+# Macro to add either the given intrinsics option to the global compiler options,
+# or ${NATIVEFLAG} (-C target-cpu=native) if that is appropriate and possible.
+# An alternative version of this macro would take a file argument, and set ${flag}
+# only for that file as opposed to ${NATIVEFLAG} globally, to limit side-effect of
+# using ${flag} globally.
+#
+macro(add_intrinsics_option flag)
+    if(WITH_NATIVE_INSTRUCTIONS AND NATIVEFLAG)
+        string(APPEND CMAKE_Rust_FLAGS " ${NATIVEFLAG}")
+    endif()
+endmacro()
+
 set(ZLIB_ARCH_SRCS)
 set(ARCHDIR "arch/generic")
-if("${ARCH}" MATCHES "x86_64" OR "${ARCH}" MATCHES "AMD64" OR "${ARCH}" MATCHES "i[3-6]86")
+if(BASEARCH_X86_FOUND)
     set(ARCHDIR "arch/x86")
     add_feature(unaligned_ok)
     add_feature_info(SSE2 1 "Support the SSE2 instruction set")
-elseif("${ARCH}" MATCHES "arm" OR "${ARCH}" MATCHES "aarch64")
+elseif(BASEARCH_ARM_FOUND)
     set(ARCHDIR "arch/arm")
     add_feature(unaligned_ok)
-elseif("${ARCH}" MATCHES "s390x")
+elseif(BASEARCH_S360_FOUND AND "${ARCH}" MATCHES "s390x")
     set(ARCHDIR "arch/s390")
 else()
     message(STATUS "No optimized architecture: using ${ARCHDIR}")
 endif()
-if("${ARCH}" MATCHES "arm" OR "${ARCH}" MATCHES "aarch64")
-    list(APPEND ZLIB_ARCH_SRCS ${ARCHDIR}/armfeature.rs ${ARCHDIR}/fill_window_arm.rs)
-endif()
+
 if(WITH_OPTIM)
-    if("${ARCH}" MATCHES "arm" OR "${ARCH}" MATCHES "aarch64")
+    if(BASEARCH_ARM_FOUND)
+        list(APPEND ZLIB_ARCH_SRCS ${ARCHDIR}/armfeature.rs ${ARCHDIR}/fill_window_arm.rs)
         if(WITH_NEON)
             list(APPEND ZLIB_ARCH_SRCS ${ARCHDIR}/adler32_neon.rs)
             add_feature(arm_neon_adler32)
@@ -213,9 +220,13 @@ if(WITH_OPTIM)
             list(APPEND ZLIB_ARCH_SRCS ${ARCHDIR}/crc32_acle.rs ${ARCHDIR}/insert_string_acle.rs)
             add_feature(arm_acle_crc_hash)
             string(APPEND CMAKE_Rust_FLAGS " -C target-feature=+crc")
+            # For ARM aarch64, we need to check WITH_NEON first
+            if("${ARCH}" MATCHES "arm" OR NOT WITH_NEON)
+                add_intrinsics_option("${ACLEFLAG}")
+            endif()
             add_feature_info(ACLE_CRC 1 "Support CRC hash generation using the ACLE instruction set")
         endif()
-    elseif("${ARCHDIR}" MATCHES "arch/x86")
+    elseif(BASEARCH_X86_FOUND)
         add_feature(x86_cpuid)
         list(APPEND ZLIB_ARCH_SRCS ${ARCHDIR}/x86.rs)
         if(HAVE_SSE42CRC_INLINE_ASM OR HAVE_SSE42CRC_INTRIN)
@@ -246,7 +257,7 @@ if(WITH_OPTIM)
             list(APPEND ZLIB_ARCH_SRCS ${ARCHDIR}/crc_folding.rs)
             add_feature_info(PCLMUL_CRC 1 "Support CRC hash generation using PCLMULQDQ")
         endif()
-    elseif("${ARCH}" MATCHES "s390x")
+    elseif(BASEARCH_S360_FOUND AND "${ARCH}" MATCHES "s390x")
         if(WITH_DFLTCC_DEFLATE OR WITH_DFLTCC_INFLATE)
             list(APPEND ZLIB_ARCH_SRCS ${ARCHDIR}/dfltcc_common.rs)
         endif()
@@ -304,7 +315,7 @@ set(ZLIB_GZFILE_SRCS
     gzwrite.rs
 )
 
-set(ZLIB_ALL_SRCS ${ZLIB_SRCS} ${ZLIB_ARCH_SRCS} 
+set(ZLIB_ALL_SRCS ${ZLIB_SRCS} ${ZLIB_ARCH_SRCS}
     ${ZLIB_PUBLIC_HDRS} ${ZLIB_PRIVATE_HDRS})
 if(WITH_GZFILEOP)
     list(APPEND ZLIB_ALL_SRCS ${ZLIB_GZFILE_SRCS})
