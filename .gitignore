@@ -48,7 +48,7 @@ foo.gz
 CMakeCache.txt
 CMakeFiles
 Testing
-*.cmake
+/*.cmake
 *.stackdump
 *._h
 ztest*
