@@ -390,7 +390,7 @@ pub unsafe fn zng_inflate_fast(
                                 if dist >= len || dist >= INFFAST_CHUNKSIZE {
                                     out = chunkcopy(out, out.wrapping_sub(dist as usize), len);
                                 } else {
-                                    out = chunkmemset(out, dist, len);
+                                    out = chunkmemsetsafe(out, dist, len, len);
                                 }
                             }
                             #[cfg(not(any(
