@@ -288,7 +288,7 @@ mod inffast_chunk {
 
     #[inline]
     pub unsafe fn chunkmemsetsafe(mut out: *mut c_uchar, dist: c_uint, mut len: c_uint, left: c_uint) -> *mut c_uchar {
-        if left < 3 * INFFAST_CHUNKSIZE {
+        if len < size_of::<u64>() as c_uint || left < 3 * INFFAST_CHUNKSIZE {
             while len > 0 {
                 *out = *out.wrapping_sub(dist as usize);
                 out = out.add(1);
