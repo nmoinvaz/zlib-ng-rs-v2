@@ -199,6 +199,7 @@ endif()
 
 if(WITH_OPTIM)
     if(BASEARCH_ARM_FOUND)
+        add_feature(arm_getauxval)
         list(APPEND ZLIB_ARCH_SRCS ${ARCHDIR}/armfeature.rs ${ARCHDIR}/fill_window_arm.rs)
         if(WITH_NEON)
             list(APPEND ZLIB_ARCH_SRCS ${ARCHDIR}/adler32_neon.rs)
