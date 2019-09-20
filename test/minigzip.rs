@@ -281,13 +281,14 @@ unsafe fn stdout_file() -> File {
  */
 
 fn main() {
-    let mut argv = std::env::args_os().peekable();
+    let argv: Vec<OsString> = std::env::args_os().collect();
     let mut copyout = false;
     let mut uncompr = false;
+    let mut i = 0;
     let mut file: gzFile;
     let mut outmode = *b"wb6 \0";
 
-    prog.set(argv.next().unwrap_or_default().to_string_lossy().into_owned()).unwrap();
+    prog.set(argv[i].to_string_lossy().into_owned()).unwrap();
     let bname = prog.get().unwrap().rsplit('/').next().unwrap();
 
     if bname == "gunzip" {
@@ -297,8 +298,9 @@ fn main() {
         uncompr = true;
     }
 
-    while let Some(arg) = argv.peek() {
-        let arg = arg.as_encoded_bytes();
+    i = 1;
+    while i < argv.len() {
+        let arg = argv[i].as_encoded_bytes();
         if arg == b"-c" {
             copyout = true;
         } else if arg == b"-d" {
@@ -314,13 +316,13 @@ fn main() {
         } else {
             break;
         }
-        argv.next();
+        i += 1;
     }
     if outmode[3] == b' ' {
         outmode[3] = 0;
     }
     unsafe {
-        if argv.peek().is_none() {
+        if i == argv.len() {
             set_binary_mode(0);
             set_binary_mode(1);
             if uncompr {
@@ -340,22 +342,22 @@ fn main() {
             if copyout {
                 set_binary_mode(1);
             }
-            for arg in argv {
+            while i < argv.len() {
                 if uncompr {
                     if copyout {
-                        file = gzopen(c_string(&arg).as_ptr(), c"rb".as_ptr());
+                        file = gzopen(c_string(&argv[i]).as_ptr(), c"rb".as_ptr());
                         if file.is_null() {
-                            eprintln!("{}: can't gzopen {}", prog.get().unwrap(), arg.to_string_lossy());
+                            eprintln!("{}: can't gzopen {}", prog.get().unwrap(), argv[i].to_string_lossy());
                         } else {
                             gz_uncompress(file, stdout_file());
                         }
                     } else {
-                        file_uncompress(&arg);
+                        file_uncompress(&argv[i]);
                     }
                 } else {
                     if copyout {
-                        match File::open(&arg) {
-                            Err(err) => eprintln!("{}: {}", arg.to_string_lossy(), err),
+                        match File::open(&argv[i]) {
+                            Err(err) => eprintln!("{}: {}", argv[i].to_string_lossy(), err),
                             Ok(r#in) => {
                                 file = gzdopen(1, outmode.as_ptr() as *const c_char);
                                 if file.is_null() {
@@ -366,9 +368,10 @@ fn main() {
                             }
                         }
                     } else {
-                        file_compress(&arg, &outmode);
+                        file_compress(&argv[i], &outmode);
                     }
                 }
+                i += 1;
             }
         }
     }
