@@ -259,7 +259,7 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
              * is limited to the lookahead, so the output of deflate is not
              * affected by the uninitialized values.
              */
-            if likely(ushort!(r#match.add(best_len as usize).sub(1)) != scan_end) {
+            if LIKELY(ushort!(r#match.add(best_len as usize).sub(1)) != scan_end) {
                 break 'next;
             }
             if ushort!(r#match) != scan_start {
@@ -497,7 +497,7 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
          */
         loop {
             r#match = window.add(cur_match as usize);
-            if likely(ushort!(r#match.add(best_len as usize).sub(1)) != scan_end
+            if LIKELY(ushort!(r#match.add(best_len as usize).sub(1)) != scan_end
                 || ushort!(r#match) != scan_start) {
                 cur_match = *prev.add((cur_match & wmask) as usize) as IPos;
                 if cur_match <= limit {
