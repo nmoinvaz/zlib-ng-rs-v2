@@ -142,7 +142,7 @@ pub unsafe fn fill_window_arm(s: *mut deflate_state) {
 
             (*s).ins_h = *(*s).window.add(str as usize) as c_uint;
 
-            if unlikely((*s).lookahead < MIN_MATCH) {
+            if UNLIKELY((*s).lookahead < MIN_MATCH) {
                 insert_cnt = insert_cnt + (*s).lookahead - MIN_MATCH;
             }
             slen = insert_cnt;

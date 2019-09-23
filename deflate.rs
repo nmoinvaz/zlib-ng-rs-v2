@@ -2008,7 +2008,7 @@ pub unsafe fn fill_window_c(s: *mut deflate_state) {
             }
             const _: () = assert!(MIN_MATCH == 3, "Call insert_string() MIN_MATCH-3 more times");
             let count: c_uint;
-            if unlikely((*s).lookahead == 1) {
+            if UNLIKELY((*s).lookahead == 1) {
                 count = (*s).insert - 1;
             } else {
                 count = (*s).insert;
