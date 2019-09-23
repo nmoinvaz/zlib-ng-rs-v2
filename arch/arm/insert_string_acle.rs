@@ -23,7 +23,7 @@ pub unsafe fn insert_string_acle(s: *mut deflate_state, str: Pos, count: c_uint)
     let lp: Pos;
     let mut ret: Pos;
 
-    if unlikely(count == 0) {
+    if UNLIKELY(count == 0) {
         return *(*s).prev.add((str as c_uint & (*s).w_mask) as usize);
     }
 
