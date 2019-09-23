@@ -58,7 +58,7 @@ unsafe fn emit_match(s: *mut deflate_state, mut r#match: r#match) -> c_int {
 }
 
 unsafe fn insert_match(s: *mut deflate_state, mut r#match: r#match) {
-    if unlikely((*s).lookahead <= r#match.match_length + MIN_MATCH) {
+    if UNLIKELY((*s).lookahead <= r#match.match_length + MIN_MATCH) {
         return;
     }
 
@@ -103,7 +103,7 @@ unsafe fn insert_match(s: *mut deflate_state, mut r#match: r#match) {
         r#match.strstart += 1;
         #[cfg(feature = "not_tweak_compiler")]
         loop {
-            if likely(r#match.strstart >= r#match.orgstart) {
+            if LIKELY(r#match.strstart >= r#match.orgstart) {
                 (functable.get().insert_string)(s, r#match.strstart as Pos, 1);
             }
             r#match.strstart += 1;
@@ -117,8 +117,8 @@ unsafe fn insert_match(s: *mut deflate_state, mut r#match: r#match) {
         }
         #[cfg(not(feature = "not_tweak_compiler"))]
         {
-            if likely(r#match.strstart >= r#match.orgstart) {
-                if likely(r#match.strstart + r#match.match_length - 1 >= r#match.orgstart) {
+            if LIKELY(r#match.strstart >= r#match.orgstart) {
+                if LIKELY(r#match.strstart + r#match.match_length - 1 >= r#match.orgstart) {
                     (functable.get().insert_string)(s, r#match.strstart as Pos, r#match.match_length);
                 } else {
                     (functable.get().insert_string)(s, r#match.strstart as Pos, r#match.orgstart - r#match.strstart + 1);
@@ -158,11 +158,11 @@ unsafe fn fizzle_matches(s: *mut deflate_state, current: &mut r#match, next: &mu
         return;
     }
 
-    if unlikely(current.match_length > 1 + next.match_start) {
+    if UNLIKELY(current.match_length > 1 + next.match_start) {
         return;
     }
 
-    if unlikely(current.match_length > 1 + next.strstart) {
+    if UNLIKELY(current.match_length > 1 + next.strstart) {
         return;
     }
 
@@ -170,7 +170,7 @@ unsafe fn fizzle_matches(s: *mut deflate_state, current: &mut r#match, next: &mu
     orig = (*s).window.wrapping_sub(current.match_length as usize).wrapping_add(1 + next.strstart as usize);
 
     /* quick exit check.. if this fails then don't bother with anything else */
-    if likely(*r#match != *orig) {
+    if LIKELY(*r#match != *orig) {
         return;
     }
 

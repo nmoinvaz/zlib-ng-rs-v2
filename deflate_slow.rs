@@ -124,7 +124,7 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
                 let mov_fwd: c_uint = (*s).prev_length - 2;
                 if max_insert > (*s).strstart {
                     let mut insert_cnt: c_uint = mov_fwd;
-                    if unlikely(insert_cnt > max_insert - (*s).strstart) {
+                    if UNLIKELY(insert_cnt > max_insert - (*s).strstart) {
                         insert_cnt = max_insert - (*s).strstart;
                     }
 
