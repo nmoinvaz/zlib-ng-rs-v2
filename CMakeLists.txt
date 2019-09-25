@@ -1,5 +1,4 @@
 cmake_minimum_required(VERSION 4.4)
-cmake_policy(SET CMP0077 OLD) # option() replaces an earlier set()
 message(STATUS "Using CMake version ${CMAKE_VERSION}")
 
 set(CMAKE_MACOSX_RPATH 1)
@@ -52,14 +51,6 @@ else()
     add_feature_info(CMAKE_BUILD_TYPE 1 "Build type: ${CMAKE_BUILD_TYPE} (selected)")
 endif()
 
-if(DEFINED ENV{CI})
-    message(STATUS "CI detected, enabling maintainer mode.")
-    set(MAINTAINER ON)
-endif()
-if(MAINTAINER)
-    set(WITH_FUZZERS ON)
-endif()
-
 #
 # Options parsing
 #
@@ -81,6 +72,14 @@ elseif(BASEARCH_S360_FOUND AND "${ARCH}" MATCHES "s390x")
     option(WITH_DFLTCC_INFLATE "Use DEFLATE CONVERSION CALL instruction for decompression on IBM Z" OFF)
 endif()
 option(MAINTAINER "Build with extra warnings and tests enabled" OFF)
+
+if(DEFINED ENV{CI})
+    message(STATUS "CI detected, enabling maintainer mode.")
+    set(MAINTAINER ON)
+endif()
+if(MAINTAINER)
+    set(WITH_FUZZERS ON)
+endif()
 
 add_feature_info(ZLIB_COMPAT ZLIB_COMPAT "Provide a zlib-compatible API")
 add_feature_info(WITH_GZFILEOP WITH_GZFILEOP "Compile with support for gzFile-related functions")

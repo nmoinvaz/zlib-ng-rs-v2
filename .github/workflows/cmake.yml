@@ -1,0 +1,335 @@
+name: CI CMake
+on: [push]
+jobs:
+  ci-cmake:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        name: [
+          Ubuntu 24.04 GCC,
+          Ubuntu 24.04 GCC OSB,
+          Ubuntu 24.04 GCC No Opt,
+          Ubuntu 24.04 GCC Compat,
+          Ubuntu 24.04 GCC Compat No Opt,
+          Ubuntu 24.04 GCC Compat,
+          Ubuntu 24.04 GCC ARM SF,
+          Ubuntu 24.04 GCC ARM SF No Opt,
+          Ubuntu 24.04 GCC ARM SF Compat,
+          Ubuntu 24.04 GCC ARM SF Compat No Opt,
+          Ubuntu 24.04 GCC ARM HF,
+          Ubuntu 24.04 GCC ARM HF No Opt,
+          Ubuntu 24.04 GCC ARM HF Compat,
+          Ubuntu 24.04 GCC ARM HF Compat No Opt,
+          Ubuntu 24.04 GCC ARM HF Compat No Neon,
+          Ubuntu 24.04 GCC AARCH64 Compat,
+          Ubuntu 24.04 GCC AARCH64 Compat No Opt,
+          Ubuntu 24.04 GCC PPC Compat,
+          Ubuntu 24.04 GCC PPC64 Compat,
+          Ubuntu 24.04 GCC PPC64LE Compat,
+          Ubuntu 24.04 GCC SPARC64 Compat,
+          Ubuntu 24.04 GCC S390X Compat,
+          Ubuntu 24.04 Clang,
+          Ubuntu 24.04 Clang MSAN,
+          Windows 2022 MSVC Win32,
+          Windows 2022 MSVC Win64,
+          Windows 2022 GCC,
+          Windows 2022 GCC Compat,
+          Windows 2022 GCC Compat No Opt,
+          macOS Clang,
+          macOS GCC
+        ]
+        include:
+          - name: Ubuntu 24.04 GCC
+            os: ubuntu-24.04
+            compiler: gcc
+            cmake-args: -DWITH_SANITIZERS=ON
+            asan-options: detect_leaks=0
+            codecov: ubuntu_gcc
+
+          - name: Ubuntu 24.04 GCC OSB
+            os: ubuntu-24.04
+            compiler: gcc
+            cmake-args: -DWITH_SANITIZERS=ON
+            asan-options: detect_leaks=0
+            build-dir: ../build
+            build-src-dir: ../${{ github.event.repository.name }}
+            codecov: ubuntu_gcc_osb
+
+          - name: Ubuntu 24.04 GCC No Opt
+            os: ubuntu-24.04
+            compiler: gcc
+            cmake-args: -DWITH_NEW_STRATEGIES=NO -DWITH_OPTIM=NO -DWITH_SANITIZERS=ON
+            asan-options: detect_leaks=0
+            codecov: ubuntu_gcc_no_opt
+
+          - name: Ubuntu 24.04 GCC Compat
+            os: ubuntu-24.04
+            compiler: gcc
+            cmake-args: -DZLIB_COMPAT=ON
+            codecov: ubuntu_gcc_compat
+
+          - name: Ubuntu 24.04 GCC Compat No Opt
+            os: ubuntu-24.04
+            compiler: gcc
+            cmake-args: -DZLIB_COMPAT=ON -DWITH_NEW_STRATEGIES=NO -DWITH_OPTIM=NO -DWITH_SANITIZERS=ON
+            asan-options: detect_leaks=0
+            codecov: ubuntu_gcc_compat_no_opt
+
+          - name: Ubuntu 24.04 GCC Compat
+            os: ubuntu-24.04
+            compiler: gcc
+            cmake-args: -DZLIB_COMPAT=ON -DWITH_SANITIZERS=ON
+            asan-options: detect_leaks=0
+            codecov: ubuntu_gcc_compat
+
+          - name: Ubuntu 24.04 GCC ARM SF
+            os: ubuntu-24.04
+            rust-target: arm-unknown-linux-gnueabi
+            compiler: arm-linux-gnueabi-gcc
+            cmake-args: -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-arm.cmake -DCMAKE_C_COMPILER_TARGET=arm-linux-gnueabi
+            packages: qemu-user gcc-arm-linux-gnueabi libc-dev-armel-cross
+            codecov: ubuntu_gcc_armsf
+
+          - name: Ubuntu 24.04 GCC ARM SF No Opt
+            os: ubuntu-24.04
+            rust-target: arm-unknown-linux-gnueabi
+            compiler: arm-linux-gnueabi-gcc
+            cmake-args: -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-arm.cmake -DCMAKE_C_COMPILER_TARGET=arm-linux-gnueabi -DWITH_NEW_STRATEGIES=NO -DWITH_OPTIM=NO
+            packages: qemu-user gcc-arm-linux-gnueabi libc-dev-armel-cross
+            codecov: ubuntu_gcc_armsf_no_opt
+
+          - name: Ubuntu 24.04 GCC ARM SF Compat
+            os: ubuntu-24.04
+            rust-target: arm-unknown-linux-gnueabi
+            compiler: arm-linux-gnueabi-gcc
+            cmake-args: -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-arm.cmake -DCMAKE_C_COMPILER_TARGET=arm-linux-gnueabi -DZLIB_COMPAT=ON
+            packages: qemu-user gcc-arm-linux-gnueabi libc-dev-armel-cross
+            codecov: ubuntu_gcc_armsf_compat
+
+          - name: Ubuntu 24.04 GCC ARM SF Compat No Opt
+            os: ubuntu-24.04
+            rust-target: arm-unknown-linux-gnueabi
+            compiler: arm-linux-gnueabi-gcc
+            cmake-args: -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-arm.cmake -DCMAKE_C_COMPILER_TARGET=arm-linux-gnueabi -DZLIB_COMPAT=ON -DWITH_NEW_STRATEGIES=NO -DWITH_OPTIM=NO
+            packages: qemu-user gcc-arm-linux-gnueabi libc-dev-armel-cross
+            codecov: ubuntu_gcc_armsf_compat_no_opt
+
+          - name: Ubuntu 24.04 GCC ARM HF
+            os: ubuntu-24.04
+            rust-target: arm-unknown-linux-gnueabihf
+            compiler: arm-linux-gnueabihf-gcc
+            cmake-args: -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-arm.cmake -DCMAKE_C_COMPILER_TARGET=arm-linux-gnueabihf
+            packages: qemu-user gcc-arm-linux-gnueabihf libc-dev-armel-cross
+            codecov: ubuntu_gcc_armhf
+
+          - name: Ubuntu 24.04 GCC ARM HF No Opt
+            os: ubuntu-24.04
+            rust-target: arm-unknown-linux-gnueabihf
+            compiler: arm-linux-gnueabihf-gcc
+            cmake-args: -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-arm.cmake -DCMAKE_C_COMPILER_TARGET=arm-linux-gnueabihf -DWITH_NEW_STRATEGIES=NO -DWITH_OPTIM=NO
+            packages: qemu-user gcc-arm-linux-gnueabihf libc-dev-armel-cross
+            codecov: ubuntu_gcc_armhf_no_opt
+
+          - name: Ubuntu 24.04 GCC ARM HF Compat
+            os: ubuntu-24.04
+            rust-target: arm-unknown-linux-gnueabihf
+            compiler: arm-linux-gnueabihf-gcc
+            cmake-args: -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-arm.cmake -DCMAKE_C_COMPILER_TARGET=arm-linux-gnueabihf -DZLIB_COMPAT=ON
+            packages: qemu-user gcc-arm-linux-gnueabihf libc-dev-armel-cross
+            codecov: ubuntu_gcc_armhf_compat
+
+          - name: Ubuntu 24.04 GCC ARM HF Compat No Opt
+            os: ubuntu-24.04
+            rust-target: arm-unknown-linux-gnueabihf
+            compiler: arm-linux-gnueabihf-gcc
+            cmake-args: -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-arm.cmake -DCMAKE_C_COMPILER_TARGET=arm-linux-gnueabihf -DZLIB_COMPAT=ON -DWITH_NEW_STRATEGIES=NO -DWITH_OPTIM=NO
+            packages: qemu-user gcc-arm-linux-gnueabihf libc-dev-armel-cross
+            codecov: ubuntu_gcc_armhf_compat_no_opt
+
+          - name: Ubuntu 24.04 GCC ARM HF Compat No Neon
+            os: ubuntu-24.04
+            rust-target: arm-unknown-linux-gnueabihf
+            compiler: arm-linux-gnueabihf-gcc
+            cmake-args: -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-arm.cmake -DCMAKE_C_COMPILER_TARGET=arm-linux-gnueabihf -DZLIB_COMPAT=ON -DWITH_NEON=OFF
+            packages: qemu-user gcc-arm-linux-gnueabihf libc-dev-armel-cross
+            codecov: ubuntu_gcc_armhf_compat_no_neon
+
+          - name: Ubuntu 24.04 GCC AARCH64 Compat
+            os: ubuntu-24.04
+            rust-target: aarch64-unknown-linux-gnu
+            compiler: aarch64-linux-gnu-gcc
+            cmake-args: -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-aarch64.cmake -DZLIB_COMPAT=ON -DWITH_SANITIZERS=ON -DCMAKE_Rust_FLAGS=-Crelocation-model=static
+            asan-options: detect_leaks=0
+            packages: qemu-user gcc-aarch64-linux-gnu libc-dev-arm64-cross
+            codecov: ubuntu_gcc_aarch64_compat
+
+          - name: Ubuntu 24.04 GCC AARCH64 Compat No Opt
+            os: ubuntu-24.04
+            rust-target: aarch64-unknown-linux-gnu
+            compiler: aarch64-linux-gnu-gcc
+            cmake-args: -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-aarch64.cmake -DZLIB_COMPAT=ON -DWITH_NEW_STRATEGIES=NO -DWITH_OPTIM=NO -DWITH_SANITIZERS=ON -DCMAKE_Rust_FLAGS=-Crelocation-model=static
+            asan-options: detect_leaks=0
+            packages: qemu-user gcc-aarch64-linux-gnu libc-dev-arm64-cross
+            codecov: ubuntu_gcc_aarch64_compat_no_opt
+
+          - name: Ubuntu 24.04 GCC PPC Compat
+            os: ubuntu-24.04
+            rust-target: powerpc-unknown-linux-gnu
+            compiler: powerpc-linux-gnu-gcc
+            cmake-args: -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-powerpc.cmake -DZLIB_COMPAT=ON
+            packages: qemu-user gcc-powerpc-linux-gnu libc-dev-powerpc-cross
+
+            cflags: -static
+          - name: Ubuntu 24.04 GCC PPC64 Compat
+            os: ubuntu-24.04
+            rust-target: powerpc64-unknown-linux-gnu
+            compiler: powerpc64-linux-gnu-gcc
+            cmake-args: -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-powerpc64.cmake -DZLIB_COMPAT=ON
+            packages: qemu-user gcc-powerpc64-linux-gnu libc-dev-ppc64-cross
+            cflags: -static
+            codecov: ubuntu_gcc_ppc64_compat
+
+          - name: Ubuntu 24.04 GCC PPC64LE Compat
+            os: ubuntu-24.04
+            rust-target: powerpc64le-unknown-linux-gnu
+            compiler: powerpc64le-linux-gnu-gcc
+            cmake-args: -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-powerpc64le.cmake -DZLIB_COMPAT=ON
+            packages: qemu-user gcc-powerpc64le-linux-gnu libc-dev-ppc64el-cross
+            cflags: -static
+            codecov: ubuntu_gcc_ppc64le_compat
+
+          - name: Ubuntu 24.04 GCC SPARC64 Compat
+            os: ubuntu-24.04
+            rust-target: sparc64-unknown-linux-gnu
+            compiler: sparc64-linux-gnu-gcc
+            cmake-args: -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-sparc64.cmake -DZLIB_COMPAT=ON
+            packages: qemu-user gcc-sparc64-linux-gnu libc-dev-sparc64-cross
+            cflags: -static
+
+          - name: Ubuntu 24.04 GCC S390X Compat
+            os: ubuntu-24.04
+            rust-target: s390x-unknown-linux-gnu
+            compiler: s390x-linux-gnu-gcc
+            cmake-args: -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-s390x.cmake -DZLIB_COMPAT=ON
+            packages: qemu-user gcc-s390x-linux-gnu libc-dev-s390x-cross
+            cflags: -static
+            codecov: ubuntu_gcc_s390x_compat
+
+          - name: Ubuntu 24.04 Clang
+            os: ubuntu-24.04
+            compiler: clang
+            codecov: ubuntu_clang
+
+          - name: Ubuntu 24.04 Clang MSAN
+            os: ubuntu-24.04
+            build-std: -Zsanitizer=memory
+            compiler: clang
+            cmake-args: -GNinja -DWITH_MSAN=ON
+            packages:  ninja-build
+            cflags: -fno-omit-frame-pointer -fno-optimize-sibling-calls -fsanitize-memory-track-origins
+
+          - name: Windows 2022 MSVC Win32
+            os: windows-2022
+            rust-target: i686-pc-windows-msvc
+            msvc-arch: amd64_x86
+            compiler: cl
+            cmake-args: -G Ninja -DCMAKE_Rust_COMPILER_TARGET=i686-pc-windows-msvc
+
+          - name: Windows 2022 MSVC Win64
+            os: windows-2022
+            msvc-arch: amd64
+            compiler: cl
+            cmake-args: -G Ninja
+
+          - name: Windows 2022 GCC
+            os: windows-2022
+            rust-host: x86_64-pc-windows-gnu
+            compiler: gcc
+            cmake-args: -G Ninja
+
+          - name: Windows 2022 GCC Compat
+            os: windows-2022
+            rust-host: x86_64-pc-windows-gnu
+            compiler: gcc
+            cmake-args: -G Ninja -DZLIB_COMPAT=ON -DWITH_NEW_STRATEGIES=NO -DWITH_OPTIM=NO
+
+          - name: Windows 2022 GCC Compat No Opt
+            os: windows-2022
+            rust-host: x86_64-pc-windows-gnu
+            compiler: gcc
+            cmake-args: -G Ninja -DZLIB_COMPAT=ON -DWITH_NEW_STRATEGIES=NO -DWITH_OPTIM=NO
+
+          - name: macOS Clang
+            os: macos-15-intel
+            compiler: clang
+            cmake-args: -DWITH_SANITIZERS=ON
+            codecov: macos_clang
+
+          - name: macOS GCC
+            os: macos-15-intel
+            compiler: gcc
+            cmake-args: -DWITH_SANITIZERS=ON
+            codecov: macos_gcc
+
+    steps:
+    - uses: actions/checkout@v1
+
+    - name: Install packages (Ubuntu)
+      if: runner.os == 'Linux'
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y ninja-build ${{ matrix.packages }}
+
+    - name: Install packages (Windows)
+      if: runner.os == 'Windows'
+      run: |
+        choco install ninja ${{ matrix.packages }}
+
+    - name: Install packages (macOS)
+      if: runner.os == 'macOS'
+      run: |
+        brew install ninja ${{ matrix.packages }}
+
+    - name: Setup Rust
+      uses: ./.github/actions/setup_rust
+      with:
+        target: ${{ matrix.rust-target }}
+        host: ${{ matrix.rust-host }}
+        build-std: ${{ matrix.build-std }}
+        unstable: ${{ contains(matrix.cmake-args, 'WITH_SANITIZER') || contains(matrix.cmake-args, 'WITH_MSAN') }}
+
+    - name: Setup Visual Studio environment
+      if: matrix.msvc-arch
+      uses: ilammy/msvc-dev-cmd@v1
+      with:
+        arch: ${{ matrix.msvc-arch }}
+
+    - name: Generate project files
+      # Shared libaries turned off for qemu ppc* and sparc & reduce code coverage sources
+      # Gzip file operations turned on to reduce code coverage sources across multiple tests
+      run: |
+        mkdir ${{ matrix.build-dir || '.not-used' }}
+        cd ${{ matrix.build-dir || '.' }}
+        ${{ matrix.cmake-prefix }} cmake ${{ matrix.build-src-dir || '.' }} ${{ matrix.cmake-args }} -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DWITH_GZFILEOP=ON
+      env:
+        CC: ${{ matrix.compiler }}
+        CFLAGS: ${{ matrix.cflags }}
+        LDFLAGS: ${{ matrix.ldflags }}
+        CI: true
+
+    - name: Compile source code
+      run: |
+        cd ${{ matrix.build-dir || '.' }}
+        ${{ matrix.cmake-prefix }} cmake --build . --config Release
+
+    - name: Run test cases
+      run: |
+        cd ${{ matrix.build-dir || '.' }}
+        ctest -C Release --output-on-failure --max-width 120
+      env:
+        ASAN_OPTIONS: ${{ matrix.asan-options || 'verbosity=1' }}
+        MSAN_OPTIONS: ${{ matrix.msan-options || 'verbosity=1' }}
+        TSAN_OPTIONS: ${{ matrix.tsan-options || 'verbosity=1' }}
+        LSAN_OPTIONS: ${{ matrix.lsan-options || 'verbosity=1' }}
