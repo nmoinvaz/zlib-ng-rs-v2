@@ -225,7 +225,8 @@ mod inffast_chunk {
     /* Copy DIST bytes from OUT - DIST into OUT + DIST * k, for 0 <= k < LEN/DIST. Return OUT + LEN. */
     #[inline]
     pub unsafe fn chunkmemset(mut out: *mut c_uchar, mut dist: c_uint, mut len: c_uint) -> *mut c_uchar {
-        Assert!(len >= size_of::<u64>() as c_uint, c"chunkmemset should be called on larger chunks");
+        /* Debug performance related issues when len < sizeof(uint64_t):
+           Assert!(len >= size_of::<u64>() as c_uint, c"chunkmemset should be called on larger chunks"); */
         Assert!(dist > 0, c"cannot have a distance 0");
 
         let mut from: *const c_uchar = out.wrapping_sub(dist as usize);
@@ -288,7 +289,7 @@ mod inffast_chunk {
 
     #[inline]
     pub unsafe fn chunkmemsetsafe(mut out: *mut c_uchar, dist: c_uint, mut len: c_uint, left: c_uint) -> *mut c_uchar {
-        if len < size_of::<u64>() as c_uint || left < 3 * INFFAST_CHUNKSIZE {
+        if left < 3 * INFFAST_CHUNKSIZE {
             while len > 0 {
                 *out = *out.wrapping_sub(dist as usize);
                 out = out.add(1);
