@@ -392,7 +392,7 @@ macro_rules! zng_tr_tally_lit {
 macro_rules! zng_tr_tally_dist {
     ($s:expr, $distance:expr, $length:expr, $flush:ident) => {{
         let len: core::ffi::c_uchar = $length as core::ffi::c_uchar;
-        let mut dist: u16 = $distance as u16;
+        let mut dist: core::ffi::c_uint = $distance as core::ffi::c_uint;
         let sym_next = (*$s).sym_next;
         (*$s).sym_next += 1;
         *(*$s).sym_buf.add(sym_next as usize) = dist as core::ffi::c_uchar;
