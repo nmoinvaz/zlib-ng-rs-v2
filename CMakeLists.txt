@@ -194,6 +194,7 @@ if(NOT WITH_NEW_STRATEGIES)
 endif()
 
 set(ZLIB_ARCH_SRCS)
+set(ZLIB_ARCH_HDRS)
 set(ARCHDIR "arch/generic")
 if(BASEARCH_X86_FOUND)
     set(ARCHDIR "arch/x86")
@@ -287,8 +288,16 @@ set(ZLIB_PUBLIC_HDRS
     zlib.rs
 )
 set(ZLIB_PRIVATE_HDRS
+    adler32_p.rs
+    crc32_p.rs
+    deflate_p.rs
     gzguts.rs
     inffixed.rs
+    inflate_p.rs
+    match_p.rs
+    memcopy.rs
+    trees_p.rs
+    zbuild.rs
 )
 set(ZLIB_SRCS
     adler32.rs
@@ -315,7 +324,7 @@ set(ZLIB_GZFILE_SRCS
     gzwrite.rs
 )
 
-set(ZLIB_ALL_SRCS ${ZLIB_SRCS} ${ZLIB_ARCH_SRCS}
+set(ZLIB_ALL_SRCS ${ZLIB_SRCS} ${ZLIB_ARCH_HDRS} ${ZLIB_ARCH_SRCS}
     ${ZLIB_PUBLIC_HDRS} ${ZLIB_PRIVATE_HDRS})
 if(WITH_GZFILEOP)
     list(APPEND ZLIB_ALL_SRCS ${ZLIB_GZFILE_SRCS})
