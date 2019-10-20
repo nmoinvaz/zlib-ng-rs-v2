@@ -56,8 +56,8 @@ unsafe fn check_decompress(compr: &mut [u8]) {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn LLVMFuzzerTestOneInput(d: *const u8, size: usize) -> c_int {
     /* compressBound does not provide enough space for low compression levels. */
-    let comprLen: usize = 100 + 2 * compressBound(size as z_size_t) as usize;
-    let uncomprLen: usize = size;
+    let comprLen: z_size_t = 100 + 2 * compressBound(size as z_size_t);
+    let uncomprLen: z_size_t = size as z_size_t;
 
     /* Discard inputs larger than 1Mb. */
     static kMaxSize: usize = 1024 * 1024;
@@ -68,8 +68,8 @@ pub unsafe extern "C" fn LLVMFuzzerTestOneInput(d: *const u8, size: usize) -> c_
 
     data = d;
     dataLen = size;
-    let mut compr: Vec<u8> = vec![0; comprLen];
-    let mut uncompr: Vec<u8> = vec![0; uncomprLen];
+    let mut compr: Vec<u8> = vec![0; comprLen as usize];
+    let mut uncompr: Vec<u8> = vec![0; uncomprLen as usize];
 
     check_compress_level(&mut compr, &mut uncompr, 1);
     check_compress_level(&mut compr, &mut uncompr, 3);
