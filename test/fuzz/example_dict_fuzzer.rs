@@ -23,7 +23,7 @@ static mut data: *const u8 = std::ptr::null();
 static mut dataLen: usize = 0;
 static zalloc: alloc_func = None;
 static zfree: free_func = None;
-static mut dictionaryLen: usize = 0;
+static mut dictionaryLen: c_uint = 0;
 static mut dictId: u32 = 0; /* Adler32 value of the dictionary */
 
 /* ===========================================================================
@@ -66,7 +66,7 @@ unsafe fn test_dict_deflate(compr: &mut Vec<c_uchar>) {
     err = deflateInit2(&mut c_stream, level, method, windowBits, memLevel, strategy);
     CHECK_ERR!(err, "deflateInit");
 
-    err = deflateSetDictionary(&mut c_stream, data, dictionaryLen as c_uint);
+    err = deflateSetDictionary(&mut c_stream, data, dictionaryLen);
     CHECK_ERR!(err, "deflateSetDictionary");
 
     /* deflateBound does not provide enough space for low compression levels. */
@@ -119,7 +119,7 @@ unsafe fn test_dict_inflate(compr: &mut [c_uchar]) {
                 eprint!("unexpected dictionary");
                 exit(1);
             }
-            err = inflateSetDictionary(&mut d_stream, data, dictionaryLen as c_uint);
+            err = inflateSetDictionary(&mut d_stream, data, dictionaryLen);
         }
         CHECK_ERR!(err, "inflate with dict");
     }
@@ -150,9 +150,9 @@ pub unsafe extern "C" fn LLVMFuzzerTestOneInput(d: *const u8, size: usize) -> c_
     /* Set up the contents of the dictionary.  The size of the dictionary is
        intentionally selected to be of unusual size.  To help cover more corner
        cases, the size of the dictionary is read from the input data.  */
-    dictionaryLen = *data as usize;
-    if dictionaryLen > dataLen {
-        dictionaryLen = dataLen;
+    dictionaryLen = *data as c_uint;
+    if dictionaryLen as usize > dataLen {
+        dictionaryLen = dataLen as c_uint;
     }
 
     test_dict_deflate(&mut compr);
