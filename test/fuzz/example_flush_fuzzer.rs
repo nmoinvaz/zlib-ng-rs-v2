@@ -27,7 +27,7 @@ static zfree: free_func = None;
 /* ===========================================================================
  * Test deflate() with full flush
  */
-unsafe fn test_flush(compr: &mut [c_uchar], comprLen: &mut usize) {
+unsafe fn test_flush(compr: &mut [c_uchar], comprLen: &mut z_size_t) {
     let mut c_stream: z_stream = std::mem::zeroed(); /* compression stream */
     let mut err: c_int;
     let len: c_uint = dataLen as c_uint;
@@ -56,7 +56,7 @@ unsafe fn test_flush(compr: &mut [c_uchar], comprLen: &mut usize) {
     err = deflateEnd(&mut c_stream);
     CHECK_ERR!(err, "deflateEnd");
 
-    *comprLen = c_stream.total_out as usize;
+    *comprLen = c_stream.total_out as z_size_t;
 }
 
 /* ===========================================================================
@@ -97,8 +97,8 @@ unsafe fn test_sync(compr: &mut [c_uchar], uncompr: &mut [c_uchar]) {
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn LLVMFuzzerTestOneInput(d: *const u8, size: usize) -> c_int {
-    let mut comprLen: usize = 100 + 2 * compressBound(size as z_size_t) as usize;
-    let uncomprLen: usize = size;
+    let mut comprLen: z_size_t = 100 + 2 * compressBound(size as z_size_t);
+    let uncomprLen: z_size_t = size as z_size_t;
 
     /* Discard inputs larger than 1Mb. */
     static kMaxSize: usize = 1024 * 1024;
@@ -110,11 +110,11 @@ pub unsafe extern "C" fn LLVMFuzzerTestOneInput(d: *const u8, size: usize) -> c_
 
     data = d;
     dataLen = size;
-    let mut compr: Vec<c_uchar> = vec![0; comprLen];
-    let mut uncompr: Vec<c_uchar> = vec![0; uncomprLen];
+    let mut compr: Vec<c_uchar> = vec![0; comprLen as usize];
+    let mut uncompr: Vec<c_uchar> = vec![0; uncomprLen as usize];
 
     test_flush(&mut compr, &mut comprLen);
-    test_sync(&mut compr[..comprLen], &mut uncompr);
+    test_sync(&mut compr[..comprLen as usize], &mut uncompr);
 
     /* This function must return 0. */
     0
