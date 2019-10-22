@@ -392,7 +392,7 @@ pub unsafe fn crc_fold_copy(s: *mut deflate_state, mut dst: *mut c_uchar, mut sr
                 }
 
                 dst = dst.add(48);
-                xmm_crc_part = _mm_load_si128((src as *const __m128i).add(3));
+                copy_nonoverlapping((src as *const __m128i).add(3) as *const c_uchar, &raw mut xmm_crc_part as *mut c_uchar, len as usize);
             } else if len + 32 >= 0 {
                 len += 32;
 
@@ -412,7 +412,7 @@ pub unsafe fn crc_fold_copy(s: *mut deflate_state, mut dst: *mut c_uchar, mut sr
                 }
 
                 dst = dst.add(32);
-                xmm_crc_part = _mm_load_si128((src as *const __m128i).add(2));
+                copy_nonoverlapping((src as *const __m128i).add(2) as *const c_uchar, &raw mut xmm_crc_part as *mut c_uchar, len as usize);
             } else if len + 48 >= 0 {
                 len += 48;
 
@@ -429,13 +429,13 @@ pub unsafe fn crc_fold_copy(s: *mut deflate_state, mut dst: *mut c_uchar, mut sr
                 }
 
                 dst = dst.add(16);
-                xmm_crc_part = _mm_load_si128((src as *const __m128i).add(1));
+                copy_nonoverlapping((src as *const __m128i).add(1) as *const c_uchar, &raw mut xmm_crc_part as *mut c_uchar, len as usize);
             } else {
                 len += 64;
                 if len == 0 {
                     break 'done;
                 }
-                xmm_crc_part = _mm_load_si128(src as *const __m128i);
+                copy_nonoverlapping(src, &raw mut xmm_crc_part as *mut c_uchar, len as usize);
             }
 
             _mm_storeu_si128(&raw mut partial_buf.0 as *mut __m128i, xmm_crc_part);
