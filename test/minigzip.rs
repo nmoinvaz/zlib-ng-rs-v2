@@ -264,7 +264,10 @@ unsafe fn stdout_file() -> File {
  *   -d : decompress
  *   -f : compress with Z_FILTERED
  *   -h : compress with Z_HUFFMAN_ONLY
- *   -r : compress with Z_RLE
+ *   -R : compress with Z_RLE
+ *   -F : compress with Z_FIXED
+ *   -T : stored raw
+ *   -A : auto detect type
  *   -0 to -9 : compression level
  */
 
@@ -274,7 +277,10 @@ fn main() {
     let mut uncompr = false;
     let mut i = 0;
     let mut file: gzFile;
-    let mut outmode = *b"wb6 \0";
+    let outmode: CString;
+    let mut strategy: &[u8] = b"";
+    let mut level: &[u8] = b"6";
+    let mut r#type: &[u8] = b"b";
 
     prog.set(argv[i].to_string_lossy().into_owned()).unwrap();
     let bname = prog.get().unwrap().rsplit('/').next().unwrap();
@@ -293,22 +299,21 @@ fn main() {
             copyout = true;
         } else if arg == b"-d" {
             uncompr = true;
-        } else if arg == b"-f" {
-            outmode[3] = b'f';
-        } else if arg == b"-h" {
-            outmode[3] = b'h';
-        } else if arg == b"-r" {
-            outmode[3] = b'R';
+        } else if arg == b"-A" {
+            r#type = b"";
+        } else if arg.len() == 2 && arg[0] == b'-' && (arg[1] == b'f' || arg[1] == b'h' ||
+                arg[1] == b'R' || arg[1] == b'F' || arg[1] == b'T') {
+            strategy = &arg[1..];
         } else if arg.len() == 2 && arg[0] == b'-' && arg[1] >= b'0' && arg[1] <= b'9' {
-            outmode[2] = arg[1];
+            level = &arg[1..];
         } else {
             break;
         }
         i += 1;
     }
-    if outmode[3] == b' ' {
-        outmode[3] = 0;
-    }
+
+    outmode = CString::new([b"w", r#type, strategy, level].concat()).unwrap();
+
     unsafe {
         if i == argv.len() {
             if uncompr {
@@ -318,7 +323,7 @@ fn main() {
                 }
                 gz_uncompress(file, stdout().lock());
             } else {
-                file = gzdopen(1, outmode.as_ptr() as *const c_char);
+                file = gzdopen(1, outmode.as_ptr());
                 if file.is_null() {
                     error("can't gzdopen stdout");
                 }
@@ -342,7 +347,7 @@ fn main() {
                         match File::open(&argv[i]) {
                             Err(err) => eprintln!("{}: {}", argv[i].to_string_lossy(), err),
                             Ok(r#in) => {
-                                file = gzdopen(1, outmode.as_ptr() as *const c_char);
+                                file = gzdopen(1, outmode.as_ptr());
                                 if file.is_null() {
                                     error("can't gzdopen stdout");
                                 }
@@ -351,7 +356,7 @@ fn main() {
                             }
                         }
                     } else {
-                        file_compress(&argv[i], &outmode);
+                        file_compress(&argv[i], outmode.as_bytes_with_nul());
                     }
                 }
                 i += 1;
