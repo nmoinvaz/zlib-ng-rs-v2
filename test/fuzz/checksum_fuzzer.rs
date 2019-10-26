@@ -16,6 +16,7 @@ pub unsafe extern "C" fn LLVMFuzzerTestOneInput(data: *const u8, dataLen: usize)
     let adler0: u32 = adler32(0, null(), 0);
     let mut adler1: u32 = adler0;
     let mut adler2: u32 = adler0;
+    let (mut combine1, mut combine2): (u32, u32);
     /* Checksum with a buffer of size equal to the first byte in the input. */
     let mut buffSize: u32 = *data as u32;
     let mut offset: u32;
@@ -47,15 +48,18 @@ pub unsafe extern "C" fn LLVMFuzzerTestOneInput(data: *const u8, dataLen: usize)
     crc2 = crc32_z(crc2, data, dataLen);
 
     assert!(crc1 == crc2);
-    assert!(crc32_combine(crc1, crc2, dataLen as z_off_t) ==
-            crc32_combine(crc1, crc1, dataLen as z_off_t));
+    combine1 = crc32_combine(crc1, crc2, dataLen as z_off_t);
+    combine2 = crc32_combine(crc1, crc1, dataLen as z_off_t);
+    assert!(combine1 == combine2);
 
     /* Fast CRC32 combine. */
     crc32_combine_gen(op.as_mut_ptr(), dataLen as z_off_t);
-    assert!(crc32_combine_op(crc1, crc2, op.as_ptr()) ==
-            crc32_combine_op(crc2, crc1, op.as_ptr()));
-    assert!(crc32_combine(crc1, crc2, dataLen as z_off_t) ==
-            crc32_combine_op(crc2, crc1, op.as_ptr()));
+    combine1 = crc32_combine_op(crc1, crc2, op.as_ptr());
+    combine2 = crc32_combine_op(crc2, crc1, op.as_ptr());
+    assert!(combine1 == combine2);
+    combine1 = crc32_combine(crc1, crc2, dataLen as z_off_t);
+    combine2 = crc32_combine_op(crc2, crc1, op.as_ptr());
+    assert!(combine1 == combine2);
 
     /* Adler32 */
     offset = 0;
@@ -68,8 +72,9 @@ pub unsafe extern "C" fn LLVMFuzzerTestOneInput(data: *const u8, dataLen: usize)
     adler2 = adler32_z(adler2, data, dataLen);
 
     assert!(adler1 == adler2);
-    assert!(adler32_combine(adler1, adler2, dataLen as z_off_t) ==
-            adler32_combine(adler1, adler1, dataLen as z_off_t));
+    combine1 = adler32_combine(adler1, adler2, dataLen as z_off_t);
+    combine2 = adler32_combine(adler1, adler1, dataLen as z_off_t);
+    assert!(combine1 == combine2);
 
     /* This function must return 0. */
     0
