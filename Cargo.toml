@@ -28,6 +28,11 @@ test = false
 required-features = ["with_gzfileop"]
 
 [[bin]]
+name = "minideflate"
+path = "test/minideflate.rs"
+test = false
+
+[[bin]]
 name = "infcover"
 path = "test/infcover.rs"
 test = false
