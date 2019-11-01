@@ -25,25 +25,25 @@ struct r#match {
 }
 
 unsafe fn emit_match(s: *mut deflate_state, mut r#match: r#match) -> c_int {
-    let mut flush: c_int = 0;
+    let mut bflush: c_int = 0;
 
     /* matches that are not long enough we need to emit as literals */
     if r#match.match_length < MIN_MATCH {
         while r#match.match_length != 0 {
-            flush += zng_tr_tally_lit(s, *(*s).window.add(r#match.strstart as usize));
+            bflush += zng_tr_tally_lit(s, *(*s).window.add(r#match.strstart as usize));
             (*s).lookahead -= 1;
             r#match.strstart += 1;
             r#match.match_length -= 1;
         }
-        return flush;
+        return bflush;
     }
 
     check_match(s, r#match.strstart, r#match.match_start, r#match.match_length as c_int);
 
-    flush += zng_tr_tally_dist(s, r#match.strstart - r#match.match_start, (r#match.match_length - MIN_MATCH) as c_uchar);
+    bflush += zng_tr_tally_dist(s, r#match.strstart - r#match.match_start, (r#match.match_length - MIN_MATCH) as c_uchar);
 
     (*s).lookahead -= r#match.match_length;
-    flush
+    bflush
 }
 
 unsafe fn insert_match(s: *mut deflate_state, mut r#match: r#match) {
@@ -214,7 +214,7 @@ pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state
 
     loop {
         let mut hash_head: IPos = 0; /* head of the hash chain */
-        let bflush: c_int;           /* set if current block must be flushed */
+        let mut bflush: c_int = 0;   /* set if current block must be flushed */
 
         /* Make sure that we always have enough lookahead, except
          * at the end of the input file. We need MAX_MATCH bytes

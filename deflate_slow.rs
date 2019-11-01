@@ -27,7 +27,7 @@ const TOO_FAR: c_uint = 4096;
  */
 pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
     let mut hash_head: IPos;    /* head of hash chain */
-    let mut bflush: c_int;       /* set if current block must be flushed */
+    let mut bflush: c_int = 0;   /* set if current block must be flushed */
 
     /* Process the input block. */
     loop {
