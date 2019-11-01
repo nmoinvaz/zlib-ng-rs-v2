@@ -2259,7 +2259,7 @@ unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state {
  * deflate switches away from Z_RLE.)
  */
 unsafe fn deflate_rle(s: *mut deflate_state, flush: c_int) -> block_state {
-    let mut bflush: c_int;      /* set if current block must be flushed */
+    let mut bflush: c_int = 0;  /* set if current block must be flushed */
     let mut prev: c_uint;       /* byte at distance one to match */
     let mut scan: *mut c_uchar;   /* scan goes up to strend for length of run */
     let mut strend: *mut c_uchar;
@@ -2341,7 +2341,7 @@ unsafe fn deflate_rle(s: *mut deflate_state, flush: c_int) -> block_state {
  * (It will be regenerated if this run of deflate switches away from Huffman.)
  */
 unsafe fn deflate_huff(s: *mut deflate_state, flush: c_int) -> block_state {
-    let mut bflush: c_int;      /* set if current block must be flushed */
+    let mut bflush: c_int = 0;  /* set if current block must be flushed */
 
     loop {
         /* Make sure that we have a literal to write. */
