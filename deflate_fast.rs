@@ -22,7 +22,7 @@ use core::ffi::{c_int, c_uchar, c_uint};
  */
 pub unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
     let mut hash_head: IPos;       /* head of the hash chain */
-    let mut bflush: c_int;       /* set if current block must be flushed */
+    let mut bflush: c_int = 0;   /* set if current block must be flushed */
 
     loop {
         /* Make sure that we always have enough lookahead, except
