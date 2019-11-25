@@ -21,6 +21,8 @@ use crate::x86::x86_cpu_has_pclmulqdq;
 use crate::zutil::*;
 #[cfg(feature = "x86_pclmulqdq_crc")]
 use core::ffi::c_long;
+#[cfg(feature = "zlib_compat")]
+use core::ffi::c_uint;
 use core::ffi::{c_uchar, c_ulong};
 use core::ptr::copy_nonoverlapping;
 
@@ -807,8 +809,13 @@ pub unsafe fn crc32_generic(mut crc: u32, mut buf: *const c_uchar, mut len: u64)
     crc ^ 0xffffffff
 }
 
-#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
-#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_crc32"))]
+#[cfg(feature = "zlib_compat")]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn crc32(crc: c_ulong, buf: *const c_uchar, len: c_uint) -> c_ulong {
+    crc32_z(crc as u32, buf, len as usize) as c_ulong
+}
+#[cfg(not(feature = "zlib_compat"))]
+#[unsafe(export_name = "zng_crc32")]
 pub unsafe extern "C" fn crc32(crc: u32, buf: *const c_uchar, len: u32) -> u32 {
     crc32_z(crc, buf, len as usize)
 }
@@ -960,7 +967,7 @@ pub unsafe fn copy_with_crc(strm: *mut z_stream, dst: *mut c_uchar, size: c_ulon
         return;
     }
     copy_nonoverlapping((*strm).next_in, dst, size as usize);
-    (*strm).adler = crc32((*strm).adler as u32, dst, size as u32) as _;
+    (*strm).adler = crc32((*strm).adler as _, dst, size as u32) as _;
 }
 
 /* ========================================================================= */
