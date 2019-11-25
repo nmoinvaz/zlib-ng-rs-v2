@@ -10,7 +10,7 @@
 #[cfg(not(feature = "no_gzip"))]
 macro_rules! UPDATE {
     ($state:expr, $check:expr, $buf:expr, $len:expr) => {
-        if (*$state).flags != 0 { crc32($check as u32, $buf, $len) as c_ulong } else { (functable.get().adler32)($check as u32, $buf, $len as usize) as c_ulong }
+        if (*$state).flags != 0 { crc32($check as _, $buf, $len) as c_ulong } else { (functable.get().adler32)($check as u32, $buf, $len as usize) as c_ulong }
     };
 }
 #[cfg(feature = "no_gzip")]
@@ -27,7 +27,7 @@ macro_rules! CRC2 {
     ($hbuf:ident, $check:expr, $word:expr) => {
         $hbuf[0] = ($word) as c_uchar;
         $hbuf[1] = (($word) >> 8) as c_uchar;
-        $check = crc32($check as u32, $hbuf.as_ptr(), 2) as c_ulong;
+        $check = crc32($check as _, $hbuf.as_ptr(), 2) as c_ulong;
     };
 }
 #[cfg(not(feature = "no_gzip"))]
@@ -40,7 +40,7 @@ macro_rules! CRC4 {
         $hbuf[1] = (($word) >> 8) as c_uchar;
         $hbuf[2] = (($word) >> 16) as c_uchar;
         $hbuf[3] = (($word) >> 24) as c_uchar;
-        $check = crc32($check as u32, $hbuf.as_ptr(), 4) as c_ulong;
+        $check = crc32($check as _, $hbuf.as_ptr(), 4) as c_ulong;
     };
 }
 #[cfg(not(feature = "no_gzip"))]
