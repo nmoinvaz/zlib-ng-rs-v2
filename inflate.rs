@@ -756,7 +756,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                             copy_nonoverlapping(next, (*(*state).head).extra.add(len as usize), (if len + copy > extra_max { extra_max.wrapping_sub(len) } else { copy }) as usize);
                         }
                         if (*state).flags & 0x0200 != 0 && (*state).wrap & 4 != 0 {
-                            (*state).check = crc32((*state).check as u32, next, copy) as c_ulong;
+                            (*state).check = crc32((*state).check as _, next, copy) as c_ulong;
                         }
                         have -= copy;
                         next = next.add(copy as usize);
@@ -791,7 +791,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                         }
                     }
                     if (*state).flags & 0x0200 != 0 && (*state).wrap & 4 != 0 {
-                        (*state).check = crc32((*state).check as u32, next, copy) as c_ulong;
+                        (*state).check = crc32((*state).check as _, next, copy) as c_ulong;
                     }
                     have -= copy;
                     next = next.add(copy as usize);
@@ -826,7 +826,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                         }
                     }
                     if (*state).flags & 0x0200 != 0 && (*state).wrap & 4 != 0 {
-                        (*state).check = crc32((*state).check as u32, next, copy) as c_ulong;
+                        (*state).check = crc32((*state).check as _, next, copy) as c_ulong;
                     }
                     have -= copy;
                     next = next.add(copy as usize);

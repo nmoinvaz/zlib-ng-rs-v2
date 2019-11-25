@@ -1408,7 +1408,7 @@ pub unsafe fn flush_pending(strm: *mut z_stream) {
 macro_rules! HCRC_UPDATE {
     ($strm:expr, $s:expr, $beg:expr) => {
         if (*(*$s).gzhead).hcrc != 0 && (*$s).pending > $beg {
-            (*$strm).adler = crc32((*$strm).adler as u32, (*$s).pending_buf.add($beg as usize),
+            (*$strm).adler = crc32((*$strm).adler as _, (*$s).pending_buf.add($beg as usize),
                                    (*$s).pending - $beg) as _;
         }
     };
@@ -1559,7 +1559,7 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: c_int) -> c_int {
                     put_byte!(s, ((*(*s).gzhead).extra_len >> 8) & 0xff);
                 }
                 if (*(*s).gzhead).hcrc != 0 {
-                    (*strm).adler = crc32((*strm).adler as u32, (*s).pending_buf, (*s).pending) as _;
+                    (*strm).adler = crc32((*strm).adler as _, (*s).pending_buf, (*s).pending) as _;
                 }
                 (*s).gzindex = 0;
                 (*s).status = EXTRA_STATE;
