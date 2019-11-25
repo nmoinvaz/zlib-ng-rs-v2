@@ -10,7 +10,7 @@ use z::zlib::*;
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn LLVMFuzzerTestOneInput(data: *const u8, dataLen: usize) -> c_int {
-    let crc0: u32 = crc32(0, null(), 0);
+    let crc0: u32 = crc32(0, null(), 0) as u32;
     let mut crc1: u32 = crc0;
     let mut crc2: u32 = crc0;
     let adler0: u32 = adler32(0, null(), 0);
