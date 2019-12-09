@@ -293,9 +293,11 @@ if(WITH_OPTIM)
         endif()
     elseif(BASEARCH_PPC_FOUND)
         if(WITH_POWER8 AND HAVE_POWER8)
-            add_feature(power_features)
             add_feature(power8)
+            add_feature(power_features)
+            add_feature(power8_vsx_adler32)
             set(ZLIB_POWER8_SRCS
+                ${ARCHDIR}/adler32_power8.rs
                 ${ARCHDIR}/slide_hash_power8.rs)
             list(APPEND ZLIB_ARCH_SRCS ${ARCHDIR}/power.rs ${ZLIB_POWER8_SRCS})
         endif()
