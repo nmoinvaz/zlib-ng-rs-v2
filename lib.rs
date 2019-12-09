@@ -17,6 +17,9 @@ mod adler32_avx;
 ))]
 #[path = "arch/arm/adler32_neon.rs"]
 mod adler32_neon;
+#[cfg(feature = "power8_vsx_adler32")]
+#[path = "arch/power/adler32_power8.rs"]
+mod adler32_power8;
 #[cfg(feature = "x86_ssse3_adler32")]
 #[path = "arch/x86/adler32_ssse3.rs"]
 mod adler32_ssse3;
