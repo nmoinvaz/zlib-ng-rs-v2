@@ -16,6 +16,11 @@ test = false
 doctest = false
 
 [[bin]]
+name = "adler32_test"
+path = "test/adler32_test.rs"
+test = false
+
+[[bin]]
 name = "example"
 path = "test/example.rs"
 test = false
