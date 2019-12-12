@@ -6,6 +6,7 @@
 /* to use, do: ./configure --cover && make cover */
 use std::ffi::{CStr, c_int, c_uchar, c_uint, c_void};
 use std::ptr::{null, null_mut, write_bytes};
+use z::zbuild::*;
 use z::zlib::*;
 
 /* get definition of internal structure so we can mess with it (see pull()),
@@ -28,7 +29,7 @@ unsafe extern "C" {
 
    They are used as follows:
 
-   z_stream strm;
+   PREFIX3(stream) strm;
    mem_setup(&strm)         initializes the memory tracking and sets the
                             zalloc, zfree, and opaque members of strm to use
                             memory tracking for all zlib operations on strm
@@ -380,7 +381,7 @@ unsafe fn cover_support() {
     mem_setup(&mut strm);
     strm.avail_in = 0;
     strm.next_in = null();
-    ret = inflateInit_(&mut strm, ZLIB_VERSION.as_ptr().add(1), size_of::<z_stream>() as c_int);
+    ret = inflateInit_(&mut strm, z::PREFIX2!(VERSION).as_ptr().add(1), size_of::<z_stream>() as c_int);
     assert!(ret == Z_VERSION_ERROR);
     mem_done(&mut strm, "wrong version");
 
@@ -655,11 +656,11 @@ unsafe fn cover_trees() {
     lens[15] = 15;
     next = table.as_mut_ptr();
     bits = 15;
-    ret = inflate_table(codetype::DISTS, lens.as_mut_ptr(), 16, &mut next, &mut bits, work.as_mut_ptr());
+    ret = zng_inflate_table(codetype::DISTS, lens.as_mut_ptr(), 16, &mut next, &mut bits, work.as_mut_ptr());
     assert!(ret == 1);
     next = table.as_mut_ptr();
     bits = 1;
-    ret = inflate_table(codetype::DISTS, lens.as_mut_ptr(), 16, &mut next, &mut bits, work.as_mut_ptr());
+    ret = zng_inflate_table(codetype::DISTS, lens.as_mut_ptr(), 16, &mut next, &mut bits, work.as_mut_ptr());
     assert!(ret == 1);
     eprintln!("inflate_table not enough errors");
 }
@@ -686,7 +687,7 @@ unsafe fn cover_fast() {
 
 fn main() {
     unsafe {
-        eprintln!("{}", CStr::from_ptr(zlibVersion()).to_string_lossy());
+        eprintln!("{}", CStr::from_ptr(zVersion()).to_string_lossy());
         cover_support();
         cover_wrap();
         cover_back();
