@@ -429,6 +429,9 @@ if (ZLIB_ENABLE_TESTS)
     add_executable(switchlevels test/switchlevels.rs)
     configure_test_executable(switchlevels)
 
+    add_executable(infcover test/infcover.rs)
+    configure_test_executable(infcover)
+
     add_executable(makefixed tools/makefixed.rs)
     target_link_libraries(makefixed zlibcrate)
 
@@ -555,6 +558,9 @@ if (ZLIB_ENABLE_TESTS)
         "-DCOMMAND=${MAKECRCT_COMMAND}"
         -DOUTPUT=${CMAKE_CURRENT_SOURCE_DIR}/crc32._h
         -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/run-and-redirect.cmake)
+
+    set(INFCOVER_COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:infcover>)
+    add_test(NAME infcover COMMAND ${CMAKE_COMMAND})
 
     set(GH_361_COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:minigzip> -4)
     add_test(NAME GH-361
