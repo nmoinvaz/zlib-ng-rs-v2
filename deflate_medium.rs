@@ -24,8 +24,6 @@ struct r#match {
     orgstart: c_uint,
 }
 
-const MAX_DIST2: c_uint = (1 << MAX_WBITS) - MIN_LOOKAHEAD;
-
 unsafe fn tr_tally_dist(s: *mut deflate_state, distance: c_int, length: c_int) -> c_int {
     zng_tr_tally(s, distance as c_uint, length as c_uint)
 }
@@ -178,7 +176,7 @@ unsafe fn fizzle_matches(s: *mut deflate_state, current: &mut r#match, next: &mu
     n = *next;
 
     /* step one: try to move the "next" match to the left as much as possible */
-    limit = if next.strstart > MAX_DIST2 { next.strstart - MAX_DIST2 } else { 0 };
+    limit = if next.strstart > MAX_DIST!(s) { next.strstart - MAX_DIST!(s) } else { 0 };
 
     r#match = (*s).window.add(n.match_start as usize).wrapping_sub(1);
     orig = (*s).window.add(n.strstart as usize).wrapping_sub(1);
@@ -269,7 +267,7 @@ pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state
              * At this point we have always match_length < MIN_MATCH
              */
 
-            if hash_head != 0 && (*s).strstart.wrapping_sub(hash_head) <= MAX_DIST2 {
+            if hash_head != 0 && (*s).strstart.wrapping_sub(hash_head) <= MAX_DIST!(s) {
                 /* To simplify the code, we prevent matches with the string
                  * of window index 0 (in particular we have to avoid a match
                  * of the string with itself at the start of the input file).
@@ -303,7 +301,7 @@ pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state
             /* Find the longest match, discarding those <= prev_length.
              * At this point we have always match_length < MIN_MATCH
              */
-            if hash_head != 0 && (*s).strstart.wrapping_sub(hash_head) <= MAX_DIST2 {
+            if hash_head != 0 && (*s).strstart.wrapping_sub(hash_head) <= MAX_DIST!(s) {
                 /* To simplify the code, we prevent matches with the string
                  * of window index 0 (in particular we have to avoid a match
                  * of the string with itself at the start of the input file).
