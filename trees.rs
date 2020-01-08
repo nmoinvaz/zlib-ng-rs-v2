@@ -931,7 +931,7 @@ pub unsafe fn zng_tr_flush_block(
     }
 
     if (cfg!(feature = "force_stored") || stored_len + 4 <= opt_lenb) && !buf.is_null() {
-                       /* 4: two words for the lengths */
+        /* 4: two words for the lengths */
         /* The test buf != NULL is only necessary if LIT_BUFSIZE > WSIZE.
          * Otherwise we can't have processed more than WSIZE input bytes since
          * the last block flush, because compression would have been
