@@ -141,9 +141,9 @@ unsafe fn insert_match(s: *mut deflate_state, mut r#match: r#match) {
         }
         #[cfg(feature = "not_tweak_compiler")]
         const _: () = assert!(MIN_MATCH == 3, "Call insert_string() MIN_MATCH-3 more times");
-        /* If lookahead < MIN_MATCH, ins_h is garbage, but it does not
-         * matter since it will be recomputed at next deflate call.
-         */
+            /* If lookahead < MIN_MATCH, ins_h is garbage, but it does not
+             * matter since it will be recomputed at next deflate call.
+             */
     }
 }
 
