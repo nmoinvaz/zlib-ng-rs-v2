@@ -115,6 +115,17 @@ if(WITH_NATIVE_INSTRUCTIONS)
     string(APPEND CMAKE_Rust_FLAGS " ${NATIVEFLAG}")
 endif()
 
+# Set architecture alignment requirements
+if(BASEARCH_X86_FOUND OR BASEARCH_ARM_FOUND)
+    if(NOT DEFINED UNALIGNED_OK)
+        set(UNALIGNED_OK TRUE)
+    endif()
+endif()
+if(UNALIGNED_OK)
+    add_feature(unaligned_ok)
+    message(STATUS "Architecture supports unaligned reads")
+endif()
+
 #
 # Check to see if we have large file support
 #
@@ -197,13 +208,11 @@ set(ZLIB_ARCH_HDRS)
 set(ARCHDIR "arch/generic")
 if(BASEARCH_X86_FOUND)
     set(ARCHDIR "arch/x86")
-    add_feature(unaligned_ok)
     if(NOT ${ARCH} MATCHES "x86_64")
         add_feature_info(SSE2 1 "Support the SSE2 instruction set")
     endif()
 elseif(BASEARCH_ARM_FOUND)
     set(ARCHDIR "arch/arm")
-    add_feature(unaligned_ok)
 elseif(BASEARCH_S360_FOUND AND "${ARCH}" MATCHES "s390x")
     set(ARCHDIR "arch/s390")
 else()
