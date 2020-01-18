@@ -24,15 +24,15 @@ use crate::crc32::crc32_little;
 #[cfg(all(any(target_arch = "arm", all(target_arch = "aarch64", target_feature = "crc")), feature = "arm_acle_crc_hash"))]
 use crate::crc32_acle::crc32_acle;
 use crate::deflate::*;
-use crate::deflate_p::*;
 #[cfg(feature = "arm_getauxval")]
 use crate::fill_window_arm::fill_window_arm;
 #[cfg(feature = "x86_sse2")]
 use crate::fill_window_sse::fill_window_sse;
+use crate::insert_string::{insert_string_c, quick_insert_string_c};
 #[cfg(all(any(target_arch = "arm", all(target_arch = "aarch64", target_feature = "crc")), feature = "arm_acle_crc_hash"))]
-use crate::insert_string_acle::insert_string_acle;
+use crate::insert_string_acle::{insert_string_acle, quick_insert_string_acle};
 #[cfg(feature = "x86_sse42_crc_hash")]
-use crate::insert_string_sse::insert_string_sse;
+use crate::insert_string_sse::{insert_string_sse4, quick_insert_string_sse4};
 #[cfg(feature = "x86_sse2")]
 use crate::slide_sse::slide_hash_sse2;
 #[cfg(feature = "x86_cpuid")]
@@ -44,6 +44,7 @@ use std::cell::Cell;
 pub struct functable_s {
     pub fill_window: unsafe fn(s: *mut deflate_state),
     pub insert_string: unsafe fn(s: *mut deflate_state, str: Pos, count: c_uint) -> Pos,
+    pub quick_insert_string: unsafe fn(s: *mut deflate_state, str: Pos) -> Pos,
     pub adler32: unsafe fn(adler: u32, buf: *const c_uchar, len: usize) -> u32,
     pub crc32: unsafe fn(crc: u32, buf: *const c_uchar, len: u64) -> u32,
     pub slide_hash: unsafe fn(s: *mut deflate_state),
@@ -54,6 +55,7 @@ thread_local! {
         Cell::new(functable_s {
             fill_window: fill_window_stub,
             insert_string: insert_string_stub,
+            quick_insert_string: quick_insert_string_stub,
             adler32: adler32_stub,
             crc32: crc32_stub,
             slide_hash: slide_hash_stub,
@@ -69,7 +71,7 @@ unsafe fn insert_string_stub(s: *mut deflate_state, str: Pos, count: c_uint) -> 
 
     #[cfg(feature = "x86_sse42_crc_hash")]
     if x86_cpu_has_sse42 != 0 {
-        table.insert_string = insert_string_sse;
+        table.insert_string = insert_string_sse4;
     }
     #[cfg(all(any(target_arch = "arm", all(target_arch = "aarch64", target_feature = "crc")), feature = "arm_acle_crc_hash"))]
     if crate::arm::arm_cpu_has_crc32 != 0 {
@@ -78,6 +80,23 @@ unsafe fn insert_string_stub(s: *mut deflate_state, str: Pos, count: c_uint) -> 
 
     functable.set(table);
     (table.insert_string)(s, str, count)
+}
+
+unsafe fn quick_insert_string_stub(s: *mut deflate_state, str: Pos) -> Pos {
+    let mut table: functable_s = functable.get();
+    table.quick_insert_string = quick_insert_string_c;
+
+    #[cfg(feature = "x86_sse42_crc_hash")]
+    if x86_cpu_has_sse42 != 0 {
+        table.quick_insert_string = quick_insert_string_sse4;
+    }
+    #[cfg(all(any(target_arch = "arm", all(target_arch = "aarch64", target_feature = "crc")), feature = "arm_acle_crc_hash"))]
+    if crate::arm::arm_cpu_has_crc32 != 0 {
+        table.quick_insert_string = quick_insert_string_acle;
+    }
+
+    functable.set(table);
+    (table.quick_insert_string)(s, str)
 }
 
 unsafe fn fill_window_stub(s: *mut deflate_state) {

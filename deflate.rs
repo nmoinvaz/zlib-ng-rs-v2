@@ -422,43 +422,10 @@ pub(crate) use d_code;
  * used.
  */
 
-/* ===========================================================================
- * Update a hash value with the given input byte
- * IN  assertion: all calls to to UPDATE_HASH are made with consecutive
- *    input characters, so that a running hash key can be computed from the
- *    previous key instead of complete recalculation each time.
- */
-
 #[cfg(feature = "not_tweak_compiler")]
 pub const TRIGGER_LEVEL: c_int = 6;
 #[cfg(not(feature = "not_tweak_compiler"))]
 pub const TRIGGER_LEVEL: c_int = 5;
-
-#[cfg(any(target_arch = "x86_64", target_arch = "x86"))]
-macro_rules! UPDATE_HASH {
-    ($s:expr, $h:expr, $i:expr) => {{
-        let i: c_uint = $i;
-        let window = |n: c_uint| *(*$s).window.add(i.wrapping_add(n) as usize) as c_uint;
-        if (*$s).level < TRIGGER_LEVEL {
-            $h = (3483 * window(0) +
-                  23081 * window(1) +
-                  6954 * window(2) +
-                  20947 * window(3)) & (*$s).hash_mask;
-        } else {
-            $h = (25881 * window(0) +
-                  24674 * window(1) +
-                  25811 * window(2)) & (*$s).hash_mask;
-        }
-    }};
-}
-#[cfg(not(any(target_arch = "x86_64", target_arch = "x86")))]
-macro_rules! UPDATE_HASH {
-    ($s:expr, $h:expr, $i:expr) => {
-        $h = (($h << (*$s).hash_shift) ^
-            *(*$s).window.add(($i).wrapping_add($crate::zutil::MIN_MATCH - 1) as usize) as c_uint) & (*$s).hash_mask
-    };
-}
-pub(crate) use UPDATE_HASH;
 
 #[cfg(feature = "zlib_debug")]
 macro_rules! send_code {

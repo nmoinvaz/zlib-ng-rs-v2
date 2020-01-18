@@ -63,7 +63,7 @@ SRCS = $(addprefix $(SRCDIR)/,lib.rs adler32.rs adler32_p.rs arch/arm/adler32_ne
 	crc32.rs crc32_p.rs arch/arm/crc32_acle.rs arch/x86/crc_folding.rs \
 	arch/arm/ctzl.rs deflate.rs deflate_fast.rs deflate_medium.rs deflate_p.rs arch/x86/deflate_quick.rs \
 	deflate_slow.rs arch/s390/dfltcc_common.rs arch/s390/dfltcc_deflate.rs arch/s390/dfltcc_detail.rs arch/s390/dfltcc_inflate.rs fallback_builtins.rs arch/arm/fill_window_arm.rs arch/x86/fill_window_sse.rs functable.rs \
-	gzclose.rs gzguts.rs gzlib.rs gzread.rs gzwrite.rs infback.rs inffast.rs inffixed.rs inflate.rs inflate_p.rs inftrees.rs \
+	gzclose.rs gzguts.rs gzlib.rs gzread.rs gzwrite.rs infback.rs inffast.rs inffixed.rs inflate.rs inflate_p.rs inftrees.rs insert_string.rs insert_string_tpl.rs \
 	arch/arm/insert_string_acle.rs arch/x86/insert_string_sse.rs match_p.rs memcopy.rs arch/x86/slide_avx.rs arch/x86/slide_sse.rs \
 	trees.rs trees_p.rs uncompr.rs arch/x86/x86.rs zbuild.rs zconf.rs zlib.rs zutil.rs)
 
