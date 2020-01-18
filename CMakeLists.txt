@@ -299,6 +299,7 @@ set(ZLIB_PRIVATE_HDRS
     gzguts.rs
     inffixed.rs
     inflate_p.rs
+    insert_string_tpl.rs
     match_p.rs
     memcopy.rs
     trees_p.rs
@@ -317,6 +318,7 @@ set(ZLIB_SRCS
     infback.rs
     inftrees.rs
     inffast.rs
+    insert_string.rs
     trees.rs
     uncompr.rs
     zutil.rs
