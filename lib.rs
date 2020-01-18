@@ -79,12 +79,14 @@ pub mod inflate;
 mod inflate_p;
 #[doc(hidden)]
 pub mod inftrees;
+mod insert_string;
 #[cfg(all(any(target_arch = "arm", all(target_arch = "aarch64", target_feature = "crc")), feature = "arm_acle_crc_hash"))]
 #[path = "arch/arm/insert_string_acle.rs"]
 mod insert_string_acle;
 #[cfg(feature = "x86_sse42_crc_hash")]
 #[path = "arch/x86/insert_string_sse.rs"]
 mod insert_string_sse;
+mod insert_string_tpl;
 mod match_p;
 mod memcopy;
 #[cfg(feature = "x86_avx2")]

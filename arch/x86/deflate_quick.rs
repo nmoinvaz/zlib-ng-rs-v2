@@ -20,6 +20,7 @@
 use crate::deflate::block_state::*;
 use crate::deflate::*;
 use crate::fill_window_sse::fill_window_sse;
+use crate::insert_string_sse::quick_insert_string_sse4;
 use crate::trees::*;
 use crate::zutil::*;
 use core::arch::asm;
@@ -139,23 +140,6 @@ unsafe fn static_emit_end_block(s: *mut deflate_state, last: c_int) {
     (*s).block_open = 0;
 }
 
-unsafe fn quick_insert_string(s: *mut deflate_state, str: Pos) -> Pos {
-    let ret: Pos;
-    let mut h: c_uint = 0;
-
-    asm!(
-        "crc32 {h:e}, dword ptr [{window} + {str}]",
-        h = inout(reg) h,
-        window = in(reg) (*s).window,
-        str = in(reg) str as usize,
-        options(nostack, readonly),
-    );
-
-    ret = *(*s).head.add((h & (*s).hash_mask) as usize);
-    *(*s).head.add((h & (*s).hash_mask) as usize) = str;
-    ret
-}
-
 pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state {
     let mut hash_head: IPos;
     let (mut dist, mut match_len): (c_uint, c_uint);
@@ -191,7 +175,7 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
             }
 
             if (*s).lookahead >= MIN_MATCH {
-                hash_head = quick_insert_string(s, (*s).strstart as Pos) as IPos;
+                hash_head = quick_insert_string_sse4(s, (*s).strstart as Pos) as IPos;
                 dist = (*s).strstart.wrapping_sub(hash_head);
 
                 if dist > 0 && dist - 1 < wsize - 1 {
