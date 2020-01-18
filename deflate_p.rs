@@ -13,34 +13,6 @@ use crate::zutil::{MAX_MATCH, MIN_MATCH};
 use core::ffi::{c_int, c_uchar, c_uint};
 
 /* ===========================================================================
- * Insert string str in the dictionary and set match_head to the previous head
- * of the hash chain (the most recent string with same hash key). Return
- * the previous length of the hash chain.
- * IN  assertion: all calls to to INSERT_STRING are made with consecutive
- *    input characters and the first MIN_MATCH bytes of str are valid
- *    (except for the last MIN_MATCH-1 bytes of the input file).
- */
-pub unsafe fn insert_string_c(s: *mut deflate_state, str: Pos, count: c_uint) -> Pos {
-    let mut ret: Pos = 0;
-
-    for idx in 0..count {
-        UPDATE_HASH!(s, (*s).ins_h, str as c_uint + idx);
-
-        let head: Pos = *(*s).head.add((*s).ins_h as usize);
-        if head as c_uint != str as c_uint + idx {
-            *(*s).prev.add(((str as c_uint + idx) & (*s).w_mask) as usize) = head;
-            *(*s).head.add((*s).ins_h as usize) = (str as c_uint + idx) as Pos;
-            if idx == count - 1 {
-                ret = head;
-            }
-        } else if idx == count - 1 {
-            ret = (str as c_uint + idx) as Pos;
-        }
-    }
-    ret
-}
-
-/* ===========================================================================
  * Save the match info and tally the frequency counts. Return true if
  * the current block must be flushed.
  */
