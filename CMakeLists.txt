@@ -184,6 +184,9 @@ if(BASEARCH_X86_FOUND)
         set(HAVE_PCLMULQDQ_INTRIN NO)
     endif()
 
+    # Check whether compiler supports AVX2 intrinics
+    check_target_feature(avx2,bmi2 HAVE_AVX2_INTRIN)
+
     # FORCE_SSE2 option will only be shown if HAVE_SSE2_INTRIN is true
     if("${ARCH}" MATCHES "i[3-6]86")
         cmake_dependent_option(FORCE_SSE2 "Always assume CPU is SSE2 capable" OFF "HAVE_SSE2_INTRIN" OFF)
@@ -232,6 +235,11 @@ if(WITH_OPTIM)
     elseif(BASEARCH_X86_FOUND)
         add_feature(x86_cpuid)
         list(APPEND ZLIB_ARCH_SRCS ${ARCHDIR}/x86.rs)
+        if(HAVE_AVX2_INTRIN)
+            add_feature(x86_avx2)
+            list(APPEND ZLIB_ARCH_SRCS ${ARCHDIR}/slide_avx.rs)
+            add_feature_info(AVX2_SLIDEHASH 1 "Support AVX2-optimized slide_hash")
+        endif()
         if(HAVE_SSE42CRC_INLINE_ASM OR HAVE_SSE42CRC_INTRIN)
             add_feature(x86_sse42_crc_hash)
             list(APPEND ZLIB_ARCH_SRCS ${ARCHDIR}/insert_string_sse.rs)
