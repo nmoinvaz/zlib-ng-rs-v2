@@ -19,6 +19,7 @@ use core::arch::x86::{CpuidResult, __cpuid};
 use core::arch::x86_64::{CpuidResult, __cpuid};
 use core::ffi::c_int;
 
+pub static mut x86_cpu_has_avx2: c_int = 0;
 pub static mut x86_cpu_has_sse2: c_int = 0;
 pub static mut x86_cpu_has_sse42: c_int = 0;
 pub static mut x86_cpu_has_pclmulqdq: c_int = 0;
@@ -39,7 +40,10 @@ pub unsafe fn x86_check_features() {
         // check BMI1 bit
         // Reference: https://software.intel.com/sites/default/files/article/405250/how-to-detect-new-instruction-support-in-the-4th-generation-intel-core-processor-family.pdf
         x86_cpu_has_tzcnt = (ebx & 0x8) as c_int;
+        // check AVX2 bit
+        x86_cpu_has_avx2 = (ebx & 0x20) as c_int;
     } else {
         x86_cpu_has_tzcnt = 0;
+        x86_cpu_has_avx2 = 0;
     }
 }

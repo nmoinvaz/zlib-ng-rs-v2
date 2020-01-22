@@ -11,7 +11,11 @@
 
 use crate::deflate::*;
 use crate::functable::*;
+#[cfg(feature = "x86_avx2")]
+use crate::slide_avx::slide_hash_avx2;
 use crate::slide_sse::slide_hash_sse2;
+#[cfg(feature = "x86_avx2")]
+use crate::x86::x86_cpu_has_avx2;
 use crate::zutil::*;
 use core::ffi::{c_int, c_long, c_uint, c_ulong};
 use core::ptr::{copy_nonoverlapping, write_bytes};
@@ -57,6 +61,13 @@ pub unsafe fn fill_window_sse(s: *mut deflate_state) {
                later. (Using level 0 permanently is not an optimal usage of
                zlib, so we don't care about this pathological case.)
              */
+            #[cfg(feature = "x86_avx2")]
+            if x86_cpu_has_avx2 != 0 {
+                slide_hash_avx2(s);
+            } else {
+                slide_hash_sse2(s);
+            }
+            #[cfg(not(feature = "x86_avx2"))]
             slide_hash_sse2(s);
             more += wsize;
         }
