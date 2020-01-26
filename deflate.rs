@@ -327,15 +327,70 @@ pub(crate) use put_byte;
 
 /* ===========================================================================
  * Output a short LSB first on the stream.
- * IN assertion: there is enough room in pendingBuf.
+ * IN assertion: there is enough room in pending_buf.
  */
 #[inline]
-pub unsafe fn put_short(s: *mut deflate_state, mut w: u16) {
-    if cfg!(target_endian = "big") {
-        w = ZSWAP16!(w);
+pub unsafe fn put_short(s: *mut deflate_state, w: u16) {
+    #[cfg(feature = "unaligned_ok")]
+    {
+        ((*s).pending_buf.add((*s).pending as usize) as *mut u16).write_unaligned(w);
+        (*s).pending += 2;
     }
-    ((*s).pending_buf.add((*s).pending as usize) as *mut u16).write_unaligned(w);
-    (*s).pending += 2;
+    #[cfg(not(feature = "unaligned_ok"))]
+    {
+        put_byte!(s, w & 0xff);
+        put_byte!(s, (w >> 8) & 0xff);
+    }
+}
+
+/* ===========================================================================
+ * Output a short MSB first on the stream.
+ * IN assertion: there is enough room in pending_buf.
+ */
+#[inline]
+pub unsafe fn put_short_msb(s: *mut deflate_state, w: u16) {
+    put_byte!(s, (w >> 8) & 0xff);
+    put_byte!(s, w & 0xff);
+}
+
+/* ===========================================================================
+ * Output a 32-bit unsigned int LSB first on the stream.
+ * IN assertion: there is enough room in pending_buf.
+ */
+#[inline]
+pub unsafe fn put_uint32(s: *mut deflate_state, dw: u32) {
+    #[cfg(feature = "unaligned_ok")]
+    {
+        ((*s).pending_buf.add((*s).pending as usize) as *mut u32).write_unaligned(dw);
+        (*s).pending += 4;
+    }
+    #[cfg(not(feature = "unaligned_ok"))]
+    {
+        put_byte!(s, dw & 0xff);
+        put_byte!(s, (dw >> 8) & 0xff);
+        put_byte!(s, (dw >> 16) & 0xff);
+        put_byte!(s, (dw >> 24) & 0xff);
+    }
+}
+
+/* ===========================================================================
+ * Output a 32-bit unsigned int MSB first on the stream.
+ * IN assertion: there is enough room in pending_buf.
+ */
+#[inline]
+pub unsafe fn put_uint32_msb(s: *mut deflate_state, dw: u32) {
+    #[cfg(feature = "unaligned_ok")]
+    {
+        ((*s).pending_buf.add((*s).pending as usize) as *mut u32).write_unaligned(ZSWAP32!(dw));
+        (*s).pending += 4;
+    }
+    #[cfg(not(feature = "unaligned_ok"))]
+    {
+        put_byte!(s, (dw >> 24) & 0xff);
+        put_byte!(s, (dw >> 16) & 0xff);
+        put_byte!(s, (dw >> 8) & 0xff);
+        put_byte!(s, dw & 0xff);
+    }
 }
 
 
@@ -1363,16 +1418,6 @@ pub unsafe extern "C" fn deflateBound(strm: *mut z_stream, sourceLen: c_ulong) -
 }
 
 /* =========================================================================
- * Put a short in the pending buffer. The 16-bit value is put in MSB order.
- * IN assertion: the stream state is correct and there is enough room in
- * pending_buf.
- */
-unsafe fn putShortMSB(s: *mut deflate_state, b: u16) {
-    put_byte!(s, b >> 8);
-    put_byte!(s, b & 0xff);
-}
-
-/* =========================================================================
  * Flush as much pending output as possible. All deflate() output, except for
  * some deflate_stored() output, goes through this function so some
  * applications may wish to modify it to avoid allocating a large
@@ -1489,12 +1534,11 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: c_int) -> c_int {
         }
         header += 31 - (header % 31);
 
-        putShortMSB(s, header as u16);
+        put_short_msb(s, header as u16);
 
         /* Save the adler32 of the preset dictionary: */
         if (*s).strstart != 0 {
-            putShortMSB(s, ((*strm).adler >> 16) as u16);
-            putShortMSB(s, (*strm).adler as u16);
+            put_uint32_msb(s, (*strm).adler as u32);
         }
         (*strm).adler = (functable.get().adler32)(0, core::ptr::null_mut(), 0) as _;
         (*s).status = BUSY_STATE;
@@ -1515,10 +1559,7 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: c_int) -> c_int {
             put_byte!(s, 139);
             put_byte!(s, 8);
             if (*s).gzhead.is_null() {
-                put_byte!(s, 0);
-                put_byte!(s, 0);
-                put_byte!(s, 0);
-                put_byte!(s, 0);
+                put_uint32(s, 0);
                 put_byte!(s, 0);
                 put_byte!(s, if (*s).level == 9 {
                     2
@@ -1542,10 +1583,7 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: c_int) -> c_int {
                              if (*(*s).gzhead).extra.is_null() { 0 } else { 4 } +
                              if (*(*s).gzhead).name.is_null() { 0 } else { 8 } +
                              if (*(*s).gzhead).comment.is_null() { 0 } else { 16 });
-                put_byte!(s, (*(*s).gzhead).time & 0xff);
-                put_byte!(s, ((*(*s).gzhead).time >> 8) & 0xff);
-                put_byte!(s, ((*(*s).gzhead).time >> 16) & 0xff);
-                put_byte!(s, ((*(*s).gzhead).time >> 24) & 0xff);
+                put_uint32(s, (*(*s).gzhead).time as u32);
                 put_byte!(s, if (*s).level == 9 {
                     2
                 } else if (*s).strategy >= Z_HUFFMAN_ONLY || (*s).level < 2 {
@@ -1555,8 +1593,7 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: c_int) -> c_int {
                 });
                 put_byte!(s, (*(*s).gzhead).os & 0xff);
                 if !(*(*s).gzhead).extra.is_null() {
-                    put_byte!(s, (*(*s).gzhead).extra_len & 0xff);
-                    put_byte!(s, ((*(*s).gzhead).extra_len >> 8) & 0xff);
+                    put_short(s, (*(*s).gzhead).extra_len as u16);
                 }
                 if (*(*s).gzhead).hcrc != 0 {
                     (*strm).adler = crc32((*strm).adler as _, (*s).pending_buf, (*s).pending) as _;
@@ -1596,7 +1633,7 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: c_int) -> c_int {
         if (*s).status == NAME_STATE {
             if !(*(*s).gzhead).name.is_null() {
                 let mut beg: u32 = (*s).pending; /* start of bytes to update crc */
-                let mut val: c_int;
+                let mut val: c_uchar;
 
                 loop {
                     if (*s).pending as c_ulong == (*s).pending_buf_size {
@@ -1608,7 +1645,7 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: c_int) -> c_int {
                         }
                         beg = 0;
                     }
-                    val = *(*(*s).gzhead).name.add((*s).gzindex as usize) as c_int;
+                    val = *(*(*s).gzhead).name.add((*s).gzindex as usize);
                     (*s).gzindex += 1;
                     put_byte!(s, val);
                     if val == 0 {
@@ -1623,7 +1660,7 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: c_int) -> c_int {
         if (*s).status == COMMENT_STATE {
             if !(*(*s).gzhead).comment.is_null() {
                 let mut beg: u32 = (*s).pending; /* start of bytes to update crc */
-                let mut val: c_int;
+                let mut val: c_uchar;
 
                 loop {
                     if (*s).pending as c_ulong == (*s).pending_buf_size {
@@ -1635,7 +1672,7 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: c_int) -> c_int {
                         }
                         beg = 0;
                     }
-                    val = *(*(*s).gzhead).comment.add((*s).gzindex as usize) as c_int;
+                    val = *(*(*s).gzhead).comment.add((*s).gzindex as usize);
                     (*s).gzindex += 1;
                     put_byte!(s, val);
                     if val == 0 {
@@ -1655,8 +1692,7 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: c_int) -> c_int {
                         return Z_OK;
                     }
                 }
-                put_byte!(s, (*strm).adler & 0xff);
-                put_byte!(s, ((*strm).adler >> 8) & 0xff);
+                put_short(s, (*strm).adler as u16);
                 crc_reset(s);
             }
             (*s).status = BUSY_STATE;
@@ -1747,17 +1783,10 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: c_int) -> c_int {
     if cfg!(not(feature = "no_gzip")) && (*s).wrap == 2 {
         #[cfg(feature = "x86_pclmulqdq_crc")]
         crc_finalize(s);
-        put_byte!(s, (*strm).adler & 0xff);
-        put_byte!(s, ((*strm).adler >> 8) & 0xff);
-        put_byte!(s, ((*strm).adler >> 16) & 0xff);
-        put_byte!(s, ((*strm).adler >> 24) & 0xff);
-        put_byte!(s, (*strm).total_in & 0xff);
-        put_byte!(s, ((*strm).total_in >> 8) & 0xff);
-        put_byte!(s, ((*strm).total_in >> 16) & 0xff);
-        put_byte!(s, ((*strm).total_in >> 24) & 0xff);
+        put_uint32(s, (*strm).adler as u32);
+        put_uint32(s, (*strm).total_in as u32);
     } else {
-        putShortMSB(s, ((*strm).adler >> 16) as u16);
-        putShortMSB(s, (*strm).adler as u16);
+        put_uint32_msb(s, (*strm).adler as u32);
     }
     flush_pending(strm);
     /* If avail_out is zero, the application will call deflate again

@@ -1061,7 +1061,7 @@ unsafe fn compress_block(
             } /* literal or match pair ? */
 
             /* Check that the overlay between pending_buf and sym_buf is ok: */
-            Assert!((*s).pending < (*s).lit_bufsize + sx, c"pendingBuf overflow");
+            Assert!((*s).pending < (*s).lit_bufsize + sx, c"pending_buf overflow");
 
             if !(sx < (*s).sym_next) {
                 break;
