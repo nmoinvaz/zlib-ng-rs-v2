@@ -20,7 +20,7 @@ pub unsafe fn slide_hash_sse2(s: *mut deflate_state) {
     let mut p: *mut Pos;
     let mut n: c_uint;
     let wsize: c_uint = (*s).w_size;
-    let xmm_wsize: __m128i = _mm_set1_epi16((*s).w_size as i16);
+    let xmm_wsize: __m128i = _mm_set1_epi16(wsize as i16);
 
     n = (*s).hash_size;
     p = (*s).head.add(n as usize).wrapping_sub(8);
