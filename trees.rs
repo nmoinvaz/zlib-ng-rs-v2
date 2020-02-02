@@ -701,7 +701,7 @@ unsafe fn send_tree(
 
     // Temp local variables
     let mut filled: c_int = (*s).bi_valid;
-    let mut bit_buf: u16 = (*s).bi_buf;
+    let mut bit_buf: u32 = (*s).bi_buf;
 
     for n in 0..=max_code {
         curlen = nextlen;
@@ -805,7 +805,7 @@ unsafe fn send_all_trees(
 
     // Temp local variables
     let mut filled: c_int = (*s).bi_valid;
-    let mut bit_buf: u16 = (*s).bi_buf;
+    let mut bit_buf: u32 = (*s).bi_buf;
 
     Tracev!("\nbl counts: ");
     send_bits!(s, lcodes - 257, 5, bit_buf, filled); /* not +255 as stated in appnote.txt */
@@ -1026,7 +1026,7 @@ unsafe fn compress_block(
 
     // Temp local variables
     let mut filled: c_int = (*s).bi_valid;
-    let mut bit_buf: u16 = (*s).bi_buf;
+    let mut bit_buf: u32 = (*s).bi_buf;
 
     if (*s).sym_next != 0 {
         loop {
@@ -1152,14 +1152,21 @@ pub unsafe fn bi_reverse(
  * Flush the bit buffer, keeping at most 7 bits in it.
  */
 unsafe fn bi_flush(s: *mut deflate_state) {
-    if (*s).bi_valid == 16 {
-        put_short(s, (*s).bi_buf);
+    if (*s).bi_valid == 32 {
+        put_uint32(s, (*s).bi_buf);
         (*s).bi_buf = 0;
         (*s).bi_valid = 0;
-    } else if (*s).bi_valid >= 8 {
-        put_byte!(s, (*s).bi_buf as c_uchar);
-        (*s).bi_buf >>= 8;
-        (*s).bi_valid -= 8;
+    } else {
+        if (*s).bi_valid >= 16 {
+            put_short(s, (*s).bi_buf as u16);
+            (*s).bi_buf >>= 16;
+            (*s).bi_valid -= 16;
+        }
+        if (*s).bi_valid >= 8 {
+            put_byte!(s, (*s).bi_buf);
+            (*s).bi_buf >>= 8;
+            (*s).bi_valid -= 8;
+        }
     }
 }
 
@@ -1167,10 +1174,17 @@ unsafe fn bi_flush(s: *mut deflate_state) {
  * Flush the bit buffer and align the output on a byte boundary
  */
 pub unsafe fn bi_windup(s: *mut deflate_state) {
-    if (*s).bi_valid > 8 {
-        put_short(s, (*s).bi_buf);
-    } else if (*s).bi_valid > 0 {
-        put_byte!(s, (*s).bi_buf);
+    if (*s).bi_valid > 24 {
+        put_uint32(s, (*s).bi_buf);
+    } else {
+        if (*s).bi_valid > 8 {
+            put_short(s, (*s).bi_buf as u16);
+            (*s).bi_buf >>= 16;
+            (*s).bi_valid -= 16;
+        }
+        if (*s).bi_valid > 0 {
+            put_byte!(s, (*s).bi_buf);
+        }
     }
     (*s).bi_buf = 0;
     (*s).bi_valid = 0;
