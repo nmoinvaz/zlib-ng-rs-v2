@@ -700,8 +700,8 @@ unsafe fn send_tree(
     }
 
     // Temp local variables
-    let mut filled: c_int = (*s).bi_valid;
-    let mut bit_buf: u32 = (*s).bi_buf;
+    let mut bi_valid: u32 = (*s).bi_valid as u32;
+    let mut bi_buf: u32 = (*s).bi_buf;
 
     for n in 0..=max_code {
         curlen = nextlen;
@@ -711,26 +711,26 @@ unsafe fn send_tree(
             continue;
         } else if count < min_count {
             while count != 0 {
-                send_code!(s, curlen, bl_tree, bit_buf, filled);
+                send_code!(s, curlen, bl_tree, bi_buf, bi_valid);
                 count -= 1;
             }
 
         } else if curlen != 0 {
             if curlen != prevlen {
-                send_code!(s, curlen, bl_tree, bit_buf, filled);
+                send_code!(s, curlen, bl_tree, bi_buf, bi_valid);
                 count -= 1;
             }
             Assert!(count >= 3 && count <= 6, c" 3_6?");
-            send_code!(s, REP_3_6, bl_tree, bit_buf, filled);
-            send_bits!(s, count - 3, 2, bit_buf, filled);
+            send_code!(s, REP_3_6, bl_tree, bi_buf, bi_valid);
+            send_bits!(s, count - 3, 2, bi_buf, bi_valid);
 
         } else if count <= 10 {
-            send_code!(s, REPZ_3_10, bl_tree, bit_buf, filled);
-            send_bits!(s, count - 3, 3, bit_buf, filled);
+            send_code!(s, REPZ_3_10, bl_tree, bi_buf, bi_valid);
+            send_bits!(s, count - 3, 3, bi_buf, bi_valid);
 
         } else {
-            send_code!(s, REPZ_11_138, bl_tree, bit_buf, filled);
-            send_bits!(s, count - 11, 7, bit_buf, filled);
+            send_code!(s, REPZ_11_138, bl_tree, bi_buf, bi_valid);
+            send_bits!(s, count - 11, 7, bi_buf, bi_valid);
         }
         count = 0;
         prevlen = curlen;
@@ -747,8 +747,8 @@ unsafe fn send_tree(
     }
 
     // Store back temp variables
-    (*s).bi_buf = bit_buf;
-    (*s).bi_valid = filled;
+    (*s).bi_buf = bi_buf;
+    (*s).bi_valid = bi_valid as c_int;
 }
 
 /* ===========================================================================
@@ -804,22 +804,22 @@ unsafe fn send_all_trees(
     );
 
     // Temp local variables
-    let mut filled: c_int = (*s).bi_valid;
-    let mut bit_buf: u32 = (*s).bi_buf;
+    let mut bi_valid: u32 = (*s).bi_valid as u32;
+    let mut bi_buf: u32 = (*s).bi_buf;
 
     Tracev!("\nbl counts: ");
-    send_bits!(s, lcodes - 257, 5, bit_buf, filled); /* not +255 as stated in appnote.txt */
-    send_bits!(s, dcodes - 1,   5, bit_buf, filled);
-    send_bits!(s, blcodes - 4,  4, bit_buf, filled); /* not -3 as stated in appnote.txt */
+    send_bits!(s, lcodes - 257, 5, bi_buf, bi_valid); /* not +255 as stated in appnote.txt */
+    send_bits!(s, dcodes - 1,   5, bi_buf, bi_valid);
+    send_bits!(s, blcodes - 4,  4, bi_buf, bi_valid); /* not -3 as stated in appnote.txt */
     for rank in 0..blcodes as usize { /* index in bl_order */
         Tracev!("\nbl code {:2} ", bl_order[rank]);
-        send_bits!(s, (*s).bl_tree[bl_order[rank] as usize].dl.len as c_int, 3, bit_buf, filled);
+        send_bits!(s, (*s).bl_tree[bl_order[rank] as usize].dl.len as c_int, 3, bi_buf, bi_valid);
     }
     Tracev!("\nbl tree: sent {}", (*s).bits_sent);
 
     // Store back temp variables
-    (*s).bi_buf = bit_buf;
-    (*s).bi_valid = filled;
+    (*s).bi_buf = bi_buf;
+    (*s).bi_valid = bi_valid as c_int;
 
     send_tree(s, &raw mut (*s).dyn_ltree as *mut ct_data, lcodes - 1); /* literal tree */
     Tracev!("\nlit tree: sent {}", (*s).bits_sent);
@@ -1025,8 +1025,8 @@ unsafe fn compress_block(
     let mut extra: c_int;   /* number of extra bits to send */
 
     // Temp local variables
-    let mut filled: c_int = (*s).bi_valid;
-    let mut bit_buf: u32 = (*s).bi_buf;
+    let mut bi_valid: u32 = (*s).bi_valid as u32;
+    let mut bi_buf: u32 = (*s).bi_buf;
 
     if (*s).sym_next != 0 {
         loop {
@@ -1037,26 +1037,26 @@ unsafe fn compress_block(
             lc = *(*s).sym_buf.add(sx as usize) as c_int;
             sx += 1;
             if dist == 0 {
-                send_code!(s, lc, ltree, bit_buf, filled); /* send a literal byte */
+                send_code!(s, lc, ltree, bi_buf, bi_valid); /* send a literal byte */
                 Tracecv!((lc as u8).is_ascii_graphic(), " '{}' ", lc as u8 as char);
             } else {
                 /* Here, lc is the match length - MIN_MATCH */
                 code = zng_length_code[lc as usize] as c_int;
-                send_code!(s, code as usize + LITERALS + 1, ltree, bit_buf, filled); /* send the length code */
+                send_code!(s, code as usize + LITERALS + 1, ltree, bi_buf, bi_valid); /* send the length code */
                 extra = extra_lbits[code as usize];
                 if extra != 0 {
                     lc -= base_length[code as usize];
-                    send_bits!(s, lc, extra, bit_buf, filled); /* send the extra length bits */
+                    send_bits!(s, lc, extra, bi_buf, bi_valid); /* send the extra length bits */
                 }
                 dist -= 1; /* dist is now the match distance - 1 */
                 code = d_code!(dist) as c_int;
                 Assert!(code < D_CODES as c_int, c"bad d_code");
 
-                send_code!(s, code, dtree, bit_buf, filled); /* send the distance code */
+                send_code!(s, code, dtree, bi_buf, bi_valid); /* send the distance code */
                 extra = extra_dbits[code as usize];
                 if extra != 0 {
                     dist -= base_dist[code as usize] as c_uint;
-                    send_bits!(s, dist as c_int, extra, bit_buf, filled); /* send the extra distance bits */
+                    send_bits!(s, dist as c_int, extra, bi_buf, bi_valid); /* send the extra distance bits */
                 }
             } /* literal or match pair ? */
 
@@ -1069,11 +1069,11 @@ unsafe fn compress_block(
         }
     }
 
-    send_code!(s, END_BLOCK, ltree, bit_buf, filled);
+    send_code!(s, END_BLOCK, ltree, bi_buf, bi_valid);
 
     // Store back temp variables
-    (*s).bi_buf = bit_buf;
-    (*s).bi_valid = filled;
+    (*s).bi_buf = bi_buf;
+    (*s).bi_valid = bi_valid as c_int;
 }
 
 /* ===========================================================================
