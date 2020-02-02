@@ -80,24 +80,24 @@ unsafe fn static_emit_ptr(s: *mut deflate_state, lc: c_int, dist: c_uint) {
     let code2: c_uint = quick_dist_codes[dist as usize - 1] >> 8;
     let len2: c_uint = quick_dist_codes[dist as usize - 1] & 0xFF;
 
-    let mut filled: c_int = (*s).bi_valid;
-    let mut bit_buf: u32 = (*s).bi_buf;
+    let mut bi_valid: u32 = (*s).bi_valid as u32;
+    let mut bi_buf: u32 = (*s).bi_buf;
 
-    send_bits!(s, code1, len1, bit_buf, filled);
-    send_bits!(s, code2, len2, bit_buf, filled);
+    send_bits!(s, code1, len1, bi_buf, bi_valid);
+    send_bits!(s, code2, len2, bi_buf, bi_valid);
 
-    (*s).bi_valid = filled;
-    (*s).bi_buf = bit_buf;
+    (*s).bi_valid = bi_valid as c_int;
+    (*s).bi_buf = bi_buf;
 }
 
 unsafe fn static_emit_lit(s: *mut deflate_state, lit: c_int) {
-    let filled: c_int = (*s).bi_valid;
-    let bit_buf: u32 = (*s).bi_buf;
+    let mut bi_valid: u32 = (*s).bi_valid as u32;
+    let mut bi_buf: u32 = (*s).bi_buf;
 
-    send_bits!(s, static_ltree[lit as usize].fc.code, static_ltree[lit as usize].dl.len, (*s).bi_buf, (*s).bi_valid);
+    send_bits!(s, static_ltree[lit as usize].fc.code, static_ltree[lit as usize].dl.len, bi_buf, bi_valid);
 
-    (*s).bi_valid = filled;
-    (*s).bi_buf = bit_buf;
+    (*s).bi_valid = bi_valid as c_int;
+    (*s).bi_buf = bi_buf;
 
     Tracecv!((lit as u8).is_ascii_graphic(), " '{}' ", lit as u8 as char);
 }
