@@ -64,7 +64,7 @@ pub const HEAP_SIZE: usize = 2 * L_CODES + 1;
 pub const MAX_BITS: usize = 15;
 /* All codes must not exceed MAX_BITS bits */
 
-pub const Buf_size: c_int = 16;
+pub const BIT_BUF_SIZE: u32 = 32;
 /* size of bit buffer in bi_buf */
 
 pub const END_BLOCK: usize = 256;
@@ -269,7 +269,7 @@ pub struct deflate_state {
     #[cfg(feature = "zlib_debug")]
     pub bits_sent: c_ulong, /* bit length of compressed data sent mod 2^32 */
 
-    pub bi_buf: u16,
+    pub bi_buf: u32,
     /* Output buffer. bits are inserted starting at the bottom (least
      * significant bits).
      */
@@ -535,7 +535,7 @@ pub(crate) use send_code;
 macro_rules! send_debug_trace {
     ($s:expr, $value:expr, $length:expr) => {
         Tracevv!(" l {:2} v {:4x} ", $length, $value);
-        Assert!($length > 0 && $length <= 15, c"invalid length");
+        Assert!($length > 0 && $length <= BIT_BUF_SIZE - 1, c"invalid length");
         (*$s).bits_sent += $length as core::ffi::c_ulong;
     };
 }
@@ -546,22 +546,26 @@ macro_rules! send_debug_trace {
 pub(crate) use send_debug_trace;
 
 /* If not enough room in bit_buf, use (valid) bits from bit_buf and
- * (16 - bit_valid) bits from value, leaving (width - (16-bit_valid))
+ * (32 - bit_valid) bits from value, leaving (width - (32-bit_valid))
  * unused bits in value.
  */
 macro_rules! send_bits {
     ($s:expr, $t_val:expr, $t_len:expr, $bit_buf:expr, $bits_valid:expr) => {{
-        let val: c_int = $t_val;
-        let len: c_int = $t_len;
+        let val: u32 = $t_val as u32;
+        let len: u32 = $t_len as u32;
         $crate::deflate::send_debug_trace!($s, val, len);
-        if $bits_valid > Buf_size - len {
-            $bit_buf |= ((val as u16 as c_int) << $bits_valid) as u16;
-            put_short($s, $bit_buf);
-            $bit_buf = (val as u16 as c_int >> (Buf_size - $bits_valid)) as u16;
-            $bits_valid += len - Buf_size;
+        if $bits_valid as u32 == BIT_BUF_SIZE {
+            put_uint32($s, $bit_buf);
+            $bit_buf = val;
+            $bits_valid = len as _;
+        } else if $bits_valid as u32 + len >= BIT_BUF_SIZE {
+            $bit_buf |= val << $bits_valid;
+            put_uint32($s, $bit_buf);
+            $bit_buf = val >> (BIT_BUF_SIZE - $bits_valid as u32);
+            $bits_valid = ($bits_valid as u32 + len - BIT_BUF_SIZE) as _;
         } else {
-            $bit_buf |= ((val as u16 as c_int) << $bits_valid) as u16;
-            $bits_valid += len;
+            $bit_buf |= val << $bits_valid;
+            $bits_valid = ($bits_valid as u32 + len) as _;
         }
     }};
 }
@@ -1228,16 +1232,16 @@ pub unsafe extern "C" fn deflatePrime(strm: *mut z_stream, mut bits: c_int, mut 
         return Z_STREAM_ERROR;
     }
     s = (*strm).state as *mut deflate_state;
-    if bits < 0 || bits > 16 ||
-        (*s).sym_buf < (*s).pending_out.wrapping_add((Buf_size as usize + 7) >> 3) {
+    if bits < 0 || bits > BIT_BUF_SIZE as c_int ||
+        (*s).sym_buf < (*s).pending_out.wrapping_add((BIT_BUF_SIZE as usize + 7) >> 3) {
         return Z_BUF_ERROR;
     }
     loop {
-        put = Buf_size - (*s).bi_valid;
+        put = BIT_BUF_SIZE as c_int - (*s).bi_valid;
         if put > bits {
             put = bits;
         }
-        (*s).bi_buf |= (value & 1i32.wrapping_shl(put as u32).wrapping_sub(1)).wrapping_shl((*s).bi_valid as u32) as u16;
+        (*s).bi_buf |= (value & 1i32.wrapping_shl(put as u32).wrapping_sub(1)).wrapping_shl((*s).bi_valid as u32) as u32;
         (*s).bi_valid += put;
         zng_tr_flush_bits(s);
         value = value.wrapping_shr(put as u32);
