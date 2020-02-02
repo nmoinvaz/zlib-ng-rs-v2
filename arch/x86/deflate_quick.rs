@@ -80,11 +80,11 @@ unsafe fn quick_send_bits(s: *mut deflate_state, value1: c_int, length1: c_int, 
     let bytes_out: c_uint = width / 8;
 
     /* Concatenate the new bits with the bits currently in the buffer */
-    let mut out: c_uint = (*s).bi_buf as c_uint | (value1 << (*s).bi_valid) as c_uint;
+    let mut out: c_uint = (*s).bi_buf | (value1 << (*s).bi_valid) as c_uint;
     if width < 32 {
         out |= (value2 << offset2) as c_uint;
         /* Shift out the valid LSBs written out. */
-        (*s).bi_buf = (out >> (bytes_out * 8)) as u16;
+        (*s).bi_buf = out >> (bytes_out * 8);
     } else {
         /* width => 32 */
         let bits_that_fit: c_uint = 32 - offset2;
@@ -95,7 +95,7 @@ unsafe fn quick_send_bits(s: *mut deflate_state, value1: c_int, length1: c_int, 
 
         /* Save in (*s).bi_buf the bits of value2 that do not fit: they will be
            written in a next full byte. */
-        (*s).bi_buf = if width == 32 { 0 } else { (value2 >> bits_that_fit) as u16 };
+        (*s).bi_buf = if width == 32 { 0 } else { (value2 >> bits_that_fit) as u32 };
     }
 
     (*s).bi_valid = (width - bytes_out * 8) as c_int;
