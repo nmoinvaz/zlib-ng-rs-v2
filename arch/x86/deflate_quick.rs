@@ -74,48 +74,31 @@ unsafe fn compare258(src0: *const c_uchar, src1: *const c_uchar) -> isize {
     return compare258_asm!("rax", "rcx", "rdx", src0, src1);
 }
 
-unsafe fn quick_send_bits(s: *mut deflate_state, value1: c_int, length1: c_int, value2: c_int, length2: c_int) {
-    let offset2: c_uint = ((*s).bi_valid + length1) as c_uint;
-    let width: c_uint = ((*s).bi_valid + length1 + length2) as c_uint;
-    let bytes_out: c_uint = width / 8;
-
-    /* Concatenate the new bits with the bits currently in the buffer */
-    let mut out: c_uint = (*s).bi_buf | (value1 << (*s).bi_valid) as c_uint;
-    if width < 32 {
-        out |= (value2 << offset2) as c_uint;
-        /* Shift out the valid LSBs written out. */
-        (*s).bi_buf = out >> (bytes_out * 8);
-    } else {
-        /* width => 32 */
-        let bits_that_fit: c_uint = 32 - offset2;
-        let mask: c_uint = (1 << bits_that_fit) - 1;
-        /* Zero out the high bits of value2 such that the shift by offset2 will
-           not cause undefined behavior. */
-        out |= (value2 as c_uint & mask) << offset2;
-
-        /* Save in (*s).bi_buf the bits of value2 that do not fit: they will be
-           written in a next full byte. */
-        (*s).bi_buf = if width == 32 { 0 } else { (value2 >> bits_that_fit) as u32 };
-    }
-
-    (*s).bi_valid = (width - bytes_out * 8) as c_int;
-
-    /* Taking advantage of the fact that LSB comes first, write to output buffer */
-    ((*s).pending_buf.add((*s).pending as usize) as *mut c_uint).write_unaligned(out);
-
-    (*s).pending += bytes_out;
-}
-
 unsafe fn static_emit_ptr(s: *mut deflate_state, lc: c_int, dist: c_uint) {
     let code1: c_uint = quick_len_codes[lc as usize] >> 8;
     let len1: c_uint = quick_len_codes[lc as usize] & 0xFF;
     let code2: c_uint = quick_dist_codes[dist as usize - 1] >> 8;
     let len2: c_uint = quick_dist_codes[dist as usize - 1] & 0xFF;
-    quick_send_bits(s, code1 as c_int, len1 as c_int, code2 as c_int, len2 as c_int);
+
+    let mut filled: c_int = (*s).bi_valid;
+    let mut bit_buf: u32 = (*s).bi_buf;
+
+    send_bits!(s, code1, len1, bit_buf, filled);
+    send_bits!(s, code2, len2, bit_buf, filled);
+
+    (*s).bi_valid = filled;
+    (*s).bi_buf = bit_buf;
 }
 
 unsafe fn static_emit_lit(s: *mut deflate_state, lit: c_int) {
-    quick_send_bits(s, static_ltree[lit as usize].fc.code as c_int, static_ltree[lit as usize].dl.len as c_int, 0, 0);
+    let filled: c_int = (*s).bi_valid;
+    let bit_buf: u32 = (*s).bi_buf;
+
+    send_bits!(s, static_ltree[lit as usize].fc.code, static_ltree[lit as usize].dl.len, (*s).bi_buf, (*s).bi_valid);
+
+    (*s).bi_valid = filled;
+    (*s).bi_buf = bit_buf;
+
     Tracecv!((lit as u8).is_ascii_graphic(), " '{}' ", lit as u8 as char);
 }
 
