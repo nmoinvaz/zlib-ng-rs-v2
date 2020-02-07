@@ -535,7 +535,7 @@ pub(crate) use send_code;
 macro_rules! send_debug_trace {
     ($s:expr, $value:expr, $length:expr) => {
         Tracevv!(" l {:2} v {:4x} ", $length, $value);
-        Assert!($length > 0 && $length <= BIT_BUF_SIZE - 1, c"invalid length");
+        Assert!($length > 0 && $length <= BIT_BUF_SIZE, c"invalid length");
         (*$s).bits_sent += $length as core::ffi::c_ulong;
     };
 }
@@ -554,18 +554,18 @@ macro_rules! send_bits {
         let val: u32 = $t_val as u32;
         let len: u32 = $t_len as u32;
         $crate::deflate::send_debug_trace!($s, val, len);
-        if $bits_valid as u32 == BIT_BUF_SIZE {
+        if $bits_valid as u32 + len < BIT_BUF_SIZE {
+            $bit_buf |= val << $bits_valid;
+            $bits_valid = ($bits_valid as u32 + len) as _;
+        } else if $bits_valid as u32 == BIT_BUF_SIZE {
             put_uint32($s, $bit_buf);
             $bit_buf = val;
             $bits_valid = len as _;
-        } else if $bits_valid as u32 + len >= BIT_BUF_SIZE {
+        } else {
             $bit_buf |= val << $bits_valid;
             put_uint32($s, $bit_buf);
             $bit_buf = val >> (BIT_BUF_SIZE - $bits_valid as u32);
             $bits_valid = ($bits_valid as u32 + len - BIT_BUF_SIZE) as _;
-        } else {
-            $bit_buf |= val << $bits_valid;
-            $bits_valid = ($bits_valid as u32 + len) as _;
         }
     }};
 }
