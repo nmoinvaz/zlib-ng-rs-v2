@@ -85,6 +85,10 @@ unsafe fn static_emit_ptr(s: *mut deflate_state, lc: c_int, dist: c_uint) {
 
     send_bits!(s, code1, len1, bi_buf, bi_valid);
     send_bits!(s, code2, len2, bi_buf, bi_valid);
+    #[cfg(feature = "zlib_debug")]
+    {
+        (*s).compressed_len += (len1 + len2) as c_ulong;
+    }
 
     (*s).bi_valid = bi_valid as c_int;
     (*s).bi_buf = bi_buf;
@@ -95,6 +99,10 @@ unsafe fn static_emit_lit(s: *mut deflate_state, lit: c_int) {
     let mut bi_buf: u32 = (*s).bi_buf;
 
     send_bits!(s, static_ltree[lit as usize].fc.code, static_ltree[lit as usize].dl.len, bi_buf, bi_valid);
+    #[cfg(feature = "zlib_debug")]
+    {
+        (*s).compressed_len += static_ltree[lit as usize].dl.len as c_ulong;
+    }
 
     (*s).bi_valid = bi_valid as c_int;
     (*s).bi_buf = bi_buf;
