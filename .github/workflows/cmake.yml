@@ -359,8 +359,7 @@ jobs:
       shell: bash
       run: |
         cd ${{ matrix.build-dir || '.' }}
-        python -u -m pip install --user codecov
-        python -m codecov --required --flags "${{ matrix.codecov }}" --name "${{ matrix.name }}"
+        python -m codecov --required --flags "${{ matrix.codecov }}" --name "${{ matrix.name }}" --gcov-exec="${{ matrix.gcov-exec || 'gcov' }}"
       env:
         # Codecov does not yet support GitHub Actions
         CODECOV_TOKEN_SECRET: "${{secrets.CODECOV_TOKEN}}"
