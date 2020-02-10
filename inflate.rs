@@ -8,7 +8,7 @@
    subject to change. Applications should only use zlib.rs.
  */
 
-#[cfg(feature = "arm_getauxval")]
+#[cfg(feature = "arm_cpuid")]
 use crate::arm::arm_check_features;
 #[cfg(not(feature = "no_gzip"))]
 use crate::crc32::crc32;
@@ -318,7 +318,7 @@ pub unsafe extern "C" fn inflateInit2_(
 
     #[cfg(feature = "x86_cpuid")]
     x86_check_features();
-    #[cfg(feature = "arm_getauxval")]
+    #[cfg(feature = "arm_cpuid")]
     arm_check_features();
 
     if version.is_null() || *version != *crate::PREFIX2!(VERSION).as_ptr() ||
