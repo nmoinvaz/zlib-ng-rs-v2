@@ -14,9 +14,9 @@
  */
 
 #[cfg(target_arch = "x86")]
-use core::arch::x86::{CpuidResult, __cpuid};
+use core::arch::x86::{CpuidResult, __cpuid, __cpuid_count};
 #[cfg(target_arch = "x86_64")]
-use core::arch::x86_64::{CpuidResult, __cpuid};
+use core::arch::x86_64::{CpuidResult, __cpuid, __cpuid_count};
 use core::ffi::c_int;
 
 pub static mut x86_cpu_has_avx2: c_int = 0;
@@ -35,7 +35,7 @@ pub unsafe fn x86_check_features() {
     x86_cpu_has_pclmulqdq = (ecx & 0x2) as c_int;
 
     if maxbasic >= 7 {
-        let CpuidResult { ebx, .. } = __cpuid(7);
+        let CpuidResult { ebx, .. } = __cpuid_count(7, 0);
 
         // check BMI1 bit
         // Reference: https://software.intel.com/sites/default/files/article/405250/how-to-detect-new-instruction-support-in-the-4th-generation-intel-core-processor-family.pdf
