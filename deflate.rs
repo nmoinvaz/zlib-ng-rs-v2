@@ -553,10 +553,11 @@ macro_rules! send_bits {
     ($s:expr, $t_val:expr, $t_len:expr, $bit_buf:expr, $bits_valid:expr) => {{
         let val: u32 = $t_val as u32;
         let len: u32 = $t_len as u32;
+        let total_bits: u32 = $bits_valid as u32 + len;
         $crate::deflate::send_debug_trace!($s, val, len);
-        if $bits_valid as u32 + len < BIT_BUF_SIZE {
+        if total_bits < BIT_BUF_SIZE {
             $bit_buf |= val << $bits_valid;
-            $bits_valid = ($bits_valid as u32 + len) as _;
+            $bits_valid = total_bits as _;
         } else if $bits_valid as u32 == BIT_BUF_SIZE {
             put_uint32($s, $bit_buf);
             $bit_buf = val;
@@ -565,7 +566,7 @@ macro_rules! send_bits {
             $bit_buf |= val << $bits_valid;
             put_uint32($s, $bit_buf);
             $bit_buf = val >> (BIT_BUF_SIZE - $bits_valid as u32);
-            $bits_valid = ($bits_valid as u32 + len - BIT_BUF_SIZE) as _;
+            $bits_valid = (total_bits - BIT_BUF_SIZE) as _;
         }
     }};
 }
