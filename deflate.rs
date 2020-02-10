@@ -8,7 +8,7 @@
    subject to change. Applications should only use zlib.rs.
  */
 
-#[cfg(feature = "arm_getauxval")]
+#[cfg(feature = "arm_cpuid")]
 use crate::arm::arm_check_features;
 #[cfg(feature = "x86_pclmulqdq_crc")]
 use crate::crc32::crc_finalize;
@@ -791,7 +791,7 @@ pub unsafe extern "C" fn deflateInit2_(
 
     #[cfg(feature = "x86_cpuid")]
     x86_check_features();
-    #[cfg(feature = "arm_getauxval")]
+    #[cfg(feature = "arm_cpuid")]
     arm_check_features();
 
     if version.is_null() || *version != *my_version.as_ptr() ||
@@ -1007,14 +1007,14 @@ pub unsafe extern "C" fn deflateSetDictionary(
     next = (*strm).next_in;
     (*strm).avail_in = dictLength;
     (*strm).next_in = dictionary;
-    (functable.get().fill_window)(s);
+    fill_window(s);
     while (*s).lookahead >= MIN_MATCH {
         str = (*s).strstart;
         n = (*s).lookahead - (MIN_MATCH - 1);
         (functable.get().insert_string)(s, str as Pos, n);
         (*s).strstart = str + n;
         (*s).lookahead = MIN_MATCH - 1;
-        (functable.get().fill_window)(s);
+        fill_window(s);
     }
     (*s).strstart += (*s).lookahead;
     (*s).block_start = (*s).strstart as c_long;
@@ -1896,23 +1896,23 @@ pub unsafe fn check_match(s: *mut deflate_state, start: IPos, r#match: IPos, len
  *    performed for at least two bytes (required for the zip translate_eol
  *    option -- not supported here).
  */
-pub unsafe fn fill_window_c(s: *mut deflate_state) {
+pub unsafe fn fill_window(s: *mut deflate_state) {
     let mut n: c_uint;
-    let mut more: c_uint; /* Amount of free space at the end of the window. */
+    let mut more: c_ulong; /* Amount of free space at the end of the window. */
     let wsize: c_uint = (*s).w_size;
 
     Assert!((*s).lookahead < MIN_LOOKAHEAD, c"already enough lookahead");
 
     loop {
-        more = ((*s).window_size - (*s).lookahead as c_ulong - (*s).strstart as c_ulong) as c_uint;
+        more = (*s).window_size - (*s).lookahead as c_ulong - (*s).strstart as c_ulong;
 
         /* If the window is almost full and there is insufficient lookahead,
          * move the upper half to the lower one to make room in the upper half.
          */
         if (*s).strstart >= wsize + MAX_DIST!(s) {
 
-            copy_nonoverlapping((*s).window.add(wsize as usize), (*s).window, (wsize - more) as usize);
-            (*s).match_start = (*s).match_start.wrapping_sub(wsize);
+            copy_nonoverlapping((*s).window.add(wsize as usize), (*s).window, wsize as usize);
+            (*s).match_start = if (*s).match_start >= wsize { (*s).match_start - wsize } else { 0 };
             (*s).strstart -= wsize; /* we now have strstart >= MAX_DIST */
 
             (*s).block_start -= wsize as c_long;
@@ -1920,7 +1920,7 @@ pub unsafe fn fill_window_c(s: *mut deflate_state) {
                 (*s).insert = (*s).strstart;
             }
             (functable.get().slide_hash)(s);
-            more += wsize;
+            more += wsize as c_ulong;
         }
         if (*(*s).strm).avail_in == 0 {
             break;
@@ -1942,7 +1942,7 @@ pub unsafe fn fill_window_c(s: *mut deflate_state) {
         n = read_buf(
             (*s).strm,
             (*s).window.add((*s).strstart as usize + (*s).lookahead as usize),
-            more,
+            more as c_uint,
         );
         (*s).lookahead += n;
 
@@ -2237,7 +2237,7 @@ unsafe fn deflate_rle(s: *mut deflate_state, flush: c_int) -> block_state {
          * for the longest run, plus one for the unrolled loop.
          */
         if (*s).lookahead <= MAX_MATCH {
-            (functable.get().fill_window)(s);
+            fill_window(s);
             if (*s).lookahead <= MAX_MATCH && flush == Z_NO_FLUSH {
                 return need_more;
             }
@@ -2313,7 +2313,7 @@ unsafe fn deflate_huff(s: *mut deflate_state, flush: c_int) -> block_state {
     loop {
         /* Make sure that we have a literal to write. */
         if (*s).lookahead == 0 {
-            (functable.get().fill_window)(s);
+            fill_window(s);
             if (*s).lookahead == 0 {
                 if flush == Z_NO_FLUSH {
                     return need_more;
