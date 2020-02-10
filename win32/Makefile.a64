@@ -37,7 +37,7 @@ SHAREDLIB = zlib-ng1.dll
 IMPLIB = zngdll.lib
 DEFFILE = zlib-ng.def
 !endif
-FEATURES = $(FEATURES) arm_acle_crc_hash arm_neon_adler32 arm_nocheck_neon
+FEATURES = $(FEATURES) arm_acle_crc_hash arm_neon_adler32 arm_neon_slidehash arm_nocheck_neon
 
 # targets
 all: $(STATICLIB) $(SHAREDLIB) $(IMPLIB) example.exe minigzip.exe
