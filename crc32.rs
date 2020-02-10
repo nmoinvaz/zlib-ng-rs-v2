@@ -15,7 +15,7 @@ use crate::crc_folding::*;
 use crate::deflate::deflate_state;
 use crate::functable::functable;
 #[cfg(feature = "x86_pclmulqdq_crc")]
-use crate::x86::x86_cpu_has_pclmulqdq;
+use crate::x86::{x86_check_features, x86_cpu_has_pclmulqdq};
 use crate::zutil::*;
 #[cfg(feature = "x86_pclmulqdq_crc")]
 use core::ffi::c_long;
@@ -951,9 +951,12 @@ pub unsafe fn crc_finalize(s: *mut deflate_state) {
 
 pub unsafe fn crc_reset(s: *mut deflate_state) {
     #[cfg(feature = "x86_pclmulqdq_crc")]
-    if x86_cpu_has_pclmulqdq != 0 {
-        crc_fold_init(s);
-        return;
+    {
+        x86_check_features();
+        if x86_cpu_has_pclmulqdq != 0 {
+            crc_fold_init(s);
+            return;
+        }
     }
     (*(*s).strm).adler = crc32(0, core::ptr::null(), 0) as _;
 }
