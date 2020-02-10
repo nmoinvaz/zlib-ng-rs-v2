@@ -24,25 +24,24 @@ use crate::crc32::crc32_little;
 #[cfg(all(any(target_arch = "arm", all(target_arch = "aarch64", target_feature = "crc")), feature = "arm_acle_crc_hash"))]
 use crate::crc32_acle::crc32_acle;
 use crate::deflate::*;
-#[cfg(feature = "arm_getauxval")]
-use crate::fill_window_arm::fill_window_arm;
-#[cfg(feature = "x86_sse2")]
-use crate::fill_window_sse::fill_window_sse;
 use crate::insert_string::{insert_string_c, quick_insert_string_c};
 #[cfg(all(any(target_arch = "arm", all(target_arch = "aarch64", target_feature = "crc")), feature = "arm_acle_crc_hash"))]
 use crate::insert_string_acle::{insert_string_acle, quick_insert_string_acle};
 #[cfg(feature = "x86_sse42_crc_hash")]
 use crate::insert_string_sse::{insert_string_sse4, quick_insert_string_sse4};
+#[cfg(feature = "x86_avx2")]
+use crate::slide_avx::slide_hash_avx2;
+#[cfg(all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon", feature = "arm_neon_slidehash"))]
+use crate::slide_neon::slide_hash_neon;
 #[cfg(feature = "x86_sse2")]
 use crate::slide_sse::slide_hash_sse2;
 #[cfg(feature = "x86_cpuid")]
 use crate::x86::*;
-use core::ffi::{c_uchar, c_uint, c_void};
+use core::ffi::{c_int, c_uchar, c_uint, c_void};
 use std::cell::Cell;
 
 #[derive(Clone, Copy)]
 pub struct functable_s {
-    pub fill_window: unsafe fn(s: *mut deflate_state),
     pub insert_string: unsafe fn(s: *mut deflate_state, str: Pos, count: c_uint) -> Pos,
     pub quick_insert_string: unsafe fn(s: *mut deflate_state, str: Pos) -> Pos,
     pub adler32: unsafe fn(adler: u32, buf: *const c_uchar, len: usize) -> u32,
@@ -53,7 +52,6 @@ pub struct functable_s {
 thread_local! {
     pub static functable: Cell<functable_s> = const {
         Cell::new(functable_s {
-            fill_window: fill_window_stub,
             insert_string: insert_string_stub,
             quick_insert_string: quick_insert_string_stub,
             adler32: adler32_stub,
@@ -63,11 +61,24 @@ thread_local! {
     };
 }
 
+unsafe fn cpu_check_features() {
+    static mut features_checked: c_int = 0;
+    if features_checked != 0 {
+        return;
+    }
+    #[cfg(feature = "x86_cpuid")]
+    x86_check_features();
+    #[cfg(feature = "arm_cpuid")]
+    crate::arm::arm_check_features();
+    features_checked = 1;
+}
+
 /* stub functions */
 unsafe fn insert_string_stub(s: *mut deflate_state, str: Pos, count: c_uint) -> Pos {
     let mut table: functable_s = functable.get();
     // Initialize default
     table.insert_string = insert_string_c;
+    cpu_check_features();
 
     #[cfg(feature = "x86_sse42_crc_hash")]
     if x86_cpu_has_sse42 != 0 {
@@ -99,32 +110,22 @@ unsafe fn quick_insert_string_stub(s: *mut deflate_state, str: Pos) -> Pos {
     (table.quick_insert_string)(s, str)
 }
 
-unsafe fn fill_window_stub(s: *mut deflate_state) {
-    let mut table: functable_s = functable.get();
-    // Initialize default
-    table.fill_window = fill_window_c;
-
-    #[cfg(feature = "x86_sse2")]
-    if cfg!(any(target_arch = "x86_64", feature = "x86_nocheck_sse2")) || x86_cpu_has_sse2 != 0 {
-        table.fill_window = fill_window_sse;
-    }
-    #[cfg(feature = "arm_getauxval")]
-    {
-        table.fill_window = fill_window_arm;
-    }
-
-    functable.set(table);
-    (table.fill_window)(s)
-}
-
 unsafe fn slide_hash_stub(s: *mut deflate_state) {
     let mut table: functable_s = functable.get();
-    // Initialize default
     table.slide_hash = slide_hash_c;
+    cpu_check_features();
 
     #[cfg(feature = "x86_sse2")]
     if cfg!(any(target_arch = "x86_64", feature = "x86_nocheck_sse2")) || x86_cpu_has_sse2 != 0 {
         table.slide_hash = slide_hash_sse2;
+    }
+    #[cfg(all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon", feature = "arm_neon_slidehash"))]
+    if crate::arm::arm_cpu_has_neon != 0 {
+        table.slide_hash = slide_hash_neon;
+    }
+    #[cfg(feature = "x86_avx2")]
+    if x86_cpu_has_avx2 != 0 {
+        table.slide_hash = slide_hash_avx2;
     }
 
     functable.set(table);
@@ -135,6 +136,7 @@ unsafe fn adler32_stub(adler: u32, buf: *const c_uchar, len: usize) -> u32 {
     let mut table: functable_s = functable.get();
     // Initialize default
     table.adler32 = adler32_c;
+    cpu_check_features();
 
     #[cfg(all(
         any(target_arch = "arm", target_arch = "aarch64"),
@@ -158,6 +160,7 @@ unsafe fn crc32_stub(crc: u32, buf: *const c_uchar, len: u64) -> u32 {
     if (&raw const crc_table_empty).read_volatile() {
         make_crc_table();
     }
+    cpu_check_features();
 
     if size_of::<*const c_void>() == size_of::<isize>() {
         #[cfg(target_endian = "little")]
