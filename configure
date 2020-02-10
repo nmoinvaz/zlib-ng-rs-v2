@@ -602,7 +602,6 @@ i386 | i486 | i586 | i686)
       fi
 
       # Enable deflate_quick at level 1?
-      # requires SSE2: code uses fill_window_sse
       if test $without_new_strategies -eq 0; then
         CARGOFLAGS="$CARGOFLAGS --features x86_quick_strategy"
       fi
@@ -657,7 +656,7 @@ arm*)
   ARCHDIR=arch/arm
 
   if test $without_optimizations -eq 0; then
-    CARGOFLAGS="$CARGOFLAGS --features arm_getauxval"
+    CARGOFLAGS="$CARGOFLAGS --features arm_cpuid"
   fi
 
   case "$ARCH" in
@@ -695,7 +694,7 @@ arm*)
         if test $native -eq 0 && test $cover -eq 0; then
           RUSTFLAGS="$RUSTFLAGS -Ctarget-feature=+neon"
         fi
-        CARGOFLAGS="$CARGOFLAGS --features arm_neon_adler32"
+        CARGOFLAGS="$CARGOFLAGS --features arm_neon_adler32,arm_neon_slidehash"
       fi
     fi;;
   armv8-a | armv8-a+simd)
@@ -710,7 +709,7 @@ arm*)
         if test $NEON_AVAILABLE -eq 1 && test $native -eq 0 && test $cover -eq 0; then
           RUSTFLAGS="$RUSTFLAGS -Ctarget-feature=+neon"
         fi
-        CARGOFLAGS="$CARGOFLAGS --features arm_neon_adler32"
+        CARGOFLAGS="$CARGOFLAGS --features arm_neon_adler32,arm_neon_slidehash"
       fi
     fi;;
   armv8-a+crc | armv8-a+crc+simd | armv8.[1234]-a | armv8.[1234]-a+simd)
@@ -728,7 +727,7 @@ arm*)
       CARGOFLAGS="$CARGOFLAGS --features arm_acle_crc_hash"
 
       if test $buildneon -eq 1; then
-        CARGOFLAGS="$CARGOFLAGS --features arm_neon_adler32"
+        CARGOFLAGS="$CARGOFLAGS --features arm_neon_adler32,arm_neon_slidehash"
       fi
     fi;;
   esac;;
@@ -741,7 +740,7 @@ aarch64)
   CARGOFLAGS="$CARGOFLAGS --features unaligned_ok"
 
   if test $without_optimizations -eq 0; then
-    CARGOFLAGS="$CARGOFLAGS --features arm_getauxval"
+    CARGOFLAGS="$CARGOFLAGS --features arm_cpuid"
 
     if test $buildacle -eq 1; then
       if test $native -eq 0 && test $cover -eq 0; then

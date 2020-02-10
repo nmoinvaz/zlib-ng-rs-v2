@@ -19,7 +19,6 @@
 
 use crate::deflate::block_state::*;
 use crate::deflate::*;
-use crate::fill_window_sse::fill_window_sse;
 use crate::functable::*;
 use crate::trees::*;
 use crate::zutil::*;
@@ -164,7 +163,7 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
             }
 
             if (*s).lookahead < MIN_LOOKAHEAD {
-                fill_window_sse(s);
+                fill_window(s);
                 if (*s).lookahead < MIN_LOOKAHEAD && flush == Z_NO_FLUSH {
                     static_emit_end_block(s, 0);
                     return need_more;
