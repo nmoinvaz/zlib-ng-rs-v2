@@ -14,10 +14,10 @@ mod adler32;
 ))]
 #[path = "arch/arm/adler32_neon.rs"]
 mod adler32_neon;
-#[cfg(feature = "arm_getauxval")]
+#[cfg(feature = "arm_cpuid")]
 #[path = "arch/arm/arm.rs"]
 mod arm;
-#[cfg(feature = "arm_getauxval")]
+#[cfg(feature = "arm_cpuid")]
 #[path = "arch/arm/armfeature.rs"]
 mod armfeature;
 mod compress;
@@ -55,12 +55,6 @@ mod dfltcc_inflate;
 #[cfg(all(feature = "unaligned_ok", target_env = "msvc"))]
 mod fallback_builtins;
 mod functable;
-#[cfg(feature = "arm_getauxval")]
-#[path = "arch/arm/fill_window_arm.rs"]
-mod fill_window_arm;
-#[cfg(feature = "x86_sse2")]
-#[path = "arch/x86/fill_window_sse.rs"]
-mod fill_window_sse;
 #[cfg(feature = "with_gzfileop")]
 mod gzclose;
 #[cfg(feature = "with_gzfileop")]
@@ -92,6 +86,9 @@ mod memcopy;
 #[cfg(feature = "x86_avx2")]
 #[path = "arch/x86/slide_avx.rs"]
 mod slide_avx;
+#[cfg(all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon", feature = "arm_neon_slidehash"))]
+#[path = "arch/arm/slide_neon.rs"]
+mod slide_neon;
 #[cfg(feature = "x86_sse2")]
 #[path = "arch/x86/slide_sse.rs"]
 mod slide_sse;

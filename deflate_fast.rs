@@ -31,7 +31,7 @@ pub unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
          * string following the next match.
          */
         if (*s).lookahead < MIN_LOOKAHEAD {
-            (functable.get().fill_window)(s);
+            fill_window(s);
             if (*s).lookahead < MIN_LOOKAHEAD && flush == Z_NO_FLUSH {
                 return need_more;
             }
