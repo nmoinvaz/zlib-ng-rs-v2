@@ -457,7 +457,11 @@ unsafe fn cover_wrap() {
     assert!(ret == Z_MEM_ERROR);
     mem_limit(&mut strm, 0);
     ret = inflateUndermine(&mut strm, 1);
-    assert!(ret == Z_DATA_ERROR);
+    if cfg!(feature = "inflate_allow_invalid_distance_toofar_arrr") {
+        assert!(ret == Z_OK);
+    } else {
+        assert!(ret == Z_DATA_ERROR);
+    }
     inflateMark(&mut strm);
     ret = inflateEnd(&mut strm);
     assert!(ret == Z_OK);
@@ -592,7 +596,7 @@ unsafe fn r#try(hex: &str, id: &str, err: c_int) -> c_int {
         strm.next_in = r#in.as_mut_ptr();
         ret = inflateBack(&mut strm, Some(pull), null_mut(), Some(push), null_mut());
         assert!(ret != Z_STREAM_ERROR);
-        if err != 0 {
+        if err != 0 && ret != Z_BUF_ERROR {
             assert!(ret == Z_DATA_ERROR);
             assert!(CStr::from_ptr(strm.msg).to_str() == Ok(id));
         }
@@ -618,7 +622,11 @@ unsafe fn cover_inflate() {
     r#try("4 80 49 92 24 49 92 24 f b4 ff ff c3 84", "invalid distances set", 1);
     r#try("4 c0 81 8 0 0 0 0 20 7f eb b 0 0", "invalid literal/length code", 1);
     r#try("2 7e ff ff", "invalid distance code", 1);
-    r#try("c c0 81 0 0 0 0 0 90 ff 6b 4 0", "invalid distance too far back", 1);
+    if cfg!(feature = "inflate_allow_invalid_distance_toofar_arrr") {
+        r#try("c c0 81 0 0 0 0 0 90 ff 6b 4 0", "invalid distance too far back", 0);
+    } else {
+        r#try("c c0 81 0 0 0 0 0 90 ff 6b 4 0", "invalid distance too far back", 1);
+    }
 
     /* also trailer mismatch just in inflate() */
     r#try("1f 8b 8 0 0 0 0 0 0 0 3 0 0 0 0 1", "incorrect data check", -1);
