@@ -83,7 +83,7 @@ jobs:
             compiler: gcc
             cmake-args: -DZLIB_COMPAT=ON -DWITH_SANITIZERS=ON
             asan-options: detect_leaks=0
-            codecov: ubuntu_gcc_compat
+            codecov: ubuntu_gcc_compat_sani
 
           - name: Ubuntu 24.04 GCC ARM SF
             os: ubuntu-24.04
@@ -228,7 +228,7 @@ jobs:
             os: ubuntu-24.04
             compiler: clang
             packages: llvm-20
-            codecov: ubuntu_clang
+            codecov: ubuntu_clang_debug
             build-config: Debug
 
           - name: Ubuntu 24.04 Clang MSAN
