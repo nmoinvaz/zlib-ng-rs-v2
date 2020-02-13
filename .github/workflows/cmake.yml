@@ -9,7 +9,7 @@ jobs:
       matrix:
         name: [
           Ubuntu 24.04 GCC,
-          Ubuntu 24.04 GCC OSB,
+          Ubuntu 24.04 GCC OSB -O1,
           Ubuntu 24.04 GCC No Opt,
           Ubuntu 24.04 GCC Compat,
           Ubuntu 24.04 GCC Compat No Opt,
@@ -49,7 +49,7 @@ jobs:
             asan-options: detect_leaks=0
             codecov: ubuntu_gcc
 
-          - name: Ubuntu 24.04 GCC OSB
+          - name: Ubuntu 24.04 GCC OSB -O1
             os: ubuntu-24.04
             compiler: gcc
             cmake-args: -DWITH_SANITIZERS=ON
@@ -57,6 +57,7 @@ jobs:
             build-dir: ../build
             build-src-dir: ../${{ github.event.repository.name }}
             codecov: ubuntu_gcc_osb
+            cflags: -O1 -g3
 
           - name: Ubuntu 24.04 GCC No Opt
             os: ubuntu-24.04
@@ -237,7 +238,7 @@ jobs:
             compiler: clang
             cmake-args: -GNinja -DWITH_MSAN=ON
             packages:  ninja-build llvm-20
-            cflags: -fno-omit-frame-pointer -fno-optimize-sibling-calls -fsanitize-memory-track-origins
+            cflags: -g3 -fno-omit-frame-pointer -fno-optimize-sibling-calls -fsanitize-memory-track-origins
 
           - name: Windows 2022 MSVC Win32
             os: windows-2022
