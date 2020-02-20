@@ -185,7 +185,7 @@ unsafe fn gz_uncompress(r#in: gzFile, mut out: impl Write) {
  * Compress the given file: create a corresponding .gz file and remove the
  * original.
  */
-unsafe fn file_compress(file: &OsStr, mode: &[u8]) {
+unsafe fn file_compress(file: &OsStr, mode: &[u8], keep: bool) {
     if file.len() + SUFFIX_LEN >= MAX_NAME_LEN {
         eprintln!("{}: filename too long", prog.get().unwrap());
         exit(1);
@@ -205,14 +205,16 @@ unsafe fn file_compress(file: &OsStr, mode: &[u8]) {
     }
     gz_compress(r#in, out);
 
-    let _ = remove_file(file);
+    if !keep {
+        let _ = remove_file(file);
+    }
 }
 
 
 /* ===========================================================================
  * Uncompress the given file and remove the original.
  */
-unsafe fn file_uncompress(file: &OsStr) {
+unsafe fn file_uncompress(file: &OsStr, keep: bool) {
     let infile: OsString;
     let outfile: OsString;
     let len = file.len();
@@ -245,7 +247,9 @@ unsafe fn file_uncompress(file: &OsStr) {
 
     gz_uncompress(r#in, out);
 
-    let _ = remove_file(infile);
+    if !keep {
+        let _ = remove_file(infile);
+    }
 }
 
 
@@ -262,6 +266,7 @@ unsafe fn stdout_file() -> File {
  * Usage:  minigzip [-c] [-d] [-f] [-h] [-r] [-1 to -9] [files...]
  *   -c : write to standard output
  *   -d : decompress
+ *   -k : Keep input files
  *   -f : compress with Z_FILTERED
  *   -h : compress with Z_HUFFMAN_ONLY
  *   -R : compress with Z_RLE
@@ -275,6 +280,7 @@ fn main() {
     let argv: Vec<OsString> = std::env::args_os().collect();
     let mut copyout = false;
     let mut uncompr = false;
+    let mut keep = false;
     let mut i = 0;
     let mut file: gzFile;
     let outmode: CString;
@@ -299,6 +305,8 @@ fn main() {
             copyout = true;
         } else if arg == b"-d" {
             uncompr = true;
+        } else if arg == b"-k" {
+            keep = true;
         } else if arg == b"-A" {
             r#type = b"";
         } else if arg.len() == 2 && arg[0] == b'-' && (arg[1] == b'f' || arg[1] == b'h' ||
@@ -340,7 +348,7 @@ fn main() {
                             gz_uncompress(file, stdout_file());
                         }
                     } else {
-                        file_uncompress(&argv[i]);
+                        file_uncompress(&argv[i], keep);
                     }
                 } else {
                     if copyout {
@@ -356,7 +364,7 @@ fn main() {
                             }
                         }
                     } else {
-                        file_compress(&argv[i], outmode.as_bytes_with_nul());
+                        file_compress(&argv[i], outmode.as_bytes_with_nul(), keep);
                     }
                 }
                 i += 1;
