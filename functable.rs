@@ -14,6 +14,9 @@ use crate::adler32::adler32_c;
     feature = "arm_neon_adler32"
 ))]
 use crate::adler32_neon::adler32_neon;
+use crate::compare258::*;
+#[cfg(feature = "x86_sse42_cmp_str")]
+use crate::compare258_sse::compare258_unaligned_sse4;
 #[cfg(target_endian = "big")]
 use crate::crc32::crc32_big;
 use crate::crc32::crc32_generic;
@@ -47,6 +50,7 @@ pub struct functable_s {
     pub adler32: unsafe fn(adler: u32, buf: *const c_uchar, len: usize) -> u32,
     pub crc32: unsafe fn(crc: u32, buf: *const c_uchar, len: u64) -> u32,
     pub slide_hash: unsafe fn(s: *mut deflate_state),
+    pub compare258: unsafe fn(src0: *const c_uchar, src1: *const c_uchar) -> i32,
 }
 
 thread_local! {
@@ -57,6 +61,7 @@ thread_local! {
             adler32: adler32_stub,
             crc32: crc32_stub,
             slide_hash: slide_hash_stub,
+            compare258: compare258_stub,
         })
     };
 }
@@ -181,4 +186,32 @@ unsafe fn crc32_stub(crc: u32, buf: *const c_uchar, len: u64) -> u32 {
 
     functable.set(table);
     (table.crc32)(crc, buf, len)
+}
+
+unsafe fn compare258_stub(src0: *const c_uchar, src1: *const c_uchar) -> i32 {
+    let mut table: functable_s = functable.get();
+    table.compare258 = compare258_c;
+
+    #[cfg(feature = "unaligned_ok")]
+    {
+        #[cfg(any(feature = "have_builtin_ctzll", all(feature = "x86_cpuid", target_env = "msvc", target_arch = "x86_64")))]
+        {
+            table.compare258 = compare258_unaligned_64;
+        }
+        #[cfg(all(any(feature = "have_builtin_ctz", all(feature = "x86_cpuid", target_env = "msvc")), not(any(feature = "have_builtin_ctzll", all(feature = "x86_cpuid", target_env = "msvc", target_arch = "x86_64")))))]
+        {
+            table.compare258 = compare258_unaligned_32;
+        }
+        #[cfg(not(any(any(feature = "have_builtin_ctz", all(feature = "x86_cpuid", target_env = "msvc")), any(feature = "have_builtin_ctzll", all(feature = "x86_cpuid", target_env = "msvc", target_arch = "x86_64")))))]
+        {
+            table.compare258 = compare258_unaligned_16;
+        }
+        #[cfg(feature = "x86_sse42_cmp_str")]
+        if x86_cpu_has_sse42 != 0 {
+            table.compare258 = compare258_unaligned_sse4;
+        }
+    }
+
+    functable.set(table);
+    (table.compare258)(src0, src1)
 }
