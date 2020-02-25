@@ -158,7 +158,7 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
         'next: {
             if (*s).pending as c_ulong + 4 >= (*s).pending_buf_size {
                 flush_pending((*s).strm);
-                if flush != Z_FINISH {
+                if (*(*s).strm).avail_in == 0 && flush != Z_FINISH {
                     return need_more;
                 }
             }
