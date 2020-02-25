@@ -1,0 +1,152 @@
+/* compare258.rs -- aligned and unaligned versions of compare258
+ * Copyright (C) 2020 Nathan Moinvaziri
+ * For conditions of distribution and use, see copyright notice in zlib.rs
+ */
+
+#[cfg(all(feature = "unaligned_ok", any(feature = "have_builtin_ctz", target_env = "msvc")))]
+use crate::fallback_builtins::ctz;
+#[cfg(all(feature = "unaligned_ok", any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64"))))]
+use crate::fallback_builtins::ctzll;
+use core::ffi::c_uchar;
+
+/* ALIGNED, byte comparison */
+pub unsafe fn compare258_c(mut src0: *const c_uchar, mut src1: *const c_uchar) -> i32 {
+    let src0start: *const c_uchar = src0;
+    let src0end: *const c_uchar = src0.add(258);
+
+    loop {
+        if *src0 != *src1 {
+            break;
+        }
+        src0 = src0.add(1);
+        src1 = src1.add(1);
+        if *src0 != *src1 {
+            break;
+        }
+        src0 = src0.add(1);
+        src1 = src1.add(1);
+        if *src0 != *src1 {
+            break;
+        }
+        src0 = src0.add(1);
+        src1 = src1.add(1);
+        if *src0 != *src1 {
+            break;
+        }
+        src0 = src0.add(1);
+        src1 = src1.add(1);
+        if *src0 != *src1 {
+            break;
+        }
+        src0 = src0.add(1);
+        src1 = src1.add(1);
+        if *src0 != *src1 {
+            break;
+        }
+        src0 = src0.add(1);
+        src1 = src1.add(1);
+        if src0 >= src0end {
+            break;
+        }
+    }
+
+    src0.offset_from(src0start) as i32
+}
+
+/* UNALIGNED_OK, 16-bit integer comparison */
+#[cfg(feature = "unaligned_ok")]
+pub unsafe fn compare258_unaligned_16(mut src0: *const c_uchar, mut src1: *const c_uchar) -> i32 {
+    let src0start: *const c_uchar = src0;
+    let src0end: *const c_uchar = src0.add(258);
+
+    loop {
+        if (src0 as *const u16).read_unaligned() != (src1 as *const u16).read_unaligned() {
+            break;
+        }
+        src0 = src0.add(2);
+        src1 = src1.add(2);
+        if (src0 as *const u16).read_unaligned() != (src1 as *const u16).read_unaligned() {
+            break;
+        }
+        src0 = src0.add(2);
+        src1 = src1.add(2);
+        if (src0 as *const u16).read_unaligned() != (src1 as *const u16).read_unaligned() {
+            break;
+        }
+        src0 = src0.add(2);
+        src1 = src1.add(2);
+        if src0 >= src0end {
+            break;
+        }
+    }
+
+    if *src0 == *src1 {
+        src0 = src0.add(1);
+    }
+
+    src0.offset_from(src0start) as i32
+}
+
+/* UNALIGNED_OK, 32-bit integer comparison */
+#[cfg(all(feature = "unaligned_ok", any(feature = "have_builtin_ctz", target_env = "msvc")))]
+pub unsafe fn compare258_unaligned_32(mut src0: *const c_uchar, mut src1: *const c_uchar) -> i32 {
+    let src0start: *const c_uchar = src0;
+    let src0end: *const c_uchar = src0.add(256);
+
+    loop {
+        let sv: u32 = (src0 as *const u32).read_unaligned();
+        let mv: u32 = (src1 as *const u32).read_unaligned();
+        let xor: u32 = sv ^ mv;
+
+        if xor != 0 {
+            let match_byte: u32 = ctz(xor) as u32 / 8;
+            return src0.offset_from(src0start) as i32 + match_byte as i32;
+        }
+
+        src0 = src0.add(4);
+        src1 = src1.add(4);
+        if src0 >= src0end {
+            break;
+        }
+    }
+
+    if (src0 as *const u16).read_unaligned() == (src1 as *const u16).read_unaligned() {
+        src0 = src0.add(2);
+    } else if *src0 == *src1 {
+        src0 = src0.add(1);
+    }
+
+    src0.offset_from(src0start) as i32
+}
+
+/* UNALIGNED_OK, 64-bit integer comparison */
+#[cfg(all(feature = "unaligned_ok", any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64"))))]
+pub unsafe fn compare258_unaligned_64(mut src0: *const c_uchar, mut src1: *const c_uchar) -> i32 {
+    let src0start: *const c_uchar = src0;
+    let src0end: *const c_uchar = src0.add(256);
+
+    loop {
+        let sv: u64 = (src0 as *const u64).read_unaligned();
+        let mv: u64 = (src1 as *const u64).read_unaligned();
+        let xor: u64 = sv ^ mv;
+
+        if xor != 0 {
+            let match_byte: u64 = ctzll(xor) as u64 / 8;
+            return src0.offset_from(src0start) as i32 + match_byte as i32;
+        }
+
+        src0 = src0.add(8);
+        src1 = src1.add(8);
+        if src0 >= src0end {
+            break;
+        }
+    }
+
+    if (src0 as *const u16).read_unaligned() == (src1 as *const u16).read_unaligned() {
+        src0 = src0.add(2);
+    } else if *src0 == *src1 {
+        src0 = src0.add(1);
+    }
+
+    src0.offset_from(src0start) as i32
+}
