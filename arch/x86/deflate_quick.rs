@@ -191,7 +191,7 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
 
                 if dist > 0 && dist - 1 < (*s).w_size - 1 {
                     match_len = compare258((*s).window.add((*s).strstart as usize),
-                                           (*s).window.add(((*s).strstart - dist) as usize)) as c_uint;
+                                           (*s).window.add(hash_head as usize)) as c_uint;
 
                     if match_len >= MIN_MATCH {
                         if match_len > (*s).lookahead {
@@ -202,7 +202,7 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
                             match_len = MAX_MATCH;
                         }
 
-                        static_emit_ptr(s, (match_len - MIN_MATCH) as c_int, (*s).strstart - hash_head);
+                        static_emit_ptr(s, (match_len - MIN_MATCH) as c_int, dist);
                         (*s).lookahead -= match_len;
                         (*s).strstart += match_len;
                         break 'next;
