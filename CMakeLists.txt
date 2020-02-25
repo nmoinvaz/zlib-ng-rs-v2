@@ -171,7 +171,9 @@ if(WITH_SANITIZERS)
 endif()
 
 if(NOT MSVC)
+    add_feature(have_builtin_ctz)
     add_feature(have_builtin_ctzl)
+    add_feature(have_builtin_ctzll)
 endif()
 
 add_debug_feature(zlib_debug)
@@ -184,6 +186,8 @@ if(BASEARCH_X86_FOUND)
     check_target_feature(sse4.2 HAVE_SSE42CRC_INLINE_ASM)
     # Check whether compiler supports SSE4 CRC instrinics
     check_target_feature(sse4.2 HAVE_SSE42CRC_INTRIN)
+    # Check whether compiler supports SSE4.2 compare string instrinics
+    check_target_feature(sse4.2 HAVE_SSE42CMPSTR_INTRIN)
 
     # Check whether compiler supports PCLMULQDQ intrinics
     if(NOT (APPLE AND ${ARCH} MATCHES "i386"))
@@ -253,7 +257,7 @@ if(WITH_OPTIM)
             list(APPEND ZLIB_ARCH_SRCS ${ARCHDIR}/crc32_acle.rs ${ARCHDIR}/insert_string_acle.rs)
             add_feature(arm_acle_crc_hash)
             string(APPEND CMAKE_Rust_FLAGS " -C target-feature=+crc")
-            add_feature_info(ACLE_CRC 1 "Support CRC hash generation using the ACLE instruction set")
+            add_feature_info(ACLE_CRC 1 "Support ACLE optimized CRC hash generation")
         endif()
     elseif(BASEARCH_S360_FOUND AND "${ARCH}" MATCHES "s390x")
         if(WITH_DFLTCC_DEFLATE OR WITH_DFLTCC_INFLATE)
@@ -273,20 +277,25 @@ if(WITH_OPTIM)
         if(WITH_AVX2 AND HAVE_AVX2_INTRIN)
             add_feature(x86_avx2)
             list(APPEND ZLIB_ARCH_SRCS ${ARCHDIR}/slide_avx.rs)
-            add_feature_info(AVX2_SLIDEHASH 1 "Support AVX2-optimized slide_hash")
+            add_feature_info(AVX2_SLIDEHASH 1 "Support AVX2 optimized slide_hash")
         endif()
         if(WITH_SSE4 AND (HAVE_SSE42CRC_INLINE_ASM OR HAVE_SSE42CRC_INTRIN))
             add_feature(x86_sse42_crc_hash)
             list(APPEND ZLIB_ARCH_SRCS ${ARCHDIR}/insert_string_sse.rs)
-            add_feature_info(SSE42_CRC 1 "Support CRC hash generation using the SSE4.2 instruction set")
+            add_feature_info(SSE42_CRC 1 "Support SSE4.2 optimized CRC hash generation")
             if(HAVE_SSE42CRC_INTRIN)
                 add_feature(x86_sse42_crc_intrin)
             endif()
             if(WITH_NEW_STRATEGIES)
                 add_feature(x86_quick_strategy)
                 list(APPEND ZLIB_ARCH_SRCS ${ARCHDIR}/deflate_quick.rs)
-                add_feature_info(SSE42_DEFLATE_QUICK 1 "Support SSE4.2-accelerated quick compression")
+                add_feature_info(SSE42_DEFLATE_QUICK 1 "Support SSE4.2 accelerated quick compression")
             endif()
+        endif()
+        if(HAVE_SSE42CMPSTR_INTRIN)
+            add_feature(x86_sse42_cmp_str)
+            list(APPEND ZLIB_ARCH_SRCS ${ARCHDIR}/compare258_sse.rs)
+            add_feature_info(SSE42_COMPARE258 1 "Support SSE4.2 optimized compare258")
         endif()
         if(WITH_SSE2 AND HAVE_SSE2_INTRIN)
             add_feature(x86_sse2)
@@ -335,6 +344,7 @@ set(ZLIB_PRIVATE_HDRS
 )
 set(ZLIB_SRCS
     adler32.rs
+    compare258.rs
     compress.rs
     crc32.rs
     deflate.rs
