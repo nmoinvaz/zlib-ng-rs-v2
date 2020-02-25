@@ -20,6 +20,10 @@ mod arm;
 #[cfg(feature = "arm_cpuid")]
 #[path = "arch/arm/armfeature.rs"]
 mod armfeature;
+mod compare258;
+#[cfg(feature = "x86_sse42_cmp_str")]
+#[path = "arch/x86/compare258_sse.rs"]
+mod compare258_sse;
 mod compress;
 mod crc32;
 #[doc(hidden)]
@@ -52,7 +56,6 @@ mod dfltcc_detail;
 #[cfg(feature = "s390_dfltcc_inflate")]
 #[path = "arch/s390/dfltcc_inflate.rs"]
 mod dfltcc_inflate;
-#[cfg(all(feature = "unaligned_ok", target_env = "msvc"))]
 mod fallback_builtins;
 mod functable;
 #[cfg(feature = "with_gzfileop")]
