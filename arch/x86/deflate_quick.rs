@@ -159,6 +159,11 @@ unsafe fn quick_insert_string(s: *mut deflate_state, str: Pos) -> Pos {
 pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state {
     let mut hash_head: IPos;
     let (mut dist, mut match_len): (c_uint, c_uint);
+    let mut wsize: c_uint = (*s).w_size;
+
+    if wsize > 8192 {
+        wsize = 8192;
+    }
 
     if (*s).block_open == 0 {
         static_emit_tree(s, flush);
@@ -189,7 +194,7 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
                 hash_head = quick_insert_string(s, (*s).strstart as Pos) as IPos;
                 dist = (*s).strstart.wrapping_sub(hash_head);
 
-                if dist > 0 && dist - 1 < (*s).w_size - 1 {
+                if dist > 0 && dist - 1 < wsize - 1 {
                     match_len = compare258((*s).window.add((*s).strstart as usize),
                                            (*s).window.add(hash_head as usize)) as c_uint;
 
