@@ -1,0 +1,46 @@
+name: CI NMake
+on: [push, pull_request]
+jobs:
+  ci-cmake:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        name: [
+          Windows 2022 NMake x86,
+          Windows 2022 NMake x64
+        ]
+        include:
+          - name: Windows 2022 NMake x86
+            os: windows-2022
+            rust-target: i686-pc-windows-msvc
+            makefile: win32/Makefile.msc
+            vc-vars: x86
+
+          - name: Windows 2022 NMake x64
+            os: windows-2022
+            makefile: win32/Makefile.msc
+            vc-vars: x86_amd64
+
+    steps:
+    - uses: actions/checkout@v1
+
+    - name: Setup Rust
+      uses: ./.github/actions/setup_rust
+      with:
+        target: ${{ matrix.rust-target }}
+        build-std: ${{ matrix.build-std }}
+
+    - name: Compile source code
+      shell: cmd
+      run: |
+        call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvarsall.bat" ${{ matrix.vc-vars }}
+        nmake -f ${{ matrix.makefile }}
+
+    - name: Run test cases
+      shell: cmd
+      run: |
+        call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvarsall.bat" ${{ matrix.vc-vars }}
+        nmake -f ${{ matrix.makefile }} test
+        nmake -f ${{ matrix.makefile }} testdll
