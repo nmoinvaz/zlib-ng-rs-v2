@@ -110,7 +110,7 @@ ct(  3, 8), ct(131, 8), ct( 67, 8), ct(195, 8), ct( 35, 8),
 ct(163, 8), ct( 99, 8), ct(227, 8)
 ];
 
-static static_dtree: [ct_data; D_CODES] = [
+pub static static_dtree: [ct_data; D_CODES] = [
 ct( 0, 5), ct(16, 5), ct( 8, 5), ct(24, 5), ct( 4, 5),
 ct(20, 5), ct(12, 5), ct(28, 5), ct( 2, 5), ct(18, 5),
 ct(10, 5), ct(26, 5), ct( 6, 5), ct(22, 5), ct(14, 5),
@@ -164,12 +164,12 @@ pub static zng_length_code: [c_uchar; (MAX_MATCH - MIN_MATCH + 1) as usize] = [
 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 28
 ];
 
-static base_length: [c_int; LENGTH_CODES] = [
+pub static base_length: [c_int; LENGTH_CODES] = [
 0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 14, 16, 20, 24, 28, 32, 40, 48, 56,
 64, 80, 96, 112, 128, 160, 192, 224, 0
 ];
 
-static base_dist: [c_int; D_CODES] = [
+pub static base_dist: [c_int; D_CODES] = [
     0,     1,     2,     3,     4,     6,     8,    12,    16,    24,
    32,    48,    64,    96,   128,   192,   256,   384,   512,   768,
  1024,  1536,  2048,  3072,  4096,  6144,  8192, 12288, 16384, 24576
@@ -827,6 +827,137 @@ unsafe fn send_all_trees(
 }
 
 /* ===========================================================================
+ * Emit literal code
+ */
+#[inline]
+unsafe fn zng_emit_lit(s: *mut deflate_state, ltree: *const ct_data, c: c_uint) -> u32 {
+    let mut bi_valid: u32 = (*s).bi_valid as u32;
+    let mut bi_buf: u32 = (*s).bi_buf;
+
+    send_code!(s, c, ltree, bi_buf, bi_valid);
+
+    (*s).bi_valid = bi_valid as c_int;
+    (*s).bi_buf = bi_buf;
+
+    Tracecv!((c as u8).is_ascii_graphic(), " '{}' ", c as u8 as char);
+
+    (*ltree.add(c as usize)).dl.len as u32
+}
+
+/* ===========================================================================
+ * Emit match distance/length code
+ */
+#[inline]
+unsafe fn zng_emit_dist(s: *mut deflate_state, ltree: *const ct_data, dtree: *const ct_data, mut lc: u32, mut dist: u32) -> u32 {
+    let c: u32;
+    let mut extra: u32;
+    let mut code: u8;
+    let (mut dist_bits, mut dist_bits_len): (u32, u32);
+    let (mut lc_bits, mut lc_bits_len): (u32, u32);
+    let mut bi_valid: u32 = (*s).bi_valid as u32;
+    let mut bi_buf: u32 = (*s).bi_buf;
+
+    /* Send the length code, len is the match length - MIN_MATCH */
+    code = zng_length_code[lc as usize];
+    c = code as u32 + LITERALS as u32 + 1;
+    Assert!(c < L_CODES as u32, c"bad l_code");
+    send_code_trace!(s, c);
+
+    lc_bits = (*ltree.add(c as usize)).fc.code as u32;
+    lc_bits_len = (*ltree.add(c as usize)).dl.len as u32;
+    extra = extra_lbits[code as usize] as u32;
+    if extra != 0 {
+        lc -= base_length[code as usize] as u32;
+        lc_bits |= lc << lc_bits_len;
+        lc_bits_len += extra;
+    }
+    send_bits!(s, lc_bits, lc_bits_len, bi_buf, bi_valid);
+
+    dist -= 1; /* dist is now the match distance - 1 */
+    code = d_code!(dist);
+    Assert!((code as usize) < D_CODES, c"bad d_code");
+    send_code_trace!(s, code);
+
+    /* Send the distance code */
+    dist_bits = (*dtree.add(code as usize)).fc.code as u32;
+    dist_bits_len = (*dtree.add(code as usize)).dl.len as u32;
+    extra = extra_dbits[code as usize] as u32;
+    if extra != 0 {
+        dist -= base_dist[code as usize] as u32;
+        dist_bits |= dist << dist_bits_len;
+        dist_bits_len += extra;
+    }
+    send_bits!(s, dist_bits, dist_bits_len, bi_buf, bi_valid);
+
+    (*s).bi_valid = bi_valid as c_int;
+    (*s).bi_buf = bi_buf;
+
+    lc_bits_len + dist_bits_len
+}
+
+/* ===========================================================================
+ * Emit end block
+ */
+#[inline]
+unsafe fn zng_emit_end_block(s: *mut deflate_state, ltree: *const ct_data, last: c_int) {
+    let mut bi_valid: u32 = (*s).bi_valid as u32;
+    let mut bi_buf: u32 = (*s).bi_buf;
+    send_code!(s, END_BLOCK, ltree, bi_buf, bi_valid);
+    (*s).bi_valid = bi_valid as c_int;
+    (*s).bi_buf = bi_buf;
+    (*s).block_open = 0;
+    Tracev!("\n+++ Emit End Block: Last: {} Pending: {} Total Out: {}\n",
+        last, (*s).pending, (*(*s).strm).total_out);
+}
+
+/* ===========================================================================
+ * Emit literal and count bits
+ */
+pub unsafe fn zng_tr_emit_lit(s: *mut deflate_state, ltree: *const ct_data, c: c_uint) {
+    cmpr_bits_add!(s, zng_emit_lit(s, ltree, c));
+}
+
+/* ===========================================================================
+ * Emit match and count bits
+ */
+pub unsafe fn zng_tr_emit_dist(s: *mut deflate_state, ltree: *const ct_data, dtree: *const ct_data, lc: u32, dist: u32) {
+    cmpr_bits_add!(s, zng_emit_dist(s, ltree, dtree, lc, dist));
+}
+
+/* ===========================================================================
+ * Emit start of block
+ */
+pub unsafe fn zng_tr_emit_tree(s: *mut deflate_state, r#type: c_int, last: c_int) {
+    let mut bi_valid: u32 = (*s).bi_valid as u32;
+    let mut bi_buf: u32 = (*s).bi_buf;
+    send_bits!(s, (r#type << 1) + last, 3, bi_buf, bi_valid);
+    cmpr_bits_add!(s, 3);
+    (*s).bi_valid = bi_valid as c_int;
+    (*s).bi_buf = bi_buf;
+    (*s).block_open = 1;
+    Tracev!("\n--- Emit Tree: Last: {}\n", last);
+}
+
+/* ===========================================================================
+ * Align bit buffer on a byte boundary and count bits
+ */
+pub unsafe fn zng_tr_emit_align(s: *mut deflate_state) {
+    bi_windup(s); /* align on byte boundary */
+    sent_bits_align!(s);
+}
+
+/* ===========================================================================
+ * Emit an end block and align bit buffer if last block
+ */
+pub unsafe fn zng_tr_emit_end_block(s: *mut deflate_state, ltree: *const ct_data, last: c_int) {
+    zng_emit_end_block(s, ltree, last);
+    cmpr_bits_add!(s, 7);
+    if last != 0 {
+        zng_tr_emit_align(s);
+    }
+}
+
+/* ===========================================================================
  * Send a stored block
  */
 pub unsafe fn zng_tr_stored_block(
@@ -835,21 +966,19 @@ pub unsafe fn zng_tr_stored_block(
     stored_len: c_ulong, /* length of input block */
     last: c_int,     /* one if this is the last block for a file */
 ) {
-    send_bits!(s, (STORED_BLOCK << 1) + last, 3, (*s).bi_buf, (*s).bi_valid); /* send block type */
-    bi_windup(s);        /* align on byte boundary */
+    zng_tr_emit_tree(s, STORED_BLOCK, last); /* send block type */
+    zng_tr_emit_align(s);                    /* align on byte boundary */
+    cmpr_bits_align!(s);
     put_short(s, stored_len as u16);
     put_short(s, !stored_len as u16);
+    cmpr_bits_add!(s, 32);
+    sent_bits_add!(s, 32);
     if stored_len != 0 {
         core::ptr::copy_nonoverlapping(buf, (*s).pending_buf.add((*s).pending as usize), stored_len as usize);
     }
     (*s).pending += stored_len as c_uint;
-    #[cfg(feature = "zlib_debug")]
-    {
-        (*s).compressed_len = ((*s).compressed_len + 3 + 7) & !7;
-        (*s).compressed_len += (stored_len + 4) << 3;
-        (*s).bits_sent += 2 * 16;
-        (*s).bits_sent += stored_len << 3;
-    }
+    cmpr_bits_add!(s, stored_len << 3);
+    sent_bits_add!(s, stored_len << 3);
 }
 
 /* ===========================================================================
@@ -864,12 +993,8 @@ pub unsafe fn zng_tr_flush_bits(s: *mut deflate_state) {
  * This takes 10 bits, of which 7 may remain in the bit buffer.
  */
 pub unsafe fn zng_tr_align(s: *mut deflate_state) {
-    send_bits!(s, STATIC_TREES << 1, 3, (*s).bi_buf, (*s).bi_valid);
-    send_code!(s, END_BLOCK, (&raw const static_ltree as *const ct_data), (*s).bi_buf, (*s).bi_valid);
-    #[cfg(feature = "zlib_debug")]
-    {
-        (*s).compressed_len += 10; /* 3 for block type, 7 for EOB */
-    }
+    zng_tr_emit_tree(s, STATIC_TREES, 0);
+    zng_tr_emit_end_block(s, &raw const static_ltree as *const ct_data, 0);
     bi_flush(s);
 }
 
@@ -939,20 +1064,14 @@ pub unsafe fn zng_tr_flush_block(
         zng_tr_stored_block(s, buf, stored_len, last);
 
     } else if cfg!(feature = "force_static") || (*s).strategy == Z_FIXED || static_lenb == opt_lenb {
-        send_bits!(s, (STATIC_TREES << 1) + last, 3, (*s).bi_buf, (*s).bi_valid);
+        zng_tr_emit_tree(s, STATIC_TREES, last);
         compress_block(s, &raw const static_ltree as *mut ct_data, &raw const static_dtree as *mut ct_data);
-        #[cfg(feature = "zlib_debug")]
-        {
-            (*s).compressed_len += 3 + (*s).static_len;
-        }
+        cmpr_bits_add!(s, (*s).static_len);
     } else {
-        send_bits!(s, (DYN_TREES << 1) + last, 3, (*s).bi_buf, (*s).bi_valid);
+        zng_tr_emit_tree(s, DYN_TREES, last);
         send_all_trees(s, (*s).l_desc.max_code + 1, (*s).d_desc.max_code + 1, max_blindex + 1);
         compress_block(s, &raw mut (*s).dyn_ltree as *mut ct_data, &raw mut (*s).dyn_dtree as *mut ct_data);
-        #[cfg(feature = "zlib_debug")]
-        {
-            (*s).compressed_len += 3 + (*s).opt_len;
-        }
+        cmpr_bits_add!(s, (*s).opt_len);
     }
     Assert!((*s).compressed_len == (*s).bits_sent, c"bad compressed size");
     /* The above check is made mod 2^32, for files larger than 512 MB
@@ -961,11 +1080,7 @@ pub unsafe fn zng_tr_flush_block(
     init_block(s);
 
     if last != 0 {
-        bi_windup(s);
-        #[cfg(feature = "zlib_debug")]
-        {
-            (*s).compressed_len += 7; /* align on byte boundary */
-        }
+        zng_tr_emit_align(s);
     }
     Tracev!("\ncomprlen {}({}) ", (*s).compressed_len >> 3, (*s).compressed_len - 7 * last as c_ulong);
 }
@@ -981,12 +1096,6 @@ unsafe fn compress_block(
     let mut dist: c_uint;   /* distance of matched string */
     let mut lc: c_int;      /* match length or unmatched char (if dist == 0) */
     let mut sx: c_uint = 0; /* running index in sym_buf */
-    let mut code: c_int;    /* the code to send */
-    let mut extra: c_int;   /* number of extra bits to send */
-
-    // Temp local variables
-    let mut bi_valid: u32 = (*s).bi_valid as u32;
-    let mut bi_buf: u32 = (*s).bi_buf;
 
     if (*s).sym_next != 0 {
         loop {
@@ -997,27 +1106,9 @@ unsafe fn compress_block(
             lc = *(*s).sym_buf.add(sx as usize) as c_int;
             sx += 1;
             if dist == 0 {
-                send_code!(s, lc, ltree, bi_buf, bi_valid); /* send a literal byte */
-                Tracecv!((lc as u8).is_ascii_graphic(), " '{}' ", lc as u8 as char);
+                zng_emit_lit(s, ltree, lc as c_uint);
             } else {
-                /* Here, lc is the match length - MIN_MATCH */
-                code = zng_length_code[lc as usize] as c_int;
-                send_code!(s, code as usize + LITERALS + 1, ltree, bi_buf, bi_valid); /* send the length code */
-                extra = extra_lbits[code as usize];
-                if extra != 0 {
-                    lc -= base_length[code as usize];
-                    send_bits!(s, lc, extra, bi_buf, bi_valid); /* send the extra length bits */
-                }
-                dist -= 1; /* dist is now the match distance - 1 */
-                code = d_code!(dist) as c_int;
-                Assert!(code < D_CODES as c_int, c"bad d_code");
-
-                send_code!(s, code, dtree, bi_buf, bi_valid); /* send the distance code */
-                extra = extra_dbits[code as usize];
-                if extra != 0 {
-                    dist -= base_dist[code as usize] as c_uint;
-                    send_bits!(s, dist as c_int, extra, bi_buf, bi_valid); /* send the extra distance bits */
-                }
+                zng_emit_dist(s, ltree, dtree, lc as u32, dist);
             } /* literal or match pair ? */
 
             /* Check that the overlay between pending_buf and sym_buf is ok: */
@@ -1029,11 +1120,7 @@ unsafe fn compress_block(
         }
     }
 
-    send_code!(s, END_BLOCK, ltree, bi_buf, bi_valid);
-
-    // Store back temp variables
-    (*s).bi_buf = bi_buf;
-    (*s).bi_valid = bi_valid as c_int;
+    zng_emit_end_block(s, ltree, 0);
 }
 
 /* ===========================================================================
@@ -1133,7 +1220,7 @@ unsafe fn bi_flush(s: *mut deflate_state) {
 /* ===========================================================================
  * Flush the bit buffer and align the output on a byte boundary
  */
-pub unsafe fn bi_windup(s: *mut deflate_state) {
+unsafe fn bi_windup(s: *mut deflate_state) {
     if (*s).bi_valid > 24 {
         put_uint32(s, (*s).bi_buf);
     } else {
@@ -1148,8 +1235,4 @@ pub unsafe fn bi_windup(s: *mut deflate_state) {
     }
     (*s).bi_buf = 0;
     (*s).bi_valid = 0;
-    #[cfg(feature = "zlib_debug")]
-    {
-        (*s).bits_sent = ((*s).bits_sent + 7) & !7;
-    }
 }

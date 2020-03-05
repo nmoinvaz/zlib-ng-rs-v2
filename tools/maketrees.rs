@@ -140,7 +140,7 @@ unsafe fn gen_trees_header() {
         print!("ct({:3}, {}){}", { static_ltree[i].fc.code }, { static_ltree[i].dl.len }, SEPARATOR!(i, L_CODES + 1, 5));
     }
 
-    print!("static static_dtree: [ct_data; D_CODES] = [\n");
+    print!("pub static static_dtree: [ct_data; D_CODES] = [\n");
     for i in 0..D_CODES {
         print!("ct({:2}, {}){}", { static_dtree[i].fc.code }, { static_dtree[i].dl.len }, SEPARATOR!(i, D_CODES - 1, 5));
     }
@@ -155,12 +155,12 @@ unsafe fn gen_trees_header() {
         print!("{:2}{}", { length_code[i] }, SEPARATOR!(i, (MAX_MATCH - MIN_MATCH) as usize, 20));
     }
 
-    print!("static base_length: [c_int; LENGTH_CODES] = [\n");
+    print!("pub static base_length: [c_int; LENGTH_CODES] = [\n");
     for i in 0..LENGTH_CODES {
         print!("{:1}{}", { base_length[i] }, SEPARATOR!(i, LENGTH_CODES - 1, 20));
     }
 
-    print!("static base_dist: [c_int; D_CODES] = [\n");
+    print!("pub static base_dist: [c_int; D_CODES] = [\n");
     for i in 0..D_CODES {
         print!("{:5}{}", { base_dist[i] }, SEPARATOR!(i, D_CODES - 1, 10));
     }
