@@ -973,44 +973,6 @@ pub unsafe fn zng_tr_flush_block(
 }
 
 /* ===========================================================================
- * Save the match info and tally the frequency counts. Return true if
- * the current block must be flushed.
- */
-pub unsafe fn zng_tr_tally(
-    s: *mut deflate_state,
-    mut dist: c_uint, /* distance of matched string */
-    lc: c_uint,       /* match length-MIN_MATCH or unmatched char (if dist==0) */
-) -> c_int {
-    let sym_next = (*s).sym_next;
-    (*s).sym_next += 1;
-    *(*s).sym_buf.add(sym_next as usize) = dist as c_uchar;
-    let sym_next = (*s).sym_next;
-    (*s).sym_next += 1;
-    *(*s).sym_buf.add(sym_next as usize) = (dist >> 8) as c_uchar;
-    let sym_next = (*s).sym_next;
-    (*s).sym_next += 1;
-    *(*s).sym_buf.add(sym_next as usize) = lc as c_uchar;
-    if dist == 0 {
-        /* lc is the unmatched char */
-        (*s).dyn_ltree[lc as usize].fc.freq += 1;
-    } else {
-        (*s).matches += 1;
-        /* Here, lc is the match length - MIN_MATCH */
-        dist -= 1; /* dist = match distance - 1 */
-        Assert!(
-            (dist as u16) < MAX_DIST!(s) as u16 &&
-                lc as u16 <= (MAX_MATCH - MIN_MATCH) as u16 &&
-                (d_code!(dist) as u16) < D_CODES as u16,
-            c"zng_tr_tally: bad match"
-        );
-
-        (*s).dyn_ltree[zng_length_code[lc as usize] as usize + LITERALS + 1].fc.freq += 1;
-        (*s).dyn_dtree[d_code!(dist) as usize].fc.freq += 1;
-    }
-    ((*s).sym_next == (*s).sym_end) as c_int
-}
-
-/* ===========================================================================
  * Send the block data compressed using the given Huffman trees
  */
 unsafe fn compress_block(
