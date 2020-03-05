@@ -7,7 +7,10 @@
  */
 
 use crate::deflate::*;
-use core::ffi::c_uint;
+use crate::trees::*;
+#[cfg(feature = "zlib_debug")]
+use crate::zutil::{MAX_MATCH, MIN_MATCH};
+use core::ffi::{c_int, c_uchar, c_uint};
 
 /* ===========================================================================
  * Insert string str in the dictionary and set match_head to the previous head
@@ -35,6 +38,55 @@ pub unsafe fn insert_string_c(s: *mut deflate_state, str: Pos, count: c_uint) ->
         }
     }
     ret
+}
+
+/* ===========================================================================
+ * Save the match info and tally the frequency counts. Return true if
+ * the current block must be flushed.
+ */
+
+#[inline]
+pub unsafe fn zng_tr_tally_lit(s: *mut deflate_state, c: c_uchar) -> c_int {
+    /* c is the unmatched char */
+    let sym_next = (*s).sym_next;
+    (*s).sym_next += 1;
+    *(*s).sym_buf.add(sym_next as usize) = 0;
+    let sym_next = (*s).sym_next;
+    (*s).sym_next += 1;
+    *(*s).sym_buf.add(sym_next as usize) = 0;
+    let sym_next = (*s).sym_next;
+    (*s).sym_next += 1;
+    *(*s).sym_buf.add(sym_next as usize) = c;
+    (*s).dyn_ltree[c as usize].fc.freq += 1;
+    Assert!(c as c_uint <= MAX_MATCH - MIN_MATCH, c"zng_tr_tally: bad literal");
+    ((*s).sym_next == (*s).sym_end) as c_int
+}
+
+#[inline]
+pub unsafe fn zng_tr_tally_dist(
+    s: *mut deflate_state,
+    mut dist: c_uint, /* distance of matched string */
+    len: c_uchar,     /* match length-MIN_MATCH */
+) -> c_int {
+    let sym_next = (*s).sym_next;
+    (*s).sym_next += 1;
+    *(*s).sym_buf.add(sym_next as usize) = dist as c_uchar;
+    let sym_next = (*s).sym_next;
+    (*s).sym_next += 1;
+    *(*s).sym_buf.add(sym_next as usize) = (dist >> 8) as c_uchar;
+    let sym_next = (*s).sym_next;
+    (*s).sym_next += 1;
+    *(*s).sym_buf.add(sym_next as usize) = len;
+    (*s).matches += 1;
+    dist = dist.wrapping_sub(1);
+    Assert!(
+        (dist as u16) < MAX_DIST!(s) as u16 && (d_code!(dist) as u16) < D_CODES as u16,
+        c"zng_tr_tally: bad match"
+    );
+
+    (*s).dyn_ltree[zng_length_code[len as usize] as usize + LITERALS + 1].fc.freq += 1;
+    (*s).dyn_dtree[d_code!(dist) as usize].fc.freq += 1;
+    ((*s).sym_next == (*s).sym_end) as c_int
 }
 
 /* ===========================================================================
