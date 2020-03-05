@@ -11,7 +11,7 @@ use crate::functable::*;
 use crate::match_p::longest_match;
 use crate::trees::*;
 use crate::zutil::*;
-use core::ffi::{c_int, c_uint};
+use core::ffi::{c_int, c_uchar, c_uint};
 
 /* ===========================================================================
  * Local data
@@ -88,12 +88,7 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
 
             check_match(s, (*s).strstart - 1, (*s).prev_match, (*s).prev_length as c_int);
 
-            zng_tr_tally_dist!(
-                s,
-                ((*s).strstart - 1).wrapping_sub((*s).prev_match),
-                (*s).prev_length - MIN_MATCH,
-                bflush
-            );
+            bflush = zng_tr_tally_dist(s, ((*s).strstart - 1).wrapping_sub((*s).prev_match), ((*s).prev_length - MIN_MATCH) as c_uchar);
 
             /* Insert in hash table all strings up to the end of the match.
              * strstart-1 and strstart are already inserted. If there is not
@@ -146,7 +141,7 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
              * is longer, truncate the previous match to a single literal.
              */
             Tracevv!("{}", *(*s).window.add((*s).strstart as usize - 1) as char);
-            zng_tr_tally_lit!(s, *(*s).window.add((*s).strstart as usize - 1), bflush);
+            bflush = zng_tr_tally_lit(s, *(*s).window.add((*s).strstart as usize - 1));
             if bflush != 0 {
                 FLUSH_BLOCK_ONLY!(s, 0);
             }
@@ -167,7 +162,7 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
     Assert!(flush != Z_NO_FLUSH, c"no flush?");
     if (*s).match_available != 0 {
         Tracevv!("{}", *(*s).window.add((*s).strstart as usize - 1) as char);
-        zng_tr_tally_lit!(s, *(*s).window.add((*s).strstart as usize - 1), bflush);
+        bflush = zng_tr_tally_lit(s, *(*s).window.add((*s).strstart as usize - 1));
         (*s).match_available = 0;
     }
     (*s).insert = if (*s).strstart < MIN_MATCH - 1 { (*s).strstart } else { MIN_MATCH - 1 };
