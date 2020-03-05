@@ -11,7 +11,7 @@ use crate::functable::*;
 use crate::match_p::longest_match;
 use crate::trees::*;
 use crate::zutil::*;
-use core::ffi::{c_int, c_uint};
+use core::ffi::{c_int, c_uchar, c_uint};
 
 /* ===========================================================================
  * Compress as much as possible from the input stream, return the current
@@ -62,12 +62,7 @@ pub unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
         if (*s).match_length >= MIN_MATCH {
             check_match(s, (*s).strstart, (*s).match_start, (*s).match_length as c_int);
 
-            zng_tr_tally_dist!(
-                s,
-                (*s).strstart - (*s).match_start,
-                (*s).match_length - MIN_MATCH,
-                bflush
-            );
+            bflush = zng_tr_tally_dist(s, (*s).strstart - (*s).match_start, ((*s).match_length - MIN_MATCH) as c_uchar);
 
             (*s).lookahead -= (*s).match_length;
 
@@ -112,7 +107,7 @@ pub unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
         } else {
             /* No match, output a literal byte */
             Tracevv!("{}", *(*s).window.add((*s).strstart as usize) as char);
-            zng_tr_tally_lit!(s, *(*s).window.add((*s).strstart as usize), bflush);
+            bflush = zng_tr_tally_lit(s, *(*s).window.add((*s).strstart as usize));
             (*s).lookahead -= 1;
             (*s).strstart += 1;
         }
