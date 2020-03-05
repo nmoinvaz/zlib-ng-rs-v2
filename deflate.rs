@@ -427,38 +427,66 @@ pub const TRIGGER_LEVEL: c_int = 6;
 #[cfg(not(feature = "not_tweak_compiler"))]
 pub const TRIGGER_LEVEL: c_int = 5;
 
+/* Bit buffer and compress bits calculation debugging */
 #[cfg(feature = "zlib_debug")]
-macro_rules! send_code {
-    ($s:expr, $c:expr, $tree:expr, $bit_buf:expr, $bits_valid:expr) => {
-        if z_verbose > 2 {
-            eprint!("\ncd {:3} ", $c);
-        }
-        send_bits!($s, (*$tree.add($c as usize)).fc.code as c_int, (*$tree.add($c as usize)).dl.len as c_int, $bit_buf, $bits_valid);
-    };
+macro_rules! cmpr_bits_add {
+    ($s:expr, $len:expr) => { (*$s).compressed_len += $len as core::ffi::c_ulong };
+}
+#[cfg(feature = "zlib_debug")]
+macro_rules! cmpr_bits_align {
+    ($s:expr) => { (*$s).compressed_len = ((*$s).compressed_len + 7) & !7 };
+}
+#[cfg(feature = "zlib_debug")]
+macro_rules! sent_bits_add {
+    ($s:expr, $bits:expr) => { (*$s).bits_sent += $bits as core::ffi::c_ulong };
+}
+#[cfg(feature = "zlib_debug")]
+macro_rules! sent_bits_align {
+    ($s:expr) => { (*$s).bits_sent = ((*$s).bits_sent + 7) & !7 };
 }
 #[cfg(not(feature = "zlib_debug"))]
-/* Send a code of the given tree. c and tree must not have side effects */
-macro_rules! send_code {
-    ($s:expr, $c:expr, $tree:expr, $bit_buf:expr, $bits_valid:expr) => {
-        send_bits!($s, (*$tree.add($c as usize)).fc.code as c_int, (*$tree.add($c as usize)).dl.len as c_int, $bit_buf, $bits_valid)
-    };
+macro_rules! cmpr_bits_add {
+    ($s:expr, $len:expr) => { let _ = $len; };
 }
-pub(crate) use send_code;
+#[cfg(not(feature = "zlib_debug"))]
+macro_rules! cmpr_bits_align {
+    ($s:expr) => {};
+}
+#[cfg(not(feature = "zlib_debug"))]
+macro_rules! sent_bits_add {
+    ($s:expr, $bits:expr) => { let _ = $bits; };
+}
+#[cfg(not(feature = "zlib_debug"))]
+macro_rules! sent_bits_align {
+    ($s:expr) => {};
+}
+pub(crate) use {cmpr_bits_add, cmpr_bits_align, sent_bits_add, sent_bits_align};
 
-
+/* Bit buffer and deflate code stderr tracing */
 #[cfg(feature = "zlib_debug")]
-macro_rules! send_debug_trace {
+macro_rules! send_bits_trace {
     ($s:expr, $value:expr, $length:expr) => {
         Tracevv!(" l {:2} v {:4x} ", $length, $value);
         Assert!($length > 0 && $length <= BIT_BUF_SIZE, c"invalid length");
-        (*$s).bits_sent += $length as core::ffi::c_ulong;
+    };
+}
+#[cfg(feature = "zlib_debug")]
+macro_rules! send_code_trace {
+    ($s:expr, $c:expr) => {
+        if z_verbose > 2 {
+            eprint!("\ncd {:3} ", $c);
+        }
     };
 }
 #[cfg(not(feature = "zlib_debug"))]
-macro_rules! send_debug_trace {
+macro_rules! send_bits_trace {
     ($s:expr, $value:expr, $length:expr) => {};
 }
-pub(crate) use send_debug_trace;
+#[cfg(not(feature = "zlib_debug"))]
+macro_rules! send_code_trace {
+    ($s:expr, $c:expr) => {};
+}
+pub(crate) use {send_bits_trace, send_code_trace};
 
 /* If not enough room in bit_buf, use (valid) bits from bit_buf and
  * (32 - bit_valid) bits from value, leaving (width - (32-bit_valid))
@@ -469,7 +497,8 @@ macro_rules! send_bits {
         let val: u32 = $t_val as u32;
         let len: u32 = $t_len as u32;
         let total_bits: u32 = $bits_valid as u32 + len;
-        $crate::deflate::send_debug_trace!($s, val, len);
+        $crate::deflate::send_bits_trace!($s, val, len);
+        $crate::deflate::sent_bits_add!($s, len);
         if total_bits < BIT_BUF_SIZE {
             $bit_buf |= val << $bits_valid;
             $bits_valid = total_bits as _;
@@ -486,6 +515,22 @@ macro_rules! send_bits {
     }};
 }
 pub(crate) use send_bits;
+
+/* Send a code of the given tree. c and tree must not have side effects */
+#[cfg(feature = "zlib_debug")]
+macro_rules! send_code {
+    ($s:expr, $c:expr, $tree:expr, $bit_buf:expr, $bits_valid:expr) => {
+        $crate::deflate::send_code_trace!($s, $c);
+        send_bits!($s, (*$tree.add($c as usize)).fc.code, (*$tree.add($c as usize)).dl.len, $bit_buf, $bits_valid);
+    };
+}
+#[cfg(not(feature = "zlib_debug"))]
+macro_rules! send_code {
+    ($s:expr, $c:expr, $tree:expr, $bit_buf:expr, $bits_valid:expr) => {
+        send_bits!($s, (*$tree.add($c as usize)).fc.code, (*$tree.add($c as usize)).dl.len, $bit_buf, $bits_valid)
+    };
+}
+pub(crate) use send_code;
 
 /* deflate.rs -- compress data using the deflation algorithm
  * Copyright (C) 1995-2016 Jean-loup Gailly and Mark Adler
@@ -2085,12 +2130,9 @@ unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state {
         /* Write the stored block header bytes. */
         flush_pending((*s).strm);
 
-        #[cfg(feature = "zlib_debug")]
-        {
-            /* Update debugging counts for the data about to be copied. */
-            (*s).compressed_len += (len << 3) as c_ulong;
-            (*s).bits_sent += (len << 3) as c_ulong;
-        }
+        /* Update debugging counts for the data about to be copied. */
+        cmpr_bits_add!(s, len << 3);
+        sent_bits_add!(s, len << 3);
 
         /* Copy uncompressed bytes from the window to next_out. */
         if left != 0 {
