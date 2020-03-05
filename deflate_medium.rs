@@ -24,21 +24,13 @@ struct r#match {
     orgstart: c_uint,
 }
 
-unsafe fn tr_tally_dist(s: *mut deflate_state, distance: c_int, length: c_int) -> c_int {
-    zng_tr_tally(s, distance as c_uint, length as c_uint)
-}
-
-unsafe fn tr_tally_lit(s: *mut deflate_state, c: c_int) -> c_int {
-    zng_tr_tally(s, 0, c as c_uint)
-}
-
 unsafe fn emit_match(s: *mut deflate_state, mut r#match: r#match) -> c_int {
     let mut flush: c_int = 0;
 
     /* matches that are not long enough we need to emit as literals */
     if r#match.match_length < MIN_MATCH {
         while r#match.match_length != 0 {
-            flush += tr_tally_lit(s, *(*s).window.add(r#match.strstart as usize) as c_int);
+            flush += zng_tr_tally_lit(s, *(*s).window.add(r#match.strstart as usize));
             (*s).lookahead -= 1;
             r#match.strstart += 1;
             r#match.match_length -= 1;
@@ -48,8 +40,7 @@ unsafe fn emit_match(s: *mut deflate_state, mut r#match: r#match) -> c_int {
 
     check_match(s, r#match.strstart, r#match.match_start, r#match.match_length as c_int);
 
-    flush += tr_tally_dist(s, (r#match.strstart - r#match.match_start) as c_int,
-                           (r#match.match_length - MIN_MATCH) as c_int);
+    flush += zng_tr_tally_dist(s, r#match.strstart - r#match.match_start, (r#match.match_length - MIN_MATCH) as c_uchar);
 
     (*s).lookahead -= r#match.match_length;
     flush

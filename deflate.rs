@@ -424,56 +424,6 @@ pub(crate) use d_code;
  * used.
  */
 
-/* Inline versions of _tr_tally for speed: */
-
-#[cfg(not(feature = "zlib_debug"))]
-macro_rules! zng_tr_tally_lit {
-    ($s:expr, $c:expr, $flush:ident) => {{
-        let cc: core::ffi::c_uchar = $c;
-        let sym_next = (*$s).sym_next;
-        (*$s).sym_next += 1;
-        *(*$s).sym_buf.add(sym_next as usize) = 0;
-        let sym_next = (*$s).sym_next;
-        (*$s).sym_next += 1;
-        *(*$s).sym_buf.add(sym_next as usize) = 0;
-        let sym_next = (*$s).sym_next;
-        (*$s).sym_next += 1;
-        *(*$s).sym_buf.add(sym_next as usize) = cc;
-        (*$s).dyn_ltree[cc as usize].fc.freq += 1;
-        $flush = ((*$s).sym_next == (*$s).sym_end) as c_int;
-    }};
-}
-#[cfg(not(feature = "zlib_debug"))]
-macro_rules! zng_tr_tally_dist {
-    ($s:expr, $distance:expr, $length:expr, $flush:ident) => {{
-        let len: core::ffi::c_uchar = $length as core::ffi::c_uchar;
-        let mut dist: core::ffi::c_uint = $distance as core::ffi::c_uint;
-        let sym_next = (*$s).sym_next;
-        (*$s).sym_next += 1;
-        *(*$s).sym_buf.add(sym_next as usize) = dist as core::ffi::c_uchar;
-        let sym_next = (*$s).sym_next;
-        (*$s).sym_next += 1;
-        *(*$s).sym_buf.add(sym_next as usize) = (dist >> 8) as core::ffi::c_uchar;
-        let sym_next = (*$s).sym_next;
-        (*$s).sym_next += 1;
-        *(*$s).sym_buf.add(sym_next as usize) = len;
-        dist = dist.wrapping_sub(1);
-        (*$s).dyn_ltree[zng_length_code[len as usize] as usize + LITERALS + 1].fc.freq += 1;
-        (*$s).dyn_dtree[d_code!(dist) as usize].fc.freq += 1;
-        $flush = ((*$s).sym_next == (*$s).sym_end) as c_int;
-    }};
-}
-#[cfg(feature = "zlib_debug")]
-macro_rules! zng_tr_tally_lit {
-    ($s:expr, $c:expr, $flush:ident) => { $flush = zng_tr_tally($s, 0, $c as core::ffi::c_uint) };
-}
-#[cfg(feature = "zlib_debug")]
-macro_rules! zng_tr_tally_dist {
-    ($s:expr, $distance:expr, $length:expr, $flush:ident) => { $flush = zng_tr_tally($s, $distance, $length) };
-}
-
-pub(crate) use {zng_tr_tally_dist, zng_tr_tally_lit};
-
 /* ===========================================================================
  * Update a hash value with the given input byte
  * IN  assertion: all calls to to UPDATE_HASH are made with consecutive
@@ -2363,7 +2313,7 @@ unsafe fn deflate_rle(s: *mut deflate_state, flush: c_int) -> block_state {
         if (*s).match_length >= MIN_MATCH {
             check_match(s, (*s).strstart, (*s).strstart - 1, (*s).match_length as c_int);
 
-            zng_tr_tally_dist!(s, 1, (*s).match_length - MIN_MATCH, bflush);
+            bflush = zng_tr_tally_dist(s, 1, ((*s).match_length - MIN_MATCH) as c_uchar);
 
             (*s).lookahead -= (*s).match_length;
             (*s).strstart += (*s).match_length;
@@ -2371,7 +2321,7 @@ unsafe fn deflate_rle(s: *mut deflate_state, flush: c_int) -> block_state {
         } else {
             /* No match, output a literal byte */
             Tracevv!("{}", *(*s).window.add((*s).strstart as usize) as char);
-            zng_tr_tally_lit!(s, *(*s).window.add((*s).strstart as usize), bflush);
+            bflush = zng_tr_tally_lit(s, *(*s).window.add((*s).strstart as usize));
             (*s).lookahead -= 1;
             (*s).strstart += 1;
         }
@@ -2412,7 +2362,7 @@ unsafe fn deflate_huff(s: *mut deflate_state, flush: c_int) -> block_state {
         /* Output a literal byte */
         (*s).match_length = 0;
         Tracevv!("{}", *(*s).window.add((*s).strstart as usize) as char);
-        zng_tr_tally_lit!(s, *(*s).window.add((*s).strstart as usize), bflush);
+        bflush = zng_tr_tally_lit(s, *(*s).window.add((*s).strstart as usize));
         (*s).lookahead -= 1;
         (*s).strstart += 1;
         if bflush != 0 {
