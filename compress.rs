@@ -86,6 +86,11 @@ pub unsafe extern "C" fn compress(dest: *mut c_uchar, destLen: *mut z_size_t, so
 #[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_compressBound"))]
 pub unsafe extern "C" fn compressBound(sourceLen: z_size_t) -> z_size_t {
-    sourceLen.wrapping_add(sourceLen >> 12).wrapping_add(sourceLen >> 14)
-        .wrapping_add(sourceLen >> 25).wrapping_add(13)
+    /* Quick deflate strategy worse case is 9 bits per literal, rounded to nearest byte,
+       plus the size of block & gzip headers and footers */
+    #[cfg(feature = "x86_quick_strategy")]
+    return sourceLen.wrapping_add(sourceLen.wrapping_add(13 + 7) >> 3).wrapping_add(18);
+    #[cfg(not(feature = "x86_quick_strategy"))]
+    return sourceLen.wrapping_add(sourceLen >> 12).wrapping_add(sourceLen >> 14)
+        .wrapping_add(sourceLen >> 25).wrapping_add(13);
 }
