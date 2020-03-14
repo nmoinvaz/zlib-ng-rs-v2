@@ -10,11 +10,7 @@
 use crate::adler32::adler32_c;
 #[cfg(feature = "x86_avx2_adler32")]
 use crate::adler32_avx::adler32_avx2;
-#[cfg(all(
-    any(target_arch = "arm", target_arch = "aarch64"),
-    target_feature = "neon",
-    feature = "arm_neon_adler32"
-))]
+#[cfg(feature = "arm_neon_adler32")]
 use crate::adler32_neon::adler32_neon;
 #[cfg(feature = "power8_vsx_adler32")]
 use crate::adler32_power8::adler32_power8;
@@ -30,11 +26,11 @@ use crate::crc32::crc32_big;
 use crate::crc32::crc32_generic;
 #[cfg(target_endian = "little")]
 use crate::crc32::crc32_little;
-#[cfg(all(any(target_arch = "arm", all(target_arch = "aarch64", target_feature = "crc")), feature = "arm_acle_crc_hash"))]
+#[cfg(feature = "arm_acle_crc_hash")]
 use crate::crc32_acle::crc32_acle;
 use crate::deflate::*;
 use crate::insert_string::{insert_string_c, quick_insert_string_c};
-#[cfg(all(any(target_arch = "arm", all(target_arch = "aarch64", target_feature = "crc")), feature = "arm_acle_crc_hash"))]
+#[cfg(feature = "arm_acle_crc_hash")]
 use crate::insert_string_acle::{insert_string_acle, quick_insert_string_acle};
 #[cfg(feature = "x86_sse42_crc_hash")]
 use crate::insert_string_sse::{insert_string_sse4, quick_insert_string_sse4};
@@ -101,7 +97,7 @@ unsafe fn insert_string_stub(s: *mut deflate_state, str: Pos, count: c_uint) -> 
     if x86_cpu_has_sse42 != 0 {
         table.insert_string = insert_string_sse4;
     }
-    #[cfg(all(any(target_arch = "arm", all(target_arch = "aarch64", target_feature = "crc")), feature = "arm_acle_crc_hash"))]
+    #[cfg(feature = "arm_acle_crc_hash")]
     if crate::arm::arm_cpu_has_crc32 != 0 {
         table.insert_string = insert_string_acle;
     }
@@ -118,7 +114,7 @@ unsafe fn quick_insert_string_stub(s: *mut deflate_state, str: Pos) -> Pos {
     if x86_cpu_has_sse42 != 0 {
         table.quick_insert_string = quick_insert_string_sse4;
     }
-    #[cfg(all(any(target_arch = "arm", all(target_arch = "aarch64", target_feature = "crc")), feature = "arm_acle_crc_hash"))]
+    #[cfg(feature = "arm_acle_crc_hash")]
     if crate::arm::arm_cpu_has_crc32 != 0 {
         table.quick_insert_string = quick_insert_string_acle;
     }
@@ -159,11 +155,7 @@ unsafe fn adler32_stub(adler: u32, buf: *const c_uchar, len: usize) -> u32 {
     table.adler32 = adler32_c;
     cpu_check_features();
 
-    #[cfg(all(
-        any(target_arch = "arm", target_arch = "aarch64"),
-        target_feature = "neon",
-        feature = "arm_neon_adler32"
-    ))]
+    #[cfg(feature = "arm_neon_adler32")]
     if cfg!(feature = "arm_nocheck_neon") || crate::arm::arm_cpu_has_neon != 0 {
         table.adler32 = adler32_neon;
     }
@@ -195,7 +187,7 @@ unsafe fn crc32_stub(crc: u32, buf: *const c_uchar, len: u64) -> u32 {
         #[cfg(target_endian = "little")]
         {
             table.crc32 = crc32_little;
-            #[cfg(all(any(target_arch = "arm", all(target_arch = "aarch64", target_feature = "crc")), feature = "arm_acle_crc_hash"))]
+            #[cfg(feature = "arm_acle_crc_hash")]
             if crate::arm::arm_cpu_has_crc32 != 0 {
                 table.crc32 = crc32_acle;
             }
