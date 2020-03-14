@@ -10,11 +10,7 @@ mod adler32;
 #[cfg(feature = "x86_avx2_adler32")]
 #[path = "arch/x86/adler32_avx.rs"]
 mod adler32_avx;
-#[cfg(all(
-    any(target_arch = "arm", target_arch = "aarch64"),
-    target_feature = "neon",
-    feature = "arm_neon_adler32"
-))]
+#[cfg(feature = "arm_neon_adler32")]
 #[path = "arch/arm/adler32_neon.rs"]
 mod adler32_neon;
 #[cfg(feature = "power8_vsx_adler32")]
@@ -40,7 +36,7 @@ mod compress;
 mod crc32;
 #[doc(hidden)]
 pub mod crc32_p;
-#[cfg(all(any(target_arch = "arm", target_arch = "aarch64"), any(target_feature = "crc", feature = "arm_acle_crc_hash")))]
+#[cfg(feature = "arm_acle_crc_hash")]
 #[path = "arch/arm/crc32_acle.rs"]
 mod crc32_acle;
 #[cfg(feature = "x86_pclmulqdq_crc")]
@@ -88,7 +84,7 @@ mod inflate_p;
 #[doc(hidden)]
 pub mod inftrees;
 mod insert_string;
-#[cfg(all(any(target_arch = "arm", all(target_arch = "aarch64", target_feature = "crc")), feature = "arm_acle_crc_hash"))]
+#[cfg(feature = "arm_acle_crc_hash")]
 #[path = "arch/arm/insert_string_acle.rs"]
 mod insert_string_acle;
 #[cfg(feature = "x86_sse42_crc_hash")]
