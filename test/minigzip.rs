@@ -12,8 +12,6 @@
  * real thing.
  */
 
-/* @(#) $Id$ */
-
 use z::zlib::*;
 use std::ffi::{CStr, CString, OsStr, OsString, c_char, c_int, c_uchar, c_uint};
 use std::fs::{File, remove_file};
