@@ -3,8 +3,6 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-/* @(#) $Id$ */
-
 use crate::zbuild::*;
 use crate::zlib::*;
 use core::ffi::{c_int, c_uchar, c_uint};

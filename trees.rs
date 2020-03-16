@@ -30,8 +30,6 @@
  *          Addison-Wesley, 1983. ISBN 0-201-06672-6.
  */
 
-/* @(#) $Id$ */
-
 use crate::deflate::*;
 use crate::trees_p::*;
 use crate::zutil::*;
