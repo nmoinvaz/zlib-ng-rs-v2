@@ -3,8 +3,6 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-/* @(#) $Id$ */
-
 use z::deflate::deflate_state;
 use z::zbuild::*;
 use z::zlib::*;

@@ -12,8 +12,6 @@
  * real thing.
  */
 
-/* @(#) $Id$ */
-
 #![cfg_attr(feature = "lib_fuzzing_engine", no_main)]
 
 #[cfg(not(feature = "lib_fuzzing_engine"))]
