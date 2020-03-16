@@ -8,8 +8,6 @@
    subject to change. Applications should only use zlib.rs.
  */
 
-/* @(#) $Id$ */
-
 #[cfg(feature = "arm_getauxval")]
 use crate::arm::arm_check_features;
 #[cfg(feature = "x86_pclmulqdq_crc")]
@@ -570,8 +568,6 @@ pub(crate) use send_bits;
  *         Data Compression with Finite Windows, Comm.ACM, 32,4 (1989) 490-595
  *
  */
-
-/* @(#) $Id$ */
 
 #[used]
 pub static zng_deflate_copyright: [u8; 71] = *b" deflate 1.2.11.f Copyright 1995-2016 Jean-loup Gailly and Mark Adler \0";
