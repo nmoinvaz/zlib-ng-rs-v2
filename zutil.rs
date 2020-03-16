@@ -8,8 +8,6 @@
    subject to change. Applications should only use zlib.rs.
  */
 
-/* @(#) $Id$ */
-
 use core::ffi::{CStr, c_char, c_int, c_uint, c_ulong, c_void};
 
 pub use crate::zlib::*;
@@ -170,8 +168,6 @@ macro_rules! ZSWAP64 {
  * Copyright (C) 1995-2017 Jean-loup Gailly
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
-
-/* @(#) $Id$ */
 
 pub static zng_errmsg: [&CStr; 10] = [ /* indexed by 2-zlib_error */
     c"need dictionary",      /* Z_NEED_DICT       2  */

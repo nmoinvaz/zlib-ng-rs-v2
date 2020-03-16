@@ -9,8 +9,6 @@
  * factor of two increase in speed on a Power PC G4 (PPC7455) using gcc -O3.
  */
 
-/* @(#) $Id$ */
-
 use crate::crc32_p::*;
 #[cfg(feature = "x86_pclmulqdq_crc")]
 use crate::crc_folding::*;
