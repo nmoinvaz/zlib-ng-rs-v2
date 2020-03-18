@@ -20,7 +20,7 @@
 use crate::deflate::block_state::*;
 use crate::deflate::*;
 use crate::fill_window_sse::fill_window_sse;
-use crate::insert_string_sse::quick_insert_string_sse4;
+use crate::functable::*;
 use crate::trees::*;
 use crate::zutil::*;
 use core::arch::asm;
@@ -175,7 +175,7 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
             }
 
             if (*s).lookahead >= MIN_MATCH {
-                hash_head = quick_insert_string_sse4(s, (*s).strstart as Pos) as IPos;
+                hash_head = (functable.get().quick_insert_string)(s, (*s).strstart as Pos) as IPos;
                 dist = (*s).strstart.wrapping_sub(hash_head);
 
                 if dist > 0 && dist - 1 < wsize - 1 {
