@@ -37,6 +37,8 @@ jobs:
           Ubuntu 24.04 GCC SPARC64 Compat,
           Ubuntu 24.04 GCC S390X Compat,
           Ubuntu 24.04 Clang,
+          Ubuntu 24.04 Clang Inflate Strict,
+          Ubuntu 24.04 Clang Inflate Allow Invalid Dist,
           Ubuntu 24.04 Clang Debug,
           Ubuntu 24.04 Clang MSAN,
           Windows 2022 MSVC Win32,
@@ -274,6 +276,20 @@ jobs:
             compiler: clang
             packages: llvm-20
             codecov: ubuntu_clang
+
+          - name: Ubuntu 24.04 Clang Inflate Strict
+            os: ubuntu-24.04
+            compiler: clang
+            cmake-args: -DWITH_INFLATE_STRICT=ON
+            packages: llvm-20
+            codecov: ubuntu_clang_inflate_strict
+
+          - name: Ubuntu 24.04 Clang Inflate Allow Invalid Dist
+            os: ubuntu-24.04
+            compiler: clang
+            cmake-args: -DWITH_INFLATE_ALLOW_INVALID_DIST=ON
+            packages: llvm-20
+            codecov: ubuntu_clang_inflate_allow_invalid_dist
 
           - name: Ubuntu 24.04 Clang Debug
             os: ubuntu-24.04
