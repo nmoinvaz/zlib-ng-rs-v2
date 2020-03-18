@@ -23,7 +23,7 @@ CP = copy /y
 TARGET = aarch64-pc-windows-msvc
 MACHINE = arm64
 CARGOFLAGS = --release --target $(TARGET) --target-dir target --manifest-path $(TOP)/Cargo.toml
-FEATURES = unaligned_ok unaligned64_ok
+FEATURES = unaligned_ok unaligned64_ok arm_cpuid
 ARFLAGS = -nologo
 DEFFILE = zlib.def
 WITH_GZFILEOP =
@@ -37,7 +37,7 @@ SHAREDLIB = zlib-ng1.dll
 IMPLIB = zngdll.lib
 DEFFILE = zlib-ng.def
 !endif
-FEATURES = $(FEATURES) arm_acle_crc_hash arm_neon_adler32 arm_neon_slidehash arm_nocheck_neon
+FEATURES = $(FEATURES) arm_acle_crc_hash arm_neon_adler32 arm_neon_memchunk arm_neon_slidehash arm_nocheck_neon
 
 # targets
 all: $(STATICLIB) $(SHAREDLIB) $(IMPLIB) example.exe minigzip.exe
