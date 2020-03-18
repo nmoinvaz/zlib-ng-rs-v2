@@ -34,6 +34,11 @@ use crate::insert_string::{insert_string_c, quick_insert_string_c};
 use crate::insert_string_acle::{insert_string_acle, quick_insert_string_acle};
 #[cfg(feature = "x86_sse42_crc_hash")]
 use crate::insert_string_sse::{insert_string_sse4, quick_insert_string_sse4};
+use crate::memchunk::*;
+#[cfg(feature = "arm_neon_memchunk")]
+use crate::memchunk_neon::*;
+#[cfg(feature = "x86_sse2_memchunk")]
+use crate::memchunk_sse::*;
 #[cfg(feature = "x86_avx2")]
 use crate::slide_avx::slide_hash_avx2;
 #[cfg(feature = "power8_vsx_slidehash")]
@@ -56,6 +61,12 @@ pub struct functable_s {
     pub slide_hash: unsafe fn(s: *mut deflate_state),
     pub compare258: unsafe fn(src0: *const c_uchar, src1: *const c_uchar) -> i32,
     pub longest_match: unsafe fn(s: *mut deflate_state, cur_match: Pos) -> i32,
+    pub chunksize: unsafe fn() -> u32,
+    pub chunkcopy: unsafe fn(out: *mut u8, from: *const u8, len: c_uint) -> *mut u8,
+    pub chunkcopy_safe: unsafe fn(out: *mut u8, from: *const u8, len: c_uint, safe: *mut u8) -> *mut u8,
+    pub chunkunroll: unsafe fn(out: *mut u8, dist: &mut c_uint, len: &mut c_uint) -> *mut u8,
+    pub chunkmemset: unsafe fn(out: *mut u8, dist: c_uint, len: c_uint) -> *mut u8,
+    pub chunkmemset_safe: unsafe fn(out: *mut u8, dist: c_uint, len: c_uint, left: c_uint) -> *mut u8,
 }
 
 thread_local! {
@@ -68,6 +79,12 @@ thread_local! {
             slide_hash: slide_hash_stub,
             compare258: compare258_stub,
             longest_match: longest_match_stub,
+            chunksize: chunksize_stub,
+            chunkcopy: chunkcopy_stub,
+            chunkcopy_safe: chunkcopy_safe_stub,
+            chunkunroll: chunkunroll_stub,
+            chunkmemset: chunkmemset_stub,
+            chunkmemset_safe: chunkmemset_safe_stub,
         })
     };
 }
@@ -174,6 +191,114 @@ unsafe fn adler32_stub(adler: u32, buf: *const c_uchar, len: usize) -> u32 {
 
     functable.set(table);
     (table.adler32)(adler, buf, len)
+}
+
+unsafe fn chunksize_stub() -> u32 {
+    let mut table: functable_s = functable.get();
+    // Initialize default
+    table.chunksize = chunksize_c;
+
+    #[cfg(feature = "x86_sse2_memchunk")]
+    if cfg!(any(target_arch = "x86_64", feature = "x86_nocheck_sse2")) || x86_cpu_has_sse2 != 0 {
+        table.chunksize = chunksize_sse2;
+    }
+    #[cfg(feature = "arm_neon_memchunk")]
+    if crate::arm::arm_cpu_has_neon != 0 {
+        table.chunksize = chunksize_neon;
+    }
+
+    functable.set(table);
+    (table.chunksize)()
+}
+
+unsafe fn chunkcopy_stub(out: *mut u8, from: *const u8, len: c_uint) -> *mut u8 {
+    let mut table: functable_s = functable.get();
+    // Initialize default
+    table.chunkcopy = chunkcopy_c;
+
+    #[cfg(feature = "x86_sse2_memchunk")]
+    if cfg!(any(target_arch = "x86_64", feature = "x86_nocheck_sse2")) || x86_cpu_has_sse2 != 0 {
+        table.chunkcopy = chunkcopy_sse2;
+    }
+    #[cfg(feature = "arm_neon_memchunk")]
+    if crate::arm::arm_cpu_has_neon != 0 {
+        table.chunkcopy = chunkcopy_neon;
+    }
+
+    functable.set(table);
+    (table.chunkcopy)(out, from, len)
+}
+
+unsafe fn chunkcopy_safe_stub(out: *mut u8, from: *const u8, len: c_uint, safe: *mut u8) -> *mut u8 {
+    let mut table: functable_s = functable.get();
+    // Initialize default
+    table.chunkcopy_safe = chunkcopy_safe_c;
+
+    #[cfg(feature = "x86_sse2_memchunk")]
+    if cfg!(any(target_arch = "x86_64", feature = "x86_nocheck_sse2")) || x86_cpu_has_sse2 != 0 {
+        table.chunkcopy_safe = chunkcopy_safe_sse2;
+    }
+    #[cfg(feature = "arm_neon_memchunk")]
+    if crate::arm::arm_cpu_has_neon != 0 {
+        table.chunkcopy_safe = chunkcopy_safe_neon;
+    }
+
+    functable.set(table);
+    (table.chunkcopy_safe)(out, from, len, safe)
+}
+
+unsafe fn chunkunroll_stub(out: *mut u8, dist: &mut c_uint, len: &mut c_uint) -> *mut u8 {
+    let mut table: functable_s = functable.get();
+    // Initialize default
+    table.chunkunroll = chunkunroll_c;
+
+    #[cfg(feature = "x86_sse2_memchunk")]
+    if cfg!(any(target_arch = "x86_64", feature = "x86_nocheck_sse2")) || x86_cpu_has_sse2 != 0 {
+        table.chunkunroll = chunkunroll_sse2;
+    }
+    #[cfg(feature = "arm_neon_memchunk")]
+    if crate::arm::arm_cpu_has_neon != 0 {
+        table.chunkunroll = chunkunroll_neon;
+    }
+
+    functable.set(table);
+    (table.chunkunroll)(out, dist, len)
+}
+
+unsafe fn chunkmemset_stub(out: *mut u8, dist: c_uint, len: c_uint) -> *mut u8 {
+    let mut table: functable_s = functable.get();
+    // Initialize default
+    table.chunkmemset = chunkmemset_c;
+
+    #[cfg(feature = "x86_sse2_memchunk")]
+    if cfg!(any(target_arch = "x86_64", feature = "x86_nocheck_sse2")) || x86_cpu_has_sse2 != 0 {
+        table.chunkmemset = chunkmemset_sse2;
+    }
+    #[cfg(feature = "arm_neon_memchunk")]
+    if crate::arm::arm_cpu_has_neon != 0 {
+        table.chunkmemset = chunkmemset_neon;
+    }
+
+    functable.set(table);
+    (table.chunkmemset)(out, dist, len)
+}
+
+unsafe fn chunkmemset_safe_stub(out: *mut u8, dist: c_uint, len: c_uint, left: c_uint) -> *mut u8 {
+    let mut table: functable_s = functable.get();
+    // Initialize default
+    table.chunkmemset_safe = chunkmemset_safe_c;
+
+    #[cfg(feature = "x86_sse2_memchunk")]
+    if cfg!(any(target_arch = "x86_64", feature = "x86_nocheck_sse2")) || x86_cpu_has_sse2 != 0 {
+        table.chunkmemset_safe = chunkmemset_safe_sse2;
+    }
+    #[cfg(feature = "arm_neon_memchunk")]
+    if crate::arm::arm_cpu_has_neon != 0 {
+        table.chunkmemset_safe = chunkmemset_safe_neon;
+    }
+
+    functable.set(table);
+    (table.chunkmemset_safe)(out, dist, len, left)
 }
 
 unsafe fn crc32_stub(crc: u32, buf: *const c_uchar, len: u64) -> u32 {
