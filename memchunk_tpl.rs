@@ -1,0 +1,158 @@
+/* memchunk_tpl.rs -- inline functions to copy small data chunks.
+ * For conditions of distribution and use, see copyright notice in zlib.rs
+ */
+
+macro_rules! memchunk_tpl {
+    ($(#[$target:meta])* $CHUNKSIZE:ident, $CHUNKCOPY:ident, $CHUNKCOPY_SAFE:ident, $CHUNKUNROLL:ident, $CHUNKMEMSET:ident, $CHUNKMEMSET_SAFE:ident,
+     [$($dist:literal => $chunkmemset:ident),*], [$($(#[$attr:meta])* $dist_loop:literal => $chunkmemset_loop:ident),*]) => {
+        /* Returns the chunk size */
+        $(#[$target])*
+        pub unsafe fn $CHUNKSIZE() -> u32 {
+            size_of::<memchunk_t>() as u32
+        }
+
+        /* Behave like memcpy, but assume that it's OK to overwrite at least
+           memchunk_t bytes of output even if the length is shorter than this,
+           that the length is non-zero, and that `from` lags `out` by at least
+           sizeof memchunk_t bytes (or that they don't overlap at all or simply that
+           the distance is less than the length of the copy).
+
+           Aside from better memory bus utilisation, this means that short copies
+           (memchunk_t bytes or fewer) will fall straight through the loop
+           without iteration, which will hopefully make the branch prediction more
+           reliable. */
+        $(#[$target])*
+        pub unsafe fn $CHUNKCOPY(mut out: *mut u8, mut from: *const u8, mut len: c_uint) -> *mut u8 {
+            let mut chunk: memchunk_t = core::mem::zeroed();
+            len -= 1;
+            loadchunk(from, &mut chunk);
+            storechunk(out, &mut chunk);
+            out = out.add(len as usize % size_of::<memchunk_t>() + 1);
+            from = from.add(len as usize % size_of::<memchunk_t>() + 1);
+            len /= size_of::<memchunk_t>() as c_uint;
+            while len > 0 {
+                loadchunk(from, &mut chunk);
+                storechunk(out, &mut chunk);
+                out = out.add(size_of::<memchunk_t>());
+                from = from.add(size_of::<memchunk_t>());
+                len -= 1;
+            }
+            out
+        }
+
+        /* Behave like chunkcopy, but avoid writing beyond of legal output. */
+        $(#[$target])*
+        pub unsafe fn $CHUNKCOPY_SAFE(mut out: *mut u8, mut from: *const u8, len: c_uint, safe: *mut u8) -> *mut u8 {
+            if (safe as isize).wrapping_sub(out as isize) < size_of::<memchunk_t>() as isize {
+                if len & 8 != 0 {
+                    copy_nonoverlapping(from, out, 8);
+                    out = out.add(8);
+                    from = from.add(8);
+                }
+                if len & 4 != 0 {
+                    copy_nonoverlapping(from, out, 4);
+                    out = out.add(4);
+                    from = from.add(4);
+                }
+                if len & 2 != 0 {
+                    copy_nonoverlapping(from, out, 2);
+                    out = out.add(2);
+                    from = from.add(2);
+                }
+                if len & 1 != 0 {
+                    *out = *from;
+                    out = out.add(1);
+                }
+                return out;
+            }
+            $CHUNKCOPY(out, from, len)
+        }
+
+        /* Perform short copies until distance can be rewritten as being at least
+           sizeof memchunk_t.
+
+           This assumes that it's OK to overwrite at least the first
+           2*sizeof(memchunk_t) bytes of output even if the copy is shorter than this.
+           This assumption holds because inflate_fast() starts every iteration with at
+           least 258 bytes of output space available (258 being the maximum length
+           output from a single token; see inflate_fast()'s assumptions below). */
+        $(#[$target])*
+        pub unsafe fn $CHUNKUNROLL(mut out: *mut u8, dist: &mut c_uint, len: &mut c_uint) -> *mut u8 {
+            let from: *const c_uchar = out.wrapping_sub(*dist as usize);
+            let mut chunk: memchunk_t = core::mem::zeroed();
+            while *dist < *len && (*dist as usize) < size_of::<memchunk_t>() {
+                loadchunk(from, &mut chunk);
+                storechunk(out, &mut chunk);
+                out = out.add(*dist as usize);
+                *len -= *dist;
+                *dist += *dist;
+            }
+            out
+        }
+
+        /* Copy DIST bytes from OUT - DIST into OUT + DIST * k, for 0 <= k < LEN/DIST.
+           Return OUT + LEN. */
+        $(#[$target])*
+        pub unsafe fn $CHUNKMEMSET(mut out: *mut u8, mut dist: c_uint, mut len: c_uint) -> *mut u8 {
+            /* Debug performance related issues when len < sizeof(uint64_t):
+               Assert!(len >= size_of::<u64>() as c_uint, c"chunkmemset should be called on larger chunks"); */
+            Assert!(dist > 0, c"cannot have a distance 0");
+
+            let mut from: *mut c_uchar = out.wrapping_sub(dist as usize);
+            let mut chunk: memchunk_t = core::mem::zeroed();
+            let sz: c_uint = size_of_val(&chunk) as c_uint;
+            if len < sz {
+                loop {
+                    *out = *from;
+                    out = out.add(1);
+                    from = from.add(1);
+                    len -= 1;
+                    if len == 0 {
+                        break;
+                    }
+                }
+                return out;
+            }
+
+            match dist {
+                $($dist => $chunkmemset(from, &mut chunk),)*
+                $($(#[$attr])* $dist_loop => return $chunkmemset_loop(out, from, dist, len),)*
+                _ if dist == sz => loadchunk(from, &mut chunk),
+                _ => {
+                    out = $CHUNKUNROLL(out, &mut dist, &mut len);
+                    return $CHUNKCOPY(out, out.wrapping_sub(dist as usize), len);
+                }
+            }
+
+            let rem: c_uint = len % sz;
+            len -= rem;
+            while len != 0 {
+                storechunk(out, &mut chunk);
+                out = out.add(sz as usize);
+                len -= sz;
+            }
+
+            /* Last, deal with the case when LEN is not a multiple of SZ. */
+            if rem != 0 {
+                copy_nonoverlapping(from, out, rem as usize);
+            }
+            out = out.add(rem as usize);
+
+            out
+        }
+
+        $(#[$target])*
+        pub unsafe fn $CHUNKMEMSET_SAFE(mut out: *mut u8, dist: c_uint, mut len: c_uint, left: c_uint) -> *mut u8 {
+            if left < (3 * size_of::<memchunk_t>()) as c_uint {
+                while len > 0 {
+                    *out = *out.wrapping_sub(dist as usize);
+                    out = out.add(1);
+                    len -= 1;
+                }
+                return out;
+            }
+            $CHUNKMEMSET(out, dist, len)
+        }
+    };
+}
+pub(crate) use memchunk_tpl;

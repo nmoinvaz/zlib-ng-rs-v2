@@ -106,7 +106,10 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	arch/arm/insert_string_acle.rs \
 	arch/x86/insert_string_sse.rs \
 	match_tpl.rs \
-	memcopy.rs \
+	memchunk.rs \
+	arch/arm/memchunk_neon.rs \
+	arch/x86/memchunk_sse.rs \
+	memchunk_tpl.rs \
 	arch/power/power.rs \
 	arch/arm/slide_neon.rs \
 	arch/x86/slide_avx.rs \
