@@ -13,22 +13,28 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
+use crate::functable::*;
 use crate::inflate::*;
 use crate::inflate_p::*;
 use crate::inftrees::*;
-use crate::memcopy::*;
 use crate::zutil::*;
-#[cfg(not(any(
-    feature = "x86_sse2",
-    all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon")
-)))]
-use core::ffi::c_int;
 use core::ffi::{c_uchar, c_uint, c_ulong};
 use inflate_mode::*;
 
 pub const INFLATE_FAST_MIN_HAVE: c_uint = 8;
 pub const INFLATE_FAST_MIN_LEFT: c_uint = 258;
 
+/* Load 64 bits from IN and place the bytes at offset BITS in the result. */
+#[inline(always)]
+unsafe fn load_64_bits(r#in: *const c_uchar, bits: c_uint) -> u64 {
+    let chunk: u64 = (r#in as *const u64).read_unaligned();
+
+    if cfg!(target_endian = "little") {
+        chunk << bits
+    } else {
+        ZSWAP64!(chunk) << bits
+    }
+}
 /*
    Decode literal, length, and distance codes and write out the resulting
    literal and match bytes until either not enough input or output is
@@ -78,10 +84,6 @@ pub unsafe fn zng_inflate_fast(
     let mut out: *mut c_uchar;  /* local strm->next_out */
     let beg: *mut c_uchar;      /* inflate()'s initial strm->next_out */
     let end: *mut c_uchar;      /* while out < end, enough space available */
-    #[cfg(any(
-        feature = "x86_sse2",
-        all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon")
-    ))]
     let safe: *mut c_uchar;     /* can use chunkcopy provided out < safe */
     #[cfg(feature = "inflate_strict")]
     let dmax: c_uint;                 /* maximum distance from zlib header */
@@ -149,13 +151,7 @@ pub unsafe fn zng_inflate_fast(
     out = (*strm).next_out;
     beg = out.wrapping_sub((start - (*strm).avail_out as c_ulong) as usize);
     end = out.wrapping_add(((*strm).avail_out - (INFLATE_FAST_MIN_LEFT - 1)) as usize);
-    #[cfg(any(
-        feature = "x86_sse2",
-        all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon")
-    ))]
-    {
-        safe = out.wrapping_add((*strm).avail_out as usize);
-    }
+    safe = out.wrapping_add((*strm).avail_out as usize);
     #[cfg(feature = "inflate_strict")]
     {
         dmax = (*state).dmax;
@@ -273,138 +269,43 @@ pub unsafe fn zng_inflate_fast(
                                     }
                                 }
                             }
-                            #[cfg(any(
-                                feature = "x86_sse2",
-                                all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon")
-                            ))]
-                            {
-                                from = window;
-                                if wnext == 0 { /* very common case */
-                                    from = from.wrapping_add((wsize - op) as usize);
-                                } else if wnext >= op { /* contiguous in window */
-                                    from = from.wrapping_add((wnext - op) as usize);
-                                } else { /* wrap around window */
-                                    op -= wnext;
-                                    from = from.wrapping_add((wsize - op) as usize);
-                                    if op < len { /* some from end of window */
-                                        len -= op;
-                                        out = chunkcopysafe(out, from, op, safe);
-                                        from = window; /* more from start of window */
-                                        op = wnext;
-                                        /* This (rare) case can create a situation where
-                                           the first chunkcopy below must be checked.
-                                         */
-                                    }
-                                }
-                                if op < len { /* still need some from output */
+                            from = window;
+                            if wnext == 0 { /* very common case */
+                                from = from.wrapping_add((wsize - op) as usize);
+                            } else if wnext >= op { /* contiguous in window */
+                                from = from.wrapping_add((wnext - op) as usize);
+                            } else { /* wrap around window */
+                                op -= wnext;
+                                from = from.wrapping_add((wsize - op) as usize);
+                                if op < len { /* some from end of window */
                                     len -= op;
-                                    out = chunkcopysafe(out, from, op, safe);
-                                    out = chunkunroll(out, &mut dist, &mut len);
-                                    out = chunkcopysafe(out, out.wrapping_sub(dist as usize), len, safe);
-                                } else {
-                                    out = chunkcopysafe(out, from, len, safe);
+                                    out = (functable.get().chunkcopy_safe)(out, from, op, safe);
+                                    from = window; /* more from start of window */
+                                    op = wnext;
+                                    /* This (rare) case can create a situation where
+                                       the first chunkcopy below must be checked.
+                                     */
                                 }
                             }
-                            #[cfg(not(any(
-                                feature = "x86_sse2",
-                                all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon")
-                            )))]
-                            {
-                                from = window;
-                                if wnext == 0 { /* very common case */
-                                    from = from.wrapping_add((wsize - op) as usize);
-                                    if op < len { /* some from window */
-                                        len -= op;
-                                        loop {
-                                            *out = *from;
-                                            out = out.add(1);
-                                            from = from.add(1);
-                                            op -= 1;
-                                            if op == 0 {
-                                                break;
-                                            }
-                                        }
-                                        from = out.wrapping_sub(dist as usize); /* rest from output */
-                                    }
-                                } else if wnext < op { /* wrap around window */
-                                    from = from.wrapping_add((wsize + wnext - op) as usize);
-                                    op -= wnext;
-                                    if op < len { /* some from end of window */
-                                        len -= op;
-                                        loop {
-                                            *out = *from;
-                                            out = out.add(1);
-                                            from = from.add(1);
-                                            op -= 1;
-                                            if op == 0 {
-                                                break;
-                                            }
-                                        }
-                                        from = window;
-                                        if wnext < len { /* some from start of window */
-                                            op = wnext;
-                                            len -= op;
-                                            loop {
-                                                *out = *from;
-                                                out = out.add(1);
-                                                from = from.add(1);
-                                                op -= 1;
-                                                if op == 0 {
-                                                    break;
-                                                }
-                                            }
-                                            from = out.wrapping_sub(dist as usize); /* rest from output */
-                                        }
-                                    }
-                                } else { /* contiguous in window */
-                                    from = from.wrapping_add((wnext - op) as usize);
-                                    if op < len { /* some from window */
-                                        len -= op;
-                                        loop {
-                                            *out = *from;
-                                            out = out.add(1);
-                                            from = from.add(1);
-                                            op -= 1;
-                                            if op == 0 {
-                                                break;
-                                            }
-                                        }
-                                        from = out.wrapping_sub(dist as usize); /* rest from output */
-                                    }
-                                }
-
-                                out = chunk_copy(out, from, (out as isize).wrapping_sub(from as isize) as c_int, len);
+                            if op < len { /* still need some from output */
+                                len -= op;
+                                out = (functable.get().chunkcopy_safe)(out, from, op, safe);
+                                out = (functable.get().chunkunroll)(out, &mut dist, &mut len);
+                                out = (functable.get().chunkcopy_safe)(out, out.wrapping_sub(dist as usize), len, safe);
+                            } else {
+                                out = (functable.get().chunkcopy_safe)(out, from, len, safe);
                             }
                         } else {
-                            #[cfg(any(
-                                feature = "x86_sse2",
-                                all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon")
-                            ))]
-                            {
-                                /* Whole reference is in range of current output.  No
-                                   range checks are necessary because we start with room
-                                   for at least 258 bytes of output, so unroll and roundoff
-                                   operations can write beyond `out+len` so long as they
-                                   stay within 258 bytes of `out`.
-                                */
-                                if dist >= len || dist >= INFFAST_CHUNKSIZE {
-                                    out = chunkcopy(out, out.wrapping_sub(dist as usize), len);
-                                } else {
-                                    out = chunkmemset(out, dist, len);
-                                }
-                            }
-                            #[cfg(not(any(
-                                feature = "x86_sse2",
-                                all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon")
-                            )))]
-                            {
-                                if len < size_of::<u64>() as c_uint {
-                                    out = set_bytes(out, out.wrapping_sub(dist as usize), dist, len);
-                                } else if dist == 1 {
-                                    out = byte_memset(out, len);
-                                } else {
-                                    out = chunk_memset(out, out.wrapping_sub(dist as usize), dist, len);
-                                }
+                            /* Whole reference is in range of current output.  No
+                               range checks are necessary because we start with room
+                               for at least 258 bytes of output, so unroll and roundoff
+                               operations can write beyond `out+len` so long as they
+                               stay within 258 bytes of `out`.
+                            */
+                            if dist >= len || dist >= (functable.get().chunksize)() {
+                                out = (functable.get().chunkcopy)(out, out.wrapping_sub(dist as usize), len);
+                            } else {
+                                out = (functable.get().chunkmemset)(out, dist, len);
                             }
                         }
                     } else if op & 64 == 0 { /* 2nd level distance code */
