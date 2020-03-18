@@ -92,7 +92,14 @@ mod insert_string_acle;
 mod insert_string_sse;
 mod insert_string_tpl;
 mod match_tpl;
-mod memcopy;
+mod memchunk;
+#[cfg(feature = "arm_neon_memchunk")]
+#[path = "arch/arm/memchunk_neon.rs"]
+mod memchunk_neon;
+#[cfg(feature = "x86_sse2_memchunk")]
+#[path = "arch/x86/memchunk_sse.rs"]
+mod memchunk_sse;
+mod memchunk_tpl;
 #[cfg(feature = "power_features")]
 #[path = "arch/power/power.rs"]
 mod power;

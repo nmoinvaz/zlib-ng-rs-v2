@@ -28,7 +28,7 @@ Contents
 | inffast.*        | Decompress data with speed optimizations                       |
 | inffixed.rs      | Table for decoding fixed codes                                 |
 | inftrees.rs      | Generate Huffman trees for efficient decoding                  |
-| memcopy.rs       | Inline functions to copy small data chunks                     |
+| memchunk.*       | Inline functions to copy small data chunks                     |
 | trees.*          | Output deflated data using Huffman coding                      |
 | uncompr.rs       | Decompress a memory buffer                                     |
 | zconf.h.cmakein  | zconf.h template for cmake                                     |

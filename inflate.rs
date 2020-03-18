@@ -19,17 +19,11 @@ use crate::inffast::*;
 use crate::inffixed::*;
 use crate::inflate_p::*;
 use crate::inftrees::{codetype::*, *};
-use crate::memcopy::*;
 #[cfg(feature = "x86_cpuid")]
 use crate::x86::x86_check_features;
 use crate::zutil::*;
 use core::ffi::{c_char, c_int, c_long, c_uchar, c_uint, c_ulong};
-#[cfg(any(
-    feature = "x86_sse2",
-    all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon")
-))]
-use core::ptr::write_bytes;
-use core::ptr::{copy_nonoverlapping, null, null_mut};
+use core::ptr::{copy_nonoverlapping, null, null_mut, write_bytes};
 use inflate_mode::*;
 
 /* define the no_gzip feature when compiling if you want to disable gzip header and
@@ -398,28 +392,12 @@ pub unsafe fn fixedtables(state: *mut inflate_state) {
 pub unsafe fn inflate_ensure_window(state: *mut inflate_state) -> c_int {
     /* if it hasn't been done already, allocate space for the window */
     if (*state).window.is_null() {
-        #[cfg(any(
-            feature = "x86_sse2",
-            all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon")
-        ))]
-        {
-            let wsize: c_uint = 1 << (*state).wbits;
-            (*state).window = ZALLOC_WINDOW!((*state).strm, wsize + INFFAST_CHUNKSIZE, size_of::<c_uchar>()) as *mut c_uchar;
-            if (*state).window.is_null() {
-                return 1;
-            }
-            write_bytes((*state).window.add(wsize as usize), 0, INFFAST_CHUNKSIZE as usize);
+        let wsize: c_uint = 1 << (*state).wbits;
+        (*state).window = ZALLOC_WINDOW!((*state).strm, wsize + (functable.get().chunksize)(), size_of::<c_uchar>()) as *mut c_uchar;
+        if (*state).window.is_null() {
+            return 1;
         }
-        #[cfg(not(any(
-            feature = "x86_sse2",
-            all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon")
-        )))]
-        {
-            (*state).window = ZALLOC_WINDOW!((*state).strm, 1 << (*state).wbits, size_of::<c_uchar>()) as *mut c_uchar;
-            if (*state).window.is_null() {
-                return 1;
-            }
-        }
+        write_bytes((*state).window.add(wsize as usize), 0, (functable.get().chunksize)() as usize);
     }
 
     /* if window not in use yet, initialize */
@@ -1290,43 +1268,15 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                     if copy > left {
                         copy = left;
                     }
-                    #[cfg(any(
-                        feature = "x86_sse2",
-                        all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon")
-                    ))]
-                    {
-                        put = chunkcopysafe(put, from, copy, put.add(left as usize));
-                    }
-                    #[cfg(not(any(
-                        feature = "x86_sse2",
-                        all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon")
-                    )))]
-                    if copy >= size_of::<u64>() as c_uint {
-                        put = chunk_memcpy(put, from, copy);
-                    } else {
-                        put = copy_bytes(put, from, copy);
-                    }
+
+                    put = (functable.get().chunkcopy_safe)(put, from, copy, put.add(left as usize));
                 } else { /* copy from output */
                     copy = (*state).length;
                     if copy > left {
                         copy = left;
                     }
-                    #[cfg(any(
-                        feature = "x86_sse2",
-                        all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon")
-                    ))]
-                    {
-                        put = chunkmemsetsafe(put, (*state).offset, copy, left);
-                    }
-                    #[cfg(not(any(
-                        feature = "x86_sse2",
-                        all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon")
-                    )))]
-                    if copy >= size_of::<u64>() as c_uint {
-                        put = chunk_memset(put, put.sub((*state).offset as usize), (*state).offset, copy);
-                    } else {
-                        put = set_bytes(put, put.sub((*state).offset as usize), (*state).offset, copy);
-                    }
+
+                    put = (functable.get().chunkmemset_safe)(put, (*state).offset, copy, left);
                 }
                 left -= copy;
                 (*state).length -= copy;
