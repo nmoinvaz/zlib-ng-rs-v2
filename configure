@@ -712,6 +712,9 @@ aarch64)
     CARGOFLAGS="$CARGOFLAGS --features arm_getauxval"
 
     if test $buildacle -eq 1; then
+      if test $native -eq 0 && test $cover -eq 0; then
+        CARGO="env RUSTFLAGS=-Ctarget-feature=+crc $CARGO"
+      fi
       CARGOFLAGS="$CARGOFLAGS --features arm_acle_crc_hash"
     fi
 
