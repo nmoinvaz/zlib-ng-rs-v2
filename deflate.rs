@@ -1951,7 +1951,7 @@ pub unsafe fn fill_window_c(s: *mut deflate_state) {
             let str: c_uint = (*s).strstart - (*s).insert;
             (*s).ins_h = *(*s).window.add(str as usize) as c_uint;
             if str >= 1 {
-                (functable.get().insert_string)(s, (str + 2 - MIN_MATCH) as Pos, 1);
+                (functable.get().quick_insert_string)(s, (str + 2 - MIN_MATCH) as Pos);
             }
             const _: () = assert!(MIN_MATCH == 3, "Call insert_string() MIN_MATCH-3 more times");
             let count: c_uint;
