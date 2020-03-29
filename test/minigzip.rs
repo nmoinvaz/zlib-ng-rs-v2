@@ -47,10 +47,7 @@ use std::io::Read as Input;
 const GZ_SUFFIX: &CStr = c".gz";
 const SUFFIX_LEN: usize = GZ_SUFFIX.count_bytes();
 
-#[cfg(any(feature = "s390_dfltcc_deflate", feature = "s390_dfltcc_inflate"))]
-const BUFLEN: usize = 262144;        /* DFLTCC works faster with larger buffers */
-#[cfg(not(any(feature = "s390_dfltcc_deflate", feature = "s390_dfltcc_inflate")))]
-const BUFLEN: usize = 16384;         /* read buffer size */
+const BUFLEN: usize = 16384;       /* read buffer size */
 const BUFLENW: usize = BUFLEN * 3; /* write buffer size */
 const MAX_NAME_LEN: usize = 1024;
 
