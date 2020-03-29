@@ -162,9 +162,6 @@ pub const DEF_MEM_LEVEL: c_int = if MAX_MEM_LEVEL >= 8 { 8 } else { MAX_MEM_LEVE
 
 /* default i/o buffer size -- double this for output when reading (this and
    twice this must be able to fit in an unsigned type) */
-#[cfg(any(feature = "s390_dfltcc_deflate", feature = "s390_dfltcc_inflate"))]
-pub const GZBUFSIZE: c_uint = 262144; /* DFLTCC works faster with larger buffers */
-#[cfg(not(any(feature = "s390_dfltcc_deflate", feature = "s390_dfltcc_inflate")))]
 pub const GZBUFSIZE: c_uint = 8192;
 
 /* gzip modes, also provide a little integrity check on the passed structure */
