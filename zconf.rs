@@ -28,7 +28,7 @@ pub const MAX_WBITS: c_int = 15; /* 32K LZ77 window */
  for small objects.
 */
 
-                        /* Type declarations */
+/* Type declarations */
 
 /* For something that still uses them. */
 pub type Byte = c_uchar;
