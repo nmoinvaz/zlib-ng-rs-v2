@@ -31,7 +31,7 @@ macro_rules! insert_string_tpl {
         $(#[$attr])*
         pub unsafe fn $QUICK_INSERT_STRING(s: *mut deflate_state, str: Pos) -> Pos {
             let head: Pos;
-            let mut val: u32;
+            let val: u32;
             let hm: u32;
             let mut h: u32 = 0;
 
@@ -41,14 +41,10 @@ macro_rules! insert_string_tpl {
             }
             #[cfg(not(feature = "unaligned_ok"))]
             {
-                val = *(*s).window.add(str as usize) as u32;
-                val |= (*(*s).window.add(str as usize + 1) as u32) << 8;
-                val |= (*(*s).window.add(str as usize + 2) as u32) << 16;
-                val |= (*(*s).window.add(str as usize + 3) as u32) << 24;
-            }
-
-            if (*s).level >= TRIGGER_LEVEL {
-                val &= 0xFFFFFF;
+                val = *(*s).window.add(str as usize) as u32
+                    | (*(*s).window.add(str as usize + 1) as u32) << 8
+                    | (*(*s).window.add(str as usize + 2) as u32) << 16
+                    | (*(*s).window.add(str as usize + 3) as u32) << 24;
             }
 
             UPDATE_HASH!(s, h, val);
@@ -88,7 +84,7 @@ macro_rules! insert_string_tpl {
             ret = 0;
             idx = str;
             while strstart <= strend {
-                let mut val: u32;
+                let val: u32;
                 let hm: u32;
                 let mut h: u32 = 0;
 
@@ -98,14 +94,10 @@ macro_rules! insert_string_tpl {
                 }
                 #[cfg(not(feature = "unaligned_ok"))]
                 {
-                    val = *strstart as u32;
-                    val |= (*strstart.add(1) as u32) << 8;
-                    val |= (*strstart.add(2) as u32) << 16;
-                    val |= (*strstart.add(3) as u32) << 24;
-                }
-
-                if (*s).level >= TRIGGER_LEVEL {
-                    val &= 0xFFFFFF;
+                    val = *strstart as u32
+                        | (*strstart.add(1) as u32) << 8
+                        | (*strstart.add(2) as u32) << 16
+                        | (*strstart.add(3) as u32) << 24;
                 }
 
                 UPDATE_HASH!(s, h, val);
