@@ -20,16 +20,10 @@ use core::ffi::c_uint;
 #[cfg(any(target_arch = "x86_64", target_arch = "x86"))]
 macro_rules! UPDATE_HASH {
     ($s:expr, $h:expr, $val:expr) => {
-        if (*$s).level < TRIGGER_LEVEL {
-            $h = 3483 * ($val & 0xff) +
-                 23081 * (($val >> 8) & 0xff) +
-                 6954 * (($val >> 16) & 0xff) +
-                 20947 * (($val >> 24) & 0xff);
-        } else {
-            $h = 25881 * ($val & 0xff) +
-                 24674 * (($val >> 8) & 0xff) +
-                 25811 * (($val >> 16) & 0xff);
-        }
+        $h = 3483 * ($val & 0xff) +
+             23081 * (($val >> 8) & 0xff) +
+             6954 * (($val >> 16) & 0xff) +
+             20947 * (($val >> 24) & 0xff)
     };
 }
 #[cfg(not(any(target_arch = "x86_64", target_arch = "x86")))]
