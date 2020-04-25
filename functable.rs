@@ -120,7 +120,7 @@ unsafe fn slide_hash_stub(s: *mut deflate_state) {
         table.slide_hash = slide_hash_sse2;
     }
     #[cfg(all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon", feature = "arm_neon_slidehash"))]
-    if crate::arm::arm_cpu_has_neon != 0 {
+    if cfg!(feature = "arm_nocheck_neon") || crate::arm::arm_cpu_has_neon != 0 {
         table.slide_hash = slide_hash_neon;
     }
     #[cfg(feature = "x86_avx2")]
@@ -143,7 +143,7 @@ unsafe fn adler32_stub(adler: u32, buf: *const c_uchar, len: usize) -> u32 {
         target_feature = "neon",
         feature = "arm_neon_adler32"
     ))]
-    if crate::arm::arm_cpu_has_neon != 0 {
+    if cfg!(feature = "arm_nocheck_neon") || crate::arm::arm_cpu_has_neon != 0 {
         table.adler32 = adler32_neon;
     }
 
