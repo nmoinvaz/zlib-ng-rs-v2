@@ -69,3 +69,5 @@ configure.log
 
 /.idea
 /cmake-build-debug
+/build/
+/build[.-]*/
