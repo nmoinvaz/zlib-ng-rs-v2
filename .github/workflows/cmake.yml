@@ -10,15 +10,21 @@ jobs:
         name: [
           Ubuntu 24.04 GCC,
           Ubuntu 24.04 GCC OSB -O1,
+          Ubuntu 24.04 GCC No AVX2,
+          Ubuntu 24.04 GCC No SSE2,
+          Ubuntu 24.04 GCC No SSE4,
+          Ubuntu 24.04 GCC No PCLMULQDQ,
           Ubuntu 24.04 GCC No Opt,
           Ubuntu 24.04 GCC Compat,
           Ubuntu 24.04 GCC Compat No Opt,
           Ubuntu 24.04 GCC Compat,
           Ubuntu 24.04 GCC ARM SF,
+          Ubuntu 24.04 GCC ARM SF No ACLE,
           Ubuntu 24.04 GCC ARM SF No Opt,
           Ubuntu 24.04 GCC ARM SF Compat,
           Ubuntu 24.04 GCC ARM SF Compat No Opt,
           Ubuntu 24.04 GCC ARM HF,
+          Ubuntu 24.04 GCC ARM HF No NEON,
           Ubuntu 24.04 GCC ARM HF No Opt,
           Ubuntu 24.04 GCC ARM HF Compat,
           Ubuntu 24.04 GCC ARM HF Compat No Opt,
@@ -59,6 +65,34 @@ jobs:
             codecov: ubuntu_gcc_osb
             cflags: -O1 -g3
 
+          - name: Ubuntu 24.04 GCC No AVX2
+            os: ubuntu-24.04
+            compiler: gcc
+            cmake-args: -DWITH_SANITIZERS=ON -DWITH_AVX2=OFF
+            asan-options: detect_leaks=0
+            codecov: ubuntu_gcc_no_avx2
+
+          - name: Ubuntu 24.04 GCC No SSE2
+            os: ubuntu-24.04
+            compiler: gcc
+            cmake-args: -DWITH_SANITIZERS=ON -DWITH_SSE2=OFF
+            asan-options: detect_leaks=0
+            codecov: ubuntu_gcc_no_sse2
+
+          - name: Ubuntu 24.04 GCC No SSE4
+            os: ubuntu-24.04
+            compiler: gcc
+            cmake-args: -DWITH_SANITIZERS=ON -DWITH_SSE4=OFF
+            asan-options: detect_leaks=0
+            codecov: ubuntu_gcc_no_sse4
+
+          - name: Ubuntu 24.04 GCC No PCLMULQDQ
+            os: ubuntu-24.04
+            compiler: gcc
+            cmake-args: -DWITH_SANITIZERS=ON -DWITH_PCLMULQDQ=OFF
+            asan-options: detect_leaks=0
+            codecov: ubuntu_gcc_no_pclmulqdq
+
           - name: Ubuntu 24.04 GCC No Opt
             os: ubuntu-24.04
             compiler: gcc
@@ -94,6 +128,14 @@ jobs:
             packages: qemu-user gcc-arm-linux-gnueabi libc-dev-armel-cross
             codecov: ubuntu_gcc_armsf
 
+          - name: Ubuntu 24.04 GCC ARM SF No ACLE
+            os: ubuntu-24.04
+            rust-target: arm-unknown-linux-gnueabi
+            compiler: arm-linux-gnueabi-gcc
+            cmake-args: -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-arm.cmake -DCMAKE_C_COMPILER_TARGET=arm-linux-gnueabi -DWITH_ACLE=OFF
+            packages: qemu-user gcc-arm-linux-gnueabi libc-dev-armel-cross
+            codecov: ubuntu_gcc_armsf_no_acle
+
           - name: Ubuntu 24.04 GCC ARM SF No Opt
             os: ubuntu-24.04
             rust-target: arm-unknown-linux-gnueabi
@@ -125,6 +167,14 @@ jobs:
             cmake-args: -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-arm.cmake -DCMAKE_C_COMPILER_TARGET=arm-linux-gnueabihf
             packages: qemu-user gcc-arm-linux-gnueabihf libc-dev-armel-cross
             codecov: ubuntu_gcc_armhf
+
+          - name: Ubuntu 24.04 GCC ARM HF No NEON
+            os: ubuntu-24.04
+            rust-target: arm-unknown-linux-gnueabihf
+            compiler: arm-linux-gnueabihf-gcc
+            cmake-args: -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-arm.cmake -DCMAKE_C_COMPILER_TARGET=arm-linux-gnueabihf -DWITH_NEON=OFF
+            packages: qemu-user gcc-arm-linux-gnueabihf libc-dev-armel-cross
+            codecov: ubuntu_gcc_armhf_no_neon
 
           - name: Ubuntu 24.04 GCC ARM HF No Opt
             os: ubuntu-24.04
