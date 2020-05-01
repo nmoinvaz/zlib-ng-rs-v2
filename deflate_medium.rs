@@ -90,7 +90,6 @@ unsafe fn insert_match(s: *mut deflate_state, mut r#match: r#match) {
     } else {
         r#match.strstart += r#match.match_length;
         r#match.match_length = 0;
-        (*s).ins_h = *(*s).window.add(r#match.strstart as usize) as c_uint;
         if r#match.strstart as c_uint >= MIN_MATCH - 2 {
             if MIN_MATCH != 3 {
                 (functable.get().insert_string)(s, (r#match.strstart as c_uint + 2 - MIN_MATCH) as Pos, MIN_MATCH - 2);
