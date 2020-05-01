@@ -78,7 +78,6 @@ pub unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
             } else {
                 (*s).strstart += (*s).match_length;
                 (*s).match_length = 0;
-                (*s).ins_h = *(*s).window.add((*s).strstart as usize) as c_uint;
                 if MIN_MATCH != 3 {
                     (functable.get().insert_string)(s, ((*s).strstart + 2 - MIN_MATCH) as Pos, MIN_MATCH - 2);
                 } else {

@@ -158,18 +158,9 @@ pub struct deflate_state {
 
     pub head: *mut Pos, /* Heads of the hash chains or NIL. */
 
-    pub ins_h: c_uint,   /* hash index of string to be inserted */
     pub hash_size: c_uint, /* number of elements in hash table */
     pub hash_bits: c_uint, /* log2(hash_size) */
     pub hash_mask: c_uint, /* hash_size-1 */
-
-    #[cfg(not(any(target_arch = "x86_64", target_arch = "x86")))]
-    pub hash_shift: c_uint,
-    /* Number of bits by which ins_h must be shifted at each input
-     * step. It must be such that after MIN_MATCH steps, the oldest
-     * byte no longer takes part in the hash key, that is:
-     *   hash_shift * MIN_MATCH >= hash_bits
-     */
 
     pub block_start: c_long,
     /* Window position at the beginning of the current output block. Gets
@@ -854,10 +845,6 @@ pub unsafe extern "C" fn deflateInit2_(
 
     (*s).hash_size = 1 << (*s).hash_bits;
     (*s).hash_mask = (*s).hash_size - 1;
-    #[cfg(not(any(target_arch = "x86_64", target_arch = "x86")))]
-    {
-        (*s).hash_shift = ((*s).hash_bits + MIN_MATCH - 1) / MIN_MATCH;
-    }
 
     (*s).window = ZALLOC_WINDOW!(strm, (*s).w_size + window_padding, 2 * size_of::<c_uchar>()) as *mut c_uchar;
     (*s).prev = ZALLOC!(strm, (*s).w_size, size_of::<Pos>()) as *mut Pos;
@@ -1847,7 +1834,6 @@ unsafe fn lm_init(s: *mut deflate_state) {
     (*s).match_length = (*s).prev_length;
     (*s).match_available = 0;
     (*s).match_start = 0;
-    (*s).ins_h = 0;
 }
 
 /* ===========================================================================
@@ -1945,7 +1931,6 @@ pub unsafe fn fill_window(s: *mut deflate_state) {
         /* Initialize the hash value now that we have some input: */
         if (*s).lookahead + (*s).insert >= MIN_MATCH {
             let str: c_uint = (*s).strstart - (*s).insert;
-            (*s).ins_h = *(*s).window.add(str as usize) as c_uint;
             if str >= 1 {
                 (functable.get().quick_insert_string)(s, (str + 2 - MIN_MATCH) as Pos);
             }
