@@ -17,20 +17,9 @@ use core::ffi::c_uint;
  *    previous key instead of complete recalculation each time.
  */
 
-#[cfg(any(target_arch = "x86_64", target_arch = "x86"))]
 macro_rules! UPDATE_HASH {
     ($s:expr, $h:expr, $val:expr) => {
-        $h = 3483 * ($val & 0xff) +
-             23081 * (($val >> 8) & 0xff) +
-             6954 * (($val >> 16) & 0xff) +
-             20947 * (($val >> 24) & 0xff)
-    };
-}
-#[cfg(not(any(target_arch = "x86_64", target_arch = "x86")))]
-macro_rules! UPDATE_HASH {
-    ($s:expr, $h:expr, $val:expr) => {
-        (*$s).ins_h = (((*$s).ins_h << (*$s).hash_shift) ^ ($val >> ((MIN_MATCH - 1) * 8))) & (*$s).hash_mask;
-        $h = (*$s).ins_h;
+        $h = $val.wrapping_mul(2654435761) >> (32 - (*$s).hash_bits)
     };
 }
 
