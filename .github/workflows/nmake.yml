@@ -8,17 +8,17 @@ jobs:
       fail-fast: false
       matrix:
         name: [
-          Windows 2022 NMake x86,
-          Windows 2022 NMake x64
+          Windows NMake x86,
+          Windows NMake x64
         ]
         include:
-          - name: Windows 2022 NMake x86
+          - name: Windows NMake x86
             os: windows-2022
             rust-target: i686-pc-windows-msvc
             makefile: win32/Makefile.msc
             vc-vars: x86
 
-          - name: Windows 2022 NMake x64
+          - name: Windows NMake x64
             os: windows-2022
             makefile: win32/Makefile.msc
             vc-vars: x86_amd64
