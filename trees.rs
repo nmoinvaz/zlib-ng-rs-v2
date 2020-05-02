@@ -31,6 +31,7 @@
  */
 
 use crate::deflate::*;
+use crate::trees_emit::*;
 use crate::trees_p::*;
 use crate::zutil::*;
 use core::ffi::{c_int, c_uchar, c_uint, c_ulong};
@@ -827,137 +828,6 @@ unsafe fn send_all_trees(
 }
 
 /* ===========================================================================
- * Emit literal code
- */
-#[inline]
-unsafe fn zng_emit_lit(s: *mut deflate_state, ltree: *const ct_data, c: c_uint) -> u32 {
-    let mut bi_valid: u32 = (*s).bi_valid as u32;
-    let mut bi_buf: u32 = (*s).bi_buf;
-
-    send_code!(s, c, ltree, bi_buf, bi_valid);
-
-    (*s).bi_valid = bi_valid as c_int;
-    (*s).bi_buf = bi_buf;
-
-    Tracecv!((c as u8).is_ascii_graphic(), " '{}' ", c as u8 as char);
-
-    (*ltree.add(c as usize)).dl.len as u32
-}
-
-/* ===========================================================================
- * Emit match distance/length code
- */
-#[inline]
-unsafe fn zng_emit_dist(s: *mut deflate_state, ltree: *const ct_data, dtree: *const ct_data, mut lc: u32, mut dist: u32) -> u32 {
-    let c: u32;
-    let mut extra: u32;
-    let mut code: u8;
-    let (mut dist_bits, mut dist_bits_len): (u32, u32);
-    let (mut lc_bits, mut lc_bits_len): (u32, u32);
-    let mut bi_valid: u32 = (*s).bi_valid as u32;
-    let mut bi_buf: u32 = (*s).bi_buf;
-
-    /* Send the length code, len is the match length - MIN_MATCH */
-    code = zng_length_code[lc as usize];
-    c = code as u32 + LITERALS as u32 + 1;
-    Assert!(c < L_CODES as u32, c"bad l_code");
-    send_code_trace!(s, c);
-
-    lc_bits = (*ltree.add(c as usize)).fc.code as u32;
-    lc_bits_len = (*ltree.add(c as usize)).dl.len as u32;
-    extra = extra_lbits[code as usize] as u32;
-    if extra != 0 {
-        lc -= base_length[code as usize] as u32;
-        lc_bits |= lc << lc_bits_len;
-        lc_bits_len += extra;
-    }
-    send_bits!(s, lc_bits, lc_bits_len, bi_buf, bi_valid);
-
-    dist -= 1; /* dist is now the match distance - 1 */
-    code = d_code!(dist);
-    Assert!((code as usize) < D_CODES, c"bad d_code");
-    send_code_trace!(s, code);
-
-    /* Send the distance code */
-    dist_bits = (*dtree.add(code as usize)).fc.code as u32;
-    dist_bits_len = (*dtree.add(code as usize)).dl.len as u32;
-    extra = extra_dbits[code as usize] as u32;
-    if extra != 0 {
-        dist -= base_dist[code as usize] as u32;
-        dist_bits |= dist << dist_bits_len;
-        dist_bits_len += extra;
-    }
-    send_bits!(s, dist_bits, dist_bits_len, bi_buf, bi_valid);
-
-    (*s).bi_valid = bi_valid as c_int;
-    (*s).bi_buf = bi_buf;
-
-    lc_bits_len + dist_bits_len
-}
-
-/* ===========================================================================
- * Emit end block
- */
-#[inline]
-unsafe fn zng_emit_end_block(s: *mut deflate_state, ltree: *const ct_data, last: c_int) {
-    let mut bi_valid: u32 = (*s).bi_valid as u32;
-    let mut bi_buf: u32 = (*s).bi_buf;
-    send_code!(s, END_BLOCK, ltree, bi_buf, bi_valid);
-    (*s).bi_valid = bi_valid as c_int;
-    (*s).bi_buf = bi_buf;
-    (*s).block_open = 0;
-    Tracev!("\n+++ Emit End Block: Last: {} Pending: {} Total Out: {}\n",
-        last, (*s).pending, (*(*s).strm).total_out);
-}
-
-/* ===========================================================================
- * Emit literal and count bits
- */
-pub unsafe fn zng_tr_emit_lit(s: *mut deflate_state, ltree: *const ct_data, c: c_uint) {
-    cmpr_bits_add!(s, zng_emit_lit(s, ltree, c));
-}
-
-/* ===========================================================================
- * Emit match and count bits
- */
-pub unsafe fn zng_tr_emit_dist(s: *mut deflate_state, ltree: *const ct_data, dtree: *const ct_data, lc: u32, dist: u32) {
-    cmpr_bits_add!(s, zng_emit_dist(s, ltree, dtree, lc, dist));
-}
-
-/* ===========================================================================
- * Emit start of block
- */
-pub unsafe fn zng_tr_emit_tree(s: *mut deflate_state, r#type: c_int, last: c_int) {
-    let mut bi_valid: u32 = (*s).bi_valid as u32;
-    let mut bi_buf: u32 = (*s).bi_buf;
-    send_bits!(s, (r#type << 1) + last, 3, bi_buf, bi_valid);
-    cmpr_bits_add!(s, 3);
-    (*s).bi_valid = bi_valid as c_int;
-    (*s).bi_buf = bi_buf;
-    (*s).block_open = 1;
-    Tracev!("\n--- Emit Tree: Last: {}\n", last);
-}
-
-/* ===========================================================================
- * Align bit buffer on a byte boundary and count bits
- */
-pub unsafe fn zng_tr_emit_align(s: *mut deflate_state) {
-    bi_windup(s); /* align on byte boundary */
-    sent_bits_align!(s);
-}
-
-/* ===========================================================================
- * Emit an end block and align bit buffer if last block
- */
-pub unsafe fn zng_tr_emit_end_block(s: *mut deflate_state, ltree: *const ct_data, last: c_int) {
-    zng_emit_end_block(s, ltree, last);
-    cmpr_bits_add!(s, 7);
-    if last != 0 {
-        zng_tr_emit_align(s);
-    }
-}
-
-/* ===========================================================================
  * Send a stored block
  */
 pub unsafe fn zng_tr_stored_block(
@@ -1193,46 +1063,4 @@ pub unsafe fn bi_reverse(
         }
     }
     res >> 1
-}
-
-/* ===========================================================================
- * Flush the bit buffer, keeping at most 7 bits in it.
- */
-unsafe fn bi_flush(s: *mut deflate_state) {
-    if (*s).bi_valid == 32 {
-        put_uint32(s, (*s).bi_buf);
-        (*s).bi_buf = 0;
-        (*s).bi_valid = 0;
-    } else {
-        if (*s).bi_valid >= 16 {
-            put_short(s, (*s).bi_buf as u16);
-            (*s).bi_buf >>= 16;
-            (*s).bi_valid -= 16;
-        }
-        if (*s).bi_valid >= 8 {
-            put_byte!(s, (*s).bi_buf);
-            (*s).bi_buf >>= 8;
-            (*s).bi_valid -= 8;
-        }
-    }
-}
-
-/* ===========================================================================
- * Flush the bit buffer and align the output on a byte boundary
- */
-unsafe fn bi_windup(s: *mut deflate_state) {
-    if (*s).bi_valid > 24 {
-        put_uint32(s, (*s).bi_buf);
-    } else {
-        if (*s).bi_valid > 8 {
-            put_short(s, (*s).bi_buf as u16);
-            (*s).bi_buf >>= 16;
-            (*s).bi_valid -= 16;
-        }
-        if (*s).bi_valid > 0 {
-            put_byte!(s, (*s).bi_buf);
-        }
-    }
-    (*s).bi_buf = 0;
-    (*s).bi_valid = 0;
 }
