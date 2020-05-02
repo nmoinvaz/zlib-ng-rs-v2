@@ -94,6 +94,7 @@ mod slide_neon;
 mod slide_sse;
 #[doc(hidden)]
 pub mod trees;
+mod trees_emit;
 #[doc(hidden)]
 pub mod trees_p;
 mod uncompr;
