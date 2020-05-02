@@ -329,6 +329,7 @@ set(ZLIB_PRIVATE_HDRS
     insert_string_tpl.rs
     match_p.rs
     memcopy.rs
+    trees_emit.rs
     trees_p.rs
     zbuild.rs
 )
