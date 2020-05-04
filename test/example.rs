@@ -80,15 +80,19 @@ unsafe fn test_gzio(
     {
         let uncomprLen: z_size_t = uncompr.len() as z_size_t;
         let mut err: c_int = 0;
+        let read: usize;
         let len: usize = hello.count_bytes() + 1;
+        let comprLen: usize;
         let mut file: gzFile;
-        let pos: z_off_t;
+        let mut pos: z_off_t;
 
+        /* Write gz file with test data */
         file = gzopen(fname.as_ptr(), c"wb".as_ptr());
         if file.is_null() {
             eprintln!("gzopen error");
             exit(1);
         }
+        /* Write hello, hello! using gzputs and gzprintf */
         gzputc(file, b'h' as c_int);
         if gzputs(file, c"ello".as_ptr()) != 4 {
             eprintln!("gzputs err: {}", CStr::from_ptr(gzerror(file, &mut err)).to_string_lossy());
@@ -98,17 +102,41 @@ unsafe fn test_gzio(
             eprintln!("gzprintf err: {}", CStr::from_ptr(gzerror(file, &mut err)).to_string_lossy());
             exit(1);
         }
-        gzseek(file, 1, SEEK_CUR); /* add one zero byte */
+        /* Write string null-teriminator using gzseek */
+        if gzseek(file, 1, SEEK_CUR) < 0 {
+            eprintln!("gzseek error, gztell={}", gztell(file));
+            exit(1);
+        }
+        /* Write hello, hello! using gzfwrite using best compression level */
+        if gzsetparams(file, Z_BEST_COMPRESSION, Z_DEFAULT_STRATEGY) != Z_OK {
+            eprintln!("gzsetparams err: {}", CStr::from_ptr(gzerror(file, &mut err)).to_string_lossy());
+            exit(1);
+        }
+        if gzfwrite(hello.as_ptr() as *const c_void, len, 1, file) == 0 {
+            eprintln!("gzfwrite err: {}", CStr::from_ptr(gzerror(file, &mut err)).to_string_lossy());
+            exit(1);
+        }
+        /* Flush compressed bytes to file */
+        if gzflush(file, Z_SYNC_FLUSH) != Z_OK {
+            eprintln!("gzflush err: {}", CStr::from_ptr(gzerror(file, &mut err)).to_string_lossy());
+            exit(1);
+        }
+        comprLen = gzoffset(file) as usize;
+        if comprLen <= 0 {
+            eprintln!("gzoffset err: {}", CStr::from_ptr(gzerror(file, &mut err)).to_string_lossy());
+            exit(1);
+        }
         gzclose(file);
 
+        /* Open gz file we previously wrote */
         file = gzopen(fname.as_ptr(), c"rb".as_ptr());
         if file.is_null() {
             eprintln!("gzopen error");
             exit(1);
         }
-        strcpy(uncompr, c"garbage");
-
-        if gzread(file, uncompr.as_mut_ptr() as *mut c_void, uncomprLen as c_uint) != len as c_int {
+        /* Read uncompressed data - hello, hello! string twice */
+        strcpy(uncompr, c"garbages");
+        if gzread(file, uncompr.as_mut_ptr() as *mut c_void, uncomprLen as c_uint) != (len + len) as c_int {
             eprintln!("gzread err: {}", CStr::from_ptr(gzerror(file, &mut err)).to_string_lossy());
             exit(1);
         }
@@ -118,23 +146,27 @@ unsafe fn test_gzio(
         } else {
             println!("gzread(): {}", string(uncompr).to_string_lossy());
         }
-
-        pos = gzseek(file, -8, SEEK_CUR);
+        /* Check position at the end of the gz file */
+        if gzeof(file) != 1 {
+            eprintln!("gzeof err: not reporting end of stream");
+            exit(1);
+        }
+        /* Seek backwards mid-string and check char reading with gzgetc and gzungetc */
+        pos = gzseek(file, -22, SEEK_CUR);
         if pos != 6 || gztell(file) != pos {
             eprintln!("gzseek error, pos={}, gztell={}", pos, gztell(file));
             exit(1);
         }
-
         if gzgetc(file) != b' ' as c_int {
             eprintln!("gzgetc error");
             exit(1);
         }
-
         if gzungetc(b' ' as c_int, file) != b' ' as c_int {
             eprintln!("gzungetc error");
             exit(1);
         }
-
+        /* Read first hello, hello! string with gzgets */
+        strcpy(uncompr, c"garbages");
         gzgets(file, uncompr.as_mut_ptr() as *mut c_char, uncomprLen as c_int);
         if string(uncompr).count_bytes() != 7 { /* " hello!" */
             eprintln!("gzgets err after gzseek: {}", CStr::from_ptr(gzerror(file, &mut err)).to_string_lossy());
@@ -146,8 +178,51 @@ unsafe fn test_gzio(
         } else {
             println!("gzgets() after gzseek: {}", string(uncompr).to_string_lossy());
         }
+        /* Seek to second hello, hello! string */
+        pos = gzseek(file, 14, SEEK_SET);
+        if pos != 14 || gztell(file) != pos {
+            eprintln!("gzseek error, pos={}, gztell={}", pos, gztell(file));
+            exit(1);
+        }
+        /* Check position not at end of file */
+        if gzeof(file) != 0 {
+            eprintln!("gzeof err: reporting end of stream");
+            exit(1);
+        }
+        /* Read first hello, hello! string with gzfread */
+        strcpy(uncompr, c"garbages");
+        read = gzfread(uncompr.as_mut_ptr() as *mut c_void, uncomprLen as usize, 1, file);
+        if string(uncompr) != hello {
+            eprintln!("bad gzgets");
+            exit(1);
+        } else {
+            println!("gzgets(): {}", string(uncompr).to_string_lossy());
+        }
+        pos = gzoffset(file);
+        if pos as usize != comprLen + 10 {
+            eprintln!("gzoffset err: wrong offset at end");
+            exit(1);
+        }
+        /* Trigger an error and clear it with gzclearerr */
+        gzfread(uncompr.as_mut_ptr() as *mut c_void, usize::MAX, usize::MAX, file);
+        gzerror(file, &mut err);
+        if err == 0 {
+            eprintln!("gzerror err: no error returned");
+            exit(1);
+        }
+        gzclearerr(file);
+        gzerror(file, &mut err);
+        if err != 0 {
+            eprintln!("gzclearerr err: not zero {}", err);
+            exit(1);
+        }
 
         gzclose(file);
+
+        if gzclose(std::ptr::null_mut()) != Z_STREAM_ERROR {
+            eprintln!("gzclose unexpected return when handle null");
+            exit(1);
+        }
     }
 }
 
