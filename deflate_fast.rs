@@ -80,12 +80,11 @@ pub unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
                 (*s).strstart += (*s).match_length;
                 (*s).match_length = 0;
                 (*s).ins_h = *(*s).window.add((*s).strstart as usize) as c_uint;
-                #[cfg(not(feature = "not_tweak_compiler"))]
-                (functable.get().insert_string)(s, ((*s).strstart + 2 - MIN_MATCH) as Pos, MIN_MATCH - 2);
-                #[cfg(feature = "not_tweak_compiler")]
-                (functable.get().quick_insert_string)(s, ((*s).strstart + 2 - MIN_MATCH) as Pos);
-                #[cfg(feature = "not_tweak_compiler")]
-                const _: () = assert!(MIN_MATCH == 3, "Call insert_string() MIN_MATCH-3 more times");
+                if MIN_MATCH != 3 {
+                    (functable.get().insert_string)(s, ((*s).strstart + 2 - MIN_MATCH) as Pos, MIN_MATCH - 2);
+                } else {
+                    (functable.get().quick_insert_string)(s, ((*s).strstart + 2 - MIN_MATCH) as Pos);
+                }
                 /* If lookahead < MIN_MATCH, ins_h is garbage, but it does not
                  * matter since it will be recomputed at next deflate call.
                  */
