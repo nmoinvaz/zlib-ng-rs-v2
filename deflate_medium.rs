@@ -93,13 +93,12 @@ unsafe fn insert_match(s: *mut deflate_state, mut r#match: r#match) {
         r#match.match_length = 0;
         (*s).ins_h = *(*s).window.add(r#match.strstart as usize) as c_uint;
         if r#match.strstart as c_uint >= MIN_MATCH - 2 {
-            #[cfg(not(feature = "not_tweak_compiler"))]
-            (functable.get().insert_string)(s, (r#match.strstart as c_uint + 2 - MIN_MATCH) as Pos, MIN_MATCH - 2);
-            #[cfg(feature = "not_tweak_compiler")]
-            (functable.get().quick_insert_string)(s, (r#match.strstart as c_uint + 2 - MIN_MATCH) as Pos);
+            if MIN_MATCH != 3 {
+                (functable.get().insert_string)(s, (r#match.strstart as c_uint + 2 - MIN_MATCH) as Pos, MIN_MATCH - 2);
+            } else {
+                (functable.get().quick_insert_string)(s, (r#match.strstart as c_uint + 2 - MIN_MATCH) as Pos);
+            }
         }
-        #[cfg(feature = "not_tweak_compiler")]
-        const _: () = assert!(MIN_MATCH == 3, "Call insert_string() MIN_MATCH-3 more times");
             /* If lookahead < MIN_MATCH, ins_h is garbage, but it does not
              * matter since it will be recomputed at next deflate call.
              */
