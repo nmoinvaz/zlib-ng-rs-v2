@@ -53,31 +53,17 @@ unsafe fn insert_match(s: *mut deflate_state, mut r#match: r#match) {
 
     /* matches that are not long enough we need to emit as literals */
     if (r#match.match_length as c_uint) < MIN_MATCH {
-        #[cfg(feature = "not_tweak_compiler")]
-        while r#match.match_length != 0 {
-            r#match.strstart += 1;
-            r#match.match_length -= 1;
-
-            if r#match.match_length != 0 {
-                if r#match.strstart >= r#match.orgstart {
-                    (functable.get().quick_insert_string)(s, r#match.strstart as Pos);
+        r#match.strstart += 1;
+        r#match.match_length -= 1;
+        if r#match.match_length > 0 {
+            if r#match.strstart >= r#match.orgstart {
+                if r#match.strstart + r#match.match_length - 1 >= r#match.orgstart {
+                    (functable.get().insert_string)(s, r#match.strstart as Pos, r#match.match_length as c_uint);
+                } else {
+                    (functable.get().insert_string)(s, r#match.strstart as Pos, (r#match.orgstart - r#match.strstart + 1) as c_uint);
                 }
-            }
-        }
-        #[cfg(not(feature = "not_tweak_compiler"))]
-        {
-            r#match.strstart += 1;
-            r#match.match_length -= 1;
-            if r#match.match_length > 0 {
-                if r#match.strstart >= r#match.orgstart {
-                    if r#match.strstart + r#match.match_length - 1 >= r#match.orgstart {
-                        (functable.get().insert_string)(s, r#match.strstart as Pos, r#match.match_length as c_uint);
-                    } else {
-                        (functable.get().insert_string)(s, r#match.strstart as Pos, (r#match.orgstart - r#match.strstart + 1) as c_uint);
-                    }
-                    r#match.strstart += r#match.match_length;
-                    r#match.match_length = 0;
-                }
+                r#match.strstart += r#match.match_length;
+                r#match.match_length = 0;
             }
         }
         return;
@@ -90,34 +76,18 @@ unsafe fn insert_match(s: *mut deflate_state, mut r#match: r#match) {
         (*s).lookahead >= MIN_MATCH {
         r#match.match_length -= 1; /* string at strstart already in table */
         r#match.strstart += 1;
-        #[cfg(feature = "not_tweak_compiler")]
-        loop {
-            if LIKELY(r#match.strstart >= r#match.orgstart) {
-                (functable.get().quick_insert_string)(s, r#match.strstart as Pos);
+
+        if LIKELY(r#match.strstart >= r#match.orgstart) {
+            if LIKELY(r#match.strstart + r#match.match_length - 1 >= r#match.orgstart) {
+                (functable.get().insert_string)(s, r#match.strstart as Pos, r#match.match_length as c_uint);
+            } else {
+                (functable.get().insert_string)(s, r#match.strstart as Pos, (r#match.orgstart - r#match.strstart + 1) as c_uint);
             }
-            r#match.strstart += 1;
-            /* strstart never exceeds WSIZE-MAX_MATCH, so there are
-             * always MIN_MATCH bytes ahead.
-             */
-            r#match.match_length -= 1;
-            if r#match.match_length == 0 {
-                break;
-            }
+        } else if r#match.orgstart < r#match.strstart + r#match.match_length {
+            (functable.get().insert_string)(s, r#match.orgstart as Pos, (r#match.strstart + r#match.match_length - r#match.orgstart) as c_uint);
         }
-        #[cfg(not(feature = "not_tweak_compiler"))]
-        {
-            if LIKELY(r#match.strstart >= r#match.orgstart) {
-                if LIKELY(r#match.strstart + r#match.match_length - 1 >= r#match.orgstart) {
-                    (functable.get().insert_string)(s, r#match.strstart as Pos, r#match.match_length as c_uint);
-                } else {
-                    (functable.get().insert_string)(s, r#match.strstart as Pos, (r#match.orgstart - r#match.strstart + 1) as c_uint);
-                }
-            } else if r#match.orgstart < r#match.strstart + r#match.match_length {
-                (functable.get().insert_string)(s, r#match.orgstart as Pos, (r#match.strstart + r#match.match_length - r#match.orgstart) as c_uint);
-            }
-            r#match.strstart += r#match.match_length;
-            r#match.match_length = 0;
-        }
+        r#match.strstart += r#match.match_length;
+        r#match.match_length = 0;
     } else {
         r#match.strstart += r#match.match_length;
         r#match.match_length = 0;

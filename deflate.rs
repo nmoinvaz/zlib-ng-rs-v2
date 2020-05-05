@@ -422,9 +422,6 @@ pub(crate) use d_code;
  * used.
  */
 
-#[cfg(feature = "not_tweak_compiler")]
-pub const TRIGGER_LEVEL: c_int = 6;
-#[cfg(not(feature = "not_tweak_compiler"))]
 pub const TRIGGER_LEVEL: c_int = 5;
 
 /* Bit buffer and compress bits calculation debugging */
