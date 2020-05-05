@@ -97,39 +97,19 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
              */
             (*s).lookahead -= (*s).prev_length - 1;
 
-            #[cfg(feature = "not_tweak_compiler")]
-            {
-                (*s).prev_length -= 2;
-                loop {
-                    (*s).strstart += 1;
-                    if (*s).strstart <= max_insert {
-                        (functable.get().quick_insert_string)(s, (*s).strstart as Pos);
-                    }
-                    (*s).prev_length -= 1;
-                    if (*s).prev_length == 0 {
-                        break;
-                    }
+            let mov_fwd: c_uint = (*s).prev_length - 2;
+            if max_insert > (*s).strstart {
+                let mut insert_cnt: c_uint = mov_fwd;
+                if UNLIKELY(insert_cnt > max_insert - (*s).strstart) {
+                    insert_cnt = max_insert - (*s).strstart;
                 }
-                (*s).match_available = 0;
-                (*s).match_length = MIN_MATCH - 1;
-                (*s).strstart += 1;
-            }
-            #[cfg(not(feature = "not_tweak_compiler"))]
-            {
-                let mov_fwd: c_uint = (*s).prev_length - 2;
-                if max_insert > (*s).strstart {
-                    let mut insert_cnt: c_uint = mov_fwd;
-                    if UNLIKELY(insert_cnt > max_insert - (*s).strstart) {
-                        insert_cnt = max_insert - (*s).strstart;
-                    }
 
-                    (functable.get().insert_string)(s, ((*s).strstart + 1) as Pos, insert_cnt);
-                }
-                (*s).prev_length = 0;
-                (*s).match_available = 0;
-                (*s).match_length = MIN_MATCH - 1;
-                (*s).strstart += mov_fwd + 1;
+                (functable.get().insert_string)(s, ((*s).strstart + 1) as Pos, insert_cnt);
             }
+            (*s).prev_length = 0;
+            (*s).match_available = 0;
+            (*s).match_length = MIN_MATCH - 1;
+            (*s).strstart += mov_fwd + 1;
 
             if bflush != 0 {
                 FLUSH_BLOCK!(s, false);
