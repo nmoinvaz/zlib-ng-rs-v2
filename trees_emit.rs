@@ -34,12 +34,12 @@ pub(crate) use send_bits_trace;
 pub(crate) use send_code_trace;
 
 /* If not enough room in bi_buf, use (valid) bits from bi_buf and
- * (32 - bi_valid) bits from value, leaving (width - (32-bi_valid))
+ * (64 - bi_valid) bits from value, leaving (width - (64-bi_valid))
  * unused bits in value.
  */
 macro_rules! send_bits {
     ($s:expr, $t_val:expr, $t_len:expr, $bi_buf:expr, $bi_valid:expr) => {{
-        let val: u32 = $t_val as u32;
+        let val: u64 = $t_val as u64;
         let len: u32 = $t_len as u32;
         let total_bits: u32 = $bi_valid as u32 + len;
         $crate::trees_emit::send_bits_trace!($s, val, len);
@@ -48,12 +48,12 @@ macro_rules! send_bits {
             $bi_buf |= val << $bi_valid;
             $bi_valid = total_bits as _;
         } else if $bi_valid as u32 == BIT_BUF_SIZE {
-            put_uint32($s, $bi_buf);
+            put_uint64($s, $bi_buf);
             $bi_buf = val;
             $bi_valid = len as _;
         } else {
             $bi_buf |= val << $bi_valid;
-            put_uint32($s, $bi_buf);
+            put_uint64($s, $bi_buf);
             $bi_buf = val >> (BIT_BUF_SIZE - $bi_valid as u32);
             $bi_valid = (total_bits - BIT_BUF_SIZE) as _;
         }
@@ -81,11 +81,16 @@ pub(crate) use send_code;
  * Flush the bit buffer, keeping at most 7 bits in it.
  */
 pub unsafe fn bi_flush(s: *mut deflate_state) {
-    if (*s).bi_valid == 32 {
-        put_uint32(s, (*s).bi_buf);
+    if (*s).bi_valid == 64 {
+        put_uint64(s, (*s).bi_buf);
         (*s).bi_buf = 0;
         (*s).bi_valid = 0;
     } else {
+        if (*s).bi_valid >= 32 {
+            put_uint32(s, (*s).bi_buf as u32);
+            (*s).bi_buf >>= 32;
+            (*s).bi_valid -= 32;
+        }
         if (*s).bi_valid >= 16 {
             put_short(s, (*s).bi_buf as u16);
             (*s).bi_buf >>= 16;
@@ -103,9 +108,14 @@ pub unsafe fn bi_flush(s: *mut deflate_state) {
  * Flush the bit buffer and align the output on a byte boundary
  */
 pub unsafe fn bi_windup(s: *mut deflate_state) {
-    if (*s).bi_valid > 24 {
-        put_uint32(s, (*s).bi_buf);
+    if (*s).bi_valid > 56 {
+        put_uint64(s, (*s).bi_buf);
     } else {
+        if (*s).bi_valid > 24 {
+            put_uint32(s, (*s).bi_buf as u32);
+            (*s).bi_buf >>= 32;
+            (*s).bi_valid -= 32;
+        }
         if (*s).bi_valid > 8 {
             put_short(s, (*s).bi_buf as u16);
             (*s).bi_buf >>= 16;
@@ -125,7 +135,7 @@ pub unsafe fn bi_windup(s: *mut deflate_state) {
 #[inline]
 pub unsafe fn zng_emit_lit(s: *mut deflate_state, ltree: *const ct_data, c: c_uint) -> u32 {
     let mut bi_valid: u32 = (*s).bi_valid as u32;
-    let mut bi_buf: u32 = (*s).bi_buf;
+    let mut bi_buf: u64 = (*s).bi_buf;
 
     send_code!(s, c, ltree, bi_buf, bi_valid);
 
@@ -145,10 +155,10 @@ pub unsafe fn zng_emit_dist(s: *mut deflate_state, ltree: *const ct_data, dtree:
     let c: u32;
     let mut extra: u32;
     let mut code: u8;
-    let (mut dist_bits, mut dist_bits_len): (u32, u32);
-    let (mut lc_bits, mut lc_bits_len): (u32, u32);
+    let mut match_bits: u64;
+    let mut match_bits_len: u32;
     let mut bi_valid: u32 = (*s).bi_valid as u32;
-    let mut bi_buf: u32 = (*s).bi_buf;
+    let mut bi_buf: u64 = (*s).bi_buf;
 
     /* Send the length code, len is the match length - MIN_MATCH */
     code = zng_length_code[lc as usize];
@@ -156,15 +166,14 @@ pub unsafe fn zng_emit_dist(s: *mut deflate_state, ltree: *const ct_data, dtree:
     Assert!(c < L_CODES as u32, c"bad l_code");
     send_code_trace!(s, c);
 
-    lc_bits = (*ltree.add(c as usize)).fc.code as u32;
-    lc_bits_len = (*ltree.add(c as usize)).dl.len as u32;
+    match_bits = (*ltree.add(c as usize)).fc.code as u64;
+    match_bits_len = (*ltree.add(c as usize)).dl.len as u32;
     extra = extra_lbits[code as usize] as u32;
     if extra != 0 {
         lc -= base_length[code as usize] as u32;
-        lc_bits |= lc << lc_bits_len;
-        lc_bits_len += extra;
+        match_bits |= (lc as u64) << match_bits_len;
+        match_bits_len += extra;
     }
-    send_bits!(s, lc_bits, lc_bits_len, bi_buf, bi_valid);
 
     dist -= 1; /* dist is now the match distance - 1 */
     code = d_code!(dist);
@@ -172,20 +181,21 @@ pub unsafe fn zng_emit_dist(s: *mut deflate_state, ltree: *const ct_data, dtree:
     send_code_trace!(s, code);
 
     /* Send the distance code */
-    dist_bits = (*dtree.add(code as usize)).fc.code as u32;
-    dist_bits_len = (*dtree.add(code as usize)).dl.len as u32;
+    match_bits |= (((*dtree.add(code as usize)).fc.code as c_int) << match_bits_len) as u64;
+    match_bits_len += (*dtree.add(code as usize)).dl.len as u32;
     extra = extra_dbits[code as usize] as u32;
     if extra != 0 {
         dist -= base_dist[code as usize] as u32;
-        dist_bits |= dist << dist_bits_len;
-        dist_bits_len += extra;
+        match_bits |= (dist as u64) << match_bits_len;
+        match_bits_len += extra;
     }
-    send_bits!(s, dist_bits, dist_bits_len, bi_buf, bi_valid);
+
+    send_bits!(s, match_bits, match_bits_len, bi_buf, bi_valid);
 
     (*s).bi_valid = bi_valid as c_int;
     (*s).bi_buf = bi_buf;
 
-    lc_bits_len + dist_bits_len
+    match_bits_len
 }
 
 /* ===========================================================================
@@ -194,7 +204,7 @@ pub unsafe fn zng_emit_dist(s: *mut deflate_state, ltree: *const ct_data, dtree:
 #[inline]
 pub unsafe fn zng_emit_end_block(s: *mut deflate_state, ltree: *const ct_data, last: c_int) {
     let mut bi_valid: u32 = (*s).bi_valid as u32;
-    let mut bi_buf: u32 = (*s).bi_buf;
+    let mut bi_buf: u64 = (*s).bi_buf;
     send_code!(s, END_BLOCK, ltree, bi_buf, bi_valid);
     (*s).bi_valid = bi_valid as c_int;
     (*s).bi_buf = bi_buf;
@@ -225,7 +235,7 @@ pub unsafe fn zng_tr_emit_dist(s: *mut deflate_state, ltree: *const ct_data, dtr
 #[inline]
 pub unsafe fn zng_tr_emit_tree(s: *mut deflate_state, r#type: c_int, last: c_int) {
     let mut bi_valid: u32 = (*s).bi_valid as u32;
-    let mut bi_buf: u32 = (*s).bi_buf;
+    let mut bi_buf: u64 = (*s).bi_buf;
     send_bits!(s, (r#type << 1) + last, 3, bi_buf, bi_valid);
     cmpr_bits_add!(s, 3);
     (*s).bi_valid = bi_valid as c_int;

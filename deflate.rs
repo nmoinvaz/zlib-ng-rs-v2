@@ -62,7 +62,7 @@ pub const HEAP_SIZE: usize = 2 * L_CODES + 1;
 pub const MAX_BITS: usize = 15;
 /* All codes must not exceed MAX_BITS bits */
 
-pub const BIT_BUF_SIZE: u32 = 32;
+pub const BIT_BUF_SIZE: u32 = 64;
 /* size of bit buffer in bi_buf */
 
 pub const END_BLOCK: usize = 256;
@@ -267,7 +267,7 @@ pub struct deflate_state {
     #[cfg(feature = "zlib_debug")]
     pub bits_sent: c_ulong, /* bit length of compressed data sent mod 2^32 */
 
-    pub bi_buf: u32,
+    pub bi_buf: u64,
     /* Output buffer. bits are inserted starting at the bottom (least
      * significant bits).
      */
@@ -388,6 +388,30 @@ pub unsafe fn put_uint32_msb(s: *mut deflate_state, dw: u32) {
         put_byte!(s, (dw >> 16) & 0xff);
         put_byte!(s, (dw >> 8) & 0xff);
         put_byte!(s, dw & 0xff);
+    }
+}
+
+/* ===========================================================================
+ * Output a 64-bit unsigned int LSB first on the stream.
+ * IN assertion: there is enough room in pending_buf.
+ */
+#[inline]
+pub unsafe fn put_uint64(s: *mut deflate_state, lld: u64) {
+    #[cfg(feature = "unaligned_ok")]
+    {
+        ((*s).pending_buf.add((*s).pending as usize) as *mut u64).write_unaligned(lld);
+        (*s).pending += 8;
+    }
+    #[cfg(not(feature = "unaligned_ok"))]
+    {
+        put_byte!(s, lld & 0xff);
+        put_byte!(s, (lld >> 8) & 0xff);
+        put_byte!(s, (lld >> 16) & 0xff);
+        put_byte!(s, (lld >> 24) & 0xff);
+        put_byte!(s, (lld >> 32) & 0xff);
+        put_byte!(s, (lld >> 40) & 0xff);
+        put_byte!(s, (lld >> 48) & 0xff);
+        put_byte!(s, (lld >> 56) & 0xff);
     }
 }
 
@@ -1127,7 +1151,7 @@ pub unsafe extern "C" fn deflatePrime(strm: *mut z_stream, mut bits: c_int, mut 
         if put > bits {
             put = bits;
         }
-        (*s).bi_buf |= (value & 1i32.wrapping_shl(put as u32).wrapping_sub(1)).wrapping_shl((*s).bi_valid as u32) as u32;
+        (*s).bi_buf |= (value & 1i32.wrapping_shl(put as u32).wrapping_sub(1)).wrapping_shl((*s).bi_valid as u32) as u64;
         (*s).bi_valid += put;
         zng_tr_flush_bits(s);
         value = value.wrapping_shr(put as u32);
