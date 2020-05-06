@@ -700,7 +700,7 @@ unsafe fn send_tree(
 
     // Temp local variables
     let mut bi_valid: u32 = (*s).bi_valid as u32;
-    let mut bi_buf: u32 = (*s).bi_buf;
+    let mut bi_buf: u64 = (*s).bi_buf;
 
     for n in 0..=max_code {
         curlen = nextlen;
@@ -804,7 +804,7 @@ unsafe fn send_all_trees(
 
     // Temp local variables
     let mut bi_valid: u32 = (*s).bi_valid as u32;
-    let mut bi_buf: u32 = (*s).bi_buf;
+    let mut bi_buf: u64 = (*s).bi_buf;
 
     Tracev!("\nbl counts: ");
     send_bits!(s, lcodes - 257, 5, bi_buf, bi_valid); /* not +255 as stated in appnote.txt */
