@@ -413,8 +413,6 @@ rm -f ztest$$.rs ztest$$
 # Every target has trailing_zeros().
 echo "Checking for __builtin_ctz ... Yes." | tee -a configure.log
 CARGOFLAGS="$CARGOFLAGS --features have_builtin_ctz"
-echo "Checking for __builtin_ctzl ... Yes." | tee -a configure.log
-CARGOFLAGS="$CARGOFLAGS --features have_builtin_ctzl"
 echo "Checking for __builtin_ctzll ... Yes." | tee -a configure.log
 CARGOFLAGS="$CARGOFLAGS --features have_builtin_ctzll"
 
