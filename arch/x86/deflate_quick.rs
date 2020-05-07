@@ -17,63 +17,14 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
+use crate::compare258_sse::compare258_unaligned_sse4;
 use crate::deflate::block_state::*;
 use crate::deflate::*;
 use crate::functable::*;
 use crate::trees::*;
 use crate::trees_emit::*;
 use crate::zutil::*;
-use core::arch::asm;
-use core::ffi::{c_int, c_uchar, c_uint, c_ulong};
-
-macro_rules! compare258_asm {
-    ($ax:tt, $cx:tt, $dx:tt, $src0:expr, $src1:expr) => {{
-        let mut ax: isize = 16;
-        asm!(
-            "2:",
-            concat!("movdqu {xmm_src0}, [{src0} + ", $ax, " - 16]"),
-            concat!("pcmpestri {xmm_src0}, [{src1} + ", $ax, " - 16], 0x18"),
-            "jc 3f",
-            concat!("add ", $ax, ", 16"),
-
-            concat!("movdqu {xmm_src0}, [{src0} + ", $ax, " - 16]"),
-            concat!("pcmpestri {xmm_src0}, [{src1} + ", $ax, " - 16], 0x18"),
-            "jc 3f",
-            concat!("add ", $ax, ", 16"),
-
-            concat!("cmp ", $ax, ", 256 + 16"),
-            "jb 2b",
-
-            concat!("movzx ", $dx, ", word ptr [{src0} + ", $ax, " - 16]"),
-            concat!("xor dx, [{src1} + ", $ax, " - 16]"),
-            "jnz 4f",
-
-            concat!("add ", $ax, ", 2"),
-            "jmp 5f",
-            "4:",
-            concat!("rep bsf ", $cx, ", ", $dx),
-            concat!("shr ", $cx, ", 3"),
-            "3:",
-            concat!("add ", $ax, ", ", $cx),
-            "5:",
-            src0 = in(reg) $src0,
-            src1 = in(reg) $src1,
-            xmm_src0 = out(xmm_reg) _,
-            inout($ax) ax,
-            inout($dx) 16_isize => _,
-            out($cx) _,
-            options(nostack, readonly),
-        );
-        ax - 16
-    }};
-}
-
-unsafe fn compare258(src0: *const c_uchar, src1: *const c_uchar) -> isize {
-    #[cfg(target_arch = "x86")]
-    return compare258_asm!("eax", "ecx", "edx", src0, src1);
-    #[cfg(target_arch = "x86_64")]
-    return compare258_asm!("rax", "rcx", "rdx", src0, src1);
-}
+use core::ffi::{c_int, c_uint, c_ulong};
 
 pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state {
     let mut hash_head: IPos;
@@ -112,8 +63,8 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
                 dist = (*s).strstart.wrapping_sub(hash_head);
 
                 if dist > 0 && dist - 1 < (*s).w_size - 1 {
-                    match_len = compare258((*s).window.add((*s).strstart as usize),
-                                           (*s).window.add(hash_head as usize)) as c_uint;
+                    match_len = compare258_unaligned_sse4((*s).window.add((*s).strstart as usize),
+                                                          (*s).window.add(hash_head as usize)) as c_uint;
 
                     if match_len >= MIN_MATCH {
                         if match_len > (*s).lookahead {
