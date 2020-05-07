@@ -22,8 +22,6 @@ use crate::compare258_sse::{compare258_unaligned_sse4, longest_match_unaligned_s
 #[cfg(target_endian = "big")]
 use crate::crc32::crc32_big;
 use crate::crc32::crc32_generic;
-#[cfg(feature = "dynamic_crc_table")]
-use crate::crc32::{crc_table_empty, make_crc_table};
 #[cfg(target_endian = "little")]
 use crate::crc32::crc32_little;
 #[cfg(all(any(target_arch = "arm", all(target_arch = "aarch64", target_feature = "crc")), feature = "arm_acle_crc_hash"))]
@@ -165,10 +163,6 @@ unsafe fn crc32_stub(crc: u32, buf: *const c_uchar, len: u64) -> u32 {
     Assert!(size_of::<u64>() >= size_of::<usize>(), c"crc32_z takes size_t but internally we have a uint64_t len");
     /* return a function pointer for optimized arches here after a capability test */
 
-    #[cfg(feature = "dynamic_crc_table")]
-    if (&raw const crc_table_empty).read_volatile() {
-        make_crc_table();
-    }
     cpu_check_features();
 
     if size_of::<*const c_void>() == size_of::<isize>() {
