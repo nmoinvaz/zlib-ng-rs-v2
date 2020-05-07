@@ -8,16 +8,10 @@
  * OUT assertion: the match length is not greater than s->lookahead
  */
 
+use crate::compare258::*;
 use crate::deflate::*;
-#[cfg(all(feature = "unaligned_ok", target_env = "msvc"))]
-use crate::fallback_builtins::ctzl;
 use crate::zutil::*;
-#[cfg(all(
-    feature = "unaligned_ok",
-    any(all(feature = "have_builtin_ctzl", target_endian = "little", not(target_arch = "arm")), target_env = "msvc")
-))]
-use core::ffi::c_ulong;
-use core::ffi::{c_int, c_uchar, c_uint};
+use core::ffi::{c_uchar, c_uint};
 
 /*
  * Standard longest_match
@@ -32,7 +26,7 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
     let mut chain_length: c_uint;
     let limit: IPos;
     let (mut len, mut best_len, nice_match): (c_uint, c_uint, c_uint);
-    let mut scan: *mut c_uchar;
+    let scan: *mut c_uchar;
     let mut r#match: *mut c_uchar;
     let strend: *mut c_uchar;
     let (mut scan_end, mut scan_end1): (c_uchar, c_uchar);
@@ -98,44 +92,13 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
              */
             if *r#match.add(best_len as usize) != scan_end ||
                 *r#match.add(best_len.wrapping_sub(1) as usize) != scan_end1 ||
-                *r#match != *scan {
-                break 'next;
-            }
-            r#match = r#match.add(1);
-            if *r#match != *scan.add(1) {
+                *r#match != *scan ||
+                *r#match.add(1) != *scan.add(1) {
                 break 'next;
             }
 
-            /*
-             * The check at best_len-1 can be removed because it will
-             * be made again later. (This heuristic is not always a win.)
-             * It is not necessary to compare scan[2] and match[2] since
-             * they are always equal when the other bytes match, given
-             * that the hash keys are equal and that HASH_BITS >= 8.
-             */
-            macro_rules! next_equal {
-                () => {{
-                    scan = scan.add(1);
-                    r#match = r#match.add(1);
-                    *scan == *r#match
-                }};
-            }
-            scan = scan.add(2);
-            r#match = r#match.add(1);
-            Assert!(*scan == *r#match, c"match[2]?");
-
-            /*
-             * We check for insufficient lookahead only every 8th
-             * comparision; the 256th check will be made at strstart + 258.
-             */
-            while next_equal!() && next_equal!() && next_equal!() && next_equal!() &&
-                next_equal!() && next_equal!() && next_equal!() && next_equal!() &&
-                scan < strend {}
-
-            Assert!(scan <= (*s).window.add((*s).window_size as usize - 1), c"wild scan");
-
-            len = (MAX_MATCH as c_int - strend.offset_from(scan) as c_int) as c_uint;
-            scan = strend.sub(MAX_MATCH as usize);
+            len = compare258_c(scan, r#match) as c_uint;
+            Assert!(scan.add(len as usize) <= window.add((*s).window_size as usize - 1), c"wild scan");
 
             if len > best_len {
                 (*s).match_start = cur_match;
@@ -189,7 +152,7 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
     let mut chain_length: c_uint;
     let limit: IPos;
     let (mut len, mut best_len, nice_match): (c_uint, c_uint, c_uint);
-    let mut scan: *mut c_uchar;
+    let scan: *mut c_uchar;
     let strend: *mut c_uchar;
     let (scan_start, mut scan_end): (u16, u16);
 
@@ -243,7 +206,7 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
             c"need lookahead");
     'search: loop {
         'next: {
-            let mut r#match: *mut c_uchar;
+            let r#match: *mut c_uchar;
             if cur_match >= (*s).strstart {
                 break 'search;
             }
@@ -266,60 +229,8 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
                 break 'next;
             }
 
-            /* It is not necessary to compare scan[2] and match[2] since
-             * they are always equal when the other bytes match, given that
-             * the hash keys are equal and that HASH_BITS >= 8. Compare 2
-             * bytes at a time at strstart+3, +5, ... up to strstart+257.
-             * We check for insufficient lookahead only every 4th
-             * comparison; the 128th check will be made at strstart+257.
-             * If MAX_MATCH-2 is not a multiple of 8, it is necessary to
-             * put more guard bytes at the end of the window, or to check
-             * more often for insufficient lookahead.
-             */
-            Assert!(*scan.add(2) == *r#match.add(2), c"scan[2]?");
-            scan = scan.add(1);
-            r#match = r#match.add(1);
-
-            loop {
-                if ushort!(r#match) != ushort!(scan) {
-                    break;
-                }
-                r#match = r#match.add(2);
-                scan = scan.add(2);
-
-                if ushort!(r#match) != ushort!(scan) {
-                    break;
-                }
-                r#match = r#match.add(2);
-                scan = scan.add(2);
-
-                if ushort!(r#match) != ushort!(scan) {
-                    break;
-                }
-                r#match = r#match.add(2);
-                scan = scan.add(2);
-
-                if ushort!(r#match) != ushort!(scan) {
-                    break;
-                }
-                r#match = r#match.add(2);
-                scan = scan.add(2);
-
-                if scan >= strend {
-                    break;
-                }
-            }
-
-            /*
-             * Here, scan <= window + strstart + 257
-             */
-            Assert!(scan <= (*s).window.add((*s).window_size as usize - 1), c"wild scan");
-            if *scan == *r#match {
-                scan = scan.add(1);
-            }
-
-            len = ((MAX_MATCH - 1) as c_int - strend.offset_from(scan) as c_int) as c_uint;
-            scan = strend.sub(MAX_MATCH as usize - 1);
+            len = compare258_unaligned_16(scan, r#match) as c_uint;
+            Assert!(scan.add(len as usize) <= window.add((*s).window_size as usize - 1), c"wild scan");
 
             if len > best_len {
                 (*s).match_start = cur_match;
@@ -418,17 +329,6 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
  *       -------------------------------------------------
  */
 
-#[cfg(all(
-    feature = "unaligned_ok",
-    feature = "have_builtin_ctzl",
-    target_endian = "little",
-    not(any(target_arch = "arm", target_env = "msvc"))
-))]
-#[inline(always)]
-unsafe fn ctzl(value: c_ulong) -> c_uint {
-    value.trailing_zeros()
-}
-
 /* The count of trailing zeros only gives the first different byte on little endian machines. */
 #[cfg(all(
     feature = "unaligned_ok",
@@ -444,7 +344,7 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
     let strstart: c_uint = (*s).strstart;
     let mut chain_length: c_uint = (*s).max_chain_length; /* max hash chain length */
     let window: *mut c_uchar = (*s).window;
-    let mut scan: *mut c_uchar = window.add(strstart as usize); /* current string */
+    let scan: *mut c_uchar = window.add(strstart as usize); /* current string */
     let mut r#match: *mut c_uchar;                       /* matched string */
     let mut len: c_uint;                              /* length of current match */
     let mut best_len: c_uint = if (*s).prev_length != 0 { (*s).prev_length } else { 1 };     /* best match length so far */
@@ -512,43 +412,16 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
             break;
         }
 
-        /* It is not necessary to compare scan[2] and match[2] since they are
-         * always equal when the other bytes match, given that the hash keys
-         * are equal and that HASH_BITS >= 8. Compare 2 bytes at a time at
-         * strstart+3, +5, ... up to strstart+257. We check for insufficient
-         * lookahead only every 4th comparison; the 128th check will be made
-         * at strstart+257. If MAX_MATCH-2 is not a multiple of 8, it is
-         * necessary to put more guard bytes at the end of the window, or
-         * to check more often for insufficient lookahead.
-         */
-        scan = scan.add(2);
-        r#match = r#match.add(2);
-        Assert!(*scan == *r#match, c"match[2]?");
-        loop {
-            let sv: c_ulong = (scan as *const c_ulong).read_unaligned();
-            let mv: c_ulong = (r#match as *const c_ulong).read_unaligned();
-            let xor: c_ulong = sv ^ mv;
-            if xor != 0 {
-                let match_byte = ctzl(xor) as usize / 8;
-                scan = scan.add(match_byte);
-                break;
-            } else {
-                scan = scan.add(size_of::<c_ulong>());
-                r#match = r#match.add(size_of::<c_ulong>());
-            }
-            if scan >= strend {
-                break;
-            }
+        #[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64")))]
+        {
+            len = compare258_unaligned_64(scan, r#match) as c_uint;
+        }
+        #[cfg(all(any(feature = "have_builtin_ctz", target_env = "msvc"), not(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64")))))]
+        {
+            len = compare258_unaligned_32(scan, r#match) as c_uint;
         }
 
-        if scan > strend {
-            scan = strend;
-        }
-
-        Assert!(scan <= window.add((*s).window_size as usize - 1), c"wild scan");
-
-        len = (MAX_MATCH as c_int - strend.offset_from(scan) as c_int) as c_uint;
-        scan = strend.sub(MAX_MATCH as usize);
+        Assert!(scan.add(len as usize) <= window.add((*s).window_size as usize - 1), c"wild scan");
 
         if len > best_len {
             (*s).match_start = cur_match;
