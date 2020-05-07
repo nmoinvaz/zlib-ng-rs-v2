@@ -142,7 +142,7 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
 /* ARM 32-bit builds perform better, on average, with std2. */
 #[cfg(all(
     feature = "unaligned_ok",
-    not(any(all(feature = "have_builtin_ctzl", target_endian = "little", not(target_arch = "arm")), target_env = "msvc"))
+    not(any(all(any(feature = "have_builtin_ctz", feature = "have_builtin_ctzll"), target_endian = "little", not(target_arch = "arm")), target_env = "msvc"))
 ))]
 #[inline]
 pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uint {
@@ -332,7 +332,7 @@ pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uin
 /* The count of trailing zeros only gives the first different byte on little endian machines. */
 #[cfg(all(
     feature = "unaligned_ok",
-    any(all(feature = "have_builtin_ctzl", target_endian = "little", not(target_arch = "arm")), target_env = "msvc")
+    any(all(any(feature = "have_builtin_ctz", feature = "have_builtin_ctzll"), target_endian = "little", not(target_arch = "arm")), target_env = "msvc")
 ))]
 #[inline]
 pub unsafe fn longest_match(s: *mut deflate_state, mut cur_match: IPos) -> c_uint {
