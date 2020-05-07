@@ -171,7 +171,6 @@ if(WITH_SANITIZERS)
 endif()
 
 add_feature(have_builtin_ctz)
-add_feature(have_builtin_ctzl)
 add_feature(have_builtin_ctzll)
 
 add_debug_feature(zlib_debug)
