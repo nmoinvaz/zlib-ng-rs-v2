@@ -17,7 +17,6 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-use crate::compare258_sse::compare258_unaligned_sse4;
 use crate::deflate::block_state::*;
 use crate::deflate::*;
 use crate::functable::*;
@@ -63,8 +62,8 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
                 dist = (*s).strstart.wrapping_sub(hash_head);
 
                 if dist > 0 && dist - 1 < (*s).w_size - 1 {
-                    match_len = compare258_unaligned_sse4((*s).window.add((*s).strstart as usize),
-                                                          (*s).window.add(hash_head as usize)) as c_uint;
+                    match_len = (functable.get().compare258)((*s).window.add((*s).strstart as usize),
+                                                             (*s).window.add(hash_head as usize)) as c_uint;
 
                     if match_len >= MIN_MATCH {
                         if match_len > (*s).lookahead {
