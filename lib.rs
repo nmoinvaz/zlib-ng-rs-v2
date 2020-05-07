@@ -21,6 +21,9 @@ mod arm;
 #[path = "arch/arm/armfeature.rs"]
 mod armfeature;
 mod compare258;
+#[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
+#[path = "arch/x86/compare258_avx.rs"]
+mod compare258_avx;
 #[cfg(feature = "x86_sse42_cmp_str")]
 #[path = "arch/x86/compare258_sse.rs"]
 mod compare258_sse;

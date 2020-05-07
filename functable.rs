@@ -15,6 +15,8 @@ use crate::adler32::adler32_c;
 ))]
 use crate::adler32_neon::adler32_neon;
 use crate::compare258::*;
+#[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", all(feature = "x86_cpuid", target_env = "msvc"))))]
+use crate::compare258_avx::compare258_unaligned_avx2;
 #[cfg(feature = "x86_sse42_cmp_str")]
 use crate::compare258_sse::compare258_unaligned_sse4;
 #[cfg(target_endian = "big")]
@@ -209,6 +211,10 @@ unsafe fn compare258_stub(src0: *const c_uchar, src1: *const c_uchar) -> i32 {
         #[cfg(feature = "x86_sse42_cmp_str")]
         if x86_cpu_has_sse42 != 0 {
             table.compare258 = compare258_unaligned_sse4;
+        }
+        #[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", all(feature = "x86_cpuid", target_env = "msvc"))))]
+        if x86_cpu_has_avx2 != 0 {
+            table.compare258 = compare258_unaligned_avx2;
         }
     }
 
