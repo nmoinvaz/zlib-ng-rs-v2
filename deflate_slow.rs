@@ -8,7 +8,6 @@ use crate::deflate::block_state::*;
 use crate::deflate::*;
 use crate::deflate_p::*;
 use crate::functable::*;
-use crate::match_p::longest_match;
 use crate::trees::*;
 use crate::zutil::*;
 use core::ffi::{c_int, c_uchar, c_uint};
@@ -66,7 +65,7 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
              * of window index 0 (in particular we have to avoid a match
              * of the string with itself at the start of the input file).
              */
-            (*s).match_length = longest_match(s, hash_head);
+            (*s).match_length = (functable.get().longest_match)(s, hash_head) as c_uint;
             /* longest_match() sets match_start */
 
             if (*s).match_length <= 5 && ((*s).strategy == Z_FILTERED ||
