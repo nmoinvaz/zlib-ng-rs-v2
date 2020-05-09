@@ -3,7 +3,10 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
+use crate::deflate::*;
 use crate::fallback_builtins::ctz;
+use crate::match_p::*;
+use crate::zutil::*;
 #[cfg(target_arch = "x86")]
 use core::arch::x86::*;
 #[cfg(target_arch = "x86_64")]
@@ -11,8 +14,9 @@ use core::arch::x86_64::*;
 use core::ffi::{c_int, c_uchar, c_uint};
 
 /* UNALIGNED_OK, AVX2 intrinsic comparison */
+#[inline]
 #[target_feature(enable = "avx2")]
-pub unsafe fn compare258_unaligned_avx2(mut src0: *const c_uchar, mut src1: *const c_uchar) -> i32 {
+unsafe fn compare258_unaligned_avx2_static(mut src0: *const c_uchar, mut src1: *const c_uchar) -> i32 {
     let src0start: *const c_uchar = src0;
     let src0end: *const c_uchar = src0.add(256);
 
@@ -54,3 +58,10 @@ pub unsafe fn compare258_unaligned_avx2(mut src0: *const c_uchar, mut src1: *con
 
     src0.offset_from(src0start) as i32
 }
+
+#[target_feature(enable = "avx2")]
+pub unsafe fn compare258_unaligned_avx2(src0: *const c_uchar, src1: *const c_uchar) -> i32 {
+    compare258_unaligned_avx2_static(src0, src1)
+}
+
+match_p!(#[target_feature(enable = "avx2")] longest_match_unaligned_avx2, compare258_unaligned_avx2_static);
