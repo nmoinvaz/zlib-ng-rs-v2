@@ -4,7 +4,7 @@ pub type bestcmp_t = u16;
 pub type bestcmp_t = u8;
 
 macro_rules! match_p {
-    ($(#[$attr:meta])* $LONGEST_MATCH:ident, $COMPARE258:ident) => {
+    ($(#[$attr:meta])* $LONGEST_MATCH:ident, $COMPARE256:ident, $COMPARE258:ident) => {
         /*
          * Set match_start to the longest match starting at the given string and
          * return its length. Matches shorter or equal to prev_length are discarded,
@@ -92,7 +92,15 @@ macro_rules! match_p {
                     break;
                 }
 
-                len = $COMPARE258(scan, r#match) as c_uint;
+                #[cfg(feature = "unaligned_ok")]
+                {
+                    len = ($COMPARE256(scan.add(2), r#match.add(2)) + 2) as c_uint;
+                }
+                #[cfg(not(feature = "unaligned_ok"))]
+                {
+                    len = $COMPARE258(scan, r#match) as c_uint;
+                }
+
                 Assert!(scan.add(len as usize) <= window.add((*s).window_size as usize - 1), c"wild scan");
 
                 if len > best_len {
