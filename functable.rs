@@ -16,9 +16,9 @@ use crate::adler32::adler32_c;
 use crate::adler32_neon::adler32_neon;
 use crate::compare258::*;
 #[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", all(feature = "x86_cpuid", target_env = "msvc"))))]
-use crate::compare258_avx::compare258_unaligned_avx2;
+use crate::compare258_avx::{compare258_unaligned_avx2, longest_match_unaligned_avx2};
 #[cfg(feature = "x86_sse42_cmp_str")]
-use crate::compare258_sse::compare258_unaligned_sse4;
+use crate::compare258_sse::{compare258_unaligned_sse4, longest_match_unaligned_sse4};
 #[cfg(target_endian = "big")]
 use crate::crc32::crc32_big;
 use crate::crc32::crc32_generic;
@@ -53,6 +53,7 @@ pub struct functable_s {
     pub crc32: unsafe fn(crc: u32, buf: *const c_uchar, len: u64) -> u32,
     pub slide_hash: unsafe fn(s: *mut deflate_state),
     pub compare258: unsafe fn(src0: *const c_uchar, src1: *const c_uchar) -> i32,
+    pub longest_match: unsafe fn(s: *mut deflate_state, cur_match: IPos) -> i32,
 }
 
 thread_local! {
@@ -64,6 +65,7 @@ thread_local! {
             crc32: crc32_stub,
             slide_hash: slide_hash_stub,
             compare258: compare258_stub,
+            longest_match: longest_match_stub,
         })
     };
 }
@@ -220,4 +222,36 @@ unsafe fn compare258_stub(src0: *const c_uchar, src1: *const c_uchar) -> i32 {
 
     functable.set(table);
     (table.compare258)(src0, src1)
+}
+
+unsafe fn longest_match_stub(s: *mut deflate_state, cur_match: IPos) -> i32 {
+    let mut table: functable_s = functable.get();
+    table.longest_match = longest_match_c;
+
+    #[cfg(feature = "unaligned_ok")]
+    {
+        #[cfg(any(feature = "have_builtin_ctzll", all(feature = "x86_cpuid", target_env = "msvc", target_arch = "x86_64")))]
+        {
+            table.longest_match = longest_match_unaligned_64;
+        }
+        #[cfg(all(any(feature = "have_builtin_ctz", all(feature = "x86_cpuid", target_env = "msvc")), not(any(feature = "have_builtin_ctzll", all(feature = "x86_cpuid", target_env = "msvc", target_arch = "x86_64")))))]
+        {
+            table.longest_match = longest_match_unaligned_32;
+        }
+        #[cfg(not(any(any(feature = "have_builtin_ctz", all(feature = "x86_cpuid", target_env = "msvc")), any(feature = "have_builtin_ctzll", all(feature = "x86_cpuid", target_env = "msvc", target_arch = "x86_64")))))]
+        {
+            table.longest_match = longest_match_unaligned_16;
+        }
+        #[cfg(feature = "x86_sse42_cmp_str")]
+        if x86_cpu_has_sse42 != 0 {
+            table.longest_match = longest_match_unaligned_sse4;
+        }
+        #[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", all(feature = "x86_cpuid", target_env = "msvc"))))]
+        if x86_cpu_has_avx2 != 0 {
+            table.longest_match = longest_match_unaligned_avx2;
+        }
+    }
+
+    functable.set(table);
+    (table.longest_match)(s, cur_match)
 }
