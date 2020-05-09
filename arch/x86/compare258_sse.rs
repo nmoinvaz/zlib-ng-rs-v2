@@ -15,8 +15,11 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
+use crate::deflate::*;
+use crate::match_p::*;
+use crate::zutil::*;
 use core::arch::asm;
-use core::ffi::c_uchar;
+use core::ffi::{c_uchar, c_uint};
 
 macro_rules! compare258_asm {
     ($ax:tt, $cx:tt, $dx:tt, $src0:expr, $src1:expr) => {{
@@ -61,9 +64,18 @@ macro_rules! compare258_asm {
 }
 
 /* UNALIGNED_OK, SSE4.2 intrinsic comparison */
-pub unsafe fn compare258_unaligned_sse4(src0: *const c_uchar, src1: *const c_uchar) -> i32 {
+#[inline]
+#[target_feature(enable = "sse4.2")]
+unsafe fn compare258_unaligned_sse4_static(src0: *const c_uchar, src1: *const c_uchar) -> i32 {
     #[cfg(target_arch = "x86")]
     return compare258_asm!("eax", "ecx", "edx", src0, src1);
     #[cfg(target_arch = "x86_64")]
     return compare258_asm!("rax", "rcx", "rdx", src0, src1);
 }
+
+#[target_feature(enable = "sse4.2")]
+pub unsafe fn compare258_unaligned_sse4(src0: *const c_uchar, src1: *const c_uchar) -> i32 {
+    compare258_unaligned_sse4_static(src0, src1)
+}
+
+match_p!(#[target_feature(enable = "sse4.2")] longest_match_unaligned_sse4, compare258_unaligned_sse4_static);
