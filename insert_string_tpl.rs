@@ -27,7 +27,6 @@ macro_rules! insert_string_tpl {
          * of the hash chain (the most recent string with same hash key). Return
          * the previous length of the hash chain.
          */
-
         $(#[$attr])*
         pub unsafe fn $QUICK_INSERT_STRING(s: *mut deflate_state, str: Pos) -> Pos {
             let head: Pos;
@@ -66,7 +65,6 @@ macro_rules! insert_string_tpl {
          *    input characters and the first MIN_MATCH bytes of str are valid
          *    (except for the last MIN_MATCH-1 bytes of the input file).
          */
-
         $(#[$attr])*
         pub unsafe fn $INSERT_STRING(s: *mut deflate_state, str: Pos, count: c_uint) -> Pos {
             let mut idx: Pos;
