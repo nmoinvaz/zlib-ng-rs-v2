@@ -199,7 +199,7 @@ unsafe fn test_gzio(
             println!("gzgets(): {}", string(uncompr).to_string_lossy());
         }
         pos = gzoffset(file);
-        if pos as usize != comprLen + 10 {
+        if pos < 0 || pos as usize != comprLen + 10 {
             eprintln!("gzoffset err: wrong offset at end");
             exit(1);
         }
@@ -322,10 +322,18 @@ unsafe fn test_large_deflate(compr: &mut [c_uchar], uncompr: &mut [c_uchar], zng
     #[cfg(not(feature = "zlib_compat"))]
     let mut strategy: c_int = -1;
     #[cfg(not(feature = "zlib_compat"))]
-    let mut params = [
-        zng_deflate_param_value { param: Z_DEFLATE_LEVEL, buf: &raw mut level as *mut c_void, size: size_of_val(&level), status: 0 },
-        zng_deflate_param_value { param: Z_DEFLATE_STRATEGY, buf: &raw mut strategy as *mut c_void, size: size_of_val(&strategy), status: 0 },
-    ];
+    let mut params: [zng_deflate_param_value; 2] = std::mem::zeroed();
+
+    #[cfg(not(feature = "zlib_compat"))]
+    {
+        params[0].param = Z_DEFLATE_LEVEL;
+        params[0].buf = &raw mut level as *mut c_void;
+        params[0].size = size_of_val(&level);
+
+        params[1].param = Z_DEFLATE_STRATEGY;
+        params[1].buf = &raw mut strategy as *mut c_void;
+        params[1].size = size_of_val(&strategy);
+    }
 
     c_stream.zalloc = zalloc;
     c_stream.zfree = zfree;
