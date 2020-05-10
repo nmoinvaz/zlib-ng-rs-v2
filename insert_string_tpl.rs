@@ -30,20 +30,21 @@ macro_rules! insert_string_tpl {
         $(#[$attr])*
         pub unsafe fn $QUICK_INSERT_STRING(s: *mut deflate_state, str: Pos) -> Pos {
             let head: Pos;
+            let strstart: *mut u8 = (*s).window.add(str as usize);
             let val: u32;
             let hm: u32;
             let mut h: u32 = 0;
 
             #[cfg(feature = "unaligned_ok")]
             {
-                val = ((*s).window.add(str as usize) as *const u32).read_unaligned();
+                val = (strstart as *const u32).read_unaligned();
             }
             #[cfg(not(feature = "unaligned_ok"))]
             {
-                val = *(*s).window.add(str as usize) as u32
-                    | (*(*s).window.add(str as usize + 1) as u32) << 8
-                    | (*(*s).window.add(str as usize + 2) as u32) << 16
-                    | (*(*s).window.add(str as usize + 3) as u32) << 24;
+                val = *strstart as u32
+                    | (*strstart.add(1) as u32) << 8
+                    | (*strstart.add(2) as u32) << 16
+                    | (*strstart.add(3) as u32) << 24;
             }
 
             UPDATE_HASH!(s, h, val);
