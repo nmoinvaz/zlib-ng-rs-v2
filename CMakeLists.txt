@@ -35,6 +35,7 @@ include(CMakeDependentOption)
 include(FeatureSummary)
 
 include(cmake/archdetect.cmake)
+include(cmake/detect-sanitizer.cmake)
 
 if(CMAKE_TOOLCHAIN_FILE)
     message(STATUS "Using CMake toolchain: ${CMAKE_TOOLCHAIN_FILE}")
@@ -158,16 +159,12 @@ if(NOT HAVE_STRERROR)
     add_feature(no_strerror)
 endif()
 
-if(WITH_SANITIZERS AND WITH_MSAN)
+if(WITH_MSAN AND WITH_SANITIZERS)
     message(FATAL_ERROR "Memory sanitizer is incompatible with address sanitizer")
-endif()
-
-if(WITH_MSAN)
-    add_sanitizer("Memory" "-Z sanitizer=memory" STATUS)
-endif()
-
-if(WITH_SANITIZERS)
-    add_sanitizer("Address" "-Z sanitizer=address" STATUS)
+elseif(WITH_MSAN)
+    add_memory_sanitizer_check()
+elseif(WITH_SANITIZERS)
+    add_sanitizer_checks()
 endif()
 
 if(NOT CMAKE_C_COMPILER_ID STREQUAL "MSVC")
