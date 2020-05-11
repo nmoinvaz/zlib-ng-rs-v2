@@ -158,16 +158,8 @@ if(NOT HAVE_STRERROR)
     add_feature(no_strerror)
 endif()
 
-if(WITH_SANITIZERS AND WITH_MSAN)
+if(WITH_MSAN AND WITH_SANITIZERS)
     message(FATAL_ERROR "Memory sanitizer is incompatible with address sanitizer")
-endif()
-
-if(WITH_MSAN)
-    add_sanitizer("Memory" "-Z sanitizer=memory" STATUS)
-endif()
-
-if(WITH_SANITIZERS)
-    add_sanitizer("Address" "-Z sanitizer=address" STATUS)
 endif()
 
 add_feature(have_builtin_ctz)
