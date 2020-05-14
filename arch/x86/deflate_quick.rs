@@ -61,7 +61,7 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
                 hash_head = (functable.get().quick_insert_string)(s, (*s).strstart as Pos) as IPos;
                 dist = (*s).strstart.wrapping_sub(hash_head);
 
-                if dist > 0 && dist - 1 < (*s).w_size - 1 {
+                if dist > 0 && dist < MAX_DIST!(s) {
                     match_len = (functable.get().compare258)((*s).window.add((*s).strstart as usize),
                                                              (*s).window.add(hash_head as usize)) as c_uint;
 
@@ -73,6 +73,8 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
                         if match_len > MAX_MATCH {
                             match_len = MAX_MATCH;
                         }
+
+                        check_match(s, (*s).strstart, hash_head, match_len as c_int);
 
                         zng_tr_emit_dist(s, &raw const static_ltree as *const ct_data, &raw const static_dtree as *const ct_data,
                                          match_len - MIN_MATCH, dist);
