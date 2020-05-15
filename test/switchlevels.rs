@@ -9,6 +9,18 @@ use std::mem::zeroed;
 use std::process::ExitCode;
 use z::zlib::*;
 
+/* The C runtime, which the library uses, translates the line ends of these streams by default. */
+#[cfg(any(windows, target_os = "cygwin"))]
+fn set_binary_mode(fd: c_int) {
+    unsafe extern "C" {
+        fn _setmode(fd: c_int, mode: c_int) -> c_int;
+    }
+    const O_BINARY: c_int = if cfg!(windows) { 0x8000 } else { 0x10000 };
+    unsafe { _setmode(fd, O_BINARY) };
+}
+#[cfg(not(any(windows, target_os = "cygwin")))]
+fn set_binary_mode(_fd: c_int) {}
+
 fn read_all(buf: &mut [u8]) -> bool {
     let mut total_read = 0;
     while total_read < buf.len() {
@@ -71,6 +83,8 @@ unsafe fn compress_chunk(strm: &mut z_stream, level: c_int, size: c_int, last: b
 fn main() -> ExitCode {
     let argv: Vec<c_int> = args().map(|arg| arg.parse().unwrap_or(0)).collect();
     let mut ret = ExitCode::FAILURE;
+    set_binary_mode(0);
+    set_binary_mode(1);
     unsafe {
         let mut strm: z_stream = zeroed();
         let err: c_int = deflateInit2(&mut strm, Z_DEFAULT_COMPRESSION, Z_DEFLATED, MAX_WBITS + 16, 8, Z_DEFAULT_STRATEGY);
