@@ -49,21 +49,28 @@ fn write_all(buf: &[u8]) -> bool {
 }
 
 unsafe fn compress_chunk(strm: &mut z_stream, level: c_int, size: c_int, last: bool) -> bool {
-    let mut err: c_int = deflateParams(strm, level, Z_DEFAULT_STRATEGY);
+    let mut err: c_int = 0;
+    let compsize: c_ulong;
+    let mut buf: Vec<u8>;
+
+    err = deflateParams(strm, level, Z_DEFAULT_STRATEGY);
     if err != Z_OK {
         eprintln!("deflateParams() failed with code {}", err);
         return false;
     }
-    let compsize: c_ulong = 100 + 2 * deflateBound(strm, size as c_ulong);
-    let mut buf: Vec<u8> = vec![0; size as usize + compsize as usize];
+
+    compsize = 100 + 2 * deflateBound(strm, size as c_ulong);
+    buf = vec![0; size as usize + compsize as usize];
     let (input, output) = buf.split_at_mut(size as usize);
     if !read_all(input) {
         return false;
     }
+
     strm.next_in = input.as_ptr();
     strm.avail_in = size as c_uint;
     strm.next_out = output.as_mut_ptr();
     strm.avail_out = compsize as c_uint;
+
     err = deflate(strm, if last { Z_FINISH } else { Z_SYNC_FLUSH });
     if (!last && err != Z_OK) || (last && err != Z_STREAM_END) {
         eprintln!("deflate() failed with code {}", err);
@@ -86,8 +93,10 @@ fn main() -> ExitCode {
     set_binary_mode(0);
     set_binary_mode(1);
     unsafe {
+        let mut err: c_int = 0;
         let mut strm: z_stream = zeroed();
-        let err: c_int = deflateInit2(&mut strm, Z_DEFAULT_COMPRESSION, Z_DEFLATED, MAX_WBITS + 16, 8, Z_DEFAULT_STRATEGY);
+
+        err = deflateInit2(&mut strm, Z_DEFAULT_COMPRESSION, Z_DEFLATED, MAX_WBITS + 16, 8, Z_DEFAULT_STRATEGY);
         if err != Z_OK {
             eprintln!("deflateInit() failed with code {}", err);
             return ret;
