@@ -845,10 +845,10 @@ pub unsafe fn zng_tr_stored_block(
     sent_bits_add!(s, 32);
     if stored_len != 0 {
         core::ptr::copy_nonoverlapping(buf, (*s).pending_buf.add((*s).pending as usize), stored_len as usize);
+        (*s).pending += stored_len as c_uint;
+        cmpr_bits_add!(s, stored_len << 3);
+        sent_bits_add!(s, stored_len << 3);
     }
-    (*s).pending += stored_len as c_uint;
-    cmpr_bits_add!(s, stored_len << 3);
-    sent_bits_add!(s, stored_len << 3);
 }
 
 /* ===========================================================================
