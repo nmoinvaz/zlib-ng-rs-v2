@@ -208,7 +208,6 @@ pub unsafe fn zng_emit_end_block(s: *mut deflate_state, ltree: *const ct_data, l
     send_code!(s, END_BLOCK, ltree, bi_buf, bi_valid);
     (*s).bi_valid = bi_valid as c_int;
     (*s).bi_buf = bi_buf;
-    (*s).block_open = 0;
     Tracev!("\n+++ Emit End Block: Last: {} Pending: {} Total Out: {}\n",
         last, (*s).pending, (*(*s).strm).total_out);
 }
@@ -240,7 +239,6 @@ pub unsafe fn zng_tr_emit_tree(s: *mut deflate_state, r#type: c_int, last: c_int
     cmpr_bits_add!(s, 3);
     (*s).bi_valid = bi_valid as c_int;
     (*s).bi_buf = bi_buf;
-    (*s).block_open = 1;
     Tracev!("\n--- Emit Tree: Last: {}\n", last);
 }
 
