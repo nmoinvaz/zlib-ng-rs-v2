@@ -33,6 +33,7 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
     if (*s).block_open == 0 {
         last = if flush == Z_FINISH { 1 } else { 0 };
         zng_tr_emit_tree(s, STATIC_TREES, last);
+        (*s).block_open = 1;
     }
 
     'main: loop {
@@ -48,6 +49,7 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
                 fill_window(s);
                 if (*s).lookahead < MIN_LOOKAHEAD && flush == Z_NO_FLUSH {
                     zng_tr_emit_end_block(s, &raw const static_ltree as *const ct_data, 0);
+                    (*s).block_open = 0;
                     (*s).block_start = (*s).strstart as core::ffi::c_long;
                     flush_pending((*s).strm);
                     return need_more;
@@ -102,6 +104,7 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
 
     last = if flush == Z_FINISH { 1 } else { 0 };
     zng_tr_emit_end_block(s, &raw const static_ltree as *const ct_data, last);
+    (*s).block_open = 0;
     (*s).block_start = (*s).strstart as core::ffi::c_long;
     flush_pending((*s).strm);
 
