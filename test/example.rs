@@ -279,7 +279,7 @@ unsafe fn test_inflate(compr: &mut [c_uchar], uncompr: &mut [c_uchar]) {
     d_stream.zfree = zfree;
     d_stream.opaque = std::ptr::null_mut();
 
-    d_stream.next_in = compr.as_mut_ptr();
+    d_stream.next_in = compr.as_ptr();
     d_stream.avail_in = 0;
     d_stream.next_out = uncompr.as_mut_ptr();
     d_stream.total_in = 0;
@@ -348,7 +348,7 @@ unsafe fn test_large_deflate(compr: &mut [c_uchar], uncompr: &mut [c_uchar], zng
     /* At this point, uncompr is still mostly zeroes, so it should compress
      * very well:
      */
-    c_stream.next_in = uncompr.as_mut_ptr();
+    c_stream.next_in = uncompr.as_ptr();
     c_stream.avail_in = uncompr.len() as c_uint;
     err = deflate(&mut c_stream, Z_NO_FLUSH);
     CHECK_ERR!(err, "deflate");
@@ -382,7 +382,7 @@ unsafe fn test_large_deflate(compr: &mut [c_uchar], uncompr: &mut [c_uchar], zng
     } else {
         deflateParams(&mut c_stream, Z_NO_COMPRESSION, Z_DEFAULT_STRATEGY);
     }
-    c_stream.next_in = compr.as_mut_ptr();
+    c_stream.next_in = compr.as_ptr();
     diff = c_stream.next_out.offset_from(compr.as_ptr()) as c_uint;
     c_stream.avail_in = diff;
     err = deflate(&mut c_stream, Z_NO_FLUSH);
@@ -415,7 +415,7 @@ unsafe fn test_large_deflate(compr: &mut [c_uchar], uncompr: &mut [c_uchar], zng
     } else {
         deflateParams(&mut c_stream, Z_BEST_COMPRESSION, Z_FILTERED);
     }
-    c_stream.next_in = uncompr.as_mut_ptr();
+    c_stream.next_in = uncompr.as_ptr();
     c_stream.avail_in = uncompr.len() as c_uint;
     err = deflate(&mut c_stream, Z_NO_FLUSH);
     CHECK_ERR!(err, "deflate");
@@ -442,7 +442,7 @@ unsafe fn test_large_inflate(compr: &mut [c_uchar], uncompr: &mut [c_uchar]) {
     d_stream.zfree = zfree;
     d_stream.opaque = std::ptr::null_mut();
 
-    d_stream.next_in = compr.as_mut_ptr();
+    d_stream.next_in = compr.as_ptr();
     d_stream.avail_in = compr.len() as c_uint;
     d_stream.total_in = 0;
     d_stream.total_out = 0;
@@ -519,7 +519,7 @@ unsafe fn test_sync(compr: &mut [c_uchar], uncompr: &mut [c_uchar]) {
     d_stream.zfree = zfree;
     d_stream.opaque = std::ptr::null_mut();
 
-    d_stream.next_in = compr.as_mut_ptr();
+    d_stream.next_in = compr.as_ptr();
     d_stream.avail_in = 2; /* just read the zlib header */
 
     err = inflateInit(&mut d_stream);
@@ -594,7 +594,7 @@ unsafe fn test_dict_inflate(compr: &mut [c_uchar], uncompr: &mut [c_uchar]) {
     d_stream.zfree = zfree;
     d_stream.opaque = std::ptr::null_mut();
     d_stream.adler = 0;
-    d_stream.next_in = compr.as_mut_ptr();
+    d_stream.next_in = compr.as_ptr();
     d_stream.avail_in = compr.len() as c_uint;
 
     err = inflateInit(&mut d_stream);
