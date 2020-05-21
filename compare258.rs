@@ -59,9 +59,6 @@ unsafe fn compare258_c_static(mut src0: *const c_uchar, mut src1: *const c_uchar
     }
     src0 = src0.add(1);
     src1 = src1.add(1);
-    if *src0 != *src1 {
-        return 2;
-    }
 
     compare256_c_static(src0, src1) + 2
 }
@@ -155,21 +152,12 @@ unsafe fn compare256_unaligned_32_static(mut src0: *const c_uchar, mut src1: *co
 
 #[cfg(all(feature = "unaligned_ok", any(feature = "have_builtin_ctz", target_env = "msvc")))]
 #[inline]
-unsafe fn compare258_unaligned_32_static(mut src0: *const c_uchar, mut src1: *const c_uchar) -> i32 {
+unsafe fn compare258_unaligned_32_static(src0: *const c_uchar, src1: *const c_uchar) -> i32 {
     if (src0 as *const u16).read_unaligned() != (src1 as *const u16).read_unaligned() {
         return (*src0 == *src1) as i32;
     }
 
-    src0 = src0.add(2);
-    src1 = src1.add(2);
-    if *src0 != *src1 {
-        return 2;
-    }
-    if *src0.add(1) != *src1.add(1) {
-        return 3;
-    }
-
-    compare256_unaligned_32_static(src0, src1) + 2
+    compare256_unaligned_32_static(src0.add(2), src1.add(2)) + 2
 }
 
 #[cfg(all(feature = "unaligned_ok", any(feature = "have_builtin_ctz", target_env = "msvc")))]
@@ -209,21 +197,12 @@ unsafe fn compare256_unaligned_64_static(mut src0: *const c_uchar, mut src1: *co
 
 #[cfg(all(feature = "unaligned_ok", any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64"))))]
 #[inline]
-unsafe fn compare258_unaligned_64_static(mut src0: *const c_uchar, mut src1: *const c_uchar) -> i32 {
+unsafe fn compare258_unaligned_64_static(src0: *const c_uchar, src1: *const c_uchar) -> i32 {
     if (src0 as *const u16).read_unaligned() != (src1 as *const u16).read_unaligned() {
         return (*src0 == *src1) as i32;
     }
 
-    src0 = src0.add(2);
-    src1 = src1.add(2);
-    if *src0 != *src1 {
-        return 2;
-    }
-    if *src0.add(1) != *src1.add(1) {
-        return 3;
-    }
-
-    compare256_unaligned_64_static(src0, src1) + 2
+    compare256_unaligned_64_static(src0.add(2), src1.add(2)) + 2
 }
 
 #[cfg(all(feature = "unaligned_ok", any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64"))))]
