@@ -64,22 +64,12 @@ unsafe fn compare256_unaligned_sse4_static(mut src0: *const c_uchar, mut src1: *
 
 #[inline]
 #[target_feature(enable = "sse4.2")]
-unsafe fn compare258_unaligned_sse4_static(mut src0: *const c_uchar, mut src1: *const c_uchar) -> i32 {
+unsafe fn compare258_unaligned_sse4_static(src0: *const c_uchar, src1: *const c_uchar) -> i32 {
     if (src0 as *const u16).read_unaligned() != (src1 as *const u16).read_unaligned() {
         return (*src0 == *src1) as i32;
     }
 
-    src0 = src0.add(2);
-    src1 = src1.add(2);
-
-    if *src0 != *src1 {
-        return 2;
-    }
-    if *src0.add(1) != *src1.add(1) {
-        return 3;
-    }
-
-    compare256_unaligned_sse4_static(src0, src1) + 2
+    compare256_unaligned_sse4_static(src0.add(2), src1.add(2)) + 2
 }
 
 #[target_feature(enable = "sse4.2")]
