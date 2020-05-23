@@ -82,9 +82,9 @@ unsafe fn test_gzio(
         let mut err: c_int = 0;
         let read: usize;
         let len: usize = hello.count_bytes() + 1;
-        let comprLen: usize;
+        let comprLen: z_off64_t;
         let mut file: gzFile;
-        let mut pos: z_off_t;
+        let mut pos: z_off64_t;
 
         /* Write gz file with test data */
         file = gzopen(fname.as_ptr(), c"wb".as_ptr());
@@ -121,7 +121,7 @@ unsafe fn test_gzio(
             eprintln!("gzflush err: {}", CStr::from_ptr(gzerror(file, &mut err)).to_string_lossy());
             exit(1);
         }
-        comprLen = gzoffset(file) as usize;
+        comprLen = gzoffset(file) as z_off64_t;
         if comprLen <= 0 {
             eprintln!("gzoffset err: {}", CStr::from_ptr(gzerror(file, &mut err)).to_string_lossy());
             exit(1);
@@ -152,8 +152,8 @@ unsafe fn test_gzio(
             exit(1);
         }
         /* Seek backwards mid-string and check char reading with gzgetc and gzungetc */
-        pos = gzseek(file, -22, SEEK_CUR) as z_off_t;
-        if pos != 6 || gztell(file) as z_off_t != pos {
+        pos = gzseek(file, -22, SEEK_CUR) as z_off64_t;
+        if pos != 6 || gztell(file) as z_off64_t != pos {
             eprintln!("gzseek error, pos={}, gztell={}", pos, gztell(file));
             exit(1);
         }
@@ -179,8 +179,8 @@ unsafe fn test_gzio(
             println!("gzgets() after gzseek: {}", string(uncompr).to_string_lossy());
         }
         /* Seek to second hello, hello! string */
-        pos = gzseek(file, 14, SEEK_SET) as z_off_t;
-        if pos != 14 || gztell(file) as z_off_t != pos {
+        pos = gzseek(file, 14, SEEK_SET) as z_off64_t;
+        if pos != 14 || gztell(file) as z_off64_t != pos {
             eprintln!("gzseek error, pos={}, gztell={}", pos, gztell(file));
             exit(1);
         }
@@ -198,8 +198,8 @@ unsafe fn test_gzio(
         } else {
             println!("gzgets(): {}", string(uncompr).to_string_lossy());
         }
-        pos = gzoffset(file) as z_off_t;
-        if pos < 0 || pos as usize != comprLen + 10 {
+        pos = gzoffset(file) as z_off64_t;
+        if pos < 0 || pos != comprLen + 10 {
             eprintln!("gzoffset err: wrong offset at end");
             exit(1);
         }
