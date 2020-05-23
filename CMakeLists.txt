@@ -171,12 +171,12 @@ if(BASEARCH_X86_FOUND)
 
     # Check whether compiler supports SSE4 CRC inline asm
     check_target_feature(sse4.2 HAVE_SSE42CRC_INLINE_ASM)
-    # Check whether compiler supports SSE4 CRC instrinics
+    # Check whether compiler supports SSE4 CRC intrinsics
     check_target_feature(sse4.2 HAVE_SSE42CRC_INTRIN)
     # Check whether compiler supports SSE4.2 compare string instrinics
     check_target_feature(sse4.2 HAVE_SSE42CMPSTR_INTRIN)
 
-    # Check whether compiler supports PCLMULQDQ intrinics
+    # Check whether compiler supports PCLMULQDQ intrinsics
     if(NOT (APPLE AND ${ARCH} MATCHES "i386"))
         # The pclmul code currently crashes on Mac in 32bit mode. Avoid for now.
         check_target_feature(pclmulqdq HAVE_PCLMULQDQ_INTRIN)
