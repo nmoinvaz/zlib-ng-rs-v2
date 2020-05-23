@@ -218,7 +218,7 @@ unsafe fn inflateStateCheck(strm: *mut z_stream) -> bool {
 
 #[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_inflateResetKeep"))]
-pub unsafe extern "C" fn inflateResetKeep(strm: *mut z_stream) -> c_int {
+pub unsafe extern "C" fn inflateResetKeep(strm: *mut z_stream) -> i32 {
     let state: *mut inflate_state;
 
     if inflateStateCheck(strm) {
@@ -253,7 +253,7 @@ pub unsafe extern "C" fn inflateResetKeep(strm: *mut z_stream) -> c_int {
 
 #[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_inflateReset"))]
-pub unsafe extern "C" fn inflateReset(strm: *mut z_stream) -> c_int {
+pub unsafe extern "C" fn inflateReset(strm: *mut z_stream) -> i32 {
     let state: *mut inflate_state;
 
     if inflateStateCheck(strm) {
@@ -268,7 +268,7 @@ pub unsafe extern "C" fn inflateReset(strm: *mut z_stream) -> c_int {
 
 #[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_inflateReset2"))]
-pub unsafe extern "C" fn inflateReset2(strm: *mut z_stream, mut windowBits: c_int) -> c_int {
+pub unsafe extern "C" fn inflateReset2(strm: *mut z_stream, mut windowBits: i32) -> i32 {
     let wrap: c_int;
     let state: *mut inflate_state;
 
@@ -309,11 +309,11 @@ pub unsafe extern "C" fn inflateReset2(strm: *mut z_stream, mut windowBits: c_in
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_inflateInit2_"))]
 pub unsafe extern "C" fn inflateInit2_(
     strm: *mut z_stream,
-    windowBits: c_int,
+    windowBits: i32,
     version: *const c_char,
-    stream_size: c_int,
-) -> c_int {
-    let ret: c_int;
+    stream_size: i32,
+) -> i32 {
+    let ret: i32;
     let state: *mut inflate_state;
 
     #[cfg(feature = "x86_cpuid")]
@@ -355,13 +355,13 @@ pub unsafe extern "C" fn inflateInit2_(
 
 #[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_inflateInit_"))]
-pub unsafe extern "C" fn inflateInit_(strm: *mut z_stream, version: *const c_char, stream_size: c_int) -> c_int {
+pub unsafe extern "C" fn inflateInit_(strm: *mut z_stream, version: *const c_char, stream_size: i32) -> i32 {
     inflateInit2_(strm, DEF_WBITS, version, stream_size)
 }
 
 #[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_inflatePrime"))]
-pub unsafe extern "C" fn inflatePrime(strm: *mut z_stream, bits: c_int, mut value: c_int) -> c_int {
+pub unsafe extern "C" fn inflatePrime(strm: *mut z_stream, bits: i32, mut value: i32) -> i32 {
     let state: *mut inflate_state;
 
     if inflateStateCheck(strm) {
@@ -446,7 +446,7 @@ pub unsafe fn inflate_ensure_window(state: *mut inflate_state) -> c_int {
    output will fall in the output data, making match copies simpler and faster.
    The advantage may be dependent on the size of the processor's data caches.
  */
-unsafe fn updatewindow(strm: *mut z_stream, end: *const c_uchar, mut copy: u32) -> c_int {
+unsafe fn updatewindow(strm: *mut z_stream, end: *const u8, mut copy: u32) -> i32 {
     let state: *mut inflate_state;
     let mut dist: u32;
 
@@ -569,7 +569,7 @@ unsafe fn updatewindow(strm: *mut z_stream, end: *const c_uchar, mut copy: u32) 
 
 #[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_inflate"))]
-pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
+pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
     let state: *mut inflate_state;
     let mut next: *const c_uchar; /* next input */
     let mut put: *mut c_uchar;  /* next output */
@@ -584,7 +584,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
     let mut here: code;         /* current decoding table entry */
     let mut last: code;         /* parent table entry */
     let mut len: c_uint;        /* length to copy for repeats, bits to drop */
-    let mut ret: c_int;         /* return code */
+    let mut ret: i32;           /* return code */
     #[cfg(not(feature = "no_gzip"))]
     let mut hbuf: [c_uchar; 4] = [0; 4]; /* buffer for gzip header crc calculation */
     static order: [u16; 19] = /* permutation of code lengths */
@@ -1448,7 +1448,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
 
 #[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_inflateEnd"))]
-pub unsafe extern "C" fn inflateEnd(strm: *mut z_stream) -> c_int {
+pub unsafe extern "C" fn inflateEnd(strm: *mut z_stream) -> i32 {
     let state: *mut inflate_state;
     if inflateStateCheck(strm) {
         return Z_STREAM_ERROR;
@@ -1465,7 +1465,7 @@ pub unsafe extern "C" fn inflateEnd(strm: *mut z_stream) -> c_int {
 
 #[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_inflateGetDictionary"))]
-pub unsafe extern "C" fn inflateGetDictionary(strm: *mut z_stream, dictionary: *mut c_uchar, dictLength: *mut c_uint) -> c_int {
+pub unsafe extern "C" fn inflateGetDictionary(strm: *mut z_stream, dictionary: *mut u8, dictLength: *mut u32) -> i32 {
     let state: *mut inflate_state;
 
     /* check state */
@@ -1487,10 +1487,10 @@ pub unsafe extern "C" fn inflateGetDictionary(strm: *mut z_stream, dictionary: *
 
 #[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_inflateSetDictionary"))]
-pub unsafe extern "C" fn inflateSetDictionary(strm: *mut z_stream, dictionary: *const c_uchar, dictLength: c_uint) -> c_int {
+pub unsafe extern "C" fn inflateSetDictionary(strm: *mut z_stream, dictionary: *const u8, dictLength: u32) -> i32 {
     let state: *mut inflate_state;
     let dictid: c_ulong;
-    let ret: c_int;
+    let ret: i32;
 
     /* check state */
     if inflateStateCheck(strm) {
@@ -1523,7 +1523,7 @@ pub unsafe extern "C" fn inflateSetDictionary(strm: *mut z_stream, dictionary: *
 
 #[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_inflateGetHeader"))]
-pub unsafe extern "C" fn inflateGetHeader(strm: *mut z_stream, head: gz_headerp) -> c_int {
+pub unsafe extern "C" fn inflateGetHeader(strm: *mut z_stream, head: gz_headerp) -> i32 {
     let state: *mut inflate_state;
 
     /* check state */
@@ -1552,7 +1552,7 @@ pub unsafe extern "C" fn inflateGetHeader(strm: *mut z_stream, head: gz_headerp)
    called again with more data and the *have state.  *have is initialized to
    zero for the first call.
  */
-unsafe fn syncsearch(have: *mut u32, buf: *const c_uchar, len: u32) -> u32 {
+unsafe fn syncsearch(have: *mut u32, buf: *const u8, len: u32) -> u32 {
     let mut got: u32;
     let mut next: u32;
 
@@ -1574,7 +1574,7 @@ unsafe fn syncsearch(have: *mut u32, buf: *const c_uchar, len: u32) -> u32 {
 
 #[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_inflateSync"))]
-pub unsafe extern "C" fn inflateSync(strm: *mut z_stream) -> c_int {
+pub unsafe extern "C" fn inflateSync(strm: *mut z_stream) -> i32 {
     let mut len: c_uint;              /* number of bytes to look at or looked at */
     let flags: c_int;                 /* temporary to save header status */
     let r#in: usize;                  /* temporary to save total_in */
@@ -1643,7 +1643,7 @@ pub unsafe extern "C" fn inflateSync(strm: *mut z_stream) -> c_int {
  */
 #[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_inflateSyncPoint"))]
-pub unsafe extern "C" fn inflateSyncPoint(strm: *mut z_stream) -> c_int {
+pub unsafe extern "C" fn inflateSyncPoint(strm: *mut z_stream) -> i32 {
     let state: *mut inflate_state;
 
     if inflateStateCheck(strm) {
@@ -1655,7 +1655,7 @@ pub unsafe extern "C" fn inflateSyncPoint(strm: *mut z_stream) -> c_int {
 
 #[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_inflateCopy"))]
-pub unsafe extern "C" fn inflateCopy(dest: *mut z_stream, source: *mut z_stream) -> c_int {
+pub unsafe extern "C" fn inflateCopy(dest: *mut z_stream, source: *mut z_stream) -> i32 {
     let state: *mut inflate_state;
     let copy: *mut inflate_state;
     let mut window: *mut c_uchar;
@@ -1704,7 +1704,7 @@ pub unsafe extern "C" fn inflateCopy(dest: *mut z_stream, source: *mut z_stream)
 
 #[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_inflateUndermine"))]
-pub unsafe extern "C" fn inflateUndermine(strm: *mut z_stream, subvert: c_int) -> c_int {
+pub unsafe extern "C" fn inflateUndermine(strm: *mut z_stream, subvert: i32) -> i32 {
     let state: *mut inflate_state;
 
     if inflateStateCheck(strm) {
@@ -1725,7 +1725,7 @@ pub unsafe extern "C" fn inflateUndermine(strm: *mut z_stream, subvert: c_int) -
 
 #[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_inflateValidate"))]
-pub unsafe extern "C" fn inflateValidate(strm: *mut z_stream, check: c_int) -> c_int {
+pub unsafe extern "C" fn inflateValidate(strm: *mut z_stream, check: i32) -> i32 {
     let state: *mut inflate_state;
 
     if inflateStateCheck(strm) {
