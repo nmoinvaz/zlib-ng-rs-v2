@@ -7,6 +7,9 @@ pub mod zutil;
 #[macro_use]
 mod adler32_p;
 mod adler32;
+#[cfg(feature = "x86_avx2_adler32")]
+#[path = "arch/x86/adler32_avx.rs"]
+mod adler32_avx;
 #[cfg(all(
     any(target_arch = "arm", target_arch = "aarch64"),
     target_feature = "neon",
@@ -14,6 +17,9 @@ mod adler32;
 ))]
 #[path = "arch/arm/adler32_neon.rs"]
 mod adler32_neon;
+#[cfg(feature = "x86_ssse3_adler32")]
+#[path = "arch/x86/adler32_ssse3.rs"]
+mod adler32_ssse3;
 #[cfg(feature = "arm_cpuid")]
 #[path = "arch/arm/arm.rs"]
 mod arm;
