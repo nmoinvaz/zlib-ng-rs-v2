@@ -38,17 +38,17 @@ pub unsafe fn adler32_c(mut adler: u32, mut buf: *const c_uchar, mut len: usize)
     adler &= 0xffff;
 
     /* in case user likes doing a byte at a time, keep it fast */
-    if len == 1 {
+    if UNLIKELY(len == 1) {
         return adler32_len_1(adler, buf, sum2);
     }
 
     /* initial Adler-32 value (deferred check for len == 1 speed) */
-    if buf.is_null() {
+    if UNLIKELY(buf.is_null()) {
         return 1;
     }
 
     /* in case short lengths are provided, keep it somewhat fast */
-    if len < 16 {
+    if UNLIKELY(len < 16) {
         return adler32_len_16(adler, buf, len, sum2);
     }
 
