@@ -8,12 +8,16 @@
  */
 
 use crate::adler32::adler32_c;
+#[cfg(feature = "x86_avx2_adler32")]
+use crate::adler32_avx::adler32_avx2;
 #[cfg(all(
     any(target_arch = "arm", target_arch = "aarch64"),
     target_feature = "neon",
     feature = "arm_neon_adler32"
 ))]
 use crate::adler32_neon::adler32_neon;
+#[cfg(feature = "x86_ssse3_adler32")]
+use crate::adler32_ssse3::adler32_ssse3;
 use crate::compare258::*;
 #[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", all(feature = "x86_cpuid", target_env = "msvc"))))]
 use crate::compare258_avx::{compare258_unaligned_avx2, longest_match_unaligned_avx2};
@@ -160,6 +164,14 @@ unsafe fn adler32_stub(adler: u32, buf: *const c_uchar, len: usize) -> u32 {
     ))]
     if cfg!(feature = "arm_nocheck_neon") || crate::arm::arm_cpu_has_neon != 0 {
         table.adler32 = adler32_neon;
+    }
+    #[cfg(feature = "x86_ssse3_adler32")]
+    if x86_cpu_has_ssse3 != 0 {
+        table.adler32 = adler32_ssse3;
+    }
+    #[cfg(feature = "x86_avx2_adler32")]
+    if x86_cpu_has_avx2 != 0 {
+        table.adler32 = adler32_avx2;
     }
 
     functable.set(table);
