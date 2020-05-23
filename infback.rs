@@ -29,11 +29,11 @@ use core::ptr::{copy_nonoverlapping, null, null_mut};
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_inflateBackInit_"))]
 pub unsafe extern "C" fn inflateBackInit_(
     strm: *mut z_stream,
-    windowBits: c_int,
-    window: *mut c_uchar,
+    windowBits: i32,
+    window: *mut u8,
     version: *const c_char,
-    stream_size: c_int,
-) -> c_int {
+    stream_size: i32,
+) -> i32 {
     let state: *mut inflate_state;
 
     if version.is_null() || *version != *crate::PREFIX2!(VERSION).as_ptr() ||
@@ -102,7 +102,7 @@ pub unsafe extern "C" fn inflateBack(
     in_desc: *mut c_void,
     out: out_func,
     out_desc: *mut c_void,
-) -> c_int {
+) -> i32 {
     let state: *mut inflate_state;
     let mut next: *const c_uchar; /* next input */
     let mut put: *mut c_uchar;  /* next output */
@@ -115,7 +115,7 @@ pub unsafe extern "C" fn inflateBack(
     let mut here: code;         /* current decoding table entry */
     let mut last: code;         /* parent table entry */
     let mut len: c_uint;        /* length to copy for repeats, bits to drop */
-    let mut ret: c_int;         /* return code */
+    let mut ret: i32;           /* return code */
     static order: [u16; 19] = /* permutation of code lengths */
         [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15];
 
@@ -565,7 +565,7 @@ pub unsafe extern "C" fn inflateBack(
 
 #[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_inflateBackEnd"))]
-pub unsafe extern "C" fn inflateBackEnd(strm: *mut z_stream) -> c_int {
+pub unsafe extern "C" fn inflateBackEnd(strm: *mut z_stream) -> i32 {
     if strm.is_null() || (*strm).state.is_null() || (*strm).zfree.is_none() {
         return Z_STREAM_ERROR;
     }
