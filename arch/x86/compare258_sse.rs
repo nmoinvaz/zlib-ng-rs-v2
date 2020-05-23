@@ -59,7 +59,7 @@ unsafe fn compare256_unaligned_sse4_static(mut src0: *const c_uchar, mut src1: *
         }
     }
 
-    len
+    256
 }
 
 #[inline]
