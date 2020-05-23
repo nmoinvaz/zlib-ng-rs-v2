@@ -15,36 +15,63 @@ use core::ffi::{c_uchar, c_uint};
 /* ALIGNED, byte comparison */
 #[inline]
 unsafe fn compare256_c_static(mut src0: *const c_uchar, mut src1: *const c_uchar) -> i32 {
-    let src0start: *const c_uchar = src0;
-    let src0end: *const c_uchar = src0.add(256);
+    let mut len: i32 = 0;
 
     loop {
         if *src0 != *src1 {
-            break;
+            return len + (*src0 == *src1) as i32;
         }
         src0 = src0.add(1);
         src1 = src1.add(1);
+        len += 1;
         if *src0 != *src1 {
-            break;
+            return len + (*src0 == *src1) as i32;
         }
         src0 = src0.add(1);
         src1 = src1.add(1);
+        len += 1;
         if *src0 != *src1 {
-            break;
+            return len + (*src0 == *src1) as i32;
         }
         src0 = src0.add(1);
         src1 = src1.add(1);
+        len += 1;
         if *src0 != *src1 {
-            break;
+            return len + (*src0 == *src1) as i32;
         }
         src0 = src0.add(1);
         src1 = src1.add(1);
-        if src0 >= src0end {
+        len += 1;
+        if *src0 != *src1 {
+            return len + (*src0 == *src1) as i32;
+        }
+        src0 = src0.add(1);
+        src1 = src1.add(1);
+        len += 1;
+        if *src0 != *src1 {
+            return len + (*src0 == *src1) as i32;
+        }
+        src0 = src0.add(1);
+        src1 = src1.add(1);
+        len += 1;
+        if *src0 != *src1 {
+            return len + (*src0 == *src1) as i32;
+        }
+        src0 = src0.add(1);
+        src1 = src1.add(1);
+        len += 1;
+        if *src0 != *src1 {
+            return len + (*src0 == *src1) as i32;
+        }
+        src0 = src0.add(1);
+        src1 = src1.add(1);
+        len += 1;
+        if len >= 256 {
             break;
         }
     }
 
-    src0.offset_from(src0start) as i32
+    256
 }
 
 #[inline]
@@ -73,36 +100,39 @@ match_p!(longest_match_c, compare256_c_static, compare258_c_static);
 #[cfg(feature = "unaligned_ok")]
 #[inline]
 unsafe fn compare256_unaligned_16_static(mut src0: *const c_uchar, mut src1: *const c_uchar) -> i32 {
-    let src0start: *const c_uchar = src0;
-    let src0end: *const c_uchar = src0.add(256);
+    let mut len: i32 = 0;
 
     loop {
         if (src0 as *const u16).read_unaligned() != (src1 as *const u16).read_unaligned() {
-            break;
+            return len + (*src0 == *src1) as i32;
         }
         src0 = src0.add(2);
         src1 = src1.add(2);
+        len += 2;
         if (src0 as *const u16).read_unaligned() != (src1 as *const u16).read_unaligned() {
-            break;
+            return len + (*src0 == *src1) as i32;
         }
         src0 = src0.add(2);
         src1 = src1.add(2);
+        len += 2;
         if (src0 as *const u16).read_unaligned() != (src1 as *const u16).read_unaligned() {
-            break;
+            return len + (*src0 == *src1) as i32;
         }
         src0 = src0.add(2);
         src1 = src1.add(2);
+        len += 2;
         if (src0 as *const u16).read_unaligned() != (src1 as *const u16).read_unaligned() {
-            break;
+            return len + (*src0 == *src1) as i32;
         }
         src0 = src0.add(2);
         src1 = src1.add(2);
-        if src0 >= src0end {
+        len += 2;
+        if len >= 256 {
             break;
         }
     }
 
-    src0.offset_from(src0start) as i32 + (src0 < src0end && *src0 == *src1) as i32
+    256
 }
 
 #[cfg(feature = "unaligned_ok")]
@@ -147,7 +177,7 @@ unsafe fn compare256_unaligned_32_static(mut src0: *const c_uchar, mut src1: *co
         }
     }
 
-    len
+    256
 }
 
 #[cfg(all(feature = "unaligned_ok", any(feature = "have_builtin_ctz", target_env = "msvc")))]
@@ -192,7 +222,7 @@ unsafe fn compare256_unaligned_64_static(mut src0: *const c_uchar, mut src1: *co
         }
     }
 
-    len
+    256
 }
 
 #[cfg(all(feature = "unaligned_ok", any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64"))))]
