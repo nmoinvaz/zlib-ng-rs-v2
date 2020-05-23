@@ -77,12 +77,13 @@ elseif(BASEARCH_S360_FOUND AND "${ARCH}" MATCHES "s390x")
 elseif(BASEARCH_X86_FOUND)
     option(WITH_AVX2 "Build with AVX2" ON)
     option(WITH_SSE2 "Build with SSE2" ON)
+    option(WITH_SSSE3 "Build with SSSE3" ON)
     option(WITH_SSE4 "Build with SSE4" ON)
     option(WITH_PCLMULQDQ "Build with PCLMULQDQ" ON)
 endif()
 
 mark_as_advanced(FORCE WITH_ACLE WITH_NEON WITH_DFLTCC_DEFLATE WITH_DFLTCC_INFLATE
-    WITH_AVX2 WITH_SSE2 WITH_SSE4 WITH_PCLMULQDQ WITH_POWER8 WITH_INFLATE_STRICT WITH_INFLATE_ALLOW_INVALID_DIST)
+    WITH_AVX2 WITH_SSE2 WITH_SSSE3 WITH_SSE4 WITH_PCLMULQDQ WITH_POWER8 WITH_INFLATE_STRICT WITH_INFLATE_ALLOW_INVALID_DIST)
 
 add_feature_info(ZLIB_COMPAT ZLIB_COMPAT "Provide a zlib-compatible API")
 add_feature_info(WITH_GZFILEOP WITH_GZFILEOP "Compile with support for gzFile-related functions")
@@ -175,14 +176,14 @@ if(BASEARCH_PPC_FOUND)
 elseif(BASEARCH_X86_FOUND)
     # Check whether compiler supports SSE2 instrinics
     check_target_feature(sse2 HAVE_SSE2_INTRIN)
-
+    # Check whether compiler supports SSSE3 intrinsics
+    check_target_feature(ssse3 HAVE_SSSE3_INTRIN)
     # Check whether compiler supports SSE4 CRC inline asm
     check_target_feature(sse4.2 HAVE_SSE42CRC_INLINE_ASM)
     # Check whether compiler supports SSE4 CRC intrinsics
     check_target_feature(sse4.2 HAVE_SSE42CRC_INTRIN)
     # Check whether compiler supports SSE4.2 compare string instrinics
     check_target_feature(sse4.2 HAVE_SSE42CMPSTR_INTRIN)
-
     # Check whether compiler supports PCLMULQDQ intrinsics
     if(NOT (APPLE AND ${ARCH} MATCHES "i386"))
         # The pclmul code currently crashes on Mac in 32bit mode. Avoid for now.
@@ -190,7 +191,6 @@ elseif(BASEARCH_X86_FOUND)
     else()
         set(HAVE_PCLMULQDQ_INTRIN NO)
     endif()
-
     # Check whether compiler supports AVX2 intrinics
     check_target_feature(avx2,bmi2 HAVE_AVX2_INTRIN)
 
@@ -286,10 +286,12 @@ if(WITH_OPTIM)
         list(APPEND ZLIB_ARCH_SRCS ${ARCHDIR}/x86.rs)
         if(WITH_AVX2 AND HAVE_AVX2_INTRIN)
             add_feature(x86_avx2)
-            list(APPEND ZLIB_ARCH_SRCS ${ARCHDIR}/slide_avx.rs)
+            add_feature(x86_avx2_adler32)
+            list(APPEND ZLIB_ARCH_SRCS ${ARCHDIR}/slide_avx.rs ${ARCHDIR}/adler32_avx.rs)
             add_feature_info(AVX2_SLIDEHASH 1 "Support AVX2 optimized slide_hash")
             list(APPEND ZLIB_ARCH_SRCS ${ARCHDIR}/compare258_avx.rs)
             add_feature_info(AVX2_COMPARE258 1 "Support AVX2 optimized compare258")
+            add_feature_info(AVX2_ADLER32 1 "Support AVX2-accelerated adler32")
         endif()
         if(WITH_SSE4 AND (HAVE_SSE42CRC_INLINE_ASM OR HAVE_SSE42CRC_INTRIN))
             add_feature(x86_sse42_crc_hash)
@@ -313,6 +315,12 @@ if(WITH_OPTIM)
                     add_feature(x86_nocheck_sse2)
                 endif()
             endif()
+        endif()
+        if(WITH_SSSE3 AND HAVE_SSSE3_INTRIN)
+            add_feature(x86_ssse3)
+            add_feature(x86_ssse3_adler32)
+            list(APPEND ZLIB_ARCH_SRCS ${ARCHDIR}/adler32_ssse3.rs)
+            add_feature_info(SSSE3_ADLER32 1 "Support SSSE3-accelerated adler32")
         endif()
         if(WITH_PCLMULQDQ AND HAVE_PCLMULQDQ_INTRIN)
             add_feature(x86_pclmulqdq_crc)
