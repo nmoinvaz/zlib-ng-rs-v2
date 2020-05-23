@@ -28,7 +28,7 @@
   (zlib format), rfc1951 (deflate format) and rfc1952 (gzip format).
 */
 
-use core::ffi::{CStr, c_char, c_int, c_uchar, c_uint, c_ulong, c_void};
+use core::ffi::{CStr, c_char, c_int, c_uint, c_ulong, c_void};
 
 pub use crate::zconf::*;
 
@@ -86,11 +86,11 @@ pub type free_func = Option<unsafe extern "C" fn(opaque: *mut c_void, address: *
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct z_stream {
-    pub next_in: *const c_uchar, /* next input byte */
+    pub next_in: *const u8,  /* next input byte */
     pub avail_in: u32,       /* number of bytes available at next_in */
     pub total_in: usize,      /* total number of input bytes read so far */
 
-    pub next_out: *mut c_uchar, /* next output byte will go here */
+    pub next_out: *mut u8,   /* next output byte will go here */
     pub avail_out: u32,      /* remaining free space at next_out */
     pub total_out: usize,     /* total number of bytes output so far */
 
@@ -119,19 +119,19 @@ pub type z_streamp = *mut z_stream; /* Obsolete type, retained for compatibility
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct gz_header_s {
-    pub text: c_int,         /* true if compressed data believed to be text */
+    pub text: i32,           /* true if compressed data believed to be text */
     pub time: c_ulong,       /* modification time */
-    pub xflags: c_int,       /* extra flags (not used when writing a gzip file) */
-    pub os: c_int,           /* operating system */
-    pub extra: *mut c_uchar,   /* pointer to extra field or NULL if none */
-    pub extra_len: c_uint,   /* extra field length (valid if extra != NULL) */
-    pub extra_max: c_uint,   /* space at extra (only when reading header) */
-    pub name: *mut c_uchar,    /* pointer to zero-terminated file name or NULL */
-    pub name_max: c_uint,    /* space at name (only when reading header) */
-    pub comment: *mut c_uchar, /* pointer to zero-terminated comment or NULL */
-    pub comm_max: c_uint,    /* space at comment (only when reading header) */
-    pub hcrc: c_int,         /* true if there was or will be a header crc */
-    pub done: c_int,         /* true when done reading gzip header (not used
+    pub xflags: i32,         /* extra flags (not used when writing a gzip file) */
+    pub os: i32,             /* operating system */
+    pub extra: *mut u8,        /* pointer to extra field or NULL if none */
+    pub extra_len: u32,      /* extra field length (valid if extra != NULL) */
+    pub extra_max: u32,      /* space at extra (only when reading header) */
+    pub name: *mut u8,         /* pointer to zero-terminated file name or NULL */
+    pub name_max: u32,       /* space at name (only when reading header) */
+    pub comment: *mut u8,      /* pointer to zero-terminated comment or NULL */
+    pub comm_max: u32,       /* space at comment (only when reading header) */
+    pub hcrc: i32,           /* true if there was or will be a header crc */
+    pub done: i32,           /* true when done reading gzip header (not used
                                 when writing a gzip file) */
 }
 pub type gz_header = gz_header_s;
@@ -1062,8 +1062,8 @@ pub unsafe fn inflateBackInit(strm: *mut z_stream, windowBits: c_int, window: *m
    the version of the header file.
 */
 
-pub type in_func = Option<unsafe extern "C" fn(in_desc: *mut c_void, buf: *mut *const c_uchar) -> u32>;
-pub type out_func = Option<unsafe extern "C" fn(out_desc: *mut c_void, buf: *mut c_uchar, len: u32) -> c_int>;
+pub type in_func = Option<unsafe extern "C" fn(in_desc: *mut c_void, buf: *mut *const u8) -> u32>;
+pub type out_func = Option<unsafe extern "C" fn(out_desc: *mut c_void, buf: *mut u8, len: u32) -> i32>;
 
 pub use crate::infback::inflateBack;
 /*
@@ -1760,24 +1760,24 @@ pub use crate::inflate::{inflateInit_, inflateInit2_};
 pub use crate::infback::inflateBackInit_;
 
 #[inline]
-pub unsafe fn deflateInit(strm: *mut z_stream, level: c_int) -> c_int {
-    deflateInit_(strm, level, crate::PREFIX2!(VERSION).as_ptr(), size_of::<z_stream>() as c_int)
+pub unsafe fn deflateInit(strm: *mut z_stream, level: i32) -> i32 {
+    deflateInit_(strm, level, crate::PREFIX2!(VERSION).as_ptr(), size_of::<z_stream>() as i32)
 }
 #[inline]
-pub unsafe fn inflateInit(strm: *mut z_stream) -> c_int {
-    inflateInit_(strm, crate::PREFIX2!(VERSION).as_ptr(), size_of::<z_stream>() as c_int)
+pub unsafe fn inflateInit(strm: *mut z_stream) -> i32 {
+    inflateInit_(strm, crate::PREFIX2!(VERSION).as_ptr(), size_of::<z_stream>() as i32)
 }
 #[inline]
-pub unsafe fn deflateInit2(strm: *mut z_stream, level: c_int, method: c_int, windowBits: c_int, memLevel: c_int, strategy: c_int) -> c_int {
-    deflateInit2_(strm, level, method, windowBits, memLevel, strategy, crate::PREFIX2!(VERSION).as_ptr(), size_of::<z_stream>() as c_int)
+pub unsafe fn deflateInit2(strm: *mut z_stream, level: i32, method: i32, windowBits: i32, memLevel: i32, strategy: i32) -> i32 {
+    deflateInit2_(strm, level, method, windowBits, memLevel, strategy, crate::PREFIX2!(VERSION).as_ptr(), size_of::<z_stream>() as i32)
 }
 #[inline]
-pub unsafe fn inflateInit2(strm: *mut z_stream, windowBits: c_int) -> c_int {
-    inflateInit2_(strm, windowBits, crate::PREFIX2!(VERSION).as_ptr(), size_of::<z_stream>() as c_int)
+pub unsafe fn inflateInit2(strm: *mut z_stream, windowBits: i32) -> i32 {
+    inflateInit2_(strm, windowBits, crate::PREFIX2!(VERSION).as_ptr(), size_of::<z_stream>() as i32)
 }
 #[inline]
-pub unsafe fn inflateBackInit(strm: *mut z_stream, windowBits: c_int, window: *mut c_uchar) -> c_int {
-    inflateBackInit_(strm, windowBits, window, crate::PREFIX2!(VERSION).as_ptr(), size_of::<z_stream>() as c_int)
+pub unsafe fn inflateBackInit(strm: *mut z_stream, windowBits: i32, window: *mut u8) -> i32 {
+    inflateBackInit_(strm, windowBits, window, crate::PREFIX2!(VERSION).as_ptr(), size_of::<z_stream>() as i32)
 }
 
 /* gzgetc() and its supporting function and exposed data structure.  Note
@@ -1791,19 +1791,19 @@ pub unsafe fn inflateBackInit(strm: *mut z_stream, windowBits: c_int, window: *m
 #[repr(C)]
 pub struct gzFile_s {
     pub have: c_uint,
-    pub next: *mut c_uchar,
+    pub next: *mut core::ffi::c_uchar,
     pub pos: z_off64_t,
 }
 #[cfg(feature = "with_gzfileop")]
 pub use gzread::gzgetc_; /* backward compatibility */
 #[cfg(feature = "with_gzfileop")]
 #[inline(always)]
-pub unsafe fn gzgetc(g: gzFile) -> c_int {
+pub unsafe fn gzgetc(g: gzFile) -> i32 {
     if (*g).have != 0 {
         (*g).have -= 1;
         (*g).pos += 1;
         (*g).next = (*g).next.add(1);
-        *(*g).next.sub(1) as c_int
+        *(*g).next.sub(1) as i32
     } else {
         gzread::gzgetc(g)
     }
@@ -1830,7 +1830,7 @@ pub struct zng_deflate_param_value {
     pub param: zng_deflate_param, /* parameter ID */
     pub buf: *mut c_void,     /* parameter value */
     pub size: usize,          /* parameter value size */
-    pub status: c_int,        /* result of the last set/get call */
+    pub status: i32,          /* result of the last set/get call */
 }
 
 #[cfg(not(feature = "zlib_compat"))]
