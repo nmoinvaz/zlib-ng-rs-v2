@@ -18,7 +18,7 @@ use crate::deflate_fast::deflate_fast;
 use crate::deflate_medium::deflate_medium;
 use crate::deflate_p::*;
 use crate::functable::*;
-#[cfg(feature = "x86_quick_strategy")]
+#[cfg(not(feature = "no_quick_strategy"))]
 use crate::deflate_quick::deflate_quick;
 use crate::deflate_slow::deflate_slow;
 #[cfg(feature = "s390_dfltcc_deflate")]
@@ -623,13 +623,13 @@ static configuration_table: [config; 10] = [
 /*             good lazy nice chain */
 /* 0 */ config(0,    0,  0,    0, deflate_stored),  /* store only */
 
-#[cfg(feature = "x86_quick_strategy")]
+#[cfg(not(feature = "no_quick_strategy"))]
 /* 1 */ config(4,    4,  8,    4, deflate_quick),
-#[cfg(feature = "x86_quick_strategy")]
+#[cfg(not(feature = "no_quick_strategy"))]
 /* 2 */ config(4,    4,  8,    4, deflate_fast), /* max speed, no lazy matches */
-#[cfg(not(feature = "x86_quick_strategy"))]
+#[cfg(feature = "no_quick_strategy")]
 /* 1 */ config(4,    4,  8,    4, deflate_fast), /* max speed, no lazy matches */
-#[cfg(not(feature = "x86_quick_strategy"))]
+#[cfg(feature = "no_quick_strategy")]
 /* 2 */ config(4,    5, 16,    8, deflate_fast),
 
 /* 3 */ config(4,    6, 32,   32, deflate_fast),
@@ -817,7 +817,7 @@ pub unsafe extern "C" fn deflateInit2_(
         windowBits = 9; /* until 256-byte window bug fixed */
     }
 
-    #[cfg(feature = "x86_quick_strategy")]
+    #[cfg(not(feature = "no_quick_strategy"))]
     if level == 1 {
         windowBits = 13;
     }
@@ -1621,13 +1621,13 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: c_int) -> c_int {
         } else if (*s).strategy == Z_RLE {
             deflate_rle(s, flush)
         } else {
-            #[cfg(feature = "x86_quick_strategy")]
-            if (*s).level == 1 && x86_cpu_has_sse42 == 0 {
+            #[cfg(not(feature = "no_quick_strategy"))]
+            if (*s).level == 1 {
                 deflate_fast(s, flush)
             } else {
                 (configuration_table[(*s).level as usize].func)(s, flush)
             }
-            #[cfg(not(feature = "x86_quick_strategy"))]
+            #[cfg(feature = "no_quick_strategy")]
             (configuration_table[(*s).level as usize].func)(s, flush)
         };
 
