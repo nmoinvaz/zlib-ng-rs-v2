@@ -16,7 +16,7 @@
  */
 
 use crate::deflate::*;
-use crate::match_p::*;
+use crate::match_tpl::*;
 use crate::zutil::*;
 #[cfg(target_arch = "x86")]
 use core::arch::x86::*;
@@ -77,4 +77,4 @@ pub unsafe fn compare258_unaligned_sse4(src0: *const c_uchar, src1: *const c_uch
     compare258_unaligned_sse4_static(src0, src1)
 }
 
-match_p!(#[target_feature(enable = "sse4.2")] longest_match_unaligned_sse4, compare256_unaligned_sse4_static, compare258_unaligned_sse4_static);
+match_tpl!(#[target_feature(enable = "sse4.2")] longest_match_unaligned_sse4, compare256_unaligned_sse4_static, compare258_unaligned_sse4_static);
