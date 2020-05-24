@@ -529,6 +529,10 @@ EOF
       HAVE_PCLMULQDQ_INTRIN=0
     fi
 
+    # Enable deflate_medium at level 1
+    if test $without_new_strategies -eq 1; then
+      CARGOFLAGS="$CARGOFLAGS --features no_quick_strategy"
+    fi
     # Enable deflate_medium at level 4-6
     if test $without_new_strategies -eq 1; then
       CARGOFLAGS="$CARGOFLAGS --features no_medium_strategy"
@@ -622,11 +626,6 @@ i386 | i486 | i586 | i686)
       if test $forcesse2 -eq 1; then
         CARGOFLAGS="$CARGOFLAGS --features x86_nocheck_sse2"
       fi
-
-      # Enable deflate_quick at level 1?
-      if test $without_new_strategies -eq 0; then
-        CARGOFLAGS="$CARGOFLAGS --features x86_quick_strategy"
-      fi
     fi
 
     if test $HAVE_SSE42CRC_INTRIN -eq 1; then
@@ -672,11 +671,6 @@ x86_64)
 
     if test $HAVE_SSE42CMPSTR_INTRIN -eq 1; then
       CARGOFLAGS="$CARGOFLAGS --features x86_sse42_cmp_str"
-    fi
-
-    # Enable deflate_quick at level 1?
-    if test $without_new_strategies -eq 0; then
-      CARGOFLAGS="$CARGOFLAGS --features x86_quick_strategy"
     fi
   fi;;
 

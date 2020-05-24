@@ -43,8 +43,7 @@ mod deflate_fast;
 #[cfg(not(feature = "no_medium_strategy"))]
 mod deflate_medium;
 mod deflate_p;
-#[cfg(feature = "x86_quick_strategy")]
-#[path = "arch/x86/deflate_quick.rs"]
+#[cfg(not(feature = "no_quick_strategy"))]
 mod deflate_quick;
 mod deflate_slow;
 #[cfg(any(feature = "s390_dfltcc_deflate", feature = "s390_dfltcc_inflate"))]
