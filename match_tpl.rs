@@ -3,7 +3,7 @@ pub type bestcmp_t = u16;
 #[cfg(not(feature = "unaligned_ok"))]
 pub type bestcmp_t = u8;
 
-macro_rules! match_p {
+macro_rules! match_tpl {
     ($(#[$attr:meta])* $LONGEST_MATCH:ident, $COMPARE256:ident, $COMPARE258:ident) => {
         /*
          * Set match_start to the longest match starting at the given string and
@@ -137,4 +137,4 @@ macro_rules! match_p {
         }
     };
 }
-pub(crate) use match_p;
+pub(crate) use match_tpl;
