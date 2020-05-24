@@ -201,6 +201,12 @@ elseif(BASEARCH_X86_FOUND)
 endif()
 
 #
+# Enable deflate_quick at level 1
+#
+if(NOT WITH_NEW_STRATEGIES)
+    add_feature(no_quick_strategy)
+endif()
+#
 # Enable deflate_medium at level 4-6
 #
 if(NOT WITH_NEW_STRATEGIES)
@@ -292,11 +298,6 @@ if(WITH_OPTIM)
             if(HAVE_SSE42CRC_INTRIN)
                 add_feature(x86_sse42_crc_intrin)
             endif()
-            if(WITH_NEW_STRATEGIES)
-                add_feature(x86_quick_strategy)
-                list(APPEND ZLIB_ARCH_SRCS ${ARCHDIR}/deflate_quick.rs)
-                add_feature_info(SSE42_DEFLATE_QUICK 1 "Support SSE4.2 accelerated quick compression")
-            endif()
         endif()
         if(HAVE_SSE42CMPSTR_INTRIN)
             add_feature(x86_sse42_cmp_str)
@@ -354,6 +355,7 @@ set(ZLIB_SRCS
     compress.rs
     crc32.rs
     deflate.rs
+    deflate_quick.rs
     deflate_fast.rs
     deflate_medium.rs
     deflate_slow.rs
