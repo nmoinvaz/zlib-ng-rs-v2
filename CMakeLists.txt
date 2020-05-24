@@ -334,7 +334,7 @@ set(ZLIB_PRIVATE_HDRS
     inffixed.rs
     inflate_p.rs
     insert_string_tpl.rs
-    match_p.rs
+    match_tpl.rs
     memcopy.rs
     trees_emit.rs
     trees_p.rs
