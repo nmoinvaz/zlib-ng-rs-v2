@@ -87,7 +87,7 @@ mod insert_string_acle;
 #[path = "arch/x86/insert_string_sse.rs"]
 mod insert_string_sse;
 mod insert_string_tpl;
-mod match_p;
+mod match_tpl;
 mod memcopy;
 #[cfg(feature = "x86_avx2")]
 #[path = "arch/x86/slide_avx.rs"]

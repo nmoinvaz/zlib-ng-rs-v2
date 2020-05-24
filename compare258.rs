@@ -8,7 +8,7 @@ use crate::deflate::*;
 use crate::fallback_builtins::ctz;
 #[cfg(all(feature = "unaligned_ok", any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64"))))]
 use crate::fallback_builtins::ctzll;
-use crate::match_p::*;
+use crate::match_tpl::*;
 use crate::zutil::*;
 use core::ffi::{c_uchar, c_uint};
 
@@ -94,7 +94,7 @@ pub unsafe fn compare258_c(src0: *const c_uchar, src1: *const c_uchar) -> i32 {
     compare258_c_static(src0, src1)
 }
 
-match_p!(longest_match_c, compare256_c_static, compare258_c_static);
+match_tpl!(longest_match_c, compare256_c_static, compare258_c_static);
 
 /* UNALIGNED_OK, 16-bit integer comparison */
 #[cfg(feature = "unaligned_ok")]
@@ -151,7 +151,7 @@ pub unsafe fn compare258_unaligned_16(src0: *const c_uchar, src1: *const c_uchar
 }
 
 #[cfg(feature = "unaligned_ok")]
-match_p!(longest_match_unaligned_16, compare256_unaligned_16_static, compare258_unaligned_16_static);
+match_tpl!(longest_match_unaligned_16, compare256_unaligned_16_static, compare258_unaligned_16_static);
 
 /* UNALIGNED_OK, 32-bit integer comparison */
 #[cfg(all(feature = "unaligned_ok", any(feature = "have_builtin_ctz", target_env = "msvc")))]
@@ -196,7 +196,7 @@ pub unsafe fn compare258_unaligned_32(src0: *const c_uchar, src1: *const c_uchar
 }
 
 #[cfg(all(feature = "unaligned_ok", any(feature = "have_builtin_ctz", target_env = "msvc")))]
-match_p!(longest_match_unaligned_32, compare256_unaligned_32_static, compare258_unaligned_32_static);
+match_tpl!(longest_match_unaligned_32, compare256_unaligned_32_static, compare258_unaligned_32_static);
 
 /* UNALIGNED_OK, 64-bit integer comparison */
 #[cfg(all(feature = "unaligned_ok", any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64"))))]
@@ -241,4 +241,4 @@ pub unsafe fn compare258_unaligned_64(src0: *const c_uchar, src1: *const c_uchar
 }
 
 #[cfg(all(feature = "unaligned_ok", any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64"))))]
-match_p!(longest_match_unaligned_64, compare256_unaligned_64_static, compare258_unaligned_64_static);
+match_tpl!(longest_match_unaligned_64, compare256_unaligned_64_static, compare258_unaligned_64_static);
