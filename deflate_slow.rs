@@ -13,13 +13,6 @@ use crate::zutil::*;
 use core::ffi::{c_int, c_uchar, c_uint};
 
 /* ===========================================================================
- * Local data
- */
-
-const TOO_FAR: c_uint = 4096;
-/* Matches of length 3 are discarded if their distance exceeds TOO_FAR */
-
-/* ===========================================================================
  * Same as deflate_medium, but achieves better compression. We use a lazy
  * evaluation for matches: a match is finally adopted only if there is
  * no better match at the next window position.
@@ -68,10 +61,7 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
             (*s).match_length = (functable.get().longest_match)(s, hash_head) as c_uint;
             /* longest_match() sets match_start */
 
-            if (*s).match_length <= 5 && ((*s).strategy == Z_FILTERED ||
-                (TOO_FAR <= 32767 && (*s).match_length == MIN_MATCH &&
-                    (*s).strstart.wrapping_sub((*s).match_start) > TOO_FAR)) {
-
+            if (*s).match_length <= 5 && (*s).strategy == Z_FILTERED {
                 /* If prev_match is also MIN_MATCH, match_start is garbage
                  * but we will ignore the current match anyway.
                  */
