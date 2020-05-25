@@ -78,33 +78,6 @@ macro_rules! send_code {
 pub(crate) use send_code;
 
 /* ===========================================================================
- * Flush the bit buffer, keeping at most 7 bits in it.
- */
-pub unsafe fn bi_flush(s: *mut deflate_state) {
-    if (*s).bi_valid == 64 {
-        put_uint64(s, (*s).bi_buf);
-        (*s).bi_buf = 0;
-        (*s).bi_valid = 0;
-    } else {
-        if (*s).bi_valid >= 32 {
-            put_uint32(s, (*s).bi_buf as u32);
-            (*s).bi_buf >>= 32;
-            (*s).bi_valid -= 32;
-        }
-        if (*s).bi_valid >= 16 {
-            put_short(s, (*s).bi_buf as u16);
-            (*s).bi_buf >>= 16;
-            (*s).bi_valid -= 16;
-        }
-        if (*s).bi_valid >= 8 {
-            put_byte!(s, (*s).bi_buf);
-            (*s).bi_buf >>= 8;
-            (*s).bi_valid -= 8;
-        }
-    }
-}
-
-/* ===========================================================================
  * Flush the bit buffer and align the output on a byte boundary
  */
 pub unsafe fn bi_windup(s: *mut deflate_state) {
