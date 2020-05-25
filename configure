@@ -158,6 +158,7 @@ case "$CARGOFLAGS" in
   case $RUST_ARCH in
     i386 | i486 | i586 | i686 | x86_64) ARCH=$RUST_ARCH;;
     aarch64 | aarch64_be) ARCH=aarch64;;
+    powerpc | powerpc64 | powerpc64le) ARCH=$RUST_ARCH;;
     arm*)
       if test $ARCH = armv8l; then
         ARCH=armv8-a
@@ -609,6 +610,29 @@ case "$ARCH" in
     ;;
 esac
 
+# Check whether features needed by POWER optimisations are available
+case "$ARCH" in
+  powerpc*)
+    cat > ztest$$.rs <<EOF
+use std::ffi::c_ulong;
+unsafe extern "C" {
+    fn getauxval(t: c_ulong) -> c_ulong;
+}
+fn main() {
+    std::process::exit((unsafe { getauxval(26) } & 0x80000000 != 0) as i32);
+}
+EOF
+    if try ${RUSTC-rustc} -Ctarget-cpu=pwr8 ztest$$.rs; then
+      HAVE_POWER8=1
+      echo "Check whether POWER8 instructions are available ... Yes." | tee -a configure.log
+    else
+      HAVE_POWER8=0
+      echo "Check whether POWER8 instructions are available ... No." | tee -a configure.log
+    fi
+    rm -f ztest$$.rs ztest$$
+    ;;
+esac
+
 ARCHDIR=arch/generic
 
 # Set ARCH specific features
@@ -792,10 +816,24 @@ aarch64)
     fi
   fi;;
 
-powerpc)
-  test $cross -eq 1 && QEMU_ARCH=ppc;;
-powerpc64)
-  test $cross -eq 1 && QEMU_ARCH=ppc64;;
+powerpc*)
+  case "$ARCH" in
+  powerpc)
+    test $cross -eq 1 && QEMU_ARCH=ppc;;
+  powerpc64)
+    test $cross -eq 1 && QEMU_ARCH=ppc64;;
+  powerpc64le)
+    test $cross -eq 1 && QEMU_ARCH=ppc64le
+    CARGOFLAGS="$CARGOFLAGS --features unaligned_ok";;
+  esac
+
+  ARCHDIR=arch/power
+
+  if test $without_optimizations -eq 0; then
+    if test $HAVE_POWER8 -eq 1; then
+      CARGOFLAGS="$CARGOFLAGS --features power_features,power8"
+    fi
+  fi;;
 s390x)
   test $cross -eq 1 && QEMU_ARCH=s390x
   ARCHDIR=arch/s390
