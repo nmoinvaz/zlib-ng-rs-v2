@@ -77,6 +77,8 @@ unsafe fn cpu_check_features() {
     x86_check_features();
     #[cfg(feature = "arm_cpuid")]
     crate::arm::arm_check_features();
+    #[cfg(feature = "power_features")]
+    crate::power::power_check_features();
     features_checked = 1;
 }
 

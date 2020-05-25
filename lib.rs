@@ -89,6 +89,9 @@ mod insert_string_sse;
 mod insert_string_tpl;
 mod match_tpl;
 mod memcopy;
+#[cfg(feature = "power_features")]
+#[path = "arch/power/power.rs"]
+mod power;
 #[cfg(feature = "x86_avx2")]
 #[path = "arch/x86/slide_avx.rs"]
 mod slide_avx;
