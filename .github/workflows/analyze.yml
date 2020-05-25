@@ -1,0 +1,24 @@
+name: CI Static Analysis
+on: [push, pull_request]
+jobs:
+  static-analysis:
+    name: Clippy
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v1
+
+    - name: Setup Rust
+      uses: ./.github/actions/setup_rust
+
+    - name: Install Clippy
+      run: rustup component add clippy
+
+    - name: Check default config
+      run: |
+        cargo clippy --release --all-targets --features with_gzfileop,have_builtin_ctz,have_builtin_ctzll,x86_avx2,x86_cpuid,x86_pclmulqdq_crc,x86_quick_strategy,x86_sse2,x86_sse42_cmp_str,x86_sse42_crc_hash,x86_sse42_crc_intrin -- \
+          -D clippy::correctness -D clippy::suspicious -A clippy::missing_transmute_annotations -A clippy::macro_metavars_in_unsafe -A clippy::absurd_extreme_comparisons
+
+    - name: Check compat config without optim/strategies, with reduced mem
+      run: |
+        cargo clippy --release --all-targets --features zlib_compat,with_gzfileop,no_medium_strategy -- \
+          -D clippy::correctness -D clippy::suspicious -A clippy::missing_transmute_annotations -A clippy::macro_metavars_in_unsafe -A clippy::absurd_extreme_comparisons
