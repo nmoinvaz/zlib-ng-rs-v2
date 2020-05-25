@@ -104,6 +104,7 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	arch/x86/insert_string_sse.rs \
 	match_tpl.rs \
 	memcopy.rs \
+	arch/power/power.rs \
 	arch/arm/slide_neon.rs \
 	arch/x86/slide_avx.rs \
 	arch/x86/slide_sse.rs \
