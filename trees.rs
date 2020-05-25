@@ -1044,6 +1044,33 @@ unsafe fn detect_data_type(s: *mut deflate_state) -> c_int {
 }
 
 /* ===========================================================================
+ * Flush the bit buffer, keeping at most 7 bits in it.
+ */
+unsafe fn bi_flush(s: *mut deflate_state) {
+    if (*s).bi_valid == 64 {
+        put_uint64(s, (*s).bi_buf);
+        (*s).bi_buf = 0;
+        (*s).bi_valid = 0;
+    } else {
+        if (*s).bi_valid >= 32 {
+            put_uint32(s, (*s).bi_buf as u32);
+            (*s).bi_buf >>= 32;
+            (*s).bi_valid -= 32;
+        }
+        if (*s).bi_valid >= 16 {
+            put_short(s, (*s).bi_buf as u16);
+            (*s).bi_buf >>= 16;
+            (*s).bi_valid -= 16;
+        }
+        if (*s).bi_valid >= 8 {
+            put_byte!(s, (*s).bi_buf);
+            (*s).bi_buf >>= 8;
+            (*s).bi_valid -= 8;
+        }
+    }
+}
+
+/* ===========================================================================
  * Reverse the first len bits of a code, using straightforward code (a faster
  * method would use a table)
  * IN assertion: 1 <= len <= 15
