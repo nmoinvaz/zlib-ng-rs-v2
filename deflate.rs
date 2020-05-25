@@ -771,7 +771,7 @@ pub unsafe extern "C" fn deflateInit2_(
     version: *const c_char,
     stream_size: c_int,
 ) -> c_int {
-    let window_padding: c_uint = if cfg!(feature = "x86_pclmulqdq_crc") { 8 } else { 0 };
+    let window_padding: u32 = if cfg!(feature = "x86_pclmulqdq_crc") { 8 } else { 0 };
     let s: *mut deflate_state;
     let mut wrap: c_int = 1;
     static my_version: &CStr = crate::PREFIX2!(VERSION);
@@ -1749,7 +1749,9 @@ pub unsafe extern "C" fn deflateCopy(dest: *mut z_stream, source: *mut z_stream)
     ZCOPY_STATE!(ds, ss, size_of::<deflate_state>());
     (*ds).strm = dest;
 
-    (*ds).window = ZALLOC_WINDOW!(dest, (*ds).w_size, 2 * size_of::<c_uchar>()) as *mut c_uchar;
+    let window_padding: u32 = if cfg!(feature = "x86_pclmulqdq_crc") { 8 } else { 0 };
+
+    (*ds).window = ZALLOC_WINDOW!(dest, (*ds).w_size + window_padding, 2 * size_of::<c_uchar>()) as *mut c_uchar;
     (*ds).prev = ZALLOC!(dest, (*ds).w_size, size_of::<Pos>()) as *mut Pos;
     (*ds).head = ZALLOC!(dest, (*ds).hash_size, size_of::<Pos>()) as *mut Pos;
     (*ds).pending_buf = ZALLOC!(dest, (*ds).lit_bufsize, 4) as *mut c_uchar;
