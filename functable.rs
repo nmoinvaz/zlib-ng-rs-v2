@@ -34,6 +34,8 @@ use crate::insert_string_acle::{insert_string_acle, quick_insert_string_acle};
 use crate::insert_string_sse::{insert_string_sse4, quick_insert_string_sse4};
 #[cfg(feature = "x86_avx2")]
 use crate::slide_avx::slide_hash_avx2;
+#[cfg(feature = "power8")]
+use crate::slide_hash_power8::slide_hash_power8;
 #[cfg(all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon", feature = "arm_neon_slidehash"))]
 use crate::slide_neon::slide_hash_neon;
 #[cfg(feature = "x86_sse2")]
@@ -135,6 +137,10 @@ unsafe fn slide_hash_stub(s: *mut deflate_state) {
     #[cfg(feature = "x86_avx2")]
     if x86_cpu_has_avx2 != 0 {
         table.slide_hash = slide_hash_avx2;
+    }
+    #[cfg(feature = "power8")]
+    if crate::power::power_cpu_has_arch_2_07 != 0 {
+        table.slide_hash = slide_hash_power8;
     }
 
     functable.set(table);
