@@ -2060,10 +2060,9 @@ unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state {
         zng_tr_stored_block(s, core::ptr::null_mut(), 0, last);
 
         /* Replace the lengths in the dummy stored block with len. */
-        *(*s).pending_buf.add((*s).pending as usize - 4) = len as c_uchar;
-        *(*s).pending_buf.add((*s).pending as usize - 3) = (len >> 8) as c_uchar;
-        *(*s).pending_buf.add((*s).pending as usize - 2) = !len as c_uchar;
-        *(*s).pending_buf.add((*s).pending as usize - 1) = (!len >> 8) as c_uchar;
+        (*s).pending -= 4;
+        put_short(s, len as u16);
+        put_short(s, !len as u16);
 
         /* Write the stored block header bytes. */
         flush_pending((*s).strm);
