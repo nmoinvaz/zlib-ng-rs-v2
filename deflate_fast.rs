@@ -20,7 +20,7 @@ use core::ffi::{c_int, c_uchar, c_uint};
  * matches. It is used only for the fast compression options.
  */
 pub unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
-    let mut hash_head: IPos;       /* head of the hash chain */
+    let mut hash_head: Pos;        /* head of the hash chain */
     let mut bflush: c_int = 0;   /* set if current block must be flushed */
 
     loop {
@@ -44,13 +44,13 @@ pub unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
          */
         hash_head = NIL;
         if (*s).lookahead >= MIN_MATCH {
-            hash_head = (functable.get().quick_insert_string)(s, (*s).strstart as Pos) as IPos;
+            hash_head = (functable.get().quick_insert_string)(s, (*s).strstart as Pos);
         }
 
         /* Find the longest match, discarding those <= prev_length.
          * At this point we have always match_length < MIN_MATCH
          */
-        if hash_head != NIL && (*s).strstart - hash_head <= MAX_DIST!(s) {
+        if hash_head != NIL && (*s).strstart - hash_head as c_uint <= MAX_DIST!(s) {
             /* To simplify the code, we prevent matches with the string
              * of window index 0 (in particular we have to avoid a match
              * of the string with itself at the start of the input file).
@@ -59,7 +59,7 @@ pub unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
             /* longest_match() sets match_start */
         }
         if (*s).match_length >= MIN_MATCH {
-            check_match(s, (*s).strstart, (*s).match_start, (*s).match_length as c_int);
+            check_match(s, (*s).strstart as Pos, (*s).match_start as Pos, (*s).match_length as c_int);
 
             bflush = zng_tr_tally_dist(s, (*s).strstart - (*s).match_start, ((*s).match_length - MIN_MATCH) as c_uchar);
 

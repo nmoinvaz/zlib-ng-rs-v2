@@ -25,7 +25,7 @@ const TOO_FAR: c_uint = 4096;
  * no better match at the next window position.
  */
 pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
-    let mut hash_head: IPos;    /* head of hash chain */
+    let mut hash_head: Pos;     /* head of hash chain */
     let mut bflush: c_int = 0;   /* set if current block must be flushed */
 
     /* Process the input block. */
@@ -50,17 +50,17 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
          */
         hash_head = NIL;
         if (*s).lookahead >= MIN_MATCH {
-            hash_head = (functable.get().quick_insert_string)(s, (*s).strstart as Pos) as IPos;
+            hash_head = (functable.get().quick_insert_string)(s, (*s).strstart as Pos);
         }
 
         /* Find the longest match, discarding those <= prev_length.
          */
         (*s).prev_length = (*s).match_length;
-        (*s).prev_match = (*s).match_start;
+        (*s).prev_match = (*s).match_start as Pos;
         (*s).match_length = MIN_MATCH - 1;
 
         if hash_head != NIL && (*s).prev_length < (*s).max_lazy_match &&
-            (*s).strstart - hash_head <= MAX_DIST!(s) {
+            (*s).strstart - hash_head as c_uint <= MAX_DIST!(s) {
             /* To simplify the code, we prevent matches with the string
              * of window index 0 (in particular we have to avoid a match
              * of the string with itself at the start of the input file).
@@ -85,9 +85,9 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
             let max_insert: c_uint = (*s).strstart + (*s).lookahead - MIN_MATCH;
             /* Do not insert strings in hash table beyond this. */
 
-            check_match(s, (*s).strstart - 1, (*s).prev_match, (*s).prev_length as c_int);
+            check_match(s, ((*s).strstart - 1) as Pos, (*s).prev_match, (*s).prev_length as c_int);
 
-            bflush = zng_tr_tally_dist(s, ((*s).strstart - 1).wrapping_sub((*s).prev_match), ((*s).prev_length - MIN_MATCH) as c_uchar);
+            bflush = zng_tr_tally_dist(s, ((*s).strstart - 1).wrapping_sub((*s).prev_match as c_uint), ((*s).prev_length - MIN_MATCH) as c_uchar);
 
             /* Insert in hash table all strings up to the end of the match.
              * strstart-1 and strstart are already inserted. If there is not
