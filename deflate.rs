@@ -107,9 +107,8 @@ pub struct tree_desc {
 }
 
 pub type Pos = u16;
-pub type IPos = c_uint;
 /* A Pos is an index in the character window. We use short instead of int to
- * save space in the various tables. IPos is used only for parameter passing.
+ * save space in the various tables.
  */
 
 #[repr(C)]
@@ -168,7 +167,7 @@ pub struct deflate_state {
      */
 
     pub match_length: c_uint,   /* length of best match */
-    pub prev_match: IPos,       /* previous match */
+    pub prev_match: Pos,        /* previous match */
     pub match_available: c_int, /* set if previous match exists */
     pub strstart: c_uint,       /* start of string to insert */
     pub match_start: c_uint,    /* start of matching string */
@@ -600,7 +599,7 @@ use block_state::*;
 type compress_func = unsafe fn(s: *mut deflate_state, flush: c_int) -> block_state;
 /* Compression function. Returns the block state after the call. */
 
-pub const NIL: IPos = 0;
+pub const NIL: Pos = 0;
 /* Tail of hash chains */
 
 /* Values for max_lazy_match, good_match and max_chain_length, depending on
@@ -671,7 +670,7 @@ macro_rules! RANK {
 macro_rules! CLEAR_HASH {
     ($s:expr) => {
         {
-            *(*$s).head.add(((*$s).hash_size - 1) as usize) = NIL as Pos;
+            *(*$s).head.add(((*$s).hash_size - 1) as usize) = NIL;
             write_bytes((*$s).head as *mut c_uchar, 0, ((*$s).hash_size - 1) as usize * size_of::<Pos>());
         }
     };
@@ -693,7 +692,7 @@ pub unsafe fn slide_hash_c(s: *mut deflate_state) {
     loop {
         p = p.sub(1);
         let m = *p as c_uint;
-        *p = if m >= wsize { m - wsize } else { NIL } as Pos;
+        *p = if m >= wsize { (m - wsize) as Pos } else { NIL };
         n -= 1;
         if n == 0 {
             break;
@@ -713,7 +712,7 @@ pub unsafe fn slide_hash_c(s: *mut deflate_state) {
         for _ in 0..n {
             let m: Pos = *q;
             let t: Pos = wsize as Pos;
-            *q = if m >= t { m - t } else { NIL as Pos };
+            *q = if m >= t { m - t } else { NIL };
             q = q.add(1);
         }
     }
@@ -724,7 +723,7 @@ pub unsafe fn slide_hash_c(s: *mut deflate_state) {
     loop {
         p = p.sub(1);
         let m = *p as c_uint;
-        *p = if m >= wsize { m - wsize } else { NIL } as Pos;
+        *p = if m >= wsize { (m - wsize) as Pos } else { NIL };
         /* If n is not on any hash chain, prev[n] is garbage but
          * its value will never be used.
          */
@@ -739,7 +738,7 @@ pub unsafe fn slide_hash_c(s: *mut deflate_state) {
         for _ in 0..n {
             let m: Pos = *q;
             let t: Pos = wsize as Pos;
-            *q = if m >= t { m - t } else { NIL as Pos };
+            *q = if m >= t { m - t } else { NIL };
             q = q.add(1);
         }
     }
@@ -1842,7 +1841,7 @@ unsafe fn lm_init(s: *mut deflate_state) {
  * Check that the match at match_start is indeed a match.
  */
 #[cfg(feature = "zlib_debug")]
-pub unsafe fn check_match(s: *mut deflate_state, mut start: IPos, mut r#match: IPos, mut length: c_int) {
+pub unsafe fn check_match(s: *mut deflate_state, mut start: Pos, mut r#match: Pos, mut length: c_int) {
     /* check that the match is indeed a match */
     if core::slice::from_raw_parts((*s).window.add(r#match as usize), length as usize) !=
         core::slice::from_raw_parts((*s).window.add(start as usize), length as usize) {
@@ -1868,7 +1867,7 @@ pub unsafe fn check_match(s: *mut deflate_state, mut start: IPos, mut r#match: I
     }
 }
 #[cfg(not(feature = "zlib_debug"))]
-pub unsafe fn check_match(s: *mut deflate_state, start: IPos, r#match: IPos, length: c_int) {}
+pub unsafe fn check_match(s: *mut deflate_state, start: Pos, r#match: Pos, length: c_int) {}
 
 /* ===========================================================================
  * Fill the window when the lookahead becomes insufficient.
@@ -2253,7 +2252,7 @@ unsafe fn deflate_rle(s: *mut deflate_state, flush: c_int) -> block_state {
 
         /* Emit match if have run of MIN_MATCH or longer, else emit literal */
         if (*s).match_length >= MIN_MATCH {
-            check_match(s, (*s).strstart, (*s).strstart - 1, (*s).match_length as c_int);
+            check_match(s, (*s).strstart as Pos, ((*s).strstart - 1) as Pos, (*s).match_length as c_int);
 
             bflush = zng_tr_tally_dist(s, 1, ((*s).match_length - MIN_MATCH) as c_uchar);
 

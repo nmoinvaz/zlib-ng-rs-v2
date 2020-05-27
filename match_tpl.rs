@@ -15,14 +15,14 @@ macro_rules! match_tpl {
          * OUT assertion: the match length is not greater than s->lookahead
          */
         $(#[$attr])*
-        pub unsafe fn $LONGEST_MATCH(s: *mut deflate_state, mut cur_match: IPos) -> i32 {
+        pub unsafe fn $LONGEST_MATCH(s: *mut deflate_state, mut cur_match: Pos) -> i32 {
             let strstart: c_uint = (*s).strstart;
             let wmask: c_uint = (*s).w_mask;
             let window: *mut c_uchar = (*s).window;
             let scan: *mut c_uchar = window.add(strstart as usize);
             let prev: *const Pos = (*s).prev;
             let mut chain_length: c_uint;
-            let limit: IPos;
+            let limit: Pos;
             let (mut len, mut best_len, nice_match): (c_uint, c_uint, c_uint);
             let (mut scan_end, scan_start): (bestcmp_t, bestcmp_t);
 
@@ -54,7 +54,7 @@ macro_rules! match_tpl {
              * Stop when cur_match becomes <= limit. To simplify the code,
              * we prevent matches with the string of window index 0
              */
-            limit = if strstart > MAX_DIST!(s) { strstart - MAX_DIST!(s) } else { 0 };
+            limit = if strstart > MAX_DIST!(s) { (strstart - MAX_DIST!(s)) as Pos } else { 0 };
 
             scan_start = (scan as *const bestcmp_t).read_unaligned();
             scan_end = (scan.add(best_len as usize).sub(1) as *const bestcmp_t).read_unaligned();
@@ -62,7 +62,7 @@ macro_rules! match_tpl {
             Assert!(strstart as core::ffi::c_ulong <= (*s).window_size - MIN_LOOKAHEAD as core::ffi::c_ulong, c"need lookahead");
             'search: loop {
                 let mut r#match: *mut c_uchar;
-                if cur_match >= strstart {
+                if cur_match as c_uint >= strstart {
                     break;
                 }
 
@@ -80,7 +80,7 @@ macro_rules! match_tpl {
                     r#match = window.add(cur_match as usize);
                     if LIKELY((r#match.add(best_len as usize).sub(1) as *const bestcmp_t).read_unaligned() != scan_end ||
                               (r#match as *const bestcmp_t).read_unaligned() != scan_start) {
-                        cur_match = *prev.add((cur_match & wmask) as usize) as IPos;
+                        cur_match = *prev.add((cur_match as c_uint & wmask) as usize);
                         if cur_match > limit {
                             chain_length = chain_length.wrapping_sub(1);
                             if chain_length != 0 {
@@ -104,7 +104,7 @@ macro_rules! match_tpl {
                 Assert!(scan.add(len as usize) <= window.add((*s).window_size as usize - 1), c"wild scan");
 
                 if len > best_len {
-                    (*s).match_start = cur_match;
+                    (*s).match_start = cur_match as c_uint;
                     best_len = len;
                     if len >= nice_match {
                         break;
@@ -120,7 +120,7 @@ macro_rules! match_tpl {
                         break;
                     }
                 }
-                cur_match = *prev.add((cur_match & wmask) as usize) as IPos;
+                cur_match = *prev.add((cur_match as c_uint & wmask) as usize);
                 if cur_match <= limit {
                     break;
                 }
