@@ -37,7 +37,7 @@ unsafe fn emit_match(s: *mut deflate_state, mut r#match: r#match) -> c_int {
         return bflush;
     }
 
-    check_match(s, r#match.strstart as IPos, r#match.match_start as IPos, r#match.match_length as c_int);
+    check_match(s, r#match.strstart, r#match.match_start, r#match.match_length as c_int);
 
     bflush += zng_tr_tally_dist(s, (r#match.strstart - r#match.match_start) as c_uint, (r#match.match_length as c_uint - MIN_MATCH) as c_uchar);
 
@@ -104,7 +104,7 @@ unsafe fn insert_match(s: *mut deflate_state, mut r#match: r#match) {
 }
 
 unsafe fn fizzle_matches(s: *mut deflate_state, current: &mut r#match, next: &mut r#match) {
-    let limit: IPos;
+    let limit: Pos;
     let (mut r#match, mut orig): (*mut c_uchar, *mut c_uchar);
     let mut changed: c_int = 0;
     let (mut c, mut n): (r#match, r#match);
@@ -134,7 +134,7 @@ unsafe fn fizzle_matches(s: *mut deflate_state, current: &mut r#match, next: &mu
     n = *next;
 
     /* step one: try to move the "next" match to the left as much as possible */
-    limit = if next.strstart as c_uint > MAX_DIST!(s) { next.strstart as c_uint - MAX_DIST!(s) } else { 0 };
+    limit = if next.strstart as c_uint > MAX_DIST!(s) { (next.strstart as c_uint - MAX_DIST!(s)) as Pos } else { 0 };
 
     r#match = (*s).window.add(n.match_start as usize).wrapping_sub(1);
     orig = (*s).window.add(n.strstart as usize).wrapping_sub(1);
@@ -143,7 +143,7 @@ unsafe fn fizzle_matches(s: *mut deflate_state, current: &mut r#match, next: &mu
         if c.match_length < 1 {
             break;
         }
-        if n.strstart as IPos <= limit {
+        if n.strstart <= limit {
             break;
         }
         if n.match_length >= 256 {
@@ -186,7 +186,7 @@ pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state
     let matches { current_match, next_match } = &mut matches::default();
 
     loop {
-        let mut hash_head: IPos = 0; /* head of the hash chain */
+        let mut hash_head: Pos = 0;  /* head of the hash chain */
         let mut bflush: c_int = 0;   /* set if current block must be flushed */
 
         /* Make sure that we always have enough lookahead, except
@@ -218,7 +218,7 @@ pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state
         } else {
             hash_head = 0;
             if (*s).lookahead >= MIN_MATCH {
-                hash_head = (functable.get().quick_insert_string)(s, (*s).strstart as Pos) as IPos;
+                hash_head = (functable.get().quick_insert_string)(s, (*s).strstart as Pos);
             }
 
             /* set up the initial match to be a 1 byte literal */
@@ -231,7 +231,7 @@ pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state
              * At this point we have always match_length < MIN_MATCH
              */
 
-            if hash_head != 0 && (*s).strstart.wrapping_sub(hash_head) <= MAX_DIST!(s) {
+            if hash_head != 0 && (*s).strstart.wrapping_sub(hash_head as c_uint) <= MAX_DIST!(s) {
                 /* To simplify the code, we prevent matches with the string
                  * of window index 0 (in particular we have to avoid a match
                  * of the string with itself at the start of the input file).
@@ -254,7 +254,7 @@ pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state
         if (*s).lookahead > MIN_LOOKAHEAD &&
             ((current_match.strstart as c_uint + current_match.match_length as c_uint) as c_ulong) < (*s).window_size - MIN_LOOKAHEAD as c_ulong {
             (*s).strstart = current_match.strstart as c_uint + current_match.match_length as c_uint;
-            hash_head = (functable.get().quick_insert_string)(s, (*s).strstart as Pos) as IPos;
+            hash_head = (functable.get().quick_insert_string)(s, (*s).strstart as Pos);
 
             /* set up the initial match to be a 1 byte literal */
             next_match.match_start = 0;
@@ -265,7 +265,7 @@ pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state
             /* Find the longest match, discarding those <= prev_length.
              * At this point we have always match_length < MIN_MATCH
              */
-            if hash_head != 0 && (*s).strstart.wrapping_sub(hash_head) <= MAX_DIST!(s) {
+            if hash_head != 0 && (*s).strstart.wrapping_sub(hash_head as c_uint) <= MAX_DIST!(s) {
                 /* To simplify the code, we prevent matches with the string
                  * of window index 0 (in particular we have to avoid a match
                  * of the string with itself at the start of the input file).
