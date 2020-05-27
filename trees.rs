@@ -632,9 +632,9 @@ unsafe fn scan_tree(
     let mut prevlen: c_int = -1; /* last emitted length */
     let mut curlen: c_int;       /* length of current code */
     let mut nextlen: c_int = (*tree).dl.len as c_int; /* length of next code */
-    let mut count: c_int = 0;     /* repeat count of the current code */
-    let mut max_count: c_int = 7; /* max repeat count */
-    let mut min_count: c_int = 4; /* min repeat count */
+    let mut count: u16 = 0;      /* repeat count of the current code */
+    let mut max_count: u16 = 7;  /* max repeat count */
+    let mut min_count: u16 = 4;  /* min repeat count */
 
     if nextlen == 0 {
         max_count = 138;
@@ -649,7 +649,7 @@ unsafe fn scan_tree(
         if count < max_count && curlen == nextlen {
             continue;
         } else if count < min_count {
-            (*s).bl_tree[curlen as usize].fc.freq += count as u16;
+            (*s).bl_tree[curlen as usize].fc.freq += count;
         } else if curlen != 0 {
             if curlen != prevlen {
                 (*s).bl_tree[curlen as usize].fc.freq += 1;
