@@ -51,7 +51,7 @@ pub struct functable_s {
     pub crc32: unsafe fn(crc: u32, buf: *const c_uchar, len: u64) -> u32,
     pub slide_hash: unsafe fn(s: *mut deflate_state),
     pub compare258: unsafe fn(src0: *const c_uchar, src1: *const c_uchar) -> i32,
-    pub longest_match: unsafe fn(s: *mut deflate_state, cur_match: IPos) -> i32,
+    pub longest_match: unsafe fn(s: *mut deflate_state, cur_match: Pos) -> i32,
 }
 
 thread_local! {
@@ -218,7 +218,7 @@ unsafe fn compare258_stub(src0: *const c_uchar, src1: *const c_uchar) -> i32 {
     (table.compare258)(src0, src1)
 }
 
-unsafe fn longest_match_stub(s: *mut deflate_state, cur_match: IPos) -> i32 {
+unsafe fn longest_match_stub(s: *mut deflate_state, cur_match: Pos) -> i32 {
     let mut table: functable_s = functable.get();
     table.longest_match = longest_match_c;
 
