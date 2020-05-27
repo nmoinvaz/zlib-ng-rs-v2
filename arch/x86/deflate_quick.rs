@@ -26,7 +26,7 @@ use crate::zutil::*;
 use core::ffi::{c_int, c_uint, c_ulong};
 
 pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state {
-    let mut hash_head: IPos;
+    let mut hash_head: Pos;
     let (mut dist, mut match_len): (c_uint, c_uint);
     let mut last: c_int;
 
@@ -60,8 +60,8 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
             }
 
             if (*s).lookahead >= MIN_MATCH {
-                hash_head = (functable.get().quick_insert_string)(s, (*s).strstart as Pos) as IPos;
-                dist = (*s).strstart.wrapping_sub(hash_head);
+                hash_head = (functable.get().quick_insert_string)(s, (*s).strstart as Pos);
+                dist = (*s).strstart.wrapping_sub(hash_head as c_uint);
 
                 if dist > 0 && dist < MAX_DIST!(s) {
                     match_len = (functable.get().compare258)((*s).window.add((*s).strstart as usize),
@@ -76,7 +76,7 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
                             match_len = MAX_MATCH;
                         }
 
-                        check_match(s, (*s).strstart, hash_head, match_len as c_int);
+                        check_match(s, (*s).strstart as Pos, hash_head, match_len as c_int);
 
                         zng_tr_emit_dist(s, &raw const static_ltree as *const ct_data, &raw const static_dtree as *const ct_data,
                                          match_len - MIN_MATCH, dist);
