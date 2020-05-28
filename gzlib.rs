@@ -201,9 +201,8 @@ pub unsafe extern "C" fn gzopen(path: *const c_char, mode: *const c_char) -> gzF
     gz_open(path as *const c_void, -1, mode)
 }
 
-/* -- see zlib.rs -- */
-#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
-#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_gzopen64"))]
+#[cfg(feature = "zlib_compat")]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn gzopen64(path: *const c_char, mode: *const c_char) -> gzFile {
     gz_open(path as *const c_void, -1, mode)
 }
@@ -295,7 +294,7 @@ pub unsafe extern "C" fn gzrewind(file: gzFile) -> c_int {
 
 /* -- see zlib.rs -- */
 #[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
-#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_gzseek64"))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_gzseek"))]
 pub unsafe extern "C" fn gzseek64(file: gzFile, mut offset: z_off64_t, whence: c_int) -> z_off64_t {
     let n: c_uint;
     let ret: z_off64_t;
@@ -377,8 +376,8 @@ pub unsafe extern "C" fn gzseek64(file: gzFile, mut offset: z_off64_t, whence: c
 }
 
 /* -- see zlib.rs -- */
-#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
-#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_gzseek"))]
+#[cfg(feature = "zlib_compat")]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn gzseek(file: gzFile, offset: z_off_t, whence: c_int) -> z_off_t {
     let ret: z_off64_t;
 
@@ -388,7 +387,7 @@ pub unsafe extern "C" fn gzseek(file: gzFile, offset: z_off_t, whence: c_int) ->
 
 /* -- see zlib.rs -- */
 #[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
-#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_gztell64"))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_gztell"))]
 pub unsafe extern "C" fn gztell64(file: gzFile) -> z_off64_t {
     let state: *mut gz_state;
 
@@ -406,9 +405,10 @@ pub unsafe extern "C" fn gztell64(file: gzFile) -> z_off64_t {
 }
 
 /* -- see zlib.rs -- */
-#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
-#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_gztell"))]
+#[cfg(feature = "zlib_compat")]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn gztell(file: gzFile) -> z_off_t {
+
     let ret: z_off64_t;
 
     ret = gztell64(file);
@@ -417,7 +417,7 @@ pub unsafe extern "C" fn gztell(file: gzFile) -> z_off_t {
 
 /* -- see zlib.rs -- */
 #[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
-#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_gzoffset64"))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_gzoffset"))]
 pub unsafe extern "C" fn gzoffset64(file: gzFile) -> z_off64_t {
     let mut offset: z_off64_t;
     let state: *mut gz_state;
@@ -443,8 +443,8 @@ pub unsafe extern "C" fn gzoffset64(file: gzFile) -> z_off64_t {
 }
 
 /* -- see zlib.rs -- */
-#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
-#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_gzoffset"))]
+#[cfg(feature = "zlib_compat")]
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn gzoffset(file: gzFile) -> z_off_t {
     let ret: z_off64_t;
 
