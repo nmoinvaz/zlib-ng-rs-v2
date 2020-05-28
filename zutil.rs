@@ -49,6 +49,8 @@ pub const MAX_MATCH: c_uint = 258;
 
 pub const PRESET_DICT: c_uint = 0x20; /* preset dictionary flag in zlib header */
 
+pub const ADLER32_INITIAL_VALUE: u32 = 1; /* initial adler-32 hash value */
+
         /* target dependencies */
 
 #[cfg(windows)]
