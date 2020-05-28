@@ -1067,7 +1067,7 @@ pub unsafe extern "C" fn deflateResetKeep(strm: *mut z_stream) -> c_int {
     if cfg!(not(feature = "no_gzip")) && (*s).wrap == 2 {
         crc_reset(s);
     } else {
-        (*strm).adler = (functable.get().adler32)(0, core::ptr::null_mut(), 0) as _;
+        (*strm).adler = ADLER32_INITIAL_VALUE as _;
     }
     (*s).last_flush = -2;
 
@@ -1441,7 +1441,7 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: c_int) -> c_int {
         if (*s).strstart != 0 {
             put_uint32_msb(s, (*strm).adler as u32);
         }
-        (*strm).adler = (functable.get().adler32)(0, core::ptr::null_mut(), 0) as _;
+        (*strm).adler = ADLER32_INITIAL_VALUE as _;
         (*s).status = BUSY_STATE;
 
         /* Compression must start with an empty pending buffer */
