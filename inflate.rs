@@ -233,7 +233,7 @@ pub unsafe extern "C" fn inflateResetKeep(strm: *mut z_stream) -> c_int {
         (*strm).adler = ((*state).wrap & 1) as _;
     }
     (*state).mode = HEAD;
-    (*state).check = (functable.get().adler32)(0, null(), 0) as _;
+    (*state).check = ADLER32_INITIAL_VALUE as _;
     (*state).last = 0;
     (*state).havedict = 0;
     (*state).flags = -1;
@@ -667,7 +667,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                 (*state).dmax = 1 << len;
                 (*state).flags = 0; /* indicate zlib header */
                 Tracev!("inflate:   zlib header ok\n");
-                (*state).check = (functable.get().adler32)(0, null_mut(), 0) as c_ulong;
+                (*state).check = ADLER32_INITIAL_VALUE as c_ulong;
                 (*strm).adler = (*state).check as _;
                 (*state).mode = if hold & 0x200 != 0 { DICTID } else { TYPE };
                 INITBITS!();
@@ -871,7 +871,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: c_int) -> c_int {
                     RESTORE!();
                     return Z_NEED_DICT;
                 }
-                (*state).check = (functable.get().adler32)(0, null_mut(), 0) as c_ulong;
+                (*state).check = ADLER32_INITIAL_VALUE as c_ulong;
                 (*strm).adler = (*state).check as _;
                 (*state).mode = TYPE;
             }
@@ -1489,7 +1489,7 @@ pub unsafe extern "C" fn inflateGetDictionary(strm: *mut z_stream, dictionary: *
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_inflateSetDictionary"))]
 pub unsafe extern "C" fn inflateSetDictionary(strm: *mut z_stream, dictionary: *const c_uchar, dictLength: c_uint) -> c_int {
     let state: *mut inflate_state;
-    let mut dictid: c_ulong;
+    let dictid: c_ulong;
     let ret: c_int;
 
     /* check state */
@@ -1503,8 +1503,7 @@ pub unsafe extern "C" fn inflateSetDictionary(strm: *mut z_stream, dictionary: *
 
     /* check for correct dictionary identifier */
     if (*state).mode == DICT {
-        dictid = (functable.get().adler32)(0, null_mut(), 0) as c_ulong;
-        dictid = (functable.get().adler32)(dictid as u32, dictionary, dictLength as usize) as c_ulong;
+        dictid = (functable.get().adler32)(ADLER32_INITIAL_VALUE, dictionary, dictLength as usize) as c_ulong;
         if dictid != (*state).check {
             return Z_DATA_ERROR;
         }
