@@ -53,6 +53,15 @@ unsafe fn compress_chunk(strm: &mut z_stream, level: c_int, size: c_int, last: b
     let compsize: c_ulong;
     let mut buf: Vec<u8>;
 
+    if size <= 0 {
+        eprintln!("compress_chunk() invalid size {}", size);
+        return false;
+    }
+    if level < 0 || level > 9 {
+        eprintln!("compress_chunk() invalid level {}", level);
+        return false;
+    }
+
     err = deflateParams(strm, level, Z_DEFAULT_STRATEGY);
     if err != Z_OK {
         eprintln!("deflateParams() failed with code {}", err);
@@ -84,28 +93,48 @@ unsafe fn compress_chunk(strm: &mut z_stream, level: c_int, size: c_int, last: b
 }
 
 /* ===========================================================================
- * Usage:  switchlevels level1 size1 [level2 size2 ...]
+ * Usage:  switchlevels [-w bits] level1 size1 [level2 size2 ...]
+ *   -w : window bits
  */
 
 fn main() -> ExitCode {
-    let argv: Vec<c_int> = args().map(|arg| arg.parse().unwrap_or(0)).collect();
+    let argv: Vec<String> = args().collect();
+    let atoi = |arg: &String| arg.parse::<c_int>().unwrap_or(0);
     let mut ret = ExitCode::FAILURE;
+    let mut size: c_int = 0;
+    let mut level: c_int = Z_DEFAULT_COMPRESSION;
+    let mut level_arg = 1;
+    let mut window_bits: c_int = MAX_WBITS + 16;
     set_binary_mode(0);
     set_binary_mode(1);
+
     unsafe {
         let mut err: c_int = 0;
         let mut strm: z_stream = zeroed();
 
-        err = deflateInit2(&mut strm, Z_DEFAULT_COMPRESSION, Z_DEFLATED, MAX_WBITS + 16, 8, Z_DEFAULT_STRATEGY);
+        let mut i = 1;
+        while i + 1 < argv.len() {
+            if argv[i] == "-w" && i + 1 < argv.len() {
+                i += 1;
+                window_bits = atoi(&argv[i]);
+            } else {
+                level_arg = i;
+                level = atoi(&argv[i]);
+                break;
+            }
+            i += 1;
+        }
+
+        err = deflateInit2(&mut strm, level, Z_DEFLATED, window_bits, 8, Z_DEFAULT_STRATEGY);
         if err != Z_OK {
             eprintln!("deflateInit() failed with code {}", err);
             return ret;
         }
         'deflate_end: {
-            let mut i = 1;
+            i = level_arg;
             while i + 1 < argv.len() {
-                let level = argv[i];
-                let size = argv[i + 1];
+                level = atoi(&argv[i]);
+                size = atoi(&argv[i + 1]);
                 if !compress_chunk(&mut strm, level, size, i + 3 >= argv.len()) {
                     break 'deflate_end;
                 }
