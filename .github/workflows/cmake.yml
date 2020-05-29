@@ -367,7 +367,7 @@ jobs:
     - name: Install packages (Windows)
       if: runner.os == 'Windows'
       run: |
-        choco install ninja ${{ matrix.packages }}
+        choco install ninja ${{ matrix.packages }} --no-progress
 
     - name: Install packages (macOS)
       if: runner.os == 'macOS'
