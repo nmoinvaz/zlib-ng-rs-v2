@@ -208,7 +208,8 @@ pub unsafe fn zng_tr_emit_dist(s: *mut deflate_state, ltree: *const ct_data, dtr
 pub unsafe fn zng_tr_emit_tree(s: *mut deflate_state, r#type: c_int, last: c_int) {
     let mut bi_valid: u32 = (*s).bi_valid as u32;
     let mut bi_buf: u64 = (*s).bi_buf;
-    send_bits!(s, (r#type << 1) + last, 3, bi_buf, bi_valid);
+    let header_bits: u32 = ((r#type << 1) + last) as u32;
+    send_bits!(s, header_bits, 3, bi_buf, bi_valid);
     cmpr_bits_add!(s, 3);
     (*s).bi_valid = bi_valid as c_int;
     (*s).bi_buf = bi_buf;
