@@ -154,7 +154,7 @@ pub unsafe fn zng_emit_dist(s: *mut deflate_state, ltree: *const ct_data, dtree:
     send_code_trace!(s, code);
 
     /* Send the distance code */
-    match_bits |= (((*dtree.add(code as usize)).fc.code as c_int) << match_bits_len) as u64;
+    match_bits |= ((*dtree.add(code as usize)).fc.code as u64) << match_bits_len;
     match_bits_len += (*dtree.add(code as usize)).dl.len as u32;
     extra = extra_dbits[code as usize] as u32;
     if extra != 0 {
