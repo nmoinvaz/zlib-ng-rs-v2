@@ -109,7 +109,6 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
              * single literal. If there was a match but the current match
              * is longer, truncate the previous match to a single literal.
              */
-            Tracevv!("{}", *(*s).window.add((*s).strstart as usize - 1) as char);
             bflush = zng_tr_tally_lit(s, *(*s).window.add((*s).strstart as usize - 1));
             if bflush != 0 {
                 FLUSH_BLOCK_ONLY!(s, 0);
@@ -130,7 +129,6 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
     }
     Assert!(flush != Z_NO_FLUSH, c"no flush?");
     if (*s).match_available != 0 {
-        Tracevv!("{}", *(*s).window.add((*s).strstart as usize - 1) as char);
         bflush = zng_tr_tally_lit(s, *(*s).window.add((*s).strstart as usize - 1));
         (*s).match_available = 0;
     }
