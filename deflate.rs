@@ -1842,6 +1842,11 @@ unsafe fn lm_init(s: *mut deflate_state) {
  */
 #[cfg(feature = "zlib_debug")]
 pub unsafe fn check_match(s: *mut deflate_state, mut start: Pos, mut r#match: Pos, mut length: c_int) {
+    /* check that the match length is valid*/
+    if length < MIN_MATCH as c_int || length > MAX_MATCH as c_int {
+        eprintln!(" start {}, match {}, length {}", start, r#match, length);
+        z_error(c"invalid match length");
+    }
     /* check that the match is indeed a match */
     if core::slice::from_raw_parts((*s).window.add(r#match as usize), length as usize) !=
         core::slice::from_raw_parts((*s).window.add(start as usize), length as usize) {
