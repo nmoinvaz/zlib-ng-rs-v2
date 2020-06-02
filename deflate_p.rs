@@ -30,6 +30,7 @@ pub unsafe fn zng_tr_tally_lit(s: *mut deflate_state, c: c_uchar) -> c_int {
     (*s).sym_next += 1;
     *(*s).sym_buf.add(sym_next as usize) = c;
     (*s).dyn_ltree[c as usize].fc.freq += 1;
+    Tracevv!("{}", c as char);
     Assert!(c as c_uint <= MAX_MATCH - MIN_MATCH, c"zng_tr_tally: bad literal");
     ((*s).sym_next == (*s).sym_end) as c_int
 }
