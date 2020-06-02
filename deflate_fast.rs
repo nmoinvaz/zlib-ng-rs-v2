@@ -89,7 +89,6 @@ pub unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
             }
         } else {
             /* No match, output a literal byte */
-            Tracevv!("{}", *(*s).window.add((*s).strstart as usize) as char);
             bflush = zng_tr_tally_lit(s, *(*s).window.add((*s).strstart as usize));
             (*s).lookahead -= 1;
             (*s).strstart += 1;
