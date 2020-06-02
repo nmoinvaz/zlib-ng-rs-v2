@@ -1336,6 +1336,7 @@ pub unsafe fn flush_pending(strm: *mut z_stream) {
         return;
     }
 
+    Tracev!("[FLUSH]");
     copy_nonoverlapping((*s).pending_out, (*strm).next_out, len as usize);
     (*strm).next_out = (*strm).next_out.add(len as usize);
     (*s).pending_out = (*s).pending_out.add(len as usize);
