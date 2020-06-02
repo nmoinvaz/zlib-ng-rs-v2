@@ -80,7 +80,6 @@ macro_rules! FLUSH_BLOCK_ONLY {
         );
         (*$s).block_start = (*$s).strstart as core::ffi::c_long;
         flush_pending((*$s).strm);
-        Tracev!("[FLUSH]");
     };
 }
 pub(crate) use FLUSH_BLOCK_ONLY;
