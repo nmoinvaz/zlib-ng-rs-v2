@@ -256,20 +256,19 @@ unsafe fn stdout_file() -> File {
     return File::from_raw_fd(1);
 }
 
-
-/* ===========================================================================
- * Usage:  minigzip [-c] [-d] [-f] [-h] [-r] [-1 to -9] [files...]
- *   -c : write to standard output
- *   -d : decompress
- *   -k : Keep input files
- *   -f : compress with Z_FILTERED
- *   -h : compress with Z_HUFFMAN_ONLY
- *   -R : compress with Z_RLE
- *   -F : compress with Z_FIXED
- *   -T : stored raw
- *   -A : auto detect type
- *   -0 to -9 : compression level
- */
+fn show_help() {
+    print!(concat!("Usage: minigzip [-c] [-d] [-k] [-f|-h|-R|-F|-T] [-A] [-0 to -9] [files...]\n\n",
+           "  -c : write to standard output\n",
+           "  -d : decompress\n",
+           "  -k : keep input files\n",
+           "  -f : compress with Z_FILTERED\n",
+           "  -h : compress with Z_HUFFMAN_ONLY\n",
+           "  -R : compress with Z_RLE\n",
+           "  -F : compress with Z_FIXED\n",
+           "  -T : stored raw\n",
+           "  -A : auto detect type\n",
+           "  -0 to -9 : compression level\n\n"));
+}
 
 fn main() {
     let argv: Vec<OsString> = std::env::args_os().collect();
@@ -282,6 +281,11 @@ fn main() {
     let mut strategy: &[u8] = b"";
     let mut level: &[u8] = b"6";
     let mut r#type: &[u8] = b"b";
+
+    if argv.len() == 1 || (argv.len() == 2 && argv[1] == "--help") {
+        show_help();
+        return;
+    }
 
     prog.set(argv[i].to_string_lossy().into_owned()).unwrap();
     let bname = prog.get().unwrap().rsplit('/').next().unwrap();
