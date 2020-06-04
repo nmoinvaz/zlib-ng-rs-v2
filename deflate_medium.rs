@@ -214,16 +214,12 @@ pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state
         if next_match.match_length > 0 {
             *current_match = *next_match;
             next_match.match_length = 0;
-
         } else {
             hash_head = 0;
             if (*s).lookahead >= MIN_MATCH {
                 hash_head = (functable.get().quick_insert_string)(s, (*s).strstart as Pos);
             }
 
-            /* set up the initial match to be a 1 byte literal */
-            current_match.match_start = 0;
-            current_match.match_length = 1;
             current_match.strstart = (*s).strstart as u16;
             current_match.orgstart = current_match.strstart;
 
@@ -245,6 +241,10 @@ pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state
                     /* this can happen due to some restarts */
                     current_match.match_length = 1;
                 }
+            } else {
+                /* Set up the match to be a 1 byte literal */
+                current_match.match_start = 0;
+                current_match.match_length = 1;
             }
         }
 
@@ -256,9 +256,6 @@ pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state
             (*s).strstart = current_match.strstart as c_uint + current_match.match_length as c_uint;
             hash_head = (functable.get().quick_insert_string)(s, (*s).strstart as Pos);
 
-            /* set up the initial match to be a 1 byte literal */
-            next_match.match_start = 0;
-            next_match.match_length = 1;
             next_match.strstart = (*s).strstart as u16;
             next_match.orgstart = next_match.strstart;
 
@@ -281,9 +278,13 @@ pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state
                 } else {
                     fizzle_matches(s, current_match, next_match);
                 }
+            } else {
+                /* Set up the match to be a 1 byte literal */
+                next_match.match_start = 0;
+                next_match.match_length = 1;
             }
-            (*s).strstart = current_match.strstart as c_uint;
 
+            (*s).strstart = current_match.strstart as c_uint;
         } else {
             next_match.match_length = 0;
         }
