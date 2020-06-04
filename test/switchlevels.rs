@@ -80,10 +80,10 @@ unsafe fn compress_chunk(strm: &mut z_stream, level: c_int, size: c_int, last: b
     write_all(&output[..compsize as usize - strm.avail_out as usize])
 }
 
-/* ===========================================================================
- * Usage:  switchlevels [-w bits] level1 size1 [level2 size2 ...]
- *   -w : window bits
- */
+fn show_help() {
+    print!(concat!("Usage: switchlevels [-w bits] level1 size1 [level2 size2 ...]\n\n",
+           "  -w : window bits (8 to 15 for gzip, -8 to -15 for zlib)\n\n"));
+}
 
 fn main() -> ExitCode {
     let argv: Vec<String> = args().collect();
@@ -93,6 +93,13 @@ fn main() -> ExitCode {
     let mut level: c_int = Z_DEFAULT_COMPRESSION;
     let mut level_arg = 1;
     let mut window_bits: c_int = MAX_WBITS + 16;
+
+
+    if argv.len() == 1 || (argv.len() == 2 && argv[1] == "--help") {
+        show_help();
+        return ExitCode::SUCCESS;
+    }
+
     unsafe {
         let mut err: c_int = 0;
         let mut strm: z_stream = zeroed();
