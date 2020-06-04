@@ -22,6 +22,7 @@ use core::ffi::{c_int, c_uchar, c_uint};
 pub unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
     let mut hash_head: Pos;        /* head of the hash chain */
     let mut bflush: c_int = 0;   /* set if current block must be flushed */
+    let mut match_len: u32 = 0;
 
     loop {
         /* Make sure that we always have enough lookahead, except
@@ -42,43 +43,40 @@ pub unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
         /* Insert the string window[strstart .. strstart+2] in the
          * dictionary, and set hash_head to the head of the hash chain:
          */
-        (*s).match_length = 0;
         if (*s).lookahead >= MIN_MATCH {
             hash_head = (functable.get().quick_insert_string)(s, (*s).strstart as Pos);
             /* Find the longest match, discarding those <= prev_length.
-             * At this point we have always match_length < MIN_MATCH
+             * At this point we have always match length < MIN_MATCH
              */
             if hash_head != 0 && (*s).strstart.wrapping_sub(hash_head as c_uint) <= MAX_DIST!(s) {
                 /* To simplify the code, we prevent matches with the string
                  * of window index 0 (in particular we have to avoid a match
                  * of the string with itself at the start of the input file).
                  */
-                (*s).match_length = (functable.get().longest_match)(s, hash_head) as c_uint;
+                match_len = (functable.get().longest_match)(s, hash_head) as u32;
                 /* longest_match() sets match_start */
             }
         }
 
 
-        if (*s).match_length >= MIN_MATCH {
-            check_match(s, (*s).strstart as Pos, (*s).match_start as Pos, (*s).match_length as c_int);
+        if match_len >= MIN_MATCH {
+            check_match(s, (*s).strstart as Pos, (*s).match_start as Pos, match_len as c_int);
 
-            bflush = zng_tr_tally_dist(s, (*s).strstart - (*s).match_start, ((*s).match_length - MIN_MATCH) as c_uchar);
+            bflush = zng_tr_tally_dist(s, (*s).strstart - (*s).match_start, (match_len - MIN_MATCH) as c_uchar);
 
-            (*s).lookahead -= (*s).match_length;
+            (*s).lookahead -= match_len;
 
             /* Insert new strings in the hash table only if the match length
              * is not too large. This saves time but degrades compression.
              */
-            if (*s).match_length <= (*s).max_insert_length() && (*s).lookahead >= MIN_MATCH {
-                (*s).match_length -= 1; /* string at strstart already in table */
+            if match_len <= (*s).max_insert_length() && (*s).lookahead >= MIN_MATCH {
+                match_len -= 1; /* string at strstart already in table */
                 (*s).strstart += 1;
 
-                (functable.get().insert_string)(s, (*s).strstart as Pos, (*s).match_length);
-                (*s).strstart += (*s).match_length;
-                (*s).match_length = 0;
+                (functable.get().insert_string)(s, (*s).strstart as Pos, match_len);
+                (*s).strstart += match_len;
             } else {
-                (*s).strstart += (*s).match_length;
-                (*s).match_length = 0;
+                (*s).strstart += match_len;
                 if MIN_MATCH != 3 {
                     (functable.get().insert_string)(s, ((*s).strstart + 2 - MIN_MATCH) as Pos, MIN_MATCH - 2);
                 } else {
@@ -88,6 +86,7 @@ pub unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
                  * matter since it will be recomputed at next deflate call.
                  */
             }
+            match_len = 0;
         } else {
             /* No match, output a literal byte */
             bflush = zng_tr_tally_lit(s, *(*s).window.add((*s).strstart as usize));
