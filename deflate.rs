@@ -2207,6 +2207,7 @@ unsafe fn deflate_rle(s: *mut deflate_state, flush: c_int) -> block_state {
     let mut prev: c_uint;       /* byte at distance one to match */
     let mut scan: *mut c_uchar;   /* scan goes up to strend for length of run */
     let mut strend: *mut c_uchar;
+    let mut match_len: u32 = 0;
 
     loop {
         /* Make sure that we always have enough lookahead, except
@@ -2224,7 +2225,6 @@ unsafe fn deflate_rle(s: *mut deflate_state, flush: c_int) -> block_state {
         }
 
         /* See how many times the previous byte repeats */
-        (*s).match_length = 0;
         if (*s).lookahead >= MIN_MATCH && (*s).strstart > 0 {
             scan = (*s).window.add((*s).strstart as usize - 1);
             prev = *scan as c_uint;
@@ -2241,23 +2241,23 @@ unsafe fn deflate_rle(s: *mut deflate_state, flush: c_int) -> block_state {
                     next_equal!() && next_equal!() &&
                     next_equal!() && next_equal!() &&
                     scan < strend {}
-                (*s).match_length = MAX_MATCH - strend.offset_from(scan) as c_uint;
-                if (*s).match_length > (*s).lookahead {
-                    (*s).match_length = (*s).lookahead;
+                match_len = MAX_MATCH - strend.offset_from(scan) as c_uint;
+                if match_len > (*s).lookahead {
+                    match_len = (*s).lookahead;
                 }
+                Assert!(scan <= (*s).window.add((*s).window_size as usize - 1), c"wild scan");
             }
-            Assert!(scan <= (*s).window.add((*s).window_size as usize - 1), c"wild scan");
         }
 
         /* Emit match if have run of MIN_MATCH or longer, else emit literal */
-        if (*s).match_length >= MIN_MATCH {
-            check_match(s, (*s).strstart as Pos, ((*s).strstart - 1) as Pos, (*s).match_length as c_int);
+        if match_len >= MIN_MATCH {
+            check_match(s, (*s).strstart as Pos, ((*s).strstart - 1) as Pos, match_len as c_int);
 
-            bflush = zng_tr_tally_dist(s, 1, ((*s).match_length - MIN_MATCH) as c_uchar);
+            bflush = zng_tr_tally_dist(s, 1, (match_len - MIN_MATCH) as c_uchar);
 
-            (*s).lookahead -= (*s).match_length;
-            (*s).strstart += (*s).match_length;
-            (*s).match_length = 0;
+            (*s).lookahead -= match_len;
+            (*s).strstart += match_len;
+            match_len = 0;
         } else {
             /* No match, output a literal byte */
             bflush = zng_tr_tally_lit(s, *(*s).window.add((*s).strstart as usize));
