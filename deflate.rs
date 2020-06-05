@@ -2299,7 +2299,6 @@ unsafe fn deflate_huff(s: *mut deflate_state, flush: c_int) -> block_state {
         }
 
         /* Output a literal byte */
-        (*s).match_length = 0;
         bflush = zng_tr_tally_lit(s, *(*s).window.add((*s).strstart as usize));
         (*s).lookahead -= 1;
         (*s).strstart += 1;
