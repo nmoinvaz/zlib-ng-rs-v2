@@ -223,6 +223,7 @@ unsafe fn test_gzio(
             eprintln!("gzclose unexpected return when handle null");
             exit(1);
         }
+        let _ = read;
     }
 }
 
