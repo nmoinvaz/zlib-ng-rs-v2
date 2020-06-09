@@ -1622,13 +1622,6 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: c_int) -> c_int {
         } else if (*s).strategy == Z_RLE {
             deflate_rle(s, flush)
         } else {
-            #[cfg(not(feature = "no_quick_strategy"))]
-            if (*s).level == 1 {
-                deflate_fast(s, flush)
-            } else {
-                (configuration_table[(*s).level as usize].func)(s, flush)
-            }
-            #[cfg(feature = "no_quick_strategy")]
             (configuration_table[(*s).level as usize].func)(s, flush)
         };
 
