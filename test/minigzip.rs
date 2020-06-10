@@ -294,11 +294,6 @@ fn main() {
     let mut level: &[u8] = b"6";
     let mut r#type: &[u8] = b"b";
 
-    if argv.len() == 1 || (argv.len() == 2 && argv[1] == "--help") {
-        show_help();
-        return;
-    }
-
     prog.set(argv[i].to_string_lossy().into_owned()).unwrap();
     let bname = prog.get().unwrap().rsplit('/').next().unwrap();
 
@@ -325,6 +320,12 @@ fn main() {
             strategy = &arg[1..];
         } else if arg.len() == 2 && arg[0] == b'-' && arg[1] >= b'0' && arg[1] <= b'9' {
             level = &arg[1..];
+        } else if arg == b"--help" {
+            show_help();
+            return;
+        } else if arg.starts_with(b"-") {
+            show_help();
+            exit(64);   /* EX_USAGE */
         } else {
             break;
         }
