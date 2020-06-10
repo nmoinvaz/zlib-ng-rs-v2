@@ -204,7 +204,6 @@ pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state
             }
             next_match.match_length = 0;
         }
-        (*s).prev_length = 2;
 
         /* Insert the string window[strstart .. strstart+2] in the
          * dictionary, and set hash_head to the head of the hash chain:
