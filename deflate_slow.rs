@@ -19,7 +19,7 @@ use core::ffi::{c_int, c_uchar, c_uint};
  */
 pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
     let mut hash_head: Pos;     /* head of hash chain */
-    let mut bflush: c_int = 0;   /* set if current block must be flushed */
+    let mut bflush: c_int;       /* set if current block must be flushed */
 
     /* Process the input block. */
     loop {
