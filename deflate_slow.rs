@@ -129,7 +129,7 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
     }
     Assert!(flush != Z_NO_FLUSH, c"no flush?");
     if (*s).match_available != 0 {
-        bflush = zng_tr_tally_lit(s, *(*s).window.add((*s).strstart as usize - 1));
+        let _ = zng_tr_tally_lit(s, *(*s).window.add((*s).strstart as usize - 1));
         (*s).match_available = 0;
     }
     (*s).insert = if (*s).strstart < MIN_MATCH - 1 { (*s).strstart } else { MIN_MATCH - 1 };
