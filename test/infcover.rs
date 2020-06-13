@@ -244,9 +244,13 @@ unsafe fn mem_done(strm: &mut z_stream, prefix: &str) {
    delimiters are ignored except when a single hex digit is followed by a
    delimiter, where that single digit writes a byte. */
 fn h2b(hex: &str) -> Vec<c_uchar> {
-    let mut r#in: Vec<c_uchar> = Vec::with_capacity((hex.len() + 1) >> 1);
+    let mut r#in: Vec<c_uchar>;
     let mut val: c_uint;
+    let inlen: usize;
 
+    inlen = (hex.len() + 1) >> 1;
+    assert!(inlen != 0);    /* tell static analyzer we won't call malloc(0) */
+    r#in = Vec::with_capacity(inlen);
     val = 1;
     for hex in hex.bytes().chain([0]) { /* go through the loop with the terminating null */
         if hex >= b'0' && hex <= b'9' {
@@ -263,6 +267,7 @@ fn h2b(hex: &str) -> Vec<c_uchar> {
             val = 1;                    /* start over */
         }
     }
+    assert!(!r#in.is_empty()); /* tell static analyzer we won't call realloc(in, 0) */
     r#in
 }
 
