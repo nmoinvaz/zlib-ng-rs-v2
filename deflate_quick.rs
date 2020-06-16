@@ -48,8 +48,24 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
     let (mut dist, mut match_len): (c_uint, c_uint);
     let mut last: c_int;
 
+
+    if (*s).block_open == 0 && (*s).lookahead > 0 {
+        /* Start new block only when we have lookahead data, so that if no
+           input data is given an empty block will not be written */
+        last = if flush == Z_FINISH { 1 } else { 0 };
+        QUICK_START_BLOCK!(s, last);
+    }
+
     'main: loop {
         'next: {
+            if (*s).pending as c_ulong + ((BIT_BUF_SIZE + 7) >> 3) as c_ulong >= (*s).pending_buf_size {
+                flush_pending((*s).strm);
+                if (*(*s).strm).avail_out == 0 && flush != Z_FINISH {
+                    /* Break to emit end block and return need_more */
+                    break 'main;
+                }
+            }
+
             if (*s).lookahead < MIN_LOOKAHEAD {
                 fill_window(s);
                 if (*s).lookahead < MIN_LOOKAHEAD && flush == Z_NO_FLUSH {
@@ -61,21 +77,13 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
                 if (*s).lookahead == 0 {
                     break 'main;
                 }
-            }
 
-            if (*s).pending as c_ulong + ((BIT_BUF_SIZE + 7) >> 3) as c_ulong >= (*s).pending_buf_size {
-                flush_pending((*s).strm);
-                if (*(*s).strm).avail_out == 0 && flush != Z_FINISH {
-                    /* Break to emit end block and return need_more */
-                    break 'main;
+                if (*s).block_open == 0 {
+                    /* Start new block when we have lookahead data, so that if no
+                       input data is given an empty block will not be written */
+                    last = if flush == Z_FINISH { 1 } else { 0 };
+                    QUICK_START_BLOCK!(s, last);
                 }
-            }
-
-            if (*s).block_open == 0 {
-                /* Start new block when we have lookahead data, so that if no
-                   input data is given an empty block will not be written */
-                last = if flush == Z_FINISH { 1 } else { 0 };
-                QUICK_START_BLOCK!(s, last);
             }
 
             if (*s).lookahead >= MIN_MATCH {
