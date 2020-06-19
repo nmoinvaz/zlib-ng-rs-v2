@@ -162,10 +162,10 @@ unsafe fn compare256_unaligned_32_static(mut src0: *const c_uchar, mut src1: *co
     loop {
         let sv: u32 = (src0 as *const u32).read_unaligned();
         let mv: u32 = (src1 as *const u32).read_unaligned();
-        let xor: u32 = sv ^ mv;
+        let diff: u32 = sv ^ mv;
 
-        if xor != 0 {
-            let match_byte: u32 = ctz(xor) as u32 / 8;
+        if diff != 0 {
+            let match_byte: u32 = ctz(diff) as u32 / 8;
             return len + match_byte as i32;
         }
 
@@ -207,10 +207,10 @@ unsafe fn compare256_unaligned_64_static(mut src0: *const c_uchar, mut src1: *co
     loop {
         let sv: u64 = (src0 as *const u64).read_unaligned();
         let mv: u64 = (src1 as *const u64).read_unaligned();
-        let xor: u64 = sv ^ mv;
+        let diff: u64 = sv ^ mv;
 
-        if xor != 0 {
-            let match_byte: u64 = ctzll(xor) as u64 / 8;
+        if diff != 0 {
+            let match_byte: u64 = ctzll(diff) as u64 / 8;
             return len + match_byte as i32;
         }
 
