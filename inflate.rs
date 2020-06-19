@@ -142,6 +142,7 @@ pub struct inflate_state {
     pub sane: c_int,            /* if false, allow invalid distance too far */
     pub back: c_int,            /* bits back of last unprocessed length/lit */
     pub was: c_uint,            /* initial length of match */
+    pub chunksize: u32,         /* size of memory copying chunk */
 }
 
 /* inflate.rs -- zlib decompression
@@ -339,6 +340,7 @@ pub unsafe extern "C" fn inflateInit2_(
     (*state).strm = strm;
     (*state).window = null_mut();
     (*state).mode = HEAD; /* to pass state test in inflateReset2() */
+    (*state).chunksize = (functable.get().chunksize)();
     ret = inflateReset2(strm, windowBits);
     if ret != Z_OK {
         ZFREE_STATE!(strm, state);
@@ -393,11 +395,11 @@ pub unsafe fn inflate_ensure_window(state: *mut inflate_state) -> c_int {
     /* if it hasn't been done already, allocate space for the window */
     if (*state).window.is_null() {
         let wsize: c_uint = 1 << (*state).wbits;
-        (*state).window = ZALLOC_WINDOW!((*state).strm, wsize + (functable.get().chunksize)(), size_of::<c_uchar>()) as *mut c_uchar;
+        (*state).window = ZALLOC_WINDOW!((*state).strm, wsize + (*state).chunksize, size_of::<c_uchar>()) as *mut c_uchar;
         if (*state).window.is_null() {
             return 1;
         }
-        write_bytes((*state).window.add(wsize as usize), 0, (functable.get().chunksize)() as usize);
+        write_bytes((*state).window.add(wsize as usize), 0, (*state).chunksize as usize);
     }
 
     /* if window not in use yet, initialize */
