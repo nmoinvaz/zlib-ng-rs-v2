@@ -73,3 +73,5 @@ configure.log
 /cmake-build-debug
 /build/
 /build[.-]*/
+/btmp[12]/
+/pkgtmp[12]/

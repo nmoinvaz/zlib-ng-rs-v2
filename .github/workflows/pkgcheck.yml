@@ -8,31 +8,102 @@ jobs:
       fail-fast: false
       matrix:
         name: [
-          Ubuntu GCC
+          Ubuntu GCC,
+          Ubuntu GCC -m32,
+          Ubuntu GCC ARM HF,
+          Ubuntu GCC AARCH64,
+          Ubuntu GCC PPC,
+          Ubuntu GCC PPC64LE,
+          macOS Clang
         ]
         include:
           - name: Ubuntu GCC
             os: ubuntu-24.04
             compiler: gcc
-            packages: ninja-build
+
+          - name: Ubuntu GCC -m32
+            os: ubuntu-24.04
+            chost: i686-linux-gnu
+            rust-target: i686-unknown-linux-gnu
+            compiler: gcc
+            packages: gcc-multilib binutils-i686-linux-gnu
+            cmake-args: -DCMAKE_C_FLAGS=-m32 -DCMAKE_Rust_COMPILER_TARGET=i686-unknown-linux-gnu
+            cflags: -m32
+            ldflags: -m32
+
+          - name: Ubuntu GCC ARM HF
+            os: ubuntu-24.04
+            rust-target: arm-unknown-linux-gnueabihf
+            chost: arm-linux-gnueabihf
+            compiler: arm-linux-gnueabihf-gcc
+            cmake-args: -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-arm.cmake -DCMAKE_C_COMPILER_TARGET=arm-linux-gnueabihf
+            packages: qemu-user gcc-arm-linux-gnueabihf libc6-dev-armhf-cross
+
+          - name: Ubuntu GCC AARCH64
+            os: ubuntu-24.04
+            rust-target: aarch64-unknown-linux-gnu
+            chost: aarch64-linux-gnu
+            compiler: aarch64-linux-gnu-gcc
+            cmake-args: -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-aarch64.cmake
+            packages: qemu-user gcc-aarch64-linux-gnu libc6-dev-arm64-cross
+
+          - name: Ubuntu GCC PPC
+            os: ubuntu-24.04
+            rust-target: powerpc-unknown-linux-gnu
+            chost: powerpc-linux-gnu
+            compiler: powerpc-linux-gnu-gcc
+            cmake-args: -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-powerpc.cmake
+            packages: qemu-user gcc-powerpc-linux-gnu libc6-dev-powerpc-cross
+
+          - name: Ubuntu GCC PPC64LE
+            os: ubuntu-24.04
+            rust-target: powerpc64le-unknown-linux-gnu
+            chost: powerpc64le-linux-gnu
+            compiler: powerpc64le-linux-gnu-gcc
+            cmake-args: -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-powerpc64le.cmake
+            packages: qemu-user gcc-powerpc64le-linux-gnu libc6-dev-ppc64el-cross
+
+          - name: macOS Clang
+            os: macos-15-intel
+            compiler: clang
 
     steps:
     - name: Checkout repository
       uses: actions/checkout@v1
 
     - name: Install packages (Ubuntu)
-      if: runner.os == 'Linux' && matrix.packages
+      if: runner.os == 'Linux'
       run: |
         sudo apt-get update
-        sudo apt-get install -y ${{ matrix.packages }}
+        sudo apt-get install -y --no-install-recommends ninja-build ${{ matrix.packages }}
+
+    - name: Install packages (macOS)
+      if: runner.os == 'macOS'
+      run: |
+        brew install ninja ${{ matrix.packages }}
 
     - name: Setup Rust
       uses: ./.github/actions/setup_rust
+      with:
+        target: ${{ matrix.rust-target }}
+        build-std: ${{ matrix.build-std }}
 
-    - name: Compare output of configure and cmake
+    - name: Compare builds
       run: |
-        mkdir ${{ matrix.build-dir || '.not-used' }}
-        cd ${{ matrix.build-dir || '.' }}
-        sh ${{ matrix.build-src-dir || '.' }}/test/pkgcheck.sh
+        sh test/pkgcheck.sh
       env:
         CC: ${{ matrix.compiler }}
+        CFLAGS: ${{ matrix.cflags }}
+        CHOST: ${{ matrix.chost }}
+        CMAKE_ARGS: ${{ matrix.cmake-args }}
+        LDFLAGS: ${{ matrix.ldflags }}
+
+    - name: Compare builds (compat)
+      run: |
+        sh test/pkgcheck.sh --zlib-compat
+      env:
+        CC: ${{ matrix.compiler }}
+        CFLAGS: ${{ matrix.cflags }}
+        CHOST: ${{ matrix.chost }}
+        CMAKE_ARGS: ${{ matrix.cmake-args }}
+        LDFLAGS: ${{ matrix.ldflags }}
