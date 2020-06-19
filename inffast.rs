@@ -302,7 +302,7 @@ pub unsafe fn zng_inflate_fast(
                                operations can write beyond `out+len` so long as they
                                stay within 258 bytes of `out`.
                             */
-                            if dist >= len || dist >= (functable.get().chunksize)() {
+                            if dist >= len || dist >= (*state).chunksize {
                                 out = (functable.get().chunkcopy)(out, out.wrapping_sub(dist as usize), len);
                             } else {
                                 out = (functable.get().chunkmemset)(out, dist, len);
