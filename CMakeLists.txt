@@ -298,6 +298,7 @@ if(WITH_OPTIM)
             add_feature(power8)
             add_feature(power_features)
             add_feature(power8_vsx_adler32)
+            add_feature(power8_vsx_slidehash)
             set(ZLIB_POWER8_SRCS
                 ${ARCHDIR}/adler32_power8.rs
                 ${ARCHDIR}/slide_hash_power8.rs)

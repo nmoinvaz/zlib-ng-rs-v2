@@ -825,7 +825,7 @@ powerpc*)
 
   if test $without_optimizations -eq 0; then
     if test $HAVE_POWER8 -eq 1; then
-      CARGOFLAGS="$CARGOFLAGS --features power8,power_features,power8_vsx_adler32"
+      CARGOFLAGS="$CARGOFLAGS --features power8,power_features,power8_vsx_adler32,power8_vsx_slidehash"
     fi
   fi;;
 s390x)
