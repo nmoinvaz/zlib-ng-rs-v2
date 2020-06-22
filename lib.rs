@@ -103,7 +103,7 @@ mod power;
 #[cfg(feature = "x86_avx2")]
 #[path = "arch/x86/slide_avx.rs"]
 mod slide_avx;
-#[cfg(feature = "power8")]
+#[cfg(feature = "power8_vsx_slidehash")]
 #[path = "arch/power/slide_hash_power8.rs"]
 mod slide_hash_power8;
 #[cfg(all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon", feature = "arm_neon_slidehash"))]
