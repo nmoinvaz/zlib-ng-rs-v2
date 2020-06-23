@@ -121,3 +121,14 @@ pub unsafe fn adler32_len_16(mut adler: u32, mut buf: *const c_uchar, mut len: u
     MOD28!(sum2); /* only added so many BASE's */
     adler | (sum2 << 16)
 }
+
+#[inline]
+pub unsafe fn adler32_len_64(mut adler: u32, mut buf: *const c_uchar, mut len: usize, mut sum2: u32) -> u32 {
+    while len >= 16 {
+        len -= 16;
+        DO16!(adler, sum2, buf);
+        buf = buf.add(16);
+    }
+    /* Process tail (len < 16).  */
+    adler32_len_16(adler, buf, len, sum2)
+}
