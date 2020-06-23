@@ -138,62 +138,58 @@ pub unsafe fn adler32_power8(adler: u32, mut buf: *const c_uchar, mut len: usize
 
     /* This is faster than VSX code for len < 64.  */
     if len < 64 {
-        while len >= 16 {
-            len -= 16;
-            DO16!(s1, s2, buf);
-            buf = buf.add(16);
-        }
-    } else {
-        /* Use POWER VSX instructions for len >= 64. */
-        let v_zeros: vector = [0; 4];
-        let vsh: u32 = 4;
-        let vmask: vector = [0xffffffff, 0x0, 0x0, 0x0];
-        let mut vs1: vector = [0; 4];
-        let mut vs2: vector = [0; 4];
-        let mut vs1_save: vector = [0; 4];
-        let (mut vsum1, mut vsum2): (vector, vector) = (v_zeros, v_zeros);
-        let mut n: c_int;
-
-        vs1[0] = s1;
-        vs2[0] = s2;
-
-        /* Do length bigger than NMAX in blocks of NMAX size.  */
-        while len >= NMAX as usize {
-            len -= NMAX as usize;
-            n = NMAX as c_int / 16;
-            buf = vec_sum_chunks(buf, n, &mut vs1, &mut vs2, &mut vs1_save, &mut vsum1, &mut vsum2);
-            /* Once each block of NMAX size.  */
-            vs1 = vec_sumsu(vs1, vsum1);
-            vs1_save = vs1_save.map(|x| x << vsh); /* 16*vs1_save.  */
-            vs2 = vec_add(vs1_save, vs2);
-            vs2 = vec_sumsu(vs2, vsum2);
-
-            /* vs1[0] = (s1_i + sum(i=1 to 16)buf[i]) mod 65521.  */
-            vs1[0] = vs1[0] % BASE;
-            /* vs2[0] = s2_i + 16*s1_save +
-               sum(i=1 to 16)(16-i+1)*buf[i] mod 65521.  */
-            vs2[0] = vs2[0] % BASE;
-
-            vs1 = vec_and(vs1, vmask);
-            vs2 = vec_and(vs2, vmask);
-            vs1_save = v_zeros;
-        }
-
-        /* len is less than NMAX one modulo is needed.  */
-        if len >= 16 {
-            n = (len / 16) as c_int;
-            len %= 16;
-            buf = vec_sum_chunks(buf, n, &mut vs1, &mut vs2, &mut vs1_save, &mut vsum1, &mut vsum2);
-            /* Since the size will be always less than NMAX we do this once.  */
-            vs1 = vec_sumsu(vs1, vsum1);
-            vs1_save = vs1_save.map(|x| x << vsh); /* 16*vs1_save.  */
-            vs2 = vec_add(vs1_save, vs2);
-            vs2 = vec_sumsu(vs2, vsum2);
-        }
-        /* Copy result back to s1, s2 (mod 65521).  */
-        s1 = vs1[0] % BASE;
-        s2 = vs2[0] % BASE;
+        return adler32_len_64(s1, buf, len, s2);
     }
+
+    /* Use POWER VSX instructions for len >= 64. */
+    let v_zeros: vector = [0; 4];
+    let vsh: u32 = 4;
+    let vmask: vector = [0xffffffff, 0x0, 0x0, 0x0];
+    let mut vs1: vector = [0; 4];
+    let mut vs2: vector = [0; 4];
+    let mut vs1_save: vector = [0; 4];
+    let (mut vsum1, mut vsum2): (vector, vector) = (v_zeros, v_zeros);
+    let mut n: c_int;
+
+    vs1[0] = s1;
+    vs2[0] = s2;
+
+    /* Do length bigger than NMAX in blocks of NMAX size.  */
+    while len >= NMAX as usize {
+        len -= NMAX as usize;
+        n = NMAX as c_int / 16;
+        buf = vec_sum_chunks(buf, n, &mut vs1, &mut vs2, &mut vs1_save, &mut vsum1, &mut vsum2);
+        /* Once each block of NMAX size.  */
+        vs1 = vec_sumsu(vs1, vsum1);
+        vs1_save = vs1_save.map(|x| x << vsh); /* 16*vs1_save.  */
+        vs2 = vec_add(vs1_save, vs2);
+        vs2 = vec_sumsu(vs2, vsum2);
+
+        /* vs1[0] = (s1_i + sum(i=1 to 16)buf[i]) mod 65521.  */
+        vs1[0] = vs1[0] % BASE;
+        /* vs2[0] = s2_i + 16*s1_save +
+           sum(i=1 to 16)(16-i+1)*buf[i] mod 65521.  */
+        vs2[0] = vs2[0] % BASE;
+
+        vs1 = vec_and(vs1, vmask);
+        vs2 = vec_and(vs2, vmask);
+        vs1_save = v_zeros;
+    }
+
+    /* len is less than NMAX one modulo is needed.  */
+    if len >= 16 {
+        n = (len / 16) as c_int;
+        len %= 16;
+        buf = vec_sum_chunks(buf, n, &mut vs1, &mut vs2, &mut vs1_save, &mut vsum1, &mut vsum2);
+        /* Since the size will be always less than NMAX we do this once.  */
+        vs1 = vec_sumsu(vs1, vsum1);
+        vs1_save = vs1_save.map(|x| x << vsh); /* 16*vs1_save.  */
+        vs2 = vec_add(vs1_save, vs2);
+        vs2 = vec_sumsu(vs2, vsum2);
+    }
+    /* Copy result back to s1, s2 (mod 65521).  */
+    s1 = vs1[0] % BASE;
+    s2 = vs2[0] % BASE;
 
     /* Process tail (len < 16).and return  */
     adler32_len_16(s1, buf, len, s2)
