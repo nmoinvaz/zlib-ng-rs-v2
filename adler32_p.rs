@@ -11,6 +11,25 @@ pub const BASE: u32 = 65521; /* largest prime smaller than 65536 */
 pub const NMAX: c_uint = 5552;
 /* NMAX is the largest n such that 255n(n+1)/2 + (n+1)(BASE-1) <= 2^32-1 */
 
+macro_rules! DO1 {
+    ($sum1:ident, $sum2:ident, $buf:ident, $i:expr) => {
+        $sum1 += *$buf.add($i) as u32;
+        $sum2 += $sum1;
+    };
+}
+macro_rules! DO2 {
+    ($sum1:ident, $sum2:ident, $buf:ident, $i:expr) => { DO1!($sum1, $sum2, $buf, $i); DO1!($sum1, $sum2, $buf, $i + 1); };
+}
+macro_rules! DO4 {
+    ($sum1:ident, $sum2:ident, $buf:ident, $i:expr) => { DO2!($sum1, $sum2, $buf, $i); DO2!($sum1, $sum2, $buf, $i + 2); };
+}
+macro_rules! DO8 {
+    ($sum1:ident, $sum2:ident, $buf:ident, $i:expr) => { DO4!($sum1, $sum2, $buf, $i); DO4!($sum1, $sum2, $buf, $i + 4); };
+}
+macro_rules! DO16 {
+    ($sum1:ident, $sum2:ident, $buf:ident) => { DO8!($sum1, $sum2, $buf, 0); DO8!($sum1, $sum2, $buf, 8); };
+}
+
 /* use NO_DIVIDE if your processor does not do division in hardware --
    try it both ways to see which is faster */
 /* note that this assumes BASE is 65521, where 65536 % 65521 == 15

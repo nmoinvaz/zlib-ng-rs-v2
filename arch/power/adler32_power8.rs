@@ -41,25 +41,6 @@ use crate::zutil::*;
 use core::arch::asm;
 use core::ffi::{c_int, c_uchar};
 
-macro_rules! DO1 {
-    ($s1:ident, $s2:ident, $buf:ident, $i:expr) => {
-        $s1 += *$buf.add($i) as u32;
-        $s2 += $s1;
-    };
-}
-macro_rules! DO2 {
-    ($s1:ident, $s2:ident, $buf:ident, $i:expr) => { DO1!($s1, $s2, $buf, $i); DO1!($s1, $s2, $buf, $i + 1); };
-}
-macro_rules! DO4 {
-    ($s1:ident, $s2:ident, $buf:ident, $i:expr) => { DO2!($s1, $s2, $buf, $i); DO2!($s1, $s2, $buf, $i + 2); };
-}
-macro_rules! DO8 {
-    ($s1:ident, $s2:ident, $buf:ident, $i:expr) => { DO4!($s1, $s2, $buf, $i); DO4!($s1, $s2, $buf, $i + 4); };
-}
-macro_rules! DO16 {
-    ($s1:ident, $s2:ident, $buf:ident) => { DO8!($s1, $s2, $buf, 0); DO8!($s1, $s2, $buf, 8); };
-}
-
 type vector = [u32; 4];
 
 fn vec_add(a: vector, b: vector) -> vector {
