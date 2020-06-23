@@ -8,26 +8,6 @@ use crate::functable::*;
 use crate::zutil::*;
 use core::ffi::{c_uchar, c_uint};
 
-macro_rules! DO1 {
-    ($buf:ident, $i:expr, $s1:ident, $s2:ident) => {
-        $s1 += *$buf.add($i) as u32;
-        $s2 += $s1;
-    };
-}
-macro_rules! DO2 {
-    ($buf:ident, $i:expr, $($s:ident),*) => { DO1!($buf, $i, $($s),*); DO1!($buf, $i + 1, $($s),*); };
-}
-macro_rules! DO4 {
-    ($buf:ident, $i:expr, $($s:ident),*) => { DO2!($buf, $i, $($s),*); DO2!($buf, $i + 2, $($s),*); };
-}
-macro_rules! DO8 {
-    ($buf:ident, $i:expr, $($s:ident),*) => { DO4!($buf, $i, $($s),*); DO4!($buf, $i + 4, $($s),*); };
-}
-#[cfg(feature = "unroll_more")]
-macro_rules! DO16 {
-    ($buf:ident, $($s:ident),*) => { DO8!($buf, 0, $($s),*); DO8!($buf, 8, $($s),*); };
-}
-
 /* ========================================================================= */
 pub unsafe fn adler32_c(mut adler: u32, mut buf: *const c_uchar, mut len: usize) -> u32 {
     let mut sum2: u32;
@@ -66,12 +46,12 @@ pub unsafe fn adler32_c(mut adler: u32, mut buf: *const c_uchar, mut len: usize)
         loop {
             #[cfg(feature = "unroll_more")]
             {
-                DO16!(buf, adler, sum2); /* 16 sums unrolled */
+                DO16!(adler, sum2, buf); /* 16 sums unrolled */
                 buf = buf.add(16);
             }
             #[cfg(not(feature = "unroll_more"))]
             {
-                DO8!(buf, 0, adler, sum2); /* 8 sums unrolled */
+                DO8!(adler, sum2, buf, 0); /* 8 sums unrolled */
                 buf = buf.add(8);
             }
             n -= 1;
@@ -88,13 +68,13 @@ pub unsafe fn adler32_c(mut adler: u32, mut buf: *const c_uchar, mut len: usize)
         #[cfg(feature = "unroll_more")]
         while len >= 16 {
             len -= 16;
-            DO16!(buf, adler, sum2);
+            DO16!(adler, sum2, buf);
             buf = buf.add(16);
         }
         #[cfg(not(feature = "unroll_more"))]
         while len >= 8 {
             len -= 8;
-            DO8!(buf, 0, adler, sum2);
+            DO8!(adler, sum2, buf, 0);
             buf = buf.add(8);
         }
         while len != 0 {
