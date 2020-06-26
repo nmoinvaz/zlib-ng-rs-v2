@@ -677,7 +677,7 @@ i386 | i486 | i586 | i686)
     CARGOFLAGS="$CARGOFLAGS --features x86_cpuid"
 
     if test $HAVE_SSE2_INTRIN -eq 1; then
-      CARGOFLAGS="$CARGOFLAGS --features x86_sse2,x86_sse2_memchunk"
+      CARGOFLAGS="$CARGOFLAGS --features x86_sse2,x86_sse2_chunkset"
 
       if test $forcesse2 -eq 1; then
         CARGOFLAGS="$CARGOFLAGS --features x86_nocheck_sse2"
@@ -715,7 +715,7 @@ x86_64)
 
   # Enable arch-specific optimizations?
   if test $without_optimizations -eq 0; then
-    CARGOFLAGS="$CARGOFLAGS --features x86_cpuid,x86_sse2,x86_sse2_memchunk,x86_sse42_crc_hash"
+    CARGOFLAGS="$CARGOFLAGS --features x86_cpuid,x86_sse2,x86_sse2_chunkset,x86_sse42_crc_hash"
 
     if test $HAVE_SSSE3_INTRIN -eq 1; then
       CARGOFLAGS="$CARGOFLAGS --features x86_ssse3,x86_ssse3_adler32"
@@ -779,7 +779,7 @@ arm*)
       fi
 
       if test $buildneon -eq 1; then
-        CARGOFLAGS="$CARGOFLAGS --features arm_neon_adler32,arm_neon_memchunk,arm_neon_slidehash"
+        CARGOFLAGS="$CARGOFLAGS --features arm_neon_adler32,arm_neon_chunkset,arm_neon_slidehash"
       fi
     fi;;
   armv8-a | armv8-a+simd)
@@ -794,7 +794,7 @@ arm*)
         if test $NEON_AVAILABLE -eq 1 && test $native -eq 0 && test $cover -eq 0; then
           RUSTFLAGS="$RUSTFLAGS -Ctarget-feature=+neon"
         fi
-        CARGOFLAGS="$CARGOFLAGS --features arm_neon_adler32,arm_neon_memchunk,arm_neon_slidehash"
+        CARGOFLAGS="$CARGOFLAGS --features arm_neon_adler32,arm_neon_chunkset,arm_neon_slidehash"
       fi
     fi;;
   armv8-a+crc | armv8-a+crc+simd | armv8.[1234]-a | armv8.[1234]-a+simd)
@@ -812,7 +812,7 @@ arm*)
       CARGOFLAGS="$CARGOFLAGS --features arm_acle_crc_hash"
 
       if test $buildneon -eq 1; then
-        CARGOFLAGS="$CARGOFLAGS --features arm_neon_adler32,arm_neon_memchunk,arm_neon_slidehash"
+        CARGOFLAGS="$CARGOFLAGS --features arm_neon_adler32,arm_neon_chunkset,arm_neon_slidehash"
       fi
     fi;;
   esac;;
@@ -835,7 +835,7 @@ aarch64)
     fi
 
     if test $buildneon -eq 1; then
-      CARGOFLAGS="$CARGOFLAGS --features arm_neon_adler32,arm_neon_memchunk,arm_neon_slidehash"
+      CARGOFLAGS="$CARGOFLAGS --features arm_neon_adler32,arm_neon_chunkset,arm_neon_slidehash"
     fi
   fi;;
 
