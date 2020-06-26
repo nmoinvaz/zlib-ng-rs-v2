@@ -163,7 +163,17 @@ unsafe fn loadchunk(s: *const u8, chunk: &mut memchunk_t) {
 
 #[inline(always)]
 unsafe fn storechunk(out: *mut u8, chunk: &mut memchunk_t) {
-    (out as *mut memchunk_t).write_unaligned(*chunk);
+    #[cfg(target_env = "msvc")]
+    {
+        /* Cast to memchunk_t pointer to avoid compiler error on MSVC ARM */
+        let chunk: *mut memchunk_t = chunk;
+        let target: *mut memchunk_t = chunk;
+        copy_nonoverlapping(&raw const chunk as *const u8, target as *mut u8, size_of_val(&chunk));
+    }
+    #[cfg(not(target_env = "msvc"))]
+    {
+        (out as *mut memchunk_t).write_unaligned(*chunk);
+    }
 }
 
 memchunk_tpl!(chunksize_neon, chunkcopy_neon, chunkcopy_safe_neon, chunkunroll_neon, chunkmemset_neon, chunkmemset_safe_neon,
