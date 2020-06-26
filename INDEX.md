@@ -12,6 +12,7 @@ Contents
 | CMakeLists.txt   | Cmake build script                                             |
 | configure        | Bash configure/build script                                    |
 | adler32.rs       | Compute the Adler-32 checksum of a data stream                 |
+| chunkset.*       | Inline functions to copy small data chunks                     |
 | compress.rs      | Compress a memory buffer                                       |
 | deflate.*        | Compress data using the deflate algorithm                      |
 | deflate_fast.rs  | Compress data using the deflate algorithm with fast strategy   |
@@ -28,7 +29,6 @@ Contents
 | inffast.*        | Decompress data with speed optimizations                       |
 | inffixed.rs      | Table for decoding fixed codes                                 |
 | inftrees.rs      | Generate Huffman trees for efficient decoding                  |
-| memchunk.*       | Inline functions to copy small data chunks                     |
 | trees.*          | Output deflated data using Huffman coding                      |
 | uncompr.rs       | Decompress a memory buffer                                     |
 | zconf.h.cmakein  | zconf.h template for cmake                                     |
