@@ -288,10 +288,10 @@ if(WITH_OPTIM)
         list(APPEND ZLIB_ARCH_SRCS ${ARCHDIR}/armfeature.rs)
         if(WITH_NEON)
             add_feature(arm_neon_adler32)
-            add_feature(arm_neon_memchunk)
+            add_feature(arm_neon_chunkset)
             add_feature(arm_neon_slidehash)
             string(APPEND CMAKE_Rust_FLAGS " -C target-feature=+neon")
-            set(NEON_SRCS ${ARCHDIR}/adler32_neon.rs ${ARCHDIR}/memchunk_neon.rs ${ARCHDIR}/slide_neon.rs)
+            set(NEON_SRCS ${ARCHDIR}/adler32_neon.rs ${ARCHDIR}/chunkset_neon.rs ${ARCHDIR}/slide_neon.rs)
             list(APPEND ZLIB_ARCH_SRCS ${NEON_SRCS})
             add_feature_info(NEON_ALDER32 1 "Support NEON instructions in adler32")
             add_feature_info(NEON_SLIDEHASH 1 "Support NEON instructions in slide_hash")
@@ -356,8 +356,8 @@ if(WITH_OPTIM)
         endif()
         if(WITH_SSE2 AND HAVE_SSE2_INTRIN)
             add_feature(x86_sse2)
-            add_feature(x86_sse2_memchunk)
-            set(SSE2_SRCS ${ARCHDIR}/memchunk_sse.rs ${ARCHDIR}/slide_sse.rs)
+            add_feature(x86_sse2_chunkset)
+            set(SSE2_SRCS ${ARCHDIR}/chunkset_sse.rs ${ARCHDIR}/slide_sse.rs)
             list(APPEND ZLIB_ARCH_SRCS ${SSE2_SRCS})
             if(NOT ${ARCH} MATCHES "x86_64")
                 add_feature_info(FORCE_SSE2 FORCE_SSE2 "Assume CPU is SSE2 capable")
@@ -406,6 +406,7 @@ set(ZLIB_PUBLIC_HDRS
 )
 set(ZLIB_PRIVATE_HDRS
     adler32_p.rs
+    chunkset_tpl.rs
     crc32_p.rs
     deflate_p.rs
     gzguts.rs
@@ -413,13 +414,13 @@ set(ZLIB_PRIVATE_HDRS
     inflate_p.rs
     insert_string_tpl.rs
     match_tpl.rs
-    memchunk_tpl.rs
     trees_emit.rs
     trees_p.rs
     zbuild.rs
 )
 set(ZLIB_SRCS
     adler32.rs
+    chunkset.rs
     compare258.rs
     compress.rs
     crc32.rs
@@ -434,7 +435,6 @@ set(ZLIB_SRCS
     inftrees.rs
     inffast.rs
     insert_string.rs
-    memchunk.rs
     trees.rs
     uncompr.rs
     zutil.rs

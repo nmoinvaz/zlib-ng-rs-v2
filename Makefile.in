@@ -69,6 +69,10 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	arch/x86/adler32_ssse3.rs \
 	arch/arm/arm.rs \
 	arch/arm/armfeature.rs \
+	chunkset.rs \
+	arch/arm/chunkset_neon.rs \
+	arch/x86/chunkset_sse.rs \
+	chunkset_tpl.rs \
 	compare258.rs \
 	arch/x86/compare258_avx.rs \
 	arch/x86/compare258_sse.rs \
@@ -106,10 +110,6 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	arch/arm/insert_string_acle.rs \
 	arch/x86/insert_string_sse.rs \
 	match_tpl.rs \
-	memchunk.rs \
-	arch/arm/memchunk_neon.rs \
-	arch/x86/memchunk_sse.rs \
-	memchunk_tpl.rs \
 	arch/power/power.rs \
 	arch/arm/slide_neon.rs \
 	arch/x86/slide_avx.rs \
