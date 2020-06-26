@@ -28,7 +28,7 @@ use core::ffi::{c_int, c_uint, c_ulong};
 macro_rules! QUICK_START_BLOCK {
     ($s:expr, $last:expr) => {
         zng_tr_emit_tree($s, STATIC_TREES, $last);
-        (*$s).block_open = 1;
+        (*$s).block_open = 1 + $last;
         (*$s).block_start = (*$s).strstart as core::ffi::c_long;
     };
 }
@@ -46,13 +46,18 @@ macro_rules! QUICK_END_BLOCK {
 pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state {
     let mut hash_head: Pos;
     let (mut dist, mut match_len): (c_uint, c_uint);
-    let mut last: c_int;
+    let last: c_int;
 
 
-    if (*s).block_open == 0 && (*s).lookahead > 0 {
+    last = if flush == Z_FINISH { 1 } else { 0 };
+    if last != 0 && (*s).block_open != 2 {
+        /* Emit end of previous block */
+        QUICK_END_BLOCK!(s, 0);
+        /* Emit start of last block */
+        QUICK_START_BLOCK!(s, last);
+    } else if (*s).block_open == 0 && (*s).lookahead > 0 {
         /* Start new block only when we have lookahead data, so that if no
            input data is given an empty block will not be written */
-        last = if flush == Z_FINISH { 1 } else { 0 };
         QUICK_START_BLOCK!(s, last);
     }
 
@@ -61,17 +66,13 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
             if (*s).pending as c_ulong + ((BIT_BUF_SIZE + 7) >> 3) as c_ulong >= (*s).pending_buf_size {
                 flush_pending((*s).strm);
                 if (*(*s).strm).avail_out == 0 && flush != Z_FINISH {
-                    /* Break to emit end block and return need_more */
-                    break 'main;
+                    return need_more;
                 }
             }
 
             if (*s).lookahead < MIN_LOOKAHEAD {
                 fill_window(s);
                 if (*s).lookahead < MIN_LOOKAHEAD && flush == Z_NO_FLUSH {
-                    /* Always emit end block, in case next call is with Z_FINISH,
-                       and we need to emit start of last block */
-                    QUICK_END_BLOCK!(s, 0);
                     return need_more;
                 }
                 if (*s).lookahead == 0 {
@@ -81,7 +82,6 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
                 if (*s).block_open == 0 {
                     /* Start new block when we have lookahead data, so that if no
                        input data is given an empty block will not be written */
-                    last = if flush == Z_FINISH { 1 } else { 0 };
                     QUICK_START_BLOCK!(s, last);
                 }
             }
@@ -121,7 +121,6 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
 
     (*s).insert = if (*s).strstart < MIN_MATCH - 1 { (*s).strstart } else { MIN_MATCH - 1 };
 
-    last = if flush == Z_FINISH { 1 } else { 0 };
     QUICK_END_BLOCK!(s, last);
     flush_pending((*s).strm);
 
