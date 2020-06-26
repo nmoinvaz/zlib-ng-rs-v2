@@ -25,6 +25,14 @@ mod arm;
 #[cfg(feature = "arm_cpuid")]
 #[path = "arch/arm/armfeature.rs"]
 mod armfeature;
+mod chunkset;
+#[cfg(feature = "arm_neon_chunkset")]
+#[path = "arch/arm/chunkset_neon.rs"]
+mod chunkset_neon;
+#[cfg(feature = "x86_sse2_chunkset")]
+#[path = "arch/x86/chunkset_sse.rs"]
+mod chunkset_sse;
+mod chunkset_tpl;
 mod compare258;
 #[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
 #[path = "arch/x86/compare258_avx.rs"]
@@ -92,14 +100,6 @@ mod insert_string_acle;
 mod insert_string_sse;
 mod insert_string_tpl;
 mod match_tpl;
-mod memchunk;
-#[cfg(feature = "arm_neon_memchunk")]
-#[path = "arch/arm/memchunk_neon.rs"]
-mod memchunk_neon;
-#[cfg(feature = "x86_sse2_memchunk")]
-#[path = "arch/x86/memchunk_sse.rs"]
-mod memchunk_sse;
-mod memchunk_tpl;
 #[cfg(feature = "power_features")]
 #[path = "arch/power/power.rs"]
 mod power;

@@ -1,8 +1,8 @@
-/* memchunk_neon.rs -- NEON inline functions to copy small data chunks.
+/* chunkset_neon.rs -- NEON inline functions to copy small data chunks.
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-use crate::memchunk_tpl::memchunk_tpl;
+use crate::chunkset_tpl::chunkset_tpl;
 #[cfg(target_arch = "aarch64")]
 use core::arch::aarch64::*;
 use core::ffi::{c_uchar, c_uint};
@@ -67,25 +67,25 @@ mod neon {
     }
 }
 
-type memchunk_t = uint8x16_t;
+type chunk_t = uint8x16_t;
 
 #[inline(always)]
-unsafe fn chunkmemset_1(from: *mut u8, chunk: &mut memchunk_t) {
+unsafe fn chunkmemset_1(from: *mut u8, chunk: &mut chunk_t) {
     *chunk = vld1q_dup_u8(from);
 }
 
 #[inline(always)]
-unsafe fn chunkmemset_2(from: *mut u8, chunk: &mut memchunk_t) {
+unsafe fn chunkmemset_2(from: *mut u8, chunk: &mut chunk_t) {
     *chunk = vreinterpretq_u8_s16(vdupq_n_s16((from as *const i16).read_unaligned()));
 }
 
 #[inline(always)]
-unsafe fn chunkmemset_4(from: *mut u8, chunk: &mut memchunk_t) {
+unsafe fn chunkmemset_4(from: *mut u8, chunk: &mut chunk_t) {
     *chunk = vreinterpretq_u8_s32(vdupq_n_s32((from as *const i32).read_unaligned()));
 }
 
 #[inline(always)]
-unsafe fn chunkmemset_8(from: *mut u8, chunk: &mut memchunk_t) {
+unsafe fn chunkmemset_8(from: *mut u8, chunk: &mut chunk_t) {
     *chunk = vcombine_u8(vld1_u8(from), vld1_u8(from));
 }
 
@@ -157,25 +157,16 @@ unsafe fn chunkmemset_6(mut out: *mut u8, from: *mut u8, mut dist: c_uint, mut l
 }
 
 #[inline(always)]
-unsafe fn loadchunk(s: *const u8, chunk: &mut memchunk_t) {
-    *chunk = (s as *const memchunk_t).read_unaligned();
+unsafe fn loadchunk(s: *const u8, chunk: &mut chunk_t) {
+    *chunk = (s as *const chunk_t).read_unaligned();
 }
 
 #[inline(always)]
-unsafe fn storechunk(out: *mut u8, chunk: &mut memchunk_t) {
-    #[cfg(target_env = "msvc")]
-    {
-        /* Cast to memchunk_t pointer to avoid compiler error on MSVC ARM */
-        let chunk: *mut memchunk_t = chunk;
-        let target: *mut memchunk_t = chunk;
-        copy_nonoverlapping(&raw const chunk as *const u8, target as *mut u8, size_of_val(&chunk));
-    }
-    #[cfg(not(target_env = "msvc"))]
-    {
-        (out as *mut memchunk_t).write_unaligned(*chunk);
-    }
+unsafe fn storechunk(out: *mut u8, chunk: &mut chunk_t) {
+    /* Cast to chunk_t pointer to avoid compiler error on MSVC ARM */
+    (out as *mut chunk_t).write_unaligned(*chunk);
 }
 
-memchunk_tpl!(chunksize_neon, chunkcopy_neon, chunkcopy_safe_neon, chunkunroll_neon, chunkmemset_neon, chunkmemset_safe_neon,
+chunkset_tpl!(chunksize_neon, chunkcopy_neon, chunkcopy_safe_neon, chunkunroll_neon, chunkmemset_neon, chunkmemset_safe_neon,
               [1 => chunkmemset_1, 2 => chunkmemset_2, 4 => chunkmemset_4, 8 => chunkmemset_8],
               [3 => chunkmemset_3, #[cfg(target_arch = "aarch64")] 6 => chunkmemset_6]);
