@@ -39,6 +39,7 @@ macro_rules! QUICK_END_BLOCK {
             zng_tr_emit_end_block($s, &raw const static_ltree as *const ct_data, $last);
             (*$s).block_open = 0;
             (*$s).block_start = (*$s).strstart as core::ffi::c_long;
+            flush_pending((*$s).strm);
         }
     };
 }
@@ -121,16 +122,15 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
 
     (*s).insert = if (*s).strstart < MIN_MATCH - 1 { (*s).strstart } else { MIN_MATCH - 1 };
 
-    QUICK_END_BLOCK!(s, last);
-    flush_pending((*s).strm);
-
     if last != 0 {
         if (*(*s).strm).avail_out == 0 {
             return if (*(*s).strm).avail_in == 0 { finish_started } else { need_more };
-        } else {
-            return finish_done;
         }
+
+        QUICK_END_BLOCK!(s, 1);
+        return finish_done;
     }
 
+    QUICK_END_BLOCK!(s, 0);
     block_done
 }
