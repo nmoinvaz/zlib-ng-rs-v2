@@ -1003,7 +1003,6 @@ pub unsafe extern "C" fn deflateSetDictionary(
     (*s).insert = (*s).lookahead;
     (*s).lookahead = 0;
     (*s).prev_length = MIN_MATCH - 1;
-    (*s).match_length = (*s).prev_length;
     (*s).match_available = 0;
     (*strm).next_in = next;
     (*strm).avail_in = avail;
@@ -1826,7 +1825,6 @@ unsafe fn lm_init(s: *mut deflate_state) {
     (*s).lookahead = 0;
     (*s).insert = 0;
     (*s).prev_length = MIN_MATCH - 1;
-    (*s).match_length = (*s).prev_length;
     (*s).match_available = 0;
     (*s).match_start = 0;
 }
