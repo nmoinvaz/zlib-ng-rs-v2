@@ -164,6 +164,12 @@ if(WITH_CODE_COVERAGE)
     string(APPEND CMAKE_Rust_FLAGS " -C instrument-coverage")
 endif()
 
+# Set native instruction set compiler flag
+if(WITH_NATIVE_INSTRUCTIONS AND DEFINED NATIVEFLAG)
+    # Apply flag to all source files and compilation checks
+    string(APPEND CMAKE_Rust_FLAGS " ${NATIVEFLAG}")
+endif()
+
 #
 # Check to see if we have large file support
 #
@@ -255,6 +261,7 @@ if(WITH_INFLATE_ALLOW_INVALID_DIST)
     add_feature(inflate_allow_invalid_distance_toofar_arrr)
     message(STATUS "Inflate zero data for invalid distances enabled")
 endif()
+
 
 set(ZLIB_ARCH_SRCS)
 set(ZLIB_ARCH_HDRS)
@@ -366,11 +373,11 @@ if(WITH_OPTIM)
             add_feature_info(SSSE3_ADLER32 1 "Support SSSE3-accelerated adler32")
             list(APPEND ZLIB_ARCH_SRCS ${SSSE3_SRCS})
         endif()
-        if(WITH_PCLMULQDQ AND HAVE_PCLMULQDQ_INTRIN)
+        if(WITH_PCLMULQDQ AND HAVE_PCLMULQDQ_INTRIN AND WITH_SSSE3 AND WITH_SSE4)
             add_feature(x86_pclmulqdq_crc)
             set(PCLMULQDQ_SRCS ${ARCHDIR}/crc_folding.rs)
-            list(APPEND ZLIB_ARCH_SRCS ${PCLMULQDQ_SRCS})
             add_feature_info(PCLMUL_CRC 1 "Support CRC hash generation using PCLMULQDQ")
+            list(APPEND ZLIB_ARCH_SRCS ${PCLMULQDQ_SRCS})
         endif()
     endif()
 endif()
