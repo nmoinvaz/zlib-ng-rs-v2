@@ -1127,7 +1127,7 @@ pub unsafe extern "C" fn deflatePrime(strm: *mut z_stream, mut bits: i32, mut va
         return Z_STREAM_ERROR;
     }
     s = (*strm).state as *mut deflate_state;
-    if bits < 0 || bits > BIT_BUF_SIZE as c_int ||
+    if bits < 0 || bits > BIT_BUF_SIZE as c_int || bits as usize > size_of_val(&value) << 3 ||
         (*s).sym_buf < (*s).pending_out.wrapping_add((BIT_BUF_SIZE as usize + 7) >> 3) {
         return Z_BUF_ERROR;
     }
@@ -1136,7 +1136,11 @@ pub unsafe extern "C" fn deflatePrime(strm: *mut z_stream, mut bits: i32, mut va
         if put > bits {
             put = bits;
         }
-        (*s).bi_buf |= (value as u64 & 1u64.wrapping_shl(put as u32).wrapping_sub(1)).wrapping_shl((*s).bi_valid as u32);
+        if (*s).bi_valid == 0 {
+            (*s).bi_buf = value as u64;
+        } else {
+            (*s).bi_buf |= (value as u64 & 1u64.wrapping_shl(put as u32).wrapping_sub(1)).wrapping_shl((*s).bi_valid as u32);
+        }
         (*s).bi_valid += put;
         zng_tr_flush_bits(s);
         value = value.wrapping_shr(put as u32);
