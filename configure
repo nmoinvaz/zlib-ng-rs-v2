@@ -668,7 +668,7 @@ i386 | i486 | i586 | i686 | x86_64)
     CARGOFLAGS="$CARGOFLAGS --features x86_features"
 
     if test $HAVE_AVX2_INTRIN -eq 1; then
-      CARGOFLAGS="$CARGOFLAGS --features x86_avx2,x86_avx2_adler32"
+      CARGOFLAGS="$CARGOFLAGS --features x86_avx2,x86_avx2_adler32,x86_avx_chunkset"
     fi
 
     if test $HAVE_SSE42CRC_INTRIN -eq 1 || test $HAVE_SSE42CRC_INLINE_ASM -eq 1; then

@@ -26,6 +26,9 @@ mod arm;
 #[path = "arch/arm/armfeature.rs"]
 mod armfeature;
 mod chunkset;
+#[cfg(feature = "x86_avx_chunkset")]
+#[path = "arch/x86/chunkset_avx.rs"]
+mod chunkset_avx;
 #[cfg(feature = "arm_neon_chunkset")]
 #[path = "arch/arm/chunkset_neon.rs"]
 mod chunkset_neon;

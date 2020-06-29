@@ -70,6 +70,7 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	arch/arm/arm.rs \
 	arch/arm/armfeature.rs \
 	chunkset.rs \
+	arch/x86/chunkset_avx.rs \
 	arch/arm/chunkset_neon.rs \
 	arch/x86/chunkset_sse.rs \
 	chunkset_tpl.rs \
