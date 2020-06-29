@@ -44,6 +44,11 @@ macro_rules! chunkset_tpl {
         $(#[$target])*
         pub unsafe fn $CHUNKCOPY_SAFE(mut out: *mut u8, mut from: *const u8, len: c_uint, safe: *mut u8) -> *mut u8 {
             if (safe as isize).wrapping_sub(out as isize) < size_of::<chunk_t>() as isize {
+                if size_of::<chunk_t>() > 16 && len & 16 != 0 {
+                    copy_nonoverlapping(from, out, 16);
+                    out = out.add(16);
+                    from = from.add(16);
+                }
                 if len & 8 != 0 {
                     copy_nonoverlapping(from, out, 8);
                     out = out.add(8);
