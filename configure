@@ -22,11 +22,13 @@ BUILDDIR=$(pwd)
 
 # set the target of the Rust compiler for cross-compilation
 if [ -n "${CHOST}" ]; then
-  uname="`echo "${CHOST}" | sed -e 's/^[^-]*-\([^-]*\)$/\1/' -e 's/^[^-]*-[^-]*-\([^-]*\)$/\1/' -e 's/^[^-]*-[^-]*-\([^-]*\)-.*$/\1/'`"
-  case "$CHOST" in
-    *-mingw32*) RUST_TARGET=${CHOST%%-*}-pc-windows-gnu;;
-    *-*-*-*) RUST_TARGET=${CHOST%%-*}-unknown-${CHOST#*-*-};;
-    *) RUST_TARGET=${CHOST%%-*}-unknown-${CHOST#*-};;
+  # normalize the chost before parsing it
+  NORM_CHOST=$(sh "$SRCDIR"/config.sub $CHOST)
+  uname="$(echo "${NORM_CHOST}" | sed -e 's/^[^-]*-\([^-]*\)$/\1/' -e 's/^[^-]*-[^-]*-\([^-]*\)$/\1/' -e 's/^[^-]*-[^-]*-\([^-]*\)-.*$/\1/')"
+  case "$NORM_CHOST" in
+    *-mingw32) RUST_TARGET=${NORM_CHOST%%-*}-pc-windows-gnu;;
+    riscv64-*) RUST_TARGET=riscv64gc-unknown-${NORM_CHOST#*-*-};;
+    *) RUST_TARGET=${NORM_CHOST%%-*}-unknown-${NORM_CHOST#*-*-};;
   esac
   linker=${CC-${CHOST}-gcc}
   CARGO="env ${RUSTC:+RUSTC=$RUSTC }CARGO_TARGET_$(echo $RUST_TARGET | tr 'a-z-' 'A-Z_')_LINKER=$linker ${CARGO-cargo}"
