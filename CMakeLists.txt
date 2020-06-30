@@ -160,6 +160,7 @@ if(UNALIGNED64_OK)
     message(STATUS "Architecture supports unaligned reads of > 4 bytes")
 endif()
 
+# Set code coverage compiler flags
 if(WITH_CODE_COVERAGE)
     string(APPEND CMAKE_Rust_FLAGS " -C instrument-coverage")
 endif()
