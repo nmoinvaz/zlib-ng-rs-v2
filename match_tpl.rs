@@ -23,7 +23,7 @@ macro_rules! match_tpl {
             let prev: *const Pos = (*s).prev;
             let mut chain_length: c_uint;
             let limit: Pos;
-            let (mut best_len, nice_match): (c_uint, c_uint);
+            let (mut len, mut best_len, nice_match): (c_uint, c_uint, c_uint);
             let (mut scan_end, scan_start): (bestcmp_t, bestcmp_t);
 
             /*
@@ -62,7 +62,6 @@ macro_rules! match_tpl {
             Assert!(strstart as core::ffi::c_ulong <= (*s).window_size - MIN_LOOKAHEAD as core::ffi::c_ulong, c"need lookahead");
             'search: loop {
                 let mut r#match: *mut c_uchar;
-                let len: c_uint;
                 if cur_match as c_uint >= strstart {
                     break;
                 }
