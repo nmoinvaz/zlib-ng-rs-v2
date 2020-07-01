@@ -51,12 +51,12 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
 
 
     last = if flush == Z_FINISH { 1 } else { 0 };
-    if last != 0 && (*s).block_open != 2 {
+    if UNLIKELY(last != 0 && (*s).block_open != 2) {
         /* Emit end of previous block */
         QUICK_END_BLOCK!(s, 0);
         /* Emit start of last block */
         QUICK_START_BLOCK!(s, last);
-    } else if (*s).block_open == 0 && (*s).lookahead > 0 {
+    } else if UNLIKELY((*s).block_open == 0 && (*s).lookahead > 0) {
         /* Start new block only when we have lookahead data, so that if no
            input data is given an empty block will not be written */
         QUICK_START_BLOCK!(s, last);
@@ -64,30 +64,30 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
 
     'main: loop {
         'next: {
-            if (*s).pending as c_ulong + ((BIT_BUF_SIZE + 7) >> 3) as c_ulong >= (*s).pending_buf_size {
+            if UNLIKELY((*s).pending as c_ulong + ((BIT_BUF_SIZE + 7) >> 3) as c_ulong >= (*s).pending_buf_size) {
                 flush_pending((*s).strm);
                 if (*(*s).strm).avail_out == 0 && flush != Z_FINISH {
                     return need_more;
                 }
             }
 
-            if (*s).lookahead < MIN_LOOKAHEAD {
+            if UNLIKELY((*s).lookahead < MIN_LOOKAHEAD) {
                 fill_window(s);
-                if (*s).lookahead < MIN_LOOKAHEAD && flush == Z_NO_FLUSH {
+                if UNLIKELY((*s).lookahead < MIN_LOOKAHEAD && flush == Z_NO_FLUSH) {
                     return need_more;
                 }
-                if (*s).lookahead == 0 {
+                if UNLIKELY((*s).lookahead == 0) {
                     break 'main;
                 }
 
-                if (*s).block_open == 0 {
+                if UNLIKELY((*s).block_open == 0) {
                     /* Start new block when we have lookahead data, so that if no
                        input data is given an empty block will not be written */
                     QUICK_START_BLOCK!(s, last);
                 }
             }
 
-            if (*s).lookahead >= MIN_MATCH {
+            if LIKELY((*s).lookahead >= MIN_MATCH) {
                 hash_head = (functable.get().quick_insert_string)(s, (*s).strstart as Pos);
                 dist = (*s).strstart.wrapping_sub(hash_head as c_uint);
 
@@ -96,7 +96,7 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
                                                              (*s).window.add(hash_head as usize)) as c_uint;
 
                     if match_len >= MIN_MATCH {
-                        if match_len > (*s).lookahead {
+                        if UNLIKELY(match_len > (*s).lookahead) {
                             match_len = (*s).lookahead;
                         }
 
@@ -122,7 +122,7 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
 
     (*s).insert = if (*s).strstart < MIN_MATCH - 1 { (*s).strstart } else { MIN_MATCH - 1 };
 
-    if last != 0 {
+    if UNLIKELY(last != 0) {
         if (*(*s).strm).avail_out == 0 {
             return if (*(*s).strm).avail_in == 0 { finish_started } else { need_more };
         }

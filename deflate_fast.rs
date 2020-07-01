@@ -32,10 +32,10 @@ pub unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
          */
         if (*s).lookahead < MIN_LOOKAHEAD {
             fill_window(s);
-            if (*s).lookahead < MIN_LOOKAHEAD && flush == Z_NO_FLUSH {
+            if UNLIKELY((*s).lookahead < MIN_LOOKAHEAD && flush == Z_NO_FLUSH) {
                 return need_more;
             }
-            if (*s).lookahead == 0 {
+            if UNLIKELY((*s).lookahead == 0) {
                 break; /* flush the current block */
             }
         }
@@ -93,16 +93,16 @@ pub unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
             (*s).lookahead -= 1;
             (*s).strstart += 1;
         }
-        if bflush != 0 {
+        if UNLIKELY(bflush != 0) {
             FLUSH_BLOCK!(s, false);
         }
     }
     (*s).insert = if (*s).strstart < MIN_MATCH - 1 { (*s).strstart } else { MIN_MATCH - 1 };
-    if flush == Z_FINISH {
+    if UNLIKELY(flush == Z_FINISH) {
         FLUSH_BLOCK!(s, true);
         return finish_done;
     }
-    if (*s).sym_next != 0 {
+    if UNLIKELY((*s).sym_next != 0) {
         FLUSH_BLOCK!(s, false);
     }
     block_done
