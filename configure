@@ -779,6 +779,9 @@ arm*)
       fi
 
       if test $buildneon -eq 1; then
+        if test $NEON_AVAILABLE -eq 1 && test $native -eq 0 && test $cover -eq 0; then
+          RUSTFLAGS="$RUSTFLAGS -Ctarget-feature=+neon"
+        fi
         CARGOFLAGS="$CARGOFLAGS --features arm_neon_adler32,arm_neon_chunkset,arm_neon_slidehash"
       fi
     fi;;
