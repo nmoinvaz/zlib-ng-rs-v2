@@ -31,10 +31,10 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
          */
         if (*s).lookahead < MIN_LOOKAHEAD {
             fill_window(s);
-            if (*s).lookahead < MIN_LOOKAHEAD && flush == Z_NO_FLUSH {
+            if UNLIKELY((*s).lookahead < MIN_LOOKAHEAD && flush == Z_NO_FLUSH) {
                 return need_more;
             }
-            if (*s).lookahead == 0 {
+            if UNLIKELY((*s).lookahead == 0) {
                 break; /* flush the current block */
             }
         }
@@ -43,7 +43,7 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
          * dictionary, and set hash_head to the head of the hash chain:
          */
         hash_head = NIL;
-        if (*s).lookahead >= MIN_MATCH {
+        if LIKELY((*s).lookahead >= MIN_MATCH) {
             hash_head = (functable.get().quick_insert_string)(s, (*s).strstart as Pos);
         }
 
@@ -99,7 +99,7 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
             (*s).match_available = 0;
             (*s).strstart += mov_fwd + 1;
 
-            if bflush != 0 {
+            if UNLIKELY(bflush != 0) {
                 FLUSH_BLOCK!(s, false);
             }
 
@@ -109,13 +109,13 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
              * is longer, truncate the previous match to a single literal.
              */
             bflush = zng_tr_tally_lit(s, *(*s).window.add((*s).strstart as usize - 1));
-            if bflush != 0 {
+            if UNLIKELY(bflush != 0) {
                 FLUSH_BLOCK_ONLY!(s, 0);
             }
             (*s).prev_length = match_len;
             (*s).strstart += 1;
             (*s).lookahead -= 1;
-            if (*(*s).strm).avail_out == 0 {
+            if UNLIKELY((*(*s).strm).avail_out == 0) {
                 return need_more;
             }
         } else {
@@ -129,16 +129,16 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
         }
     }
     Assert!(flush != Z_NO_FLUSH, c"no flush?");
-    if (*s).match_available != 0 {
+    if UNLIKELY((*s).match_available != 0) {
         let _ = zng_tr_tally_lit(s, *(*s).window.add((*s).strstart as usize - 1));
         (*s).match_available = 0;
     }
     (*s).insert = if (*s).strstart < MIN_MATCH - 1 { (*s).strstart } else { MIN_MATCH - 1 };
-    if flush == Z_FINISH {
+    if UNLIKELY(flush == Z_FINISH) {
         FLUSH_BLOCK!(s, true);
         return finish_done;
     }
-    if (*s).sym_next != 0 {
+    if UNLIKELY((*s).sym_next != 0) {
         FLUSH_BLOCK!(s, false);
     }
     block_done
