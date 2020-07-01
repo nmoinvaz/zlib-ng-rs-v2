@@ -15,22 +15,14 @@ jobs:
           Ubuntu GCC No SSE2,
           Ubuntu GCC No SSE4,
           Ubuntu GCC No PCLMULQDQ,
-          Ubuntu GCC No Opt,
-          Ubuntu GCC Compat,
           Ubuntu GCC Compat No Opt,
-          Ubuntu GCC Compat,
           Ubuntu GCC ARM SF,
           Ubuntu GCC ARM SF No ACLE,
-          Ubuntu GCC ARM SF No Opt,
-          Ubuntu GCC ARM SF Compat,
           Ubuntu GCC ARM SF Compat No Opt,
           Ubuntu GCC ARM HF,
           Ubuntu GCC ARM HF No NEON,
-          Ubuntu GCC ARM HF No Opt,
-          Ubuntu GCC ARM HF Compat,
           Ubuntu GCC ARM HF Compat No Opt,
-          Ubuntu GCC ARM HF Compat No Neon,
-          Ubuntu GCC AARCH64 Compat,
+          Ubuntu GCC AARCH64,
           Ubuntu GCC AARCH64 Compat No Opt,
           Ubuntu GCC PPC Compat,
           Ubuntu GCC PPC64 Compat,
@@ -103,32 +95,12 @@ jobs:
             asan-options: detect_leaks=0
             codecov: ubuntu_gcc_no_pclmulqdq
 
-          - name: Ubuntu GCC No Opt
-            os: ubuntu-latest
-            compiler: gcc
-            cmake-args: -DWITH_NEW_STRATEGIES=OFF -DWITH_OPTIM=OFF -DWITH_SANITIZERS=ON
-            asan-options: detect_leaks=0
-            codecov: ubuntu_gcc_no_opt
-
-          - name: Ubuntu GCC Compat
-            os: ubuntu-latest
-            compiler: gcc
-            cmake-args: -DZLIB_COMPAT=ON
-            codecov: ubuntu_gcc_compat
-
           - name: Ubuntu GCC Compat No Opt
             os: ubuntu-latest
             compiler: gcc
             cmake-args: -DZLIB_COMPAT=ON -DWITH_NEW_STRATEGIES=OFF -DWITH_OPTIM=OFF -DWITH_SANITIZERS=ON
             asan-options: detect_leaks=0
             codecov: ubuntu_gcc_compat_no_opt
-
-          - name: Ubuntu GCC Compat
-            os: ubuntu-latest
-            compiler: gcc
-            cmake-args: -DZLIB_COMPAT=ON -DWITH_SANITIZERS=ON
-            asan-options: detect_leaks=0
-            codecov: ubuntu_gcc_compat_sani
 
           - name: Ubuntu GCC ARM SF
             os: ubuntu-latest
@@ -145,22 +117,6 @@ jobs:
             cmake-args: -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-arm.cmake -DCMAKE_C_COMPILER_TARGET=arm-linux-gnueabi -DWITH_ACLE=OFF
             packages: qemu-user gcc-arm-linux-gnueabi libc-dev-armel-cross
             codecov: ubuntu_gcc_armsf_no_acle
-
-          - name: Ubuntu GCC ARM SF No Opt
-            os: ubuntu-latest
-            rust-target: arm-unknown-linux-gnueabi
-            compiler: arm-linux-gnueabi-gcc
-            cmake-args: -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-arm.cmake -DCMAKE_C_COMPILER_TARGET=arm-linux-gnueabi -DWITH_NEW_STRATEGIES=OFF -DWITH_OPTIM=OFF
-            packages: qemu-user gcc-arm-linux-gnueabi libc-dev-armel-cross
-            codecov: ubuntu_gcc_armsf_no_opt
-
-          - name: Ubuntu GCC ARM SF Compat
-            os: ubuntu-latest
-            rust-target: arm-unknown-linux-gnueabi
-            compiler: arm-linux-gnueabi-gcc
-            cmake-args: -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-arm.cmake -DCMAKE_C_COMPILER_TARGET=arm-linux-gnueabi -DZLIB_COMPAT=ON
-            packages: qemu-user gcc-arm-linux-gnueabi libc-dev-armel-cross
-            codecov: ubuntu_gcc_armsf_compat
 
           - name: Ubuntu GCC ARM SF Compat No Opt
             os: ubuntu-latest
@@ -186,22 +142,6 @@ jobs:
             packages: qemu-user gcc-arm-linux-gnueabihf libc-dev-armel-cross
             codecov: ubuntu_gcc_armhf_no_neon
 
-          - name: Ubuntu GCC ARM HF No Opt
-            os: ubuntu-latest
-            rust-target: arm-unknown-linux-gnueabihf
-            compiler: arm-linux-gnueabihf-gcc
-            cmake-args: -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-arm.cmake -DCMAKE_C_COMPILER_TARGET=arm-linux-gnueabihf -DWITH_NEW_STRATEGIES=OFF -DWITH_OPTIM=OFF
-            packages: qemu-user gcc-arm-linux-gnueabihf libc-dev-armel-cross
-            codecov: ubuntu_gcc_armhf_no_opt
-
-          - name: Ubuntu GCC ARM HF Compat
-            os: ubuntu-latest
-            rust-target: arm-unknown-linux-gnueabihf
-            compiler: arm-linux-gnueabihf-gcc
-            cmake-args: -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-arm.cmake -DCMAKE_C_COMPILER_TARGET=arm-linux-gnueabihf -DZLIB_COMPAT=ON
-            packages: qemu-user gcc-arm-linux-gnueabihf libc-dev-armel-cross
-            codecov: ubuntu_gcc_armhf_compat
-
           - name: Ubuntu GCC ARM HF Compat No Opt
             os: ubuntu-latest
             rust-target: arm-unknown-linux-gnueabihf
@@ -210,22 +150,14 @@ jobs:
             packages: qemu-user gcc-arm-linux-gnueabihf libc-dev-armel-cross
             codecov: ubuntu_gcc_armhf_compat_no_opt
 
-          - name: Ubuntu GCC ARM HF Compat No Neon
-            os: ubuntu-latest
-            rust-target: arm-unknown-linux-gnueabihf
-            compiler: arm-linux-gnueabihf-gcc
-            cmake-args: -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-arm.cmake -DCMAKE_C_COMPILER_TARGET=arm-linux-gnueabihf -DZLIB_COMPAT=ON -DWITH_NEON=OFF
-            packages: qemu-user gcc-arm-linux-gnueabihf libc-dev-armel-cross
-            codecov: ubuntu_gcc_armhf_compat_no_neon
-
-          - name: Ubuntu GCC AARCH64 Compat
+          - name: Ubuntu GCC AARCH64
             os: ubuntu-latest
             rust-target: aarch64-unknown-linux-gnu
             compiler: aarch64-linux-gnu-gcc
-            cmake-args: -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-aarch64.cmake -DZLIB_COMPAT=ON -DWITH_SANITIZERS=ON -DCMAKE_Rust_FLAGS=-Crelocation-model=static
+            cmake-args: -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-aarch64.cmake -DWITH_SANITIZERS=ON -DCMAKE_Rust_FLAGS=-Crelocation-model=static
             asan-options: detect_leaks=0
             packages: qemu-user gcc-aarch64-linux-gnu libc-dev-arm64-cross
-            codecov: ubuntu_gcc_aarch64_compat
+            codecov: ubuntu_gcc_aarch64
 
           - name: Ubuntu GCC AARCH64 Compat No Opt
             os: ubuntu-latest
