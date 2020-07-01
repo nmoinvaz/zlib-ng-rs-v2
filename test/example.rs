@@ -82,9 +82,9 @@ unsafe fn test_gzio(
         let mut err: c_int = 0;
         let read: usize;
         let len: usize = hello.count_bytes() + 1;
+        let comprLen: z_off64_t;
         let mut file: gzFile;
         let mut pos: z_off64_t;
-        let comprLen: z_off64_t;
 
         /* Write gz file with test data */
         file = gzopen(fname.as_ptr(), c"wb".as_ptr());
@@ -816,97 +816,53 @@ unsafe fn test_deflate_pending(compr: &mut [c_uchar]) {
 }
 
 /* ===========================================================================
- * Test deflatePrime() wrapping gzip around deflate stream
+ * Test deflatePrime() with small buffers
  */
-unsafe fn test_deflate_prime(compr: &mut [c_uchar], uncompr: &mut [c_uchar]) {
+unsafe fn test_deflate_prime(compr: &mut [c_uchar]) {
     let mut c_stream: z_stream = std::mem::zeroed(); /* compression stream */
-    let mut d_stream: z_stream = std::mem::zeroed(); /* decompression stream */
     let mut err: c_int;
+    let bits: c_int = 0;
+    let values: c_int = 0;
     let len: usize = hello.count_bytes() + 1;
-    let crc: u32;
 
 
     c_stream.zalloc = zalloc;
     c_stream.zfree = zfree;
     c_stream.opaque = std::ptr::null_mut();
 
-    /* Raw deflate windowBits is -15 */
+    // windowBits can also be -8..-15 for raw deflate,The default value is 15
     err = deflateInit2(&mut c_stream, Z_DEFAULT_COMPRESSION, Z_DEFLATED, -MAX_WBITS, 8, Z_DEFAULT_STRATEGY);
     CHECK_ERR!(err, "deflateInit2");
 
-    /* Gzip magic number */
-    err = deflatePrime(&mut c_stream, 16, 0x8b1f);
+    err = deflatePrime(&mut c_stream, bits, values);
     CHECK_ERR!(err, "deflatePrime");
-    /* Gzip compression method (deflate) */
-    err = deflatePrime(&mut c_stream, 8, 0x08);
-    CHECK_ERR!(err, "deflatePrime");
-    /* Gzip flags (one byte, using two odd bit calls) */
-    err = deflatePrime(&mut c_stream, 3, 0x0);
-    CHECK_ERR!(err, "deflatePrime");
-    err = deflatePrime(&mut c_stream, 5, 0x0);
-    CHECK_ERR!(err, "deflatePrime");
-    /* Gzip modified time */
-    err = deflatePrime(&mut c_stream, 32, 0x0);
-    CHECK_ERR!(err, "deflatePrime");
-    /* Gzip extra flags */
-    err = deflatePrime(&mut c_stream, 8, 0x0);
-    CHECK_ERR!(err, "deflatePrime");
-    /* Gzip operating system */
-    err = deflatePrime(&mut c_stream, 8, 255);
-    CHECK_ERR!(err, "deflatePrime");
-
-    c_stream.next_in = hello.as_ptr() as *const c_uchar;
-    c_stream.avail_in = len as u32;
-    c_stream.next_out = compr.as_mut_ptr();
-    c_stream.avail_out = compr.len() as u32;
-
-    err = deflate(&mut c_stream, Z_FINISH);
-    if err != Z_STREAM_END {
-        CHECK_ERR!(err, "deflate");
-    }
-
-    /* Gzip uncompressed data crc32 */
-    crc = crc32(0, hello.as_ptr() as *const c_uchar, len as u32) as u32;
-    err = deflatePrime(&mut c_stream, 32, crc as i32);
-    CHECK_ERR!(err, "deflatePrime");
-    /* Gzip uncompressed data length */
-    err = deflatePrime(&mut c_stream, 32, len as i32);
-    CHECK_ERR!(err, "deflatePrime");
-
-    err = deflateEnd(&mut c_stream);
-    CHECK_ERR!(err, "deflateEnd");
-
-    d_stream.zalloc = zalloc;
-    d_stream.zfree = zfree;
-    d_stream.opaque = std::ptr::null_mut();
-
-    d_stream.next_in = compr.as_ptr();
-    d_stream.avail_in = c_stream.total_out as u32;
-    d_stream.next_out = uncompr.as_mut_ptr();
-    d_stream.avail_out = uncompr.len() as u32;
-    d_stream.total_in = 0;
-    d_stream.total_out = 0;
-
-    /* Inflate with gzip header */
-    err = inflateInit2(&mut d_stream, MAX_WBITS + 32);
-    CHECK_ERR!(err, "inflateInit");
-
-    err = inflate(&mut d_stream, Z_FINISH);
-    if err != Z_BUF_ERROR {
-        CHECK_ERR!(err, "inflate");
-    }
-
-    err = inflateEnd(&mut d_stream);
-    CHECK_ERR!(err, "inflateEnd");
-
-    if string(uncompr) != hello {
-        eprintln!("bad deflatePrime");
-        exit(1);
-    }
 
     if err == Z_OK {
         println!("deflatePrime(): OK");
     }
+
+    c_stream.next_in = hello.as_ptr() as *const c_uchar;
+    c_stream.next_out = compr.as_mut_ptr();
+
+    while c_stream.total_in != len && c_stream.total_out < compr.len() {
+        c_stream.avail_out = 1; /* force small buffers */
+        c_stream.avail_in = 1;
+        err = deflate(&mut c_stream, Z_NO_FLUSH);
+        CHECK_ERR!(err, "deflate");
+    }
+
+    /* Finish the stream, still forcing small buffers: */
+    loop {
+        c_stream.avail_out = 1;
+        err = deflate(&mut c_stream, Z_FINISH);
+        if err == Z_STREAM_END {
+            break;
+        }
+        CHECK_ERR!(err, "deflate");
+    }
+
+    err = deflateEnd(&mut c_stream);
+    CHECK_ERR!(err, "deflateEnd");
 }
 
 /* ===========================================================================
@@ -1068,6 +1024,6 @@ fn main() {
         test_deflate_set_header(&mut compr[..comprLen as usize]);
         test_deflate_tune(&mut compr[..comprLen as usize]);
         test_deflate_pending(&mut compr[..comprLen as usize]);
-        test_deflate_prime(&mut compr[..comprLen as usize], &mut uncompr);
+        test_deflate_prime(&mut compr[..comprLen as usize]);
     }
 }
