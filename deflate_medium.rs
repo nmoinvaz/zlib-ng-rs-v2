@@ -51,10 +51,10 @@ unsafe fn insert_match(s: *mut deflate_state, mut r#match: r#match) {
     }
 
     /* matches that are not long enough we need to emit as literals */
-    if (r#match.match_length as c_uint) < MIN_MATCH {
+    if LIKELY((r#match.match_length as c_uint) < MIN_MATCH) {
         r#match.strstart += 1;
         r#match.match_length -= 1;
-        if r#match.match_length > 0 {
+        if UNLIKELY(r#match.match_length > 0) {
             if r#match.strstart >= r#match.orgstart {
                 if r#match.strstart + r#match.match_length - 1 >= r#match.orgstart {
                     (functable.get().insert_string)(s, r#match.strstart as Pos, r#match.match_length as c_uint);
@@ -140,16 +140,16 @@ unsafe fn fizzle_matches(s: *mut deflate_state, current: &mut r#match, next: &mu
     orig = (*s).window.add(n.strstart as usize).wrapping_sub(1);
 
     while *r#match == *orig {
-        if c.match_length < 1 {
+        if UNLIKELY(c.match_length < 1) {
             break;
         }
-        if n.strstart <= limit {
+        if UNLIKELY(n.strstart <= limit) {
             break;
         }
-        if n.match_length >= 256 {
+        if UNLIKELY(n.match_length >= 256) {
             break;
         }
-        if n.match_start <= 1 {
+        if UNLIKELY(n.match_start <= 1) {
             break;
         }
 
@@ -199,7 +199,7 @@ pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state
             if (*s).lookahead < MIN_LOOKAHEAD && flush == Z_NO_FLUSH {
                 return need_more;
             }
-            if (*s).lookahead == 0 {
+            if UNLIKELY((*s).lookahead == 0) {
                 break; /* flush the current block */
             }
             next_match.match_length = 0;
@@ -233,10 +233,10 @@ pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state
                  */
                 current_match.match_length = (functable.get().longest_match)(s, hash_head) as u16;
                 current_match.match_start = (*s).match_start as u16;
-                if (current_match.match_length as c_uint) < MIN_MATCH {
+                if UNLIKELY((current_match.match_length as c_uint) < MIN_MATCH) {
                     current_match.match_length = 1;
                 }
-                if current_match.match_start >= current_match.strstart {
+                if UNLIKELY(current_match.match_start >= current_match.strstart) {
                     /* this can happen due to some restarts */
                     current_match.match_length = 1;
                 }
@@ -250,8 +250,8 @@ pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state
         insert_match(s, *current_match);
 
         /* now, look ahead one */
-        if (*s).lookahead > MIN_LOOKAHEAD &&
-            ((current_match.strstart as c_uint + current_match.match_length as c_uint) as c_ulong) < (*s).window_size - MIN_LOOKAHEAD as c_ulong {
+        if LIKELY((*s).lookahead > MIN_LOOKAHEAD &&
+                  ((current_match.strstart as c_uint + current_match.match_length as c_uint) as c_ulong) < (*s).window_size - MIN_LOOKAHEAD as c_ulong) {
             (*s).strstart = current_match.strstart as c_uint + current_match.match_length as c_uint;
             hash_head = (functable.get().quick_insert_string)(s, (*s).strstart as Pos);
 
@@ -268,7 +268,7 @@ pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state
                  */
                 next_match.match_length = (functable.get().longest_match)(s, hash_head) as u16;
                 next_match.match_start = (*s).match_start as u16;
-                if next_match.match_start >= next_match.strstart {
+                if UNLIKELY(next_match.match_start >= next_match.strstart) {
                     /* this can happen due to some restarts */
                     next_match.match_length = 1;
                 }
@@ -294,7 +294,7 @@ pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state
         /* move the "cursor" forward */
         (*s).strstart += current_match.match_length as c_uint;
 
-        if bflush != 0 {
+        if UNLIKELY(bflush != 0) {
             FLUSH_BLOCK!(s, false);
         }
     }
@@ -303,7 +303,7 @@ pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state
         FLUSH_BLOCK!(s, true);
         return finish_done;
     }
-    if (*s).sym_next != 0 {
+    if UNLIKELY((*s).sym_next != 0) {
         FLUSH_BLOCK!(s, false);
     }
     block_done
