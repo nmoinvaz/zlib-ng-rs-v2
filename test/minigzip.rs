@@ -80,7 +80,7 @@ fn c_string(s: &OsStr) -> CString {
  */
 
 unsafe fn gz_compress(mut r#in: impl Input, out: gzFile) {
-    let mut buf: Vec<c_uchar> = vec![0; BUFLEN];
+    let mut buf: [c_uchar; BUFLEN] = [0; BUFLEN];
     let mut len: usize;
 
     #[cfg(feature = "use_mmap")]
@@ -105,7 +105,6 @@ unsafe fn gz_compress(mut r#in: impl Input, out: gzFile) {
             error(&gzerror_string(out));
         }
     }
-    drop(buf);
     drop(r#in);
     if gzclose(out) != Z_OK {
         error("failed gzclose");
@@ -163,7 +162,7 @@ unsafe fn gz_compress_mmap(r#in: &impl Input, out: gzFile) -> c_int {
  * Uncompress input to output then close both files.
  */
 unsafe fn gz_uncompress(r#in: gzFile, mut out: impl Write) {
-    let mut buf: Vec<c_uchar> = vec![0; BUFLENW];
+    let mut buf: [c_uchar; BUFLENW] = [0; BUFLENW];
     let mut len: c_int;
 
     loop {
@@ -179,7 +178,6 @@ unsafe fn gz_uncompress(r#in: gzFile, mut out: impl Write) {
             error("failed fwrite");
         }
     }
-    drop(buf);
     if out.flush().is_err() {
         error("failed fclose");
     }

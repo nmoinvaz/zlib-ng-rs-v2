@@ -20,7 +20,6 @@ use core::ffi::{c_int, c_uchar, c_uint};
 pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
     let mut hash_head: Pos;     /* head of hash chain */
     let mut bflush: c_int;       /* set if current block must be flushed */
-    let mut match_len: u32;
 
     /* Process the input block. */
     loop {
@@ -49,8 +48,9 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
 
         /* Find the longest match, discarding those <= prev_length.
          */
+        (*s).prev_length = (*s).match_length;
         (*s).prev_match = (*s).match_start as Pos;
-        match_len = MIN_MATCH - 1;
+        (*s).match_length = MIN_MATCH - 1;
 
         if hash_head != NIL && (*s).prev_length < (*s).max_lazy_match &&
             (*s).strstart.wrapping_sub(hash_head as c_uint) <= MAX_DIST!(s) {
@@ -58,20 +58,20 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
              * of window index 0 (in particular we have to avoid a match
              * of the string with itself at the start of the input file).
              */
-            match_len = (functable.get().longest_match)(s, hash_head) as u32;
+            (*s).match_length = (functable.get().longest_match)(s, hash_head) as c_uint;
             /* longest_match() sets match_start */
 
-            if match_len <= 5 && (*s).strategy == Z_FILTERED {
+            if (*s).match_length <= 5 && (*s).strategy == Z_FILTERED {
                 /* If prev_match is also MIN_MATCH, match_start is garbage
                  * but we will ignore the current match anyway.
                  */
-                match_len = MIN_MATCH - 1;
+                (*s).match_length = MIN_MATCH - 1;
             }
         }
         /* If there was a match at the previous step and the current
          * match is not better, output the previous match:
          */
-        if (*s).prev_length >= MIN_MATCH && match_len <= (*s).prev_length {
+        if (*s).prev_length >= MIN_MATCH && (*s).match_length <= (*s).prev_length {
             let max_insert: c_uint = (*s).strstart + (*s).lookahead - MIN_MATCH;
             /* Do not insert strings in hash table beyond this. */
 
@@ -97,6 +97,7 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
             }
             (*s).prev_length = 0;
             (*s).match_available = 0;
+            (*s).match_length = MIN_MATCH - 1;
             (*s).strstart += mov_fwd + 1;
 
             if bflush != 0 {
@@ -112,7 +113,6 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
             if bflush != 0 {
                 FLUSH_BLOCK_ONLY!(s, 0);
             }
-            (*s).prev_length = match_len;
             (*s).strstart += 1;
             (*s).lookahead -= 1;
             if (*(*s).strm).avail_out == 0 {
@@ -122,7 +122,6 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
             /* There is no previous match to compare with, wait for
              * the next step to decide.
              */
-            (*s).prev_length = match_len;
             (*s).match_available = 1;
             (*s).strstart += 1;
             (*s).lookahead -= 1;
