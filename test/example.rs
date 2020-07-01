@@ -82,9 +82,9 @@ unsafe fn test_gzio(
         let mut err: c_int = 0;
         let read: usize;
         let len: usize = hello.count_bytes() + 1;
-        let comprLen: z_off64_t;
         let mut file: gzFile;
         let mut pos: z_off64_t;
+        let comprLen: z_off64_t;
 
         /* Write gz file with test data */
         file = gzopen(fname.as_ptr(), c"wb".as_ptr());
