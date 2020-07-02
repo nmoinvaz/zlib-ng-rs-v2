@@ -289,6 +289,13 @@ if(WITH_OPTIM)
         add_feature(arm_cpuid)
         list(APPEND ZLIB_ARCH_HDRS ${ARCHDIR}/arm.rs)
         list(APPEND ZLIB_ARCH_SRCS ${ARCHDIR}/armfeature.rs)
+        if(WITH_ACLE)
+            add_feature(arm_acle_crc_hash)
+            string(APPEND CMAKE_Rust_FLAGS " -C target-feature=+crc")
+            set(ACLE_SRCS ${ARCHDIR}/crc32_acle.rs ${ARCHDIR}/insert_string_acle.rs)
+            list(APPEND ZLIB_ARCH_SRCS ${ACLE_SRCS})
+            add_feature_info(ACLE_CRC 1 "Support ACLE optimized CRC hash generation")
+        endif()
         if(WITH_NEON)
             add_feature(arm_neon_adler32)
             add_feature(arm_neon_chunkset)
@@ -298,13 +305,6 @@ if(WITH_OPTIM)
             list(APPEND ZLIB_ARCH_SRCS ${NEON_SRCS})
             add_feature_info(NEON_ALDER32 1 "Support NEON instructions in adler32")
             add_feature_info(NEON_SLIDEHASH 1 "Support NEON instructions in slide_hash")
-        endif()
-        if(WITH_ACLE)
-            add_feature(arm_acle_crc_hash)
-            string(APPEND CMAKE_Rust_FLAGS " -C target-feature=+crc")
-            set(ACLE_SRCS ${ARCHDIR}/crc32_acle.rs ${ARCHDIR}/insert_string_acle.rs)
-            list(APPEND ZLIB_ARCH_SRCS ${ACLE_SRCS})
-            add_feature_info(ACLE_CRC 1 "Support ACLE optimized CRC hash generation")
         endif()
     elseif(BASEARCH_PPC_FOUND)
         if(WITH_POWER8 AND HAVE_POWER8)
@@ -428,15 +428,15 @@ set(ZLIB_SRCS
     compress.rs
     crc32.rs
     deflate.rs
-    deflate_quick.rs
     deflate_fast.rs
     deflate_medium.rs
+    deflate_quick.rs
     deflate_slow.rs
     functable.rs
-    inflate.rs
     infback.rs
-    inftrees.rs
     inffast.rs
+    inflate.rs
+    inftrees.rs
     insert_string.rs
     trees.rs
     uncompr.rs
