@@ -44,7 +44,7 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
          */
         hash_head = NIL;
         if LIKELY((*s).lookahead >= MIN_MATCH) {
-            hash_head = (functable.get().quick_insert_string)(s, (*s).strstart as Pos);
+            hash_head = (functable.get().quick_insert_string)(s, (*s).strstart);
         }
 
         /* Find the longest match, discarding those <= prev_length.
@@ -93,7 +93,7 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
                     insert_cnt = max_insert - (*s).strstart;
                 }
 
-                (functable.get().insert_string)(s, ((*s).strstart + 1) as Pos, insert_cnt);
+                (functable.get().insert_string)(s, (*s).strstart + 1, insert_cnt);
             }
             (*s).prev_length = 0;
             (*s).match_available = 0;
