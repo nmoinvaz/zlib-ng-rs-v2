@@ -993,7 +993,7 @@ pub unsafe extern "C" fn deflateSetDictionary(
     while (*s).lookahead >= MIN_MATCH {
         str = (*s).strstart;
         n = (*s).lookahead - (MIN_MATCH - 1);
-        (functable.get().insert_string)(s, str as Pos, n);
+        (functable.get().insert_string)(s, str, n);
         (*s).strstart = str + n;
         (*s).lookahead = MIN_MATCH - 1;
         fill_window(s);
@@ -1935,7 +1935,7 @@ pub unsafe fn fill_window(s: *mut deflate_state) {
         if (*s).lookahead + (*s).insert >= MIN_MATCH {
             let str: c_uint = (*s).strstart - (*s).insert;
             if str >= 1 {
-                (functable.get().quick_insert_string)(s, (str + 2 - MIN_MATCH) as Pos);
+                (functable.get().quick_insert_string)(s, str + 2 - MIN_MATCH);
             }
             const _: () = assert!(MIN_MATCH == 3, "Call insert_string() MIN_MATCH-3 more times");
             let count: c_uint;
@@ -1944,7 +1944,7 @@ pub unsafe fn fill_window(s: *mut deflate_state) {
             } else {
                 count = (*s).insert;
             }
-            (functable.get().insert_string)(s, str as Pos, count);
+            (functable.get().insert_string)(s, str, count);
             (*s).insert -= count;
         }
         /* If the whole input has less than MIN_MATCH bytes, ins_h is garbage,

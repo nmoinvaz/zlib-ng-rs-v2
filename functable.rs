@@ -54,8 +54,8 @@ use std::cell::Cell;
 
 #[derive(Clone, Copy)]
 pub struct functable_s {
-    pub insert_string: unsafe fn(s: *mut deflate_state, str: Pos, count: c_uint) -> Pos,
-    pub quick_insert_string: unsafe fn(s: *mut deflate_state, str: Pos) -> Pos,
+    pub insert_string: unsafe fn(s: *mut deflate_state, str: u32, count: u32) -> Pos,
+    pub quick_insert_string: unsafe fn(s: *mut deflate_state, str: u32) -> Pos,
     pub adler32: unsafe fn(adler: u32, buf: *const c_uchar, len: usize) -> u32,
     pub crc32: unsafe fn(crc: u32, buf: *const c_uchar, len: u64) -> u32,
     pub slide_hash: unsafe fn(s: *mut deflate_state),
@@ -84,7 +84,7 @@ unsafe fn cpu_check_features() {
 }
 
 /* stub functions */
-unsafe fn insert_string_stub(s: *mut deflate_state, str: Pos, count: c_uint) -> Pos {
+unsafe fn insert_string_stub(s: *mut deflate_state, str: u32, count: u32) -> Pos {
     let mut table: functable_s = functable.get();
     // Initialize default
     table.insert_string = insert_string_c;
@@ -103,7 +103,7 @@ unsafe fn insert_string_stub(s: *mut deflate_state, str: Pos, count: c_uint) -> 
     (table.insert_string)(s, str, count)
 }
 
-unsafe fn quick_insert_string_stub(s: *mut deflate_state, str: Pos) -> Pos {
+unsafe fn quick_insert_string_stub(s: *mut deflate_state, str: u32) -> Pos {
     let mut table: functable_s = functable.get();
     table.quick_insert_string = quick_insert_string_c;
 
