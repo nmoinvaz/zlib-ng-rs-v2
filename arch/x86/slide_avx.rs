@@ -21,7 +21,7 @@ pub unsafe fn slide_hash_avx2(s: *mut deflate_state) {
     let mut p: *mut Pos;
     let mut n: c_uint;
     let wsize: c_uint = (*s).w_size;
-    let zmm_wsize: __m256i = _mm256_set1_epi16(wsize as i16);
+    let zmm_wsize: __m256i = _mm256_set1_epi16(wsize as u16 as i16);
 
     n = (*s).hash_size;
     p = (*s).head.add(n as usize).wrapping_sub(16);
