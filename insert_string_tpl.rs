@@ -28,7 +28,7 @@ macro_rules! insert_string_tpl {
          * the previous length of the hash chain.
          */
         $(#[$attr])*
-        pub unsafe fn $QUICK_INSERT_STRING(s: *mut deflate_state, str: Pos) -> Pos {
+        pub unsafe fn $QUICK_INSERT_STRING(s: *mut deflate_state, str: u32) -> Pos {
             let head: Pos;
             let strstart: *mut u8 = (*s).window.add(str as usize);
             let val: u32;
@@ -51,9 +51,9 @@ macro_rules! insert_string_tpl {
             hm = h & (*s).hash_mask;
 
             head = *(*s).head.add(hm as usize);
-            if head != str {
-                *(*s).prev.add((str as c_uint & (*s).w_mask) as usize) = head;
-                *(*s).head.add(hm as usize) = str;
+            if head as u32 != str {
+                *(*s).prev.add((str & (*s).w_mask) as usize) = head;
+                *(*s).head.add(hm as usize) = str as Pos;
             }
             head
         }
@@ -67,21 +67,21 @@ macro_rules! insert_string_tpl {
          *    (except for the last MIN_MATCH-1 bytes of the input file).
          */
         $(#[$attr])*
-        pub unsafe fn $INSERT_STRING(s: *mut deflate_state, str: Pos, count: c_uint) -> Pos {
+        pub unsafe fn $INSERT_STRING(s: *mut deflate_state, str: u32, count: u32) -> Pos {
             let mut idx: Pos;
             let mut ret: Pos;
             let mut strstart: *mut u8;
             let strend: *mut u8;
 
             if UNLIKELY(count == 0) {
-                return *(*s).prev.add((str as c_uint & (*s).w_mask) as usize);
+                return *(*s).prev.add((str & (*s).w_mask) as usize);
             }
 
             strstart = (*s).window.add(str as usize);
             strend = strstart.add(count as usize - 1); /* last position */
 
             ret = 0;
-            idx = str;
+            idx = str as Pos;
             while strstart <= strend {
                 let val: u32;
                 let hm: u32;
