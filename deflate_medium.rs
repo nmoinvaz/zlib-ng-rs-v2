@@ -57,9 +57,9 @@ unsafe fn insert_match(s: *mut deflate_state, mut r#match: r#match) {
         if UNLIKELY(r#match.match_length > 0) {
             if r#match.strstart >= r#match.orgstart {
                 if r#match.strstart + r#match.match_length - 1 >= r#match.orgstart {
-                    (functable.get().insert_string)(s, r#match.strstart as Pos, r#match.match_length as c_uint);
+                    (functable.get().insert_string)(s, r#match.strstart as u32, r#match.match_length as c_uint);
                 } else {
-                    (functable.get().insert_string)(s, r#match.strstart as Pos, (r#match.orgstart - r#match.strstart + 1) as c_uint);
+                    (functable.get().insert_string)(s, r#match.strstart as u32, (r#match.orgstart - r#match.strstart + 1) as c_uint);
                 }
                 r#match.strstart += r#match.match_length;
                 r#match.match_length = 0;
@@ -78,12 +78,12 @@ unsafe fn insert_match(s: *mut deflate_state, mut r#match: r#match) {
 
         if LIKELY(r#match.strstart >= r#match.orgstart) {
             if LIKELY(r#match.strstart + r#match.match_length - 1 >= r#match.orgstart) {
-                (functable.get().insert_string)(s, r#match.strstart as Pos, r#match.match_length as c_uint);
+                (functable.get().insert_string)(s, r#match.strstart as u32, r#match.match_length as c_uint);
             } else {
-                (functable.get().insert_string)(s, r#match.strstart as Pos, (r#match.orgstart - r#match.strstart + 1) as c_uint);
+                (functable.get().insert_string)(s, r#match.strstart as u32, (r#match.orgstart - r#match.strstart + 1) as c_uint);
             }
         } else if r#match.orgstart < r#match.strstart + r#match.match_length {
-            (functable.get().insert_string)(s, r#match.orgstart as Pos, (r#match.strstart + r#match.match_length - r#match.orgstart) as c_uint);
+            (functable.get().insert_string)(s, r#match.orgstart as u32, (r#match.strstart + r#match.match_length - r#match.orgstart) as c_uint);
         }
         r#match.strstart += r#match.match_length;
         r#match.match_length = 0;
@@ -92,9 +92,9 @@ unsafe fn insert_match(s: *mut deflate_state, mut r#match: r#match) {
         r#match.match_length = 0;
         if r#match.strstart as c_uint >= MIN_MATCH - 2 {
             if MIN_MATCH != 3 {
-                (functable.get().insert_string)(s, (r#match.strstart as c_uint + 2 - MIN_MATCH) as Pos, MIN_MATCH - 2);
+                (functable.get().insert_string)(s, r#match.strstart as c_uint + 2 - MIN_MATCH, MIN_MATCH - 2);
             } else {
-                (functable.get().quick_insert_string)(s, (r#match.strstart as c_uint + 2 - MIN_MATCH) as Pos);
+                (functable.get().quick_insert_string)(s, r#match.strstart as c_uint + 2 - MIN_MATCH);
             }
         }
             /* If lookahead < MIN_MATCH, ins_h is garbage, but it does not
@@ -216,7 +216,7 @@ pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state
         } else {
             hash_head = 0;
             if (*s).lookahead >= MIN_MATCH {
-                hash_head = (functable.get().quick_insert_string)(s, (*s).strstart as Pos);
+                hash_head = (functable.get().quick_insert_string)(s, (*s).strstart);
             }
 
             current_match.strstart = (*s).strstart as u16;
@@ -253,7 +253,7 @@ pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state
         if LIKELY((*s).lookahead > MIN_LOOKAHEAD &&
                   ((current_match.strstart as c_uint + current_match.match_length as c_uint) as c_ulong) < (*s).window_size - MIN_LOOKAHEAD as c_ulong) {
             (*s).strstart = current_match.strstart as c_uint + current_match.match_length as c_uint;
-            hash_head = (functable.get().quick_insert_string)(s, (*s).strstart as Pos);
+            hash_head = (functable.get().quick_insert_string)(s, (*s).strstart);
 
             next_match.strstart = (*s).strstart as u16;
             next_match.orgstart = next_match.strstart;
