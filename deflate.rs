@@ -1119,9 +1119,8 @@ pub unsafe extern "C" fn deflatePending(strm: *mut z_stream, pending: *mut u32, 
 /* ========================================================================= */
 #[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_deflatePrime"))]
-pub unsafe extern "C" fn deflatePrime(strm: *mut z_stream, mut bits: i32, value: i32) -> i32 {
+pub unsafe extern "C" fn deflatePrime(strm: *mut z_stream, mut bits: i32, mut value: i32) -> i32 {
     let s: *mut deflate_state;
-    let mut value64: u64 = value as u64;
     let mut put: i32;
 
     if deflateStateCheck(strm) {
@@ -1138,13 +1137,13 @@ pub unsafe extern "C" fn deflatePrime(strm: *mut z_stream, mut bits: i32, value:
             put = bits;
         }
         if (*s).bi_valid == 0 {
-            (*s).bi_buf = value64;
+            (*s).bi_buf = value as u64;
         } else {
-            (*s).bi_buf |= (value64 & 1u64.wrapping_shl(put as u32).wrapping_sub(1)).wrapping_shl((*s).bi_valid as u32);
+            (*s).bi_buf |= (value as u64 & 1u64.wrapping_shl(put as u32).wrapping_sub(1)).wrapping_shl((*s).bi_valid as u32);
         }
         (*s).bi_valid += put;
         zng_tr_flush_bits(s);
-        value64 >>= put;
+        value = value.wrapping_shr(put as u32);
         bits -= put;
         if bits == 0 {
             break;
