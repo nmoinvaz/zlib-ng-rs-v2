@@ -18,7 +18,7 @@ pub type ulg = c_ulong;
 
 macro_rules! ERR_MSG {
     ($err:expr) => {
-        $crate::zutil::zng_errmsg[($crate::zlib::Z_NEED_DICT - ($err)) as usize].as_ptr()
+        $crate::zutil::z_errmsg[($crate::zlib::Z_NEED_DICT - ($err)) as usize].as_ptr()
     };
 }
 
@@ -171,7 +171,7 @@ macro_rules! ZSWAP64 {
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-pub static zng_errmsg: [&CStr; 10] = [ /* indexed by 2-zlib_error */
+pub static z_errmsg: [&CStr; 10] = [ /* indexed by 2-zlib_error */
     c"need dictionary",      /* Z_NEED_DICT       2  */
     c"stream end",           /* Z_STREAM_END      1  */
     c"",                     /* Z_OK              0  */
@@ -185,7 +185,7 @@ pub static zng_errmsg: [&CStr; 10] = [ /* indexed by 2-zlib_error */
 ];
 
 #[unsafe(no_mangle)]
-pub static zlibng_string: [u8; 40] = *b" zlib-ng 1.9.9 forked from zlib 1.2.11 \0";
+pub static zlibng_string: [u8; 42] = *b" zlib-ng 1.9.9 forked from zlib 1.2.12.f \0";
 
 #[cfg(feature = "zlib_compat")]
 #[unsafe(no_mangle)]
