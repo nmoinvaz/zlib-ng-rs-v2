@@ -40,6 +40,9 @@ macro_rules! QUICK_END_BLOCK {
             (*$s).block_open = 0;
             (*$s).block_start = (*$s).strstart as core::ffi::c_long;
             flush_pending((*$s).strm);
+            if (*(*$s).strm).avail_out == 0 {
+                return if $last != 0 { finish_started } else { need_more };
+            }
         }
     };
 }
@@ -66,8 +69,8 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
         'next: {
             if UNLIKELY((*s).pending as c_ulong + ((BIT_BUF_SIZE + 7) >> 3) as c_ulong >= (*s).pending_buf_size) {
                 flush_pending((*s).strm);
-                if (*(*s).strm).avail_out == 0 && flush != Z_FINISH {
-                    return need_more;
+                if (*(*s).strm).avail_out == 0 {
+                    return if last != 0 && (*(*s).strm).avail_in == 0 { finish_started } else { need_more };
                 }
             }
 
@@ -115,18 +118,10 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
             (*s).strstart += 1;
             (*s).lookahead -= 1;
         }
-        if (*(*s).strm).avail_out == 0 {
-            break;
-        }
     }
 
     (*s).insert = if (*s).strstart < MIN_MATCH - 1 { (*s).strstart } else { MIN_MATCH - 1 };
-
     if UNLIKELY(last != 0) {
-        if (*(*s).strm).avail_out == 0 {
-            return if (*(*s).strm).avail_in == 0 { finish_started } else { need_more };
-        }
-
         QUICK_END_BLOCK!(s, 1);
         return finish_done;
     }
