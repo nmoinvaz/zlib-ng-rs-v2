@@ -10,6 +10,7 @@
    inflate_fast() can be used with either inflate.rs or infback.rs.
  */
 
+use crate::functable::*;
 use crate::inffast::*;
 use crate::inflate::{inflate_mode::*, *};
 use crate::inflate_p::*;
@@ -64,6 +65,7 @@ pub unsafe extern "C" fn inflateBackInit_(
     (*state).window = window;
     (*state).wnext = 0;
     (*state).whave = 0;
+    (*state).chunksize = (functable.get().chunksize)();
     Z_OK
 }
 
