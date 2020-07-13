@@ -69,26 +69,6 @@ pub struct functable_s {
     pub chunkmemset_safe: unsafe fn(out: *mut u8, dist: c_uint, len: c_uint, left: c_uint) -> *mut u8,
 }
 
-thread_local! {
-    pub static functable: Cell<functable_s> = const {
-        Cell::new(functable_s {
-            insert_string: insert_string_stub,
-            quick_insert_string: quick_insert_string_stub,
-            adler32: adler32_stub,
-            crc32: crc32_stub,
-            slide_hash: slide_hash_stub,
-            compare258: compare258_stub,
-            longest_match: longest_match_stub,
-            chunksize: chunksize_stub,
-            chunkcopy: chunkcopy_stub,
-            chunkcopy_safe: chunkcopy_safe_stub,
-            chunkunroll: chunkunroll_stub,
-            chunkmemset: chunkmemset_stub,
-            chunkmemset_safe: chunkmemset_safe_stub,
-        })
-    };
-}
-
 unsafe fn cpu_check_features() {
     static mut features_checked: c_int = 0;
     if features_checked != 0 {
@@ -391,4 +371,25 @@ unsafe fn longest_match_stub(s: *mut deflate_state, cur_match: Pos) -> i32 {
 
     functable.set(table);
     (table.longest_match)(s, cur_match)
+}
+
+/* functable init */
+thread_local! {
+    pub static functable: Cell<functable_s> = const {
+        Cell::new(functable_s {
+            insert_string: insert_string_stub,
+            quick_insert_string: quick_insert_string_stub,
+            adler32: adler32_stub,
+            crc32: crc32_stub,
+            slide_hash: slide_hash_stub,
+            compare258: compare258_stub,
+            longest_match: longest_match_stub,
+            chunksize: chunksize_stub,
+            chunkcopy: chunkcopy_stub,
+            chunkcopy_safe: chunkcopy_safe_stub,
+            chunkunroll: chunkunroll_stub,
+            chunkmemset: chunkmemset_stub,
+            chunkmemset_safe: chunkmemset_safe_stub,
+        })
+    };
 }
