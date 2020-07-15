@@ -23,7 +23,7 @@ BUILDDIR=$(pwd)
 # set the target of the Rust compiler for cross-compilation
 if [ -n "${CHOST}" ]; then
   # normalize the chost before parsing it
-  NORM_CHOST=$(sh "$SRCDIR"/config.sub $CHOST)
+  NORM_CHOST=$(sh "$SRCDIR"/tools/config.sub $CHOST)
   uname="$(echo "${NORM_CHOST}" | sed -e 's/^[^-]*-\([^-]*\)$/\1/' -e 's/^[^-]*-[^-]*-\([^-]*\)$/\1/' -e 's/^[^-]*-[^-]*-\([^-]*\)-.*$/\1/')"
   case "$NORM_CHOST" in
     *-mingw32) RUST_TARGET=${NORM_CHOST%%-*}-pc-windows-gnu;;
