@@ -13,7 +13,7 @@ pub unsafe extern "C" fn LLVMFuzzerTestOneInput(data: *const u8, dataLen: usize)
     let crc0: u32 = crc32(0, null(), 0) as u32;
     let mut crc1: u32 = crc0;
     let mut crc2: u32 = crc0;
-    let adler0: u32 = adler32(0, null(), 0);
+    let adler0: u32 = adler32(0, null(), 0) as u32;
     let mut adler1: u32 = adler0;
     let mut adler2: u32 = adler0;
     let (mut combine1, mut combine2): (u32, u32);
@@ -64,16 +64,16 @@ pub unsafe extern "C" fn LLVMFuzzerTestOneInput(data: *const u8, dataLen: usize)
     /* Adler32 */
     offset = 0;
     while (offset + buffSize) as usize <= dataLen {
-        adler1 = adler32_z(adler1, data.add(offset as usize), buffSize as usize);
+        adler1 = adler32_z(adler1 as _, data.add(offset as usize), buffSize as usize) as u32;
         offset += buffSize;
     }
-    adler1 = adler32_z(adler1, data.add(offset as usize), dataLen % buffSize as usize);
+    adler1 = adler32_z(adler1 as _, data.add(offset as usize), dataLen % buffSize as usize) as u32;
 
-    adler2 = adler32_z(adler2, data, dataLen);
+    adler2 = adler32_z(adler2 as _, data, dataLen) as u32;
 
     assert!(adler1 == adler2);
-    combine1 = adler32_combine(adler1, adler2, dataLen as z_off_t as _);
-    combine2 = adler32_combine(adler1, adler1, dataLen as z_off_t as _);
+    combine1 = adler32_combine(adler1 as _, adler2 as _, dataLen as z_off_t as _) as u32;
+    combine2 = adler32_combine(adler1 as _, adler1 as _, dataLen as z_off_t as _) as u32;
     assert!(combine1 == combine2);
 
     /* This function must return 0. */
