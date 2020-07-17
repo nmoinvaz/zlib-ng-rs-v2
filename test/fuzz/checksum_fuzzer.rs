@@ -37,19 +37,19 @@ pub unsafe extern "C" fn LLVMFuzzerTestOneInput(data: *const u8, dataLen: usize)
     crc32_combine_gen(op.as_mut_ptr(), buffSize as z_off_t);
     offset = 0;
     while (offset + buffSize) as usize <= dataLen {
-        let crc3: u32 = crc32_z(crc0, data.add(offset as usize), buffSize as usize);
+        let crc3: u32 = crc32_z(crc0 as _, data.add(offset as usize), buffSize as usize) as u32;
         let crc4: u32 = crc32_combine_op(crc1, crc3, op.as_ptr());
-        crc1 = crc32_z(crc1, data.add(offset as usize), buffSize as usize);
+        crc1 = crc32_z(crc1 as _, data.add(offset as usize), buffSize as usize) as u32;
         assert!(crc1 == crc4);
         offset += buffSize;
     }
-    crc1 = crc32_z(crc1, data.add(offset as usize), dataLen % buffSize as usize);
+    crc1 = crc32_z(crc1 as _, data.add(offset as usize), dataLen % buffSize as usize) as u32;
 
-    crc2 = crc32_z(crc2, data, dataLen);
+    crc2 = crc32_z(crc2 as _, data, dataLen) as u32;
 
     assert!(crc1 == crc2);
-    combine1 = crc32_combine(crc1, crc2, dataLen as z_off_t);
-    combine2 = crc32_combine(crc1, crc1, dataLen as z_off_t);
+    combine1 = crc32_combine(crc1 as _, crc2 as _, dataLen as z_off_t) as u32;
+    combine2 = crc32_combine(crc1 as _, crc1 as _, dataLen as z_off_t) as u32;
     assert!(combine1 == combine2);
 
     /* Fast CRC32 combine. */
@@ -57,7 +57,7 @@ pub unsafe extern "C" fn LLVMFuzzerTestOneInput(data: *const u8, dataLen: usize)
     combine1 = crc32_combine_op(crc1, crc2, op.as_ptr());
     combine2 = crc32_combine_op(crc2, crc1, op.as_ptr());
     assert!(combine1 == combine2);
-    combine1 = crc32_combine(crc1, crc2, dataLen as z_off_t);
+    combine1 = crc32_combine(crc1 as _, crc2 as _, dataLen as z_off_t) as u32;
     combine2 = crc32_combine_op(crc2, crc1, op.as_ptr());
     assert!(combine1 == combine2);
 
