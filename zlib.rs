@@ -1725,7 +1725,7 @@ pub use crate::crc32::crc32_z;
 */
 
 /*
-pub unsafe extern "C" fn crc32_combine(crc1: u32, crc2: u32, len2: z_off_t) -> u32;
+pub unsafe extern "C" fn crc32_combine(crc1: c_ulong, crc2: c_ulong, len2: z_off_t) -> c_ulong;
 
      Combine two CRC-32 check values into one.  For two sequences of bytes,
    seq1 and seq2 with lengths len1 and len2, CRC-32 check values were
