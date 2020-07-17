@@ -17,7 +17,7 @@ struct adler32_test {
 }
 
 unsafe fn test_adler32(adler: u32, buf: *const u8, len: u32, chk: u32, line: u32) {
-    let res: u32 = adler32(adler, buf, len);
+    let res: u32 = adler32(adler as _, buf, len) as u32;
     if res != chk {
         eprintln!("FAIL [{}]: adler32 returned 0x{:08X} expected 0x{:08X}",
                   line, res, chk);
