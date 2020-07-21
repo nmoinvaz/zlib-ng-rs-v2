@@ -824,7 +824,7 @@ pub unsafe extern "C" fn deflateInit2_(
         windowBits = 9; /* until 256-byte window bug fixed */
     }
 
-    #[cfg(not(feature = "no_quick_strategy"))]
+    #[cfg(not(any(feature = "no_quick_strategy", feature = "s390_dfltcc_deflate")))]
     if level == 1 {
         windowBits = 13;
     }
