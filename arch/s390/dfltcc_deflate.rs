@@ -17,7 +17,8 @@ use crate::deflate::block_state::*;
 use crate::deflate::*;
 pub(crate) use crate::dfltcc_common::*;
 use crate::dfltcc_detail::*;
-use crate::trees::{bi_reverse, bi_windup};
+use crate::trees::bi_reverse;
+use crate::trees_emit::*;
 use crate::zutil::*;
 use core::ffi::{c_int, c_uchar, c_uint, c_void};
 use core::ptr::{copy, copy_nonoverlapping, null_mut};
@@ -305,7 +306,7 @@ pub unsafe fn dfltcc_deflate(strm: *mut z_stream, flush: c_int, result: *mut blo
         if (*state).bi_valid == 0 {
             (*state).bi_buf = 0; /* Avoid accessing next_out */
         } else {
-            (*state).bi_buf = (*(*strm).next_out as u32) & ((1 << (*state).bi_valid) - 1);
+            (*state).bi_buf = (*(*strm).next_out as u64) & ((1 << (*state).bi_valid) - 1);
         }
         (*strm).adler = (if (*state).wrap == 2 { ZSWAP32!((*param).cv) } else { (*param).cv }) as _;
 
