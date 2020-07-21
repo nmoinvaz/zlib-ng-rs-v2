@@ -87,21 +87,22 @@ macro_rules! DEFLATE_CAN_SET_REPRODUCIBLE {
 pub(crate) use DEFLATE_CAN_SET_REPRODUCIBLE;
 
 #[inline]
-fn dfltcc_are_params_ok(level: c_int, window_bits: c_uint, strategy: c_int, level_mask: u16, reproducible: c_int) -> bool {
-    (level_mask & (1 << level)) != 0 &&
-        (window_bits == HB_BITS) &&
-        (strategy == Z_FIXED || strategy == Z_DEFAULT_STRATEGY) &&
-        reproducible == 0
-}
-
-
-pub unsafe fn dfltcc_can_deflate(strm: *mut z_stream) -> bool {
+unsafe fn dfltcc_can_deflate_with_params(strm: *mut z_stream, level: c_int, window_bits: c_uint, strategy: c_int,
+                                         reproducible: c_int) -> bool {
     let state = (*strm).state as *mut deflate_state;
     let dfltcc_state = GET_DFLTCC_STATE!(state);
 
     /* Unsupported compression settings */
-    if !dfltcc_are_params_ok((*state).level, (*state).w_bits, (*state).strategy, (*dfltcc_state).level_mask,
-                             (*state).reproducible) {
+    if ((*dfltcc_state).level_mask & (1 << level)) == 0 {
+        return false;
+    }
+    if window_bits != HB_BITS {
+        return false;
+    }
+    if strategy != Z_FIXED && strategy != Z_DEFAULT_STRATEGY {
+        return false;
+    }
+    if reproducible != 0 {
         return false;
     }
 
@@ -113,6 +114,12 @@ pub unsafe fn dfltcc_can_deflate(strm: *mut z_stream) -> bool {
     }
 
     true
+}
+
+pub unsafe fn dfltcc_can_deflate(strm: *mut z_stream) -> bool {
+    let state = (*strm).state as *mut deflate_state;
+
+    dfltcc_can_deflate_with_params(strm, (*state).level, (*state).w_bits, (*state).strategy, (*state).reproducible)
 }
 
 #[inline]
@@ -370,10 +377,8 @@ unsafe fn dfltcc_was_deflate_used(strm: *mut z_stream) -> bool {
 
 pub unsafe fn dfltcc_deflate_params(strm: *mut z_stream, level: c_int, strategy: c_int) -> c_int {
     let state = (*strm).state as *mut deflate_state;
-    let dfltcc_state = GET_DFLTCC_STATE!(state);
     let could_deflate = dfltcc_can_deflate(strm);
-    let can_deflate = dfltcc_are_params_ok(level, (*state).w_bits, strategy, (*dfltcc_state).level_mask,
-                                           (*state).reproducible);
+    let can_deflate = dfltcc_can_deflate_with_params(strm, level, (*state).w_bits, strategy, (*state).reproducible);
 
     if can_deflate == could_deflate {
         /* We continue to work in the same mode - no changes needed */
