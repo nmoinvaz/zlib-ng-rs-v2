@@ -1687,9 +1687,6 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: i32) -> i32 {
     if flush != Z_FINISH {
         return Z_OK;
     }
-    if (*s).wrap <= 0 {
-        return Z_STREAM_END;
-    }
 
     /* Write the trailer */
     if cfg!(not(feature = "no_gzip")) && (*s).wrap == 2 {
@@ -1697,7 +1694,7 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: i32) -> i32 {
         crc_finalize(s);
         put_uint32(s, (*strm).adler as u32);
         put_uint32(s, (*strm).total_in as u32);
-    } else {
+    } else if (*s).wrap == 1 {
         put_uint32_msb(s, (*strm).adler as u32);
     }
     flush_pending(strm);
@@ -1707,7 +1704,11 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: i32) -> i32 {
     if (*s).wrap > 0 {
         (*s).wrap = -(*s).wrap; /* write the trailer only once! */
     }
-    if (*s).pending != 0 { Z_OK } else { Z_STREAM_END }
+    if (*s).pending == 0 {
+        Assert!((*s).bi_valid == 0, c"bi_buf not flushed");
+        return Z_STREAM_END;
+    }
+    Z_OK
 }
 
 /* ========================================================================= */
