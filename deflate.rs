@@ -575,7 +575,11 @@ mod hooks {
     }
     /* Invoked at the beginning of deflateParams(). Useful for updating arch-specific compression parameters. */
     macro_rules! DEFLATE_PARAMS_HOOK {
-        ($strm:expr, $level:expr, $strategy:expr) => {};
+        ($strm:expr, $level:expr, $strategy:expr, $hook_flush:expr) => {};
+    }
+    /* Returns whether the last deflate(flush) operation did everything it's supposed to do. */
+    macro_rules! DEFLATE_DONE {
+        ($strm:expr, $flush:expr) => { true };
     }
     /* Adjusts the upper bound on compressed data length based on compression parameters and uncompressed data length.
      * Useful when arch-specific deflation code behaves differently than regular zlib-ng algorithms. */
@@ -1166,6 +1170,8 @@ pub unsafe extern "C" fn deflatePrime(strm: *mut z_stream, mut bits: i32, value:
 pub unsafe extern "C" fn deflateParams(strm: *mut z_stream, mut level: i32, strategy: i32) -> i32 {
     let s: *mut deflate_state;
     let func: compress_func;
+    #[allow(unused_mut)]
+    let mut hook_flush: c_int = Z_NO_FLUSH;
 
     if deflateStateCheck(strm) {
         return Z_STREAM_ERROR;
@@ -1178,17 +1184,18 @@ pub unsafe extern "C" fn deflateParams(strm: *mut z_stream, mut level: i32, stra
     if level < 0 || level > 9 || strategy < 0 || strategy > Z_FIXED {
         return Z_STREAM_ERROR;
     }
-    DEFLATE_PARAMS_HOOK!(strm, level, strategy); /* hook for IBM Z DFLTCC */
+    DEFLATE_PARAMS_HOOK!(strm, level, strategy, &mut hook_flush); /* hook for IBM Z DFLTCC */
     func = configuration_table[(*s).level as usize].func;
 
-    if (strategy != (*s).strategy || func as usize != configuration_table[level as usize].func as usize) &&
-        (*s).last_flush != -2 {
-        /* Flush the last buffer: */
-        let err: c_int = deflate(strm, Z_BLOCK);
+    if ((strategy != (*s).strategy || func as usize != configuration_table[level as usize].func as usize) && (*s).last_flush != -2) ||
+        hook_flush != Z_NO_FLUSH {
+        /* Flush the last buffer. Use Z_BLOCK mode, unless the hook requests a "stronger" one. */
+        let flush: c_int = if RANK!(hook_flush) > RANK!(Z_BLOCK) { hook_flush } else { Z_BLOCK };
+        let err: c_int = deflate(strm, flush);
         if err == Z_STREAM_ERROR {
             return err;
         }
-        if (*strm).avail_in != 0 || ((*s).strstart as c_long - (*s).block_start) + (*s).lookahead as c_long != 0 {
+        if (*strm).avail_in != 0 || ((*s).strstart as c_long - (*s).block_start) + (*s).lookahead as c_long != 0 || !DEFLATE_DONE!(strm, flush) {
             return Z_BUF_ERROR;
         }
     }
