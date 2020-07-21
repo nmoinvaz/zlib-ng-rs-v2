@@ -47,14 +47,19 @@ macro_rules! DEFLATE_RESET_KEEP_HOOK {
 pub(crate) use DEFLATE_RESET_KEEP_HOOK;
 
 macro_rules! DEFLATE_PARAMS_HOOK {
-    ($strm:expr, $level:expr, $strategy:expr) => {
-        let err: c_int = dfltcc_deflate_params($strm, $level, $strategy);
+    ($strm:expr, $level:expr, $strategy:expr, $hook_flush:expr) => {
+        let err: c_int = dfltcc_deflate_params($strm, $level, $strategy, $hook_flush);
         if err == Z_STREAM_ERROR {
             return err;
         }
     };
 }
 pub(crate) use DEFLATE_PARAMS_HOOK;
+
+macro_rules! DEFLATE_DONE {
+    ($strm:expr, $flush:expr) => { dfltcc_deflate_done($strm, $flush) };
+}
+pub(crate) use DEFLATE_DONE;
 
 macro_rules! DEFLATE_BOUND_ADJUST_COMPLEN {
     ($strm:expr, $complen:expr, $source_len:expr) => {
@@ -182,6 +187,10 @@ pub unsafe fn dfltcc_deflate(strm: *mut z_stream, flush: c_int, result: *mut blo
     let mut no_flush: bool;
 
     if !dfltcc_can_deflate(strm) {
+        /* Clear history. */
+        if flush == Z_FULL_FLUSH {
+            (*param).hl = 0;
+        }
         return false;
     }
 
@@ -190,22 +199,26 @@ pub unsafe fn dfltcc_deflate(strm: *mut z_stream, flush: c_int, result: *mut blo
         soft_bcc = false;
         no_flush = flush == Z_NO_FLUSH;
 
-        /* Trailing empty block. Switch to software, except when Continuation Flag
-         * is set, which means that DFLTCC has buffered some output in the
-         * parameter block and needs to be called again in order to flush it.
+        /* No input data. Return, except when Continuation Flag is set, which means
+         * that DFLTCC has buffered some output in the parameter block and needs to
+         * be called again in order to flush it.
          */
-        if flush == Z_FINISH && (*strm).avail_in == 0 && (*param).cf() == 0 {
-            if (*param).bcf() != 0 {
-                /* A block is still open, and the hardware does not support closing
-                 * blocks without adding data. Thus, close it manually.
-                 */
+        if (*strm).avail_in == 0 && (*param).cf() == 0 {
+            /* A block is still open, and the hardware does not support closing
+             * blocks without adding data. Thus, close it manually.
+             */
+            if !no_flush && (*param).bcf() != 0 {
                 send_eobs(strm, param);
                 (*param).set_bcf(0);
             }
-            return false;
-        }
-
-        if (*strm).avail_in == 0 && (*param).cf() == 0 {
+            /* Let one of deflate_* functions write a trailing empty block. */
+            if flush == Z_FINISH {
+                return false;
+            }
+            /* Clear history. */
+            if flush == Z_FULL_FLUSH {
+                (*param).hl = 0;
+            }
             *result = need_more;
             return true;
         }
@@ -258,7 +271,7 @@ pub unsafe fn dfltcc_deflate(strm: *mut z_stream, flush: c_int, result: *mut blo
         (*param).set_cvt(if (*state).wrap == 2 { CVT_CRC32 } else { CVT_ADLER32 });
         if !no_flush {
             /* We need to close a block. Always do this in software - when there is
-             * no input data, the hardware will not nohor BCC. */
+             * no input data, the hardware will not honor BCC. */
             soft_bcc = true;
         }
         if flush == Z_FINISH && (*param).bcf() == 0 {
@@ -276,9 +289,8 @@ pub unsafe fn dfltcc_deflate(strm: *mut z_stream, flush: c_int, result: *mut blo
         if (*param).sbb() > 0 {
             *(*strm).next_out = (*state).bi_buf as c_uchar;
         }
-        if (*param).hl != 0 {
-            (*param).set_nt(0); /* Honor history */
-        }
+        /* Honor history and check value */
+        (*param).set_nt(0);
         (*param).cv = if (*state).wrap == 2 { ZSWAP32!((*strm).adler) } else { (*strm).adler as u32 };
 
         /* When opening a block, choose a Huffman-Table Type */
@@ -375,7 +387,7 @@ unsafe fn dfltcc_was_deflate_used(strm: *mut z_stream) -> bool {
     (*strm).total_in > 0 || (*param).nt() == 0 || (*param).hl > 0
 }
 
-pub unsafe fn dfltcc_deflate_params(strm: *mut z_stream, level: c_int, strategy: c_int) -> c_int {
+pub unsafe fn dfltcc_deflate_params(strm: *mut z_stream, level: c_int, strategy: c_int, flush: *mut c_int) -> c_int {
     let state = (*strm).state as *mut deflate_state;
     let could_deflate = dfltcc_can_deflate(strm);
     let can_deflate = dfltcc_can_deflate_with_params(strm, level, (*state).w_bits, strategy, (*state).reproducible);
@@ -390,8 +402,29 @@ pub unsafe fn dfltcc_deflate_params(strm: *mut z_stream, level: c_int, strategy:
         return Z_OK;
     }
 
-    /* Switching between hardware and software is not implemented */
-    Z_STREAM_ERROR
+    /* For now, do not convert between window formats - simply get rid of the old data instead */
+    *flush = Z_FULL_FLUSH;
+    Z_OK
+}
+
+pub unsafe fn dfltcc_deflate_done(strm: *mut z_stream, flush: c_int) -> bool {
+    let state = (*strm).state as *mut deflate_state;
+    let dfltcc_state = GET_DFLTCC_STATE!(state);
+    let param = &raw mut (*dfltcc_state).param;
+
+    /* When deflate(Z_FULL_FLUSH) is called with small avail_out, it might
+     * close the block without resetting the compression state. Detect this
+     * situation and return that deflation is not done.
+     */
+    if flush == Z_FULL_FLUSH && (*strm).avail_out == 0 {
+        return false;
+    }
+
+    /* Return that deflation is not done if DFLTCC is used and either it
+     * buffered some data (Continuation Flag is set), or has not written EOBS
+     * yet (Block-Continuation Flag is set).
+     */
+    !dfltcc_can_deflate(strm) || ((*param).cf() == 0 && (*param).bcf() == 0)
 }
 
 pub unsafe fn dfltcc_can_set_reproducible(strm: *mut z_stream, reproducible: c_int) -> bool {
@@ -441,6 +474,7 @@ pub unsafe fn dfltcc_deflate_set_dictionary(strm: *mut z_stream,
 
     append_history(param, (*state).window, dictionary, dict_length);
     (*state).strstart = 1; /* Add FDICT to zlib header */
+    (*state).block_start = (*state).strstart as _; /* Make deflate_stored happy */
     Z_OK
 }
 
