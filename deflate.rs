@@ -443,8 +443,6 @@ pub(crate) use d_code;
  * used.
  */
 
-pub const TRIGGER_LEVEL: c_int = 5;
-
 /* Bit buffer and compress bits calculation debugging */
 #[cfg(feature = "zlib_debug")]
 macro_rules! cmpr_bits_add {
