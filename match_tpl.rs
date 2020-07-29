@@ -1,9 +1,13 @@
+use core::ffi::c_int;
+
 #[cfg(all(feature = "unaligned_ok", feature = "unaligned64_ok"))]
 pub type bestcmp_t = u64;
 #[cfg(all(feature = "unaligned_ok", not(feature = "unaligned64_ok")))]
 pub type bestcmp_t = u32;
 #[cfg(not(feature = "unaligned_ok"))]
 pub type bestcmp_t = u8;
+
+pub const EARLY_EXIT_TRIGGER_LEVEL: c_int = 5;
 
 macro_rules! match_tpl {
     ($(#[$attr:meta])* $LONGEST_MATCH:ident, $COMPARE256:ident, $COMPARE258:ident) => {
@@ -25,22 +29,12 @@ macro_rules! match_tpl {
             let prev: *const Pos = (*s).prev;
             let limit: Pos;
             let (mut chain_length, nice_match, mut best_len, mut offset): (u32, u32, u32, u32);
+            let lookahead: u32 = (*s).lookahead;
             let mut scan_end: bestcmp_t;
             #[cfg(not(feature = "unaligned_ok"))]
             let mut scan_end0: bestcmp_t;
             #[cfg(feature = "unaligned_ok")]
             let scan_start: bestcmp_t;
-
-            const EARLY_EXIT_TRIGGER_LEVEL: core::ffi::c_int = 5;
-
-            macro_rules! RETURN_BEST_LEN {
-                () => {
-                    if best_len <= (*s).lookahead {
-                        return best_len as i32;
-                    }
-                    return (*s).lookahead as i32;
-                };
-            }
 
             macro_rules! GOTO_NEXT_CHAIN {
                 () => {
@@ -51,7 +45,7 @@ macro_rules! match_tpl {
                             continue;
                         }
                     }
-                    RETURN_BEST_LEN!();
+                    return best_len as i32;
                 };
             }
 
@@ -94,12 +88,7 @@ macro_rules! match_tpl {
             if best_len >= (*s).good_match {
                 chain_length >>= 2;
             }
-
-            /*
-             * Do not look for matches beyond the end of the input. This is
-             * necessary to make deflate deterministic
-             */
-            nice_match = if (*s).nice_match as u32 > (*s).lookahead { (*s).lookahead } else { (*s).nice_match as u32 };
+            nice_match = (*s).nice_match as u32;
 
             /*
              * Stop when cur_match becomes <= limit. To simplify the code,
@@ -168,10 +157,15 @@ macro_rules! match_tpl {
 
                 if len > best_len {
                     (*s).match_start = cur_match as c_uint;
+                    /* Do not look for matches beyond the end of the input. */
+                    if len > lookahead {
+                        return lookahead as i32;
+                    }
                     best_len = len;
                     if best_len >= nice_match {
-                        break;
+                        return best_len as i32;
                     }
+
                     offset = best_len - 1;
                     #[cfg(feature = "unaligned_ok")]
                     if best_len as usize >= size_of::<u32>() {
@@ -199,7 +193,7 @@ macro_rules! match_tpl {
                 GOTO_NEXT_CHAIN!();
             }
 
-            RETURN_BEST_LEN!();
+            best_len as i32
         }
     };
 }
