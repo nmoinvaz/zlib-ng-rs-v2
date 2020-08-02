@@ -57,6 +57,16 @@ mod neon {
     }
 
     #[inline(always)]
+    pub unsafe fn vld1q_u8(ptr: *const u8) -> uint8x16_t {
+        *(ptr as *const uint8x16_t)
+    }
+
+    #[inline(always)]
+    pub unsafe fn vst1q_u8(ptr: *mut u8, val: uint8x16_t) {
+        *(ptr as *mut uint8x16_t) = val;
+    }
+
+    #[inline(always)]
     pub unsafe fn vld3_dup_u8(ptr: *const u8) -> uint8x8x3_t {
         [*(ptr as *const [u8; 3]); 8]
     }
@@ -158,13 +168,12 @@ unsafe fn chunkmemset_6(mut out: *mut u8, from: *mut u8, mut dist: c_uint, mut l
 
 #[inline(always)]
 unsafe fn loadchunk(s: *const u8, chunk: &mut chunk_t) {
-    *chunk = (s as *const chunk_t).read_unaligned();
+    *chunk = vld1q_u8(s);
 }
 
 #[inline(always)]
 unsafe fn storechunk(out: *mut u8, chunk: &mut chunk_t) {
-    /* Cast to chunk_t pointer to avoid compiler error on MSVC ARM */
-    (out as *mut chunk_t).write_unaligned(*chunk);
+    vst1q_u8(out, *chunk);
 }
 
 chunkset_tpl!(chunksize_neon, chunkcopy_neon, chunkcopy_safe_neon, chunkunroll_neon, chunkmemset_neon, chunkmemset_safe_neon,
