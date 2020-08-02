@@ -387,12 +387,19 @@ pub unsafe fn put_uint32_msb(s: *mut deflate_state, dw: u32) {
  */
 #[inline]
 pub unsafe fn put_uint64(s: *mut deflate_state, lld: u64) {
-    #[cfg(feature = "unaligned_ok")]
+    #[cfg(feature = "unaligned64_ok")]
     {
         ((*s).pending_buf.add((*s).pending as usize) as *mut u64).write_unaligned(lld);
         (*s).pending += 8;
     }
-    #[cfg(not(feature = "unaligned_ok"))]
+    #[cfg(all(not(feature = "unaligned64_ok"), feature = "unaligned_ok"))]
+    {
+        ((*s).pending_buf.add((*s).pending as usize) as *mut u32).write_unaligned((lld & 0xffffffff) as u32);
+        (*s).pending += 4;
+        ((*s).pending_buf.add((*s).pending as usize) as *mut u32).write_unaligned(((lld >> 32) & 0xffffffff) as u32);
+        (*s).pending += 4;
+    }
+    #[cfg(not(any(feature = "unaligned64_ok", feature = "unaligned_ok")))]
     {
         put_byte!(s, lld & 0xff);
         put_byte!(s, (lld >> 8) & 0xff);
