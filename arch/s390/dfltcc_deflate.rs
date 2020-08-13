@@ -219,7 +219,8 @@ pub unsafe fn dfltcc_deflate(strm: *mut z_stream, flush: c_int, result: *mut blo
             if flush == Z_FULL_FLUSH {
                 (*param).hl = 0;
             }
-            *result = need_more;
+            /* Trigger block post-processing if necessary. */
+            *result = if no_flush { need_more } else { block_done };
             return true;
         }
 
