@@ -246,11 +246,16 @@ pub unsafe fn dfltcc_deflate(strm: *mut z_stream, flush: c_int, result: *mut blo
                 send_eobs(strm, param);
                 (*param).set_bcf(0);
                 (*dfltcc_state).block_threshold = (*strm).total_in as usize + (*dfltcc_state).block_size as usize;
-                if (*strm).avail_out == 0 {
-                    *result = need_more;
-                    return true;
-                }
             }
+        }
+
+        /* No space for compressed data. If we proceed, dfltcc_cmpr() will return
+         * DFLTCC_CC_OP1_TOO_SHORT without buffering header bits, but we will still
+         * set BCF=1, which is wrong. Avoid complications and return early.
+         */
+        if (*strm).avail_out == 0 {
+            *result = need_more;
+            return true;
         }
 
         /* The caller gave us too much data. Pass only one block worth of
