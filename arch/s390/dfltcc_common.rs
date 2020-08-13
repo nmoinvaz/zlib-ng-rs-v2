@@ -55,10 +55,7 @@ unsafe fn is_dfltcc_enabled() -> bool {
      * compiling with -m31, gcc defaults to ESA mode, however, since the kernel
      * is 64-bit, it's always z/Architecture mode at runtime.
      */
-    asm!(".machinemode push",
-         ".machinemode zarch",
-         "stfle 0({facilities})",
-         ".machinemode pop",
+    asm!("stfle 0({facilities})",
          facilities = in(reg_addr) facilities.as_mut_ptr(),
          inout("r0") facilities.len() - 1 => _);
     is_bit_set(facilities.as_ptr() as *const u8, DFLTCC_FACILITY)
