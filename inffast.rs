@@ -187,15 +187,13 @@ pub unsafe fn zng_inflate_fast(
             } else if op & 16 != 0 { /* length base */
                 len = (*here).val as c_uint;
                 op &= 15; /* number of extra bits */
-                if op != 0 {
-                    if bits < op {
-                        hold |= load_64_bits(r#in, bits);
-                        r#in = r#in.add(6);
-                        bits += 48;
-                    }
-                    len += BITS!(op) as c_uint;
-                    DROPBITS!(op);
+                if bits < op {
+                    hold |= load_64_bits(r#in, bits);
+                    r#in = r#in.add(6);
+                    bits += 48;
                 }
+                len += BITS!(op) as c_uint;
+                DROPBITS!(op);
                 Tracevv!("inflate:         length {}\n", len);
                 if bits < 15 {
                     hold |= load_64_bits(r#in, bits);
