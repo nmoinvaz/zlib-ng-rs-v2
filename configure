@@ -665,7 +665,7 @@ i386 | i486 | i586 | i686 | x86_64)
 
   # Enable arch-specific optimizations
   if test $without_optimizations -eq 0; then
-    CARGOFLAGS="$CARGOFLAGS --features x86_cpuid"
+    CARGOFLAGS="$CARGOFLAGS --features x86_features"
 
     if test $HAVE_AVX2_INTRIN -eq 1; then
       CARGOFLAGS="$CARGOFLAGS --features x86_avx2,x86_avx2_adler32"
@@ -706,7 +706,7 @@ arm*)
   ARCHDIR=arch/arm
 
   if test $without_optimizations -eq 0; then
-    CARGOFLAGS="$CARGOFLAGS --features arm_cpuid"
+    CARGOFLAGS="$CARGOFLAGS --features arm_features"
   fi
 
   case "$ARCH" in
@@ -790,7 +790,7 @@ aarch64)
   CARGOFLAGS="$CARGOFLAGS --features unaligned_ok,unaligned64_ok"
 
   if test $without_optimizations -eq 0; then
-    CARGOFLAGS="$CARGOFLAGS --features arm_cpuid"
+    CARGOFLAGS="$CARGOFLAGS --features arm_features"
 
     if test $buildacle -eq 1; then
       if test $native -eq 0 && test $cover -eq 0; then
