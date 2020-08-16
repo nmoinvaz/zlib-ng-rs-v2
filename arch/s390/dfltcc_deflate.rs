@@ -134,8 +134,8 @@ unsafe fn dfltcc_cmpr(strm: *mut z_stream) -> dfltcc_cc {
     cc = dfltcc(DFLTCC_CMPR | HBT_CIRCULAR,
                 param as *mut c_void, &raw mut (*strm).next_out, &raw mut avail_out,
                 &raw mut (*strm).next_in, &raw mut avail_in, (*state).window as *mut c_void);
-    (*strm).total_in += (*strm).avail_in as usize - avail_in;
-    (*strm).total_out += (*strm).avail_out as usize - avail_out;
+    (*strm).total_in = ((*strm).total_in as usize + ((*strm).avail_in as usize - avail_in)) as _;
+    (*strm).total_out = ((*strm).total_out as usize + ((*strm).avail_out as usize - avail_out)) as _;
     (*strm).avail_in = avail_in as u32;
     (*strm).avail_out = avail_out as u32;
     cc
@@ -208,7 +208,7 @@ pub unsafe fn dfltcc_deflate(strm: *mut z_stream, flush: c_int, result: *mut blo
          * DHT in order to adapt to a possibly changed input data distribution.
          */
         if (*param).bcf() != 0 && no_flush &&
-                (*strm).total_in > (*dfltcc_state).block_threshold &&
+                (*strm).total_in as usize > (*dfltcc_state).block_threshold &&
                 (*strm).avail_in >= (*dfltcc_state).dht_threshold {
             if (*param).cf() != 0 {
                 /* We need to flush the DFLTCC buffer before writing the
@@ -223,7 +223,7 @@ pub unsafe fn dfltcc_deflate(strm: *mut z_stream, flush: c_int, result: *mut blo
                  */
                 send_eobs(strm, param);
                 (*param).set_bcf(0);
-                (*dfltcc_state).block_threshold = (*strm).total_in + (*dfltcc_state).block_size as usize;
+                (*dfltcc_state).block_threshold = (*strm).total_in as usize + (*dfltcc_state).block_size as usize;
                 if (*strm).avail_out == 0 {
                     *result = need_more;
                     return true;
@@ -323,7 +323,7 @@ pub unsafe fn dfltcc_deflate(strm: *mut z_stream, flush: c_int, result: *mut blo
             if soft_bcc {
                 send_eobs(strm, param);
                 (*param).set_bcf(0);
-                (*dfltcc_state).block_threshold = (*strm).total_in + (*dfltcc_state).block_size as usize;
+                (*dfltcc_state).block_threshold = (*strm).total_in as usize + (*dfltcc_state).block_size as usize;
             } else {
                 (*param).set_bcf(1);
             }

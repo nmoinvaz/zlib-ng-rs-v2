@@ -1301,7 +1301,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                 if (*state).wrap != 0 {
                     NEEDBITS!(32);
                     out -= left;
-                    (*strm).total_out += out as usize;
+                    (*strm).total_out = ((*strm).total_out as u64 + out as u64) as _;
                     (*state).total += out as c_ulong;
                     if INFLATE_NEED_CHECKSUM!(strm) && (*state).wrap & 4 != 0 && out != 0 {
                         (*state).check = UPDATE!(state, (*state).check, put.sub(out as usize), out);
@@ -1382,8 +1382,8 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
     }
     r#in = r#in.wrapping_sub((*strm).avail_in);
     out -= (*strm).avail_out;
-    (*strm).total_in += r#in as usize;
-    (*strm).total_out += out as usize;
+    (*strm).total_in = ((*strm).total_in as u64 + r#in as u64) as _;
+    (*strm).total_out = ((*strm).total_out as u64 + out as u64) as _;
     (*state).total += out as c_ulong;
     if INFLATE_NEED_CHECKSUM!(strm) && (*state).wrap & 4 != 0 && out != 0 {
         (*state).check = UPDATE!(state, (*state).check, (*strm).next_out.sub(out as usize), out);
@@ -1563,7 +1563,7 @@ pub unsafe extern "C" fn inflateSync(strm: *mut z_stream) -> i32 {
     len = syncsearch(&raw mut (*state).have, (*strm).next_in, (*strm).avail_in);
     (*strm).avail_in -= len;
     (*strm).next_in = (*strm).next_in.wrapping_add(len as usize);
-    (*strm).total_in += len as usize;
+    (*strm).total_in = ((*strm).total_in as u64 + len as u64) as _;
 
     /* return no joy or set up to restart inflate() on a new block */
     if (*state).have != 4 {
@@ -1575,11 +1575,11 @@ pub unsafe extern "C" fn inflateSync(strm: *mut z_stream) -> i32 {
         (*state).wrap &= !4; /* no point in computing a check value now */
     }
     flags = (*state).flags;
-    r#in = (*strm).total_in;
-    out = (*strm).total_out;
+    r#in = (*strm).total_in as usize;
+    out = (*strm).total_out as usize;
     inflateReset(strm);
-    (*strm).total_in = r#in;
-    (*strm).total_out = out;
+    (*strm).total_in = r#in as _;
+    (*strm).total_out = out as _;
     (*state).flags = flags;
     (*state).mode = TYPE;
     Z_OK
