@@ -247,7 +247,7 @@ unsafe fn test_deflate(compr: &mut [c_uchar]) {
     c_stream.next_in = hello.as_ptr() as *const c_uchar;
     c_stream.next_out = compr.as_mut_ptr();
 
-    while c_stream.total_in != len && c_stream.total_out < compr.len() as usize {
+    while c_stream.total_in as usize != len && (c_stream.total_out as usize) < compr.len() {
         c_stream.avail_out = 1; /* force small buffers */
         c_stream.avail_in = 1;
         err = deflate(&mut c_stream, Z_NO_FLUSH);
@@ -289,7 +289,7 @@ unsafe fn test_inflate(compr: &mut [c_uchar], uncompr: &mut [c_uchar]) {
     err = inflateInit(&mut d_stream);
     CHECK_ERR!(err, "inflateInit");
 
-    while d_stream.total_out < uncompr.len() as usize && d_stream.total_in < compr.len() as usize {
+    while (d_stream.total_out as usize) < uncompr.len() && (d_stream.total_in as usize) < compr.len() {
         d_stream.avail_out = 1; /* force small buffers */
         d_stream.avail_in = 1;
         err = inflate(&mut d_stream, Z_NO_FLUSH);
@@ -464,7 +464,7 @@ unsafe fn test_large_inflate(compr: &mut [c_uchar], uncompr: &mut [c_uchar]) {
     err = inflateEnd(&mut d_stream);
     CHECK_ERR!(err, "inflateEnd");
 
-    if d_stream.total_out != 2 * uncompr.len() + diff as usize {
+    if d_stream.total_out as usize != 2 * uncompr.len() + diff as usize {
         eprintln!("bad large inflate: {}", d_stream.total_out);
         exit(1);
     } else {
@@ -691,7 +691,7 @@ unsafe fn test_deflate_copy(compr: &mut [c_uchar]) {
     c_stream.next_in = hello.as_ptr() as *const c_uchar;
     c_stream.next_out = compr.as_mut_ptr();
 
-    while c_stream.total_in != len && c_stream.total_out < compr.len() {
+    while c_stream.total_in as usize != len && (c_stream.total_out as usize) < compr.len() {
         c_stream.avail_out = 1; /* force small buffers */
         c_stream.avail_in = 1;
         err = deflate(&mut c_stream, Z_NO_FLUSH);
@@ -785,7 +785,7 @@ unsafe fn test_deflate_pending(compr: &mut [c_uchar]) {
     c_stream.next_in = hello.as_ptr() as *const c_uchar;
     c_stream.next_out = compr.as_mut_ptr();
 
-    while c_stream.total_in != len && c_stream.total_out < compr.len() {
+    while c_stream.total_in as usize != len && (c_stream.total_out as usize) < compr.len() {
         c_stream.avail_out = 1; /* force small buffers */
         c_stream.avail_in = 1;
         err = deflate(&mut c_stream, Z_NO_FLUSH);
@@ -937,7 +937,7 @@ unsafe fn test_deflate_set_header(compr: &mut [c_uchar]) {
     c_stream.next_in = hello.as_ptr() as *const c_uchar;
     c_stream.next_out = compr.as_mut_ptr();
 
-    while c_stream.total_in != len && c_stream.total_out < compr.len() {
+    while c_stream.total_in as usize != len && (c_stream.total_out as usize) < compr.len() {
         c_stream.avail_out = 1; /* force small buffers */
         c_stream.avail_in = 1;
         err = deflate(&mut c_stream, Z_NO_FLUSH);
@@ -987,7 +987,7 @@ unsafe fn test_deflate_tune(compr: &mut [c_uchar]) {
     c_stream.next_in = hello.as_ptr() as *const c_uchar;
     c_stream.next_out = compr.as_mut_ptr();
 
-    while c_stream.total_in != len && c_stream.total_out < compr.len() {
+    while c_stream.total_in as usize != len && (c_stream.total_out as usize) < compr.len() {
         c_stream.avail_out = 1; /* force small buffers */
         c_stream.avail_in = 1;
         err = deflate(&mut c_stream, Z_NO_FLUSH);
