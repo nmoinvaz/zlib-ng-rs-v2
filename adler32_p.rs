@@ -30,70 +30,6 @@ macro_rules! DO16 {
     ($sum1:ident, $sum2:ident, $buf:ident) => { DO8!($sum1, $sum2, $buf, 0); DO8!($sum1, $sum2, $buf, 8); };
 }
 
-/* use NO_DIVIDE if your processor does not do division in hardware --
-   try it both ways to see which is faster */
-/* note that this assumes BASE is 65521, where 65536 % 65521 == 15
-   (thank you to John Reiser for pointing this out) */
-#[cfg(feature = "no_divide")]
-macro_rules! CHOP {
-    ($a:ident) => {
-        let tmp = $a >> 16;
-        $a &= 0xffff;
-        $a += (tmp << 4) - tmp;
-    };
-}
-#[cfg(feature = "no_divide")]
-macro_rules! MOD28 {
-    ($a:ident) => {
-        CHOP!($a);
-        if $a >= BASE {
-            $a -= BASE;
-        }
-    };
-}
-#[cfg(feature = "no_divide")]
-macro_rules! MOD {
-    ($a:ident) => {
-        CHOP!($a);
-        MOD28!($a);
-    };
-}
-#[cfg(feature = "no_divide")]
-macro_rules! MOD63 {
-    ($a:ident) => { /* this assumes a is not negative */
-        let mut tmp: z_off64_t = $a >> 32;
-        $a &= 0xffffffff;
-        $a += (tmp << 8) - (tmp << 5) + tmp;
-        tmp = $a >> 16;
-        $a &= 0xffff;
-        $a += (tmp << 4) - tmp;
-        tmp = $a >> 16;
-        $a &= 0xffff;
-        $a += (tmp << 4) - tmp;
-        if $a >= BASE as z_off64_t {
-            $a -= BASE as z_off64_t;
-        }
-    };
-}
-#[cfg(not(feature = "no_divide"))]
-macro_rules! MOD {
-    ($a:ident) => {
-        $a %= BASE;
-    };
-}
-#[cfg(not(feature = "no_divide"))]
-macro_rules! MOD28 {
-    ($a:ident) => {
-        $a %= BASE;
-    };
-}
-#[cfg(not(feature = "no_divide"))]
-macro_rules! MOD63 {
-    ($a:ident) => {
-        $a %= BASE as z_off64_t;
-    };
-}
-
 #[inline]
 pub unsafe fn adler32_len_1(mut adler: u32, buf: *const c_uchar, mut sum2: u32) -> u32 {
     adler += *buf as u32;
@@ -118,7 +54,7 @@ pub unsafe fn adler32_len_16(mut adler: u32, mut buf: *const c_uchar, mut len: u
     if adler >= BASE {
         adler -= BASE;
     }
-    MOD28!(sum2); /* only added so many BASE's */
+    sum2 %= BASE; /* only added so many BASE's */
     adler | (sum2 << 16)
 }
 
