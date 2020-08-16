@@ -61,8 +61,8 @@ pub unsafe fn adler32_c(mut adler: u32, mut buf: *const c_uchar, mut len: usize)
                 break;
             }
         }
-        MOD!(adler);
-        MOD!(sum2);
+        adler %= BASE;
+        sum2 %= BASE;
     }
 
     /* do remaining bytes (less than NMAX, still just one modulo) */
@@ -85,8 +85,8 @@ pub unsafe fn adler32_c(mut adler: u32, mut buf: *const c_uchar, mut len: usize)
             buf = buf.add(1);
             sum2 += adler;
         }
-        MOD!(adler);
-        MOD!(sum2);
+        adler %= BASE;
+        sum2 %= BASE;
     }
 
     /* return recombined sums */
@@ -128,11 +128,11 @@ unsafe fn adler32_combine_(adler1: u32, adler2: u32, mut len2: z_off64_t) -> u32
     }
 
     /* the derivation of this formula is left as an exercise for the reader */
-    MOD63!(len2); /* assumes len2 >= 0 */
+    len2 %= BASE as z_off64_t; /* assumes len2 >= 0 */
     rem = len2 as c_uint;
     sum1 = adler1 & 0xffff;
     sum2 = rem as u32 * sum1;
-    MOD!(sum2);
+    sum2 %= BASE;
     sum1 += (adler2 & 0xffff) + BASE - 1;
     sum2 += ((adler1 >> 16) & 0xffff) + ((adler2 >> 16) & 0xffff) + BASE - rem as u32;
     if sum1 >= BASE {
