@@ -101,11 +101,11 @@ pub unsafe fn adler32_ssse3(mut adler: u32, mut buf: *const c_uchar, mut len: us
         _mm_store_si128(s2_unpack.0.as_mut_ptr() as *mut __m128i, vs2);
 
         adler = (s1_unpack.0[0] % BASE) + (s1_unpack.0[1] % BASE) + (s1_unpack.0[2] % BASE) + (s1_unpack.0[3] % BASE);
-        MOD!(adler);
+        adler %= BASE;
         s1.0[3] = adler;
 
         sum2 = (s2_unpack.0[0] % BASE) + (s2_unpack.0[1] % BASE) + (s2_unpack.0[2] % BASE) + (s2_unpack.0[3] % BASE);
-        MOD!(sum2);
+        sum2 %= BASE;
         s2.0[3] = sum2;
     }
 
@@ -115,8 +115,8 @@ pub unsafe fn adler32_ssse3(mut adler: u32, mut buf: *const c_uchar, mut len: us
         buf = buf.add(1);
         sum2 += adler;
     }
-    MOD!(adler);
-    MOD!(sum2);
+    adler %= BASE;
+    sum2 %= BASE;
 
     /* return recombined sums */
     adler | (sum2 << 16)
