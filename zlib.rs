@@ -88,11 +88,17 @@ pub type free_func = Option<unsafe extern "C" fn(opaque: *mut c_void, address: *
 pub struct z_stream {
     pub next_in: *const u8,  /* next input byte */
     pub avail_in: u32,       /* number of bytes available at next_in */
-    pub total_in: usize,      /* total number of input bytes read so far */
+    #[cfg(feature = "zlib_compat")]
+    pub total_in: c_ulong,   /* total number of input bytes read so far */
+    #[cfg(not(feature = "zlib_compat"))]
+    pub total_in: usize,     /* total number of input bytes read so far */
 
     pub next_out: *mut u8,   /* next output byte will go here */
     pub avail_out: u32,      /* remaining free space at next_out */
-    pub total_out: usize,     /* total number of bytes output so far */
+    #[cfg(feature = "zlib_compat")]
+    pub total_out: c_ulong,  /* total number of bytes output so far */
+    #[cfg(not(feature = "zlib_compat"))]
+    pub total_out: usize,    /* total number of bytes output so far */
 
     pub msg: *const c_char,  /* last error message, NULL if no error */
     pub state: *mut internal_state, /* not visible by applications */

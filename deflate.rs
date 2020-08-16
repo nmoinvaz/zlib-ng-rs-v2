@@ -1351,7 +1351,7 @@ pub unsafe fn flush_pending(strm: *mut z_stream) {
     copy_nonoverlapping((*s).pending_out, (*strm).next_out, len as usize);
     (*strm).next_out = (*strm).next_out.add(len as usize);
     (*s).pending_out = (*s).pending_out.add(len as usize);
-    (*strm).total_out += len as usize;
+    (*strm).total_out = ((*strm).total_out as u64 + len as u64) as _;
     (*strm).avail_out -= len;
     (*s).pending -= len;
     if (*s).pending == 0 {
@@ -1812,7 +1812,7 @@ pub unsafe fn read_buf(strm: *mut z_stream, buf: *mut c_uchar, size: c_uint) -> 
         }
     }
     (*strm).next_in = (*strm).next_in.add(len as usize);
-    (*strm).total_in += len as usize;
+    (*strm).total_in = ((*strm).total_in as u64 + len as u64) as _;
 
     len
 }
@@ -2087,7 +2087,7 @@ unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state {
             copy_nonoverlapping((*s).window.offset((*s).block_start as isize), (*(*s).strm).next_out, left as usize);
             (*(*s).strm).next_out = (*(*s).strm).next_out.add(left as usize);
             (*(*s).strm).avail_out -= left;
-            (*(*s).strm).total_out += left as usize;
+            (*(*s).strm).total_out = ((*(*s).strm).total_out as u64 + left as u64) as _;
             (*s).block_start += left as c_long;
             len -= left;
         }
@@ -2099,7 +2099,7 @@ unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state {
             read_buf((*s).strm, (*(*s).strm).next_out, len);
             (*(*s).strm).next_out = (*(*s).strm).next_out.add(len as usize);
             (*(*s).strm).avail_out -= len;
-            (*(*s).strm).total_out += len as usize;
+            (*(*s).strm).total_out = ((*(*s).strm).total_out as u64 + len as u64) as _;
         }
         if last != 0 {
             break;
