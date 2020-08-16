@@ -1,4 +1,4 @@
-#[cfg(all(target_env = "msvc", feature = "x86_cpuid", any(target_arch = "x86", target_arch = "x86_64")))]
+#[cfg(all(target_env = "msvc", feature = "x86_features", any(target_arch = "x86", target_arch = "x86_64")))]
 use crate::x86::x86_cpu_has_tzcnt;
 #[cfg(target_env = "msvc")]
 use core::ffi::c_ulong;
@@ -6,7 +6,7 @@ use core::ffi::c_ulong;
 use core::ffi::c_ulonglong;
 
 /* core::arch has this only for code compiled with BMI1 */
-#[cfg(all(target_env = "msvc", feature = "x86_cpuid", any(target_arch = "x86", target_arch = "x86_64")))]
+#[cfg(all(target_env = "msvc", feature = "x86_features", any(target_arch = "x86", target_arch = "x86_64")))]
 #[inline(always)]
 unsafe fn _tzcnt_u32(value: u32) -> u32 {
     let count: u32;
@@ -14,7 +14,7 @@ unsafe fn _tzcnt_u32(value: u32) -> u32 {
     count
 }
 
-#[cfg(all(target_env = "msvc", feature = "x86_cpuid", target_arch = "x86_64"))]
+#[cfg(all(target_env = "msvc", feature = "x86_features", target_arch = "x86_64"))]
 #[inline(always)]
 unsafe fn _tzcnt_u64(value: u64) -> u64 {
     let count: u64;
@@ -27,7 +27,7 @@ unsafe fn _tzcnt_u64(value: u64) -> u64 {
 #[cfg(target_env = "msvc")]
 #[inline(always)]
 pub unsafe fn ctz(value: u32) -> c_ulong {
-    #[cfg(all(feature = "x86_cpuid", any(target_arch = "x86", target_arch = "x86_64")))]
+    #[cfg(all(feature = "x86_features", any(target_arch = "x86", target_arch = "x86_64")))]
     {
         if x86_cpu_has_tzcnt != 0 {
             return _tzcnt_u32(value);
@@ -46,7 +46,7 @@ pub unsafe fn ctz(value: u32) -> u32 {
 #[cfg(all(target_env = "msvc", target_arch = "x86_64"))]
 #[inline(always)]
 pub unsafe fn ctzll(value: u64) -> c_ulonglong {
-    #[cfg(feature = "x86_cpuid")]
+    #[cfg(feature = "x86_features")]
     if x86_cpu_has_tzcnt != 0 {
         return _tzcnt_u64(value);
     }

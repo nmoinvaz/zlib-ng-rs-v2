@@ -8,7 +8,7 @@
    subject to change. Applications should only use zlib.rs.
  */
 
-#[cfg(feature = "arm_cpuid")]
+#[cfg(feature = "arm_features")]
 use crate::arm::arm_check_features;
 #[cfg(feature = "x86_pclmulqdq_crc")]
 use crate::crc32::crc_finalize;
@@ -24,7 +24,7 @@ use crate::deflate_slow::deflate_slow;
 #[cfg(feature = "s390_dfltcc_deflate")]
 use crate::dfltcc_deflate::*;
 use crate::trees::*;
-#[cfg(feature = "x86_cpuid")]
+#[cfg(feature = "x86_features")]
 use crate::x86::*;
 use crate::zutil::*;
 use core::ffi::{CStr, c_char, c_int, c_long, c_uchar, c_uint, c_ulong};
@@ -782,9 +782,9 @@ pub unsafe extern "C" fn deflateInit2_(
     let mut wrap: c_int = 1;
     static my_version: &CStr = crate::PREFIX2!(VERSION);
 
-    #[cfg(feature = "x86_cpuid")]
+    #[cfg(feature = "x86_features")]
     x86_check_features();
-    #[cfg(feature = "arm_cpuid")]
+    #[cfg(feature = "arm_features")]
     arm_check_features();
 
     if version.is_null() || *version != *my_version.as_ptr() ||
