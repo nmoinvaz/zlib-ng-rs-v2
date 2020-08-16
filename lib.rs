@@ -19,10 +19,10 @@ mod adler32_power8;
 #[cfg(feature = "x86_ssse3_adler32")]
 #[path = "arch/x86/adler32_ssse3.rs"]
 mod adler32_ssse3;
-#[cfg(feature = "arm_cpuid")]
+#[cfg(feature = "arm_features")]
 #[path = "arch/arm/arm.rs"]
 mod arm;
-#[cfg(feature = "arm_cpuid")]
+#[cfg(feature = "arm_features")]
 #[path = "arch/arm/armfeature.rs"]
 mod armfeature;
 mod chunkset;
@@ -121,7 +121,7 @@ mod trees_emit;
 #[doc(hidden)]
 pub mod trees_p;
 mod uncompr;
-#[cfg(feature = "x86_cpuid")]
+#[cfg(feature = "x86_features")]
 #[path = "arch/x86/x86.rs"]
 mod x86;
 #[doc(hidden)]

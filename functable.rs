@@ -22,7 +22,7 @@ use crate::chunkset_neon::*;
 #[cfg(feature = "x86_sse2_chunkset")]
 use crate::chunkset_sse::*;
 use crate::compare258::*;
-#[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", all(feature = "x86_cpuid", target_env = "msvc"))))]
+#[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", all(feature = "x86_features", target_env = "msvc"))))]
 use crate::compare258_avx::{compare258_unaligned_avx2, longest_match_unaligned_avx2};
 #[cfg(feature = "x86_sse42_cmp_str")]
 use crate::compare258_sse::{compare258_unaligned_sse4, longest_match_unaligned_sse4};
@@ -47,7 +47,7 @@ use crate::slide_hash_power8::slide_hash_power8;
 use crate::slide_neon::slide_hash_neon;
 #[cfg(feature = "x86_sse2")]
 use crate::slide_sse::slide_hash_sse2;
-#[cfg(feature = "x86_cpuid")]
+#[cfg(feature = "x86_features")]
 use crate::x86::*;
 use core::ffi::{c_int, c_uchar, c_uint, c_void};
 use std::cell::Cell;
@@ -74,9 +74,9 @@ unsafe fn cpu_check_features() {
     if features_checked != 0 {
         return;
     }
-    #[cfg(feature = "x86_cpuid")]
+    #[cfg(feature = "x86_features")]
     x86_check_features();
-    #[cfg(feature = "arm_cpuid")]
+    #[cfg(feature = "arm_features")]
     crate::arm::arm_check_features();
     #[cfg(feature = "power_features")]
     crate::power::power_check_features();
@@ -315,15 +315,15 @@ unsafe fn compare258_stub(src0: *const c_uchar, src1: *const c_uchar) -> i32 {
 
     #[cfg(feature = "unaligned_ok")]
     {
-        #[cfg(all(feature = "unaligned64_ok", any(feature = "have_builtin_ctzll", all(feature = "x86_cpuid", target_env = "msvc", target_arch = "x86_64"))))]
+        #[cfg(all(feature = "unaligned64_ok", any(feature = "have_builtin_ctzll", all(feature = "x86_features", target_env = "msvc", target_arch = "x86_64"))))]
         {
             table.compare258 = compare258_unaligned_64;
         }
-        #[cfg(all(any(feature = "have_builtin_ctz", all(feature = "x86_cpuid", target_env = "msvc")), not(all(feature = "unaligned64_ok", any(feature = "have_builtin_ctzll", all(feature = "x86_cpuid", target_env = "msvc", target_arch = "x86_64"))))))]
+        #[cfg(all(any(feature = "have_builtin_ctz", all(feature = "x86_features", target_env = "msvc")), not(all(feature = "unaligned64_ok", any(feature = "have_builtin_ctzll", all(feature = "x86_features", target_env = "msvc", target_arch = "x86_64"))))))]
         {
             table.compare258 = compare258_unaligned_32;
         }
-        #[cfg(not(any(any(feature = "have_builtin_ctz", all(feature = "x86_cpuid", target_env = "msvc")), all(feature = "unaligned64_ok", any(feature = "have_builtin_ctzll", all(feature = "x86_cpuid", target_env = "msvc", target_arch = "x86_64"))))))]
+        #[cfg(not(any(any(feature = "have_builtin_ctz", all(feature = "x86_features", target_env = "msvc")), all(feature = "unaligned64_ok", any(feature = "have_builtin_ctzll", all(feature = "x86_features", target_env = "msvc", target_arch = "x86_64"))))))]
         {
             table.compare258 = compare258_unaligned_16;
         }
@@ -331,7 +331,7 @@ unsafe fn compare258_stub(src0: *const c_uchar, src1: *const c_uchar) -> i32 {
         if x86_cpu_has_sse42 != 0 {
             table.compare258 = compare258_unaligned_sse4;
         }
-        #[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", all(feature = "x86_cpuid", target_env = "msvc"))))]
+        #[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", all(feature = "x86_features", target_env = "msvc"))))]
         if x86_cpu_has_avx2 != 0 {
             table.compare258 = compare258_unaligned_avx2;
         }
@@ -347,15 +347,15 @@ unsafe fn longest_match_stub(s: *mut deflate_state, cur_match: Pos) -> i32 {
 
     #[cfg(feature = "unaligned_ok")]
     {
-        #[cfg(all(feature = "unaligned64_ok", any(feature = "have_builtin_ctzll", all(feature = "x86_cpuid", target_env = "msvc", target_arch = "x86_64"))))]
+        #[cfg(all(feature = "unaligned64_ok", any(feature = "have_builtin_ctzll", all(feature = "x86_features", target_env = "msvc", target_arch = "x86_64"))))]
         {
             table.longest_match = longest_match_unaligned_64;
         }
-        #[cfg(all(any(feature = "have_builtin_ctz", all(feature = "x86_cpuid", target_env = "msvc")), not(all(feature = "unaligned64_ok", any(feature = "have_builtin_ctzll", all(feature = "x86_cpuid", target_env = "msvc", target_arch = "x86_64"))))))]
+        #[cfg(all(any(feature = "have_builtin_ctz", all(feature = "x86_features", target_env = "msvc")), not(all(feature = "unaligned64_ok", any(feature = "have_builtin_ctzll", all(feature = "x86_features", target_env = "msvc", target_arch = "x86_64"))))))]
         {
             table.longest_match = longest_match_unaligned_32;
         }
-        #[cfg(not(any(any(feature = "have_builtin_ctz", all(feature = "x86_cpuid", target_env = "msvc")), all(feature = "unaligned64_ok", any(feature = "have_builtin_ctzll", all(feature = "x86_cpuid", target_env = "msvc", target_arch = "x86_64"))))))]
+        #[cfg(not(any(any(feature = "have_builtin_ctz", all(feature = "x86_features", target_env = "msvc")), all(feature = "unaligned64_ok", any(feature = "have_builtin_ctzll", all(feature = "x86_features", target_env = "msvc", target_arch = "x86_64"))))))]
         {
             table.longest_match = longest_match_unaligned_16;
         }
@@ -363,7 +363,7 @@ unsafe fn longest_match_stub(s: *mut deflate_state, cur_match: Pos) -> i32 {
         if x86_cpu_has_sse42 != 0 {
             table.longest_match = longest_match_unaligned_sse4;
         }
-        #[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", all(feature = "x86_cpuid", target_env = "msvc"))))]
+        #[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", all(feature = "x86_features", target_env = "msvc"))))]
         if x86_cpu_has_avx2 != 0 {
             table.longest_match = longest_match_unaligned_avx2;
         }
