@@ -7,6 +7,7 @@
 
 use crate::deflate::*;
 use crate::insert_string_tpl::insert_string_tpl;
+use crate::zutil::*;
 use core::ffi::c_uint;
 
 /* ===========================================================================
