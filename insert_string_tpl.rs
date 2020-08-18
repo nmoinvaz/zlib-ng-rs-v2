@@ -51,7 +51,7 @@ macro_rules! insert_string_tpl {
             hm = h & (*s).hash_mask;
 
             head = *(*s).head.add(hm as usize);
-            if head as u32 != str {
+            if LIKELY(head as u32 != str) {
                 *(*s).prev.add((str & (*s).w_mask) as usize) = head;
                 *(*s).head.add(hm as usize) = str as Pos;
             }
@@ -68,6 +68,7 @@ macro_rules! insert_string_tpl {
          */
         $(#[$attr])*
         pub unsafe fn $INSERT_STRING(s: *mut deflate_state, str: u32, count: u32) -> Pos {
+            let mut head: Pos = 0;
             let mut idx: Pos;
             let mut ret: Pos = 0;
             let mut strstart: *mut u8 = (*s).window.add(str as usize);
@@ -95,18 +96,21 @@ macro_rules! insert_string_tpl {
                 UPDATE_HASH!(s, h, val);
                 hm = h & hash_mask;
 
-                let head: Pos = *(*s).head.add(hm as usize);
-                if head != idx {
+                head = *(*s).head.add(hm as usize);
+                if LIKELY(head != idx) {
                     *(*s).prev.add((idx as c_uint & (*s).w_mask) as usize) = head;
                     *(*s).head.add(hm as usize) = idx;
-                    if strstart == strend {
-                        ret = head;
-                    }
-                } else if strstart == strend {
-                    ret = idx;
                 }
                 idx += 1;
                 strstart = strstart.add(1);
+            }
+
+            if strstart == strend {
+                if head != idx {
+                    ret = head;
+                } else {
+                    ret = idx;
+                }
             }
             ret
         }
