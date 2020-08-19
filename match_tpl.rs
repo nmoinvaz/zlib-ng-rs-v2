@@ -26,6 +26,8 @@ macro_rules! match_tpl {
             let wmask: c_uint = (*s).w_mask;
             let window: *mut c_uchar = (*s).window;
             let scan: *mut c_uchar = window.add(strstart as usize);
+            let mbase_start: *mut c_uchar = window;
+            let mut mbase_end: *mut c_uchar;
             let prev: *const Pos = (*s).prev;
             let limit: Pos;
             let (mut chain_length, nice_match, mut best_len, mut offset): (u32, u32, u32, u32);
@@ -80,6 +82,7 @@ macro_rules! match_tpl {
             {
                 scan_start = (scan as *const bestcmp_t).read_unaligned();
             }
+            mbase_end = mbase_start.add(offset as usize);
 
             /*
              * Do not waste too much time if we already have a good match
@@ -98,7 +101,6 @@ macro_rules! match_tpl {
 
             Assert!(strstart as core::ffi::c_ulong <= (*s).window_size - MIN_LOOKAHEAD as core::ffi::c_ulong, c"need lookahead");
             loop {
-                let mut r#match: *mut c_uchar;
                 let len: c_uint;
                 if cur_match as c_uint >= strstart {
                     break;
@@ -117,27 +119,24 @@ macro_rules! match_tpl {
                 #[cfg(feature = "unaligned_ok")]
                 if (best_len as usize) < size_of::<u32>() {
                     loop {
-                        r#match = window.add(cur_match as usize);
-                        if UNLIKELY((r#match.add(offset as usize) as *const u16).read_unaligned() == scan_end as u16 &&
-                                    (r#match as *const u16).read_unaligned() == scan_start as u16) {
+                        if UNLIKELY((mbase_end.add(cur_match as usize) as *const u16).read_unaligned() == scan_end as u16 &&
+                                    (mbase_start.add(cur_match as usize) as *const u16).read_unaligned() == scan_start as u16) {
                             break;
                         }
                         GOTO_NEXT_CHAIN!();
                     }
                 } else if cfg!(feature = "unaligned64_ok") && best_len as usize >= size_of::<u64>() {
                     loop {
-                        r#match = window.add(cur_match as usize);
-                        if UNLIKELY((r#match.add(offset as usize) as *const u64).read_unaligned() == scan_end as u64 &&
-                                    (r#match as *const u64).read_unaligned() == scan_start as u64) {
+                        if UNLIKELY((mbase_end.add(cur_match as usize) as *const u64).read_unaligned() == scan_end as u64 &&
+                                    (mbase_start.add(cur_match as usize) as *const u64).read_unaligned() == scan_start as u64) {
                             break;
                         }
                         GOTO_NEXT_CHAIN!();
                     }
                 } else {
                     loop {
-                        r#match = window.add(cur_match as usize);
-                        if UNLIKELY((r#match.add(offset as usize) as *const u32).read_unaligned() == scan_end as u32 &&
-                                    (r#match as *const u32).read_unaligned() == scan_start as u32) {
+                        if UNLIKELY((mbase_end.add(cur_match as usize) as *const u32).read_unaligned() == scan_end as u32 &&
+                                    (mbase_start.add(cur_match as usize) as *const u32).read_unaligned() == scan_start as u32) {
                             break;
                         }
                         GOTO_NEXT_CHAIN!();
@@ -145,14 +144,13 @@ macro_rules! match_tpl {
                 }
                 #[cfg(not(feature = "unaligned_ok"))]
                 loop {
-                    r#match = window.add(cur_match as usize);
-                    if UNLIKELY(*r#match.add(offset as usize) == scan_end && *r#match.add(offset as usize + 1) == scan_end0 &&
-                                *r#match == *scan && *r#match.add(1) == *scan.add(1)) {
+                    if UNLIKELY(*mbase_end.add(cur_match as usize) == scan_end && *mbase_end.add(cur_match as usize + 1) == scan_end0 &&
+                                *mbase_start.add(cur_match as usize) == *scan && *mbase_start.add(cur_match as usize + 1) == *scan.add(1)) {
                         break;
                     }
                     GOTO_NEXT_CHAIN!();
                 }
-                len = ($COMPARE256(scan.add(2), r#match.add(2)) + 2) as c_uint;
+                len = ($COMPARE256(scan.add(2), mbase_start.add(cur_match as usize + 2)) + 2) as c_uint;
                 Assert!(scan.add(len as usize) <= window.add((*s).window_size as usize - 1), c"wild scan");
 
                 if len > best_len {
@@ -180,6 +178,7 @@ macro_rules! match_tpl {
                     {
                         scan_end0 = *scan.add(offset as usize + 1);
                     }
+                    mbase_end = mbase_start.add(offset as usize);
                 } else {
                     /*
                      * The probability of finding a match later if we here
