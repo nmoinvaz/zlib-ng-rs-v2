@@ -69,18 +69,10 @@ macro_rules! insert_string_tpl {
         $(#[$attr])*
         pub unsafe fn $INSERT_STRING(s: *mut deflate_state, str: u32, count: u32) -> Pos {
             let mut idx: Pos;
-            let mut ret: Pos;
-            let mut strstart: *mut u8;
-            let strend: *mut u8;
+            let mut ret: Pos = 0;
+            let mut strstart: *mut u8 = (*s).window.add(str as usize);
+            let strend: *mut u8 = strstart.add(count as usize).wrapping_sub(1); /* last position */
 
-            if UNLIKELY(count == 0) {
-                return *(*s).prev.add((str & (*s).w_mask) as usize);
-            }
-
-            strstart = (*s).window.add(str as usize);
-            strend = strstart.add(count as usize - 1); /* last position */
-
-            ret = 0;
             idx = str as Pos;
             while strstart <= strend {
                 let val: u32;
