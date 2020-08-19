@@ -70,7 +70,6 @@ macro_rules! insert_string_tpl {
         pub unsafe fn $INSERT_STRING(s: *mut deflate_state, str: u32, count: u32) -> Pos {
             let mut head: Pos = 0;
             let mut idx: Pos;
-            let mut ret: Pos = 0;
             let mut strstart: *mut u8 = (*s).window.add(str as usize);
             let strend: *mut u8 = strstart.add(count as usize).wrapping_sub(1); /* last position */
             let hash_mask: u32 = (*s).hash_mask;
@@ -105,14 +104,7 @@ macro_rules! insert_string_tpl {
                 strstart = strstart.add(1);
             }
 
-            if strstart == strend {
-                if head != idx {
-                    ret = head;
-                } else {
-                    ret = idx;
-                }
-            }
-            ret
+            head
         }
     };
 }
