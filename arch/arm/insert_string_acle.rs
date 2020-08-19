@@ -8,7 +8,6 @@
 use crate::crc32_acle::__crc32w;
 use crate::deflate::*;
 use crate::insert_string_tpl::insert_string_tpl;
-use crate::zutil::*;
 use core::ffi::c_uint;
 
 macro_rules! UPDATE_HASH {
