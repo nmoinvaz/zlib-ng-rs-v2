@@ -72,6 +72,7 @@ macro_rules! insert_string_tpl {
             let mut ret: Pos = 0;
             let mut strstart: *mut u8 = (*s).window.add(str as usize);
             let strend: *mut u8 = strstart.add(count as usize).wrapping_sub(1); /* last position */
+            let hash_mask: u32 = (*s).hash_mask;
 
             idx = str as Pos;
             while strstart <= strend {
@@ -92,7 +93,7 @@ macro_rules! insert_string_tpl {
                 }
 
                 UPDATE_HASH!(s, h, val);
-                hm = h & (*s).hash_mask;
+                hm = h & hash_mask;
 
                 let head: Pos = *(*s).head.add(hm as usize);
                 if head != idx {
