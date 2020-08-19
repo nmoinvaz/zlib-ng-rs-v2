@@ -7,7 +7,6 @@
 
 use crate::deflate::*;
 use crate::insert_string_tpl::insert_string_tpl;
-use crate::zutil::*;
 #[cfg(all(feature = "x86_sse42_crc_intrin", target_arch = "x86"))]
 use core::arch::x86::_mm_crc32_u32;
 #[cfg(all(feature = "x86_sse42_crc_intrin", target_arch = "x86_64"))]
