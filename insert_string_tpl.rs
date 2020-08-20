@@ -67,14 +67,12 @@ macro_rules! insert_string_tpl {
          *    (except for the last MIN_MATCH-1 bytes of the input file).
          */
         $(#[$attr])*
-        pub unsafe fn $INSERT_STRING(s: *mut deflate_state, str: u32, count: u32) -> Pos {
-            let mut head: Pos = 0;
-            let mut idx: Pos;
+        pub unsafe fn $INSERT_STRING(s: *mut deflate_state, str: u32, count: u32) {
             let mut strstart: *mut u8 = (*s).window.add(str as usize);
             let strend: *mut u8 = strstart.add(count as usize).wrapping_sub(1); /* last position */
             let hash_mask: u32 = (*s).hash_mask;
 
-            idx = str as Pos;
+            let mut idx: Pos = str as Pos;
             while strstart <= strend {
                 let val: u32;
                 let hm: u32;
@@ -95,7 +93,7 @@ macro_rules! insert_string_tpl {
                 UPDATE_HASH!(s, h, val);
                 hm = h & hash_mask;
 
-                head = *(*s).head.add(hm as usize);
+                let head: Pos = *(*s).head.add(hm as usize);
                 if LIKELY(head != idx) {
                     *(*s).prev.add((idx as c_uint & (*s).w_mask) as usize) = head;
                     *(*s).head.add(hm as usize) = idx;
@@ -103,8 +101,6 @@ macro_rules! insert_string_tpl {
                 idx += 1;
                 strstart = strstart.add(1);
             }
-
-            head
         }
     };
 }
