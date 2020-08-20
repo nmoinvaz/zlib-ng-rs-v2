@@ -233,7 +233,7 @@ elseif(BASEARCH_X86_FOUND)
     # Check whether compiler supports SSE4.2 compare string instrinics
     check_target_feature(sse4.2 HAVE_SSE42CMPSTR_INTRIN)
     # Check whether compiler supports PCLMULQDQ intrinsics
-    if(NOT (APPLE AND ${ARCH} MATCHES "i386"))
+    if(NOT (APPLE AND "${ARCH}" MATCHES "i386"))
         # The pclmul code currently crashes on Mac in 32bit mode. Avoid for now.
         check_target_feature(pclmulqdq HAVE_PCLMULQDQ_INTRIN)
     else()
@@ -663,8 +663,8 @@ if(ZLIB_ENABLE_TESTS)
         ${CMAKE_CURRENT_SOURCE_DIR}/test/data/*)
 
     foreach(TEST_FILE_PATH ${TEST_FILE_PATHS})
-        if(${TEST_FILE_PATH} MATCHES "$.gz" OR ${TEST_FILE_PATH} MATCHES "$.out" OR
-           ${TEST_FILE_PATH} MATCHES "/.git/" OR ${TEST_FILE_PATH} MATCHES "$.md")
+        if("${TEST_FILE_PATH}" MATCHES "$.gz" OR "${TEST_FILE_PATH}" MATCHES "$.out" OR
+           "${TEST_FILE_PATH}" MATCHES "/.git/" OR "${TEST_FILE_PATH}" MATCHES "$.md")
             continue()
         endif()
         foreach(TEST_CONFIG ${TEST_CONFIGS})
