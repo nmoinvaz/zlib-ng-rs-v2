@@ -48,7 +48,7 @@ macro_rules! insert_string_tpl {
             }
 
             UPDATE_HASH!(s, h, val);
-            hm = h & (*s).hash_mask;
+            hm = h & HASH_MASK;
 
             head = *(*s).head.add(hm as usize);
             if LIKELY(head as u32 != str) {
@@ -70,7 +70,6 @@ macro_rules! insert_string_tpl {
         pub unsafe fn $INSERT_STRING(s: *mut deflate_state, str: u32, count: u32) {
             let mut strstart: *mut u8 = (*s).window.add(str as usize);
             let strend: *mut u8 = strstart.add(count as usize).wrapping_sub(1); /* last position */
-            let hash_mask: u32 = (*s).hash_mask;
 
             let mut idx: Pos = str as Pos;
             while strstart <= strend {
@@ -91,7 +90,7 @@ macro_rules! insert_string_tpl {
                 }
 
                 UPDATE_HASH!(s, h, val);
-                hm = h & hash_mask;
+                hm = h & HASH_MASK;
 
                 let head: Pos = *(*s).head.add(hm as usize);
                 if LIKELY(head != idx) {
