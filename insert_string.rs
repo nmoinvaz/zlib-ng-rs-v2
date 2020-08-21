@@ -18,7 +18,7 @@ use core::ffi::c_uint;
  */
 macro_rules! UPDATE_HASH {
     ($s:expr, $h:expr, $val:expr) => {
-        $h = $val.wrapping_mul(2654435761) >> (32 - (*$s).hash_bits)
+        $h = $val.wrapping_mul(2654435761) >> (32 - HASH_BITS)
     };
 }
 
