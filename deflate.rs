@@ -78,9 +78,9 @@ pub const BUSY_STATE: c_int = 113;   /* deflate -> FINISH_STATE */
 pub const FINISH_STATE: c_int = 666; /* stream complete */
 /* Stream status */
 
-pub const HASH_BITS: u32 = 15;     /* log2(HASH_SIZE) */
-pub const HASH_SIZE: u32 = 32768;  /* number of elements in hash table */
-pub const HASH_MASK: u32 = 0x7FFF; /* HASH_SIZE-1 */
+pub const HASH_BITS: u32 = 16;            /* log2(HASH_SIZE) */
+pub const HASH_SIZE: u32 = 65536;         /* number of elements in hash table */
+pub const HASH_MASK: u32 = HASH_SIZE - 1; /* HASH_SIZE-1 */
 
 
 /* Data structure describing a single value and its code string. */
