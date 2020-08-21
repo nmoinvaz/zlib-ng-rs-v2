@@ -70,6 +70,6 @@ unsafe fn slide_hash_chain(table: *mut Pos, entries: c_uint, window_size: u16) {
 pub unsafe fn slide_hash_neon(s: *mut deflate_state) {
     let wsize: c_uint = (*s).w_size;
 
-    slide_hash_chain((*s).head, (*s).hash_size, wsize as u16);
+    slide_hash_chain((*s).head, HASH_SIZE, wsize as u16);
     slide_hash_chain((*s).prev, wsize, wsize as u16);
 }
