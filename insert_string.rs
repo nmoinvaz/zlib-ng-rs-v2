@@ -16,9 +16,11 @@ use core::ffi::c_uint;
  *    input characters, so that a running hash key can be computed from the
  *    previous key instead of complete recalculation each time.
  */
+const HASH_SLIDE: u32 = 16; // Number of bits to slide hash
+
 macro_rules! UPDATE_HASH {
     ($s:expr, $h:expr, $val:expr) => {
-        $h = $val.wrapping_mul(2654435761) >> (32 - HASH_BITS)
+        $h = $val.wrapping_mul(2654435761) >> HASH_SLIDE
     };
 }
 
