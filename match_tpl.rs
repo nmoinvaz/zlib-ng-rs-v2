@@ -52,10 +52,9 @@ macro_rules! match_tpl {
             }
 
             /*
-             * The code is optimized for HASH_BITS >= 8 and MAX_MATCH-2 multiple
-             * of 16. It is easy to get rid of this optimization if necessary.
+             * The code is optimized for MAX_MATCH-2 multiple of 16.
              */
-            Assert!((*s).hash_bits >= 8 && MAX_MATCH == 258, c"Code too clever");
+            Assert!(MAX_MATCH == 258, c"Code too clever");
 
             best_len = if (*s).prev_length != 0 { (*s).prev_length } else { 1 };
 

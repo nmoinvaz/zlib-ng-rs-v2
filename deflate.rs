@@ -78,6 +78,10 @@ pub const BUSY_STATE: c_int = 113;   /* deflate -> FINISH_STATE */
 pub const FINISH_STATE: c_int = 666; /* stream complete */
 /* Stream status */
 
+pub const HASH_BITS: u32 = 15;     /* log2(HASH_SIZE) */
+pub const HASH_SIZE: u32 = 32768;  /* number of elements in hash table */
+pub const HASH_MASK: u32 = 0x7FFF; /* HASH_SIZE-1 */
+
 
 /* Data structure describing a single value and its code string. */
 #[repr(C)]
@@ -156,10 +160,6 @@ pub struct deflate_state {
      */
 
     pub head: *mut Pos, /* Heads of the hash chains or NIL. */
-
-    pub hash_size: c_uint, /* number of elements in hash table */
-    pub hash_bits: c_uint, /* log2(hash_size) */
-    pub hash_mask: c_uint, /* hash_size-1 */
 
     pub block_start: c_long,
     /* Window position at the beginning of the current output block. Gets
@@ -673,14 +673,12 @@ macro_rules! RANK {
 }
 
 /* ===========================================================================
- * Initialize the hash table (avoiding 64K overflow for 16 bit systems).
- * prev[] will be initialized on the fly.
+ * Initialize the hash table. prev[] will be initialized on the fly.
  */
 macro_rules! CLEAR_HASH {
     ($s:expr) => {
         {
-            *(*$s).head.add(((*$s).hash_size - 1) as usize) = NIL;
-            write_bytes((*$s).head as *mut c_uchar, 0, ((*$s).hash_size - 1) as usize * size_of::<Pos>());
+            write_bytes((*$s).head as *mut c_uchar, 0, HASH_SIZE as usize * size_of::<Pos>());
         }
     };
 }
@@ -691,11 +689,11 @@ macro_rules! CLEAR_HASH {
  * keep the hash table consistent if we switch back to level > 0 later.
  */
 pub unsafe fn slide_hash_c(s: *mut deflate_state) {
-    let mut n: c_uint;
     let mut p: *mut Pos;
+    let mut n: c_uint;
     let wsize: c_uint = (*s).w_size;
 
-    n = (*s).hash_size;
+    n = HASH_SIZE;
     p = (*s).head.add(n as usize);
     #[cfg(feature = "not_tweak_compiler")]
     loop {
@@ -845,19 +843,10 @@ pub unsafe extern "C" fn deflateInit2_(
     (*s).w_size = 1 << (*s).w_bits;
     (*s).w_mask = (*s).w_size - 1;
 
-    #[cfg(feature = "x86_sse42_crc_hash")]
-    let hash_bits = if x86_cpu_has_sse42 != 0 { 15 } else { memLevel + 7 };
-    #[cfg(not(feature = "x86_sse42_crc_hash"))]
-    let hash_bits = memLevel + 7;
-    (*s).hash_bits = hash_bits as c_uint;
-
-    (*s).hash_size = 1 << (*s).hash_bits;
-    (*s).hash_mask = (*s).hash_size - 1;
-
     (*s).window = ZALLOC_WINDOW!(strm, (*s).w_size + window_padding, 2 * size_of::<c_uchar>()) as *mut c_uchar;
     (*s).prev = ZALLOC!(strm, (*s).w_size, size_of::<Pos>()) as *mut Pos;
     core::ptr::write_bytes((*s).prev, 0, (*s).w_size as usize);
-    (*s).head = ZALLOC!(strm, (*s).hash_size, size_of::<Pos>()) as *mut Pos;
+    (*s).head = ZALLOC!(strm, HASH_SIZE, size_of::<Pos>()) as *mut Pos;
 
     (*s).high_water = 0; /* nothing written to s->window yet */
 
@@ -1324,7 +1313,7 @@ pub unsafe extern "C" fn deflateBound(strm: *mut z_stream, sourceLen: c_ulong) -
 
     /* if not default parameters, return conservative bound */
     if DEFLATE_NEED_CONSERVATIVE_BOUND!(strm) || /* hook for IBM Z DFLTCC */
-        (*s).w_bits != 15 || (*s).hash_bits != 8 + 7 {
+        (*s).w_bits != 15 || HASH_BITS < 15 {
         return complen.wrapping_add(wraplen);
     }
 
@@ -1763,7 +1752,7 @@ pub unsafe extern "C" fn deflateCopy(dest: *mut z_stream, source: *mut z_stream)
 
     (*ds).window = ZALLOC_WINDOW!(dest, (*ds).w_size + window_padding, 2 * size_of::<c_uchar>()) as *mut c_uchar;
     (*ds).prev = ZALLOC!(dest, (*ds).w_size, size_of::<Pos>()) as *mut Pos;
-    (*ds).head = ZALLOC!(dest, (*ds).hash_size, size_of::<Pos>()) as *mut Pos;
+    (*ds).head = ZALLOC!(dest, HASH_SIZE, size_of::<Pos>()) as *mut Pos;
     (*ds).pending_buf = ZALLOC!(dest, (*ds).lit_bufsize, 4) as *mut c_uchar;
 
     if (*ds).window.is_null() || (*ds).prev.is_null() || (*ds).head.is_null() ||
@@ -1774,7 +1763,7 @@ pub unsafe extern "C" fn deflateCopy(dest: *mut z_stream, source: *mut z_stream)
 
     copy_nonoverlapping((*ss).window, (*ds).window, (*ds).w_size as usize * 2 * size_of::<c_uchar>());
     copy_nonoverlapping((*ss).prev as *mut c_uchar, (*ds).prev as *mut c_uchar, (*ds).w_size as usize * size_of::<Pos>());
-    copy_nonoverlapping((*ss).head as *mut c_uchar, (*ds).head as *mut c_uchar, (*ds).hash_size as usize * size_of::<Pos>());
+    copy_nonoverlapping((*ss).head as *mut c_uchar, (*ds).head as *mut c_uchar, HASH_SIZE as usize * size_of::<Pos>());
     copy_nonoverlapping((*ss).pending_buf, (*ds).pending_buf, (*ds).pending_buf_size as usize);
 
     (*ds).pending_out = (*ds).pending_buf.offset((*ss).pending_out.offset_from((*ss).pending_buf));

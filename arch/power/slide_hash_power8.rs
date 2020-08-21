@@ -55,7 +55,7 @@ pub unsafe fn slide_hash_power8(s: *mut deflate_state) {
     let mut n: c_uint;
     let mut p: *mut Pos;
 
-    n = (*s).hash_size;
+    n = HASH_SIZE;
     p = (*s).head.add(n as usize);
     slide_hash_power8_loop(s, n, p);
 
