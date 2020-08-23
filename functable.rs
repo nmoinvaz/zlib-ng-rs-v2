@@ -374,22 +374,42 @@ unsafe fn longest_match_stub(s: *mut deflate_state, cur_match: Pos) -> i32 {
 }
 
 /* functable init */
+const functable_init: functable_s = functable_s {
+    insert_string: insert_string_stub,
+    quick_insert_string: quick_insert_string_stub,
+    adler32: adler32_stub,
+    crc32: crc32_stub,
+    slide_hash: slide_hash_stub,
+    compare258: compare258_stub,
+    longest_match: longest_match_stub,
+    chunksize: chunksize_stub,
+    chunkcopy: chunkcopy_stub,
+    chunkcopy_safe: chunkcopy_safe_stub,
+    chunkunroll: chunkunroll_stub,
+    chunkmemset: chunkmemset_stub,
+    chunkmemset_safe: chunkmemset_safe_stub,
+};
+
+#[cfg(feature = "z_tls")]
 thread_local! {
-    pub static functable: Cell<functable_s> = const {
-        Cell::new(functable_s {
-            insert_string: insert_string_stub,
-            quick_insert_string: quick_insert_string_stub,
-            adler32: adler32_stub,
-            crc32: crc32_stub,
-            slide_hash: slide_hash_stub,
-            compare258: compare258_stub,
-            longest_match: longest_match_stub,
-            chunksize: chunksize_stub,
-            chunkcopy: chunkcopy_stub,
-            chunkcopy_safe: chunkcopy_safe_stub,
-            chunkunroll: chunkunroll_stub,
-            chunkmemset: chunkmemset_stub,
-            chunkmemset_safe: chunkmemset_safe_stub,
-        })
-    };
+    pub static functable: Cell<functable_s> = const { Cell::new(functable_init) };
+}
+
+/* Without z_tls all threads share one table. */
+#[cfg(not(feature = "z_tls"))]
+pub static functable: shared_functable = shared_functable(Cell::new(functable_init));
+
+#[cfg(not(feature = "z_tls"))]
+pub struct shared_functable(Cell<functable_s>);
+
+#[cfg(not(feature = "z_tls"))]
+unsafe impl Sync for shared_functable {}
+
+#[cfg(not(feature = "z_tls"))]
+impl core::ops::Deref for shared_functable {
+    type Target = Cell<functable_s>;
+
+    fn deref(&self) -> &Cell<functable_s> {
+        &self.0
+    }
 }
