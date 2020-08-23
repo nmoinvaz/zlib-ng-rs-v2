@@ -161,6 +161,7 @@ x86_sse42_crc_hash = []
 x86_sse42_crc_intrin = []
 x86_ssse3 = []
 x86_ssse3_adler32 = []
+z_tls = []
 zlib_compat = []
 zlib_debug = []
 
