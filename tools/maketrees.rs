@@ -123,7 +123,7 @@ unsafe fn tr_static_init() {
 macro_rules! SEPARATOR {
     ($i:expr, $last:expr, $width:expr) => {
         if $i == $last {
-            "\n];\n\n"
+            "\n];\n"
         } else if $i % $width == $width - 1 {
             ",\n"
         } else {
@@ -134,33 +134,38 @@ macro_rules! SEPARATOR {
 
 unsafe fn gen_trees_header() {
     print!("/* header created automatically with maketrees.rs */\n\n");
+    print!("use crate::deflate::*;\n");
+    print!("use crate::trees::ct;\n");
+    print!("use crate::trees_p::DIST_CODE_LEN;\n");
+    print!("use crate::zutil::{{MAX_MATCH, MIN_MATCH}};\n");
+    print!("use core::ffi::{{c_int, c_uchar}};\n\n");
 
     print!("pub static static_ltree: [ct_data; L_CODES + 2] = [\n");
     for i in 0..L_CODES + 2 {
         print!("ct({:3}, {}){}", { static_ltree[i].fc.code }, { static_ltree[i].dl.len }, SEPARATOR!(i, L_CODES + 1, 5));
     }
 
-    print!("pub static static_dtree: [ct_data; D_CODES] = [\n");
+    print!("\npub static static_dtree: [ct_data; D_CODES] = [\n");
     for i in 0..D_CODES {
         print!("ct({:2}, {}){}", { static_dtree[i].fc.code }, { static_dtree[i].dl.len }, SEPARATOR!(i, D_CODES - 1, 5));
     }
 
-    print!("pub static zng_dist_code: [c_uchar; DIST_CODE_LEN] = [\n");
+    print!("\npub static zng_dist_code: [c_uchar; DIST_CODE_LEN] = [\n");
     for i in 0..DIST_CODE_LEN {
         print!("{:2}{}", { dist_code[i] }, SEPARATOR!(i, DIST_CODE_LEN - 1, 20));
     }
 
-    print!("pub static zng_length_code: [c_uchar; (MAX_MATCH - MIN_MATCH + 1) as usize] = [\n");
+    print!("\npub static zng_length_code: [c_uchar; (MAX_MATCH - MIN_MATCH + 1) as usize] = [\n");
     for i in 0..(MAX_MATCH - MIN_MATCH + 1) as usize {
         print!("{:2}{}", { length_code[i] }, SEPARATOR!(i, (MAX_MATCH - MIN_MATCH) as usize, 20));
     }
 
-    print!("pub static base_length: [c_int; LENGTH_CODES] = [\n");
+    print!("\npub static base_length: [c_int; LENGTH_CODES] = [\n");
     for i in 0..LENGTH_CODES {
         print!("{:1}{}", { base_length[i] }, SEPARATOR!(i, LENGTH_CODES - 1, 20));
     }
 
-    print!("pub static base_dist: [c_int; D_CODES] = [\n");
+    print!("\npub static base_dist: [c_int; D_CODES] = [\n");
     for i in 0..D_CODES {
         print!("{:5}{}", { base_dist[i] }, SEPARATOR!(i, D_CODES - 1, 10));
     }

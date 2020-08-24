@@ -56,8 +56,8 @@ unsafe fn buildfixedtables(state: *mut inflate_state) {
     (*state).distbits = 5;
 }
 
-//  Create fixed tables on the fly and write out a inffixed.rs file that is #include'd above.
-//  makefixed() writes those tables to stdout, which would be piped to inffixed.rs.
+//  Create fixed tables on the fly and write out a inffixed_tbl.rs file that is #include'd above.
+//  makefixed() writes those tables to stdout, which would be piped to inffixed_tbl.rs.
 unsafe fn makefixed() {
     let mut low: c_uint;
     let mut size: c_uint;
@@ -65,7 +65,7 @@ unsafe fn makefixed() {
     let state: *mut inflate_state = room.as_mut_ptr();
 
     buildfixedtables(state);
-    println!("/* inffixed.rs -- table for decoding fixed codes");
+    println!("/* inffixed_tbl.rs -- table for decoding fixed codes");
     println!(" * Generated automatically by makefixed().");
     println!(" */");
     println!();
@@ -110,7 +110,7 @@ unsafe fn makefixed() {
     println!("\n];");
 }
 
-// The output of this application can be piped out to recreate inffixed.rs
+// The output of this application can be piped out to recreate inffixed_tbl.rs
 fn main() {
     unsafe { makefixed() }
 }
