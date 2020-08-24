@@ -98,7 +98,7 @@ macro_rules! match_tpl {
              */
             limit = if strstart > MAX_DIST!(s) { (strstart - MAX_DIST!(s)) as Pos } else { 0 };
 
-            Assert!(strstart as core::ffi::c_ulong <= (*s).window_size - MIN_LOOKAHEAD as core::ffi::c_ulong, c"need lookahead");
+            Assert!(strstart <= (*s).window_size - MIN_LOOKAHEAD, c"need lookahead");
             loop {
                 let len: c_uint;
                 if cur_match as c_uint >= strstart {

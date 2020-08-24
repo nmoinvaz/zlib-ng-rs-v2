@@ -13,7 +13,7 @@ use crate::deflate_p::*;
 use crate::functable::*;
 use crate::trees::*;
 use crate::zutil::*;
-use core::ffi::{c_int, c_uchar, c_uint, c_ulong};
+use core::ffi::{c_int, c_uchar, c_uint};
 
 #[derive(Clone, Copy, Default)]
 struct r#match {
@@ -251,7 +251,7 @@ pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state
 
         /* now, look ahead one */
         if LIKELY((*s).lookahead > MIN_LOOKAHEAD &&
-                  ((current_match.strstart as c_uint + current_match.match_length as c_uint) as c_ulong) < (*s).window_size - MIN_LOOKAHEAD as c_ulong) {
+                  (current_match.strstart as c_uint + current_match.match_length as c_uint) < (*s).window_size - MIN_LOOKAHEAD) {
             (*s).strstart = current_match.strstart as c_uint + current_match.match_length as c_uint;
             hash_head = (functable.get().quick_insert_string)(s, (*s).strstart);
 

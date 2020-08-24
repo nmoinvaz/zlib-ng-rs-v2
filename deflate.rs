@@ -27,7 +27,7 @@ use crate::trees::*;
 #[cfg(feature = "x86_features")]
 use crate::x86::*;
 use crate::zutil::*;
-use core::ffi::{CStr, c_char, c_int, c_long, c_uchar, c_uint, c_ulong};
+use core::ffi::{CStr, c_char, c_int, c_uchar, c_uint, c_ulong};
 #[cfg(not(feature = "zlib_compat"))]
 use core::ptr::null_mut;
 use core::ptr::{copy_nonoverlapping, write_bytes};
@@ -118,7 +118,6 @@ pub type Pos = u16;
 #[repr(C)]
 pub struct deflate_state {
     pub strm: *mut z_stream,    /* pointer back to this zlib stream */
-    pub status: c_int,          /* as the name implies */
     pub pending_buf: *mut c_uchar, /* output still pending */
     pub pending_buf_size: c_ulong, /* size of pending_buf */
     pub pending_out: *mut c_uchar, /* next pending byte to output to the stream */
@@ -126,17 +125,28 @@ pub struct deflate_state {
     pub wrap: c_int,            /* bit 0 true for zlib, bit 1 true for gzip */
     pub gzhead: gz_headerp,     /* gzip header information to write */
     pub gzindex: u32,           /* where in extra, name, or comment */
+    pub status: c_int,          /* as the name implies */
     pub method: c_uchar,           /* can only be DEFLATED */
     pub last_flush: c_int,      /* value of flush param for previous deflate call */
-
-    #[cfg(feature = "x86_pclmulqdq_crc")]
-    pub crc0: [c_uint; 4 * 5],
 
                 /* used by deflate.rs: */
 
     pub w_size: c_uint,         /* LZ77 window size (32K by default) */
     pub w_bits: c_uint,         /* log2(w_size)  (8..16) */
     pub w_mask: c_uint,         /* w_size - 1 */
+    pub lookahead: c_uint,      /* number of valid bytes ahead in window */
+
+    pub high_water: c_uint,
+    /* High water mark offset in window for initialized bytes -- bytes above
+     * this are set to zero in order to avoid memory check warnings when
+     * longest match routines access bytes past the input.  This is then
+     * updated to the new high water mark.
+     */
+
+    pub window_size: c_uint,
+    /* Actual size of window: 2*wSize, except when the user input buffer
+     * is directly used as sliding window.
+     */
 
     pub window: *mut c_uchar,
     /* Sliding window. Input bytes are read into the second half of the window,
@@ -148,11 +158,6 @@ pub struct deflate_state {
      * To do: use the user input buffer as sliding window.
      */
 
-    pub window_size: c_ulong,
-    /* Actual size of window: 2*wSize, except when the user input buffer
-     * is directly used as sliding window.
-     */
-
     pub prev: *mut Pos,
     /* Link to older string with same hash index. To limit the size of this
      * array to 64K, this link is maintained only for the last 32K strings.
@@ -161,7 +166,7 @@ pub struct deflate_state {
 
     pub head: *mut Pos, /* Heads of the hash chains or NIL. */
 
-    pub block_start: c_long,
+    pub block_start: c_int,
     /* Window position at the beginning of the current output block. Gets
      * negative when the window is moved backwards.
      */
@@ -171,7 +176,6 @@ pub struct deflate_state {
     pub match_available: c_int, /* set if previous match exists */
     pub strstart: c_uint,       /* start of string to insert */
     pub match_start: c_uint,    /* start of matching string */
-    pub lookahead: c_uint,      /* number of valid bytes ahead in window */
 
     pub prev_length: c_uint,
     /* Length of the best match at previous step. Matches not greater than this
@@ -198,6 +202,8 @@ pub struct deflate_state {
 
     pub nice_match: c_int, /* Stop searching when current match exceeds this */
 
+    #[cfg(feature = "x86_pclmulqdq_crc")]
+    pub crc0: [c_uint; 4 * 5],
                 /* used by trees.rs: */
 
     pub dyn_ltree: [ct_data; HEAP_SIZE],       /* literal and length tree */
@@ -222,8 +228,6 @@ pub struct deflate_state {
     /* Depth of each subtree used as tie breaker for trees of equal frequency
      */
 
-    pub sym_buf: *mut c_uchar, /* buffer for distances and literals/lengths */
-
     pub lit_bufsize: c_uint,
     /* Size of match buffer for literals/lengths.  There are 4 reasons for
      * limiting lit_bufsize to 64K:
@@ -244,8 +248,9 @@ pub struct deflate_state {
      *   - I can't count above 4
      */
 
-    pub sym_next: c_uint, /* running index in sym_buf */
-    pub sym_end: c_uint,  /* symbol table full when sym_next reaches this */
+    pub sym_buf: *mut c_uchar, /* buffer for distances and literals/lengths */
+    pub sym_next: c_uint,      /* running index in sym_buf */
+    pub sym_end: c_uint,       /* symbol table full when sym_next reaches this */
 
     pub opt_len: c_ulong,    /* bit length of current block with optimal trees */
     pub static_len: c_ulong, /* bit length of current block with static trees */
@@ -266,12 +271,6 @@ pub struct deflate_state {
      * are always zero.
      */
 
-    pub high_water: c_ulong,
-    /* High water mark offset in window for initialized bytes -- bytes above
-     * this are set to zero in order to avoid memory check warnings when
-     * longest match routines access bytes past the input.  This is then
-     * updated to the new high water mark.
-     */
     pub block_open: c_int,
     /* Whether or not a block is currently open for the QUICK deflation scheme.
      * This is set to 1 if there is an active block, or 0 if the block was just
@@ -997,7 +996,7 @@ pub unsafe extern "C" fn deflateSetDictionary(
         fill_window(s);
     }
     (*s).strstart += (*s).lookahead;
-    (*s).block_start = (*s).strstart as c_long;
+    (*s).block_start = (*s).strstart as c_int;
     (*s).insert = (*s).lookahead;
     (*s).lookahead = 0;
     (*s).prev_length = MIN_MATCH - 1;
@@ -1182,7 +1181,7 @@ pub unsafe extern "C" fn deflateParams(strm: *mut z_stream, mut level: i32, stra
         if err == Z_STREAM_ERROR {
             return err;
         }
-        if (*strm).avail_in != 0 || ((*s).strstart as c_long - (*s).block_start) + (*s).lookahead as c_long != 0 || !DEFLATE_DONE!(strm, flush) {
+        if (*strm).avail_in != 0 || ((*s).strstart as c_int - (*s).block_start) + (*s).lookahead as c_int != 0 || !DEFLATE_DONE!(strm, flush) {
             return Z_BUF_ERROR;
         }
     }
@@ -1816,7 +1815,7 @@ pub unsafe fn read_buf(strm: *mut z_stream, buf: *mut c_uchar, size: c_uint) -> 
  * Initialize the "longest match" routines for a new zlib stream
  */
 unsafe fn lm_init(s: *mut deflate_state) {
-    (*s).window_size = 2 * (*s).w_size as c_ulong;
+    (*s).window_size = 2 * (*s).w_size;
 
     CLEAR_HASH!(s);
 
@@ -1891,7 +1890,7 @@ pub unsafe fn fill_window(s: *mut deflate_state) {
     Assert!((*s).lookahead < MIN_LOOKAHEAD, c"already enough lookahead");
 
     loop {
-        more = (*s).window_size - (*s).lookahead as c_ulong - (*s).strstart as c_ulong;
+        more = ((*s).window_size - (*s).lookahead - (*s).strstart) as c_ulong;
 
         /* If the window is almost full and there is insufficient lookahead,
          * move the upper half to the lower one to make room in the upper half.
@@ -1902,7 +1901,7 @@ pub unsafe fn fill_window(s: *mut deflate_state) {
             (*s).match_start = if (*s).match_start >= wsize { (*s).match_start - wsize } else { 0 };
             (*s).strstart -= wsize; /* we now have strstart >= MAX_DIST */
 
-            (*s).block_start -= wsize as c_long;
+            (*s).block_start -= wsize as c_int;
             if (*s).insert > (*s).strstart {
                 (*s).insert = (*s).strstart;
             }
@@ -1970,31 +1969,31 @@ pub unsafe fn fill_window(s: *mut deflate_state) {
         let curr: c_ulong = (*s).strstart as c_ulong + (*s).lookahead as c_ulong;
         let mut init: c_ulong;
 
-        if (*s).high_water < curr {
+        if ((*s).high_water as c_ulong) < curr {
             /* Previous high water mark below current data -- zero WIN_INIT
              * bytes or up to end of window, whichever is less.
              */
-            init = (*s).window_size - curr;
+            init = (*s).window_size as c_ulong - curr;
             if init > WIN_INIT as c_ulong {
                 init = WIN_INIT as c_ulong;
             }
             write_bytes((*s).window.add(curr as usize), 0, init as usize);
-            (*s).high_water = curr + init;
-        } else if (*s).high_water < curr + WIN_INIT as c_ulong {
+            (*s).high_water = (curr + init) as c_uint;
+        } else if ((*s).high_water as c_ulong) < curr + WIN_INIT as c_ulong {
             /* High water mark at or above current data, but below current data
              * plus WIN_INIT -- zero out to current data plus WIN_INIT, or up
              * to end of window, whichever is less.
              */
-            init = curr + WIN_INIT as c_ulong - (*s).high_water;
-            if init > (*s).window_size - (*s).high_water {
-                init = (*s).window_size - (*s).high_water;
+            init = curr + WIN_INIT as c_ulong - (*s).high_water as c_ulong;
+            if init > ((*s).window_size - (*s).high_water) as c_ulong {
+                init = ((*s).window_size - (*s).high_water) as c_ulong;
             }
             write_bytes((*s).window.add((*s).high_water as usize), 0, init as usize);
-            (*s).high_water += init;
+            (*s).high_water += init as c_uint;
         }
     }
 
-    Assert!((*s).strstart as c_ulong <= (*s).window_size - MIN_LOOKAHEAD as c_ulong,
+    Assert!((*s).strstart <= (*s).window_size - MIN_LOOKAHEAD,
             c"not enough room for search");
 }
 
@@ -2041,7 +2040,7 @@ unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state {
         }
             /* maximum stored block length that will fit in avail_out: */
         have = (*(*s).strm).avail_out - have;
-        left = ((*s).strstart as c_long - (*s).block_start) as c_uint; /* bytes left in window */
+        left = ((*s).strstart as c_int - (*s).block_start) as c_uint; /* bytes left in window */
         if len as c_ulong > left as c_ulong + (*(*s).strm).avail_in as c_ulong {
             len = left + (*(*s).strm).avail_in; /* limit len to the input */
         }
@@ -2085,7 +2084,7 @@ unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state {
             (*(*s).strm).next_out = (*(*s).strm).next_out.add(left as usize);
             (*(*s).strm).avail_out -= left;
             (*(*s).strm).total_out = ((*(*s).strm).total_out as u64 + left as u64) as _;
-            (*s).block_start += left as c_long;
+            (*s).block_start += left as c_int;
             len -= left;
         }
 
@@ -2120,7 +2119,7 @@ unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state {
             (*s).strstart = (*s).w_size;
             (*s).insert = (*s).strstart;
         } else {
-            if (*s).window_size - (*s).strstart as c_ulong <= used as c_ulong {
+            if (*s).window_size - (*s).strstart <= used {
                 /* Slide the window down. */
                 (*s).strstart -= (*s).w_size;
                 copy_nonoverlapping((*s).window.add((*s).w_size as usize), (*s).window, (*s).strstart as usize);
@@ -2135,10 +2134,10 @@ unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state {
             (*s).strstart += used;
             (*s).insert += MIN!(used, (*s).w_size - (*s).insert);
         }
-        (*s).block_start = (*s).strstart as c_long;
+        (*s).block_start = (*s).strstart as c_int;
     }
-    if (*s).high_water < (*s).strstart as c_ulong {
-        (*s).high_water = (*s).strstart as c_ulong;
+    if (*s).high_water < (*s).strstart {
+        (*s).high_water = (*s).strstart;
     }
 
     /* If the last block was written to next_out, then done. */
@@ -2148,15 +2147,15 @@ unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state {
 
     /* If flushing and all input has been consumed, then done. */
     if flush != Z_NO_FLUSH && flush != Z_FINISH &&
-        (*(*s).strm).avail_in == 0 && (*s).strstart as c_long == (*s).block_start {
+        (*(*s).strm).avail_in == 0 && (*s).strstart as c_int == (*s).block_start {
         return block_done;
     }
 
     /* Fill the window with any remaining input. */
-    have = ((*s).window_size - (*s).strstart as c_ulong) as c_uint;
-    if (*(*s).strm).avail_in > have && (*s).block_start >= (*s).w_size as c_long {
+    have = (*s).window_size - (*s).strstart;
+    if (*(*s).strm).avail_in > have && (*s).block_start >= (*s).w_size as c_int {
         /* Slide the window down. */
-        (*s).block_start -= (*s).w_size as c_long;
+        (*s).block_start -= (*s).w_size as c_int;
         (*s).strstart -= (*s).w_size;
         copy_nonoverlapping((*s).window.add((*s).w_size as usize), (*s).window, (*s).strstart as usize);
         if (*s).matches < 2 {
@@ -2175,8 +2174,8 @@ unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state {
         (*s).strstart += have;
         (*s).insert += MIN!(have, (*s).w_size - (*s).insert);
     }
-    if (*s).high_water < (*s).strstart as c_ulong {
-        (*s).high_water = (*s).strstart as c_ulong;
+    if (*s).high_water < (*s).strstart {
+        (*s).high_water = (*s).strstart;
     }
 
     /* There was not enough avail_out to write a complete worthy or flushed
@@ -2188,7 +2187,7 @@ unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state {
         /* maximum stored block length that will fit in pending: */
     have = MIN!((*s).pending_buf_size - have as c_ulong, MAX_STORED as c_ulong) as c_uint;
     min_block = MIN!(have, (*s).w_size);
-    left = ((*s).strstart as c_long - (*s).block_start) as c_uint;
+    left = ((*s).strstart as c_int - (*s).block_start) as c_uint;
     if left >= min_block ||
         ((left != 0 || flush == Z_FINISH) && flush != Z_NO_FLUSH &&
          (*(*s).strm).avail_in == 0 && left <= have) {
@@ -2196,7 +2195,7 @@ unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state {
         last = (flush == Z_FINISH && (*(*s).strm).avail_in == 0 &&
                 len == left) as c_int;
         zng_tr_stored_block(s, (*s).window.offset((*s).block_start as isize), len as c_ulong, last);
-        (*s).block_start += len as c_long;
+        (*s).block_start += len as c_int;
         flush_pending((*s).strm);
     }
 
