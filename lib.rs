@@ -44,6 +44,7 @@ mod compress;
 mod crc32;
 #[doc(hidden)]
 pub mod crc32_p;
+mod crc32_tbl;
 #[cfg(feature = "arm_acle_crc_hash")]
 #[path = "arch/arm/crc32_acle.rs"]
 mod crc32_acle;
@@ -85,7 +86,7 @@ mod gzread;
 mod gzwrite;
 mod infback;
 mod inffast;
-mod inffixed;
+mod inffixed_tbl;
 #[doc(hidden)]
 pub mod inflate;
 mod inflate_p;
@@ -120,6 +121,7 @@ pub mod trees;
 mod trees_emit;
 #[doc(hidden)]
 pub mod trees_p;
+mod trees_tbl;
 mod uncompr;
 #[cfg(feature = "x86_features")]
 #[path = "arch/x86/x86.rs"]

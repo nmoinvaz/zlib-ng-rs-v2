@@ -20,8 +20,8 @@
 use crate::deflate::block_state::*;
 use crate::deflate::*;
 use crate::functable::*;
-use crate::trees::*;
 use crate::trees_emit::*;
+use crate::trees_tbl::*;
 use crate::zutil::*;
 use core::ffi::{c_int, c_uint, c_ulong};
 
