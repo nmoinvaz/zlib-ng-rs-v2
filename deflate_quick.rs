@@ -29,7 +29,7 @@ macro_rules! QUICK_START_BLOCK {
     ($s:expr, $last:expr) => {
         zng_tr_emit_tree($s, STATIC_TREES, $last);
         (*$s).block_open = 1 + $last;
-        (*$s).block_start = (*$s).strstart as core::ffi::c_long;
+        (*$s).block_start = (*$s).strstart as c_int;
     };
 }
 
@@ -38,7 +38,7 @@ macro_rules! QUICK_END_BLOCK {
         if (*$s).block_open != 0 {
             zng_tr_emit_end_block($s, &raw const static_ltree as *const ct_data, $last);
             (*$s).block_open = 0;
-            (*$s).block_start = (*$s).strstart as core::ffi::c_long;
+            (*$s).block_start = (*$s).strstart as c_int;
             flush_pending((*$s).strm);
             if (*(*$s).strm).avail_out == 0 {
                 return if $last != 0 { finish_started } else { need_more };
