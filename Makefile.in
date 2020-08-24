@@ -79,6 +79,7 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	compress.rs \
 	crc32.rs \
 	crc32_p.rs \
+	crc32_tbl.rs \
 	arch/arm/crc32_acle.rs \
 	arch/x86/crc_folding.rs \
 	arch/arm/ctzl.rs \
@@ -101,7 +102,7 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	gzwrite.rs \
 	infback.rs \
 	inffast.rs \
-	inffixed.rs \
+	inffixed_tbl.rs \
 	inflate.rs \
 	inflate_p.rs \
 	inftrees.rs \
@@ -118,6 +119,7 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	trees.rs \
 	trees_emit.rs \
 	trees_p.rs \
+	trees_tbl.rs \
 	uncompr.rs \
 	arch/x86/x86.rs \
 	zbuild.rs \
