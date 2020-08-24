@@ -16,7 +16,7 @@ use crate::crc32::crc32;
 use crate::dfltcc_inflate::*;
 use crate::functable::*;
 use crate::inffast::*;
-use crate::inffixed::*;
+use crate::inffixed_tbl::*;
 use crate::inflate_p::*;
 use crate::inftrees::{codetype::*, *};
 #[cfg(feature = "x86_features")]
@@ -381,7 +381,7 @@ pub unsafe extern "C" fn inflatePrime(strm: *mut z_stream, bits: i32, mut value:
 
 /*
    Return state with length and distance decoding tables and index sizes set to
-   fixed code decoding.  This returns fixed tables from inffixed.rs.
+   fixed code decoding.  This returns fixed tables from inffixed_tbl.rs.
  */
 
 pub unsafe fn fixedtables(state: *mut inflate_state) {
