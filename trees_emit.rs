@@ -1,6 +1,6 @@
 use crate::deflate::*;
-use crate::trees::*;
 use crate::trees_p::*;
+use crate::trees_tbl::*;
 #[cfg(feature = "zlib_debug")]
 use crate::zutil::*;
 use core::ffi::{c_int, c_uint};
