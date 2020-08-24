@@ -7,7 +7,7 @@
  */
 
 use crate::deflate::*;
-use crate::trees::*;
+use crate::trees_tbl::*;
 #[cfg(feature = "zlib_debug")]
 use crate::zutil::{MAX_MATCH, MIN_MATCH};
 use core::ffi::{c_int, c_uchar, c_uint};
