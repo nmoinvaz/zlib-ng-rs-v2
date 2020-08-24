@@ -106,11 +106,11 @@ unsafe fn make_crc_table() {
 }
 
 unsafe fn print_crc32_tables() {
-    print!("/* crc32.rs -- tables for rapid CRC calculation\n");
+    print!("/* crc32_tbl.rs -- tables for rapid CRC calculation\n");
     print!(" * Generated automatically by makecrct.rs\n */\n\n");
 
     /* print CRC table */
-    print!("static crc_table: [[u32; 256]; 8] = [\n  [\n");
+    print!("pub static crc_table: [[u32; 256]; 8] = [\n  [\n");
     write_table(&*(&raw const crc_table[0]));
     for k in 1..8 {
         print!("  ],\n  [\n");
@@ -119,7 +119,7 @@ unsafe fn print_crc32_tables() {
     print!("  ]\n];\n");
 
     /* print zero operator table */
-    print!("\nstatic crc_comb: [[u32; GF2_DIM]; GF2_DIM] = [\n  [\n");
+    print!("\npub static crc_comb: [[u32; {}]; {}] = [\n  [\n", GF2_DIM, GF2_DIM);
     write_table(&*(&raw const crc_comb[0]));
     for k in 1..GF2_DIM {
         print!("  ],\n  [\n");

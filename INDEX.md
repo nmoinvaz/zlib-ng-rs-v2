@@ -27,7 +27,7 @@ Contents
 | infback.*        | Inflate using a callback interface                             |
 | inflate.*        | Decompress data                                                |
 | inffast.*        | Decompress data with speed optimizations                       |
-| inffixed.rs      | Table for decoding fixed codes                                 |
+| inffixed_tbl.rs  | Table for decoding fixed codes                                 |
 | inftrees.rs      | Generate Huffman trees for efficient decoding                  |
 | trees.*          | Output deflated data using Huffman coding                      |
 | uncompr.rs       | Decompress a memory buffer                                     |

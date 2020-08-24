@@ -1,4 +1,4 @@
-/* inffixed.rs -- table for decoding fixed codes
+/* inffixed_tbl.rs -- table for decoding fixed codes
  * Generated automatically by makefixed().
  */
 
