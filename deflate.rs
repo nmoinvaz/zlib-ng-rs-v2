@@ -266,7 +266,7 @@ pub struct deflate_state {
     /* Output buffer. bits are inserted starting at the bottom (least
      * significant bits).
      */
-    pub bi_valid: c_int,
+    pub bi_valid: i32,
     /* Number of valid bits in bi_buf.  All bits above the last valid bit
      * are always zero.
      */
@@ -2194,7 +2194,7 @@ unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state {
         len = MIN!(left, have);
         last = (flush == Z_FINISH && (*(*s).strm).avail_in == 0 &&
                 len == left) as c_int;
-        zng_tr_stored_block(s, (*s).window.offset((*s).block_start as isize), len as c_ulong, last);
+        zng_tr_stored_block(s, (*s).window.offset((*s).block_start as isize), len, last);
         (*s).block_start += len as c_int;
         flush_pending((*s).strm);
     }
