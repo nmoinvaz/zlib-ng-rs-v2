@@ -737,7 +737,7 @@ unsafe fn send_all_trees(
 pub unsafe fn zng_tr_stored_block(
     s: *mut deflate_state,
     buf: *mut c_uchar, /* input block */
-    stored_len: c_ulong, /* length of input block */
+    stored_len: u32, /* length of input block */
     last: c_int,     /* one if this is the last block for a file */
 ) {
     zng_tr_emit_tree(s, STORED_BLOCK, last); /* send block type */
@@ -749,7 +749,7 @@ pub unsafe fn zng_tr_stored_block(
     sent_bits_add!(s, 32);
     if stored_len != 0 {
         core::ptr::copy_nonoverlapping(buf, (*s).pending_buf.add((*s).pending as usize), stored_len as usize);
-        (*s).pending += stored_len as c_uint;
+        (*s).pending += stored_len;
         cmpr_bits_add!(s, stored_len << 3);
         sent_bits_add!(s, stored_len << 3);
     }
@@ -779,7 +779,7 @@ pub unsafe fn zng_tr_align(s: *mut deflate_state) {
 pub unsafe fn zng_tr_flush_block(
     s: *mut deflate_state,
     buf: *mut c_uchar, /* input block, or NULL if too old */
-    stored_len: c_ulong, /* length of input block */
+    stored_len: u32, /* length of input block */
     last: c_int,     /* one if this is the last block for a file */
 ) {
     let (mut opt_lenb, static_lenb): (c_ulong, c_ulong); /* opt_len and static_len in bytes */
@@ -823,11 +823,11 @@ pub unsafe fn zng_tr_flush_block(
 
     } else {
         Assert!(!buf.is_null(), c"lost buf");
-        static_lenb = stored_len + 5;
+        static_lenb = stored_len as c_ulong + 5;
         opt_lenb = static_lenb; /* force a stored block */
     }
 
-    if (cfg!(feature = "force_stored") || stored_len + 4 <= opt_lenb) && !buf.is_null() {
+    if (cfg!(feature = "force_stored") || stored_len as c_ulong + 4 <= opt_lenb) && !buf.is_null() {
         /* 4: two words for the lengths */
         /* The test buf != NULL is only necessary if LIT_BUFSIZE > WSIZE.
          * Otherwise we can't have processed more than WSIZE input bytes since
