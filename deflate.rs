@@ -1884,13 +1884,13 @@ pub unsafe fn check_match(s: *mut deflate_state, start: Pos, r#match: Pos, lengt
  */
 pub unsafe fn fill_window(s: *mut deflate_state) {
     let mut n: c_uint;
-    let mut more: c_ulong; /* Amount of free space at the end of the window. */
+    let mut more: c_uint; /* Amount of free space at the end of the window. */
     let wsize: c_uint = (*s).w_size;
 
     Assert!((*s).lookahead < MIN_LOOKAHEAD, c"already enough lookahead");
 
     loop {
-        more = ((*s).window_size - (*s).lookahead - (*s).strstart) as c_ulong;
+        more = (*s).window_size - (*s).lookahead - (*s).strstart;
 
         /* If the window is almost full and there is insufficient lookahead,
          * move the upper half to the lower one to make room in the upper half.
@@ -1906,7 +1906,7 @@ pub unsafe fn fill_window(s: *mut deflate_state) {
                 (*s).insert = (*s).strstart;
             }
             (functable.get().slide_hash)(s);
-            more += wsize as c_ulong;
+            more += wsize;
         }
         if (*(*s).strm).avail_in == 0 {
             break;
@@ -1928,7 +1928,7 @@ pub unsafe fn fill_window(s: *mut deflate_state) {
         n = read_buf(
             (*s).strm,
             (*s).window.add((*s).strstart as usize + (*s).lookahead as usize),
-            more as c_uint,
+            more,
         );
         (*s).lookahead += n;
 
@@ -1966,30 +1966,30 @@ pub unsafe fn fill_window(s: *mut deflate_state) {
      * routines allow scanning to strstart + MAX_MATCH, ignoring lookahead.
      */
     if (*s).high_water < (*s).window_size {
-        let curr: c_ulong = (*s).strstart as c_ulong + (*s).lookahead as c_ulong;
-        let mut init: c_ulong;
+        let curr: c_uint = (*s).strstart + (*s).lookahead;
+        let mut init: c_uint;
 
-        if ((*s).high_water as c_ulong) < curr {
+        if (*s).high_water < curr {
             /* Previous high water mark below current data -- zero WIN_INIT
              * bytes or up to end of window, whichever is less.
              */
-            init = (*s).window_size as c_ulong - curr;
-            if init > WIN_INIT as c_ulong {
-                init = WIN_INIT as c_ulong;
+            init = (*s).window_size - curr;
+            if init > WIN_INIT {
+                init = WIN_INIT;
             }
             write_bytes((*s).window.add(curr as usize), 0, init as usize);
-            (*s).high_water = (curr + init) as c_uint;
-        } else if ((*s).high_water as c_ulong) < curr + WIN_INIT as c_ulong {
+            (*s).high_water = curr + init;
+        } else if (*s).high_water < curr + WIN_INIT {
             /* High water mark at or above current data, but below current data
              * plus WIN_INIT -- zero out to current data plus WIN_INIT, or up
              * to end of window, whichever is less.
              */
-            init = curr + WIN_INIT as c_ulong - (*s).high_water as c_ulong;
-            if init > ((*s).window_size - (*s).high_water) as c_ulong {
-                init = ((*s).window_size - (*s).high_water) as c_ulong;
+            init = curr + WIN_INIT - (*s).high_water;
+            if init > (*s).window_size - (*s).high_water {
+                init = (*s).window_size - (*s).high_water;
             }
             write_bytes((*s).window.add((*s).high_water as usize), 0, init as usize);
-            (*s).high_water += init as c_uint;
+            (*s).high_water += init;
         }
     }
 
@@ -2251,7 +2251,7 @@ unsafe fn deflate_rle(s: *mut deflate_state, flush: c_int) -> block_state {
                 if match_len > (*s).lookahead {
                     match_len = (*s).lookahead;
                 }
-                Assert!(scan <= (*s).window.add((*s).window_size as usize - 1), c"wild scan");
+                Assert!(scan <= (*s).window.add((*s).window_size as usize).sub(1), c"wild scan");
             }
         }
 
