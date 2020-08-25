@@ -75,7 +75,7 @@ macro_rules! FLUSH_BLOCK_ONLY {
             } else {
                 core::ptr::null_mut()
             },
-            ((*$s).strstart as core::ffi::c_int - (*$s).block_start) as core::ffi::c_ulong,
+            ((*$s).strstart as core::ffi::c_int - (*$s).block_start) as u32,
             $last as core::ffi::c_int,
         );
         (*$s).block_start = (*$s).strstart as core::ffi::c_int;
