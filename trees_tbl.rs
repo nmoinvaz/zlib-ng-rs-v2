@@ -1,8 +1,7 @@
 /* header created automatically with maketrees.rs */
 
 use crate::deflate::*;
-use crate::trees::ct;
-use crate::trees_p::DIST_CODE_LEN;
+use crate::trees::{DIST_CODE_LEN, ct};
 use crate::zutil::{MAX_MATCH, MIN_MATCH};
 use core::ffi::{c_int, c_uchar};
 
