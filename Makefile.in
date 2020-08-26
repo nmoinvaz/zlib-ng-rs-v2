@@ -118,7 +118,6 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	arch/x86/slide_sse.rs \
 	trees.rs \
 	trees_emit.rs \
-	trees_p.rs \
 	trees_tbl.rs \
 	uncompr.rs \
 	arch/x86/x86.rs \
