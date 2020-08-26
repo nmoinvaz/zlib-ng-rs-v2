@@ -7,7 +7,6 @@ use core::ffi::{c_int, c_uchar, c_uint};
 use z::Assert;
 use z::deflate::*;
 use z::trees::*;
-use z::trees_p::*;
 use z::zutil::*;
 
 static mut static_ltree: [ct_data; L_CODES + 2] = [ct(0, 0); L_CODES + 2];
@@ -135,8 +134,7 @@ macro_rules! SEPARATOR {
 unsafe fn gen_trees_header() {
     print!("/* header created automatically with maketrees.rs */\n\n");
     print!("use crate::deflate::*;\n");
-    print!("use crate::trees::ct;\n");
-    print!("use crate::trees_p::DIST_CODE_LEN;\n");
+    print!("use crate::trees::{{DIST_CODE_LEN, ct}};\n");
     print!("use crate::zutil::{{MAX_MATCH, MIN_MATCH}};\n");
     print!("use core::ffi::{{c_int, c_uchar}};\n\n");
 
