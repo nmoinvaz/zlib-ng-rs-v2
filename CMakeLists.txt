@@ -418,9 +418,8 @@ set(ZLIB_PRIVATE_HDRS
     inflate_p.rs
     insert_string_tpl.rs
     match_tpl.rs
-    trees_tbl.rs
     trees_emit.rs
-    trees_p.rs
+    trees_tbl.rs
     zbuild.rs
 )
 set(ZLIB_SRCS
