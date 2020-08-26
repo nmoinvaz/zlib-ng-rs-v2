@@ -119,8 +119,6 @@ mod slide_sse;
 #[doc(hidden)]
 pub mod trees;
 mod trees_emit;
-#[doc(hidden)]
-pub mod trees_p;
 mod trees_tbl;
 mod uncompr;
 #[cfg(feature = "x86_features")]
