@@ -188,15 +188,13 @@ pub struct deflate_state {
      */
 
     pub max_chain_length: c_uint,
-    /* To speed up deflation, hash chains are never searched beyond this
-     * length.  A higher limit improves compression ratio but degrades the
-     * speed.
+    /* To speed up deflation, hash chains are never searched beyond this length.
+     * A higher limit improves compression ratio but degrades the speed.
      */
 
     pub max_lazy_match: c_uint,
-    /* Attempt to find a better match only when the current match is strictly
-     * smaller than this value. This mechanism is used only for compression
-     * levels >= 4.
+    /* Attempt to find a better match only when the current match is strictly smaller
+     * than this value. This mechanism is used only for compression levels >= 4.
      */
 
     pub level: c_int,    /* compression level (1..9) */
@@ -269,13 +267,10 @@ pub struct deflate_state {
     pub bits_sent: c_ulong, /* bit length of compressed data sent mod 2^32 */
 
     pub bi_buf: u64,
-    /* Output buffer. bits are inserted starting at the bottom (least
-     * significant bits).
-     */
+    /* Output buffer. bits are inserted starting at the bottom (least significant bits). */
+
     pub bi_valid: i32,
-    /* Number of valid bits in bi_buf.  All bits above the last valid bit
-     * are always zero.
-     */
+    /* Number of valid bits in bi_buf.  All bits above the last valid bit are always zero. */
 }
 
 impl deflate_state {
