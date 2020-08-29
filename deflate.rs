@@ -885,8 +885,7 @@ pub unsafe extern "C" fn deflateInit2_(
     (*s).pending_buf = ZALLOC!(strm, (*s).lit_bufsize, 4) as *mut c_uchar;
     (*s).pending_buf_size = (*s).lit_bufsize * 4;
 
-    if (*s).window.is_null() || (*s).prev.is_null() || (*s).head.is_null() ||
-        (*s).pending_buf.is_null() {
+    if (*s).window.is_null() || (*s).prev.is_null() || (*s).head.is_null() || (*s).pending_buf.is_null() {
         (*s).status = FINISH_STATE;
         (*strm).msg = ERR_MSG!(Z_MEM_ERROR);
         deflateEnd(strm);
@@ -1044,6 +1043,7 @@ pub unsafe extern "C" fn deflateResetKeep(strm: *mut z_stream) -> i32 {
     if (*s).wrap < 0 {
         (*s).wrap = -(*s).wrap; /* was made negative by deflate(..., Z_FINISH); */
     }
+
     (*s).status = if cfg!(not(feature = "no_gzip")) && (*s).wrap == 2 {
         GZIP_STATE
     } else {
@@ -1164,8 +1164,8 @@ pub unsafe extern "C" fn deflateParams(strm: *mut z_stream, mut level: i32, stra
     DEFLATE_PARAMS_HOOK!(strm, level, strategy, &mut hook_flush); /* hook for IBM Z DFLTCC */
     func = configuration_table[(*s).level as usize].func;
 
-    if ((strategy != (*s).strategy || func as usize != configuration_table[level as usize].func as usize) && (*s).last_flush != -2) ||
-        hook_flush != Z_NO_FLUSH {
+    if ((strategy != (*s).strategy || func as usize != configuration_table[level as usize].func as usize) && (*s).last_flush != -2)
+        || hook_flush != Z_NO_FLUSH {
         /* Flush the last buffer. Use Z_BLOCK mode, unless the hook requests a "stronger" one. */
         let flush: c_int = if RANK!(hook_flush) > RANK!(Z_BLOCK) { hook_flush } else { Z_BLOCK };
         let err: c_int = deflate(strm, flush);
@@ -1367,9 +1367,8 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: i32) -> i32 {
     }
     s = (*strm).state as *mut deflate_state;
 
-    if (*strm).next_out.is_null() ||
-        ((*strm).avail_in != 0 && (*strm).next_in.is_null()) ||
-        ((*s).status == FINISH_STATE && flush != Z_FINISH) {
+    if (*strm).next_out.is_null() || ((*strm).avail_in != 0 && (*strm).next_in.is_null())
+        || ((*s).status == FINISH_STATE && flush != Z_FINISH) {
         ERR_RETURN!(strm, Z_STREAM_ERROR);
     }
     if (*strm).avail_out == 0 {
@@ -1480,13 +1479,7 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: i32) -> i32 {
                              if (*(*s).gzhead).name.is_null() { 0 } else { 8 } +
                              if (*(*s).gzhead).comment.is_null() { 0 } else { 16 });
                 put_uint32(s, (*(*s).gzhead).time as u32);
-                put_byte!(s, if (*s).level == 9 {
-                    2
-                } else if (*s).strategy >= Z_HUFFMAN_ONLY || (*s).level < 2 {
-                    4
-                } else {
-                    0
-                });
+                put_byte!(s, if (*s).level == 9 { 2 } else if (*s).strategy >= Z_HUFFMAN_ONLY || (*s).level < 2 { 4 } else { 0 });
                 put_byte!(s, (*(*s).gzhead).os & 0xff);
                 if !(*(*s).gzhead).extra.is_null() {
                     put_short(s, (*(*s).gzhead).extra_len as u16);
@@ -2137,8 +2130,7 @@ unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state {
     }
 
     /* If flushing and all input has been consumed, then done. */
-    if flush != Z_NO_FLUSH && flush != Z_FINISH &&
-        (*(*s).strm).avail_in == 0 && (*s).strstart as c_int == (*s).block_start {
+    if flush != Z_NO_FLUSH && flush != Z_FINISH && (*(*s).strm).avail_in == 0 && (*s).strstart as c_int == (*s).block_start {
         return block_done;
     }
 
@@ -2179,12 +2171,9 @@ unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state {
     have = MIN!((*s).pending_buf_size - have, MAX_STORED);
     min_block = MIN!(have, (*s).w_size);
     left = ((*s).strstart as c_int - (*s).block_start) as c_uint;
-    if left >= min_block ||
-        ((left != 0 || flush == Z_FINISH) && flush != Z_NO_FLUSH &&
-         (*(*s).strm).avail_in == 0 && left <= have) {
+    if left >= min_block || ((left != 0 || flush == Z_FINISH) && flush != Z_NO_FLUSH && (*(*s).strm).avail_in == 0 && left <= have) {
         len = MIN!(left, have);
-        last = (flush == Z_FINISH && (*(*s).strm).avail_in == 0 &&
-                len == left) as c_int;
+        last = (flush == Z_FINISH && (*(*s).strm).avail_in == 0 && len == left) as c_int;
         zng_tr_stored_block(s, (*s).window.offset((*s).block_start as isize), len, last);
         (*s).block_start += len as c_int;
         flush_pending((*s).strm);
