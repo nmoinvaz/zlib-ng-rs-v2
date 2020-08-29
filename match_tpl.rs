@@ -93,7 +93,6 @@ macro_rules! match_tpl {
 
             Assert!(strstart <= (*s).window_size - MIN_LOOKAHEAD, c"need lookahead");
             loop {
-                let len: c_uint;
                 if cur_match as c_uint >= strstart {
                     break;
                 }
@@ -108,24 +107,24 @@ macro_rules! match_tpl {
                 #[cfg(feature = "unaligned_ok")]
                 if (best_len as usize) < size_of::<u32>() {
                     loop {
-                        if UNLIKELY((mbase_end.add(cur_match as usize) as *const u16).read_unaligned() == scan_end as u16 &&
-                                    (mbase_start.add(cur_match as usize) as *const u16).read_unaligned() == scan_start as u16) {
+                        if (mbase_end.add(cur_match as usize) as *const u16).read_unaligned() == scan_end as u16 &&
+                            (mbase_start.add(cur_match as usize) as *const u16).read_unaligned() == scan_start as u16 {
                             break;
                         }
                         GOTO_NEXT_CHAIN!();
                     }
                 } else if cfg!(feature = "unaligned64_ok") && best_len as usize >= size_of::<u64>() {
                     loop {
-                        if UNLIKELY((mbase_end.add(cur_match as usize) as *const u64).read_unaligned() == scan_end as u64 &&
-                                    (mbase_start.add(cur_match as usize) as *const u64).read_unaligned() == scan_start as u64) {
+                        if (mbase_end.add(cur_match as usize) as *const u64).read_unaligned() == scan_end as u64 &&
+                            (mbase_start.add(cur_match as usize) as *const u64).read_unaligned() == scan_start as u64 {
                             break;
                         }
                         GOTO_NEXT_CHAIN!();
                     }
                 } else {
                     loop {
-                        if UNLIKELY((mbase_end.add(cur_match as usize) as *const u32).read_unaligned() == scan_end as u32 &&
-                                    (mbase_start.add(cur_match as usize) as *const u32).read_unaligned() == scan_start as u32) {
+                        if (mbase_end.add(cur_match as usize) as *const u32).read_unaligned() == scan_end as u32 &&
+                            (mbase_start.add(cur_match as usize) as *const u32).read_unaligned() == scan_start as u32 {
                             break;
                         }
                         GOTO_NEXT_CHAIN!();
@@ -133,13 +132,13 @@ macro_rules! match_tpl {
                 }
                 #[cfg(not(feature = "unaligned_ok"))]
                 loop {
-                    if UNLIKELY(*mbase_end.add(cur_match as usize) == scan_end && *mbase_end.add(cur_match as usize + 1) == scan_end0 &&
-                                *mbase_start.add(cur_match as usize) == *scan && *mbase_start.add(cur_match as usize + 1) == *scan.add(1)) {
+                    if *mbase_end.add(cur_match as usize) == scan_end && *mbase_end.add(cur_match as usize + 1) == scan_end0 &&
+                        *mbase_start.add(cur_match as usize) == *scan && *mbase_start.add(cur_match as usize + 1) == *scan.add(1) {
                         break;
                     }
                     GOTO_NEXT_CHAIN!();
                 }
-                len = $COMPARE256(scan.add(2), mbase_start.add(cur_match as usize + 2)) + 2;
+                let len: u32 = $COMPARE256(scan.add(2), mbase_start.add(cur_match as usize + 2)) + 2;
                 Assert!(scan.add(len as usize) <= window.add((*s).window_size as usize - 1), c"wild scan");
 
                 if len > best_len {
@@ -168,13 +167,11 @@ macro_rules! match_tpl {
                         scan_end0 = *scan.add(offset as usize + 1);
                     }
                     mbase_end = mbase_start.add(offset as usize);
-                } else {
+                } else if UNLIKELY((*s).level < EARLY_EXIT_TRIGGER_LEVEL) {
                     /* The probability of finding a match later if we here is pretty low, so for
                      * performance it's best to outright stop here for the lower compression levels
                      */
-                    if (*s).level < EARLY_EXIT_TRIGGER_LEVEL {
-                        break;
-                    }
+                    break;
                 }
                 GOTO_NEXT_CHAIN!();
             }
