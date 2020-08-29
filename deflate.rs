@@ -127,6 +127,12 @@ pub struct deflate_state {
     pub gzhead: gz_headerp,     /* gzip header information to write */
     pub status: c_int,          /* as the name implies */
     pub last_flush: c_int,      /* value of flush param for previous deflate call */
+    pub reproducible: c_int,    /* Whether reproducible compression results are required. */
+
+    pub block_open: c_int,
+    /* Whether or not a block is currently open for the QUICK deflation scheme.
+     * This is set to 1 if there is an active block, or 0 if the block was just closed.
+     */
 
                 /* used by deflate.rs: */
 
@@ -203,6 +209,7 @@ pub struct deflate_state {
 
     #[cfg(feature = "x86_pclmulqdq_crc")]
     pub crc0: [c_uint; 4 * 5],
+
                 /* used by trees.rs: */
 
     pub dyn_ltree: [ct_data; HEAP_SIZE],       /* literal and length tree */
@@ -268,15 +275,6 @@ pub struct deflate_state {
     pub bi_valid: i32,
     /* Number of valid bits in bi_buf.  All bits above the last valid bit
      * are always zero.
-     */
-
-    pub block_open: c_int,
-    /* Whether or not a block is currently open for the QUICK deflation scheme.
-     * This is set to 1 if there is an active block, or 0 if the block was just
-     * closed.
-     */
-    pub reproducible: c_int,
-    /* Whether reproducible compression results are required.
      */
 }
 
