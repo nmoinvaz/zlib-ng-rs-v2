@@ -96,7 +96,7 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
 
                 if dist > 0 && dist < MAX_DIST!(s) {
                     match_len = (functable.get().compare258)((*s).window.add((*s).strstart as usize),
-                                                             (*s).window.add(hash_head as usize)) as c_uint;
+                                                             (*s).window.add(hash_head as usize));
 
                     if match_len >= MIN_MATCH {
                         if UNLIKELY(match_len > (*s).lookahead) {
