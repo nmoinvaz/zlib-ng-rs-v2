@@ -126,7 +126,6 @@ pub struct deflate_state {
     pub gzindex: u32,           /* where in extra, name, or comment */
     pub gzhead: gz_headerp,     /* gzip header information to write */
     pub status: c_int,          /* as the name implies */
-    pub method: c_uchar,           /* can only be DEFLATED */
     pub last_flush: c_int,      /* value of flush param for previous deflate call */
 
                 /* used by deflate.rs: */
@@ -909,7 +908,6 @@ pub unsafe extern "C" fn deflateInit2_(
 
     (*s).level = level;
     (*s).strategy = strategy;
-    (*s).method = method as c_uchar;
     (*s).block_open = 0;
     (*s).reproducible = 0;
 
