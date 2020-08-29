@@ -119,12 +119,12 @@ pub type Pos = u16;
 pub struct deflate_state {
     pub strm: *mut z_stream,    /* pointer back to this zlib stream */
     pub pending_buf: *mut c_uchar, /* output still pending */
-    pub pending_buf_size: c_ulong, /* size of pending_buf */
     pub pending_out: *mut c_uchar, /* next pending byte to output to the stream */
+    pub pending_buf_size: u32,  /* size of pending_buf */
     pub pending: u32,           /* nb of bytes in the pending buffer */
     pub wrap: c_int,            /* bit 0 true for zlib, bit 1 true for gzip */
-    pub gzhead: gz_headerp,     /* gzip header information to write */
     pub gzindex: u32,           /* where in extra, name, or comment */
+    pub gzhead: gz_headerp,     /* gzip header information to write */
     pub status: c_int,          /* as the name implies */
     pub method: c_uchar,           /* can only be DEFLATED */
     pub last_flush: c_int,      /* value of flush param for previous deflate call */
@@ -891,7 +891,7 @@ pub unsafe extern "C" fn deflateInit2_(
      */
 
     (*s).pending_buf = ZALLOC!(strm, (*s).lit_bufsize, 4) as *mut c_uchar;
-    (*s).pending_buf_size = (*s).lit_bufsize as c_ulong * 4;
+    (*s).pending_buf_size = (*s).lit_bufsize * 4;
 
     if (*s).window.is_null() || (*s).prev.is_null() || (*s).head.is_null() ||
         (*s).pending_buf.is_null() {
@@ -1512,11 +1512,11 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: i32) -> i32 {
                 let mut beg: u32 = (*s).pending; /* start of bytes to update crc */
                 let mut left: u32 = ((*(*s).gzhead).extra_len & 0xffff).wrapping_sub((*s).gzindex);
 
-                while (*s).pending.wrapping_add(left) as c_ulong > (*s).pending_buf_size {
-                    let copy: u32 = ((*s).pending_buf_size - (*s).pending as c_ulong) as u32;
+                while (*s).pending.wrapping_add(left) > (*s).pending_buf_size {
+                    let copy: u32 = (*s).pending_buf_size - (*s).pending;
                     copy_nonoverlapping((*(*s).gzhead).extra.add((*s).gzindex as usize),
                                         (*s).pending_buf.add((*s).pending as usize), copy as usize);
-                    (*s).pending = (*s).pending_buf_size as u32;
+                    (*s).pending = (*s).pending_buf_size;
                     HCRC_UPDATE!(strm, s, beg);
                     (*s).gzindex += copy;
                     flush_pending(strm);
@@ -1541,7 +1541,7 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: i32) -> i32 {
                 let mut val: c_uchar;
 
                 loop {
-                    if (*s).pending as c_ulong == (*s).pending_buf_size {
+                    if (*s).pending == (*s).pending_buf_size {
                         HCRC_UPDATE!(strm, s, beg);
                         flush_pending(strm);
                         if (*s).pending != 0 {
@@ -1568,7 +1568,7 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: i32) -> i32 {
                 let mut val: c_uchar;
 
                 loop {
-                    if (*s).pending as c_ulong == (*s).pending_buf_size {
+                    if (*s).pending == (*s).pending_buf_size {
                         HCRC_UPDATE!(strm, s, beg);
                         flush_pending(strm);
                         if (*s).pending != 0 {
@@ -1590,7 +1590,7 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: i32) -> i32 {
         }
         if (*s).status == HCRC_STATE {
             if (*(*s).gzhead).hcrc != 0 {
-                if (*s).pending as c_ulong + 2 > (*s).pending_buf_size {
+                if (*s).pending + 2 > (*s).pending_buf_size {
                     flush_pending(strm);
                     if (*s).pending != 0 {
                         (*s).last_flush = -1;
@@ -2017,7 +2017,7 @@ unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state {
      * this is 32K. This can be as small as 507 bytes for memLevel == 1. For
      * large input and output buffers, the stored block size will be larger.
      */
-    let mut min_block: c_uint = MIN!((*s).pending_buf_size - 5, (*s).w_size as c_ulong) as c_uint;
+    let mut min_block: c_uint = MIN!((*s).pending_buf_size - 5, (*s).w_size);
 
     /* Copy as many min_block or larger stored blocks directly to next_out as
      * possible. If flushing, copy the remaining available input to next_out as
@@ -2185,7 +2185,7 @@ unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state {
      */
     have = ((*s).bi_valid as c_uint + 42) >> 3; /* number of header bytes */
         /* maximum stored block length that will fit in pending: */
-    have = MIN!((*s).pending_buf_size - have as c_ulong, MAX_STORED as c_ulong) as c_uint;
+    have = MIN!((*s).pending_buf_size - have, MAX_STORED);
     min_block = MIN!(have, (*s).w_size);
     left = ((*s).strstart as c_int - (*s).block_start) as c_uint;
     if left >= min_block ||
