@@ -59,8 +59,8 @@ pub struct functable_s {
     pub adler32: unsafe fn(adler: u32, buf: *const c_uchar, len: usize) -> u32,
     pub crc32: unsafe fn(crc: u32, buf: *const c_uchar, len: u64) -> u32,
     pub slide_hash: unsafe fn(s: *mut deflate_state),
-    pub compare258: unsafe fn(src0: *const c_uchar, src1: *const c_uchar) -> i32,
-    pub longest_match: unsafe fn(s: *mut deflate_state, cur_match: Pos) -> i32,
+    pub compare258: unsafe fn(src0: *const c_uchar, src1: *const c_uchar) -> u32,
+    pub longest_match: unsafe fn(s: *mut deflate_state, cur_match: Pos) -> u32,
     pub chunksize: unsafe fn() -> u32,
     pub chunkcopy: unsafe fn(out: *mut u8, from: *const u8, len: c_uint) -> *mut u8,
     pub chunkcopy_safe: unsafe fn(out: *mut u8, from: *const u8, len: c_uint, safe: *mut u8) -> *mut u8,
@@ -309,7 +309,7 @@ unsafe fn crc32_stub(crc: u32, buf: *const c_uchar, len: u64) -> u32 {
     (table.crc32)(crc, buf, len)
 }
 
-unsafe fn compare258_stub(src0: *const c_uchar, src1: *const c_uchar) -> i32 {
+unsafe fn compare258_stub(src0: *const c_uchar, src1: *const c_uchar) -> u32 {
     let mut table: functable_s = functable.get();
     table.compare258 = compare258_c;
 
@@ -341,7 +341,7 @@ unsafe fn compare258_stub(src0: *const c_uchar, src1: *const c_uchar) -> i32 {
     (table.compare258)(src0, src1)
 }
 
-unsafe fn longest_match_stub(s: *mut deflate_state, cur_match: Pos) -> i32 {
+unsafe fn longest_match_stub(s: *mut deflate_state, cur_match: Pos) -> u32 {
     let mut table: functable_s = functable.get();
     table.longest_match = longest_match_c;
 

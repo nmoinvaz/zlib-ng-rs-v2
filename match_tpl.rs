@@ -20,7 +20,7 @@ macro_rules! match_tpl {
          * OUT assertion: the match length is not greater than s->lookahead
          */
         $(#[$attr])*
-        pub unsafe fn $LONGEST_MATCH(s: *mut deflate_state, mut cur_match: Pos) -> i32 {
+        pub unsafe fn $LONGEST_MATCH(s: *mut deflate_state, mut cur_match: Pos) -> u32 {
             let strstart: c_uint = (*s).strstart;
             let wmask: c_uint = (*s).w_mask;
             let window: *mut c_uchar = (*s).window;
@@ -46,7 +46,7 @@ macro_rules! match_tpl {
                             continue;
                         }
                     }
-                    return best_len as i32;
+                    return best_len;
                 };
             }
 
@@ -139,18 +139,18 @@ macro_rules! match_tpl {
                     }
                     GOTO_NEXT_CHAIN!();
                 }
-                len = ($COMPARE256(scan.add(2), mbase_start.add(cur_match as usize + 2)) + 2) as c_uint;
+                len = $COMPARE256(scan.add(2), mbase_start.add(cur_match as usize + 2)) + 2;
                 Assert!(scan.add(len as usize) <= window.add((*s).window_size as usize - 1), c"wild scan");
 
                 if len > best_len {
                     (*s).match_start = cur_match as c_uint;
                     /* Do not look for matches beyond the end of the input. */
                     if len > lookahead {
-                        return lookahead as i32;
+                        return lookahead;
                     }
                     best_len = len;
                     if best_len >= nice_match {
-                        return best_len as i32;
+                        return best_len;
                     }
 
                     offset = best_len - 1;
@@ -179,7 +179,7 @@ macro_rules! match_tpl {
                 GOTO_NEXT_CHAIN!();
             }
 
-            best_len as i32
+            best_len
         }
     };
 }
