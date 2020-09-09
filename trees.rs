@@ -827,9 +827,9 @@ pub unsafe fn zng_tr_flush_block(
         opt_lenb = static_lenb; /* force a stored block */
     }
 
-    if (cfg!(feature = "force_stored") || stored_len as c_ulong + 4 <= opt_lenb) && !buf.is_null() {
-        /* 4: two words for the lengths */
-        /* The test buf != NULL is only necessary if LIT_BUFSIZE > WSIZE.
+    if stored_len as c_ulong + 4 <= opt_lenb && !buf.is_null() {
+        /* 4: two words for the lengths
+         * The test buf != NULL is only necessary if LIT_BUFSIZE > WSIZE.
          * Otherwise we can't have processed more than WSIZE input bytes since
          * the last block flush, because compression would have been
          * successful. If LIT_BUFSIZE <= WSIZE, it is never too late to
@@ -837,7 +837,7 @@ pub unsafe fn zng_tr_flush_block(
          */
         zng_tr_stored_block(s, buf, stored_len, last);
 
-    } else if cfg!(feature = "force_static") || (*s).strategy == Z_FIXED || static_lenb == opt_lenb {
+    } else if (*s).strategy == Z_FIXED || static_lenb == opt_lenb {
         zng_tr_emit_tree(s, STATIC_TREES, last);
         compress_block(s, &raw const static_ltree as *mut ct_data, &raw const static_dtree as *mut ct_data);
         cmpr_bits_add!(s, (*s).static_len);
