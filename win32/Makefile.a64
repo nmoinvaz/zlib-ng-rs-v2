@@ -27,9 +27,11 @@ FEATURES = unaligned_ok unaligned64_ok arm_features
 ARFLAGS = -nologo
 DEFFILE = zlib.def
 WITH_GZFILEOP =
+ZLIB_COMPAT =
 
-!if "$(WITH_GZFILEOP)" != ""
-FEATURES = $(FEATURES) with_gzfileop
+!if "$(ZLIB_COMPAT)" != ""
+WITH_GZFILEOP = yes
+FEATURES = $(FEATURES) zlib_compat
 DEFFILE = zlibcompat.def
 !else
 STATICLIB = zlib-ng.lib
@@ -37,6 +39,11 @@ SHAREDLIB = zlib-ng1.dll
 IMPLIB = zngdll.lib
 DEFFILE = zlib-ng.def
 !endif
+
+!if "$(WITH_GZFILEOP)" != ""
+FEATURES = $(FEATURES) with_gzfileop
+!endif
+
 FEATURES = $(FEATURES) arm_acle_crc_hash arm_neon_adler32 arm_neon_chunkset arm_neon_slidehash arm_nocheck_neon
 
 # targets
