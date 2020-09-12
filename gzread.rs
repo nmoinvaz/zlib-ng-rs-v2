@@ -4,6 +4,7 @@
  */
 
 use crate::gzguts::*;
+use crate::zutil_p::*;
 use core::ffi::{c_char, c_int, c_uchar, c_uint, c_void};
 use core::ptr::{copy_nonoverlapping, null, null_mut};
 
@@ -89,11 +90,11 @@ unsafe fn gz_look(state: *mut gz_state) -> c_int {
     /* allocate read buffers and inflate memory */
     if (*state).size == 0 {
         /* allocate buffers */
-        (*state).r#in = malloc((*state).want as usize) as *mut c_uchar;
-        (*state).out = malloc(((*state).want << 1) as usize) as *mut c_uchar;
+        (*state).r#in = zng_alloc((*state).want as usize) as *mut c_uchar;
+        (*state).out = zng_alloc(((*state).want << 1) as usize) as *mut c_uchar;
         if (*state).r#in.is_null() || (*state).out.is_null() {
-            free((*state).out as *mut c_void);
-            free((*state).r#in as *mut c_void);
+            zng_free((*state).out as *mut c_void);
+            zng_free((*state).r#in as *mut c_void);
             gz_error(state, Z_MEM_ERROR, c"out of memory".as_ptr());
             return -1;
         }
@@ -106,8 +107,8 @@ unsafe fn gz_look(state: *mut gz_state) -> c_int {
         (*state).strm.avail_in = 0;
         (*state).strm.next_in = null();
         if inflateInit2(&raw mut (*state).strm, 15 + 16) != Z_OK { /* gunzip */
-            free((*state).out as *mut c_void);
-            free((*state).r#in as *mut c_void);
+            zng_free((*state).out as *mut c_void);
+            zng_free((*state).r#in as *mut c_void);
             (*state).size = 0;
             gz_error(state, Z_MEM_ERROR, c"out of memory".as_ptr());
             return -1;
@@ -672,13 +673,13 @@ pub unsafe extern "C" fn gzclose_r(file: gzFile) -> c_int {
     /* free memory and close file */
     if (*state).size != 0 {
         inflateEnd(&raw mut (*state).strm);
-        free((*state).out as *mut c_void);
-        free((*state).r#in as *mut c_void);
+        zng_free((*state).out as *mut c_void);
+        zng_free((*state).r#in as *mut c_void);
     }
     err = if (*state).err == Z_BUF_ERROR { Z_BUF_ERROR } else { Z_OK };
     gz_error(state, Z_OK, null());
     free((*state).path as *mut c_void);
     ret = close((*state).fd);
-    free(state as *mut c_void);
+    zng_free(state as *mut c_void);
     if ret != 0 { Z_ERRNO } else { err }
 }
