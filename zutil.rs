@@ -11,6 +11,7 @@
 use core::ffi::{CStr, c_char, c_int, c_uint, c_ulong, c_void};
 
 pub use crate::zlib::*;
+use crate::zutil_p::*;
 
 pub type uch = u8; /* Included for compatibility with external code only */
 pub type ush = u16; /* Included for compatibility with external code only */
@@ -264,63 +265,12 @@ pub unsafe extern "C" fn zError(err: c_int) -> *const c_char {
     ERR_MSG!(err)
 }
 
-
-#[cfg(all(not(feature = "unaligned_ok"), windows))]
-unsafe fn zng_align_alloc(align: usize, size: usize) -> *mut c_void {
-    unsafe extern "C" {
-        fn _aligned_malloc(size: usize, align: usize) -> *mut c_void;
-    }
-    _aligned_malloc(size, align)
-}
-#[cfg(all(not(feature = "unaligned_ok"), windows))]
-unsafe fn zng_align_free(ptr: *mut c_void) {
-    unsafe extern "C" {
-        fn _aligned_free(ptr: *mut c_void);
-    }
-    _aligned_free(ptr);
-}
-#[cfg(all(not(feature = "unaligned_ok"), not(any(windows, target_vendor = "apple"))))]
-unsafe extern "C" {
-    #[link_name = "memalign"]
-    fn zng_align_alloc(align: usize, size: usize) -> *mut c_void;
-}
-/* macOS has no memalign, but its malloc aligns to 16 bytes. */
-#[cfg(all(not(feature = "unaligned_ok"), target_vendor = "apple"))]
-unsafe fn zng_align_alloc(align: usize, size: usize) -> *mut c_void {
-    unsafe extern "C" {
-        fn malloc(size: usize) -> *mut c_void;
-    }
-    malloc(size)
-}
-#[cfg(any(feature = "unaligned_ok", not(windows)))]
-unsafe extern "C" {
-    fn free(ptr: *mut c_void);
-}
-#[cfg(all(not(feature = "unaligned_ok"), not(windows)))]
-unsafe fn zng_align_free(ptr: *mut c_void) {
-    free(ptr);
-}
-
 pub unsafe extern "C" fn zng_calloc(opaque: *mut c_void, items: c_uint, size: c_uint) -> *mut c_void {
-    #[cfg(not(feature = "unaligned_ok"))]
-    {
-        zng_align_alloc(16, items.wrapping_mul(size) as usize)
-    }
-    #[cfg(feature = "unaligned_ok")]
-    {
-        unsafe extern "C" {
-            fn malloc(size: usize) -> *mut c_void;
-            fn calloc(items: usize, size: usize) -> *mut c_void;
-        }
-        if size_of::<c_uint>() > 2 { malloc(items.wrapping_mul(size) as usize) } else { calloc(items as usize, size as usize) }
-    }
+    zng_alloc(items as usize * size as usize)
 }
 
 pub unsafe extern "C" fn zng_cfree(opaque: *mut c_void, ptr: *mut c_void) {
-    #[cfg(not(feature = "unaligned_ok"))]
-    zng_align_free(ptr);
-    #[cfg(feature = "unaligned_ok")]
-    free(ptr);
+    zng_free(ptr);
 }
 
 #[cold]
