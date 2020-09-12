@@ -131,3 +131,4 @@ mod x86;
 pub mod zbuild;
 pub mod zconf;
 pub mod zlib;
+mod zutil_p;
