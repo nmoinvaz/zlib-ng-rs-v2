@@ -4,6 +4,7 @@
  */
 
 use crate::gzguts::*;
+use crate::zutil_p::*;
 use core::ffi::{c_char, c_int, c_uchar, c_uint, c_void};
 use core::ptr::{copy, copy_nonoverlapping, null, null_mut, write_bytes};
 
@@ -15,7 +16,7 @@ unsafe fn gz_init(state: *mut gz_state) -> c_int {
     let strm: *mut z_stream = &raw mut (*state).strm;
 
     /* allocate input buffer (double size for gzprintf) */
-    (*state).r#in = malloc(((*state).want << 1) as usize) as *mut c_uchar;
+    (*state).r#in = zng_alloc(((*state).want << 1) as usize) as *mut c_uchar;
     if (*state).r#in.is_null() {
         gz_error(state, Z_MEM_ERROR, c"out of memory".as_ptr());
         return -1;
@@ -25,9 +26,9 @@ unsafe fn gz_init(state: *mut gz_state) -> c_int {
     /* only need output buffer and deflate state if compressing */
     if (*state).direct == 0 {
         /* allocate output buffer */
-        (*state).out = malloc((*state).want as usize) as *mut c_uchar;
+        (*state).out = zng_alloc((*state).want as usize) as *mut c_uchar;
         if (*state).out.is_null() {
-            free((*state).r#in as voidp);
+            zng_free((*state).r#in as voidp);
             gz_error(state, Z_MEM_ERROR, c"out of memory".as_ptr());
             return -1;
         }
@@ -39,8 +40,8 @@ unsafe fn gz_init(state: *mut gz_state) -> c_int {
         ret = deflateInit2(strm, (*state).level, Z_DEFLATED,
                            MAX_WBITS + 16, DEF_MEM_LEVEL, (*state).strategy);
         if ret != Z_OK {
-            free((*state).out as voidp);
-            free((*state).r#in as voidp);
+            zng_free((*state).out as voidp);
+            zng_free((*state).r#in as voidp);
             gz_error(state, Z_MEM_ERROR, c"out of memory".as_ptr());
             return -1;
         }
@@ -582,15 +583,15 @@ pub unsafe extern "C" fn gzclose_w(file: gzFile) -> c_int {
     if (*state).size != 0 {
         if (*state).direct == 0 {
             deflateEnd(&raw mut (*state).strm);
-            free((*state).out as voidp);
+            zng_free((*state).out as voidp);
         }
-        free((*state).r#in as voidp);
+        zng_free((*state).r#in as voidp);
     }
     gz_error(state, Z_OK, null());
     free((*state).path as voidp);
     if close((*state).fd) == -1 {
         ret = Z_ERRNO;
     }
-    free(state as voidp);
+    zng_free(state as voidp);
     ret
 }
