@@ -4,7 +4,7 @@
 
 use core::ffi::c_void;
 
-/* Function to allocate 16-byte aligned memory */
+/* Function to allocate 16 or 64-byte aligned memory */
 #[inline]
 pub unsafe fn zng_alloc(size: usize) -> *mut c_void {
     #[cfg(windows)]
@@ -12,7 +12,7 @@ pub unsafe fn zng_alloc(size: usize) -> *mut c_void {
         unsafe extern "C" {
             fn _aligned_malloc(size: usize, align: usize) -> *mut c_void;
         }
-        _aligned_malloc(size, 16)
+        _aligned_malloc(size, 64)
     }
     #[cfg(target_vendor = "apple")]
     {
@@ -26,7 +26,7 @@ pub unsafe fn zng_alloc(size: usize) -> *mut c_void {
         unsafe extern "C" {
             fn memalign(align: usize, size: usize) -> *mut c_void;
         }
-        memalign(16, size)
+        memalign(64, size)
     }
 }
 
