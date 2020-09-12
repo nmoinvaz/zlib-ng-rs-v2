@@ -26,7 +26,7 @@ CARGOFLAGS = --release --target $(TARGET) --target-dir target --manifest-path $(
 FEATURES = unaligned_ok unaligned64_ok arm_features
 ARFLAGS = -nologo
 DEFFILE = zlib.def
-WITH_GZFILEOP =
+WITH_GZFILEOP = yes
 ZLIB_COMPAT =
 
 !if "$(ZLIB_COMPAT)" != ""
