@@ -125,7 +125,8 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	zbuild.rs \
 	zconf.rs \
 	zlib.rs \
-	zutil.rs)
+	zutil.rs \
+	zutil_p.rs)
 
 all: static shared
 
