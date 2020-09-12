@@ -4,6 +4,7 @@
  */
 
 use crate::gzguts::*;
+use crate::zutil_p::*;
 use core::ffi::{c_char, c_int, c_uint, c_void};
 use core::ptr::{null, null_mut};
 
@@ -56,7 +57,7 @@ unsafe fn gz_open(path: *const c_void, fd: c_int, mut mode: *const c_char) -> gz
     }
 
     /* allocate gzFile structure to return */
-    state = malloc(size_of::<gz_state>()) as *mut gz_state;
+    state = zng_alloc(size_of::<gz_state>()) as *mut gz_state;
     if state.is_null() {
         return null_mut();
     }
@@ -78,7 +79,7 @@ unsafe fn gz_open(path: *const c_void, fd: c_int, mut mode: *const c_char) -> gz
             #[cfg(not(feature = "no_gzcompress"))]
             b'a' => (*state).mode = GZ_APPEND,
             b'+' => {               /* can't read and write at the same time */
-                free(state as voidp);
+                zng_free(state as voidp);
                 return null_mut();
             }
             b'b' => {}              /* ignore -- will request binary anyway */
@@ -96,14 +97,14 @@ unsafe fn gz_open(path: *const c_void, fd: c_int, mut mode: *const c_char) -> gz
 
     /* must provide an "r", "w", or "a" */
     if (*state).mode == GZ_NONE {
-        free(state as voidp);
+        zng_free(state as voidp);
         return null_mut();
     }
 
     /* can't force transparent read */
     if (*state).mode == GZ_READ {
         if (*state).direct != 0 {
-            free(state as voidp);
+            zng_free(state as voidp);
             return null_mut();
         }
         (*state).direct = 1;        /* for empty file */
@@ -123,7 +124,7 @@ unsafe fn gz_open(path: *const c_void, fd: c_int, mut mode: *const c_char) -> gz
     }
     (*state).path = malloc(len + 1) as *mut c_char;
     if (*state).path.is_null() {
-        free(state as voidp);
+        zng_free(state as voidp);
         return null_mut();
     }
     #[cfg(windows)]
@@ -171,7 +172,7 @@ unsafe fn gz_open(path: *const c_void, fd: c_int, mut mode: *const c_char) -> gz
     };
     if (*state).fd == -1 {
         free((*state).path as voidp);
-        free(state as voidp);
+        zng_free(state as voidp);
         return null_mut();
     }
     if (*state).mode == GZ_APPEND {
