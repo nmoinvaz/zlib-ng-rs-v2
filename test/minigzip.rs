@@ -68,7 +68,7 @@ fn c_string(s: &OsStr) -> CString {
  */
 
 unsafe fn gz_compress(mut r#in: impl Input, out: gzFile) {
-    let mut buf: Vec<c_uchar> = vec![0; BUFLEN];
+    let mut buf: Vec<c_uchar>;
     let mut len: usize;
 
     #[cfg(feature = "use_mmap")]
@@ -80,6 +80,7 @@ unsafe fn gz_compress(mut r#in: impl Input, out: gzFile) {
             return;
         }
     }
+    buf = vec![0; BUFLEN];
     loop {
         len = match r#in.read(&mut buf) {
             Ok(len) => len,
