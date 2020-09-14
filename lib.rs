@@ -78,8 +78,6 @@ mod dfltcc_inflate;
 mod fallback_builtins;
 mod functable;
 #[cfg(feature = "with_gzfileop")]
-mod gzclose;
-#[cfg(feature = "with_gzfileop")]
 mod gzguts;
 #[cfg(feature = "with_gzfileop")]
 mod gzlib;
