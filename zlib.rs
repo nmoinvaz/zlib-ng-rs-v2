@@ -1273,7 +1273,7 @@ pub use crate::uncompr::uncompress2;
 pub type gzFile = *mut gzFile_s;    /* semi-opaque gzip file descriptor */
 
 #[cfg(feature = "with_gzfileop")]
-use crate::{gzclose, gzlib, gzread, gzwrite};
+use crate::{gzlib, gzread, gzwrite};
 
 /*
 pub unsafe extern "C" fn gzopen(path: *const c_char, mode: *const c_char) -> gzFile;
@@ -1612,7 +1612,7 @@ pub use gzread::gzdirect;
 */
 
 #[cfg(feature = "with_gzfileop")]
-pub use gzclose::gzclose;
+pub use gzlib::gzclose;
 /*
      Flushes all pending output if necessary, closes the compressed file and
    deallocates the (de)compression state.  Note that once file is closed, you
