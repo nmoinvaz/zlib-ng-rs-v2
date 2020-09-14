@@ -429,7 +429,6 @@ set(ZLIB_PRIVATE_HDRS
     crc32_p.rs
     crc32_tbl.rs
     deflate_p.rs
-    gzguts.rs
     inffixed_tbl.rs
     inflate_p.rs
     insert_string_tpl.rs
@@ -460,6 +459,9 @@ set(ZLIB_SRCS
     zutil.rs
 )
 
+set(ZLIB_GZFILE_PRIVATE_HDRS 
+    gzguts.rs
+)
 set(ZLIB_GZFILE_SRCS
     gzclose.rs
     gzlib.rs
@@ -470,7 +472,7 @@ set(ZLIB_GZFILE_SRCS
 set(ZLIB_ALL_SRCS ${ZLIB_SRCS} ${ZLIB_ARCH_HDRS} ${ZLIB_ARCH_SRCS}
     ${ZLIB_PUBLIC_HDRS} ${ZLIB_PRIVATE_HDRS})
 if(WITH_GZFILEOP)
-    list(APPEND ZLIB_ALL_SRCS ${ZLIB_GZFILE_SRCS})
+    list(APPEND ZLIB_ALL_SRCS ${ZLIB_GZFILE_PRIVATE_HDRS} ${ZLIB_GZFILE_SRCS})
 endif()
 
 add_crate_root(${ZLIB_ALL_SRCS})
