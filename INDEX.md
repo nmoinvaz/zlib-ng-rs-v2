@@ -19,7 +19,6 @@ Contents
 | deflate_medium.rs | Compress data using the deflate algorithm with medium stragety |
 | deflate_slow.rs  | Compress data using the deflate algorithm with slow strategy   |
 | functable.*      | Struct containing function pointers to optimized functions     |
-| gzclose.rs       | Close gzip files                                               |
 | gzguts.rs        | Internal definitions for gzip operations                       |
 | gzlib.rs         | Functions common to reading and writing gzip files             |
 | gzread.rs        | Read gzip files                                                |
