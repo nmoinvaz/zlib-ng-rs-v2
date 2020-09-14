@@ -96,7 +96,6 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	arch/s390/dfltcc_inflate.rs \
 	fallback_builtins.rs \
 	functable.rs \
-	gzclose.rs \
 	gzguts.rs \
 	gzlib.rs \
 	gzread.rs \
