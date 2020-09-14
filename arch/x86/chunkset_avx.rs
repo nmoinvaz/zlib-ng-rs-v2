@@ -49,4 +49,4 @@ unsafe fn storechunk(out: *mut u8, chunk: &mut chunk_t) {
 }
 
 chunkset_tpl!(#[target_feature(enable = "avx2")] chunksize_avx, chunkcopy_avx, chunkcopy_safe_avx, chunkunroll_avx, chunkmemset_avx, chunkmemset_safe_avx,
-              [1 => chunkmemset_1, 2 => chunkmemset_2, 4 => chunkmemset_4, 8 => chunkmemset_8], []);
+              [1 => chunkmemset_1, 2 => chunkmemset_2, 4 => chunkmemset_4, 8 => chunkmemset_8]);
