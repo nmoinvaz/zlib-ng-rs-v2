@@ -463,7 +463,6 @@ set(ZLIB_GZFILE_PRIVATE_HDRS
     gzguts.rs
 )
 set(ZLIB_GZFILE_SRCS
-    gzclose.rs
     gzlib.rs
     gzread.rs
     gzwrite.rs
