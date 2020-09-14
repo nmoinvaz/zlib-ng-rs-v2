@@ -236,6 +236,26 @@ pub unsafe extern "C" fn gzopen_w(path: *const u16, mode: *const c_char) -> gzFi
     gz_open(path as *const c_void, -2, mode)
 }
 
+#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_gzclose"))]
+pub unsafe extern "C" fn gzclose(file: gzFile) -> c_int {
+    #[cfg(not(feature = "no_gzcompress"))]
+    {
+        let state: *mut gz_state;
+
+        if file.is_null() {
+            return Z_STREAM_ERROR;
+        }
+        state = file as *mut gz_state;
+
+        if (*state).mode == GZ_READ { gzclose_r(file) } else { gzclose_w(file) }
+    }
+    #[cfg(feature = "no_gzcompress")]
+    {
+        gzclose_r(file)
+    }
+}
+
 /* -- see zlib.rs -- */
 #[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_gzbuffer"))]
