@@ -4,7 +4,7 @@
 
 macro_rules! chunkset_tpl {
     ($(#[$target:meta])* $CHUNKSIZE:ident, $CHUNKCOPY:ident, $CHUNKCOPY_SAFE:ident, $CHUNKUNROLL:ident, $CHUNKMEMSET:ident, $CHUNKMEMSET_SAFE:ident,
-     [$($dist:literal => $chunkmemset:ident),*], [$($(#[$attr:meta])* $dist_loop:literal => $chunkmemset_loop:ident),*]) => {
+     [$($dist:literal => $chunkmemset:ident),*]) => {
         /* Returns the chunk size */
         $(#[$target])*
         pub unsafe fn $CHUNKSIZE() -> u32 {
@@ -121,8 +121,18 @@ macro_rules! chunkset_tpl {
 
             match dist {
                 $($dist => $chunkmemset(from, &mut chunk),)*
-                $($(#[$attr])* $dist_loop => return $chunkmemset_loop(out, from, dist, len),)*
                 _ if dist == sz => loadchunk(from, &mut chunk),
+                _ if dist < sz => {
+                    let end: *mut c_uchar = out.add(len as usize - 1);
+                    while len > dist {
+                        out = $CHUNKCOPY_SAFE(out, from, dist, end);
+                        len -= dist;
+                    }
+                    if len > 0 {
+                        out = $CHUNKCOPY_SAFE(out, from, len, end);
+                    }
+                    return out;
+                }
                 _ => {
                     out = $CHUNKUNROLL(out, &mut dist, &mut len);
                     return $CHUNKCOPY(out, out.wrapping_sub(dist as usize), len);
