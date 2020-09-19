@@ -452,7 +452,7 @@ set(ZLIB_SRCS
     zutil.rs
 )
 
-set(ZLIB_GZFILE_PRIVATE_HDRS 
+set(ZLIB_GZFILE_PRIVATE_HDRS
     gzguts.rs
 )
 set(ZLIB_GZFILE_SRCS
