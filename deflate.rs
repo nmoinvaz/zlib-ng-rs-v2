@@ -169,7 +169,7 @@ pub struct deflate_state {
      * An index in this array is thus a window index modulo 32K.
      */
 
-    pub head: *mut Pos, /* Heads of the hash chains or NIL. */
+    pub head: *mut Pos, /* Heads of the hash chains or 0. */
 
     pub block_start: c_int,
     /* Window position at the beginning of the current output block. Gets
@@ -599,9 +599,6 @@ use block_state::*;
 type compress_func = unsafe fn(s: *mut deflate_state, flush: c_int) -> block_state;
 /* Compression function. Returns the block state after the call. */
 
-pub const NIL: Pos = 0;
-/* Tail of hash chains */
-
 /* Values for max_lazy_match, good_match and max_chain_length, depending on
  * the desired pack level (0..9). The values given below have been tuned to
  * exclude worst case performance for pathological files. Better values may be
@@ -690,7 +687,7 @@ pub unsafe fn slide_hash_c(s: *mut deflate_state) {
     loop {
         p = p.sub(1);
         let m = *p as c_uint;
-        *p = if m >= wsize { (m - wsize) as Pos } else { NIL };
+        *p = if m >= wsize { (m - wsize) as Pos } else { 0 };
         n -= 1;
         if n == 0 {
             break;
@@ -710,7 +707,7 @@ pub unsafe fn slide_hash_c(s: *mut deflate_state) {
         for _ in 0..n {
             let m: Pos = *q;
             let t: Pos = wsize as Pos;
-            *q = if m >= t { m - t } else { NIL };
+            *q = if m >= t { m - t } else { 0 };
             q = q.add(1);
         }
     }
@@ -721,7 +718,7 @@ pub unsafe fn slide_hash_c(s: *mut deflate_state) {
     loop {
         p = p.sub(1);
         let m = *p as c_uint;
-        *p = if m >= wsize { (m - wsize) as Pos } else { NIL };
+        *p = if m >= wsize { (m - wsize) as Pos } else { 0 };
         /* If n is not on any hash chain, prev[n] is garbage but
          * its value will never be used.
          */
@@ -736,7 +733,7 @@ pub unsafe fn slide_hash_c(s: *mut deflate_state) {
         for _ in 0..n {
             let m: Pos = *q;
             let t: Pos = wsize as Pos;
-            *q = if m >= t { m - t } else { NIL };
+            *q = if m >= t { m - t } else { 0 };
             q = q.add(1);
         }
     }
