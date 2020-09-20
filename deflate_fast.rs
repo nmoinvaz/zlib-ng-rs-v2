@@ -10,7 +10,7 @@ use crate::deflate_p::*;
 use crate::functable::*;
 use crate::trees::*;
 use crate::zutil::*;
-use core::ffi::{c_int, c_uchar, c_uint};
+use core::ffi::{c_int, c_uchar};
 
 /* ===========================================================================
  * Compress as much as possible from the input stream, return the current
@@ -22,6 +22,7 @@ use core::ffi::{c_int, c_uchar, c_uint};
 pub unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
     let mut hash_head: Pos;        /* head of the hash chain */
     let mut bflush: c_int = 0;   /* set if current block must be flushed */
+    let mut dist: i64;
     let mut match_len: u32 = 0;
 
     loop {
@@ -45,10 +46,13 @@ pub unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
          */
         if (*s).lookahead >= MIN_MATCH {
             hash_head = (functable.get().quick_insert_string)(s, (*s).strstart);
+            dist = (*s).strstart as i64 - hash_head as i64;
+
             /* Find the longest match, discarding those <= prev_length.
              * At this point we have always match length < MIN_MATCH
              */
-            if hash_head != 0 && (*s).strstart - hash_head as c_uint <= MAX_DIST!(s) {
+
+            if dist <= MAX_DIST!(s) as i64 && dist > 0 {
                 /* To simplify the code, we prevent matches with the string
                  * of window index 0 (in particular we have to avoid a match
                  * of the string with itself at the start of the input file).

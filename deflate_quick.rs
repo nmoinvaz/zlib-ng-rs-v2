@@ -49,7 +49,8 @@ macro_rules! QUICK_END_BLOCK {
 
 pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state {
     let mut hash_head: Pos;
-    let (mut dist, mut match_len): (c_uint, c_uint);
+    let mut dist: i64;
+    let mut match_len: c_uint;
     let last: c_int;
 
 
@@ -92,9 +93,9 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
 
             if LIKELY((*s).lookahead >= MIN_MATCH) {
                 hash_head = (functable.get().quick_insert_string)(s, (*s).strstart);
-                dist = (*s).strstart.wrapping_sub(hash_head as c_uint);
+                dist = (*s).strstart as i64 - hash_head as i64;
 
-                if dist > 0 && dist < MAX_DIST!(s) {
+                if dist <= MAX_DIST!(s) as i64 && dist > 0 {
                     match_len = (functable.get().compare258)((*s).window.add((*s).strstart as usize),
                                                              (*s).window.add(hash_head as usize));
 
@@ -106,7 +107,7 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
                         check_match(s, (*s).strstart as Pos, hash_head, match_len as c_int);
 
                         zng_tr_emit_dist(s, &raw const static_ltree as *const ct_data, &raw const static_dtree as *const ct_data,
-                                         match_len - MIN_MATCH, dist);
+                                         match_len - MIN_MATCH, dist as u32);
                         (*s).lookahead -= match_len;
                         (*s).strstart += match_len;
                         break 'next;
