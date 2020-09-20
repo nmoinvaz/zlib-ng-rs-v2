@@ -188,6 +188,7 @@ pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state
     loop {
         let mut hash_head: Pos = 0;  /* head of the hash chain */
         let mut bflush: c_int = 0;   /* set if current block must be flushed */
+        let mut dist: i64;
 
         /* Make sure that we always have enough lookahead, except
          * at the end of the input file. We need MAX_MATCH bytes
@@ -226,7 +227,8 @@ pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state
              * At this point we have always match_length < MIN_MATCH
              */
 
-            if hash_head != 0 && (*s).strstart.wrapping_sub(hash_head as c_uint) <= MAX_DIST!(s) {
+            dist = (*s).strstart as i64 - hash_head as i64;
+            if dist <= MAX_DIST!(s) as i64 && dist > 0 {
                 /* To simplify the code, we prevent matches with the string
                  * of window index 0 (in particular we have to avoid a match
                  * of the string with itself at the start of the input file).
@@ -261,7 +263,9 @@ pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state
             /* Find the longest match, discarding those <= prev_length.
              * At this point we have always match_length < MIN_MATCH
              */
-            if hash_head != 0 && (*s).strstart.wrapping_sub(hash_head as c_uint) <= MAX_DIST!(s) {
+
+            dist = (*s).strstart as i64 - hash_head as i64;
+            if dist <= MAX_DIST!(s) as i64 && dist > 0 {
                 /* To simplify the code, we prevent matches with the string
                  * of window index 0 (in particular we have to avoid a match
                  * of the string with itself at the start of the input file).
