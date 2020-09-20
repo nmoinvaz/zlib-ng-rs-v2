@@ -42,7 +42,7 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
         /* Insert the string window[strstart .. strstart+2] in the
          * dictionary, and set hash_head to the head of the hash chain:
          */
-        hash_head = NIL;
+        hash_head = 0;
         if LIKELY((*s).lookahead >= MIN_MATCH) {
             hash_head = (functable.get().quick_insert_string)(s, (*s).strstart);
         }
@@ -52,7 +52,7 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
         (*s).prev_match = (*s).match_start as Pos;
         match_len = MIN_MATCH - 1;
 
-        if hash_head != NIL && (*s).prev_length < (*s).max_lazy_match &&
+        if hash_head != 0 && (*s).prev_length < (*s).max_lazy_match &&
             (*s).strstart - hash_head as c_uint <= MAX_DIST!(s) {
             /* To simplify the code, we prevent matches with the string
              * of window index 0 (in particular we have to avoid a match
