@@ -70,8 +70,8 @@ unsafe fn makefixed() {
     println!(" */");
     println!();
     println!("/* WARNING: this file should *not* be used by applications.");
-    println!("   It is part of the implementation of this library and is");
-    println!("   subject to change. Applications should only use zlib.rs.");
+    println!(" * It is part of the implementation of this library and is");
+    println!(" * subject to change. Applications should only use zlib.rs.");
     println!(" */");
     println!();
     println!("use crate::inftrees::code;");
