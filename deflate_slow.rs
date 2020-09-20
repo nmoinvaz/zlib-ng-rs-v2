@@ -20,6 +20,7 @@ use core::ffi::{c_int, c_uchar, c_uint};
 pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
     let mut hash_head: Pos;     /* head of hash chain */
     let mut bflush: c_int;       /* set if current block must be flushed */
+    let mut dist: i64;
     let mut match_len: u32;
 
     /* Process the input block. */
@@ -51,9 +52,9 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
          */
         (*s).prev_match = (*s).match_start as Pos;
         match_len = MIN_MATCH - 1;
+        dist = (*s).strstart as i64 - hash_head as i64;
 
-        if hash_head != 0 && (*s).prev_length < (*s).max_lazy_match &&
-            (*s).strstart.wrapping_sub(hash_head as c_uint) <= MAX_DIST!(s) {
+        if dist <= MAX_DIST!(s) as i64 && dist > 0 && (*s).prev_length < (*s).max_lazy_match {
             /* To simplify the code, we prevent matches with the string
              * of window index 0 (in particular we have to avoid a match
              * of the string with itself at the start of the input file).
