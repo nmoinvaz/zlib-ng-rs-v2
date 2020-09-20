@@ -325,7 +325,7 @@ pub unsafe fn crc_fold_copy(s: *mut deflate_state, mut dst: *mut c_uchar, mut sr
                 break 'partial;
             }
 
-            algn_diff = 0_usize.wrapping_sub(src as usize) & 0xF;
+            algn_diff = (16 - (src as usize & 0xF)) & 0xF;
             if algn_diff != 0 {
                 xmm_crc_part = _mm_loadu_si128(src as *const __m128i);
                 _mm_storeu_si128(dst as *mut __m128i, xmm_crc_part);
