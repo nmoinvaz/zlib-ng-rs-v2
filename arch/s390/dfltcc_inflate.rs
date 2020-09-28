@@ -78,6 +78,15 @@ macro_rules! INFLATE_MARK_HOOK {
 }
 pub(crate) use INFLATE_MARK_HOOK;
 
+macro_rules! INFLATE_SYNC_POINT_HOOK {
+    ($strm:expr) => {
+        if dfltcc_was_inflate_used($strm) {
+            return Z_STREAM_ERROR;
+        }
+    };
+}
+pub(crate) use INFLATE_SYNC_POINT_HOOK;
+
 pub unsafe fn dfltcc_can_inflate(strm: *mut z_stream) -> bool {
     let state = (*strm).state as *mut inflate_state;
     let dfltcc_state = GET_DFLTCC_STATE!(state);
