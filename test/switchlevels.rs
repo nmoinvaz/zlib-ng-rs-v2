@@ -7,6 +7,7 @@ use std::ffi::{c_int, c_uint, c_ulong};
 use std::io::{Read, Write, stdin, stdout};
 use std::mem::zeroed;
 use std::process::ExitCode;
+use std::ptr::null;
 use z::zlib::*;
 
 /* The C runtime, which the library uses, translates the line ends of these streams by default. */
@@ -62,12 +63,6 @@ unsafe fn compress_chunk(strm: &mut z_stream, level: c_int, size: c_int, last: b
         return false;
     }
 
-    err = deflateParams(strm, level, Z_DEFAULT_STRATEGY);
-    if err != Z_OK {
-        eprintln!("deflateParams() failed with code {}", err);
-        return false;
-    }
-
     compsize = 100 + 2 * deflateBound(strm, size as c_ulong);
     buf = vec![0; size as usize + compsize as usize];
     let (input, output) = buf.split_at_mut(size as usize);
@@ -75,11 +70,21 @@ unsafe fn compress_chunk(strm: &mut z_stream, level: c_int, size: c_int, last: b
         return false;
     }
 
-    strm.next_in = input.as_ptr();
-    strm.avail_in = size as c_uint;
+    /* Provide only output buffer to deflateParams(). It might need some space to flush the leftovers from the last
+     * deflate(), but we don't want it to compress anything new. */
+    strm.next_in = null();
+    strm.avail_in = 0;
     strm.next_out = output.as_mut_ptr();
     strm.avail_out = compsize as c_uint;
+    err = deflateParams(strm, level, Z_DEFAULT_STRATEGY);
+    if err != Z_OK {
+        eprintln!("deflateParams() failed with code {}", err);
+        return false;
+    }
 
+    /* Provide input buffer to deflate(). */
+    strm.next_in = input.as_ptr();
+    strm.avail_in = size as c_uint;
     err = deflate(strm, if last { Z_FINISH } else { Z_SYNC_FLUSH });
     if (!last && err != Z_OK) || (last && err != Z_STREAM_END) {
         eprintln!("deflate() failed with code {}", err);
