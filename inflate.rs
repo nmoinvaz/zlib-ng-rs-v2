@@ -195,6 +195,10 @@ mod hooks {
     macro_rules! INFLATE_MARK_HOOK {
         ($strm:expr) => {};
     }
+    /* Invoked at the beginning of inflateSyncPoint(). Useful for performing arch-specific state checks. */
+    macro_rules! INFLATE_SYNC_POINT_HOOK {
+        ($strm:expr) => {};
+    }
 }
 
 unsafe fn inflateStateCheck(strm: *mut z_stream) -> bool {
@@ -1601,6 +1605,7 @@ pub unsafe extern "C" fn inflateSyncPoint(strm: *mut z_stream) -> i32 {
     if inflateStateCheck(strm) {
         return Z_STREAM_ERROR;
     }
+    INFLATE_SYNC_POINT_HOOK!(strm);
     state = (*strm).state as *mut inflate_state;
     ((*state).mode == STORED && (*state).bits == 0) as c_int
 }
