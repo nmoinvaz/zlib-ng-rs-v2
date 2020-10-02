@@ -10,7 +10,7 @@ use crate::deflate_p::*;
 use crate::functable::*;
 use crate::trees::*;
 use crate::zutil::*;
-use core::ffi::{c_int, c_uchar};
+use core::ffi::c_int;
 
 /* ===========================================================================
  * Compress as much as possible from the input stream, return the current
@@ -66,7 +66,7 @@ pub unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
         if match_len >= MIN_MATCH {
             check_match(s, (*s).strstart as Pos, (*s).match_start as Pos, match_len as c_int);
 
-            bflush = zng_tr_tally_dist(s, (*s).strstart - (*s).match_start, (match_len - MIN_MATCH) as c_uchar);
+            bflush = zng_tr_tally_dist(s, (*s).strstart - (*s).match_start, match_len - MIN_MATCH);
 
             (*s).lookahead -= match_len;
 
