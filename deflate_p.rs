@@ -53,7 +53,7 @@ pub unsafe fn zng_tr_tally_dist(
     (*s).matches += 1;
     dist = dist.wrapping_sub(1);
     Assert!(
-        (dist as u16) < MAX_DIST!(s) as u16 && (d_code!(dist) as u16) < D_CODES as u16,
+        dist < MAX_DIST!(s) && (d_code!(dist) as u16) < D_CODES as u16,
         c"zng_tr_tally: bad match"
     );
 
