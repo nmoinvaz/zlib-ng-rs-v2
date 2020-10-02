@@ -44,7 +44,8 @@ macro_rules! chunkset_tpl {
         $(#[$target])*
         pub unsafe fn $CHUNKCOPY_SAFE(mut out: *mut u8, mut from: *const u8, len: c_uint, safe: *mut u8) -> *mut u8 {
             if (safe as isize).wrapping_sub(out as isize) < size_of::<chunk_t>() as isize {
-                if size_of::<chunk_t>() > 16 && len & 16 != 0 {
+                let use_chunk16: bool = size_of::<chunk_t>() > 16 && len & 16 != 0;
+                if use_chunk16 {
                     core::ptr::copy(from, out, 16);
                     out = out.add(16);
                     from = from.add(16);
