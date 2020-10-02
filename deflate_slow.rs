@@ -10,7 +10,7 @@ use crate::deflate_p::*;
 use crate::functable::*;
 use crate::trees::*;
 use crate::zutil::*;
-use core::ffi::{c_int, c_uchar, c_uint};
+use core::ffi::{c_int, c_uint};
 
 /* ===========================================================================
  * Same as deflate_medium, but achieves better compression. We use a lazy
@@ -78,7 +78,7 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
 
             check_match(s, ((*s).strstart - 1) as Pos, (*s).prev_match, (*s).prev_length as c_int);
 
-            bflush = zng_tr_tally_dist(s, ((*s).strstart - 1).wrapping_sub((*s).prev_match as c_uint), ((*s).prev_length - MIN_MATCH) as c_uchar);
+            bflush = zng_tr_tally_dist(s, ((*s).strstart - 1).wrapping_sub((*s).prev_match as c_uint), (*s).prev_length - MIN_MATCH);
 
             /* Insert in hash table all strings up to the end of the match.
              * strstart-1 and strstart are already inserted. If there is not
