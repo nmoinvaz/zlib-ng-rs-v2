@@ -308,13 +308,14 @@ unsafe fn chunkmemset_safe_stub(out: *mut u8, dist: c_uint, len: c_uint, left: c
 }
 
 unsafe fn crc32_stub(crc: u32, buf: *const c_uchar, len: u64) -> u32 {
+    let use_byfour: bool = size_of::<*const c_void>() == size_of::<isize>();
     let mut table: functable_s = functable.get();
     Assert!(size_of::<u64>() >= size_of::<usize>(), c"crc32_z takes size_t but internally we have a uint64_t len");
     /* return a function pointer for optimized arches here after a capability test */
 
     cpu_check_features();
 
-    if size_of::<*const c_void>() == size_of::<isize>() {
+    if use_byfour {
         #[cfg(target_endian = "little")]
         {
             table.crc32 = crc32_little;
