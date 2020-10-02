@@ -38,8 +38,8 @@ pub unsafe fn zng_tr_tally_lit(s: *mut deflate_state, c: c_uchar) -> c_int {
 #[inline]
 pub unsafe fn zng_tr_tally_dist(
     s: *mut deflate_state,
-    mut dist: c_uint, /* distance of matched string */
-    len: c_uchar,     /* match length-MIN_MATCH */
+    mut dist: u32, /* distance of matched string */
+    len: u32,      /* match length-MIN_MATCH */
 ) -> c_int {
     let sym_next = (*s).sym_next;
     (*s).sym_next += 1;
@@ -49,7 +49,7 @@ pub unsafe fn zng_tr_tally_dist(
     *(*s).sym_buf.add(sym_next as usize) = (dist >> 8) as c_uchar;
     let sym_next = (*s).sym_next;
     (*s).sym_next += 1;
-    *(*s).sym_buf.add(sym_next as usize) = len;
+    *(*s).sym_buf.add(sym_next as usize) = len as c_uchar;
     (*s).matches += 1;
     dist = dist.wrapping_sub(1);
     Assert!(
