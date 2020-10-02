@@ -2236,7 +2236,7 @@ unsafe fn deflate_rle(s: *mut deflate_state, flush: c_int) -> block_state {
         if match_len >= MIN_MATCH {
             check_match(s, (*s).strstart as Pos, ((*s).strstart - 1) as Pos, match_len as c_int);
 
-            bflush = zng_tr_tally_dist(s, 1, (match_len - MIN_MATCH) as c_uchar);
+            bflush = zng_tr_tally_dist(s, 1, match_len - MIN_MATCH);
 
             (*s).lookahead -= match_len;
             (*s).strstart += match_len;

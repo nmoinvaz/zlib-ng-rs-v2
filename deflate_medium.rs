@@ -39,7 +39,7 @@ unsafe fn emit_match(s: *mut deflate_state, mut r#match: r#match) -> c_int {
 
     check_match(s, r#match.strstart, r#match.match_start, r#match.match_length as c_int);
 
-    bflush += zng_tr_tally_dist(s, (r#match.strstart - r#match.match_start) as c_uint, (r#match.match_length as c_uint - MIN_MATCH) as c_uchar);
+    bflush += zng_tr_tally_dist(s, (r#match.strstart - r#match.match_start) as c_uint, r#match.match_length as c_uint - MIN_MATCH);
 
     (*s).lookahead -= r#match.match_length as c_uint;
     bflush
