@@ -96,7 +96,10 @@ unsafe fn gz_compress(mut r#in: impl Input, out: gzFile) {
     loop {
         len = match r#in.read(&mut buf) {
             Ok(len) => len,
-            Err(err) => perror("fread", err),
+            Err(err) => {
+                drop(buf);
+                perror("fread", err)
+            }
         };
         if len == 0 {
             break;
