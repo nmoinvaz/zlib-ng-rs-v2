@@ -170,6 +170,7 @@ unsafe fn gz_uncompress(r#in: gzFile, mut out: impl Write) {
     loop {
         len = gzread(r#in, buf.as_mut_ptr() as voidp, buf.len() as c_uint);
         if len < 0 {
+            drop(buf);
             error(&gzerror_string(r#in));
         }
         if len == 0 {
@@ -177,6 +178,7 @@ unsafe fn gz_uncompress(r#in: gzFile, mut out: impl Write) {
         }
 
         if out.write_all(&buf[..len as usize]).is_err() {
+            drop(buf);
             error("failed fwrite");
         }
     }
