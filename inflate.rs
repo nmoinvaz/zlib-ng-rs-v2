@@ -26,10 +26,9 @@ use core::ffi::{c_char, c_int, c_long, c_uchar, c_uint, c_ulong};
 use core::ptr::{copy_nonoverlapping, null, null_mut, write_bytes};
 use inflate_mode::*;
 
-/* define the no_gzip feature when compiling if you want to disable gzip header and
-   trailer decoding by inflate().  no_gzip would be used to avoid linking in
-   the crc code when it is not needed.  For shared libraries, gzip decoding
-   should be left enabled. */
+/* define the no_gzip feature when compiling if you want to disable gzip header and trailer decoding by inflate().
+   no_gzip would be used to avoid linking in the crc code when it is not needed.
+   For shared libraries, gzip decoding should be left enabled. */
 
 /* Possible inflate modes between inflate() calls */
 #[repr(C)]
@@ -1077,8 +1076,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
 
             LEN => {
                 /* use inflate_fast() if we have enough input and output */
-                if have >= INFLATE_FAST_MIN_HAVE &&
-                    left >= INFLATE_FAST_MIN_LEFT {
+                if have >= INFLATE_FAST_MIN_HAVE && left >= INFLATE_FAST_MIN_LEFT {
                     RESTORE!();
                     zng_inflate_fast(strm, out as c_ulong);
                     LOAD!();
@@ -1488,8 +1486,7 @@ pub unsafe extern "C" fn inflateGetHeader(strm: *mut z_stream, head: gz_headerp)
    zero for the first call.
  */
 unsafe fn syncsearch(have: *mut u32, buf: *const u8, len: u32) -> u32 {
-    let mut got: u32;
-    let mut next: u32;
+    let (mut got, mut next): (u32, u32);
 
     got = *have;
     next = 0;
