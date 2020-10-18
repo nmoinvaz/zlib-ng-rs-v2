@@ -629,13 +629,11 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                 }
                 if (cfg!(not(feature = "no_gzip")) && (*state).wrap & 1 == 0) || /* check if zlib header allowed */
                     ((BITS!(8) << 8) + (hold >> 8)) % 31 != 0 {
-                    (*strm).msg = c"incorrect header check".as_ptr();
-                    (*state).mode = BAD;
+                    SET_BAD!(state, strm, c"incorrect header check");
                     continue;
                 }
                 if BITS!(4) != Z_DEFLATED as c_uint {
-                    (*strm).msg = c"unknown compression method".as_ptr();
-                    (*state).mode = BAD;
+                    SET_BAD!(state, strm, c"unknown compression method");
                     continue;
                 }
                 DROPBITS!(4);
@@ -644,8 +642,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                     (*state).wbits = len;
                 }
                 if len > 15 || len > (*state).wbits {
-                    (*strm).msg = c"invalid window size".as_ptr();
-                    (*state).mode = BAD;
+                    SET_BAD!(state, strm, c"invalid window size");
                     continue;
                 }
                 (*state).dmax = 1 << len;
@@ -662,13 +659,11 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                 NEEDBITS!(16);
                 (*state).flags = hold as c_int;
                 if ((*state).flags & 0xff) != Z_DEFLATED {
-                    (*strm).msg = c"unknown compression method".as_ptr();
-                    (*state).mode = BAD;
+                    SET_BAD!(state, strm, c"unknown compression method");
                     continue;
                 }
                 if (*state).flags & 0xe000 != 0 {
-                    (*strm).msg = c"unknown header flags set".as_ptr();
-                    (*state).mode = BAD;
+                    SET_BAD!(state, strm, c"unknown header flags set");
                     continue;
                 }
                 if !(*state).head.is_null() {
@@ -828,8 +823,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                 if (*state).flags & 0x0200 != 0 {
                     NEEDBITS!(16);
                     if (*state).wrap & 4 != 0 && hold as c_ulong != ((*state).check & 0xffff) {
-                        (*strm).msg = c"header crc mismatch".as_ptr();
-                        (*state).mode = BAD;
+                        SET_BAD!(state, strm, c"header crc mismatch");
                         continue;
                     }
                     INITBITS!();
@@ -893,8 +887,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                         (*state).mode = TABLE;
                     }
                     _ => {
-                        (*strm).msg = c"invalid block type".as_ptr();
-                        (*state).mode = BAD;
+                        SET_BAD!(state, strm, c"invalid block type");
                     }
                 }
                 DROPBITS!(2);
@@ -905,8 +898,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                 BYTEBITS!(); /* go to byte boundary */
                 NEEDBITS!(32);
                 if (hold & 0xffff) != ((hold >> 16) ^ 0xffff) {
-                    (*strm).msg = c"invalid stored block lengths".as_ptr();
-                    (*state).mode = BAD;
+                    SET_BAD!(state, strm, c"invalid stored block lengths");
                     continue;
                 }
                 (*state).length = hold as u16 as u32;
@@ -957,8 +949,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                 (*state).ncode = BITS!(4) + 4;
                 DROPBITS!(4);
                 if cfg!(not(feature = "pkzip_bug_workaround")) && ((*state).nlen > 286 || (*state).ndist > 30) {
-                    (*strm).msg = c"too many length or distance symbols".as_ptr();
-                    (*state).mode = BAD;
+                    SET_BAD!(state, strm, c"too many length or distance symbols");
                     continue;
                 }
                 Tracev!("inflate:       table sizes ok\n");
@@ -984,8 +975,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                 ret = zng_inflate_table(CODES, &raw mut (*state).lens as *mut u16, 19, &raw mut (*state).next,
                                     &raw mut (*state).lenbits, &raw mut (*state).work as *mut u16);
                 if ret != 0 {
-                    (*strm).msg = c"invalid code lengths set".as_ptr();
-                    (*state).mode = BAD;
+                    SET_BAD!(state, strm, c"invalid code lengths set");
                     continue;
                 }
                 Tracev!("inflate:       code lengths ok\n");
@@ -1012,8 +1002,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                             NEEDBITS!(here.bits + 2);
                             DROPBITS!(here.bits);
                             if (*state).have == 0 {
-                                (*strm).msg = c"invalid bit length repeat".as_ptr();
-                                (*state).mode = BAD;
+                                SET_BAD!(state, strm, c"invalid bit length repeat");
                                 break;
                             }
                             len = (*state).lens[(*state).have as usize - 1] as c_uint;
@@ -1033,8 +1022,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                             DROPBITS!(7);
                         }
                         if (*state).have + copy > (*state).nlen + (*state).ndist {
-                            (*strm).msg = c"invalid bit length repeat".as_ptr();
-                            (*state).mode = BAD;
+                            SET_BAD!(state, strm, c"invalid bit length repeat");
                             break;
                         }
                         while copy != 0 {
@@ -1052,8 +1040,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
 
                 /* check for end-of-block code (better have one) */
                 if (*state).lens[256] == 0 {
-                    (*strm).msg = c"invalid code -- missing end-of-block".as_ptr();
-                    (*state).mode = BAD;
+                    SET_BAD!(state, strm, c"invalid code -- missing end-of-block");
                     continue;
                 }
 
@@ -1066,8 +1053,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                 ret = zng_inflate_table(LENS, &raw mut (*state).lens as *mut u16, (*state).nlen, &raw mut (*state).next,
                                     &raw mut (*state).lenbits, &raw mut (*state).work as *mut u16);
                 if ret != 0 {
-                    (*strm).msg = c"invalid literal/lengths set".as_ptr();
-                    (*state).mode = BAD;
+                    SET_BAD!(state, strm, c"invalid literal/lengths set");
                     continue;
                 }
                 (*state).distcode = (*state).next;
@@ -1075,8 +1061,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                 ret = zng_inflate_table(DISTS, (&raw mut (*state).lens as *mut u16).add((*state).nlen as usize), (*state).ndist,
                                     &raw mut (*state).next, &raw mut (*state).distbits, &raw mut (*state).work as *mut u16);
                 if ret != 0 {
-                    (*strm).msg = c"invalid distances set".as_ptr();
-                    (*state).mode = BAD;
+                    SET_BAD!(state, strm, c"invalid distances set");
                     continue;
                 }
                 Tracev!("inflate:       codes ok\n");
@@ -1147,8 +1132,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
 
                 /* invalid code */
                 if here.op & 64 != 0 {
-                    (*strm).msg = c"invalid literal/length code".as_ptr();
-                    (*state).mode = BAD;
+                    SET_BAD!(state, strm, c"invalid literal/length code");
                     continue;
                 }
 
@@ -1195,8 +1179,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                 DROPBITS!(here.bits);
                 (*state).back += here.bits as c_int;
                 if here.op & 64 != 0 {
-                    (*strm).msg = c"invalid distance code".as_ptr();
-                    (*state).mode = BAD;
+                    SET_BAD!(state, strm, c"invalid distance code");
                     continue;
                 }
                 (*state).offset = here.val as c_uint;
@@ -1214,8 +1197,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                 }
                 #[cfg(feature = "inflate_strict")]
                 if (*state).offset > (*state).dmax {
-                    (*strm).msg = c"invalid distance too far back".as_ptr();
-                    (*state).mode = BAD;
+                    SET_BAD!(state, strm, c"invalid distance too far back");
                     continue;
                 }
                 Tracevv!("inflate:         distance {}\n", (*state).offset);
@@ -1232,8 +1214,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                     copy = (*state).offset - copy;
                     if copy > (*state).whave {
                         if (*state).sane != 0 {
-                            (*strm).msg = c"invalid distance too far back".as_ptr();
-                            (*state).mode = BAD;
+                            SET_BAD!(state, strm, c"invalid distance too far back");
                             continue;
                         }
                         #[cfg(feature = "inflate_allow_invalid_distance_toofar_arrr")]
@@ -1317,8 +1298,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                     } else {
                         ZSWAP32!(hold) as c_ulong
                     }) != (*state).check {
-                        (*strm).msg = c"incorrect data check".as_ptr();
-                        (*state).mode = BAD;
+                        SET_BAD!(state, strm, c"incorrect data check");
                         continue;
                     }
                     INITBITS!();
@@ -1339,8 +1319,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                 if (*state).wrap != 0 && (*state).flags != 0 {
                     NEEDBITS!(32);
                     if (*state).wrap & 4 != 0 && hold as c_ulong != ((*state).total & 0xffffffff) {
-                        (*strm).msg = c"incorrect length check".as_ptr();
-                        (*state).mode = BAD;
+                        SET_BAD!(state, strm, c"incorrect length check");
                         continue;
                     }
                     INITBITS!();

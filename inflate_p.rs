@@ -122,3 +122,12 @@ macro_rules! bit_macros {
     };
 }
 pub(crate) use bit_macros;
+
+/* Set mode=BAD and prepare error message */
+macro_rules! SET_BAD {
+    ($state:expr, $strm:expr, $errmsg:expr) => {
+        (*$state).mode = BAD;
+        (*$strm).msg = $errmsg.as_ptr();
+    };
+}
+pub(crate) use SET_BAD;
