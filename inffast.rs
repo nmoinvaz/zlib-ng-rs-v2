@@ -215,8 +215,7 @@ pub unsafe fn zng_inflate_fast(
                         dist += BITS!(op) as c_uint;
                         #[cfg(feature = "inflate_strict")]
                         if dist > dmax {
-                            (*strm).msg = c"invalid distance too far back".as_ptr();
-                            (*state).mode = BAD;
+                            SET_BAD!(state, strm, c"invalid distance too far back");
                             break 'decode;
                         }
                         DROPBITS!(op);
@@ -226,8 +225,7 @@ pub unsafe fn zng_inflate_fast(
                             op = dist - op; /* distance back in window */
                             if op > whave {
                                 if (*state).sane != 0 {
-                                    (*strm).msg = c"invalid distance too far back".as_ptr();
-                                    (*state).mode = BAD;
+                                    SET_BAD!(state, strm, c"invalid distance too far back");
                                     break 'decode;
                                 }
                                 #[cfg(feature = "inflate_allow_invalid_distance_toofar_arrr")]
@@ -310,8 +308,7 @@ pub unsafe fn zng_inflate_fast(
                         here = dcode.add((*here).val as usize + BITS!(op) as usize);
                         continue 'dodist;
                     } else {
-                        (*strm).msg = c"invalid distance code".as_ptr();
-                        (*state).mode = BAD;
+                        SET_BAD!(state, strm, c"invalid distance code");
                         break 'decode;
                     }
                     break;
@@ -324,8 +321,7 @@ pub unsafe fn zng_inflate_fast(
                 (*state).mode = TYPE;
                 break 'decode;
             } else {
-                (*strm).msg = c"invalid literal/length code".as_ptr();
-                (*state).mode = BAD;
+                SET_BAD!(state, strm, c"invalid literal/length code");
                 break 'decode;
             }
             break;
