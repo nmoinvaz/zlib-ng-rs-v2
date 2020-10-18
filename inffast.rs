@@ -292,11 +292,10 @@ pub unsafe fn zng_inflate_fast(
                                 out = (functable.get().chunkcopy_safe)(out, from, len, safe);
                             }
                         } else {
-                            /* Whole reference is in range of current output.  No
-                               range checks are necessary because we start with room
-                               for at least 258 bytes of output, so unroll and roundoff
-                               operations can write beyond `out+len` so long as they
-                               stay within 258 bytes of `out`.
+                            /* Whole reference is in range of current output.  No range checks are
+                               necessary because we start with room for at least 258 bytes of output,
+                               so unroll and roundoff operations can write beyond `out+len` so long
+                               as they stay within 258 bytes of `out`.
                             */
                             if dist >= len || dist >= (*state).chunksize {
                                 out = (functable.get().chunkcopy)(out, out.wrapping_sub(dist as usize), len);
