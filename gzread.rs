@@ -444,11 +444,11 @@ pub unsafe extern "C" fn gzfread(buf: *mut c_void, size: usize, nitems: usize, f
     }
 
     /* compute bytes to read -- error on overflow */
-    len = nitems.wrapping_mul(size);
-    if size != 0 && len / size != nitems {
+    if size != 0 && usize::MAX / size < nitems {
         gz_error(state, Z_STREAM_ERROR, c"request does not fit in a size_t".as_ptr());
         return 0;
     }
+    len = nitems * size;
 
     /* read len or fewer bytes to buf, return the number of full items read */
     if len != 0 { gz_read(state, buf, len) / size } else { 0 }
