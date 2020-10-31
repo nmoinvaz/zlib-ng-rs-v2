@@ -786,7 +786,12 @@ pub unsafe fn zng_tr_flush_block(
     let mut max_blindex: c_int = 0; /* index of last bit length code of non zero freq */
 
     /* Build the Huffman trees unless a stored block is forced */
-    if (*s).level > 0 {
+    if UNLIKELY((*s).sym_next == 0) {
+        /* Emit an empty static tree block with no codes */
+        static_lenb = 0;
+        opt_lenb = static_lenb;
+        (*s).static_len = 7;
+    } else if (*s).level > 0 {
         /* Check if the file is binary or text */
         if (*(*s).strm).data_type == Z_UNKNOWN {
             (*(*s).strm).data_type = detect_data_type(s);
