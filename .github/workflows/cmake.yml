@@ -15,10 +15,10 @@ jobs:
             asan-options: detect_leaks=0
             codecov: ubuntu_gcc
 
-          - name: Ubuntu GCC OSB -O1 No Unaligned
+          - name: Ubuntu GCC OSB -O1 No Unaligned64
             os: ubuntu-latest
             compiler: gcc
-            cmake-args: -DWITH_SANITIZERS=ON -DWITH_UNALIGNED=OFF
+            cmake-args: -DWITH_SANITIZERS=ON -DWITH_UNALIGNED=ON -DUNALIGNED64_OK=OFF
             asan-options: detect_leaks=0
             build-dir: ../build
             build-src-dir: ../${{ github.event.repository.name }}
