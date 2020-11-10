@@ -4,6 +4,7 @@
 */
 
 use core::ffi::c_uchar;
+use std::env::args;
 use z::ZSWAP32;
 use z::crc32_p::*;
 
@@ -75,7 +76,9 @@ unsafe fn make_crc_table() {
             crc_table[k + 4][n] = ZSWAP32!(c);
         }
     }
+}
 
+unsafe fn make_crc_combine_table() {
     /* generate zero operators table for crc32_combine() */
 
     /* generate the operator to apply a single zero bit to a CRC -- the
@@ -105,7 +108,15 @@ unsafe fn make_crc_table() {
     }
 }
 
-unsafe fn print_crc32_tables() {
+fn write_table(table: &[u32]) {
+    let k = table.len();
+    for n in 0..k {
+        print!("{}0x{:08x}{}", if n % 5 != 0 { "" } else { "    " }, table[n],
+               if n == k - 1 { "\n" } else if n % 5 == 4 { ",\n" } else { ", " });
+    }
+}
+
+unsafe fn print_crc_table() {
     print!("/* crc32_tbl.rs -- tables for rapid CRC calculation\n");
     print!(" * Generated automatically by makecrct.rs\n */\n\n");
 
@@ -117,9 +128,14 @@ unsafe fn print_crc32_tables() {
         write_table(&*(&raw const crc_table[k]));
     }
     print!("  ]\n];\n");
+}
+
+unsafe fn print_crc_combine_table() {
+    print!("/* crc32_comb_tbl.rs -- zero operators table for CRC combine\n");
+    print!(" * Generated automatically by makecrct.rs\n */\n\n");
 
     /* print zero operator table */
-    print!("\npub static crc_comb: [[u32; {}]; {}] = [\n  [\n", GF2_DIM, GF2_DIM);
+    print!("pub static crc_comb: [[u32; {}]; {}] = [\n  [\n", GF2_DIM, GF2_DIM);
     write_table(&*(&raw const crc_comb[0]));
     for k in 1..GF2_DIM {
         print!("  ],\n  [\n");
@@ -128,18 +144,15 @@ unsafe fn print_crc32_tables() {
     print!("  ]\n];\n");
 }
 
-fn write_table(table: &[u32]) {
-    let k = table.len();
-    for n in 0..k {
-        print!("{}0x{:08x}{}", if n % 5 != 0 { "" } else { "    " }, table[n],
-               if n == k - 1 { "\n" } else if n % 5 == 4 { ",\n" } else { ", " });
-    }
-}
-
 // The output of this application can be piped out to recreate crc32.h
 fn main() {
     unsafe {
-        make_crc_table();
-        print_crc32_tables();
+        if args().nth(1).is_some_and(|arg| arg == "-c") {
+            make_crc_combine_table();
+            print_crc_combine_table();
+        } else {
+            make_crc_table();
+            print_crc_table();
+        }
     }
 }
