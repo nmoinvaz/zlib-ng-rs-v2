@@ -1748,7 +1748,7 @@ pub unsafe extern "C" fn crc32_combine_gen(op: *mut u32, len2: z_off_t);
    number of bits in the CRC.)
 */
 
-pub use crate::crc32::crc32_combine_op;
+pub use crate::crc32_comb::crc32_combine_op;
 /*
      Give the same result as crc32_combine(), using op in place of len2. op is
    is generated from len2 by crc32_combine_gen(). This will be faster than
@@ -1877,10 +1877,10 @@ pub use gzlib::{gzopen64, gzseek64, gztell64, gzoffset64};
 pub use crate::adler32::adler32_combine64;
 #[cfg(feature = "zlib_compat")]
 #[cfg(all(feature = "_largefile64_source", any(target_os = "linux", target_os = "android")))]
-pub use crate::crc32::crc32_combine64;
+pub use crate::crc32_comb::crc32_combine64;
 #[cfg(feature = "zlib_compat")]
 #[cfg(all(feature = "_largefile64_source", any(target_os = "linux", target_os = "android")))]
-pub use crate::crc32::crc32_combine_gen64;
+pub use crate::crc32_comb::crc32_combine_gen64;
 
 #[cfg(feature = "with_gzfileop")]
 pub use gzlib::gzopen;
@@ -1889,18 +1889,18 @@ pub use gzlib::{gzseek, gztell, gzoffset};
 #[cfg(feature = "zlib_compat")]
 pub use crate::adler32::adler32_combine;
 #[cfg(feature = "zlib_compat")]
-pub use crate::crc32::crc32_combine;
+pub use crate::crc32_comb::crc32_combine;
 #[cfg(feature = "zlib_compat")]
-pub use crate::crc32::crc32_combine_gen;
+pub use crate::crc32_comb::crc32_combine_gen;
 
 #[cfg(all(not(feature = "zlib_compat"), feature = "with_gzfileop"))]
 pub use gzlib::{gzseek64 as gzseek, gztell64 as gztell, gzoffset64 as gzoffset};
 #[cfg(not(feature = "zlib_compat"))]
 pub use crate::adler32::adler32_combine64 as adler32_combine;
 #[cfg(not(feature = "zlib_compat"))]
-pub use crate::crc32::crc32_combine64 as crc32_combine;
+pub use crate::crc32_comb::crc32_combine64 as crc32_combine;
 #[cfg(not(feature = "zlib_compat"))]
-pub use crate::crc32::crc32_combine_gen64 as crc32_combine_gen;
+pub use crate::crc32_comb::crc32_combine_gen64 as crc32_combine_gen;
 
 #[repr(C)]
 pub struct internal_state {
