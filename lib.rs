@@ -45,6 +45,8 @@ mod compare258_avx;
 mod compare258_sse;
 mod compress;
 mod crc32;
+mod crc32_comb;
+mod crc32_comb_tbl;
 #[doc(hidden)]
 pub mod crc32_p;
 mod crc32_tbl;
