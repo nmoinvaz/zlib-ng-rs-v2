@@ -79,6 +79,8 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	arch/x86/compare258_sse.rs \
 	compress.rs \
 	crc32.rs \
+	crc32_comb.rs \
+	crc32_comb_tbl.rs \
 	crc32_p.rs \
 	crc32_tbl.rs \
 	arch/arm/crc32_acle.rs \
