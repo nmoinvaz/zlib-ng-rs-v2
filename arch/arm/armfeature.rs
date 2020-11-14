@@ -15,13 +15,25 @@ const HWCAP_NEON: c_ulong = 1 << 12;
 #[cfg(all(any(target_os = "linux", target_os = "android"), target_arch = "arm"))]
 const HWCAP2_CRC32: c_ulong = 1 << 4;
 
+#[cfg(all(target_os = "freebsd", target_arch = "aarch64"))]
+const ID_AA64ISAR0_CRC32_BASE: u64 = 1 << 16;
+#[cfg(all(target_os = "freebsd", target_arch = "aarch64"))]
+fn ID_AA64ISAR0_CRC32_VAL(x: u64) -> u64 {
+    x & (0xf << 16)
+}
+
 unsafe fn arm_has_crc32() -> c_int {
     #[cfg(all(any(target_os = "linux", target_os = "android"), target_arch = "arm"))]
     return (getauxval(AT_HWCAP2) & HWCAP2_CRC32 != 0) as c_int;
-    #[cfg(all(not(all(any(target_os = "linux", target_os = "android"), target_arch = "arm")), feature = "arm_nocheck_acle"))]
-    return 1;
-    #[cfg(all(not(all(any(target_os = "linux", target_os = "android"), target_arch = "arm")), not(feature = "arm_nocheck_acle")))]
-    return 0;
+    #[cfg(all(target_os = "freebsd", target_arch = "aarch64"))]
+    {
+        let id_aa64isar0_el1: u64;
+        core::arch::asm!("mrs {}, id_aa64isar0_el1", out(reg) id_aa64isar0_el1);
+        return (std::env::var_os("QEMU_EMULATING").is_none() &&
+            ID_AA64ISAR0_CRC32_VAL(id_aa64isar0_el1) >= ID_AA64ISAR0_CRC32_BASE) as c_int;
+    }
+    #[cfg(not(any(all(any(target_os = "linux", target_os = "android"), target_arch = "arm"), all(target_os = "freebsd", target_arch = "aarch64"))))]
+    return cfg!(feature = "arm_nocheck_acle") as c_int;
 }
 
 /* AArch64 has neon. */
