@@ -62,8 +62,7 @@ mandir=${mandir-'${prefix}/share/man'}
 STRIP=
 shared_ext='.so'
 shared=1
-with_sanitizers=0
-with_msan=0
+with_sanitizer=""
 with_fuzzers=0
 gzfileops=1
 compat=0
@@ -103,8 +102,7 @@ case "$1" in
       echo '    [--with-dfltcc-deflate]     Use DEFLATE CONVERSION CALL instruction for compression on IBM Z' | tee -a configure.log
       echo '    [--with-dfltcc-inflate]     Use DEFLATE CONVERSION CALL instruction for decompression on IBM Z' | tee -a configure.log
       echo '    [--force-sse2]              Assume SSE2 instructions are always available (disabled by default on x86, enabled on x86_64)' | tee -a configure.log
-      echo '    [--with-sanitizers]         Build with address sanitizer and all supported sanitizers other than memory sanitizer (disabled by default)' | tee -a configure.log
-      echo '    [--with-msan]               Build with memory sanitizer (disabled by default)' | tee -a configure.log
+      echo '    [--with-sanitizer]          Build with sanitizer (memory, address, undefined)' | tee -a configure.log
       echo '    [--with-fuzzers]            Build test/fuzz (disabled by default)' | tee -a configure.log
       echo '    [--native]                  Compiles with full instruction set supported on this host' | tee -a configure.log
         exit 0;;
@@ -122,8 +120,7 @@ case "$1" in
     -t | --static) shared=0; shift;;
     --zlib-compat) compat=1; shift;;
     --without-gzfileops) gzfileops=0; shift;;
-    --with-sanitizers) with_sanitizers=1; shift ;;
-    --with-msan) with_msan=1; shift ;;
+    --with-sanitizer=*) with_sanitizer=`echo $1 | sed 's/.*=//'`; shift ;;
     --with-fuzzers) with_fuzzers=1; shift ;;
     --cover) cover=1; shift;;
     -3* | --32) echo "ignored option: --32" | tee -a configure.log; shift;;
@@ -423,12 +420,8 @@ CARGOFLAGS="$CARGOFLAGS --features have_builtin_ctzll"
 cat > ztest$$.rs <<EOF
 fn main() {}
 EOF
-if test $with_sanitizers -eq 1; then
-    if test $with_msan -eq 1; then
-        echo "Error: --with-sanitizers and --with-msan cannot be used together"
-        exit 1
-    fi
-    echo -n "Checking for sanitizers... " | tee -a configure.log
+if test "$with_sanitizer" = "address"; then
+    echo -n "Checking for address sanitizer... " | tee -a configure.log
     sanitizers=""
     for san in address; do
         if try ${RUSTC-rustc} --edition 2024 -Zsanitizer=$san -o ztest$$ ztest$$.rs ; then
@@ -447,14 +440,35 @@ if test $with_sanitizers -eq 1; then
         echo No | tee -a configure.log
     fi
 
+    echo -n "Checking for leak sanitizer... " | tee -a configure.log
+    if try ${RUSTC-rustc} --edition 2024 -Zsanitizer=leak -o ztest$$ ztest$$.rs ; then
+        echo "-Zsanitizer=leak" | tee -a configure.log
+        RUSTFLAGS="$RUSTFLAGS -Zsanitizer=leak"
+    else
+        echo No | tee -a configure.log
+    fi
+
     echo >> configure.log
 fi
 
-if test $with_msan -eq 1; then
-    echo -n "Checking for MSan... " | tee -a configure.log
+if test "$with_sanitizer" = "memory"; then
+    echo -n "Checking for memory sanitizer... " | tee -a configure.log
     if try ${RUSTC-rustc} --edition 2024 -Zsanitizer=memory -o ztest$$ ztest$$.rs ; then
         echo "-Zsanitizer=memory" | tee -a configure.log
         RUSTFLAGS="$RUSTFLAGS -Zsanitizer=memory"
+    else
+        echo No | tee -a configure.log
+    fi
+
+    echo >> configure.log
+fi
+
+if test "$with_sanitizer" = "undefined"; then
+    echo -n "Checking for undefined behavior sanitizer... " | tee -a configure.log
+    # rustc has checks for some of these instead of a sanitizer
+    if try ${RUSTC-rustc} --edition 2024 -Coverflow-checks=on -Cdebug-assertions=on -o ztest$$ ztest$$.rs ; then
+        echo "-Coverflow-checks=on -Cdebug-assertions=on" | tee -a configure.log
+        RUSTFLAGS="$RUSTFLAGS -Coverflow-checks=on -Cdebug-assertions=on"
     else
         echo No | tee -a configure.log
     fi
