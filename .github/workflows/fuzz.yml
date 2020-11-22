@@ -23,7 +23,7 @@ jobs:
           -DCMAKE_BUILD_TYPE=Release \
           -DBUILD_SHARED_LIBS=OFF \
           -DWITH_FUZZERS=ON \
-          -DWITH_SANITIZERS=ON \
+          -DWITH_SANITIZER=Address \
           -DCMAKE_Rust_FLAGS="-C codegen-units=1 -C passes=sancov-module -C llvm-args=-sanitizer-coverage-level=4 -C llvm-args=-sanitizer-coverage-inline-8bit-counters -C llvm-args=-sanitizer-coverage-pc-table -C llvm-args=-sanitizer-coverage-trace-compares"
         cmake --build fuzz -j5
       env:
