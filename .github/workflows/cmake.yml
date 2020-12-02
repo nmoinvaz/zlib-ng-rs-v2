@@ -318,8 +318,9 @@ jobs:
 
           - name: macOS GCC
             os: macos-15-intel
-            compiler: gcc
+            compiler: gcc-14
             cmake-args: -DWITH_SANITIZER=Undefined
+            packages: gcc@14
             codecov: macos_gcc
 
     steps:
