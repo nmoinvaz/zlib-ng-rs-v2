@@ -16,7 +16,7 @@ Contents
 | compress.rs      | Compress a memory buffer                                       |
 | deflate.*        | Compress data using the deflate algorithm                      |
 | deflate_fast.rs  | Compress data using the deflate algorithm with fast strategy   |
-| deflate_medium.rs | Compress data using the deflate algorithm with medium stragety |
+| deflate_medium.rs | Compress data using the deflate algorithm with medium strategy |
 | deflate_slow.rs  | Compress data using the deflate algorithm with slow strategy   |
 | functable.*      | Struct containing function pointers to optimized functions     |
 | gzguts.rs        | Internal definitions for gzip operations                       |
