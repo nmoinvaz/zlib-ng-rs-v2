@@ -1,6 +1,10 @@
 use core::ffi::c_int;
 #[cfg(all(any(target_os = "linux", target_os = "android"), target_arch = "arm"))]
 use core::ffi::c_ulong;
+#[cfg(target_vendor = "apple")]
+use core::ffi::{c_char, c_void};
+#[cfg(target_vendor = "apple")]
+use core::ptr::null_mut;
 
 #[cfg(all(any(target_os = "linux", target_os = "android"), target_arch = "arm"))]
 unsafe extern "C" {
@@ -22,6 +26,11 @@ fn ID_AA64ISAR0_CRC32_VAL(x: u64) -> u64 {
     x & (0xf << 16)
 }
 
+#[cfg(target_vendor = "apple")]
+unsafe extern "C" {
+    fn sysctlbyname(name: *const c_char, oldp: *mut c_void, oldlenp: *mut usize, newp: *mut c_void, newlen: usize) -> c_int;
+}
+
 unsafe fn arm_has_crc32() -> c_int {
     #[cfg(all(any(target_os = "linux", target_os = "android"), target_arch = "arm"))]
     return (getauxval(AT_HWCAP2) & HWCAP2_CRC32 != 0) as c_int;
@@ -32,7 +41,14 @@ unsafe fn arm_has_crc32() -> c_int {
         return (std::env::var_os("QEMU_EMULATING").is_none() &&
             ID_AA64ISAR0_CRC32_VAL(id_aa64isar0_el1) >= ID_AA64ISAR0_CRC32_BASE) as c_int;
     }
-    #[cfg(not(any(all(any(target_os = "linux", target_os = "android"), target_arch = "arm"), all(target_os = "freebsd", target_arch = "aarch64"))))]
+    #[cfg(target_vendor = "apple")]
+    {
+        let mut hascrc32: c_int = 0;
+        let mut size: usize = size_of_val(&hascrc32);
+        return (sysctlbyname(c"hw.optional.armv8_crc32".as_ptr(), &raw mut hascrc32 as *mut c_void, &mut size, null_mut(), 0) == 0 &&
+            hascrc32 == 1) as c_int;
+    }
+    #[cfg(not(any(all(any(target_os = "linux", target_os = "android"), target_arch = "arm"), all(target_os = "freebsd", target_arch = "aarch64"), target_vendor = "apple")))]
     return cfg!(feature = "arm_nocheck_acle") as c_int;
 }
 
@@ -42,9 +58,16 @@ unsafe fn arm_has_crc32() -> c_int {
 unsafe fn arm_has_neon() -> c_int {
     #[cfg(all(any(target_os = "linux", target_os = "android"), target_arch = "arm"))]
     return (getauxval(AT_HWCAP) & HWCAP_NEON != 0) as c_int;
+    #[cfg(target_vendor = "apple")]
+    {
+        let mut hasneon: c_int = 0;
+        let mut size: usize = size_of_val(&hasneon);
+        return (sysctlbyname(c"hw.optional.neon".as_ptr(), &raw mut hasneon as *mut c_void, &mut size, null_mut(), 0) == 0 &&
+            hasneon == 1) as c_int;
+    }
     #[cfg(all(target_os = "windows", target_vendor = "uwp", target_arch = "arm"))]
     return 1; /* Always supported */
-    #[cfg(not(all(any(target_os = "linux", target_os = "android", all(target_os = "windows", target_vendor = "uwp")), target_arch = "arm")))]
+    #[cfg(not(any(target_vendor = "apple", all(any(target_os = "linux", target_os = "android", all(target_os = "windows", target_vendor = "uwp")), target_arch = "arm"))))]
     return cfg!(feature = "arm_nocheck_neon") as c_int;
 }
 
