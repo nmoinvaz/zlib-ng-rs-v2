@@ -1829,9 +1829,11 @@ pub unsafe fn check_match(s: *mut deflate_state, mut start: Pos, mut r#match: Po
     /* check that the match is indeed a match */
     if core::slice::from_raw_parts((*s).window.add(r#match as usize), length as usize) !=
         core::slice::from_raw_parts((*s).window.add(start as usize), length as usize) {
+        let mut i: i32 = 0;
         eprintln!(" start {}, match {}, length {}", start, r#match, length);
         loop {
-            eprint!("{}{}", *(*s).window.add(r#match as usize) as char, *(*s).window.add(start as usize) as char);
+            eprintln!("  {:03}: match [{:02x}] start [{:02x}]", i, *(*s).window.add(r#match as usize), *(*s).window.add(start as usize));
+            i += 1;
             r#match += 1;
             start += 1;
             length -= 1;
