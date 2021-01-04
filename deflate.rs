@@ -1826,6 +1826,13 @@ pub unsafe fn check_match(s: *mut deflate_state, mut start: Pos, mut r#match: Po
         eprintln!(" start {}, match {}, length {}", start, r#match, length);
         z_error(c"invalid match length");
     }
+    /* check that the match isn't at the beginning of the window and that it isn't at
+     * the same position as the start string
+     */
+    if r#match == 0 || r#match == start {
+        eprintln!(" start {}, match {}, length {}", start, r#match, length);
+        z_error(c"invalid match position");
+    }
     /* check that the match is indeed a match */
     if core::slice::from_raw_parts((*s).window.add(r#match as usize), length as usize) !=
         core::slice::from_raw_parts((*s).window.add(start as usize), length as usize) {
