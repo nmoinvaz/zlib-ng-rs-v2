@@ -188,10 +188,10 @@ fi
 case "$uname" in
 Linux* | linux* | GNU | GNU/* | solaris*)
            LDSHARED=${LDSHARED-"$CARGO rustc --crate-type cdylib"}
-           LDSHAREDFLAGS="-Clink-arg=-Wl,-soname,${LIBNAME}.so.2";;
+           LDSHAREDFLAGS="-Clink-arg=-Wl,-soname,${LIBNAME}.so.${VER1}";;
 *BSD | *bsd* | DragonFly)
            LDSHARED=${LDSHARED-"$CARGO rustc --crate-type cdylib"}
-           LDSHAREDFLAGS="-Clink-arg=-Wl,-soname,${LIBNAME}.so.2"
+           LDSHAREDFLAGS="-Clink-arg=-Wl,-soname,${LIBNAME}.so.${VER1}"
            LDCONFIG="ldconfig -m";;
 CYGWIN* | Cygwin* | cygwin*)
            shared_ext='.dll'
