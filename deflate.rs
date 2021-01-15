@@ -115,7 +115,7 @@ pub type Pos = u16;
  * save space in the various tables.
  */
 
-#[repr(C)]
+#[repr(C, align(8))]
 pub struct deflate_state {
     pub strm: *mut z_stream,    /* pointer back to this zlib stream */
     pub pending_buf: *mut c_uchar, /* output still pending */
@@ -205,7 +205,8 @@ pub struct deflate_state {
 
     pub nice_match: c_int, /* Stop searching when current match exceeds this */
 
-    #[cfg(feature = "x86_pclmulqdq_crc")]
+    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+    /* Only used if x86_pclmulqdq_crc is defined */
     pub crc0: [c_uint; 4 * 5],
 
                 /* used by trees.rs: */
@@ -261,16 +262,21 @@ pub struct deflate_state {
     pub matches: c_uint,     /* number of string matches in current block */
     pub insert: c_uint,      /* bytes at end of window left to insert */
 
-    #[cfg(feature = "zlib_debug")]
+    /* compressed_len and bits_sent are only used if zlib_debug is defined */
     pub compressed_len: c_ulong, /* total bit length of compressed file mod 2^32 */
-    #[cfg(feature = "zlib_debug")]
-    pub bits_sent: c_ulong, /* bit length of compressed data sent mod 2^32 */
+    pub bits_sent: c_ulong,      /* bit length of compressed data sent mod 2^32 */
+
+    /* Reserved for future use and alignment purposes */
+    pub reserved_p: *mut c_char,
 
     pub bi_buf: u64,
     /* Output buffer. bits are inserted starting at the bottom (least significant bits). */
 
     pub bi_valid: i32,
     /* Number of valid bits in bi_buf.  All bits above the last valid bit are always zero. */
+
+    /* Reserved for future use and alignment purposes */
+    pub reserved: [i32; 11],
 }
 
 impl deflate_state {
