@@ -130,5 +130,5 @@ jobs:
       env:
         CC: ${{ matrix.compiler }}
         CFLAGS: ${{ matrix.cflags }}
-        CHOST: ${{ matrix.chost || (runner.os == 'Linux' && 'x86_64-linux-gnu') || '' }}
+        CHOST: ${{ matrix.chost }}
         LDFLAGS: ${{ matrix.ldflags }}
