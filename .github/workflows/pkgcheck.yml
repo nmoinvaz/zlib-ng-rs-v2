@@ -73,6 +73,8 @@ jobs:
       if: runner.os == 'macOS'
       run: |
         brew install ninja ${{ matrix.packages }}
+      env:
+        HOMEBREW_NO_INSTALL_CLEANUP: 1
 
     - name: Setup Rust
       uses: ./.github/actions/setup_rust
