@@ -28,7 +28,7 @@ jobs:
             chost: arm-linux-gnueabihf
             compiler: arm-linux-gnueabihf-gcc
             cmake-args: -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-arm.cmake -DCMAKE_C_COMPILER_TARGET=arm-linux-gnueabihf
-            cflags: -U_TIME_BITS -mfpu=vfpv3-d16
+            cflags: -mfpu=vfpv3-d16
             packages: qemu-user gcc-arm-linux-gnueabihf libc6-dev-armhf-cross
 
           - name: Ubuntu GCC AARCH64
@@ -45,7 +45,6 @@ jobs:
             chost: powerpc-linux-gnu
             compiler: powerpc-linux-gnu-gcc
             cmake-args: -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-powerpc.cmake
-            cflags: -U_TIME_BITS
             packages: qemu-user gcc-powerpc-linux-gnu libc6-dev-powerpc-cross
 
           - name: Ubuntu GCC PPC64LE
@@ -74,6 +73,8 @@ jobs:
       if: runner.os == 'macOS'
       run: |
         brew install ninja ${{ matrix.packages }}
+      env:
+        HOMEBREW_NO_INSTALL_CLEANUP: 1
 
     - name: Setup Rust
       uses: ./.github/actions/setup_rust
