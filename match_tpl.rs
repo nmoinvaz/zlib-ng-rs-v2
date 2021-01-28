@@ -29,6 +29,7 @@ macro_rules! match_tpl {
             let mut mbase_end: *mut c_uchar;
             let prev: *const Pos = (*s).prev;
             let limit: Pos;
+            let early_exit: bool;
             let (mut chain_length, nice_match, mut best_len, mut offset): (u32, u32, u32, u32);
             let lookahead: u32 = (*s).lookahead;
             let mut scan_end: bestcmp_t;
@@ -81,6 +82,7 @@ macro_rules! match_tpl {
 
             /* Do not waste too much time if we already have a good match */
             chain_length = (*s).max_chain_length;
+            early_exit = (*s).level < EARLY_EXIT_TRIGGER_LEVEL;
             if best_len >= (*s).good_match {
                 chain_length >>= 2;
             }
@@ -167,7 +169,7 @@ macro_rules! match_tpl {
                         scan_end0 = *scan.add(offset as usize + 1);
                     }
                     mbase_end = mbase_start.add(offset as usize);
-                } else if UNLIKELY((*s).level < EARLY_EXIT_TRIGGER_LEVEL) {
+                } else if UNLIKELY(early_exit) {
                     /* The probability of finding a match later if we here is pretty low, so for
                      * performance it's best to outright stop here for the lower compression levels
                      */
