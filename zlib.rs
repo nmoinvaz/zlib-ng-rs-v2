@@ -32,7 +32,7 @@ use core::ffi::{CStr, c_char, c_int, c_uint, c_ulong, c_void};
 
 pub use crate::zconf::*;
 
-pub const ZLIBNG_VERSION: &CStr = c"2.0.0-RC1";
+pub const ZLIBNG_VERSION: &CStr = c"2.0.0-RC2";
 pub const ZLIBNG_VERNUM: c_int = 0x2000;
 pub const ZLIBNG_VER_MAJOR: c_int = 2;
 pub const ZLIBNG_VER_MINOR: c_int = 0;
