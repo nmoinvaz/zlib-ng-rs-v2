@@ -8,6 +8,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - name: Ubuntu 22.04 GCC
+            os: ubuntu-22.04
+            compiler: gcc
+
           - name: Ubuntu GCC
             os: ubuntu-latest
             compiler: gcc
@@ -253,6 +257,11 @@ jobs:
             packages: wine64 wine gcc-mingw-w64
              # Limit parallel test jobs to prevent wine errors
             parallels-jobs: 2
+
+          - name: Ubuntu 22.04 Clang
+            os: ubuntu-22.04
+            compiler: clang-14
+            # note: github preinstalls compilers now, see https://github.com/actions/virtual-environments/pull/369/
 
           - name: Ubuntu Clang
             os: ubuntu-latest
