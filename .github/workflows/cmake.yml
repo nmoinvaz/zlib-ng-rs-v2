@@ -82,6 +82,7 @@ jobs:
             rust-target: arm-unknown-linux-gnueabi
             compiler: arm-linux-gnueabi-gcc
             cmake-args: -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-arm.cmake -DCMAKE_C_COMPILER_TARGET=arm-linux-gnueabi -DZLIB_COMPAT=ON -DWITH_NEW_STRATEGIES=OFF -DWITH_OPTIM=OFF -DWITH_SANITIZER=Undefined
+            asan-options: detect_leaks=0
             packages: qemu-user gcc-arm-linux-gnueabi libc-dev-armel-cross
             qemu-run: qemu-arm
             codecov: ubuntu_gcc_armsf_compat_no_opt
@@ -118,6 +119,7 @@ jobs:
             rust-target: arm-unknown-linux-gnueabihf
             compiler: arm-linux-gnueabihf-gcc
             cmake-args: -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-arm.cmake -DCMAKE_C_COMPILER_TARGET=arm-linux-gnueabihf -DZLIB_COMPAT=ON -DWITH_NEW_STRATEGIES=OFF -DWITH_OPTIM=OFF -DWITH_SANITIZER=Undefined
+            asan-options: detect_leaks=0
             packages: qemu-user gcc-arm-linux-gnueabihf libc-dev-armel-cross
             qemu-run: qemu-arm
             codecov: ubuntu_gcc_armhf_compat_no_opt
@@ -167,6 +169,7 @@ jobs:
             rust-target: powerpc-unknown-linux-gnu
             compiler: powerpc-linux-gnu-gcc
             cmake-args: -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-powerpc.cmake
+            asan-options: detect_leaks=0
             packages: qemu-user gcc-powerpc-linux-gnu libc-dev-powerpc-cross
             qemu-run: qemu-ppc
             ldflags: -static
@@ -176,6 +179,7 @@ jobs:
             rust-target: powerpc64-unknown-linux-gnu
             compiler: powerpc64-linux-gnu-gcc
             cmake-args: -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-powerpc64.cmake
+            asan-options: detect_leaks=0
             packages: qemu-user gcc-powerpc64-linux-gnu libc-dev-ppc64-cross
             qemu-run: qemu-ppc64
             ldflags: -static
@@ -186,6 +190,7 @@ jobs:
             rust-target: powerpc64le-unknown-linux-gnu
             compiler: powerpc64le-linux-gnu-gcc
             cmake-args: -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-powerpc64le.cmake
+            asan-options: detect_leaks=0
             packages: qemu-user gcc-powerpc64le-linux-gnu libc-dev-ppc64el-cross
             qemu-run: qemu-ppc64le
             codecov: ubuntu_gcc_ppc64le
@@ -195,6 +200,7 @@ jobs:
             rust-target: sparc64-unknown-linux-gnu
             compiler: sparc64-linux-gnu-gcc
             cmake-args: -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-sparc64.cmake
+            asan-options: detect_leaks=0
             packages: qemu-user gcc-sparc64-linux-gnu libc-dev-sparc64-cross
             qemu-run: qemu-sparc64
             ldflags: -static
@@ -224,6 +230,7 @@ jobs:
             rust-target: s390x-unknown-linux-gnu
             compiler: s390x-linux-gnu-gcc
             cmake-args: -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-s390x.cmake -DZLIB_COMPAT=ON -DWITH_DFLTCC_DEFLATE=ON -DWITH_DFLTCC_INFLATE=ON -DWITH_SANITIZER=Undefined
+            asan-options: detect_leaks=0
             packages: qemu-user gcc-s390x-linux-gnu libc-dev-s390x-cross
             qemu-run: qemu-s390x
             ldflags: -static
