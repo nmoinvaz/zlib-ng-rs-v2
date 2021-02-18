@@ -683,23 +683,27 @@ macro_rules! CLEAR_HASH {
  * bit values at the expense of memory usage). We slide even when level == 0 to
  * keep the hash table consistent if we switch back to level > 0 later.
  */
-pub unsafe fn slide_hash_c(s: *mut deflate_state) {
-    let mut p: *mut Pos;
-    let mut n: c_uint;
-    let wsize: c_uint = (*s).w_size;
-
-    n = HASH_SIZE;
-    p = (*s).head.add(n as usize);
+#[inline]
+unsafe fn slide_hash_c_chain(table: *mut Pos, entries: u32, wsize: u16) {
     #[cfg(feature = "not_tweak_compiler")]
-    loop {
-        p = p.sub(1);
-        let m = *p as c_uint;
-        *p = if m >= wsize { (m - wsize) as Pos } else { 0 };
-        n -= 1;
-        if n == 0 {
-            break;
+    {
+        let mut table: *mut Pos = table.add(entries as usize);
+        let mut entries: u32 = entries;
+        loop {
+            table = table.sub(1);
+            let m = *table as c_uint;
+            *table = if m >= wsize as c_uint { (m - wsize as c_uint) as Pos } else { 0 };
+            /* If entries is not on any hash chain, prev[entries] is garbage but
+             * its value will never be used.
+             */
+            entries -= 1;
+            if entries == 0 {
+                break;
+            }
         }
     }
+    #[cfg(not(feature = "not_tweak_compiler"))]
+    {
     /* As of I make this change, gcc (4.8.*) isn't able to vectorize
      * this hot loop using saturated-subtraction on x86-64 architecture.
      * To avoid this defect, we can change the loop such that
@@ -708,42 +712,21 @@ pub unsafe fn slide_hash_c(s: *mut deflate_state) {
      *       choose type "Pos" (instead of 'unsigned int') for the
      *       variable to avoid unnecessary zero-extension.
      */
-    #[cfg(not(feature = "not_tweak_compiler"))]
-    {
-        let mut q: *mut Pos = p.sub(n as usize);
-        for _ in 0..n {
+        let mut q: *mut Pos = table;
+        for _ in 0..entries {
             let m: Pos = *q;
             let t: Pos = wsize as Pos;
             *q = if m >= t { m - t } else { 0 };
             q = q.add(1);
         }
     }
+}
 
-    n = wsize;
-    p = (*s).prev.add(n as usize);
-    #[cfg(feature = "not_tweak_compiler")]
-    loop {
-        p = p.sub(1);
-        let m = *p as c_uint;
-        *p = if m >= wsize { (m - wsize) as Pos } else { 0 };
-        /* If n is not on any hash chain, prev[n] is garbage but
-         * its value will never be used.
-         */
-        n -= 1;
-        if n == 0 {
-            break;
-        }
-    }
-    #[cfg(not(feature = "not_tweak_compiler"))]
-    {
-        let mut q: *mut Pos = p.sub(n as usize);
-        for _ in 0..n {
-            let m: Pos = *q;
-            let t: Pos = wsize as Pos;
-            *q = if m >= t { m - t } else { 0 };
-            q = q.add(1);
-        }
-    }
+pub unsafe fn slide_hash_c(s: *mut deflate_state) {
+    let wsize: c_uint = (*s).w_size;
+
+    slide_hash_c_chain((*s).head, HASH_SIZE, wsize as u16);
+    slide_hash_c_chain((*s).prev, wsize, wsize as u16);
 }
 
 /* ========================================================================= */
