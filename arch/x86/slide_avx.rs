@@ -14,43 +14,33 @@ use crate::deflate::*;
 use core::arch::x86::*;
 #[cfg(target_arch = "x86_64")]
 use core::arch::x86_64::*;
-use core::ffi::c_uint;
+
+#[inline]
+#[target_feature(enable = "avx2")]
+unsafe fn slide_hash_avx2_chain(mut table: *mut Pos, mut entries: u32, wsize: __m256i) {
+    table = table.add(entries as usize);
+    table = table.wrapping_sub(16);
+
+    loop {
+        let (value, result): (__m256i, __m256i);
+
+        value = _mm256_loadu_si256(table as *const __m256i);
+        result = _mm256_subs_epu16(value, wsize);
+        _mm256_storeu_si256(table as *mut __m256i, result);
+
+        table = table.wrapping_sub(16);
+        entries -= 16;
+        if entries == 0 {
+            break;
+        }
+    }
+}
 
 #[target_feature(enable = "avx2")]
 pub unsafe fn slide_hash_avx2(s: *mut deflate_state) {
-    let mut p: *mut Pos;
-    let mut n: c_uint;
     let wsize: u16 = (*s).w_size as u16;
     let ymm_wsize: __m256i = _mm256_set1_epi16(wsize as i16);
 
-    n = HASH_SIZE;
-    p = (*s).head.add(n as usize).wrapping_sub(16);
-    loop {
-        let (value, result): (__m256i, __m256i);
-
-        value = _mm256_loadu_si256(p as *const __m256i);
-        result = _mm256_subs_epu16(value, ymm_wsize);
-        _mm256_storeu_si256(p as *mut __m256i, result);
-        p = p.wrapping_sub(16);
-        n -= 16;
-        if n == 0 {
-            break;
-        }
-    }
-
-    n = wsize as c_uint;
-    p = (*s).prev.add(n as usize).wrapping_sub(16);
-    loop {
-        let (value, result): (__m256i, __m256i);
-
-        value = _mm256_loadu_si256(p as *const __m256i);
-        result = _mm256_subs_epu16(value, ymm_wsize);
-        _mm256_storeu_si256(p as *mut __m256i, result);
-
-        p = p.wrapping_sub(16);
-        n -= 16;
-        if n == 0 {
-            break;
-        }
-    }
+    slide_hash_avx2_chain((*s).head, HASH_SIZE, ymm_wsize);
+    slide_hash_avx2_chain((*s).prev, wsize as u32, ymm_wsize);
 }
