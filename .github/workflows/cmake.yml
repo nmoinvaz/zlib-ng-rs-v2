@@ -252,7 +252,7 @@ jobs:
             cmake-args: -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-mingw-x86_64.cmake
             packages: wine64 wine gcc-mingw-w64
              # Limit parallel test jobs to prevent wine errors
-            parallels-jobs: 3
+            parallels-jobs: 2
 
           - name: Ubuntu Clang
             os: ubuntu-latest
