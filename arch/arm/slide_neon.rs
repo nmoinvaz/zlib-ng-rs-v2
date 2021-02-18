@@ -16,7 +16,7 @@ use core::ffi::c_uint;
 /* SIMD version of hash_chain rebase */
 #[cfg(target_arch = "aarch64")]
 #[inline(always)]
-unsafe fn slide_hash_chain(table: *mut Pos, entries: c_uint, window_size: u16) {
+unsafe fn slide_hash_neon_chain(table: *mut Pos, entries: u32, wsize: u16) {
     let v: uint16x8_t;
     let mut p: *mut u16;
     let mut n: usize;
@@ -25,7 +25,7 @@ unsafe fn slide_hash_chain(table: *mut Pos, entries: c_uint, window_size: u16) {
     Assert!(size % size_of::<uint16x8_t>() * 8 == 0, c"hash table size err");
 
     Assert!(size_of::<Pos>() == 2, c"Wrong Pos size");
-    v = vdupq_n_u16(window_size);
+    v = vdupq_n_u16(wsize);
 
     p = table;
     n = size / (size_of::<uint16x8_t>() * 8);
@@ -43,7 +43,7 @@ unsafe fn slide_hash_chain(table: *mut Pos, entries: c_uint, window_size: u16) {
 
 #[cfg(target_arch = "arm")]
 #[inline(always)]
-unsafe fn slide_hash_chain(table: *mut Pos, entries: c_uint, window_size: u16) {
+unsafe fn slide_hash_neon_chain(table: *mut Pos, entries: u32, wsize: u16) {
     /* The intrinsics of core::arch::arm are not stable yet. */
     let mut p: *mut [u16; 64];
     let mut n: usize;
@@ -57,7 +57,7 @@ unsafe fn slide_hash_chain(table: *mut Pos, entries: c_uint, window_size: u16) {
     n = size / (16 * 8);
     loop {
         for h in &mut *p {
-            *h = h.saturating_sub(window_size);
+            *h = h.saturating_sub(wsize);
         }
         p = p.add(1);
         n -= 1;
@@ -70,6 +70,6 @@ unsafe fn slide_hash_chain(table: *mut Pos, entries: c_uint, window_size: u16) {
 pub unsafe fn slide_hash_neon(s: *mut deflate_state) {
     let wsize: c_uint = (*s).w_size;
 
-    slide_hash_chain((*s).head, HASH_SIZE, wsize as u16);
-    slide_hash_chain((*s).prev, wsize, wsize as u16);
+    slide_hash_neon_chain((*s).head, HASH_SIZE, wsize as u16);
+    slide_hash_neon_chain((*s).prev, wsize, wsize as u16);
 }
