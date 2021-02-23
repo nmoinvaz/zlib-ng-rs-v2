@@ -191,6 +191,6 @@ pub unsafe fn adler32_power8(adler: u32, mut buf: *const c_uchar, mut len: usize
     s1 = vs1[0] % BASE;
     s2 = vs2[0] % BASE;
 
-    /* Process tail (len < 16).and return  */
+    /* Process tail (len < 16).  */
     adler32_len_16(s1, buf, len, s2)
 }
