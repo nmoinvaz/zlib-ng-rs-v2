@@ -108,15 +108,6 @@ pub unsafe fn adler32_avx2(mut adler: u32, mut buf: *const c_uchar, mut len: usi
         s2.0[7] = sum2;
     }
 
-    while len != 0 {
-        len -= 1;
-        adler += *buf as u32;
-        buf = buf.add(1);
-        sum2 += adler;
-    }
-    adler %= BASE;
-    sum2 %= BASE;
-
-    /* return recombined sums */
-    adler | (sum2 << 16)
+    /* Process tail (len < 16).  */
+    adler32_len_16(adler, buf, len, sum2)
 }
