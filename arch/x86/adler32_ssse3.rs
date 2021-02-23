@@ -109,15 +109,6 @@ pub unsafe fn adler32_ssse3(mut adler: u32, mut buf: *const c_uchar, mut len: us
         s2.0[3] = sum2;
     }
 
-    while len != 0 {
-        len -= 1;
-        adler += *buf as u32;
-        buf = buf.add(1);
-        sum2 += adler;
-    }
-    adler %= BASE;
-    sum2 %= BASE;
-
-    /* return recombined sums */
-    adler | (sum2 << 16)
+    /* Process tail (len < 16).  */
+    adler32_len_16(adler, buf, len, sum2)
 }
