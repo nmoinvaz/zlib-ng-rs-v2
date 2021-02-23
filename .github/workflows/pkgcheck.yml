@@ -59,6 +59,12 @@ jobs:
             os: macos-15-intel
             compiler: clang
 
+          - name: macOS Clang Native
+            os: macos-15-intel
+            compiler: clang
+            cmake-args: -DWITH_NATIVE_INSTRUCTIONS=ON
+            configure-args: --native
+
     steps:
     - name: Checkout repository
       uses: actions/checkout@v1
