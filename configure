@@ -147,6 +147,15 @@ CARGO=${CARGO-cargo}
 if test $native -eq 1 && test $cover -eq 0; then
   RUSTFLAGS="$RUSTFLAGS -Ctarget-cpu=native"
 fi
+
+# With --native the processor has to have the features
+native_has() {
+  test $native -eq 0 && return
+  for feature in $*; do
+    ${RUSTC-rustc} -Ctarget-cpu=native --print cfg | grep "\"$feature\"" > /dev/null || return 1
+  done
+}
+
 CARGOFLAGS=${CARGOFLAGS-"--release"}
 cross=0
 case "$CARGOFLAGS" in
@@ -514,7 +523,7 @@ fn main() {
     unsafe { hadd() };
 }
 EOF
-if try ${RUSTC-rustc} ztest$$.rs; then
+if native_has ssse3 && try ${RUSTC-rustc} ztest$$.rs; then
   echo "Checking for SSSE3 intrinsics ... Yes." | tee -a configure.log
   HAVE_SSSE3_INTRIN=1
 else
@@ -560,7 +569,7 @@ fn main() {
     unsafe { crc() };
 }
 EOF
-    if try ${RUSTC-rustc} ztest$$.rs; then
+    if native_has sse4.2 && try ${RUSTC-rustc} ztest$$.rs; then
       echo "Checking for SSE4.2 CRC intrinsics ... Yes." | tee -a configure.log
       HAVE_SSE42CRC_INTRIN=1
     else
@@ -588,7 +597,7 @@ fn main() {
     unsafe { cmpestri() };
 }
 EOF
-    if try ${RUSTC-rustc} ztest$$.rs; then
+    if native_has sse4.2 && try ${RUSTC-rustc} ztest$$.rs; then
       echo "Checking for SSE4.2 compare string intrinsics ... Yes." | tee -a configure.log
       HAVE_SSE42CMPSTR_INTRIN=1
     else
@@ -616,7 +625,7 @@ fn main() {
     unsafe { clmul() };
 }
 EOF
-    if try ${RUSTC-rustc} ztest$$.rs; then
+    if native_has pclmulqdq && try ${RUSTC-rustc} ztest$$.rs; then
       echo "Checking for PCLMULQDQ intrinsics ... Yes." | tee -a configure.log
       HAVE_PCLMULQDQ_INTRIN=1
     else
@@ -653,7 +662,7 @@ fn main() {
     unsafe { subs() };
 }
 EOF
-    if try ${RUSTC-rustc} ztest$$.rs; then
+    if native_has avx2 && try ${RUSTC-rustc} ztest$$.rs; then
       echo "Checking for AVX2 intrinsics ... Yes." | tee -a configure.log
       HAVE_AVX2_INTRIN=1
     else
