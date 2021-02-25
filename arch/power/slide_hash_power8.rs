@@ -9,7 +9,7 @@ use core::arch::asm;
 use core::ffi::c_uint;
 
 #[inline]
-unsafe fn slide_hash_power8_chain(mut table: *mut Pos, entries: u32, wsize: u16) {
+unsafe fn slide_hash_chain(mut table: *mut Pos, entries: u32, wsize: u16) {
     let vw: [Pos; 8];
     let chunks: c_uint;
 
@@ -56,6 +56,6 @@ unsafe fn slide_hash_power8_chain(mut table: *mut Pos, entries: u32, wsize: u16)
 pub unsafe fn slide_hash_power8(s: *mut deflate_state) {
     let wsize: u16 = (*s).w_size as u16;
 
-    slide_hash_power8_chain((*s).head, HASH_SIZE, wsize);
-    slide_hash_power8_chain((*s).prev, wsize as u32, wsize);
+    slide_hash_chain((*s).head, HASH_SIZE, wsize);
+    slide_hash_chain((*s).prev, wsize as u32, wsize);
 }
