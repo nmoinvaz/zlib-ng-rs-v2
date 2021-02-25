@@ -17,7 +17,7 @@ use core::arch::x86_64::*;
 
 #[inline]
 #[target_feature(enable = "avx2")]
-unsafe fn slide_hash_avx2_chain(mut table: *mut Pos, mut entries: u32, wsize: __m256i) {
+unsafe fn slide_hash_chain(mut table: *mut Pos, mut entries: u32, wsize: __m256i) {
     table = table.add(entries as usize);
     table = table.wrapping_sub(16);
 
@@ -41,6 +41,6 @@ pub unsafe fn slide_hash_avx2(s: *mut deflate_state) {
     let wsize: u16 = (*s).w_size as u16;
     let ymm_wsize: __m256i = _mm256_set1_epi16(wsize as i16);
 
-    slide_hash_avx2_chain((*s).head, HASH_SIZE, ymm_wsize);
-    slide_hash_avx2_chain((*s).prev, wsize as u32, ymm_wsize);
+    slide_hash_chain((*s).head, HASH_SIZE, ymm_wsize);
+    slide_hash_chain((*s).prev, wsize as u32, ymm_wsize);
 }
