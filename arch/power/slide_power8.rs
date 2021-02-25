@@ -36,7 +36,7 @@ unsafe fn slide_hash_chain(mut table: *mut Pos, entries: u32, wsize: u16) {
         "lxvd2x 32, 0, {vp}",
         /* This is equivalent to: m >= wsize ? m - wsize : 0
          * Since we are using a saturated unsigned subtraction, any
-         * values that are > wsize will be set to 0, while the others
+         * values that are <= wsize will be set to 0, while the others
          * will be subtracted by wsize. */
         "vsubuhs 0, 0, 1",
         "stxvd2x 32, 0, {vp}",
