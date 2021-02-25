@@ -25,8 +25,6 @@ unsafe fn slide_hash_chain(mut table: *mut Pos, entries: u32, wsize: u16) {
     chunks = entries >> 3;
     Assert!(entries % 8 == 0, c"Weird hash table size!");
 
-    /* This type casting is safe since wsize is always <= 64KB
-     * as defined by deflateInit2_() and Posf == unsigned short */
     vw = [wsize; 8];
 
     asm!(
