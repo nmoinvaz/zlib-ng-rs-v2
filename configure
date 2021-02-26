@@ -78,12 +78,12 @@ case "$1" in
       echo '    [--with-fuzzers]            Build test/fuzz (disabled by default)' | tee -a configure.log
       echo '    [--native]                  Compiles with full instruction set supported on this host' | tee -a configure.log
         exit 0;;
-    -p*=* | --prefix=*) prefix=`echo $1 | sed 's/.*=//'`; shift;;
-    -e*=* | --eprefix=*) exec_prefix=`echo $1 | sed 's/.*=//'`; shift;;
-    -l*=* | --libdir=*) libdir=`echo $1 | sed 's/.*=//'`; shift;;
-    --sharedlibdir=*) sharedlibdir=`echo $1 | sed 's/.*=//'`; shift;;
-    -i*=* | --includedir=*) includedir=`echo $1 | sed 's/.*=//'`;shift;;
-    -u*=* | --uname=*) uname=`echo $1 | sed 's/.*=//'`;shift;;
+    -p*=* | --prefix=*) prefix=$(echo $1 | sed 's/.*=//'); shift;;
+    -e*=* | --eprefix=*) exec_prefix=$(echo $1 | sed 's/.*=//'); shift;;
+    -l*=* | --libdir=*) libdir=$(echo $1 | sed 's/.*=//'); shift;;
+    --sharedlibdir=*) sharedlibdir=$(echo $1 | sed 's/.*=//'); shift;;
+    -i*=* | --includedir=*) includedir=$(echo $1 | sed 's/.*=//');shift;;
+    -u*=* | --uname=*) uname=$(echo $1 | sed 's/.*=//');shift;;
     -p* | --prefix) prefix="$2"; shift; shift;;
     -e* | --eprefix) exec_prefix="$2"; shift; shift;;
     -l* | --libdir) libdir="$2"; shift; shift;;
@@ -92,7 +92,7 @@ case "$1" in
     -t | --static) shared=0; shift;;
     --zlib-compat) compat=1; shift;;
     --without-gzfileops) gzfileops=0; shift;;
-    --with-sanitizer=*) with_sanitizer=`echo $1 | sed 's/.*=//'`; shift ;;
+    --with-sanitizer=*) with_sanitizer=$(echo $1 | sed 's/.*=//'); shift ;;
     --with-fuzzers) with_fuzzers=1; shift ;;
     --cover) cover=1; shift;;
     -3* | --32) echo "ignored option: --32" | tee -a configure.log; shift;;
@@ -122,11 +122,11 @@ fi
 CARGOFLAGS=${CARGOFLAGS-"--release"}
 cross=0
 case "$CARGOFLAGS" in
-*--target[\ =]*) ARCH=`echo "$CARGOFLAGS" | sed -e 's/.*--target[ =]*\([^-]*\)-.*/\1/'`
+*--target[\ =]*) ARCH=$(echo "$CARGOFLAGS" | sed -e 's/.*--target[ =]*\([^-]*\)-.*/\1/')
   cross=1;;
-*)              ARCH=`uname -m`
+*)              ARCH=$(uname -m)
 # Re-check arch, since the default target of rustc can differ
-  RUST_ARCH=`${RUSTC-rustc} -vV | sed -n 's/^host: \([^-]*\).*/\1/p'`
+  RUST_ARCH=$(${RUSTC-rustc} -vV | sed -n 's/^host: \([^-]*\).*/\1/p')
   case $RUST_ARCH in
     i386 | i486 | i586 | i686 | x86_64) ARCH=$RUST_ARCH;;
     aarch64 | aarch64_be) ARCH=aarch64;;
@@ -155,15 +155,15 @@ STATICLIB=${LIBNAME}.a
 
 # extract zlib version numbers from zlib.rs
 if test $compat -eq 0; then
-  VER=`sed -n -e '/ZLIBNG_VERSION:/s/.*"\(.*\)".*/\1/p' < $SRCDIR/zlib.rs`
-  VER3=`sed -n -e '/ZLIBNG_VERSION:/s/.*"\([0-9]*\\.[0-9]*\\.[0-9]*\).*/\1/p' < $SRCDIR/zlib.rs`
-  VER2=`sed -n -e '/ZLIBNG_VERSION:/s/.*"\([0-9]*\\.[0-9]*\)\\..*/\1/p' < $SRCDIR/zlib.rs`
-  VER1=`sed -n -e '/ZLIBNG_VERSION:/s/.*"\([0-9]*\)\\..*/\1/p' < $SRCDIR/zlib.rs`
+  VER=$(sed -n -e '/ZLIBNG_VERSION:/s/.*"\(.*\)".*/\1/p' < $SRCDIR/zlib.rs)
+  VER3=$(sed -n -e '/ZLIBNG_VERSION:/s/.*"\([0-9]*\.[0-9]*\.[0-9]*\).*/\1/p' < $SRCDIR/zlib.rs)
+  VER2=$(sed -n -e '/ZLIBNG_VERSION:/s/.*"\([0-9]*\.[0-9]*\)\..*/\1/p' < $SRCDIR/zlib.rs)
+  VER1=$(sed -n -e '/ZLIBNG_VERSION:/s/.*"\([0-9]*\)\..*/\1/p' < $SRCDIR/zlib.rs)
 else
-  VER=`sed -n -e '/ZLIB_VERSION:/s/.*"\(.*\)".*/\1/p' < $SRCDIR/zlib.rs`
-  VER3=`sed -n -e '/ZLIB_VERSION:/s/.*"\([0-9]*\\.[0-9]*\\.[0-9]*\).*/\1/p' < $SRCDIR/zlib.rs`
-  VER2=`sed -n -e '/ZLIB_VERSION:/s/.*"\([0-9]*\\.[0-9]*\)\\..*/\1/p' < $SRCDIR/zlib.rs`
-  VER1=`sed -n -e '/ZLIB_VERSION:/s/.*"\([0-9]*\)\\..*/\1/p' < $SRCDIR/zlib.rs`
+  VER=$(sed -n -e '/ZLIB_VERSION:/s/.*"\(.*\)".*/\1/p' < $SRCDIR/zlib.rs)
+  VER3=$(sed -n -e '/ZLIB_VERSION:/s/.*"\([0-9]*\.[0-9]*\.[0-9]*\).*/\1/p' < $SRCDIR/zlib.rs)
+  VER2=$(sed -n -e '/ZLIB_VERSION:/s/.*"\([0-9]*\.[0-9]*\)\..*/\1/p' < $SRCDIR/zlib.rs)
+  VER1=$(sed -n -e '/ZLIB_VERSION:/s/.*"\([0-9]*\)\..*/\1/p' < $SRCDIR/zlib.rs)
 fi
 
 # if --zlib-compat was requested
@@ -183,7 +183,7 @@ if test "$SRCDIR" != "$BUILDDIR"; then
 fi
 TARGET=${TARGET-"target/release"}
 if test -z "$uname"; then
-  uname=`(uname -s || echo unknown) 2>/dev/null`
+  uname=$((uname -s || echo unknown) 2>/dev/null)
 fi
 case "$uname" in
 Linux* | linux* | GNU | GNU/* | solaris*)
@@ -280,7 +280,7 @@ if (${RUSTC-rustc} ztest$$.rs) 2>/dev/null; then
   try()
   {
     show $*
-    test "`( $* ) 2>&1 | tee -a configure.log`" = ""
+    test "$(\( $* \) 2>&1 | tee -a configure.log)" = ""
   }
   echo - using any output from compiler to indicate an error >> configure.log
 else
