@@ -33,13 +33,9 @@ macro_rules! DO16 {
 #[inline]
 pub unsafe fn adler32_len_1(mut adler: u32, buf: *const c_uchar, mut sum2: u32) -> u32 {
     adler += *buf as u32;
-    if adler >= BASE {
-        adler -= BASE;
-    }
+    adler %= BASE;
     sum2 += adler;
-    if sum2 >= BASE {
-        sum2 -= BASE;
-    }
+    sum2 %= BASE;
     adler | (sum2 << 16)
 }
 
@@ -51,9 +47,7 @@ pub unsafe fn adler32_len_16(mut adler: u32, mut buf: *const c_uchar, mut len: u
         buf = buf.add(1);
         sum2 += adler;
     }
-    if adler >= BASE {
-        adler -= BASE;
-    }
+    adler %= BASE;
     sum2 %= BASE; /* only added so many BASE's */
     adler | (sum2 << 16)
 }
