@@ -71,7 +71,7 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
             if UNLIKELY((*s).pending + ((BIT_BUF_SIZE + 7) >> 3) >= (*s).pending_buf_size) {
                 flush_pending((*s).strm);
                 if (*(*s).strm).avail_out == 0 {
-                    return if last != 0 && (*(*s).strm).avail_in == 0 { finish_started } else { need_more };
+                    return if last != 0 && (*(*s).strm).avail_in == 0 && (*s).bi_valid == 0 { finish_started } else { need_more };
                 }
             }
 
