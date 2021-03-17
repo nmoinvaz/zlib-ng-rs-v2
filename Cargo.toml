@@ -58,6 +58,10 @@ name = "deflate_quick_bi_valid"
 path = "test/deflate_quick_bi_valid.rs"
 
 [[bin]]
+name = "deflate_quick_block_open"
+path = "test/deflate_quick_block_open.rs"
+
+[[bin]]
 name = "checksum_fuzzer"
 path = "test/fuzz/checksum_fuzzer.rs"
 test = false
