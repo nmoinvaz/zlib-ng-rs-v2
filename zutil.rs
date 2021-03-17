@@ -186,7 +186,7 @@ pub static z_errmsg: [&CStr; 10] = [ /* indexed by 2-zlib_error */
 ];
 
 #[unsafe(no_mangle)]
-pub static zlibng_string: [u8; 32] = *b" zlib-ng 2.0.0 forked from zlib\0";
+pub static zlibng_string: [u8; 32] = *b" zlib-ng 2.0.1 forked from zlib\0";
 
 #[cfg(feature = "zlib_compat")]
 #[unsafe(no_mangle)]
