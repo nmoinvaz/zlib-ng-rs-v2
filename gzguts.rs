@@ -162,7 +162,10 @@ pub const DEF_MEM_LEVEL: c_int = if MAX_MEM_LEVEL >= 8 { 8 } else { MAX_MEM_LEVE
 
 /* default i/o buffer size -- double this for output when reading (this and
    twice this must be able to fit in an unsigned type) */
+#[cfg(not(feature = "with_reduced_mem"))]
 pub const GZBUFSIZE: c_uint = 131072;
+#[cfg(feature = "with_reduced_mem")]
+pub const GZBUFSIZE: c_uint = 8192;
 
 /* gzip modes, also provide a little integrity check on the passed structure */
 pub const GZ_NONE: c_int = 0;
