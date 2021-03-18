@@ -62,6 +62,10 @@ name = "deflate_quick_block_open"
 path = "test/deflate_quick_block_open.rs"
 
 [[bin]]
+name = "hash_head_0"
+path = "test/hash_head_0.rs"
+
+[[bin]]
 name = "checksum_fuzzer"
 path = "test/fuzz/checksum_fuzzer.rs"
 test = false
