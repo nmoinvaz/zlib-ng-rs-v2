@@ -54,7 +54,7 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
         match_len = MIN_MATCH - 1;
         dist = (*s).strstart as i64 - hash_head as i64;
 
-        if dist <= MAX_DIST!(s) as i64 && dist > 0 && (*s).prev_length < (*s).max_lazy_match {
+        if dist <= MAX_DIST!(s) as i64 && dist > 0 && (*s).prev_length < (*s).max_lazy_match && hash_head != 0 {
             /* To simplify the code, we prevent matches with the string
              * of window index 0 (in particular we have to avoid a match
              * of the string with itself at the start of the input file).
