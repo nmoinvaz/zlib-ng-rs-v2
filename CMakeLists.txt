@@ -56,6 +56,7 @@ option(ZLIB_COMPAT "Compile with zlib compatible API" OFF)
 option(ZLIB_ENABLE_TESTS "Build test binaries" ON)
 option(WITH_FUZZERS "Build test/fuzz" OFF)
 option(WITH_OPTIM "Build with optimisation" ON)
+option(WITH_REDUCED_MEM "Reduced memory usage for special cases (reduces performance)" ON)
 option(WITH_NEW_STRATEGIES "Use new strategies" ON)
 option(WITH_NATIVE_INSTRUCTIONS
     "Instruct the compiler to use the full instruction set on this host (rustc -C target-cpu=native)" OFF)
@@ -87,6 +88,7 @@ endif()
 option(INSTALL_UTILS "Copy minigzip and minideflate during install" OFF)
 
 mark_as_advanced(FORCE
+    WITH_REDUCED_MEM
     WITH_ACLE WITH_NEON
     WITH_DFLTCC_DEFLATE
     WITH_DFLTCC_INFLATE
@@ -241,6 +243,13 @@ endif()
 if(WITH_INFLATE_ALLOW_INVALID_DIST)
     add_feature(inflate_allow_invalid_distance_toofar_arrr)
     message(STATUS "Inflate zero data for invalid distances enabled")
+endif()
+#
+# Enable reduced memory configuration
+#
+if(WITH_REDUCED_MEM)
+    add_feature(with_reduced_mem)
+    message(STATUS "Configured for reduced memory environment")
 endif()
 
 
