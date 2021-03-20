@@ -1,0 +1,51 @@
+# detect-intrinsics.cmake -- Detect compiler intrinsics support
+# Licensed under the Zlib license, see LICENSE.md for details
+
+macro(check_acle_intrinsics)
+    # Check whether compiler supports ACLE flag
+    check_target_feature(crc HAVE_ACLE_INTRIN)
+endmacro()
+
+macro(check_avx2_intrinsics)
+    # Check whether compiler supports AVX2 intrinics
+    check_target_feature(avx2,bmi2 HAVE_AVX2_INTRIN)
+endmacro()
+
+macro(check_neon_intrinsics)
+    # Check whether compiler supports NEON flag
+    check_target_feature(neon MFPU_NEON_AVAILABLE)
+endmacro()
+
+macro(check_pclmulqdq_intrinsics)
+    # Check whether compiler supports PCLMULQDQ intrinsics
+    if(NOT (APPLE AND "${ARCH}" MATCHES "i386"))
+        # The pclmul code currently crashes on Mac in 32bit mode. Avoid for now.
+        check_target_feature(pclmulqdq HAVE_PCLMULQDQ_INTRIN)
+    else()
+        set(HAVE_PCLMULQDQ_INTRIN OFF)
+    endif()
+endmacro()
+
+macro(check_power8_intrinsics)
+    # Check if we have what we need for POWER8 optimizations
+    check_target_feature(power8-vector HAVE_POWER8_INTRIN)
+endmacro()
+
+macro(check_sse2_intrinsics)
+    # Check whether compiler supports SSE2 instrinics
+    check_target_feature(sse2 HAVE_SSE2_INTRIN)
+endmacro()
+
+macro(check_ssse3_intrinsics)
+    # Check whether compiler supports SSSE3 intrinsics
+    check_target_feature(ssse3 HAVE_SSSE3_INTRIN)
+endmacro()
+
+macro(check_sse4_intrinsics)
+    # Check whether compiler supports SSE4 CRC inline asm
+    check_target_feature(sse4.2 HAVE_SSE42CRC_INLINE_ASM)
+    # Check whether compiler supports SSE4 CRC intrinsics
+    check_target_feature(sse4.2 HAVE_SSE42CRC_INTRIN)
+    # Check whether compiler supports SSE4.2 compare string instrinics
+    check_target_feature(sse4.2 HAVE_SSE42CMPSTR_INTRIN)
+endmacro()

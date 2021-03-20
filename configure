@@ -459,173 +459,9 @@ if test "$with_sanitizer" = "undefined"; then
     echo >> configure.log
 fi
 
-# Check for SSE2 intrinsics
-case "$ARCH" in
-  i386 | i486 | i586 | i686 | x86_64)
-    cat > ztest$$.rs <<EOF
-#[cfg(target_arch = "x86")]
-use std::arch::x86::*;
-#[cfg(target_arch = "x86_64")]
-use std::arch::x86_64::*;
-fn main() {
-    let _zero = unsafe { _mm_setzero_si128() };
-}
-EOF
-    if try ${RUSTC-rustc} ztest$$.rs; then
-      echo "Checking for SSE2 intrinsics ... Yes." | tee -a configure.log
-      HAVE_SSE2_INTRIN=1
-    else
-      echo "Checking for SSE2 intrinsics ... No." | tee -a configure.log
-      HAVE_SSE2_INTRIN=0
-    fi
-    ;;
-esac
-
-# Check for SSSE3 intrinsics
-case "$ARCH" in
-  i386 | i486 | i586 | i686 | x86_64)
-    cat > ztest$$.rs <<EOF
-#[cfg(target_arch = "x86")]
-use std::arch::x86::*;
-#[cfg(target_arch = "x86_64")]
-use std::arch::x86_64::*;
-#[target_feature(enable = "ssse3")]
-fn hadd() {
-    let u = _mm_set1_epi32(1);
-    let v = _mm_set1_epi32(2);
-    let _w = _mm_hadd_epi32(u, v);
-}
-fn main() {
-    unsafe { hadd() };
-}
-EOF
-    if native_has ssse3 && try ${RUSTC-rustc} ztest$$.rs; then
-      echo "Checking for SSSE3 intrinsics ... Yes." | tee -a configure.log
-      HAVE_SSSE3_INTRIN=1
-    else
-      echo "Checking for SSSE3 intrinsics ... No." | tee -a configure.log
-      HAVE_SSSE3_INTRIN=0
-    fi
-    ;;
-esac
-
-# Check for SSE4.2 CRC inline assembly
-case "$ARCH" in
-  i386 | i486 | i586 | i686 | x86_64)
-    cat > ztest$$.rs <<EOF
-use std::arch::asm;
-fn main() {
-    let val: u32 = 0;
-    let mut h: u32 = 0;
-    unsafe { asm!("crc32 {0:e}, {1:e}", inout(reg) h, in(reg) val) };
-    std::process::exit(h as i32);
-}
-EOF
-    if try ${RUSTC-rustc} ztest$$.rs; then
-      echo "Checking for SSE4.2 CRC inline assembly ... Yes." | tee -a configure.log
-      HAVE_SSE42CRC_INLINE_ASM=1
-    else
-      echo "Checking for SSE4.2 CRC inline assembly ... No." | tee -a configure.log
-      HAVE_SSE42CRC_INLINE_ASM=0
-    fi
-    ;;
-esac
-
-# Check for SSE4.2 CRC intrinsics
-case "$ARCH" in
-  i386 | i486 | i586 | i686 | x86_64)
-    cat > ztest$$.rs <<EOF
-#[cfg(target_arch = "x86")]
-use std::arch::x86::*;
-#[cfg(target_arch = "x86_64")]
-use std::arch::x86_64::*;
-#[target_feature(enable = "sse4.2")]
-fn crc() {
-    let _crc = _mm_crc32_u8(0, b'c');
-}
-fn main() {
-    unsafe { crc() };
-}
-EOF
-    if native_has sse4.2 && try ${RUSTC-rustc} ztest$$.rs; then
-      echo "Checking for SSE4.2 CRC intrinsics ... Yes." | tee -a configure.log
-      HAVE_SSE42CRC_INTRIN=1
-    else
-      echo "Checking for SSE4.2 CRC intrinsics ... No." | tee -a configure.log
-      HAVE_SSE42CRC_INTRIN=0
-    fi
-    ;;
-esac
-
-# Check for SSE4.2 compare string intrinsics
-case "$ARCH" in
-  i386 | i486 | i586 | i686 | x86_64)
-    cat > ztest$$.rs <<EOF
-#[cfg(target_arch = "x86")]
-use std::arch::x86::*;
-#[cfg(target_arch = "x86_64")]
-use std::arch::x86_64::*;
-#[target_feature(enable = "sse4.2")]
-fn cmpestri() {
-    let a = _mm_setzero_si128();
-    let b = _mm_setzero_si128();
-    let _c = _mm_cmpestri::<0>(a, 16, b, 16);
-}
-fn main() {
-    unsafe { cmpestri() };
-}
-EOF
-    if native_has sse4.2 && try ${RUSTC-rustc} ztest$$.rs; then
-      echo "Checking for SSE4.2 compare string intrinsics ... Yes." | tee -a configure.log
-      HAVE_SSE42CMPSTR_INTRIN=1
-    else
-      echo "Checking for SSE4.2 compare string intrinsics ... No." | tee -a configure.log
-      HAVE_SSE42CMPSTR_INTRIN=0
-    fi
-    ;;
-esac
-
-# Check for PCLMULQDQ intrinsics
-case "$ARCH" in
-  i386 | i486 | i586 | i686 | x86_64)
-    cat > ztest$$.rs <<EOF
-#[cfg(target_arch = "x86")]
-use std::arch::x86::*;
-#[cfg(target_arch = "x86_64")]
-use std::arch::x86_64::*;
-#[target_feature(enable = "pclmulqdq")]
-fn clmul() {
-    let a = _mm_setzero_si128();
-    let b = _mm_setzero_si128();
-    let _c = _mm_clmulepi64_si128::<0x10>(a, b);
-}
-fn main() {
-    unsafe { clmul() };
-}
-EOF
-    if native_has pclmulqdq && try ${RUSTC-rustc} ztest$$.rs; then
-      echo "Checking for PCLMULQDQ intrinsics ... Yes." | tee -a configure.log
-      HAVE_PCLMULQDQ_INTRIN=1
-    else
-      echo "Checking for PCLMULQDQ intrinsics ... No." | tee -a configure.log
-      HAVE_PCLMULQDQ_INTRIN=0
-    fi
-
-    # Enable deflate_medium at level 1
-    if test $without_new_strategies -eq 1; then
-      CARGOFLAGS="$CARGOFLAGS --features no_quick_strategy"
-    fi
-    # Enable deflate_medium at level 4-6
-    if test $without_new_strategies -eq 1; then
-      CARGOFLAGS="$CARGOFLAGS --features no_medium_strategy"
-    fi
-    ;;
-esac
-
-# Check for AVX2 intrinsics
-case "$ARCH" in
-  i386 | i486 | i586 | i686 | x86_64)
-    cat > ztest$$.rs <<EOF
+check_avx2_intrinsics() {
+  # Check whether compiler supports AVX2 intrinsics
+  cat > ztest$$.rs <<EOF
 #[cfg(target_arch = "x86")]
 use std::arch::x86::*;
 #[cfg(target_arch = "x86_64")]
@@ -640,34 +476,55 @@ fn main() {
     unsafe { subs() };
 }
 EOF
-    if native_has avx2 && try ${RUSTC-rustc} ztest$$.rs; then
-      echo "Checking for AVX2 intrinsics ... Yes." | tee -a configure.log
-      HAVE_AVX2_INTRIN=1
-    else
-      echo "Checking for AVX2 intrinsics ... No." | tee -a configure.log
-      HAVE_AVX2_INTRIN=0
-    fi
-    rm -f ztest$$.rs ztest$$
-    ;;
-esac
+  if native_has avx2 && try ${RUSTC-rustc} ztest$$.rs; then
+    echo "Checking for AVX2 intrinsics ... Yes." | tee -a configure.log
+    HAVE_AVX2_INTRIN=1
+  else
+    echo "Checking for AVX2 intrinsics ... No." | tee -a configure.log
+    HAVE_AVX2_INTRIN=0
+  fi
+}
 
-# Check whether the target feature neon is available on ARM processors.
-case "$ARCH" in
-  arm*)
-    if ${RUSTC-rustc} --print target-features 2>/dev/null | grep -q '^ *neon '; then
-      NEON_AVAILABLE=1
-      echo "Check whether neon is available ... Yes." | tee -a configure.log
-    else
-      NEON_AVAILABLE=0
-      echo "Check whether neon is available ... No." | tee -a configure.log
-    fi
-    ;;
-esac
+check_neon_intrinsics() {
+  # Check whether the target feature neon is available on ARM processors.
+  if ${RUSTC-rustc} --print target-features 2>/dev/null | grep -q '^ *neon '; then
+    NEON_AVAILABLE=1
+    echo "Check whether neon is available ... Yes." | tee -a configure.log
+  else
+    NEON_AVAILABLE=0
+    echo "Check whether neon is available ... No." | tee -a configure.log
+  fi
+}
 
-# Check whether features needed by POWER optimisations are available
-case "$ARCH" in
-  powerpc*)
-    cat > ztest$$.rs <<EOF
+check_pclmulqdq_intrinsics() {
+  # Check whether compiler supports PCLMULQDQ intrinsics
+  cat > ztest$$.rs <<EOF
+#[cfg(target_arch = "x86")]
+use std::arch::x86::*;
+#[cfg(target_arch = "x86_64")]
+use std::arch::x86_64::*;
+#[target_feature(enable = "pclmulqdq")]
+fn clmul() {
+    let a = _mm_setzero_si128();
+    let b = _mm_setzero_si128();
+    let _c = _mm_clmulepi64_si128::<0x10>(a, b);
+}
+fn main() {
+    unsafe { clmul() };
+}
+EOF
+  if native_has pclmulqdq && try ${RUSTC-rustc} ztest$$.rs; then
+    echo "Checking for PCLMULQDQ intrinsics ... Yes." | tee -a configure.log
+    HAVE_PCLMULQDQ_INTRIN=1
+  else
+    echo "Checking for PCLMULQDQ intrinsics ... No." | tee -a configure.log
+    HAVE_PCLMULQDQ_INTRIN=0
+  fi
+}
+
+check_power8_intrinsics() {
+  # Check whether features needed by POWER optimisations are available
+  cat > ztest$$.rs <<EOF
 use std::ffi::c_ulong;
 unsafe extern "C" {
     fn getauxval(t: c_ulong) -> c_ulong;
@@ -676,14 +533,137 @@ fn main() {
     std::process::exit((unsafe { getauxval(26) } & 0x80000000 != 0) as i32);
 }
 EOF
-    if try ${RUSTC-rustc} -Ctarget-cpu=pwr8 ztest$$.rs; then
-      HAVE_POWER8=1
-      echo "Check whether POWER8 instructions are available ... Yes." | tee -a configure.log
-    else
-      HAVE_POWER8=0
-      echo "Check whether POWER8 instructions are available ... No." | tee -a configure.log
+  if try ${RUSTC-rustc} -Ctarget-cpu=pwr8 ztest$$.rs; then
+    HAVE_POWER8_INTRIN=1
+    echo "Check whether POWER8 instructions are available ... Yes." | tee -a configure.log
+  else
+    HAVE_POWER8_INTRIN=0
+    echo "Check whether POWER8 instructions are available ... No." | tee -a configure.log
+  fi
+}
+
+check_sse2_intrinsics() {
+  # Check whether compiler supports SSE2 intrinsics
+  cat > ztest$$.rs <<EOF
+#[cfg(target_arch = "x86")]
+use std::arch::x86::*;
+#[cfg(target_arch = "x86_64")]
+use std::arch::x86_64::*;
+fn main() {
+    let _zero = unsafe { _mm_setzero_si128() };
+}
+EOF
+  if try ${RUSTC-rustc} ztest$$.rs; then
+    echo "Checking for SSE2 intrinsics ... Yes." | tee -a configure.log
+    HAVE_SSE2_INTRIN=1
+  else
+    echo "Checking for SSE2 intrinsics ... No." | tee -a configure.log
+    HAVE_SSE2_INTRIN=0
+  fi
+}
+
+check_sse4_intrinsics() {
+  # Check whether compiler supports SSE4 CRC inline asm
+  cat > ztest$$.rs <<EOF
+use std::arch::asm;
+fn main() {
+    let val: u32 = 0;
+    let mut h: u32 = 0;
+    unsafe { asm!("crc32 {0:e}, {1:e}", inout(reg) h, in(reg) val) };
+    std::process::exit(h as i32);
+}
+EOF
+  if try ${RUSTC-rustc} ztest$$.rs; then
+    echo "Checking for SSE4.2 CRC inline assembly ... Yes." | tee -a configure.log
+    HAVE_SSE42CRC_INLINE_ASM=1
+  else
+    echo "Checking for SSE4.2 CRC inline assembly ... No." | tee -a configure.log
+    HAVE_SSE42CRC_INLINE_ASM=0
+  fi
+
+  # Check whether compiler supports SSE4.2 CRC intrinsics
+  cat > ztest$$.rs <<EOF
+#[cfg(target_arch = "x86")]
+use std::arch::x86::*;
+#[cfg(target_arch = "x86_64")]
+use std::arch::x86_64::*;
+#[target_feature(enable = "sse4.2")]
+fn crc() {
+    let _crc = _mm_crc32_u8(0, b'c');
+}
+fn main() {
+    unsafe { crc() };
+}
+EOF
+  if native_has sse4.2 && try ${RUSTC-rustc} ztest$$.rs; then
+    echo "Checking for SSE4.2 CRC intrinsics ... Yes." | tee -a configure.log
+    HAVE_SSE42CRC_INTRIN=1
+  else
+    echo "Checking for SSE4.2 CRC intrinsics ... No." | tee -a configure.log
+    HAVE_SSE42CRC_INTRIN=0
+  fi
+
+  # Check whether compiler supports SSE4.2 compare string intrinsics
+  cat > ztest$$.rs <<EOF
+#[cfg(target_arch = "x86")]
+use std::arch::x86::*;
+#[cfg(target_arch = "x86_64")]
+use std::arch::x86_64::*;
+#[target_feature(enable = "sse4.2")]
+fn cmpestri() {
+    let a = _mm_setzero_si128();
+    let b = _mm_setzero_si128();
+    let _c = _mm_cmpestri::<0>(a, 16, b, 16);
+}
+fn main() {
+    unsafe { cmpestri() };
+}
+EOF
+  if native_has sse4.2 && try ${RUSTC-rustc} ztest$$.rs; then
+    echo "Checking for SSE4.2 compare string intrinsics ... Yes." | tee -a configure.log
+    HAVE_SSE42CMPSTR_INTRIN=1
+  else
+    echo "Checking for SSE4.2 compare string intrinsics ... No." | tee -a configure.log
+    HAVE_SSE42CMPSTR_INTRIN=0
+  fi
+}
+
+check_ssse3_intrinsics() {
+  # Check whether compiler supports SSSE3 intrinsics
+  cat > ztest$$.rs <<EOF
+#[cfg(target_arch = "x86")]
+use std::arch::x86::*;
+#[cfg(target_arch = "x86_64")]
+use std::arch::x86_64::*;
+#[target_feature(enable = "ssse3")]
+fn hadd() {
+    let u = _mm_set1_epi32(1);
+    let v = _mm_set1_epi32(2);
+    let _w = _mm_hadd_epi32(u, v);
+}
+fn main() {
+    unsafe { hadd() };
+}
+EOF
+  if native_has ssse3 && try ${RUSTC-rustc} ztest$$.rs; then
+    echo "Checking for SSSE3 intrinsics ... Yes." | tee -a configure.log
+    HAVE_SSSE3_INTRIN=1
+  else
+    echo "Checking for SSSE3 intrinsics ... No." | tee -a configure.log
+    HAVE_SSSE3_INTRIN=0
+  fi
+}
+
+case "$ARCH" in
+  i386 | i486 | i586 | i686 | x86_64)
+    # Enable deflate_medium at level 1
+    if test $without_new_strategies -eq 1; then
+      CARGOFLAGS="$CARGOFLAGS --features no_quick_strategy"
     fi
-    rm -f ztest$$.rs ztest$$
+    # Enable deflate_medium at level 4-6
+    if test $without_new_strategies -eq 1; then
+      CARGOFLAGS="$CARGOFLAGS --features no_medium_strategy"
+    fi
     ;;
 esac
 
@@ -702,9 +682,13 @@ i386 | i486 | i586 | i686 | x86_64)
   if test $without_optimizations -eq 0; then
     CARGOFLAGS="$CARGOFLAGS --features x86_features"
 
+    check_avx2_intrinsics
+
     if test $HAVE_AVX2_INTRIN -eq 1; then
       CARGOFLAGS="$CARGOFLAGS --features x86_avx2,x86_avx2_adler32,x86_avx_chunkset"
     fi
+
+    check_sse4_intrinsics
 
     if test $HAVE_SSE42CRC_INTRIN -eq 1 || test $HAVE_SSE42CRC_INLINE_ASM -eq 1; then
       CARGOFLAGS="$CARGOFLAGS --features x86_sse42_crc_hash"
@@ -714,9 +698,13 @@ i386 | i486 | i586 | i686 | x86_64)
       fi
     fi
 
+    check_sse4_intrinsics
+
     if test $HAVE_SSE42CMPSTR_INTRIN -eq 1; then
       CARGOFLAGS="$CARGOFLAGS --features x86_sse42_cmp_str"
     fi
+
+    check_sse2_intrinsics
 
     if test $HAVE_SSE2_INTRIN -eq 1; then
       CARGOFLAGS="$CARGOFLAGS --features x86_sse2,x86_sse2_chunkset"
@@ -726,9 +714,13 @@ i386 | i486 | i586 | i686 | x86_64)
       fi
     fi
 
+    check_ssse3_intrinsics
+
     if test $HAVE_SSSE3_INTRIN -eq 1; then
       CARGOFLAGS="$CARGOFLAGS --features x86_ssse3,x86_ssse3_adler32"
     fi
+
+    check_pclmulqdq_intrinsics
 
     if test $HAVE_PCLMULQDQ_INTRIN -eq 1; then
       CARGOFLAGS="$CARGOFLAGS --features x86_pclmulqdq_crc"
@@ -776,6 +768,10 @@ EOF
         echo "Neither HWCAP_ARM_NEON or HWCAP_NEON present in sys/auxv.h; cannot detect support at runtime." | tee -a configure.log
       fi
     fi
+  fi
+
+  if test $without_optimizations -eq 0; then
+    check_neon_intrinsics
   fi
 
   case "$ARCH" in
@@ -905,7 +901,9 @@ powerpc*)
   ARCHDIR=arch/power
 
   if test $without_optimizations -eq 0; then
-    if test $HAVE_POWER8 -eq 1; then
+    check_power8_intrinsics
+
+    if test $HAVE_POWER8_INTRIN -eq 1; then
       CARGOFLAGS="$CARGOFLAGS --features power8,power_features,power8_vsx_adler32,power8_vsx_slidehash"
     fi
   fi;;
