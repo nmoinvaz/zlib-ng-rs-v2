@@ -19,49 +19,49 @@ unsafe fn compare256_c_static(mut src0: *const c_uchar, mut src1: *const c_uchar
 
     loop {
         if *src0 != *src1 {
-            return len + (*src0 == *src1) as u32;
+            return len;
         }
         src0 = src0.add(1);
         src1 = src1.add(1);
         len += 1;
         if *src0 != *src1 {
-            return len + (*src0 == *src1) as u32;
+            return len;
         }
         src0 = src0.add(1);
         src1 = src1.add(1);
         len += 1;
         if *src0 != *src1 {
-            return len + (*src0 == *src1) as u32;
+            return len;
         }
         src0 = src0.add(1);
         src1 = src1.add(1);
         len += 1;
         if *src0 != *src1 {
-            return len + (*src0 == *src1) as u32;
+            return len;
         }
         src0 = src0.add(1);
         src1 = src1.add(1);
         len += 1;
         if *src0 != *src1 {
-            return len + (*src0 == *src1) as u32;
+            return len;
         }
         src0 = src0.add(1);
         src1 = src1.add(1);
         len += 1;
         if *src0 != *src1 {
-            return len + (*src0 == *src1) as u32;
+            return len;
         }
         src0 = src0.add(1);
         src1 = src1.add(1);
         len += 1;
         if *src0 != *src1 {
-            return len + (*src0 == *src1) as u32;
+            return len;
         }
         src0 = src0.add(1);
         src1 = src1.add(1);
         len += 1;
         if *src0 != *src1 {
-            return len + (*src0 == *src1) as u32;
+            return len;
         }
         src0 = src0.add(1);
         src1 = src1.add(1);
