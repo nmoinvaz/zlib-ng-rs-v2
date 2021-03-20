@@ -2,11 +2,23 @@
  *
  */
 
+#[cfg(target_os = "freebsd")]
+use core::ffi::c_int;
 use core::ffi::c_void;
+#[cfg(target_os = "freebsd")]
+use core::ptr::null_mut;
 
 /* Function to allocate 16 or 64-byte aligned memory */
 #[inline]
 pub unsafe fn zng_alloc(size: usize) -> *mut c_void {
+    #[cfg(target_os = "freebsd")]
+    {
+        unsafe extern "C" {
+            fn posix_memalign(memptr: *mut *mut c_void, align: usize, size: usize) -> c_int;
+        }
+        let mut ptr: *mut c_void = null_mut();
+        if posix_memalign(&mut ptr, 64, size) != 0 { null_mut() } else { ptr }
+    }
     #[cfg(windows)]
     {
         unsafe extern "C" {
@@ -21,7 +33,7 @@ pub unsafe fn zng_alloc(size: usize) -> *mut c_void {
         }
         malloc(size) /* MacOS always aligns to 16 bytes */
     }
-    #[cfg(not(any(windows, target_vendor = "apple")))]
+    #[cfg(not(any(target_os = "freebsd", windows, target_vendor = "apple")))]
     {
         unsafe extern "C" {
             fn memalign(align: usize, size: usize) -> *mut c_void;
