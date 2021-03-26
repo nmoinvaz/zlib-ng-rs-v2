@@ -629,7 +629,7 @@ static configuration_table: [config; 10] = [
 /* 0 */ config(0,    0,  0,    0, deflate_stored),  /* store only */
 
 #[cfg(not(feature = "no_quick_strategy"))]
-/* 1 */ config(4,    4,  8,    4, deflate_quick),
+/* 1 */ config(0,    0,  0,    0, deflate_quick),
 #[cfg(not(feature = "no_quick_strategy"))]
 /* 2 */ config(4,    4,  8,    4, deflate_fast), /* max speed, no lazy matches */
 #[cfg(feature = "no_quick_strategy")]
@@ -637,8 +637,8 @@ static configuration_table: [config; 10] = [
 #[cfg(feature = "no_quick_strategy")]
 /* 2 */ config(4,    5, 16,    8, deflate_fast),
 
+#[cfg(feature = "no_medium_strategy")]
 /* 3 */ config(4,    6, 32,   32, deflate_fast),
-
 #[cfg(feature = "no_medium_strategy")]
 /* 4 */ config(4,    4, 16,   16, deflate_slow),  /* lazy matches */
 #[cfg(feature = "no_medium_strategy")]
@@ -646,7 +646,9 @@ static configuration_table: [config; 10] = [
 #[cfg(feature = "no_medium_strategy")]
 /* 6 */ config(8,   16, 128, 128, deflate_slow),
 #[cfg(not(feature = "no_medium_strategy"))]
-/* 4 */ config(4,    4, 16,   16, deflate_medium),  /* lazy matches */
+/* 3 */ config(4,    6, 16,    6, deflate_medium),
+#[cfg(not(feature = "no_medium_strategy"))]
+/* 4 */ config(4,   12, 32,   24, deflate_medium),  /* lazy matches */
 #[cfg(not(feature = "no_medium_strategy"))]
 /* 5 */ config(8,   16, 32,   32, deflate_medium),
 #[cfg(not(feature = "no_medium_strategy"))]
@@ -801,11 +803,6 @@ pub unsafe extern "C" fn deflateInit2_(
     }
     if windowBits == 8 {
         windowBits = 9; /* until 256-byte window bug fixed */
-    }
-
-    #[cfg(not(any(feature = "no_quick_strategy", feature = "s390_dfltcc_deflate")))]
-    if level == 1 {
-        windowBits = 13;
     }
 
     s = ZALLOC_STATE!(strm, 1, size_of::<deflate_state>()) as *mut deflate_state;
