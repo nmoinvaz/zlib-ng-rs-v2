@@ -183,6 +183,9 @@ pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state
         current_match: r#match,
         next_match: r#match,
     }
+    /* For levels below 5, don't check the next position for a better match */
+    let early_exit: bool = (*s).level < 5;
+
     let matches { current_match, next_match } = &mut matches::default();
 
     loop {
@@ -211,7 +214,7 @@ pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state
          */
 
         /* If we already have a future match from a previous round, just use that */
-        if next_match.match_length > 0 {
+        if !early_exit && next_match.match_length > 0 {
             *current_match = *next_match;
             next_match.match_length = 0;
         } else {
@@ -252,7 +255,7 @@ pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state
         insert_match(s, *current_match);
 
         /* now, look ahead one */
-        if LIKELY((*s).lookahead > MIN_LOOKAHEAD &&
+        if LIKELY(!early_exit && (*s).lookahead > MIN_LOOKAHEAD &&
                   (current_match.strstart as c_uint + current_match.match_length as c_uint) < (*s).window_size - MIN_LOOKAHEAD) {
             (*s).strstart = current_match.strstart as c_uint + current_match.match_length as c_uint;
             hash_head = (functable.get().quick_insert_string)(s, (*s).strstart);
