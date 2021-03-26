@@ -628,14 +628,14 @@ static configuration_table: [config; 10] = [
 /*             good lazy nice chain */
 /* 0 */ config(0,    0,  0,    0, deflate_stored),  /* store only */
 
-#[cfg(not(feature = "no_quick_strategy"))]
-/* 1 */ config(0,    0,  0,    0, deflate_quick),
-#[cfg(not(feature = "no_quick_strategy"))]
-/* 2 */ config(4,    4,  8,    4, deflate_fast), /* max speed, no lazy matches */
 #[cfg(feature = "no_quick_strategy")]
 /* 1 */ config(4,    4,  8,    4, deflate_fast), /* max speed, no lazy matches */
 #[cfg(feature = "no_quick_strategy")]
 /* 2 */ config(4,    5, 16,    8, deflate_fast),
+#[cfg(not(feature = "no_quick_strategy"))]
+/* 1 */ config(0,    0,  0,    0, deflate_quick),
+#[cfg(not(feature = "no_quick_strategy"))]
+/* 2 */ config(4,    4,  8,    4, deflate_fast), /* max speed, no lazy matches */
 
 #[cfg(feature = "no_medium_strategy")]
 /* 3 */ config(4,    6, 32,   32, deflate_fast),
