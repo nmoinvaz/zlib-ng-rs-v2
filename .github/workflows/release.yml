@@ -17,7 +17,7 @@ jobs:
             msvc-arch: amd64_x86
             compiler: cl
             cmake-args: -G Ninja -DCMAKE_Rust_COMPILER_TARGET=i686-pc-windows-msvc
-            deploy-name: win32
+            deploy-name: win-x86
 
           - name: Windows MSVC Win32 Compat
             os: windows-latest
@@ -25,21 +25,57 @@ jobs:
             msvc-arch: amd64_x86
             compiler: cl
             cmake-args: -G Ninja -DCMAKE_Rust_COMPILER_TARGET=i686-pc-windows-msvc -DZLIB_COMPAT=ON
-            deploy-name: win32-compat
+            deploy-name: win-x86-compat
 
           - name: Windows MSVC Win64
             os: windows-latest
             msvc-arch: amd64
             compiler: cl
             cmake-args: -G Ninja
-            deploy-name: win64
+            deploy-name: win-x86-64
 
           - name: Windows MSVC Win64 Compat
             os: windows-latest
             msvc-arch: amd64
             compiler: cl
             cmake-args: -G Ninja -DZLIB_COMPAT=ON
-            deploy-name: win64-compat
+            deploy-name: win-x86-64-compat
+
+          - name: Windows MSVC ARM
+            os: windows-2022
+            msvc-sdk: 10.0.22621.0
+            build-std: true
+            rust-target: thumbv7a-pc-windows-msvc
+            msvc-arch: amd64_arm
+            compiler: cl
+            cmake-args: -G Ninja -DCMAKE_Rust_COMPILER_TARGET=thumbv7a-pc-windows-msvc -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_SYSTEM_PROCESSOR=ARM
+            deploy-name: win-arm
+
+          - name: Windows MSVC ARM Compat
+            os: windows-2022
+            msvc-sdk: 10.0.22621.0
+            build-std: true
+            rust-target: thumbv7a-pc-windows-msvc
+            msvc-arch: amd64_arm
+            compiler: cl
+            cmake-args: -G Ninja -DCMAKE_Rust_COMPILER_TARGET=thumbv7a-pc-windows-msvc -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_SYSTEM_PROCESSOR=ARM -DZLIB_COMPAT=ON
+            deploy-name: win-arm-compat
+
+          - name: Windows MSVC ARM64
+            os: windows-latest
+            rust-target: aarch64-pc-windows-msvc
+            msvc-arch: amd64_arm64
+            compiler: cl
+            cmake-args: -G Ninja -DCMAKE_Rust_COMPILER_TARGET=aarch64-pc-windows-msvc -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_SYSTEM_PROCESSOR=ARM64
+            deploy-name: win-arm64
+
+          - name: Windows MSVC ARM64 Compat
+            os: windows-latest
+            rust-target: aarch64-pc-windows-msvc
+            msvc-arch: amd64_arm64
+            compiler: cl
+            cmake-args: -G Ninja -DCMAKE_Rust_COMPILER_TARGET=aarch64-pc-windows-msvc -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_SYSTEM_PROCESSOR=ARM64 -DZLIB_COMPAT=ON
+            deploy-name: win-arm64-compat
 
     steps:
     - name: Checkout repository
@@ -48,6 +84,16 @@ jobs:
     - name: Set environment variables
       shell: bash
       run:  echo "tag=${GITHUB_REF/refs\/tags\//}" >> $GITHUB_ENV
+
+    - name: Install Windows 11 SDK (ARM)
+      shell: pwsh
+      if: contains(matrix.name, 'MSVC ARM ')
+      run: |
+        # Windows 11 SDK (10.0.22621.2428)
+        # https://developer.microsoft.com/en-us/windows/downloads/sdk-archive/index-legacy
+        Invoke-WebRequest -Method Get -Uri https://go.microsoft.com/fwlink/p/?LinkId=2250105 -OutFile sdksetup.exe -UseBasicParsing
+        Unblock-File sdksetup.exe
+        Start-Process -Wait sdksetup.exe -ArgumentList "/q", "/norestart", "/ceip off"
 
     - name: Setup Rust
       uses: ./.github/actions/setup_rust
@@ -61,6 +107,7 @@ jobs:
       uses: ilammy/msvc-dev-cmd@v1
       with:
         arch: ${{ matrix.msvc-arch }}
+        sdk: ${{ matrix.msvc-sdk }}
 
     - name: Generate project files
       run: |
