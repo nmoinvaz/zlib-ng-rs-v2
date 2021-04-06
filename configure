@@ -43,6 +43,7 @@ buildacle=1
 buildneon=1
 builddfltccdeflate=0
 builddfltccinflate=0
+buildcrc32vx=1
 native=0
 forcesse2=0
 without_optimizations=0
@@ -74,6 +75,7 @@ case "$1" in
       echo '    [--without-neon]            Compiles without ARM Neon SIMD instruction set' | tee -a configure.log
       echo '    [--with-dfltcc-deflate]     Use DEFLATE CONVERSION CALL instruction for compression on IBM Z' | tee -a configure.log
       echo '    [--with-dfltcc-inflate]     Use DEFLATE CONVERSION CALL instruction for decompression on IBM Z' | tee -a configure.log
+      echo '    [--without-crc32-vx]        Build without vectorized CRC32 on IBM Z' | tee -a configure.log
       echo '    [--with-reduced-mem]        Reduced memory usage for special cases (reduces performance)' | tee -a configure.log
       echo '    [--force-sse2]              Assume SSE2 instructions are always available (disabled by default on x86, enabled on x86_64)' | tee -a configure.log
       echo '    [--with-sanitizer]          Build with sanitizer (memory, address, undefined)' | tee -a configure.log
@@ -103,6 +105,7 @@ case "$1" in
     --without-neon) buildneon=0; shift;;
     --with-dfltcc-deflate) builddfltccdeflate=1; shift ;;
     --with-dfltcc-inflate) builddfltccinflate=1; shift ;;
+    --without-crc32-vx) buildcrc32vx=0; shift ;;
     --with-reduced-mem) reducedmem=1; shift ;;
     --force-sse2) forcesse2=1; shift;;
     -n | --native) native=1; shift;;
@@ -653,6 +656,29 @@ EOF
   fi
 }
 
+check_vgfma_intrinsics() {
+  # Check whether the "VECTOR GALOIS FIELD MULTIPLY SUM AND ACCUMULATE" instruction is available
+  cat > ztest$$.rs <<EOF
+#[target_feature(enable = "vector")]
+unsafe fn vgfmag(a: u128, b: u128, c: u128) -> u128 {
+    let r: u128;
+    unsafe { std::arch::asm!("vgfmag {r}, {a}, {b}, {c}", r = lateout(vreg) r, a = in(vreg) a, b = in(vreg) b, c = in(vreg) c) };
+    r
+}
+fn main() {
+    unsafe { vgfmag(0, 0, 0) };
+}
+EOF
+  echo -n "Checking for VGFMA support... " | tee -a configure.log
+  if try ${RUSTC-rustc} ztest$$.rs; then
+    HAVE_VGFMA_INTRIN=1
+    echo "Yes." | tee -a configure.log
+  else
+    HAVE_VGFMA_INTRIN=0
+    echo "No." | tee -a configure.log
+  fi
+}
+
 case "$ARCH" in
   i386 | i486 | i586 | i686 | x86_64)
     # Enable deflate_medium at level 1
@@ -911,6 +937,10 @@ s390x)
   ARCHDIR=arch/s390
 
   if test $without_optimizations -eq 0; then
+    if test $buildcrc32vx -eq 1; then
+      CARGOFLAGS="$CARGOFLAGS --features s390_features"
+    fi
+
     if test $builddfltccdeflate -eq 1; then
       CARGOFLAGS="$CARGOFLAGS --features s390_dfltcc_deflate"
       ARCH="${ARCH}+dfltcc-deflate"
@@ -919,6 +949,14 @@ s390x)
     if test $builddfltccinflate -eq 1; then
       CARGOFLAGS="$CARGOFLAGS --features s390_dfltcc_inflate"
       ARCH="${ARCH}+dfltcc-inflate"
+    fi
+
+    if test $buildcrc32vx -eq 1; then
+      check_vgfma_intrinsics
+      if test $HAVE_VGFMA_INTRIN -eq 1; then
+        CARGOFLAGS="$CARGOFLAGS --features s390_crc32_vx"
+        ARCH="${ARCH}+crc32-vx"
+      fi
     fi
   fi;;
 *)
