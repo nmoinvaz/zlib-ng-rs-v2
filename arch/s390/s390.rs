@@ -1,0 +1,13 @@
+use core::ffi::{c_int, c_ulong};
+
+unsafe extern "C" {
+    fn getauxval(r#type: c_ulong) -> c_ulong;
+}
+const AT_HWCAP: c_ulong = 16;
+const HWCAP_S390_VX: c_ulong = 2048;
+
+pub static mut s390_cpu_has_vx: c_int = 0;
+
+pub unsafe fn s390_check_features() {
+    s390_cpu_has_vx = (getauxval(AT_HWCAP) & HWCAP_S390_VX) as c_int;
+}
