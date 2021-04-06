@@ -37,6 +37,8 @@ use crate::crc32::crc32_generic;
 use crate::crc32::crc32_little;
 #[cfg(feature = "arm_acle_crc_hash")]
 use crate::crc32_acle::crc32_acle;
+#[cfg(feature = "s390_crc32_vx")]
+use crate::crc32_vx::s390_crc32_vx;
 use crate::deflate::*;
 use crate::insert_string::{insert_string_c, quick_insert_string_c, update_hash_c};
 #[cfg(feature = "arm_acle_crc_hash")]
@@ -86,6 +88,8 @@ unsafe fn cpu_check_features() {
     crate::arm::arm_check_features();
     #[cfg(feature = "power_features")]
     crate::power::power_check_features();
+    #[cfg(feature = "s390_features")]
+    crate::s390::s390_check_features();
     features_checked = 1;
 }
 
@@ -375,6 +379,10 @@ unsafe fn crc32_stub(crc: u32, buf: *const c_uchar, len: u64) -> u32 {
         #[cfg(target_endian = "big")]
         {
             table.crc32 = crc32_big;
+            #[cfg(feature = "s390_crc32_vx")]
+            if crate::s390::s390_cpu_has_vx != 0 {
+                table.crc32 = s390_crc32_vx;
+            }
         }
     } else {
         table.crc32 = crc32_generic;
