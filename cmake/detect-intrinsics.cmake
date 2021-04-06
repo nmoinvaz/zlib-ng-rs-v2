@@ -49,3 +49,8 @@ macro(check_sse4_intrinsics)
     # Check whether compiler supports SSE4.2 compare string instrinics
     check_target_feature(sse4.2 HAVE_SSE42CMPSTR_INTRIN)
 endmacro()
+
+macro(check_vgfma_intrinsics)
+    # Check whether compiler supports "VECTOR GALOIS FIELD MULTIPLY SUM AND ACCUMULATE" intrinsic
+    check_target_feature(vector HAVE_VGFMA_INTRIN)
+endmacro()
