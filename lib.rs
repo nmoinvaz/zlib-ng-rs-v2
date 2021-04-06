@@ -56,6 +56,9 @@ mod crc32_tbl;
 #[cfg(feature = "arm_acle_crc_hash")]
 #[path = "arch/arm/crc32_acle.rs"]
 mod crc32_acle;
+#[cfg(feature = "s390_crc32_vx")]
+#[path = "arch/s390/crc32-vx.rs"]
+mod crc32_vx;
 #[cfg(feature = "x86_pclmulqdq_crc")]
 #[path = "arch/x86/crc_folding.rs"]
 mod crc_folding;
@@ -114,6 +117,9 @@ mod match_tpl;
 #[cfg(feature = "power_features")]
 #[path = "arch/power/power.rs"]
 mod power;
+#[cfg(feature = "s390_features")]
+#[path = "arch/s390/s390.rs"]
+mod s390;
 #[cfg(feature = "x86_avx2")]
 #[path = "arch/x86/slide_avx.rs"]
 mod slide_avx;
