@@ -268,7 +268,7 @@ pub unsafe extern "C" fn LLVMFuzzerTestOneInput(data: *const u8, dataLen: usize)
     /* Compression level: [0..9]. */
     outmode[2] = *data % 10;
 
-    match *data % 4 {
+    match *data.add(dataLen - 1) % 4 {
         1 => {
             /* compress with Z_FILTERED */
             outmode[3] = b'f';
