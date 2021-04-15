@@ -268,7 +268,7 @@ pub unsafe extern "C" fn LLVMFuzzerTestOneInput(data: *const u8, dataLen: usize)
     /* Compression level: [0..9]. */
     outmode[2] = *data % 10;
 
-    match *data.add(dataLen - 1) % 4 {
+    match *data.add(dataLen - 1) % 6 {
         1 => {
             /* compress with Z_FILTERED */
             outmode[3] = b'f';
@@ -280,6 +280,14 @@ pub unsafe extern "C" fn LLVMFuzzerTestOneInput(data: *const u8, dataLen: usize)
         3 => {
             /* compress with Z_RLE */
             outmode[3] = b'R';
+        }
+        4 => {
+            /* compress with Z_FIXED */
+            outmode[3] = b'F';
+        }
+        5 => {
+            /* direct */
+            outmode[3] = b'T';
         }
         _ => outmode[3] = 0,
     }
