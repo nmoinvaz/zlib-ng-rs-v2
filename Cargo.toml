@@ -126,6 +126,8 @@ test = false
 [features]
 _largefile64_source = []
 arm_acle_crc_hash = []
+arm_auxv_has_crc32 = []
+arm_auxv_has_neon = []
 arm_features = []
 arm_neon_adler32 = []
 arm_neon_chunkset = []
