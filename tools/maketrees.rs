@@ -115,7 +115,7 @@ unsafe fn tr_static_init() {
     /* The static distance tree is trivial: */
     for n in 0..D_CODES {
         static_dtree[n].dl.len = 5;
-        static_dtree[n].fc.code = bi_reverse(n as c_uint, 5) as u16;
+        static_dtree[n].fc.code = bi_reverse(n as c_uint, 5);
     }
 }
 
