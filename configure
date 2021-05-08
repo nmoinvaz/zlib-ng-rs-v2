@@ -516,7 +516,9 @@ EOF
 esac
 
 # Check for SSSE3 intrinsics
-cat > ztest$$.rs <<EOF
+case "$ARCH" in
+  i386 | i486 | i586 | i686 | x86_64)
+    cat > ztest$$.rs <<EOF
 #[cfg(target_arch = "x86")]
 use std::arch::x86::*;
 #[cfg(target_arch = "x86_64")]
@@ -531,13 +533,15 @@ fn main() {
     unsafe { hadd() };
 }
 EOF
-if native_has ssse3 && try ${RUSTC-rustc} ztest$$.rs; then
-  echo "Checking for SSSE3 intrinsics ... Yes." | tee -a configure.log
-  HAVE_SSSE3_INTRIN=1
-else
-  echo "Checking for SSSE3 intrinsics ... No." | tee -a configure.log
-  HAVE_SSSE3_INTRIN=0
-fi
+    if native_has ssse3 && try ${RUSTC-rustc} ztest$$.rs; then
+      echo "Checking for SSSE3 intrinsics ... Yes." | tee -a configure.log
+      HAVE_SSSE3_INTRIN=1
+    else
+      echo "Checking for SSSE3 intrinsics ... No." | tee -a configure.log
+      HAVE_SSSE3_INTRIN=0
+    fi
+    ;;
+esac
 
 # Check for SSE4.2 CRC inline assembly
 case "$ARCH" in
