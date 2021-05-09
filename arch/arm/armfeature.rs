@@ -14,9 +14,11 @@ unsafe extern "C" {
 const AT_HWCAP: c_ulong = 16;
 #[cfg(any(target_os = "linux", target_os = "android"))]
 const AT_HWCAP2: c_ulong = 26;
-#[cfg(any(target_os = "linux", target_os = "android"))]
-const HWCAP_NEON: c_ulong = 1 << 12;
-#[cfg(any(target_os = "linux", target_os = "android"))]
+#[cfg(all(any(target_os = "linux", target_os = "android"), target_arch = "aarch64"))]
+const HWCAP_CRC32: c_ulong = 1 << 7;
+#[cfg(all(any(target_os = "linux", target_os = "android"), target_arch = "arm"))]
+const HWCAP_ARM_NEON: c_ulong = 1 << 12;
+#[cfg(all(any(target_os = "linux", target_os = "android"), target_arch = "arm"))]
 const HWCAP2_CRC32: c_ulong = 1 << 4;
 
 #[cfg(all(target_os = "freebsd", target_arch = "aarch64"))]
@@ -32,7 +34,9 @@ unsafe extern "C" {
 }
 
 unsafe fn arm_has_crc32() -> c_int {
-    #[cfg(all(any(target_os = "linux", target_os = "android"), feature = "arm_auxv_has_crc32"))]
+    #[cfg(all(any(target_os = "linux", target_os = "android"), feature = "arm_auxv_has_crc32", target_arch = "aarch64"))]
+    return (getauxval(AT_HWCAP) & HWCAP_CRC32 != 0) as c_int;
+    #[cfg(all(any(target_os = "linux", target_os = "android"), feature = "arm_auxv_has_crc32", target_arch = "arm"))]
     return (getauxval(AT_HWCAP2) & HWCAP2_CRC32 != 0) as c_int;
     #[cfg(all(target_os = "freebsd", target_arch = "aarch64"))]
     {
@@ -57,7 +61,7 @@ unsafe fn arm_has_crc32() -> c_int {
 #[inline]
 unsafe fn arm_has_neon() -> c_int {
     #[cfg(all(any(target_os = "linux", target_os = "android"), feature = "arm_auxv_has_neon"))]
-    return (getauxval(AT_HWCAP) & HWCAP_NEON != 0) as c_int;
+    return (getauxval(AT_HWCAP) & HWCAP_ARM_NEON != 0) as c_int;
     #[cfg(target_vendor = "apple")]
     {
         let mut hasneon: c_int = 0;
