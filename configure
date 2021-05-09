@@ -779,9 +779,7 @@ arm*)
 
     if test $LINUX -eq 1; then
       cat > ztest$$.rs <<EOF
-// The headers of glibc do not have it.
 use std::ffi::c_ulong;
-#[cfg(target_env = "musl")]
 const HWCAP2_CRC32: c_ulong = 1 << 4;
 unsafe extern "C" {
     fn getauxval(t: c_ulong) -> c_ulong;
@@ -797,21 +795,19 @@ EOF
       fi
 
       cat > ztest$$.rs <<EOF
-// The headers of glibc do not have it.
 use std::ffi::c_ulong;
-#[cfg(target_env = "musl")]
-const HWCAP_NEON: c_ulong = 1 << 12;
+const HWCAP_ARM_NEON: c_ulong = 1 << 12;
 unsafe extern "C" {
     fn getauxval(t: c_ulong) -> c_ulong;
 }
 fn main() {
-    std::process::exit((unsafe { getauxval(16) } & HWCAP_NEON != 0) as i32);
+    std::process::exit((unsafe { getauxval(16) } & HWCAP_ARM_NEON != 0) as i32);
 }
 EOF
       if try ${RUSTC-rustc} ztest$$.rs; then
         CARGOFLAGS="$CARGOFLAGS --features arm_auxv_has_neon"
       else
-        echo "HWCAP_NEON not present in sys/auxv.h; cannot detect support at runtime." | tee -a configure.log
+        echo "Neither HWCAP_ARM_NEON or HWCAP_NEON present in sys/auxv.h; cannot detect support at runtime." | tee -a configure.log
       fi
     fi
   fi
@@ -902,18 +898,18 @@ aarch64)
     if test $LINUX -eq 1; then
       cat > ztest$$.rs <<EOF
 use std::ffi::c_ulong;
-// Only 32-bit ARM has HWCAP2_CRC32.
+const HWCAP_CRC32: c_ulong = 1 << 7;
 unsafe extern "C" {
     fn getauxval(t: c_ulong) -> c_ulong;
 }
 fn main() {
-    std::process::exit((unsafe { getauxval(26) } & HWCAP2_CRC32 != 0) as i32);
+    std::process::exit((unsafe { getauxval(16) } & HWCAP_CRC32 != 0) as i32);
 }
 EOF
       if try ${RUSTC-rustc} ztest$$.rs; then
         CARGOFLAGS="$CARGOFLAGS --features arm_auxv_has_crc32"
       else
-        echo "HWCAP2_CRC32 not present in sys/auxv.h; cannot detect support at runtime." | tee -a configure.log
+        echo "HWCAP_CRC32 not present in sys/auxv.h; cannot detect support at runtime." | tee -a configure.log
       fi
     fi
 
