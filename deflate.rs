@@ -1875,7 +1875,6 @@ pub unsafe fn fill_window(s: *mut deflate_state) {
             if str >= 1 {
                 (functable.get().quick_insert_string)(s, str + 2 - STD_MIN_MATCH);
             }
-            const _: () = assert!(STD_MIN_MATCH == 3, "Call insert_string() STD_MIN_MATCH-3 more times");
             let count: c_uint;
             if UNLIKELY((*s).lookahead == 1) {
                 count = (*s).insert - 1;

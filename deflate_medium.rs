@@ -90,16 +90,14 @@ unsafe fn insert_match(s: *mut deflate_state, mut r#match: r#match) {
     } else {
         r#match.strstart += r#match.match_length;
         r#match.match_length = 0;
+
         if r#match.strstart as c_uint >= STD_MIN_MATCH - 2 {
-            if STD_MIN_MATCH != 3 {
-                (functable.get().insert_string)(s, r#match.strstart as c_uint + 2 - STD_MIN_MATCH, STD_MIN_MATCH - 2);
-            } else {
-                (functable.get().quick_insert_string)(s, r#match.strstart as c_uint + 2 - STD_MIN_MATCH);
-            }
+            (functable.get().quick_insert_string)(s, r#match.strstart as c_uint + 2 - STD_MIN_MATCH);
         }
-            /* If lookahead < WANT_MIN_MATCH, ins_h is garbage, but it does not
-             * matter since it will be recomputed at next deflate call.
-             */
+
+        /* If lookahead < WANT_MIN_MATCH, ins_h is garbage, but it does not
+         * matter since it will be recomputed at next deflate call.
+         */
     }
 }
 
