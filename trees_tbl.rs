@@ -2,7 +2,7 @@
 
 use crate::deflate::*;
 use crate::trees::{DIST_CODE_LEN, ct};
-use crate::zutil::{MAX_MATCH, MIN_MATCH};
+use crate::zutil::{STD_MAX_MATCH, STD_MIN_MATCH};
 use core::ffi::{c_int, c_uchar};
 
 pub static static_ltree: [ct_data; L_CODES + 2] = [
@@ -104,7 +104,7 @@ pub static zng_dist_code: [c_uchar; DIST_CODE_LEN] = [
 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29, 29
 ];
 
-pub static zng_length_code: [c_uchar; (MAX_MATCH - MIN_MATCH + 1) as usize] = [
+pub static zng_length_code: [c_uchar; (STD_MAX_MATCH - STD_MIN_MATCH + 1) as usize] = [
  0,  1,  2,  3,  4,  5,  6,  7,  8,  8,  9,  9, 10, 10, 11, 11, 12, 12, 12, 12,
 13, 13, 13, 13, 14, 14, 14, 14, 15, 15, 15, 15, 16, 16, 16, 16, 16, 16, 16, 16,
 17, 17, 17, 17, 17, 17, 17, 17, 18, 18, 18, 18, 18, 18, 18, 18, 19, 19, 19, 19,

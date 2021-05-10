@@ -51,8 +51,8 @@ macro_rules! match_tpl {
                 };
             }
 
-            /* The code is optimized for MAX_MATCH-2 multiple of 16. */
-            Assert!(MAX_MATCH == 258, c"Code too clever");
+            /* The code is optimized for STD_MAX_MATCH-2 multiple of 16. */
+            Assert!(STD_MAX_MATCH == 258, c"Code too clever");
 
             best_len = if (*s).prev_length != 0 { (*s).prev_length } else { 1 };
 
