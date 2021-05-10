@@ -63,8 +63,8 @@ macro_rules! insert_string_tpl {
          * of the hash chain (the most recent string with same hash key). Return
          * the previous length of the hash chain.
          * IN  assertion: all calls to to INSERT_STRING are made with consecutive
-         *    input characters and the first MIN_MATCH bytes of str are valid
-         *    (except for the last MIN_MATCH-1 bytes of the input file).
+         *    input characters and the first STD_MIN_MATCH bytes of str are valid
+         *    (except for the last STD_MIN_MATCH-1 bytes of the input file).
          */
         $(#[$attr])*
         pub unsafe fn $INSERT_STRING(s: *mut deflate_state, str: u32, count: u32) {

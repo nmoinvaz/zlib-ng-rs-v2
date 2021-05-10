@@ -9,7 +9,7 @@
 use crate::deflate::*;
 use crate::trees_tbl::*;
 #[cfg(feature = "zlib_debug")]
-use crate::zutil::{MAX_MATCH, MIN_MATCH, z_error, z_verbose};
+use crate::zutil::{STD_MAX_MATCH, STD_MIN_MATCH, z_error, z_verbose};
 use core::ffi::{c_int, c_uchar, c_uint};
 
 /* ===========================================================================
@@ -19,7 +19,7 @@ use core::ffi::{c_int, c_uchar, c_uint};
 #[inline]
 pub unsafe fn check_match(s: *mut deflate_state, mut start: Pos, mut r#match: Pos, mut length: c_int) {
     /* check that the match length is valid*/
-    if length < MIN_MATCH as c_int || length > MAX_MATCH as c_int {
+    if length < STD_MIN_MATCH as c_int || length > STD_MAX_MATCH as c_int {
         eprintln!(" start {}, match {}, length {}", start, r#match, length);
         z_error(c"invalid match length");
     }
@@ -77,7 +77,7 @@ pub unsafe fn zng_tr_tally_lit(s: *mut deflate_state, c: c_uchar) -> c_int {
     *(*s).sym_buf.add(sym_next as usize) = c;
     (*s).dyn_ltree[c as usize].fc.freq += 1;
     Tracevv!("{}", c as char);
-    Assert!(c as c_uint <= MAX_MATCH - MIN_MATCH, c"zng_tr_tally: bad literal");
+    Assert!(c as c_uint <= STD_MAX_MATCH - STD_MIN_MATCH, c"zng_tr_tally: bad literal");
     ((*s).sym_next == (*s).sym_end) as c_int
 }
 
@@ -85,7 +85,7 @@ pub unsafe fn zng_tr_tally_lit(s: *mut deflate_state, c: c_uchar) -> c_int {
 pub unsafe fn zng_tr_tally_dist(
     s: *mut deflate_state,
     mut dist: u32, /* distance of matched string */
-    len: u32,      /* match length-MIN_MATCH */
+    len: u32,      /* match length-STD_MIN_MATCH */
 ) -> c_int {
     let sym_next = (*s).sym_next;
     (*s).sym_next += 1;

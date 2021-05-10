@@ -26,8 +26,8 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
     /* Process the input block. */
     loop {
         /* Make sure that we always have enough lookahead, except
-         * at the end of the input file. We need MAX_MATCH bytes
-         * for the next match, plus MIN_MATCH bytes to insert the
+         * at the end of the input file. We need STD_MAX_MATCH bytes
+         * for the next match, plus WANT_MIN_MATCH bytes to insert the
          * string following the next match.
          */
         if (*s).lookahead < MIN_LOOKAHEAD {
@@ -44,14 +44,14 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
          * dictionary, and set hash_head to the head of the hash chain:
          */
         hash_head = 0;
-        if LIKELY((*s).lookahead >= MIN_MATCH) {
+        if LIKELY((*s).lookahead >= WANT_MIN_MATCH) {
             hash_head = (functable.get().quick_insert_string)(s, (*s).strstart);
         }
 
         /* Find the longest match, discarding those <= prev_length.
          */
         (*s).prev_match = (*s).match_start as Pos;
-        match_len = MIN_MATCH - 1;
+        match_len = STD_MIN_MATCH - 1;
         dist = (*s).strstart as i64 - hash_head as i64;
 
         if dist <= MAX_DIST!(s) as i64 && dist > 0 && (*s).prev_length < (*s).max_lazy_match && hash_head != 0 {
@@ -63,22 +63,22 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
             /* longest_match() sets match_start */
 
             if match_len <= 5 && (*s).strategy == Z_FILTERED {
-                /* If prev_match is also MIN_MATCH, match_start is garbage
+                /* If prev_match is also WANT_MIN_MATCH, match_start is garbage
                  * but we will ignore the current match anyway.
                  */
-                match_len = MIN_MATCH - 1;
+                match_len = STD_MIN_MATCH - 1;
             }
         }
         /* If there was a match at the previous step and the current
          * match is not better, output the previous match:
          */
-        if (*s).prev_length >= MIN_MATCH && match_len <= (*s).prev_length {
-            let max_insert: c_uint = (*s).strstart + (*s).lookahead - MIN_MATCH;
+        if (*s).prev_length >= WANT_MIN_MATCH && match_len <= (*s).prev_length {
+            let max_insert: c_uint = (*s).strstart + (*s).lookahead - WANT_MIN_MATCH;
             /* Do not insert strings in hash table beyond this. */
 
             check_match(s, ((*s).strstart - 1) as Pos, (*s).prev_match, (*s).prev_length as c_int);
 
-            bflush = zng_tr_tally_dist(s, ((*s).strstart - 1).wrapping_sub((*s).prev_match as c_uint), (*s).prev_length - MIN_MATCH);
+            bflush = zng_tr_tally_dist(s, ((*s).strstart - 1).wrapping_sub((*s).prev_match as c_uint), (*s).prev_length - STD_MIN_MATCH);
 
             /* Insert in hash table all strings up to the end of the match.
              * strstart-1 and strstart are already inserted. If there is not
@@ -134,7 +134,7 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
         let _ = zng_tr_tally_lit(s, *(*s).window.add((*s).strstart as usize - 1));
         (*s).match_available = 0;
     }
-    (*s).insert = if (*s).strstart < MIN_MATCH - 1 { (*s).strstart } else { MIN_MATCH - 1 };
+    (*s).insert = if (*s).strstart < STD_MIN_MATCH - 1 { (*s).strstart } else { STD_MIN_MATCH - 1 };
     if UNLIKELY(flush == Z_FINISH) {
         FLUSH_BLOCK!(s, true);
         return finish_done;
