@@ -24,11 +24,11 @@ static mut dist_code: [c_uchar; DIST_CODE_LEN] = [0; DIST_CODE_LEN];
  * the last 256 values correspond to the top 8 bits of the 15 bit distances.
  */
 
-static mut length_code: [c_uchar; (MAX_MATCH - MIN_MATCH + 1) as usize] = [0; (MAX_MATCH - MIN_MATCH + 1) as usize];
-/* length code for each normalized match length (0 == MIN_MATCH) */
+static mut length_code: [c_uchar; (STD_MAX_MATCH - STD_MIN_MATCH + 1) as usize] = [0; (STD_MAX_MATCH - STD_MIN_MATCH + 1) as usize];
+/* length code for each normalized match length (0 == STD_MIN_MATCH) */
 
 static mut base_length: [c_int; LENGTH_CODES] = [0; LENGTH_CODES];
-/* First normalized length for each code (0 = MIN_MATCH) */
+/* First normalized length for each code (0 = STD_MIN_MATCH) */
 
 static mut base_dist: [c_int; D_CODES] = [0; D_CODES];
 /* First normalized distance for each code (0 = distance of 1) */
@@ -135,7 +135,7 @@ unsafe fn gen_trees_header() {
     print!("/* header created automatically with maketrees.rs */\n\n");
     print!("use crate::deflate::*;\n");
     print!("use crate::trees::{{DIST_CODE_LEN, ct}};\n");
-    print!("use crate::zutil::{{MAX_MATCH, MIN_MATCH}};\n");
+    print!("use crate::zutil::{{STD_MAX_MATCH, STD_MIN_MATCH}};\n");
     print!("use core::ffi::{{c_int, c_uchar}};\n\n");
 
     print!("pub static static_ltree: [ct_data; L_CODES + 2] = [\n");
@@ -153,9 +153,9 @@ unsafe fn gen_trees_header() {
         print!("{:2}{}", { dist_code[i] }, SEPARATOR!(i, DIST_CODE_LEN - 1, 20));
     }
 
-    print!("\npub static zng_length_code: [c_uchar; (MAX_MATCH - MIN_MATCH + 1) as usize] = [\n");
-    for i in 0..(MAX_MATCH - MIN_MATCH + 1) as usize {
-        print!("{:2}{}", { length_code[i] }, SEPARATOR!(i, (MAX_MATCH - MIN_MATCH) as usize, 20));
+    print!("\npub static zng_length_code: [c_uchar; (STD_MAX_MATCH - STD_MIN_MATCH + 1) as usize] = [\n");
+    for i in 0..(STD_MAX_MATCH - STD_MIN_MATCH + 1) as usize {
+        print!("{:2}{}", { length_code[i] }, SEPARATOR!(i, (STD_MAX_MATCH - STD_MIN_MATCH) as usize, 20));
     }
 
     print!("\npub static base_length: [c_int; LENGTH_CODES] = [\n");
