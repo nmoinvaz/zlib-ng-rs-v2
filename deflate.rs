@@ -159,7 +159,7 @@ pub struct deflate_state {
     /* Sliding window. Input bytes are read into the second half of the window,
      * and move to the first half later to keep a dictionary of at least wSize
      * bytes. With this organization, matches are limited to a distance of
-     * wSize-MAX_MATCH bytes, but this ensures that IO is always
+     * wSize-STD_MAX_MATCH bytes, but this ensures that IO is always
      * performed with a length multiple of the block size. Also, it limits
      * the window size to 64K, which is quite useful on MSDOS.
      * To do: use the user input buffer as sliding window.
@@ -412,9 +412,9 @@ pub unsafe fn put_uint64(s: *mut deflate_state, lld: u64) {
 }
 
 
-pub const MIN_LOOKAHEAD: c_uint = MAX_MATCH + MIN_MATCH + 1;
+pub const MIN_LOOKAHEAD: c_uint = STD_MAX_MATCH + STD_MIN_MATCH + 1;
 /* Minimum amount of lookahead, except at the end of the input file.
- * See deflate.rs for comments about the MIN_MATCH+1.
+ * See deflate.rs for comments about the STD_MIN_MATCH+1.
  */
 
 macro_rules! MAX_DIST {
@@ -427,7 +427,7 @@ pub(crate) use MAX_DIST;
  * distances are limited to MAX_DIST instead of WSIZE.
  */
 
-pub const WIN_INIT: c_uint = MAX_MATCH;
+pub const WIN_INIT: c_uint = STD_MAX_MATCH;
 /* Number of bytes after end of data in window to initialize in order to avoid
    memory checker errors from longest match routines */
 
@@ -658,7 +658,7 @@ static configuration_table: [config; 10] = [
 /* 8 */ config(32, 128, 258, 1024, deflate_slow),
 /* 9 */ config(32, 258, 258, 4096, deflate_slow)]; /* max compression */
 
-/* Note: the deflate() code requires max_lazy >= MIN_MATCH and max_chain >= 4
+/* Note: the deflate() code requires max_lazy >= STD_MIN_MATCH and max_chain >= 4
  * For deflate_fast() (levels <= 3) good is ignored and lazy has a different
  * meaning.
  */
@@ -962,19 +962,19 @@ pub unsafe extern "C" fn deflateSetDictionary(
     (*strm).avail_in = dictLength;
     (*strm).next_in = dictionary;
     fill_window(s);
-    while (*s).lookahead >= MIN_MATCH {
+    while (*s).lookahead >= STD_MIN_MATCH {
         str = (*s).strstart;
-        n = (*s).lookahead - (MIN_MATCH - 1);
+        n = (*s).lookahead - (STD_MIN_MATCH - 1);
         (functable.get().insert_string)(s, str, n);
         (*s).strstart = str + n;
-        (*s).lookahead = MIN_MATCH - 1;
+        (*s).lookahead = STD_MIN_MATCH - 1;
         fill_window(s);
     }
     (*s).strstart += (*s).lookahead;
     (*s).block_start = (*s).strstart as c_int;
     (*s).insert = (*s).lookahead;
     (*s).lookahead = 0;
-    (*s).prev_length = MIN_MATCH - 1;
+    (*s).prev_length = STD_MIN_MATCH - 1;
     (*s).match_available = 0;
     (*strm).next_in = next;
     (*strm).avail_in = avail;
@@ -1799,7 +1799,7 @@ unsafe fn lm_init(s: *mut deflate_state) {
     (*s).block_start = 0;
     (*s).lookahead = 0;
     (*s).insert = 0;
-    (*s).prev_length = MIN_MATCH - 1;
+    (*s).prev_length = STD_MIN_MATCH - 1;
     (*s).match_available = 0;
     (*s).match_start = 0;
 }
@@ -1870,12 +1870,12 @@ pub unsafe fn fill_window(s: *mut deflate_state) {
         (*s).lookahead += n;
 
         /* Initialize the hash value now that we have some input: */
-        if (*s).lookahead + (*s).insert >= MIN_MATCH {
+        if (*s).lookahead + (*s).insert >= STD_MIN_MATCH {
             let str: c_uint = (*s).strstart - (*s).insert;
             if str >= 1 {
-                (functable.get().quick_insert_string)(s, str + 2 - MIN_MATCH);
+                (functable.get().quick_insert_string)(s, str + 2 - STD_MIN_MATCH);
             }
-            const _: () = assert!(MIN_MATCH == 3, "Call insert_string() MIN_MATCH-3 more times");
+            const _: () = assert!(STD_MIN_MATCH == 3, "Call insert_string() STD_MIN_MATCH-3 more times");
             let count: c_uint;
             if UNLIKELY((*s).lookahead == 1) {
                 count = (*s).insert - 1;
@@ -1887,7 +1887,7 @@ pub unsafe fn fill_window(s: *mut deflate_state) {
                 (*s).insert -= count;
             }
         }
-        /* If the whole input has less than MIN_MATCH bytes, ins_h is garbage,
+        /* If the whole input has less than STD_MIN_MATCH bytes, ins_h is garbage,
          * but this is not important since only literal bytes will be emitted.
          */
         if !((*s).lookahead < MIN_LOOKAHEAD && (*(*s).strm).avail_in != 0) {
@@ -1899,8 +1899,8 @@ pub unsafe fn fill_window(s: *mut deflate_state) {
      * written, then zero those bytes in order to avoid memory check reports of
      * the use of uninitialized (or uninitialised as Julian writes) bytes by
      * the longest match routines.  Update the high water mark for the next
-     * time through here.  WIN_INIT is set to MAX_MATCH since the longest match
-     * routines allow scanning to strstart + MAX_MATCH, ignoring lookahead.
+     * time through here.  WIN_INIT is set to STD_MAX_MATCH since the longest match
+     * routines allow scanning to strstart + STD_MAX_MATCH, ignoring lookahead.
      */
     if (*s).high_water < (*s).window_size {
         let curr: c_uint = (*s).strstart + (*s).lookahead;

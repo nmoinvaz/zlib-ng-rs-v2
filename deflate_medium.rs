@@ -27,7 +27,7 @@ unsafe fn emit_match(s: *mut deflate_state, mut r#match: r#match) -> c_int {
     let mut bflush: c_int = 0;
 
     /* matches that are not long enough we need to emit as literals */
-    if (r#match.match_length as c_uint) < MIN_MATCH {
+    if (r#match.match_length as c_uint) < WANT_MIN_MATCH {
         while r#match.match_length != 0 {
             bflush += zng_tr_tally_lit(s, *(*s).window.add(r#match.strstart as usize));
             (*s).lookahead -= 1;
@@ -39,19 +39,19 @@ unsafe fn emit_match(s: *mut deflate_state, mut r#match: r#match) -> c_int {
 
     check_match(s, r#match.strstart, r#match.match_start, r#match.match_length as c_int);
 
-    bflush += zng_tr_tally_dist(s, (r#match.strstart - r#match.match_start) as c_uint, r#match.match_length as c_uint - MIN_MATCH);
+    bflush += zng_tr_tally_dist(s, (r#match.strstart - r#match.match_start) as c_uint, r#match.match_length as c_uint - STD_MIN_MATCH);
 
     (*s).lookahead -= r#match.match_length as c_uint;
     bflush
 }
 
 unsafe fn insert_match(s: *mut deflate_state, mut r#match: r#match) {
-    if UNLIKELY((*s).lookahead <= r#match.match_length as c_uint + MIN_MATCH) {
+    if UNLIKELY((*s).lookahead <= r#match.match_length as c_uint + WANT_MIN_MATCH) {
         return;
     }
 
     /* matches that are not long enough we need to emit as literals */
-    if LIKELY((r#match.match_length as c_uint) < MIN_MATCH) {
+    if LIKELY((r#match.match_length as c_uint) < WANT_MIN_MATCH) {
         r#match.strstart += 1;
         r#match.match_length -= 1;
         if UNLIKELY(r#match.match_length > 0) {
@@ -72,7 +72,7 @@ unsafe fn insert_match(s: *mut deflate_state, mut r#match: r#match) {
      * is not too large. This saves time but degrades compression.
      */
     if r#match.match_length as c_uint <= 16 * (*s).max_insert_length() &&
-        (*s).lookahead >= MIN_MATCH {
+        (*s).lookahead >= WANT_MIN_MATCH {
         r#match.match_length -= 1; /* string at strstart already in table */
         r#match.strstart += 1;
 
@@ -90,14 +90,14 @@ unsafe fn insert_match(s: *mut deflate_state, mut r#match: r#match) {
     } else {
         r#match.strstart += r#match.match_length;
         r#match.match_length = 0;
-        if r#match.strstart as c_uint >= MIN_MATCH - 2 {
-            if MIN_MATCH != 3 {
-                (functable.get().insert_string)(s, r#match.strstart as c_uint + 2 - MIN_MATCH, MIN_MATCH - 2);
+        if r#match.strstart as c_uint >= STD_MIN_MATCH - 2 {
+            if STD_MIN_MATCH != 3 {
+                (functable.get().insert_string)(s, r#match.strstart as c_uint + 2 - STD_MIN_MATCH, STD_MIN_MATCH - 2);
             } else {
-                (functable.get().quick_insert_string)(s, r#match.strstart as c_uint + 2 - MIN_MATCH);
+                (functable.get().quick_insert_string)(s, r#match.strstart as c_uint + 2 - STD_MIN_MATCH);
             }
         }
-            /* If lookahead < MIN_MATCH, ins_h is garbage, but it does not
+            /* If lookahead < WANT_MIN_MATCH, ins_h is garbage, but it does not
              * matter since it will be recomputed at next deflate call.
              */
     }
@@ -194,8 +194,8 @@ pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state
         let mut dist: i64;
 
         /* Make sure that we always have enough lookahead, except
-         * at the end of the input file. We need MAX_MATCH bytes
-         * for the next match, plus MIN_MATCH bytes to insert the
+         * at the end of the input file. We need STD_MAX_MATCH bytes
+         * for the next match, plus WANT_MIN_MATCH bytes to insert the
          * string following the next current_match.
          */
         if (*s).lookahead < MIN_LOOKAHEAD {
@@ -219,7 +219,7 @@ pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state
             next_match.match_length = 0;
         } else {
             hash_head = 0;
-            if (*s).lookahead >= MIN_MATCH {
+            if (*s).lookahead >= WANT_MIN_MATCH {
                 hash_head = (functable.get().quick_insert_string)(s, (*s).strstart);
             }
 
@@ -227,7 +227,7 @@ pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state
             current_match.orgstart = current_match.strstart;
 
             /* Find the longest match, discarding those <= prev_length.
-             * At this point we have always match_length < MIN_MATCH
+             * At this point we have always match_length < WANT_MIN_MATCH
              */
 
             dist = (*s).strstart as i64 - hash_head as i64;
@@ -238,7 +238,7 @@ pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state
                  */
                 current_match.match_length = (functable.get().longest_match)(s, hash_head) as u16;
                 current_match.match_start = (*s).match_start as u16;
-                if UNLIKELY((current_match.match_length as c_uint) < MIN_MATCH) {
+                if UNLIKELY((current_match.match_length as c_uint) < WANT_MIN_MATCH) {
                     current_match.match_length = 1;
                 }
                 if UNLIKELY(current_match.match_start >= current_match.strstart) {
@@ -264,7 +264,7 @@ pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state
             next_match.orgstart = next_match.strstart;
 
             /* Find the longest match, discarding those <= prev_length.
-             * At this point we have always match_length < MIN_MATCH
+             * At this point we have always match_length < WANT_MIN_MATCH
              */
 
             dist = (*s).strstart as i64 - hash_head as i64;
@@ -279,7 +279,7 @@ pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state
                     /* this can happen due to some restarts */
                     next_match.match_length = 1;
                 }
-                if (next_match.match_length as c_uint) < MIN_MATCH {
+                if (next_match.match_length as c_uint) < WANT_MIN_MATCH {
                     next_match.match_length = 1;
                 } else {
                     fizzle_matches(s, current_match, next_match);
@@ -305,7 +305,7 @@ pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state
             FLUSH_BLOCK!(s, false);
         }
     }
-    (*s).insert = if (*s).strstart < MIN_MATCH - 1 { (*s).strstart } else { MIN_MATCH - 1 };
+    (*s).insert = if (*s).strstart < STD_MIN_MATCH - 1 { (*s).strstart } else { STD_MIN_MATCH - 1 };
     if flush == Z_FINISH {
         FLUSH_BLOCK!(s, true);
         return finish_done;
