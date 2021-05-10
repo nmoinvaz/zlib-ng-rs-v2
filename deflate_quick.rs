@@ -96,7 +96,7 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
                 }
             }
 
-            if LIKELY((*s).lookahead >= MIN_MATCH) {
+            if LIKELY((*s).lookahead >= WANT_MIN_MATCH) {
                 hash_head = (functable.get().quick_insert_string)(s, (*s).strstart);
                 dist = (*s).strstart as i64 - hash_head as i64;
 
@@ -104,7 +104,7 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
                     match_len = (functable.get().compare258)((*s).window.add((*s).strstart as usize),
                                                              (*s).window.add(hash_head as usize));
 
-                    if match_len >= MIN_MATCH {
+                    if match_len >= WANT_MIN_MATCH {
                         if UNLIKELY(match_len > (*s).lookahead) {
                             match_len = (*s).lookahead;
                         }
@@ -112,7 +112,7 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
                         check_match(s, (*s).strstart as Pos, hash_head, match_len as c_int);
 
                         zng_tr_emit_dist(s, &raw const static_ltree as *const ct_data, &raw const static_dtree as *const ct_data,
-                                         match_len - MIN_MATCH, dist as u32);
+                                         match_len - STD_MIN_MATCH, dist as u32);
                         (*s).lookahead -= match_len;
                         (*s).strstart += match_len;
                         break 'next;
@@ -126,7 +126,7 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
         }
     }
 
-    (*s).insert = if (*s).strstart < MIN_MATCH - 1 { (*s).strstart } else { MIN_MATCH - 1 };
+    (*s).insert = if (*s).strstart < STD_MIN_MATCH - 1 { (*s).strstart } else { STD_MIN_MATCH - 1 };
     if UNLIKELY(last != 0) {
         QUICK_END_BLOCK!(s, 1);
         return finish_done;
