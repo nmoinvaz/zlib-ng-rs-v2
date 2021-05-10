@@ -44,9 +44,12 @@ pub const STATIC_TREES: c_int = 1;
 pub const DYN_TREES: c_int = 2;
 /* The three kinds of block type */
 
-pub const MIN_MATCH: c_uint = 3;
-pub const MAX_MATCH: c_uint = 258;
-/* The minimum and maximum match lengths */
+pub const STD_MIN_MATCH: c_uint = 3;
+pub const STD_MAX_MATCH: c_uint = 258;
+/* The minimum and maximum match lengths mandated by the deflate standard */
+
+pub const WANT_MIN_MATCH: c_uint = 4;
+/* The minimum wanted match length, affects deflate_quick, deflate_fast, deflate_medium and deflate_slow  */
 
 pub const PRESET_DICT: c_uint = 0x20; /* preset dictionary flag in zlib header */
 
