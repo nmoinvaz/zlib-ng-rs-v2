@@ -133,7 +133,7 @@ pub unsafe fn zng_emit_dist(s: *mut deflate_state, ltree: *const ct_data, dtree:
     let mut bi_valid: u32 = (*s).bi_valid as u32;
     let mut bi_buf: u64 = (*s).bi_buf;
 
-    /* Send the length code, len is the match length - MIN_MATCH */
+    /* Send the length code, len is the match length - STD_MIN_MATCH */
     code = zng_length_code[lc as usize];
     c = code as u32 + LITERALS as u32 + 1;
     Assert!(c < L_CODES as u32, c"bad l_code");
