@@ -81,11 +81,8 @@ pub unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
                 (*s).strstart += match_len;
             } else {
                 (*s).strstart += match_len;
-                if STD_MIN_MATCH != 3 {
-                    (functable.get().insert_string)(s, (*s).strstart + 2 - STD_MIN_MATCH, STD_MIN_MATCH - 2);
-                } else {
-                    (functable.get().quick_insert_string)(s, (*s).strstart + 2 - STD_MIN_MATCH);
-                }
+                (functable.get().quick_insert_string)(s, (*s).strstart + 2 - STD_MIN_MATCH);
+
                 /* If lookahead < STD_MIN_MATCH, ins_h is garbage, but it does not
                  * matter since it will be recomputed at next deflate call.
                  */
