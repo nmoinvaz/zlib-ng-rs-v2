@@ -27,8 +27,8 @@ pub unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
 
     loop {
         /* Make sure that we always have enough lookahead, except
-         * at the end of the input file. We need MAX_MATCH bytes
-         * for the next match, plus MIN_MATCH bytes to insert the
+         * at the end of the input file. We need STD_MAX_MATCH bytes
+         * for the next match, plus WANT_MIN_MATCH bytes to insert the
          * string following the next match.
          */
         if (*s).lookahead < MIN_LOOKAHEAD {
@@ -44,12 +44,12 @@ pub unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
         /* Insert the string window[strstart .. strstart+2] in the
          * dictionary, and set hash_head to the head of the hash chain:
          */
-        if (*s).lookahead >= MIN_MATCH {
+        if (*s).lookahead >= WANT_MIN_MATCH {
             hash_head = (functable.get().quick_insert_string)(s, (*s).strstart);
             dist = (*s).strstart as i64 - hash_head as i64;
 
             /* Find the longest match, discarding those <= prev_length.
-             * At this point we have always match length < MIN_MATCH
+             * At this point we have always match length < WANT_MIN_MATCH
              */
 
             if dist <= MAX_DIST!(s) as i64 && dist > 0 && hash_head != 0 {
@@ -63,17 +63,17 @@ pub unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
         }
 
 
-        if match_len >= MIN_MATCH {
+        if match_len >= WANT_MIN_MATCH {
             check_match(s, (*s).strstart as Pos, (*s).match_start as Pos, match_len as c_int);
 
-            bflush = zng_tr_tally_dist(s, (*s).strstart - (*s).match_start, match_len - MIN_MATCH);
+            bflush = zng_tr_tally_dist(s, (*s).strstart - (*s).match_start, match_len - STD_MIN_MATCH);
 
             (*s).lookahead -= match_len;
 
             /* Insert new strings in the hash table only if the match length
              * is not too large. This saves time but degrades compression.
              */
-            if match_len <= (*s).max_insert_length() && (*s).lookahead >= MIN_MATCH {
+            if match_len <= (*s).max_insert_length() && (*s).lookahead >= WANT_MIN_MATCH {
                 match_len -= 1; /* string at strstart already in table */
                 (*s).strstart += 1;
 
@@ -81,12 +81,12 @@ pub unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
                 (*s).strstart += match_len;
             } else {
                 (*s).strstart += match_len;
-                if MIN_MATCH != 3 {
-                    (functable.get().insert_string)(s, (*s).strstart + 2 - MIN_MATCH, MIN_MATCH - 2);
+                if STD_MIN_MATCH != 3 {
+                    (functable.get().insert_string)(s, (*s).strstart + 2 - STD_MIN_MATCH, STD_MIN_MATCH - 2);
                 } else {
-                    (functable.get().quick_insert_string)(s, (*s).strstart + 2 - MIN_MATCH);
+                    (functable.get().quick_insert_string)(s, (*s).strstart + 2 - STD_MIN_MATCH);
                 }
-                /* If lookahead < MIN_MATCH, ins_h is garbage, but it does not
+                /* If lookahead < STD_MIN_MATCH, ins_h is garbage, but it does not
                  * matter since it will be recomputed at next deflate call.
                  */
             }
@@ -101,7 +101,7 @@ pub unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
             FLUSH_BLOCK!(s, false);
         }
     }
-    (*s).insert = if (*s).strstart < MIN_MATCH - 1 { (*s).strstart } else { MIN_MATCH - 1 };
+    (*s).insert = if (*s).strstart < STD_MIN_MATCH - 1 { (*s).strstart } else { STD_MIN_MATCH - 1 };
     if UNLIKELY(flush == Z_FINISH) {
         FLUSH_BLOCK!(s, true);
         return finish_done;
