@@ -705,7 +705,7 @@ pub unsafe fn slide_hash_c(s: *mut deflate_state) {
      *    o. the pointer advance forward, and
      *    o. demote the variable 'm' to be local to the loop, and
      *       choose type "Pos" (instead of 'unsigned int') for the
-     *       variable to avoid unncessary zero-extension.
+     *       variable to avoid unnecessary zero-extension.
      */
     #[cfg(not(feature = "not_tweak_compiler"))]
     {
