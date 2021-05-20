@@ -1033,8 +1033,8 @@ fn main() {
             eprintln!("warning: different zlib version");
         }
 
-        println!("zlib version {} = 0x{:04x}, compile flags = 0x{:x}",
-            z::PREFIX2!(VERSION).to_string_lossy(), z::PREFIX2!(VERNUM), zlibCompileFlags());
+        println!("zlib-ng version {} = 0x{:08x}, compile flags = 0x{:x}",
+            ZLIBNG_VERSION.to_string_lossy(), ZLIBNG_VERNUM, zlibCompileFlags());
 
         test_compress(&mut compr, &mut uncompr);
 
