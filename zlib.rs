@@ -28,16 +28,17 @@
   (zlib format), rfc1951 (deflate format) and rfc1952 (gzip format).
 */
 
-use core::ffi::{CStr, c_char, c_int, c_uint, c_ulong, c_void};
+use core::ffi::{CStr, c_char, c_int, c_long, c_uint, c_ulong, c_void};
 
 pub use crate::zconf::*;
 
-pub const ZLIBNG_VERSION: &CStr = c"2.0.4";
-pub const ZLIBNG_VERNUM: c_int = 0x2040;
+pub const ZLIBNG_VERSION: &CStr = c"2.1.0.devel";
+pub const ZLIBNG_VERNUM: c_long = 0x02010000; /* MMNNRRMS: major minor revision status modified */
 pub const ZLIBNG_VER_MAJOR: c_int = 2;
-pub const ZLIBNG_VER_MINOR: c_int = 0;
-pub const ZLIBNG_VER_REVISION: c_int = 4;
-pub const ZLIBNG_VER_SUBREVISION: c_int = 0;
+pub const ZLIBNG_VER_MINOR: c_int = 1;
+pub const ZLIBNG_VER_REVISION: c_int = 0;
+pub const ZLIBNG_VER_STATUS: c_int = 0;   /* 0=devel, 1-E=beta, F=Release */
+pub const ZLIBNG_VER_MODIFIED: c_int = 0; /* non-zero if modified externally from zlib-ng */
 
 pub const ZLIB_VERSION: &CStr = c"1.2.11.zlib-ng";
 pub const ZLIB_VERNUM: c_int = 0x12bf;
