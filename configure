@@ -266,9 +266,9 @@ show()
 {
   case "$*" in
     *ztest$$.rs*)
-      echo === ztest$$.rs === >> configure.log
+      echo "=== ztest$$.rs ===" >> configure.log
       cat ztest$$.rs >> configure.log
-      echo === >> configure.log;;
+      echo "===" >> configure.log;;
   esac
   echo $* >> configure.log
 }
