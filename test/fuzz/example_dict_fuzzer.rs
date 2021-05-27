@@ -41,13 +41,13 @@ unsafe fn test_dict_deflate(compr: &mut Vec<c_uchar>) {
 
     let method: c_int = Z_DEFLATED; /* The deflate compression method (the only one
                                 supported in this version) */
-    let windowBits: c_int = 8 + *data as c_int % 8; /* The windowBits parameter is the base
+    let windowBits: c_int = 8 + *data.add(if dataLen > 1 { 1 } else { 0 }) as c_int % 8; /* The windowBits parameter is the base
       two logarithm of the window size (the size of the history buffer).  It
       should be in the range 8..15 for this version of the library. */
-    let memLevel: c_int = 1 + *data as c_int % 9; /* memLevel=1 uses minimum memory but is
+    let memLevel: c_int = 1 + *data.add(if dataLen > 2 { 2 } else { 0 }) as c_int % 9; /* memLevel=1 uses minimum memory but is
       slow and reduces compression ratio; memLevel=9 uses maximum memory for
       optimal speed. */
-    let strategy: c_int = *data as c_int % 5; /* [0..4]
+    let strategy: c_int = *data.add(if dataLen > 3 { 3 } else { 0 }) as c_int % 5; /* [0..4]
       #define Z_FILTERED            1
       #define Z_HUFFMAN_ONLY        2
       #define Z_RLE                 3
