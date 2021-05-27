@@ -246,7 +246,7 @@ unsafe fn file_uncompress(file: &OsStr) {
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn LLVMFuzzerTestOneInput(data: *const u8, dataLen: usize) -> c_int {
-    let inFileName = OsStr::new("minigzip_fuzzer.out");
+    let mut inFileName = OsStr::new("minigzip_fuzzer.out");
     let outFileName = OsStr::new("minigzip_fuzzer.out.gz");
     let mut outmode: [u8; 20] = [0; 20];
     let mut buf: [c_uchar; BUFLEN];
@@ -293,7 +293,13 @@ pub unsafe extern "C" fn LLVMFuzzerTestOneInput(data: *const u8, dataLen: usize)
     }
 
     file_compress(inFileName, &outmode);
-    file_uncompress(outFileName);
+
+    /* gzopen does not support reading in direct mode */
+    if outmode[3] == b'T' {
+        inFileName = outFileName;
+    } else {
+        file_uncompress(outFileName);
+    }
 
     /* Check that the uncompressed file matches the input data. */
     let mut r#in = match File::open(inFileName) {
