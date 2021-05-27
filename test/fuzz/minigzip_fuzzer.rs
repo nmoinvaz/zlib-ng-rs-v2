@@ -266,7 +266,7 @@ pub unsafe extern "C" fn LLVMFuzzerTestOneInput(data: *const u8, dataLen: usize)
     outmode[..2].copy_from_slice(b"wb");
 
     /* Compression level: [0..9]. */
-    outmode[2] = *data % 10;
+    outmode[2] = b'0' + (*data % 10);
 
     match *data.add(dataLen - 1) % 6 {
         1 => {
