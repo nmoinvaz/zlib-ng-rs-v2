@@ -19,6 +19,7 @@
 
 use crate::deflate::block_state::*;
 use crate::deflate::*;
+use crate::deflate_p::check_match;
 use crate::functable::*;
 use crate::trees_emit::*;
 use crate::trees_tbl::*;
