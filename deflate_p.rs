@@ -9,8 +9,54 @@
 use crate::deflate::*;
 use crate::trees_tbl::*;
 #[cfg(feature = "zlib_debug")]
-use crate::zutil::{MAX_MATCH, MIN_MATCH};
+use crate::zutil::{MAX_MATCH, MIN_MATCH, z_error, z_verbose};
 use core::ffi::{c_int, c_uchar, c_uint};
+
+/* ===========================================================================
+ * Check that the match at match_start is indeed a match.
+ */
+#[cfg(feature = "zlib_debug")]
+#[inline]
+pub unsafe fn check_match(s: *mut deflate_state, mut start: Pos, mut r#match: Pos, mut length: c_int) {
+    /* check that the match length is valid*/
+    if length < MIN_MATCH as c_int || length > MAX_MATCH as c_int {
+        eprintln!(" start {}, match {}, length {}", start, r#match, length);
+        z_error(c"invalid match length");
+    }
+    /* check that the match isn't at the same position as the start string */
+    if r#match == start {
+        eprintln!(" start {}, match {}, length {}", start, r#match, length);
+        z_error(c"invalid match position");
+    }
+    /* check that the match is indeed a match */
+    if core::slice::from_raw_parts((*s).window.add(r#match as usize), length as usize) !=
+        core::slice::from_raw_parts((*s).window.add(start as usize), length as usize) {
+        let mut i: i32 = 0;
+        eprintln!(" start {}, match {}, length {}", start, r#match, length);
+        loop {
+            eprintln!("  {:03}: match [{:02x}] start [{:02x}]", i, *(*s).window.add(r#match as usize), *(*s).window.add(start as usize));
+            i += 1;
+            r#match += 1;
+            start += 1;
+            length -= 1;
+            if length == 0 {
+                break;
+            }
+        }
+        z_error(c"invalid match");
+    }
+    if z_verbose > 1 {
+        eprint!("\\[{},{}]", start - r#match, length);
+        while length != 0 {
+            eprint!("{}", *(*s).window.add(start as usize) as char);
+            start += 1;
+            length -= 1;
+        }
+    }
+}
+#[cfg(not(feature = "zlib_debug"))]
+#[inline]
+pub unsafe fn check_match(s: *mut deflate_state, start: Pos, r#match: Pos, length: c_int) {}
 
 /* ===========================================================================
  * Save the match info and tally the frequency counts. Return true if
