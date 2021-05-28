@@ -497,9 +497,12 @@ set(ZLIB_SRCS
     crc32_comb.rs
     deflate.rs
     deflate_fast.rs
+    deflate_huff.rs
     deflate_medium.rs
     deflate_quick.rs
+    deflate_rle.rs
     deflate_slow.rs
+    deflate_stored.rs
     functable.rs
     infback.rs
     inffast.rs
