@@ -59,12 +59,15 @@ mod crc_folding;
 #[doc(hidden)]
 pub mod deflate;
 mod deflate_fast;
+mod deflate_huff;
 #[cfg(not(feature = "no_medium_strategy"))]
 mod deflate_medium;
 mod deflate_p;
 #[cfg(not(feature = "no_quick_strategy"))]
 mod deflate_quick;
+mod deflate_rle;
 mod deflate_slow;
+mod deflate_stored;
 #[cfg(any(feature = "s390_dfltcc_deflate", feature = "s390_dfltcc_inflate"))]
 #[path = "arch/s390/dfltcc_common.rs"]
 mod dfltcc_common;
