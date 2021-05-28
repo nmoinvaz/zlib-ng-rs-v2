@@ -88,10 +88,13 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	arch/arm/ctzl.rs \
 	deflate.rs \
 	deflate_fast.rs \
+	deflate_huff.rs \
 	deflate_medium.rs \
 	deflate_p.rs \
 	deflate_quick.rs \
+	deflate_rle.rs \
 	deflate_slow.rs \
+	deflate_stored.rs \
 	arch/s390/dfltcc_common.rs \
 	arch/s390/dfltcc_deflate.rs \
 	arch/s390/dfltcc_detail.rs \
