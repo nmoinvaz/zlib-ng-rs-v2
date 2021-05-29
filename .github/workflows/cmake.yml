@@ -266,34 +266,34 @@ jobs:
           - name: Ubuntu Clang
             os: ubuntu-latest
             compiler: clang
-            packages: llvm-20
+            packages: llvm-20-tools
             codecov: ubuntu_clang
 
           - name: Ubuntu Clang Inflate Strict
             os: ubuntu-latest
             compiler: clang
             cmake-args: -DWITH_INFLATE_STRICT=ON
-            packages: llvm-20
+            packages: llvm-20-tools
             codecov: ubuntu_clang_inflate_strict
 
           - name: Ubuntu Clang Inflate Allow Invalid Dist
             os: ubuntu-latest
             compiler: clang
             cmake-args: -DWITH_INFLATE_ALLOW_INVALID_DIST=ON
-            packages: llvm-20
+            packages: llvm-20-tools
             codecov: ubuntu_clang_inflate_allow_invalid_dist
 
           - name: Ubuntu Clang Memory Map
             os: ubuntu-latest
             cmake-args: -DCMAKE_Rust_FLAGS='--cfg feature=\"use_mmap\"'
             compiler: clang
-            packages: llvm-20
+            packages: llvm-20-tools
             codecov: ubuntu_clang_mmap
 
           - name: Ubuntu Clang Debug
             os: ubuntu-latest
             compiler: clang
-            packages: llvm-20
+            packages: llvm-20-tools
             codecov: ubuntu_clang_debug
             build-config: Debug
 
@@ -302,7 +302,7 @@ jobs:
             build-std: -Zsanitizer=memory
             compiler: clang
             cmake-args: -GNinja -DWITH_SANITIZER=Memory
-            packages:  ninja-build llvm-20
+            packages:  ninja-build llvm-20-tools
             cflags: -g3 -fno-omit-frame-pointer -fno-optimize-sibling-calls -fsanitize-memory-track-origins
 
           - name: Windows MSVC Win32
