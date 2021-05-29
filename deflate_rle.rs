@@ -8,6 +8,7 @@ use crate::deflate::block_state::*;
 use crate::deflate::*;
 use crate::deflate_p::*;
 use crate::trees::*;
+use crate::zbuild::MIN;
 use crate::zutil::*;
 use core::ffi::{c_int, c_uchar, c_uint};
 
@@ -56,9 +57,7 @@ pub unsafe fn deflate_rle(s: *mut deflate_state, flush: c_int) -> block_state {
                     next_equal!() && next_equal!() &&
                     scan < strend {}
                 match_len = MAX_MATCH - strend.offset_from(scan) as c_uint;
-                if match_len > (*s).lookahead {
-                    match_len = (*s).lookahead;
-                }
+                match_len = MIN!(match_len, (*s).lookahead);
             }
             Assert!(scan <= (*s).window.add((*s).window_size as usize).sub(1), c"wild scan");
         }
