@@ -60,9 +60,7 @@ pub unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state
         if len as c_ulong > left as c_ulong + (*(*s).strm).avail_in as c_ulong {
             len = left + (*(*s).strm).avail_in; /* limit len to the input */
         }
-        if len > have {
-            len = have; /* limit len to the output */
-        }
+        len = MIN!(len, have); /* limit len to the output */
 
         /* If the stored block would be less than min_block in length, or if
          * unable to copy all of the available input when flushing, then try
@@ -93,9 +91,7 @@ pub unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state
 
         /* Copy uncompressed bytes from the window to next_out. */
         if left != 0 {
-            if left > len {
-                left = len;
-            }
+            left = MIN!(left, len);
             copy_nonoverlapping((*s).window.offset((*s).block_start as isize), (*(*s).strm).next_out, left as usize);
             (*(*s).strm).next_out = (*(*s).strm).next_out.add(left as usize);
             (*(*s).strm).avail_out -= left;
@@ -142,9 +138,7 @@ pub unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state
                 if (*s).matches < 2 {
                     (*s).matches += 1; /* add a pending slide_hash() */
                 }
-                if (*s).insert > (*s).strstart {
-                    (*s).insert = (*s).strstart;
-                }
+                (*s).insert = MIN!((*s).insert, (*s).strstart);
             }
             copy_nonoverlapping((*(*s).strm).next_in.sub(used as usize), (*s).window.add((*s).strstart as usize), used as usize);
             (*s).strstart += used;
@@ -152,9 +146,7 @@ pub unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state
         }
         (*s).block_start = (*s).strstart as c_int;
     }
-    if (*s).high_water < (*s).strstart {
-        (*s).high_water = (*s).strstart;
-    }
+    (*s).high_water = MIN!((*s).high_water, (*s).strstart);
 
     /* If the last block was written to next_out, then done. */
     if last != 0 {
@@ -177,21 +169,16 @@ pub unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state
             (*s).matches += 1; /* add a pending slide_hash() */
         }
         have += (*s).w_size; /* more space now */
-        if (*s).insert > (*s).strstart {
-            (*s).insert = (*s).strstart;
-        }
+        (*s).insert = MIN!((*s).insert, (*s).strstart);
     }
-    if have > (*(*s).strm).avail_in {
-        have = (*(*s).strm).avail_in;
-    }
+
+    have = MIN!(have, (*(*s).strm).avail_in);
     if have != 0 {
         read_buf((*s).strm, (*s).window.add((*s).strstart as usize), have);
         (*s).strstart += have;
         (*s).insert += MIN!(have, (*s).w_size - (*s).insert);
     }
-    if (*s).high_water < (*s).strstart {
-        (*s).high_water = (*s).strstart;
-    }
+    (*s).high_water = MIN!((*s).high_water, (*s).strstart);
 
     /* There was not enough avail_out to write a complete worthy or flushed
      * stored block to next_out. Write a stored block to pending instead, if we
