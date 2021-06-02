@@ -219,8 +219,7 @@ pub unsafe extern "C" fn inflateBack(
                         (*state).mode = TABLE;
                     }
                     _ => {
-                        (*strm).msg = c"invalid block type".as_ptr();
-                        (*state).mode = BAD;
+                        SET_BAD!(state, strm, c"invalid block type");
                     }
                 }
                 DROPBITS!(2);
@@ -231,8 +230,7 @@ pub unsafe extern "C" fn inflateBack(
                 BYTEBITS!(); /* go to byte boundary */
                 NEEDBITS!(32);
                 if (hold & 0xffff) != ((hold >> 16) ^ 0xffff) {
-                    (*strm).msg = c"invalid stored block lengths".as_ptr();
-                    (*state).mode = BAD;
+                    SET_BAD!(state, strm, c"invalid stored block lengths");
                     continue;
                 }
                 (*state).length = hold as u16 as u32;
@@ -271,8 +269,7 @@ pub unsafe extern "C" fn inflateBack(
                 (*state).ncode = BITS!(4) + 4;
                 DROPBITS!(4);
                 if cfg!(not(feature = "pkzip_bug_workaround")) && ((*state).nlen > 286 || (*state).ndist > 30) {
-                    (*strm).msg = c"too many length or distance symbols".as_ptr();
-                    (*state).mode = BAD;
+                    SET_BAD!(state, strm, c"too many length or distance symbols");
                     continue;
                 }
                 Tracev!("inflate:       table sizes ok\n");
@@ -295,8 +292,7 @@ pub unsafe extern "C" fn inflateBack(
                 ret = zng_inflate_table(CODES, &raw mut (*state).lens as *mut u16, 19, &raw mut (*state).next,
                                     &raw mut (*state).lenbits, &raw mut (*state).work as *mut u16);
                 if ret != 0 {
-                    (*strm).msg = c"invalid code lengths set".as_ptr();
-                    (*state).mode = BAD;
+                    SET_BAD!(state, strm, c"invalid code lengths set");
                     continue;
                 }
                 Tracev!("inflate:       code lengths ok\n");
@@ -320,8 +316,7 @@ pub unsafe extern "C" fn inflateBack(
                             NEEDBITS!(here.bits + 2);
                             DROPBITS!(here.bits);
                             if (*state).have == 0 {
-                                (*strm).msg = c"invalid bit length repeat".as_ptr();
-                                (*state).mode = BAD;
+                                SET_BAD!(state, strm, c"invalid bit length repeat");
                                 break;
                             }
                             len = (*state).lens[(*state).have as usize - 1] as c_uint;
@@ -341,8 +336,7 @@ pub unsafe extern "C" fn inflateBack(
                             DROPBITS!(7);
                         }
                         if (*state).have + copy > (*state).nlen + (*state).ndist {
-                            (*strm).msg = c"invalid bit length repeat".as_ptr();
-                            (*state).mode = BAD;
+                            SET_BAD!(state, strm, c"invalid bit length repeat");
                             break;
                         }
                         while copy != 0 {
@@ -360,8 +354,7 @@ pub unsafe extern "C" fn inflateBack(
 
                 /* check for end-of-block code (better have one) */
                 if (*state).lens[256] == 0 {
-                    (*strm).msg = c"invalid code -- missing end-of-block".as_ptr();
-                    (*state).mode = BAD;
+                    SET_BAD!(state, strm, c"invalid code -- missing end-of-block");
                     continue;
                 }
 
@@ -374,8 +367,7 @@ pub unsafe extern "C" fn inflateBack(
                 ret = zng_inflate_table(LENS, &raw mut (*state).lens as *mut u16, (*state).nlen, &raw mut (*state).next,
                                     &raw mut (*state).lenbits, &raw mut (*state).work as *mut u16);
                 if ret != 0 {
-                    (*strm).msg = c"invalid literal/lengths set".as_ptr();
-                    (*state).mode = BAD;
+                    SET_BAD!(state, strm, c"invalid literal/lengths set");
                     continue;
                 }
                 (*state).distcode = (*state).next;
@@ -383,8 +375,7 @@ pub unsafe extern "C" fn inflateBack(
                 ret = zng_inflate_table(DISTS, (&raw mut (*state).lens as *mut u16).add((*state).nlen as usize), (*state).ndist,
                                     &raw mut (*state).next, &raw mut (*state).distbits, &raw mut (*state).work as *mut u16);
                 if ret != 0 {
-                    (*strm).msg = c"invalid distances set".as_ptr();
-                    (*state).mode = BAD;
+                    SET_BAD!(state, strm, c"invalid distances set");
                     continue;
                 }
                 Tracev!("inflate:       codes ok\n");
@@ -448,8 +439,7 @@ pub unsafe extern "C" fn inflateBack(
 
                 /* invalid code */
                 if here.op & 64 != 0 {
-                    (*strm).msg = c"invalid literal/length code".as_ptr();
-                    (*state).mode = BAD;
+                    SET_BAD!(state, strm, c"invalid literal/length code");
                     continue;
                 }
 
@@ -484,8 +474,7 @@ pub unsafe extern "C" fn inflateBack(
                 }
                 DROPBITS!(here.bits);
                 if here.op & 64 != 0 {
-                    (*strm).msg = c"invalid distance code".as_ptr();
-                    (*state).mode = BAD;
+                    SET_BAD!(state, strm, c"invalid distance code");
                     continue;
                 }
                 (*state).offset = here.val as c_uint;
@@ -499,8 +488,7 @@ pub unsafe extern "C" fn inflateBack(
                 }
                 #[cfg(feature = "inflate_strict")]
                 if (*state).offset > (*state).wsize - (if (*state).whave < (*state).wsize { left } else { 0 }) {
-                    (*strm).msg = c"invalid distance too far back".as_ptr();
-                    (*state).mode = BAD;
+                    SET_BAD!(state, strm, c"invalid distance too far back");
                     continue;
                 }
                 Tracevv!("inflate:         distance {}\n", (*state).offset);
