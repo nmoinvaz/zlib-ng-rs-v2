@@ -97,11 +97,3 @@ pub(crate) use FLUSH_BLOCK;
 
 /* Maximum stored block length in deflate format (not including header). */
 pub const MAX_STORED: c_uint = 65535;
-
-/* Minimum of a and b. */
-macro_rules! MIN {
-    ($a:expr, $b:expr) => {
-        if $a > $b { $b } else { $a }
-    };
-}
-pub(crate) use MIN;
