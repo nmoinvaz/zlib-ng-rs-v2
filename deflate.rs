@@ -26,6 +26,7 @@ use crate::dfltcc_deflate::*;
 use crate::trees::*;
 #[cfg(feature = "x86_features")]
 use crate::x86::*;
+use crate::zbuild::MIN;
 use crate::zutil::*;
 use core::ffi::{CStr, c_char, c_int, c_uchar, c_uint, c_ulong};
 #[cfg(not(feature = "zlib_compat"))]
