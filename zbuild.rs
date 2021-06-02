@@ -18,3 +18,11 @@ pub type z_size_t = core::ffi::c_ulong;
 pub use crate::zutil::zlibng_version as zVersion;
 #[cfg(not(feature = "zlib_compat"))]
 pub type z_size_t = usize;
+
+/* Minimum of a and b. */
+macro_rules! MIN {
+    ($a:expr, $b:expr) => {
+        if $a > $b { $b } else { $a }
+    };
+}
+pub(crate) use MIN;
