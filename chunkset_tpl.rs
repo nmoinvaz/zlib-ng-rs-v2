@@ -25,10 +25,11 @@ macro_rules! chunkset_tpl {
         pub unsafe fn $CHUNKCOPY(mut out: *mut u8, mut from: *const u8, mut len: c_uint) -> *mut u8 {
             let mut chunk: chunk_t = core::mem::zeroed();
             len -= 1;
+            let align: i32 = (len as usize % size_of::<chunk_t>() + 1) as i32;
             loadchunk(from, &mut chunk);
             storechunk(out, &mut chunk);
-            out = out.add(len as usize % size_of::<chunk_t>() + 1);
-            from = from.add(len as usize % size_of::<chunk_t>() + 1);
+            out = out.add(align as usize);
+            from = from.add(align as usize);
             len /= size_of::<chunk_t>() as c_uint;
             while len > 0 {
                 loadchunk(from, &mut chunk);
