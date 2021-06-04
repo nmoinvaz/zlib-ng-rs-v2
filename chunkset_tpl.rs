@@ -152,8 +152,8 @@ macro_rules! chunkset_tpl {
             /* Last, deal with the case when LEN is not a multiple of SZ. */
             if rem != 0 {
                 copy_nonoverlapping(from, out, rem as usize);
+                out = out.add(rem as usize);
             }
-            out = out.add(rem as usize);
 
             out
         }
