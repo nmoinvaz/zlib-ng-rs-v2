@@ -21,6 +21,7 @@ use crate::inflate_p::*;
 use crate::inftrees::{codetype::*, *};
 #[cfg(feature = "x86_features")]
 use crate::x86::x86_check_features;
+use crate::zbuild::MIN;
 use crate::zutil::*;
 use core::ffi::{c_char, c_int, c_long, c_uchar, c_uint, c_ulong};
 use core::ptr::{copy_nonoverlapping, null, null_mut, write_bytes};
@@ -917,12 +918,8 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                 /* copy stored block from input to output */
                 copy = (*state).length;
                 if copy != 0 {
-                    if copy > have {
-                        copy = have;
-                    }
-                    if copy > left {
-                        copy = left;
-                    }
+                    copy = MIN!(copy, have);
+                    copy = MIN!(copy, left);
                     if copy == 0 {
                         break 'inf_leave;
                     }
@@ -1219,12 +1216,8 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                         {
                             Trace!("inflate.rs too far\n");
                             copy -= (*state).whave;
-                            if copy > (*state).length {
-                                copy = (*state).length;
-                            }
-                            if copy > left {
-                                copy = left;
-                            }
+                            copy = MIN!(copy, (*state).length);
+                            copy = MIN!(copy, left);
                             left -= copy;
                             (*state).length -= copy;
                             loop {
@@ -1247,19 +1240,12 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                     } else {
                         from = (*state).window.wrapping_add(((*state).wnext - copy) as usize);
                     }
-                    if copy > (*state).length {
-                        copy = (*state).length;
-                    }
-                    if copy > left {
-                        copy = left;
-                    }
+                    copy = MIN!(copy, (*state).length);
+                    copy = MIN!(copy, left);
 
                     put = (functable.get().chunkcopy_safe)(put, from, copy, put.add(left as usize));
                 } else { /* copy from output */
-                    copy = (*state).length;
-                    if copy > left {
-                        copy = left;
-                    }
+                    copy = MIN!((*state).length, left);
 
                     put = (functable.get().chunkmemset_safe)(put, (*state).offset, copy, left);
                 }
