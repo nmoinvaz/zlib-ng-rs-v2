@@ -28,6 +28,7 @@ use crate::dfltcc_deflate::*;
 use crate::trees::*;
 #[cfg(feature = "x86_features")]
 use crate::x86::*;
+use crate::zbuild::MIN;
 use crate::zutil::*;
 use core::ffi::{CStr, c_char, c_int, c_uchar, c_uint, c_ulong};
 #[cfg(not(feature = "zlib_compat"))]
@@ -1107,9 +1108,8 @@ pub unsafe extern "C" fn deflatePrime(strm: *mut z_stream, mut bits: i32, value:
     }
     loop {
         put = BIT_BUF_SIZE as c_int - (*s).bi_valid;
-        if put > bits {
-            put = bits;
-        }
+        put = MIN!(put, bits);
+
         if (*s).bi_valid == 0 {
             (*s).bi_buf = value64;
         } else {
@@ -1755,9 +1755,7 @@ pub unsafe fn read_buf(strm: *mut z_stream, buf: *mut c_uchar, size: c_uint) -> 
     let state = (*strm).state as *mut deflate_state;
     let mut len: u32 = (*strm).avail_in;
 
-    if len > size {
-        len = size;
-    }
+    len = MIN!(len, size);
     if len == 0 {
         return 0;
     }
