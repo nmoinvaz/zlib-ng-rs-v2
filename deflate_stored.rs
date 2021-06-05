@@ -8,7 +8,7 @@ use crate::deflate::block_state::*;
 use crate::deflate::*;
 use crate::deflate_p::*;
 use crate::trees::*;
-use crate::zbuild::MIN;
+use crate::zbuild::{MAX, MIN};
 use crate::zutil::*;
 use core::ffi::{c_int, c_uint, c_ulong};
 use core::ptr::copy_nonoverlapping;
@@ -146,7 +146,7 @@ pub unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state
         }
         (*s).block_start = (*s).strstart as c_int;
     }
-    (*s).high_water = MIN!((*s).high_water, (*s).strstart);
+    (*s).high_water = MAX!((*s).high_water, (*s).strstart);
 
     /* If the last block was written to next_out, then done. */
     if last != 0 {
@@ -178,7 +178,7 @@ pub unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state
         (*s).strstart += have;
         (*s).insert += MIN!(have, (*s).w_size - (*s).insert);
     }
-    (*s).high_water = MIN!((*s).high_water, (*s).strstart);
+    (*s).high_water = MAX!((*s).high_water, (*s).strstart);
 
     /* There was not enough avail_out to write a complete worthy or flushed
      * stored block to next_out. Write a stored block to pending instead, if we
