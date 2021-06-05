@@ -26,3 +26,10 @@ macro_rules! MIN {
     };
 }
 pub(crate) use MIN;
+/* Maximum of a and b. */
+macro_rules! MAX {
+    ($a:expr, $b:expr) => {
+        if $a < $b { $b } else { $a }
+    };
+}
+pub(crate) use MAX;
