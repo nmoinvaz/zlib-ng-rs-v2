@@ -15,6 +15,7 @@ use crate::inffast::*;
 use crate::inflate::{inflate_mode::*, *};
 use crate::inflate_p::*;
 use crate::inftrees::{codetype::*, *};
+use crate::zbuild::MIN;
 use crate::zutil::*;
 use core::ffi::{c_char, c_int, c_uchar, c_uint, c_ulong, c_void};
 use core::ptr::{copy_nonoverlapping, null, null_mut};
@@ -242,12 +243,8 @@ pub unsafe extern "C" fn inflateBack(
                     copy = (*state).length;
                     PULL!();
                     ROOM!();
-                    if copy > have {
-                        copy = have;
-                    }
-                    if copy > left {
-                        copy = left;
-                    }
+                    copy = MIN!(copy, have);
+                    copy = MIN!(copy, left);
                     copy_nonoverlapping(next, put, copy as usize);
                     have -= copy;
                     next = next.add(copy as usize);
@@ -504,9 +501,7 @@ pub unsafe extern "C" fn inflateBack(
                         from = put.wrapping_sub((*state).offset as usize);
                         copy = left;
                     }
-                    if copy > (*state).length {
-                        copy = (*state).length;
-                    }
+                    copy = MIN!(copy, (*state).length);
                     (*state).length -= copy;
                     left -= copy;
                     loop {
