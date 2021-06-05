@@ -8,6 +8,7 @@
    subject to change. Applications should only use zlib.rs.
  */
 
+use crate::zbuild::{MAX, MIN};
 use core::ffi::{c_int, c_uchar, c_uint};
 use codetype::*;
 
@@ -189,9 +190,7 @@ pub unsafe fn zng_inflate_table(
         }
         max -= 1;
     }
-    if root > max {
-        root = max;
-    }
+    root = MIN!(root, max);
     if max == 0 { /* no symbols to code at all */
         here.op = 64; /* invalid code marker */
         here.bits = 1;
@@ -210,9 +209,7 @@ pub unsafe fn zng_inflate_table(
         }
         min += 1;
     }
-    if root < min {
-        root = min;
-    }
+    root = MAX!(root, min);
 
     /* check for an over-subscribed or incomplete set of lengths */
     left = 1;
