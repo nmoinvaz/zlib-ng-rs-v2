@@ -160,10 +160,13 @@ macro_rules! chunkset_tpl {
 
         $(#[$target])*
         pub unsafe fn $CHUNKMEMSET_SAFE(mut out: *mut u8, dist: c_uint, mut len: c_uint, left: c_uint) -> *mut u8 {
+            len = MIN!(len, left);
             if left < (3 * size_of::<chunk_t>()) as c_uint {
+                let mut from: *mut u8 = out.wrapping_sub(dist as usize);
                 while len > 0 {
-                    *out = *out.wrapping_sub(dist as usize);
+                    *out = *from;
                     out = out.add(1);
+                    from = from.add(1);
                     len -= 1;
                 }
                 return out;
