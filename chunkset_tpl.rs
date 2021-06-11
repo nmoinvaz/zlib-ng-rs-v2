@@ -25,19 +25,18 @@ macro_rules! chunkset_tpl {
         pub unsafe fn $CHUNKCOPY(mut out: *mut u8, mut from: *const u8, mut len: c_uint) -> *mut u8 {
             Assert!(len > 0, c"chunkcopy should never have a length 0");
             let mut chunk: chunk_t = core::mem::zeroed();
-            len -= 1;
-            let align: i32 = (len as usize % size_of::<chunk_t>() + 1) as i32;
+            let align: i32 = ((len as usize - 1) % size_of::<chunk_t>() + 1) as i32;
             loadchunk(from, &mut chunk);
             storechunk(out, &mut chunk);
             out = out.add(align as usize);
             from = from.add(align as usize);
-            len /= size_of::<chunk_t>() as c_uint;
+            len -= align as c_uint;
             while len > 0 {
                 loadchunk(from, &mut chunk);
                 storechunk(out, &mut chunk);
                 out = out.add(size_of::<chunk_t>());
                 from = from.add(size_of::<chunk_t>());
-                len -= 1;
+                len -= size_of::<chunk_t>() as c_uint;
             }
             out
         }
