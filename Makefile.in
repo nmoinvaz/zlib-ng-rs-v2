@@ -112,6 +112,7 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	inflate_p.rs \
 	inftrees.rs \
 	insert_string.rs \
+	insert_string_roll.rs \
 	insert_string_tpl.rs \
 	arch/arm/insert_string_acle.rs \
 	arch/x86/insert_string_sse.rs \

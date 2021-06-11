@@ -534,6 +534,7 @@ set(ZLIB_SRCS
     inflate.rs
     inftrees.rs
     insert_string.rs
+    insert_string_roll.rs
     trees.rs
     uncompr.rs
     zutil.rs
