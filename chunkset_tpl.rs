@@ -23,6 +23,7 @@ macro_rules! chunkset_tpl {
            reliable. */
         $(#[$target])*
         pub unsafe fn $CHUNKCOPY(mut out: *mut u8, mut from: *const u8, mut len: c_uint) -> *mut u8 {
+            Assert!(len > 0, c"chunkcopy should never have a length 0");
             let mut chunk: chunk_t = core::mem::zeroed();
             len -= 1;
             let align: i32 = (len as usize % size_of::<chunk_t>() + 1) as i32;
@@ -104,7 +105,7 @@ macro_rules! chunkset_tpl {
         pub unsafe fn $CHUNKMEMSET(mut out: *mut u8, mut dist: c_uint, mut len: c_uint) -> *mut u8 {
             /* Debug performance related issues when len < sizeof(uint64_t):
                Assert!(len >= size_of::<u64>() as c_uint, c"chunkmemset should be called on larger chunks"); */
-            Assert!(dist > 0, c"cannot have a distance 0");
+            Assert!(dist > 0, c"chunkmemset cannot have a distance 0");
 
             let mut from: *mut c_uchar = out.wrapping_sub(dist as usize);
             let mut chunk: chunk_t = core::mem::zeroed();
