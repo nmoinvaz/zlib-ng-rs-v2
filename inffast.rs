@@ -141,6 +141,7 @@ pub unsafe fn zng_inflate_fast(
     let mut len: c_uint;        /* match length, unused bytes */
     let mut dist: c_uint;       /* match distance */
     let mut from: *mut c_uchar; /* where to copy match from */
+    let extra_safe: bool;       /* copy chunks safely in all cases */
 
     bit_macros!($, hold, bits);
 
@@ -166,6 +167,11 @@ pub unsafe fn zng_inflate_fast(
     dcode = (*state).distcode;
     lmask = (1 << (*state).lenbits) - 1;
     dmask = (1 << (*state).distbits) - 1;
+
+    /* Detect if out and window point to the same memory allocation. In this instance it is
+       necessary to use safe chunk copy functions to prevent overwriting the window. If the
+       window is overwritten then future matches with far distances will fail to copy correctly. */
+    extra_safe = out >= window && out.wrapping_add(INFLATE_FAST_MIN_LEFT as usize) <= window.wrapping_add(wsize as usize);
 
     /* decode literals and length/distances until end-of-block or not enough
        input data or output space */
@@ -291,12 +297,23 @@ pub unsafe fn zng_inflate_fast(
                             } else {
                                 out = (functable.get().chunkcopy_safe)(out, from, len, safe);
                             }
-                        } else {
+                        } else if extra_safe {
                             /* Whole reference is in range of current output. */
                             if dist >= len || dist >= (*state).chunksize {
                                 out = (functable.get().chunkcopy_safe)(out, out.wrapping_sub(dist as usize), len, safe);
                             } else {
                                 out = (functable.get().chunkmemset_safe)(out, dist, len, (safe as isize).wrapping_sub(out as isize).wrapping_add(1) as c_uint);
+                            }
+                        } else {
+                            /* Whole reference is in range of current output.  No range checks are
+                               necessary because we start with room for at least 258 bytes of output,
+                               so unroll and roundoff operations can write beyond `out+len` so long
+                               as they stay within 258 bytes of `out`.
+                            */
+                            if dist >= len || dist >= (*state).chunksize {
+                                out = (functable.get().chunkcopy)(out, out.wrapping_sub(dist as usize), len);
+                            } else {
+                                out = (functable.get().chunkmemset)(out, dist, len);
                             }
                         }
                     } else if op & 64 == 0 { /* 2nd level distance code */
