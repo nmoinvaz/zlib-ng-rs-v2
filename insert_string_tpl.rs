@@ -19,9 +19,32 @@
  *
  */
 
-/* The file that calls this macro defines UPDATE_HASH before the call. */
+use crate::deflate::HASH_MASK;
+
+pub const HASH_CALC_OFFSET: usize = 0;
+pub const HASH_CALC_MASK: u32 = HASH_MASK;
+#[cfg(feature = "unaligned_ok")]
+macro_rules! HASH_CALC_READ {
+    ($val:ident, $strstart:expr) => {
+        $val = ($strstart as *const u32).read_unaligned()
+    };
+}
+#[cfg(not(feature = "unaligned_ok"))]
+macro_rules! HASH_CALC_READ {
+    ($val:ident, $strstart:expr) => {
+        $val = *$strstart as u32
+            | (*$strstart.add(1) as u32) << 8
+            | (*$strstart.add(2) as u32) << 16
+            | (*$strstart.add(3) as u32) << 24
+    };
+}
+pub(crate) use HASH_CALC_READ;
+
+/* The file that calls this macro defines HASH_CALC, HASH_CALC_VAR and HASH_CALC_VAR_INIT before the call.
+ * It takes the other HASH_CALC names from this file or defines them, too.
+ */
 macro_rules! insert_string_tpl {
-    ($(#[$attr:meta])* $INSERT_STRING:ident, $QUICK_INSERT_STRING:ident) => {
+    ($(#[$attr:meta])* $UPDATE_HASH:ident, $INSERT_STRING:ident, $QUICK_INSERT_STRING:ident) => {
         /* ===========================================================================
          * Quick insert string str in the dictionary and set match_head to the previous head
          * of the hash chain (the most recent string with same hash key). Return
@@ -30,25 +53,15 @@ macro_rules! insert_string_tpl {
         $(#[$attr])*
         pub unsafe fn $QUICK_INSERT_STRING(s: *mut deflate_state, str: u32) -> Pos {
             let head: Pos;
-            let strstart: *mut u8 = (*s).window.add(str as usize);
+            let strstart: *mut u8 = (*s).window.add(str as usize + HASH_CALC_OFFSET);
             let val: u32;
             let hm: u32;
-            let mut h: u32 = 0;
 
-            #[cfg(feature = "unaligned_ok")]
-            {
-                val = (strstart as *const u32).read_unaligned();
-            }
-            #[cfg(not(feature = "unaligned_ok"))]
-            {
-                val = *strstart as u32
-                    | (*strstart.add(1) as u32) << 8
-                    | (*strstart.add(2) as u32) << 16
-                    | (*strstart.add(3) as u32) << 24;
-            }
-
-            UPDATE_HASH!(s, h, val);
-            hm = h & HASH_MASK;
+            HASH_CALC_VAR_INIT!(h);
+            HASH_CALC_READ!(val, strstart);
+            HASH_CALC!(s, HASH_CALC_VAR!(s, h), val);
+            HASH_CALC_VAR!(s, h) &= HASH_CALC_MASK;
+            hm = HASH_CALC_VAR!(s, h);
 
             head = *(*s).head.add(hm as usize);
             if LIKELY(head as u32 != str) {
@@ -68,29 +81,19 @@ macro_rules! insert_string_tpl {
          */
         $(#[$attr])*
         pub unsafe fn $INSERT_STRING(s: *mut deflate_state, str: u32, count: u32) {
-            let mut strstart: *mut u8 = (*s).window.add(str as usize);
-            let strend: *mut u8 = strstart.add(count as usize).wrapping_sub(1); /* last position */
+            let mut strstart: *mut u8 = (*s).window.add(str as usize + HASH_CALC_OFFSET);
+            let strend: *mut u8 = strstart.add(count as usize);
 
             let mut idx: Pos = str as Pos;
-            while strstart <= strend {
+            while strstart < strend {
                 let val: u32;
                 let hm: u32;
-                let mut h: u32 = 0;
 
-                #[cfg(feature = "unaligned_ok")]
-                {
-                    val = (strstart as *const u32).read_unaligned();
-                }
-                #[cfg(not(feature = "unaligned_ok"))]
-                {
-                    val = *strstart as u32
-                        | (*strstart.add(1) as u32) << 8
-                        | (*strstart.add(2) as u32) << 16
-                        | (*strstart.add(3) as u32) << 24;
-                }
-
-                UPDATE_HASH!(s, h, val);
-                hm = h & HASH_MASK;
+                HASH_CALC_VAR_INIT!(h);
+                HASH_CALC_READ!(val, strstart);
+                HASH_CALC!(s, HASH_CALC_VAR!(s, h), val);
+                HASH_CALC_VAR!(s, h) &= HASH_CALC_MASK;
+                hm = HASH_CALC_VAR!(s, h);
 
                 let head: Pos = *(*s).head.add(hm as usize);
                 if LIKELY(head != idx) {
