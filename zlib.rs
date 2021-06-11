@@ -32,11 +32,11 @@ use core::ffi::{CStr, c_char, c_int, c_uint, c_ulong, c_void};
 
 pub use crate::zconf::*;
 
-pub const ZLIBNG_VERSION: &CStr = c"2.0.3";
-pub const ZLIBNG_VERNUM: c_int = 0x2030;
+pub const ZLIBNG_VERSION: &CStr = c"2.0.4";
+pub const ZLIBNG_VERNUM: c_int = 0x2040;
 pub const ZLIBNG_VER_MAJOR: c_int = 2;
 pub const ZLIBNG_VER_MINOR: c_int = 0;
-pub const ZLIBNG_VER_REVISION: c_int = 3;
+pub const ZLIBNG_VER_REVISION: c_int = 4;
 pub const ZLIBNG_VER_SUBREVISION: c_int = 0;
 
 pub const ZLIB_VERSION: &CStr = c"1.2.11.zlib-ng";
