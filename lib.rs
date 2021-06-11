@@ -99,6 +99,7 @@ mod inflate_p;
 #[doc(hidden)]
 pub mod inftrees;
 mod insert_string;
+mod insert_string_roll;
 #[cfg(feature = "arm_acle_crc_hash")]
 #[path = "arch/arm/insert_string_acle.rs"]
 mod insert_string_acle;
