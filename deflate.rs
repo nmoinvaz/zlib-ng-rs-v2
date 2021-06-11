@@ -174,6 +174,8 @@ pub struct deflate_state {
 
     pub head: *mut Pos, /* Heads of the hash chains or 0. */
 
+    pub ins_h: u32, /* hash index of string to be inserted */
+
     pub block_start: c_int,
     /* Window position at the beginning of the current output block. Gets
      * negative when the window is moved backwards.
@@ -1800,6 +1802,7 @@ unsafe fn lm_init(s: *mut deflate_state) {
     (*s).prev_length = 0;
     (*s).match_available = 0;
     (*s).match_start = 0;
+    (*s).ins_h = 0;
 }
 
 /* ===========================================================================
