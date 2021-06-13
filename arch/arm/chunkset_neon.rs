@@ -69,6 +69,8 @@ mod neon {
 
 type chunk_t = uint8x16_t;
 
+const CHUNK_SIZE: usize = 16;
+
 #[inline(always)]
 unsafe fn chunkmemset_1(from: *mut u8, chunk: &mut chunk_t) {
     *chunk = vld1q_dup_u8(from);

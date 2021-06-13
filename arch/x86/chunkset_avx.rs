@@ -13,6 +13,8 @@ use core::ptr::copy_nonoverlapping;
 
 type chunk_t = __m256i;
 
+const CHUNK_SIZE: usize = 32;
+
 #[inline]
 #[target_feature(enable = "avx2")]
 unsafe fn chunkmemset_1(from: *mut u8, chunk: &mut chunk_t) {
