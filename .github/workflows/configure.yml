@@ -131,6 +131,15 @@ jobs:
             cflags: -static
             ldflags: -static
 
+          - name: Ubuntu GCC PPC No Power8
+            os: ubuntu-latest
+            rust-target: powerpc-unknown-linux-gnu
+            compiler: powerpc-linux-gnu-gcc
+            configure-args: --warn --without-power8
+            chost: powerpc-linux-gnu
+            packages: qemu-user gcc-powerpc-linux-gnu libc-dev-powerpc-cross
+            qemu-run: qemu-ppc
+
           - name: Ubuntu GCC PPC64
             os: ubuntu-latest
             rust-target: powerpc64-unknown-linux-gnu
