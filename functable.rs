@@ -417,26 +417,6 @@ const functable_init: functable_s = functable_s {
     chunkmemset_safe: chunkmemset_safe_stub,
 };
 
-#[cfg(feature = "z_tls")]
 thread_local! {
     pub static functable: Cell<functable_s> = const { Cell::new(functable_init) };
-}
-
-/* Without z_tls all threads share one table. */
-#[cfg(not(feature = "z_tls"))]
-pub static functable: shared_functable = shared_functable(Cell::new(functable_init));
-
-#[cfg(not(feature = "z_tls"))]
-pub struct shared_functable(Cell<functable_s>);
-
-#[cfg(not(feature = "z_tls"))]
-unsafe impl Sync for shared_functable {}
-
-#[cfg(not(feature = "z_tls"))]
-impl core::ops::Deref for shared_functable {
-    type Target = Cell<functable_s>;
-
-    fn deref(&self) -> &Cell<functable_s> {
-        &self.0
-    }
 }
