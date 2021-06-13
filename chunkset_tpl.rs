@@ -47,13 +47,12 @@ macro_rules! chunkset_tpl {
         pub unsafe fn $CHUNKCOPY_SAFE(mut out: *mut u8, mut from: *const u8, mut len: c_uint, safe: *mut u8) -> *mut u8 {
             len = MIN!(len as isize, (safe as isize).wrapping_sub(out as isize) + 1) as c_uint;
             if (len as usize) < size_of::<chunk_t>() {
-                let use_chunk16: bool = size_of::<chunk_t>() > 16 && len & 16 != 0;
-                if use_chunk16 {
+                if CHUNK_SIZE > 16 && len & 16 != 0 {
                     copy_nonoverlapping(from, out, 16);
                     out = out.add(16);
                     from = from.add(16);
                 }
-                if len & 8 != 0 {
+                if CHUNK_SIZE > 8 && len & 8 != 0 {
                     copy_nonoverlapping(from, out, 8);
                     out = out.add(8);
                     from = from.add(8);
