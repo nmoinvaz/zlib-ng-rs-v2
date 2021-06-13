@@ -33,3 +33,11 @@ macro_rules! MAX {
     };
 }
 pub(crate) use MAX;
+/* Ignore unused variable warning */
+macro_rules! Z_UNUSED {
+    ($var:expr) => {
+        let _ = $var;
+    };
+}
+#[allow(unused_imports)]
+pub(crate) use Z_UNUSED;
