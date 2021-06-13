@@ -462,7 +462,7 @@ macro_rules! sent_bits_align {
 }
 #[cfg(not(feature = "zlib_debug"))]
 macro_rules! cmpr_bits_add {
-    ($s:expr, $len:expr) => { let _ = $len; };
+    ($s:expr, $len:expr) => { $crate::zbuild::Z_UNUSED!($len); };
 }
 #[cfg(not(feature = "zlib_debug"))]
 macro_rules! cmpr_bits_align {
@@ -470,7 +470,7 @@ macro_rules! cmpr_bits_align {
 }
 #[cfg(not(feature = "zlib_debug"))]
 macro_rules! sent_bits_add {
-    ($s:expr, $bits:expr) => { let _ = $bits; };
+    ($s:expr, $bits:expr) => { $crate::zbuild::Z_UNUSED!($bits); };
 }
 #[cfg(not(feature = "zlib_debug"))]
 macro_rules! sent_bits_align {
