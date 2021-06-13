@@ -72,8 +72,8 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
         /* If there was a match at the previous step and the current
          * match is not better, output the previous match:
          */
-        if (*s).prev_length >= WANT_MIN_MATCH && match_len <= (*s).prev_length {
-            let max_insert: c_uint = (*s).strstart + (*s).lookahead - WANT_MIN_MATCH;
+        if (*s).prev_length >= STD_MIN_MATCH && match_len <= (*s).prev_length {
+            let max_insert: c_uint = (*s).strstart + (*s).lookahead - STD_MIN_MATCH;
             /* Do not insert strings in hash table beyond this. */
 
             check_match(s, ((*s).strstart - 1) as Pos, (*s).prev_match, (*s).prev_length as c_int);
