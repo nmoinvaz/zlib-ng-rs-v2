@@ -567,6 +567,7 @@ set(ZLIB_SRCS
     inftrees.rs
     insert_string.rs
     insert_string_roll.rs
+    slide_hash.rs
     trees.rs
     uncompr.rs
     zutil.rs
