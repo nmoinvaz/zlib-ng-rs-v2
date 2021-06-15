@@ -47,6 +47,7 @@ use crate::insert_string_acle::{insert_string_acle, quick_insert_string_acle, up
 use crate::insert_string_sse::{insert_string_sse4, quick_insert_string_sse4, update_hash_sse4};
 #[cfg(feature = "x86_avx2")]
 use crate::slide_avx::slide_hash_avx2;
+use crate::slide_hash::slide_hash_c;
 #[cfg(all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon", feature = "arm_neon_slidehash"))]
 use crate::slide_neon::slide_hash_neon;
 #[cfg(feature = "power8_vsx_slidehash")]
