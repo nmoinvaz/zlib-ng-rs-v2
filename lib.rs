@@ -120,6 +120,7 @@ mod power;
 #[cfg(feature = "s390_features")]
 #[path = "arch/s390/s390.rs"]
 mod s390;
+mod slide_hash;
 #[cfg(feature = "x86_avx2")]
 #[path = "arch/x86/slide_avx.rs"]
 mod slide_avx;
