@@ -121,6 +121,7 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	match_tpl.rs \
 	arch/power/power.rs \
 	arch/s390/s390.rs \
+	slide_hash.rs \
 	arch/arm/slide_neon.rs \
 	arch/x86/slide_avx.rs \
 	arch/power/slide_power8.rs \
