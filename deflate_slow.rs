@@ -85,9 +85,10 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
              * enough lookahead, the last two strings are not inserted in
              * the hash table.
              */
-            (*s).lookahead -= (*s).prev_length - 1;
+            (*s).prev_length -= 1;
+            (*s).lookahead -= (*s).prev_length;
 
-            let mov_fwd: c_uint = (*s).prev_length - 2;
+            let mov_fwd: c_uint = (*s).prev_length - 1;
             if max_insert > (*s).strstart {
                 let mut insert_cnt: c_uint = mov_fwd;
                 if UNLIKELY(insert_cnt > max_insert - (*s).strstart) {
