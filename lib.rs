@@ -122,17 +122,17 @@ mod power;
 mod s390;
 mod slide_hash;
 #[cfg(feature = "x86_avx2")]
-#[path = "arch/x86/slide_avx.rs"]
-mod slide_avx;
+#[path = "arch/x86/slide_hash_avx.rs"]
+mod slide_hash_avx;
 #[cfg(all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon", feature = "arm_neon_slidehash"))]
-#[path = "arch/arm/slide_neon.rs"]
-mod slide_neon;
+#[path = "arch/arm/slide_hash_neon.rs"]
+mod slide_hash_neon;
 #[cfg(feature = "power8_vsx_slidehash")]
-#[path = "arch/power/slide_power8.rs"]
-mod slide_power8;
+#[path = "arch/power/slide_hash_power8.rs"]
+mod slide_hash_power8;
 #[cfg(feature = "x86_sse2")]
-#[path = "arch/x86/slide_sse.rs"]
-mod slide_sse;
+#[path = "arch/x86/slide_hash_sse.rs"]
+mod slide_hash_sse;
 #[doc(hidden)]
 pub mod trees;
 mod trees_emit;
