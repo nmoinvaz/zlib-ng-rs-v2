@@ -122,10 +122,10 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	arch/power/power.rs \
 	arch/s390/s390.rs \
 	slide_hash.rs \
-	arch/arm/slide_neon.rs \
-	arch/x86/slide_avx.rs \
-	arch/power/slide_power8.rs \
-	arch/x86/slide_sse.rs \
+	arch/arm/slide_hash_neon.rs \
+	arch/x86/slide_hash_avx.rs \
+	arch/power/slide_hash_power8.rs \
+	arch/x86/slide_hash_sse.rs \
 	trees.rs \
 	trees_emit.rs \
 	trees_tbl.rs \
