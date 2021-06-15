@@ -118,6 +118,11 @@ pub type Pos = u16;
  * save space in the various tables.
  */
 
+/* Type definitions for hash callbacks */
+pub type update_hash_cb = unsafe fn(s: *mut deflate_state, h: u32, val: u32) -> u32;
+pub type insert_string_cb = unsafe fn(s: *mut deflate_state, str: u32, count: u32);
+pub type quick_insert_string_cb = unsafe fn(s: *mut deflate_state, str: u32) -> Pos;
+
 #[repr(C, align(8))]
 pub struct deflate_state {
     pub strm: *mut z_stream,    /* pointer back to this zlib stream */
@@ -201,6 +206,12 @@ pub struct deflate_state {
     /* Attempt to find a better match only when the current match is strictly smaller
      * than this value. This mechanism is used only for compression levels >= 4.
      */
+
+    pub update_hash: update_hash_cb,
+    pub insert_string: insert_string_cb,
+    pub quick_insert_string: quick_insert_string_cb,
+    /* Hash function callbacks that can be configured depending on the deflate
+     * algorithm being used */
 
     pub level: c_int,    /* compression level (1..9) */
     pub strategy: c_int, /* favor or force Huffman coding*/
@@ -1172,11 +1183,8 @@ pub unsafe extern "C" fn deflateParams(strm: *mut z_stream, mut level: i32, stra
             }
             (*s).matches = 0;
         }
-        (*s).level = level;
-        (*s).max_lazy_match = configuration_table[level as usize].max_lazy as c_uint;
-        (*s).good_match = configuration_table[level as usize].good_length as c_uint;
-        (*s).nice_match = configuration_table[level as usize].nice_length as c_int;
-        (*s).max_chain_length = configuration_table[level as usize].max_chain as c_uint;
+
+        lm_set_level(s, level);
     }
     (*s).strategy = strategy;
     Z_OK
@@ -1781,6 +1789,22 @@ pub unsafe fn read_buf(strm: *mut z_stream, buf: *mut c_uchar, size: c_uint) -> 
 }
 
 /* ===========================================================================
+ * Set longest match variables based on level configuration
+ */
+unsafe fn lm_set_level(s: *mut deflate_state, level: c_int) {
+    (*s).max_lazy_match = configuration_table[level as usize].max_lazy as c_uint;
+    (*s).good_match = configuration_table[level as usize].good_length as c_uint;
+    (*s).nice_match = configuration_table[level as usize].nice_length as c_int;
+    (*s).max_chain_length = configuration_table[level as usize].max_chain as c_uint;
+
+    (*s).update_hash = functable.get().update_hash;
+    (*s).insert_string = functable.get().insert_string;
+    (*s).quick_insert_string = functable.get().quick_insert_string;
+
+    (*s).level = level;
+}
+
+/* ===========================================================================
  * Initialize the "longest match" routines for a new zlib stream
  */
 unsafe fn lm_init(s: *mut deflate_state) {
@@ -1790,10 +1814,7 @@ unsafe fn lm_init(s: *mut deflate_state) {
 
     /* Set the default configuration parameters:
      */
-    (*s).max_lazy_match = configuration_table[(*s).level as usize].max_lazy as c_uint;
-    (*s).good_match = configuration_table[(*s).level as usize].good_length as c_uint;
-    (*s).nice_match = configuration_table[(*s).level as usize].nice_length as c_int;
-    (*s).max_chain_length = configuration_table[(*s).level as usize].max_chain as c_uint;
+    lm_set_level(s, (*s).level);
 
     (*s).strstart = 0;
     (*s).block_start = 0;
@@ -1874,7 +1895,7 @@ pub unsafe fn fill_window(s: *mut deflate_state) {
         if (*s).lookahead + (*s).insert >= STD_MIN_MATCH {
             let str: c_uint = (*s).strstart - (*s).insert;
             if str >= 1 {
-                (functable.get().quick_insert_string)(s, str + 2 - STD_MIN_MATCH);
+                ((*s).quick_insert_string)(s, str + 2 - STD_MIN_MATCH);
             }
             let count: c_uint;
             if UNLIKELY((*s).lookahead == 1) {
@@ -1883,7 +1904,7 @@ pub unsafe fn fill_window(s: *mut deflate_state) {
                 count = (*s).insert;
             }
             if count > 0 {
-                (functable.get().insert_string)(s, str, count);
+                ((*s).insert_string)(s, str, count);
                 (*s).insert -= count;
             }
         }
