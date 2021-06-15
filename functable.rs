@@ -36,11 +36,11 @@ use crate::crc32::crc32_little;
 #[cfg(feature = "arm_acle_crc_hash")]
 use crate::crc32_acle::crc32_acle;
 use crate::deflate::*;
-use crate::insert_string::{insert_string_c, quick_insert_string_c};
+use crate::insert_string::{insert_string_c, quick_insert_string_c, update_hash_c};
 #[cfg(feature = "arm_acle_crc_hash")]
-use crate::insert_string_acle::{insert_string_acle, quick_insert_string_acle};
+use crate::insert_string_acle::{insert_string_acle, quick_insert_string_acle, update_hash_acle};
 #[cfg(feature = "x86_sse42_crc_hash")]
-use crate::insert_string_sse::{insert_string_sse4, quick_insert_string_sse4};
+use crate::insert_string_sse::{insert_string_sse4, quick_insert_string_sse4, update_hash_sse4};
 #[cfg(feature = "x86_avx2")]
 use crate::slide_avx::slide_hash_avx2;
 #[cfg(all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon", feature = "arm_neon_slidehash"))]
@@ -56,6 +56,7 @@ use std::cell::Cell;
 
 #[derive(Clone, Copy)]
 pub struct functable_s {
+    pub update_hash: unsafe fn(s: *mut deflate_state, h: u32, val: u32) -> u32,
     pub insert_string: unsafe fn(s: *mut deflate_state, str: u32, count: u32),
     pub quick_insert_string: unsafe fn(s: *mut deflate_state, str: u32) -> Pos,
     pub adler32: unsafe fn(adler: u32, buf: *const c_uchar, len: usize) -> u32,
@@ -86,6 +87,25 @@ unsafe fn cpu_check_features() {
 }
 
 /* stub functions */
+unsafe fn update_hash_stub(s: *mut deflate_state, h: u32, val: u32) -> u32 {
+    let mut table: functable_s = functable.get();
+    // Initialize default
+    table.update_hash = update_hash_c;
+    cpu_check_features();
+
+    #[cfg(feature = "x86_sse42_crc_hash")]
+    if x86_cpu_has_sse42 != 0 {
+        table.update_hash = update_hash_sse4;
+    }
+    #[cfg(feature = "arm_acle_crc_hash")]
+    if crate::arm::arm_cpu_has_crc32 != 0 {
+        table.update_hash = update_hash_acle;
+    }
+
+    functable.set(table);
+    (table.update_hash)(s, h, val)
+}
+
 unsafe fn insert_string_stub(s: *mut deflate_state, str: u32, count: u32) {
     let mut table: functable_s = functable.get();
     // Initialize default
@@ -403,6 +423,7 @@ unsafe fn longest_match_stub(s: *mut deflate_state, cur_match: Pos) -> u32 {
 
 /* functable init */
 const functable_init: functable_s = functable_s {
+    update_hash: update_hash_stub,
     insert_string: insert_string_stub,
     quick_insert_string: quick_insert_string_stub,
     adler32: adler32_stub,
