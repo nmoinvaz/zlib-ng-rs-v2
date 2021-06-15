@@ -25,6 +25,7 @@ use crate::deflate_slow::deflate_slow;
 use crate::deflate_stored::deflate_stored;
 #[cfg(feature = "s390_dfltcc_deflate")]
 use crate::dfltcc_deflate::*;
+use crate::insert_string_roll::*;
 use crate::trees::*;
 #[cfg(feature = "x86_features")]
 use crate::x86::*;
@@ -1797,9 +1798,18 @@ unsafe fn lm_set_level(s: *mut deflate_state, level: c_int) {
     (*s).nice_match = configuration_table[level as usize].nice_length as c_int;
     (*s).max_chain_length = configuration_table[level as usize].max_chain as c_uint;
 
-    (*s).update_hash = functable.get().update_hash;
-    (*s).insert_string = functable.get().insert_string;
-    (*s).quick_insert_string = functable.get().quick_insert_string;
+    /* Use rolling hash for deflate_slow algorithm with level 9. It allows us to
+     * properly lookup different hash chains to speed up longest_match search. Since hashing
+     * method changes depending on the level we cannot put this into functable. */
+    if (*s).max_chain_length > 1024 {
+        (*s).update_hash = update_hash_roll;
+        (*s).insert_string = insert_string_roll;
+        (*s).quick_insert_string = quick_insert_string_roll;
+    } else {
+        (*s).update_hash = functable.get().update_hash;
+        (*s).insert_string = functable.get().insert_string;
+        (*s).quick_insert_string = functable.get().quick_insert_string;
+    }
 
     (*s).level = level;
 }
@@ -1894,7 +1904,9 @@ pub unsafe fn fill_window(s: *mut deflate_state) {
         /* Initialize the hash value now that we have some input: */
         if (*s).lookahead + (*s).insert >= STD_MIN_MATCH {
             let str: c_uint = (*s).strstart - (*s).insert;
-            if str >= 1 {
+            if (*s).max_chain_length > 1024 {
+                (*s).ins_h = ((*s).update_hash)(s, *(*s).window.add(str as usize) as u32, *(*s).window.add(str as usize + 1) as u32);
+            } else if str >= 1 {
                 ((*s).quick_insert_string)(s, str + 2 - STD_MIN_MATCH);
             }
             let count: c_uint;
