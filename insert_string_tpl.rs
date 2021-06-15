@@ -46,6 +46,18 @@ pub(crate) use HASH_CALC_READ;
 macro_rules! insert_string_tpl {
     ($(#[$attr:meta])* $UPDATE_HASH:ident, $INSERT_STRING:ident, $QUICK_INSERT_STRING:ident) => {
         /* ===========================================================================
+         * Update a hash value with the given input byte
+         * IN  assertion: all calls to to UPDATE_HASH are made with consecutive
+         *    input characters, so that a running hash key can be computed from the
+         *    previous key instead of complete recalculation each time.
+         */
+        $(#[$attr])*
+        pub unsafe fn $UPDATE_HASH(s: *mut deflate_state, mut h: u32, val: u32) -> u32 {
+            HASH_CALC!(s, h, val);
+            h & HASH_CALC_MASK
+        }
+
+        /* ===========================================================================
          * Quick insert string str in the dictionary and set match_head to the previous head
          * of the hash chain (the most recent string with same hash key). Return
          * the previous length of the hash chain.
