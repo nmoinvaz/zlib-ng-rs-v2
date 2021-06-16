@@ -145,7 +145,7 @@ SRCS = $(addprefix $(SRCDIR)/, \
 
 all: static shared
 
-static: adler32_test$(EXE) example$(EXE) minigzip$(EXE) fuzzers makefixed$(EXE) maketrees$(EXE) makecrct$(EXE)
+static: adler32_test$(EXE) crc32_test$(EXE) example$(EXE) minigzip$(EXE) fuzzers makefixed$(EXE) maketrees$(EXE) makecrct$(EXE)
 
 shared: $(SHAREDTARGET)
 
@@ -217,6 +217,13 @@ endif
 
 adler32_test$(EXE): $(SRCDIR)/test/adler32_test.rs $(STATICLIB)
 	$(CARGO) build $(CARGOFLAGS) --bin adler32_test
+	cp $(TARGET)/$@ $@
+ifneq ($(STRIP),)
+	$(STRIP) $@
+endif
+
+crc32_test$(EXE): $(SRCDIR)/test/crc32_test.rs $(STATICLIB)
+	$(CARGO) build $(CARGOFLAGS) --bin crc32_test
 	cp $(TARGET)/$@ $@
 ifneq ($(STRIP),)
 	$(STRIP) $@
@@ -310,7 +317,7 @@ clean:
 	@if [ -f test/Makefile ]; then $(MAKE) -C test clean; fi
 	$(CARGO) clean --manifest-path $(SRCDIR)/Cargo.toml --target-dir target
 	rm -f *~ \
-	   adler32_test$(EXE) example$(EXE) minigzip$(EXE) \
+	   adler32_test$(EXE) crc32_test$(EXE) example$(EXE) minigzip$(EXE) \
 	   checksum_fuzzer$(EXE) compress_fuzzer$(EXE) example_small_fuzzer$(EXE) example_large_fuzzer$(EXE) \
 	   example_flush_fuzzer$(EXE) example_dict_fuzzer$(EXE) minigzip_fuzzer$(EXE) \
 	   infcover makefixed$(EXE) maketrees$(EXE) makecrct$(EXE) \
