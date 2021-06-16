@@ -21,6 +21,11 @@ path = "test/adler32_test.rs"
 test = false
 
 [[bin]]
+name = "crc32_test"
+path = "test/crc32_test.rs"
+test = false
+
+[[bin]]
 name = "example"
 path = "test/example.rs"
 test = false
