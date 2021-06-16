@@ -86,6 +86,8 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	crc32_p.rs \
 	crc32_tbl.rs \
 	arch/arm/crc32_acle.rs \
+	arch/power/crc32_constants.rs \
+	arch/power/crc32_power8.rs \
 	arch/s390/crc32-vx.rs \
 	arch/x86/crc_folding.rs \
 	arch/arm/ctzl.rs \
@@ -103,6 +105,7 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	arch/s390/dfltcc_detail.rs \
 	arch/s390/dfltcc_inflate.rs \
 	fallback_builtins.rs \
+	arch/power/fallback_builtins.rs \
 	functable.rs \
 	gzguts.rs \
 	gzlib.rs \
