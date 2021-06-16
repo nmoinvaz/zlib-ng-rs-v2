@@ -378,6 +378,7 @@ unsafe fn crc32_stub(crc: u32, buf: *const c_uchar, len: u64) -> u32 {
     Assert!(size_of::<u64>() >= size_of::<usize>(), c"crc32_z takes size_t but internally we have a uint64_t len");
     /* return a function pointer for optimized arches here after a capability test */
 
+    table.crc32 = crc32_generic;
     cpu_check_features();
 
     if use_byfour {
@@ -397,8 +398,6 @@ unsafe fn crc32_stub(crc: u32, buf: *const c_uchar, len: u64) -> u32 {
                 table.crc32 = s390_crc32_vx;
             }
         }
-    } else {
-        table.crc32 = crc32_generic;
     }
 
     functable.set(table);
