@@ -59,6 +59,12 @@ mod crc32_tbl;
 #[cfg(feature = "arm_acle_crc_hash")]
 #[path = "arch/arm/crc32_acle.rs"]
 mod crc32_acle;
+#[cfg(feature = "power8_vsx_crc32")]
+#[path = "arch/power/crc32_constants.rs"]
+mod crc32_constants;
+#[cfg(feature = "power8_vsx_crc32")]
+#[path = "arch/power/crc32_power8.rs"]
+mod crc32_power8;
 #[cfg(feature = "s390_crc32_vx")]
 #[path = "arch/s390/crc32-vx.rs"]
 mod crc32_vx;
@@ -120,6 +126,9 @@ mod match_tpl;
 #[cfg(any(feature = "ppc_features", feature = "power_features"))]
 #[path = "arch/power/power.rs"]
 mod power;
+#[cfg(feature = "power8_vsx_crc32")]
+#[path = "arch/power/fallback_builtins.rs"]
+mod power_builtins;
 #[cfg(feature = "s390_features")]
 #[path = "arch/s390/s390.rs"]
 mod s390;
