@@ -39,6 +39,8 @@ use crate::crc32::crc32_generic;
 use crate::crc32::crc32_little;
 #[cfg(feature = "arm_acle_crc_hash")]
 use crate::crc32_acle::crc32_acle;
+#[cfg(feature = "power8_vsx_crc32")]
+use crate::crc32_power8::crc32_power8;
 #[cfg(feature = "s390_crc32_vx")]
 use crate::crc32_vx::s390_crc32_vx;
 use crate::deflate::*;
@@ -398,6 +400,10 @@ unsafe fn crc32_stub(crc: u32, buf: *const c_uchar, len: u64) -> u32 {
                 table.crc32 = s390_crc32_vx;
             }
         }
+    }
+    #[cfg(feature = "power8_vsx_crc32")]
+    if crate::power::power_cpu_has_arch_2_07 != 0 {
+        table.crc32 = crc32_power8;
     }
 
     functable.set(table);
