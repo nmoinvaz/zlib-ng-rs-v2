@@ -9,6 +9,7 @@
  */
 
 use crate::zbuild::{MAX, MIN};
+use crate::zutil::{LIKELY, UNLIKELY};
 use core::ffi::{c_int, c_uchar, c_uint};
 use codetype::*;
 
@@ -191,7 +192,7 @@ pub unsafe fn zng_inflate_table(
         max -= 1;
     }
     root = MIN!(root, max);
-    if max == 0 { /* no symbols to code at all */
+    if UNLIKELY(max == 0) { /* no symbols to code at all */
         here.op = 64; /* invalid code marker */
         here.bits = 1;
         here.val = 0;
@@ -311,12 +312,12 @@ pub unsafe fn zng_inflate_table(
         /* create table entry */
         here.bits = (len - drop) as c_uchar;
         let symbol = *work.add(sym as usize);
-        if symbol as c_uint + 1 < r#match {
-            here.op = 0;
-            here.val = symbol;
-        } else if symbol as c_uint >= r#match {
+        if LIKELY(symbol as c_uint >= r#match) {
             here.op = *extra.add((symbol as c_uint - r#match) as usize) as c_uchar;
             here.val = *base.add((symbol as c_uint - r#match) as usize);
+        } else if symbol as c_uint + 1 < r#match {
+            here.op = 0;
+            here.val = symbol;
         } else {
             here.op = 32 + 64; /* end of block */
             here.val = 0;
@@ -396,7 +397,7 @@ pub unsafe fn zng_inflate_table(
     /* fill in remaining table entry if code is incomplete (guaranteed to have
        at most one remaining entry, since if the code is incomplete, the
        maximum code length that was allowed to get this far is one bit) */
-    if huff != 0 {
+    if UNLIKELY(huff != 0) {
         here.op = 64; /* invalid code marker */
         here.bits = (len - drop) as c_uchar;
         here.val = 0;
