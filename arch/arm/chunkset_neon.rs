@@ -16,10 +16,10 @@ use neon::*;
 mod neon {
     use core::mem::transmute;
 
-    pub type uint8x8_t = [u8; 8];
     pub type uint8x16_t = [u8; 16];
     pub type uint16x8_t = [u16; 8];
     pub type uint32x4_t = [u32; 4];
+    pub type uint64x2_t = [u64; 2];
 
     #[inline(always)]
     pub unsafe fn vld1q_dup_u8(ptr: *const u8) -> uint8x16_t {
@@ -37,6 +37,11 @@ mod neon {
     }
 
     #[inline(always)]
+    pub fn vdupq_n_u64(value: u64) -> uint64x2_t {
+        [value; 2]
+    }
+
+    #[inline(always)]
     pub fn vreinterpretq_u8_u16(a: uint16x8_t) -> uint8x16_t {
         unsafe { transmute(a) }
     }
@@ -47,13 +52,8 @@ mod neon {
     }
 
     #[inline(always)]
-    pub unsafe fn vld1_u8(ptr: *const u8) -> uint8x8_t {
-        *(ptr as *const uint8x8_t)
-    }
-
-    #[inline(always)]
-    pub fn vcombine_u8(low: uint8x8_t, high: uint8x8_t) -> uint8x16_t {
-        unsafe { transmute([low, high]) }
+    pub fn vreinterpretq_u8_u64(a: uint64x2_t) -> uint8x16_t {
+        unsafe { transmute(a) }
     }
 
     #[inline(always)]
@@ -88,7 +88,7 @@ unsafe fn chunkmemset_4(from: *mut u8, chunk: &mut chunk_t) {
 
 #[inline(always)]
 unsafe fn chunkmemset_8(from: *mut u8, chunk: &mut chunk_t) {
-    *chunk = vcombine_u8(vld1_u8(from), vld1_u8(from));
+    *chunk = vreinterpretq_u8_u64(vdupq_n_u64((from as *const u64).read_unaligned()));
 }
 
 #[inline(always)]
