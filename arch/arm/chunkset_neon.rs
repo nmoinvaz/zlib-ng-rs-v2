@@ -18,8 +18,8 @@ mod neon {
 
     pub type uint8x8_t = [u8; 8];
     pub type uint8x16_t = [u8; 16];
-    pub type int16x8_t = [i16; 8];
-    pub type int32x4_t = [i32; 4];
+    pub type uint16x8_t = [u16; 8];
+    pub type uint32x4_t = [u32; 4];
 
     #[inline(always)]
     pub unsafe fn vld1q_dup_u8(ptr: *const u8) -> uint8x16_t {
@@ -27,22 +27,22 @@ mod neon {
     }
 
     #[inline(always)]
-    pub fn vdupq_n_s16(value: i16) -> int16x8_t {
+    pub fn vdupq_n_u16(value: u16) -> uint16x8_t {
         [value; 8]
     }
 
     #[inline(always)]
-    pub fn vdupq_n_s32(value: i32) -> int32x4_t {
+    pub fn vdupq_n_u32(value: u32) -> uint32x4_t {
         [value; 4]
     }
 
     #[inline(always)]
-    pub fn vreinterpretq_u8_s16(a: int16x8_t) -> uint8x16_t {
+    pub fn vreinterpretq_u8_u16(a: uint16x8_t) -> uint8x16_t {
         unsafe { transmute(a) }
     }
 
     #[inline(always)]
-    pub fn vreinterpretq_u8_s32(a: int32x4_t) -> uint8x16_t {
+    pub fn vreinterpretq_u8_u32(a: uint32x4_t) -> uint8x16_t {
         unsafe { transmute(a) }
     }
 
@@ -78,12 +78,12 @@ unsafe fn chunkmemset_1(from: *mut u8, chunk: &mut chunk_t) {
 
 #[inline(always)]
 unsafe fn chunkmemset_2(from: *mut u8, chunk: &mut chunk_t) {
-    *chunk = vreinterpretq_u8_s16(vdupq_n_s16((from as *const i16).read_unaligned()));
+    *chunk = vreinterpretq_u8_u16(vdupq_n_u16((from as *const u16).read_unaligned()));
 }
 
 #[inline(always)]
 unsafe fn chunkmemset_4(from: *mut u8, chunk: &mut chunk_t) {
-    *chunk = vreinterpretq_u8_s32(vdupq_n_s32((from as *const i32).read_unaligned()));
+    *chunk = vreinterpretq_u8_u32(vdupq_n_u32((from as *const u32).read_unaligned()));
 }
 
 #[inline(always)]
