@@ -46,34 +46,47 @@ macro_rules! chunkset_tpl {
         $(#[$target])*
         pub unsafe fn $CHUNKCOPY_SAFE(mut out: *mut u8, mut from: *const u8, mut len: c_uint, safe: *mut u8) -> *mut u8 {
             len = MIN!(len as isize, (safe as isize).wrapping_sub(out as isize) + 1) as c_uint;
-            if (len as usize) < size_of::<chunk_t>() {
-                if CHUNK_SIZE > 16 && len & 16 != 0 {
+            if CHUNK_SIZE >= 32 {
+                while len >= 32 {
+                    copy_nonoverlapping(from, out, 32);
+                    out = out.add(32);
+                    from = from.add(32);
+                    len -= 32;
+                }
+            }
+            if CHUNK_SIZE >= 16 {
+                while len >= 16 {
                     copy_nonoverlapping(from, out, 16);
                     out = out.add(16);
                     from = from.add(16);
+                    len -= 16;
                 }
-                if CHUNK_SIZE > 8 && len & 8 != 0 {
+            }
+            if CHUNK_SIZE >= 8 {
+                while len >= 8 {
                     copy_nonoverlapping(from, out, 8);
                     out = out.add(8);
                     from = from.add(8);
+                    len -= 8;
                 }
-                if len & 4 != 0 {
-                    copy_nonoverlapping(from, out, 4);
-                    out = out.add(4);
-                    from = from.add(4);
-                }
-                if len & 2 != 0 {
-                    copy_nonoverlapping(from, out, 2);
-                    out = out.add(2);
-                    from = from.add(2);
-                }
-                if len & 1 != 0 {
-                    *out = *from;
-                    out = out.add(1);
-                }
-                return out;
             }
-            $CHUNKCOPY(out, from, len)
+            if len >= 4 {
+                copy_nonoverlapping(from, out, 4);
+                out = out.add(4);
+                from = from.add(4);
+                len -= 4;
+            }
+            if len >= 2 {
+                copy_nonoverlapping(from, out, 2);
+                out = out.add(2);
+                from = from.add(2);
+                len -= 2;
+            }
+            if len == 1 {
+                *out = *from;
+                out = out.add(1);
+            }
+            out
         }
 
         /* Perform short copies until distance can be rewritten as being at least
