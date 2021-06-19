@@ -32,6 +32,9 @@ mod chunkset_avx;
 #[cfg(feature = "arm_neon_chunkset")]
 #[path = "arch/arm/chunkset_neon.rs"]
 mod chunkset_neon;
+#[cfg(feature = "power8_vsx_chunkset")]
+#[path = "arch/power/chunkset_power8.rs"]
+mod chunkset_power8;
 #[cfg(feature = "x86_sse2_chunkset")]
 #[path = "arch/x86/chunkset_sse.rs"]
 mod chunkset_sse;

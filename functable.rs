@@ -21,6 +21,8 @@ use crate::chunkset::*;
 use crate::chunkset_avx::*;
 #[cfg(feature = "arm_neon_chunkset")]
 use crate::chunkset_neon::*;
+#[cfg(feature = "power8_vsx_chunkset")]
+use crate::chunkset_power8::*;
 #[cfg(feature = "x86_sse2_chunkset")]
 use crate::chunkset_sse::*;
 use crate::compare258::*;
@@ -214,6 +216,10 @@ unsafe fn chunksize_stub() -> u32 {
     if crate::arm::arm_cpu_has_neon != 0 {
         table.chunksize = chunksize_neon;
     }
+    #[cfg(feature = "power8_vsx_chunkset")]
+    if crate::power::power_cpu_has_arch_2_07 != 0 {
+        table.chunksize = chunksize_power8;
+    }
 
     functable.set(table);
     (table.chunksize)()
@@ -235,6 +241,10 @@ unsafe fn chunkcopy_stub(out: *mut u8, from: *const u8, len: c_uint) -> *mut u8 
     #[cfg(feature = "arm_neon_chunkset")]
     if crate::arm::arm_cpu_has_neon != 0 {
         table.chunkcopy = chunkcopy_neon;
+    }
+    #[cfg(feature = "power8_vsx_chunkset")]
+    if crate::power::power_cpu_has_arch_2_07 != 0 {
+        table.chunkcopy = chunkcopy_power8;
     }
 
     functable.set(table);
@@ -258,6 +268,10 @@ unsafe fn chunkcopy_safe_stub(out: *mut u8, from: *const u8, len: c_uint, safe: 
     if crate::arm::arm_cpu_has_neon != 0 {
         table.chunkcopy_safe = chunkcopy_safe_neon;
     }
+    #[cfg(feature = "power8_vsx_chunkset")]
+    if crate::power::power_cpu_has_arch_2_07 != 0 {
+        table.chunkcopy_safe = chunkcopy_safe_power8;
+    }
 
     functable.set(table);
     (table.chunkcopy_safe)(out, from, len, safe)
@@ -279,6 +293,10 @@ unsafe fn chunkunroll_stub(out: *mut u8, dist: &mut c_uint, len: &mut c_uint) ->
     #[cfg(feature = "arm_neon_chunkset")]
     if crate::arm::arm_cpu_has_neon != 0 {
         table.chunkunroll = chunkunroll_neon;
+    }
+    #[cfg(feature = "power8_vsx_chunkset")]
+    if crate::power::power_cpu_has_arch_2_07 != 0 {
+        table.chunkunroll = chunkunroll_power8;
     }
 
     functable.set(table);
@@ -302,6 +320,10 @@ unsafe fn chunkmemset_stub(out: *mut u8, dist: c_uint, len: c_uint) -> *mut u8 {
     if crate::arm::arm_cpu_has_neon != 0 {
         table.chunkmemset = chunkmemset_neon;
     }
+    #[cfg(feature = "power8_vsx_chunkset")]
+    if crate::power::power_cpu_has_arch_2_07 != 0 {
+        table.chunkmemset = chunkmemset_power8;
+    }
 
     functable.set(table);
     (table.chunkmemset)(out, dist, len)
@@ -323,6 +345,10 @@ unsafe fn chunkmemset_safe_stub(out: *mut u8, dist: c_uint, len: c_uint, left: c
     #[cfg(feature = "arm_neon_chunkset")]
     if crate::arm::arm_cpu_has_neon != 0 {
         table.chunkmemset_safe = chunkmemset_safe_neon;
+    }
+    #[cfg(feature = "power8_vsx_chunkset")]
+    if crate::power::power_cpu_has_arch_2_07 != 0 {
+        table.chunkmemset_safe = chunkmemset_safe_power8;
     }
 
     functable.set(table);
