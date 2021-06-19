@@ -903,7 +903,7 @@ powerpc*)
     check_power8_intrinsics
 
     if test $HAVE_POWER8_INTRIN -eq 1; then
-      CARGOFLAGS="$CARGOFLAGS --features power8,power_features,power8_vsx_adler32,power8_vsx_slidehash"
+      CARGOFLAGS="$CARGOFLAGS --features power8,power_features,power8_vsx_adler32,power8_vsx_chunkset,power8_vsx_slidehash"
     fi
   fi;;
 s390x)
