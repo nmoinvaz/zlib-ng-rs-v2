@@ -16,7 +16,6 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-use crate::deflate::*;
 #[cfg(target_arch = "x86")]
 use core::arch::x86::*;
 #[cfg(target_arch = "x86_64")]
@@ -25,8 +24,8 @@ use core::ffi::{c_long, c_uchar, c_uint};
 use core::ptr::copy_nonoverlapping;
 
 #[target_feature(enable = "pclmulqdq,sse4.2")]
-pub unsafe fn crc_fold_init(s: *mut deflate_state) {
-    let crc0 = &raw mut (*s).crc0 as *mut __m128i;
+pub unsafe fn crc_fold_init(crc0: *mut c_uint) -> u32 {
+    let crc0 = crc0 as *mut __m128i;
 
     /* CRC_SAVE */
     _mm_storeu_si128(crc0, _mm_cvtsi32_si128(0x9db42487_u32 as i32));
@@ -34,7 +33,7 @@ pub unsafe fn crc_fold_init(s: *mut deflate_state) {
     _mm_storeu_si128(crc0.add(2), _mm_setzero_si128());
     _mm_storeu_si128(crc0.add(3), _mm_setzero_si128());
 
-    (*(*s).strm).adler = 0 as _;
+    0
 }
 
 #[target_feature(enable = "pclmulqdq,sse4.2")]
@@ -298,12 +297,12 @@ unsafe fn partial_fold(
 }
 
 #[target_feature(enable = "pclmulqdq,sse4.2")]
-pub unsafe fn crc_fold_copy(s: *mut deflate_state, mut dst: *mut c_uchar, mut src: *const c_uchar, mut len: c_long) {
+pub unsafe fn crc_fold_copy(crc0: *mut c_uint, mut dst: *mut c_uchar, mut src: *const c_uchar, mut len: c_long) {
     let algn_diff: usize;
     let (mut xmm_t0, mut xmm_t1, mut xmm_t2, mut xmm_t3): (__m128i, __m128i, __m128i, __m128i);
     let mut partial_buf = aligned16([0 as c_uchar; 16]);
 
-    let crc0 = &raw mut (*s).crc0 as *mut __m128i;
+    let crc0 = crc0 as *mut __m128i;
 
     /* CRC_LOAD */
     let mut xmm_crc0: __m128i = _mm_loadu_si128(crc0);
@@ -469,7 +468,7 @@ static crc_mask2: aligned16<[c_uint; 4]> = aligned16([
 ]);
 
 #[target_feature(enable = "pclmulqdq,sse4.2")]
-pub unsafe fn crc_fold_512to32(s: *mut deflate_state) -> u32 {
+pub unsafe fn crc_fold_512to32(crc0: *mut c_uint) -> u32 {
     let xmm_mask: __m128i = _mm_load_si128(&raw const crc_mask.0 as *const __m128i);
     let xmm_mask2: __m128i = _mm_load_si128(&raw const crc_mask2.0 as *const __m128i);
 
@@ -480,7 +479,7 @@ pub unsafe fn crc_fold_512to32(s: *mut deflate_state) -> u32 {
     let mut crc_fold: __m128i;
 
     /* CRC_LOAD */
-    let crc0 = &raw const (*s).crc0 as *const __m128i;
+    let crc0 = crc0 as *const __m128i;
     let mut xmm_crc0: __m128i = _mm_loadu_si128(crc0);
     let mut xmm_crc1: __m128i = _mm_loadu_si128(crc0.add(1));
     let mut xmm_crc2: __m128i = _mm_loadu_si128(crc0.add(2));
