@@ -19,7 +19,7 @@ use crate::x86::{x86_check_features, x86_cpu_has_pclmulqdq};
 use crate::zutil::*;
 #[cfg(feature = "x86_pclmulqdq_crc")]
 use core::ffi::c_long;
-#[cfg(feature = "zlib_compat")]
+#[cfg(any(feature = "x86_pclmulqdq_crc", feature = "zlib_compat"))]
 use core::ffi::c_uint;
 use core::ffi::{c_uchar, c_ulong};
 use core::ptr::copy_nonoverlapping;
@@ -195,7 +195,7 @@ pub unsafe fn crc32_big(crc: u32, mut buf: *const c_uchar, mut len: u64) -> u32 
 #[cfg(feature = "x86_pclmulqdq_crc")]
 pub unsafe fn crc_finalize(s: *mut deflate_state) {
     if x86_cpu_has_pclmulqdq != 0 {
-        (*(*s).strm).adler = crc_fold_512to32(s) as _;
+        (*(*s).strm).adler = crc_fold_512to32(&raw mut (*s).crc0 as *mut c_uint) as _;
     }
 }
 
@@ -204,7 +204,7 @@ pub unsafe fn crc_reset(s: *mut deflate_state) {
     {
         x86_check_features();
         if x86_cpu_has_pclmulqdq != 0 {
-            crc_fold_init(s);
+            (*(*s).strm).adler = crc_fold_init(&raw mut (*s).crc0 as *mut c_uint) as _;
             return;
         }
     }
@@ -214,7 +214,7 @@ pub unsafe fn crc_reset(s: *mut deflate_state) {
 pub unsafe fn copy_with_crc(strm: *mut z_stream, dst: *mut c_uchar, size: c_ulong) {
     #[cfg(feature = "x86_pclmulqdq_crc")]
     if x86_cpu_has_pclmulqdq != 0 {
-        crc_fold_copy((*strm).state as *mut deflate_state, dst, (*strm).next_in, size as c_long);
+        crc_fold_copy(&raw mut (*((*strm).state as *mut deflate_state)).crc0 as *mut c_uint, dst, (*strm).next_in, size as c_long);
         return;
     }
     copy_nonoverlapping((*strm).next_in, dst, size as usize);
