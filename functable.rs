@@ -179,6 +179,7 @@ unsafe fn chunksize_stub() -> u32 {
     let mut table: functable_s = functable.get();
     // Initialize default
     table.chunksize = chunksize_c;
+    cpu_check_features();
 
     #[cfg(feature = "x86_sse2_chunkset")]
     if cfg!(any(target_arch = "x86_64", feature = "x86_nocheck_sse2")) || x86_cpu_has_sse2 != 0 {
