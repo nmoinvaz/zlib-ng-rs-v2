@@ -45,7 +45,8 @@ macro_rules! chunkset_tpl {
         /* Behave like chunkcopy, but avoid writing beyond of legal output. */
         $(#[$target])*
         pub unsafe fn $CHUNKCOPY_SAFE(mut out: *mut u8, mut from: *const u8, mut len: c_uint, safe: *mut u8) -> *mut u8 {
-            len = MIN!(len as isize, (safe as isize).wrapping_sub(out as isize) + 1) as c_uint;
+            let safelen: c_uint = (safe as isize).wrapping_sub(out as isize).wrapping_add(1) as c_uint;
+            len = MIN!(len, safelen);
             if CHUNK_SIZE >= 32 {
                 while len >= 32 {
                     core::ptr::copy(from, out, 32);
