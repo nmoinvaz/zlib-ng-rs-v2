@@ -5,55 +5,7 @@
  */
 
 use crate::deflate::*;
+use crate::slide_ppc_tpl::slide_ppc_tpl;
 use core::arch::asm;
-use core::ffi::c_uint;
 
-#[inline]
-unsafe fn slide_hash_chain(mut table: *mut Pos, entries: u32, wsize: u16) {
-    let vw: [Pos; 8];
-    let chunks: c_uint;
-
-    table = table.add(entries as usize);
-
-    /* Each vector register (chunk) corresponds to 128 bits == 8 Posf,
-     * so instead of processing each of the entries in the hash table
-     * individually, we can do it in chunks of 8 with vector instructions.
-     *
-     * This function is only called from slide_hash_power8(), and both calls
-     * pass entries as a power of 2 higher than 2^7, as defined by
-     * deflateInit2_(), so entries will always be a multiple of 8. */
-    chunks = entries >> 3;
-    Assert!(entries % 8 == 0, c"Weird hash table size!");
-
-    vw = [wsize; 8];
-
-    asm!(
-        "lxvd2x 33, 0, {vw}",
-        "mtctr {chunks}",
-        "2:",
-        /* Processing 8 elements at a time */
-        "addi {vp}, {vp}, -16",
-        "lxvd2x 32, 0, {vp}",
-        /* This is equivalent to: m >= wsize ? m - wsize : 0
-         * Since we are using a saturated unsigned subtraction, any
-         * values that are <= wsize will be set to 0, while the others
-         * will be subtracted by wsize. */
-        "vsubuhs 0, 0, 1",
-        "stxvd2x 32, 0, {vp}",
-        "bdnz 2b",
-        vw = in(reg) vw.as_ptr(),
-        chunks = in(reg) chunks as usize,
-        vp = inout(reg_nonzero) table => _,
-        out("v0") _,
-        out("v1") _,
-        out("ctr") _,
-        options(nostack),
-    );
-}
-
-pub unsafe fn slide_hash_power8(s: *mut deflate_state) {
-    let wsize: u16 = (*s).w_size as u16;
-
-    slide_hash_chain((*s).head, HASH_SIZE, wsize);
-    slide_hash_chain((*s).prev, wsize as u32, wsize);
-}
+slide_ppc_tpl!(slide_hash_power8);
