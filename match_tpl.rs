@@ -225,7 +225,7 @@ macro_rules! match_tpl {
                         scan_end0 = *scan.add(offset as usize + 1);
                     }
                     /* Look for a better string offset */
-                    if len > STD_MIN_MATCH && match_start + len < strstart && rolling_hash {
+                    if UNLIKELY(len > STD_MIN_MATCH && match_start + len < strstart && rolling_hash) {
                         let (mut pos, mut next_pos): (Pos, Pos);
                         let mut hash: u32;
                         let scan_endstr: *mut c_uchar;
