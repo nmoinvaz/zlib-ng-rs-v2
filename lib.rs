@@ -139,6 +139,9 @@ mod slide_hash_sse;
 #[cfg(feature = "ppc_vmx_slidehash")]
 #[path = "arch/power/slide_hash_vmx.rs"]
 mod slide_hash_vmx;
+#[cfg(any(feature = "ppc_vmx_slidehash", feature = "power8_vsx_slidehash"))]
+#[path = "arch/power/slide_ppc_tpl.rs"]
+mod slide_ppc_tpl;
 #[doc(hidden)]
 pub mod trees;
 mod trees_emit;
