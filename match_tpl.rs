@@ -20,7 +20,7 @@ pub type bestcmp_t = u8;
 pub const EARLY_EXIT_TRIGGER_LEVEL: c_int = 5;
 
 macro_rules! match_tpl {
-    ($(#[$attr:meta])* $LONGEST_MATCH:ident, $COMPARE256:ident, $COMPARE258:ident) => {
+    ($(#[$attr:meta])* $LONGEST_MATCH:ident, $COMPARE256:ident, $COMPARE258:ident, $LONGEST_MATCH_SLOW:literal) => {
         /* Set match_start to the longest match starting at the given string and
          * return its length. Matches shorter or equal to prev_length are discarded,
          * in which case the result is equal to prev_length and match_start is garbage.
@@ -104,8 +104,8 @@ macro_rules! match_tpl {
 
             /* Do not waste too much time if we already have a good match */
             chain_length = (*s).max_chain_length;
-            rolling_hash = chain_length > 1024;
-            early_exit = (*s).level < EARLY_EXIT_TRIGGER_LEVEL;
+            rolling_hash = $LONGEST_MATCH_SLOW && chain_length > 1024;
+            early_exit = !$LONGEST_MATCH_SLOW && (*s).level < EARLY_EXIT_TRIGGER_LEVEL;
             if best_len >= (*s).good_match {
                 chain_length >>= 2;
             }
@@ -114,9 +114,8 @@ macro_rules! match_tpl {
             /* Stop when cur_match becomes <= limit. To simplify the code,
              * we prevent matches with the string of window index 0
              */
-            limit_base = if strstart > MAX_DIST!(s) { (strstart - MAX_DIST!(s)) as Pos } else { 0 };
-            limit = limit_base;
-
+            limit = if strstart > MAX_DIST!(s) { (strstart - MAX_DIST!(s)) as Pos } else { 0 };
+            limit_base = limit;
             if best_len >= STD_MIN_MATCH && rolling_hash {
                 /* We're continuing search (lazy evaluation). */
                 let mut hash: u32;
@@ -148,7 +147,6 @@ macro_rules! match_tpl {
                 mbase_start = mbase_start.wrapping_sub(match_offset as usize);
                 mbase_end = mbase_end.wrapping_sub(match_offset as usize);
             }
-
             Assert!(strstart <= (*s).window_size - MIN_LOOKAHEAD, c"need lookahead");
             loop {
                 if cur_match as c_uint >= strstart {
@@ -275,9 +273,8 @@ macro_rules! match_tpl {
                         mbase_start = window.wrapping_sub(match_offset as usize);
                         mbase_end = mbase_start.wrapping_add(offset as usize);
                         continue;
-                    } else {
-                        mbase_end = mbase_start.wrapping_add(offset as usize);
                     }
+                    mbase_end = mbase_start.wrapping_add(offset as usize);
                 } else if UNLIKELY(early_exit) {
                     /* The probability of finding a match later if we here is pretty low, so for
                      * performance it's best to outright stop here for the lower compression levels
