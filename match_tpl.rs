@@ -43,7 +43,6 @@ macro_rules! match_tpl {
             let (mut chain_length, nice_match, mut best_len, mut offset): (u32, u32, u32, u32);
             let lookahead: u32 = (*s).lookahead;
             let mut match_offset: Pos = 0;
-            let rolling_hash: bool;
             let mut scan_end: bestcmp_t;
             #[cfg(not(feature = "unaligned_ok"))]
             let mut scan_end0: bestcmp_t;
@@ -104,8 +103,6 @@ macro_rules! match_tpl {
 
             /* Do not waste too much time if we already have a good match */
             chain_length = (*s).max_chain_length;
-            rolling_hash = $LONGEST_MATCH_SLOW && chain_length > 1024;
-            early_exit = !$LONGEST_MATCH_SLOW && (*s).level < EARLY_EXIT_TRIGGER_LEVEL;
             if best_len >= (*s).good_match {
                 chain_length >>= 2;
             }
@@ -116,7 +113,7 @@ macro_rules! match_tpl {
              */
             limit = if strstart > MAX_DIST!(s) { (strstart - MAX_DIST!(s)) as Pos } else { 0 };
             limit_base = limit;
-            if best_len >= STD_MIN_MATCH && rolling_hash {
+            if $LONGEST_MATCH_SLOW && best_len >= STD_MIN_MATCH {
                 /* We're continuing search (lazy evaluation). */
                 let mut hash: u32;
                 let mut pos: Pos;
@@ -147,6 +144,7 @@ macro_rules! match_tpl {
                 mbase_start = mbase_start.wrapping_sub(match_offset as usize);
                 mbase_end = mbase_end.wrapping_sub(match_offset as usize);
             }
+            early_exit = !$LONGEST_MATCH_SLOW && (*s).level < EARLY_EXIT_TRIGGER_LEVEL;
             Assert!(strstart <= (*s).window_size - MIN_LOOKAHEAD, c"need lookahead");
             loop {
                 if cur_match as c_uint >= strstart {
@@ -225,7 +223,7 @@ macro_rules! match_tpl {
                         scan_end0 = *scan.add(offset as usize + 1);
                     }
                     /* Look for a better string offset */
-                    if UNLIKELY(len > STD_MIN_MATCH && match_start + len < strstart && rolling_hash) {
+                    if $LONGEST_MATCH_SLOW && UNLIKELY(len > STD_MIN_MATCH && match_start + len < strstart) {
                         let (mut pos, mut next_pos): (Pos, Pos);
                         let mut hash: u32;
                         let scan_endstr: *mut c_uchar;
