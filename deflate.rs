@@ -17,6 +17,7 @@ use crate::deflate_fast::deflate_fast;
 use crate::deflate_huff::deflate_huff;
 #[cfg(not(feature = "no_medium_strategy"))]
 use crate::deflate_medium::deflate_medium;
+use crate::deflate_p::compress_func;
 use crate::functable::*;
 #[cfg(not(feature = "no_quick_strategy"))]
 use crate::deflate_quick::deflate_quick;
@@ -618,9 +619,6 @@ mod hooks {
 }
 
 use block_state::*;
-
-type compress_func = unsafe fn(s: *mut deflate_state, flush: c_int) -> block_state;
-/* Compression function. Returns the block state after the call. */
 
 /* Values for max_lazy_match, good_match and max_chain_length, depending on
  * the desired pack level (0..9). The values given below have been tuned to
