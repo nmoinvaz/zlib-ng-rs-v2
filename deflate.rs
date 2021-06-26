@@ -84,7 +84,10 @@ pub const FINISH_STATE: c_int = 666; /* stream complete */
 /* Stream status */
 
 pub const HASH_BITS: u32 = 16;            /* log2(HASH_SIZE) */
+#[cfg(not(feature = "with_reduced_mem"))]
 pub const HASH_SIZE: u32 = 65536;         /* number of elements in hash table */
+#[cfg(feature = "with_reduced_mem")]
+pub const HASH_SIZE: u32 = 32768;
 pub const HASH_MASK: u32 = HASH_SIZE - 1; /* HASH_SIZE-1 */
 
 
