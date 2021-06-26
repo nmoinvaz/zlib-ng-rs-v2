@@ -377,6 +377,24 @@ fi
 echo >> configure.log
 
 cat > ztest$$.rs <<EOF
+use std::ffi::{c_int, c_void};
+unsafe extern "C" {
+    fn posix_memalign(memptr: *mut *mut c_void, align: usize, size: usize) -> c_int;
+}
+fn main() {
+    let mut ptr = std::ptr::null_mut();
+    std::process::exit(unsafe { posix_memalign(&mut ptr, 64, 10) });
+}
+EOF
+if try ${RUSTC-rustc} ztest$$.rs; then
+  echo "Checking for posix_memalign... Yes." | tee -a configure.log
+  CARGOFLAGS="$CARGOFLAGS --features have_posix_memalign"
+else
+  echo "Checking for posix_memalign... No." | tee -a configure.log
+fi
+echo >> configure.log
+
+cat > ztest$$.rs <<EOF
 use std::ffi::{c_char, c_int};
 unsafe extern "C" {
     fn strerror(errnum: c_int) -> *mut c_char;
