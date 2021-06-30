@@ -67,6 +67,7 @@ pub(crate) use INFLATE_NEED_CHECKSUM;
 macro_rules! INFLATE_NEED_UPDATEWINDOW {
     ($strm:expr) => { !dfltcc_can_inflate($strm) };
 }
+#[allow(unused_imports)]
 pub(crate) use INFLATE_NEED_UPDATEWINDOW;
 
 macro_rules! INFLATE_MARK_HOOK {
