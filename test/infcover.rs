@@ -7,7 +7,7 @@
 use std::ffi::{CStr, c_int, c_uchar, c_uint, c_void};
 use std::ptr::{null, null_mut, write_bytes};
 use z::zbuild::*;
-use z::zlib::*;
+use z::zutil::*;
 
 /* get definition of internal structure so we can mess with it (see pull()),
    and so we can call inflate_trees() (see cover5()) */
@@ -292,6 +292,11 @@ unsafe fn inf(hex: &str, what: &str, mut step: c_uint, win: c_int, len: c_uint, 
     mem_setup(&mut strm);
     strm.avail_in = 0;
     strm.next_in = null();
+
+    mem_limit(&mut strm, 1);
+    ret = inflateInit2(&mut strm, win);
+    assert!(ret == Z_MEM_ERROR);
+    mem_limit(&mut strm, 0);
     ret = inflateInit2(&mut strm, win);
     if ret != Z_OK {
         mem_done(&mut strm, what);
@@ -327,10 +332,6 @@ unsafe fn inf(hex: &str, what: &str, mut step: c_uint, win: c_int, len: c_uint, 
         if ret == Z_NEED_DICT {
             ret = inflateSetDictionary(&mut strm, r#in.as_ptr(), 1);
             assert!(ret == Z_DATA_ERROR);
-            mem_limit(&mut strm, 1);
-            ret = inflateSetDictionary(&mut strm, out.as_ptr(), 0);
-            assert!(ret == Z_MEM_ERROR);
-            mem_limit(&mut strm, 0);
             (*(strm.state as *mut inflate_state)).mode = inflate_mode::DICT;
             ret = inflateSetDictionary(&mut strm, out.as_ptr(), 0);
             assert!(ret == Z_OK);
@@ -436,12 +437,6 @@ unsafe fn cover_wrap() {
     strm.next_in = c"\x63".as_ptr() as *const c_uchar;
     strm.avail_out = 1;
     strm.next_out = &raw mut ret as *mut c_uchar;
-    mem_limit(&mut strm, 1);
-    ret = inflate(&mut strm, Z_NO_FLUSH);
-    assert!(ret == Z_MEM_ERROR);
-    ret = inflate(&mut strm, Z_NO_FLUSH);
-    assert!(ret == Z_MEM_ERROR);
-    mem_limit(&mut strm, 0);
     ret = inflateSetDictionary(&mut strm, dict.as_ptr(), 257);
     assert!(ret == Z_OK);
     mem_limit(&mut strm, (size_of::<inflate_state>() << 1) + 256);
