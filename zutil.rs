@@ -54,6 +54,7 @@ pub const WANT_MIN_MATCH: c_uint = 4;
 pub const PRESET_DICT: c_uint = 0x20; /* preset dictionary flag in zlib header */
 
 pub const ADLER32_INITIAL_VALUE: u32 = 1; /* initial adler-32 hash value */
+pub const CRC32_INITIAL_VALUE: u32 = 0; /* initial crc-32 hash value */
 
         /* target dependencies */
 
