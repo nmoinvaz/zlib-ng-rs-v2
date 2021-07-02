@@ -24,7 +24,7 @@ use core::ffi::{c_long, c_uchar, c_uint};
 use core::ptr::copy_nonoverlapping;
 
 #[target_feature(enable = "pclmulqdq,sse4.2")]
-pub unsafe fn crc_fold_init(crc0: *mut c_uint) -> u32 {
+pub unsafe fn crc_fold_init(crc0: *mut c_uint) {
     let crc0 = crc0 as *mut __m128i;
 
     /* CRC_SAVE */
@@ -32,8 +32,6 @@ pub unsafe fn crc_fold_init(crc0: *mut c_uint) -> u32 {
     _mm_storeu_si128(crc0.add(1), _mm_setzero_si128());
     _mm_storeu_si128(crc0.add(2), _mm_setzero_si128());
     _mm_storeu_si128(crc0.add(3), _mm_setzero_si128());
-
-    0
 }
 
 #[target_feature(enable = "pclmulqdq,sse4.2")]

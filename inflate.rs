@@ -617,7 +617,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                         if (*state).wbits == 0 {
                             (*state).wbits = 15;
                         }
-                        (*state).check = crc32(0, null_mut(), 0) as c_ulong;
+                        (*state).check = CRC32_INITIAL_VALUE as c_ulong;
                         CRC2!(hbuf, (*state).check, hold);
                         INITBITS!();
                         (*state).mode = FLAGS;
@@ -832,7 +832,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                     (*(*state).head).hcrc = ((*state).flags >> 9) & 1;
                     (*(*state).head).done = 1;
                 }
-                (*state).check = crc32(0, null_mut(), 0) as c_ulong;
+                (*state).check = CRC32_INITIAL_VALUE as c_ulong;
                 (*strm).adler = (*state).check as _;
                 (*state).mode = TYPE;
             }

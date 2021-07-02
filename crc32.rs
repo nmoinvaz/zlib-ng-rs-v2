@@ -204,11 +204,10 @@ pub unsafe fn crc_reset(s: *mut deflate_state) {
     {
         x86_check_features();
         if x86_cpu_has_pclmulqdq != 0 {
-            (*(*s).strm).adler = crc_fold_init(&raw mut (*s).crc0 as *mut c_uint) as _;
-            return;
+            crc_fold_init(&raw mut (*s).crc0 as *mut c_uint);
         }
     }
-    (*(*s).strm).adler = crc32(0, core::ptr::null(), 0) as _;
+    (*(*s).strm).adler = CRC32_INITIAL_VALUE as _;
 }
 
 pub unsafe fn copy_with_crc(strm: *mut z_stream, dst: *mut c_uchar, size: c_ulong) {
