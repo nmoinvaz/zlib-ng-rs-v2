@@ -10,9 +10,7 @@
 
 #[cfg(feature = "arm_features")]
 use crate::arm::arm_check_features;
-#[cfg(feature = "x86_pclmulqdq_crc")]
-use crate::crc32::crc_finalize;
-use crate::crc32::{copy_with_crc, crc_reset};
+use crate::crc32_fold::crc32_fold;
 use crate::deflate_fast::deflate_fast;
 use crate::deflate_huff::deflate_huff;
 #[cfg(not(feature = "no_medium_strategy"))]
@@ -226,9 +224,7 @@ pub struct deflate_state {
 
     pub nice_match: c_int, /* Stop searching when current match exceeds this */
 
-    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
-    /* Only used if x86_pclmulqdq_crc is defined */
-    pub crc0: [c_uint; 4 * 5],
+    pub crc_fold: crc32_fold,
 
                 /* used by trees.rs: */
 
@@ -1001,7 +997,7 @@ pub unsafe extern "C" fn deflateResetKeep(strm: *mut z_stream) -> i32 {
     };
 
     if cfg!(not(feature = "no_gzip")) && (*s).wrap == 2 {
-        crc_reset(s);
+        (*strm).adler = (functable.get().crc32_fold_reset)(&mut (*s).crc_fold) as _;
     } else {
         (*strm).adler = ADLER32_INITIAL_VALUE as _;
     }
@@ -1395,7 +1391,7 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: i32) -> i32 {
     {
         if (*s).status == GZIP_STATE {
             /* gzip header */
-            crc_reset(s);
+            (functable.get().crc32_fold_reset)(&mut (*s).crc_fold);
             put_byte!(s, 31);
             put_byte!(s, 139);
             put_byte!(s, 8);
@@ -1528,7 +1524,7 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: i32) -> i32 {
                     }
                 }
                 put_short(s, (*strm).adler as u16);
-                crc_reset(s);
+                (functable.get().crc32_fold_reset)(&mut (*s).crc_fold);
             }
             (*s).status = BUSY_STATE;
 
@@ -1606,8 +1602,8 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: i32) -> i32 {
 
     /* Write the trailer */
     if cfg!(not(feature = "no_gzip")) && (*s).wrap == 2 {
-        #[cfg(feature = "x86_pclmulqdq_crc")]
-        crc_finalize(s);
+        (*strm).adler = (functable.get().crc32_fold_final)(&mut (*s).crc_fold) as _;
+
         put_uint32(s, (*strm).adler as u32);
         put_uint32(s, (*strm).total_in as u32);
     } else if (*s).wrap == 1 {
@@ -1726,7 +1722,7 @@ pub unsafe fn read_buf(strm: *mut z_stream, buf: *mut c_uchar, size: c_uint) -> 
     if !DEFLATE_NEED_CHECKSUM!(strm) {
         copy_nonoverlapping((*strm).next_in, buf, len as usize);
     } else if cfg!(not(feature = "no_gzip")) && (*state).wrap == 2 {
-        copy_with_crc(strm, buf, len as c_ulong);
+        (functable.get().crc32_fold_copy)(&mut (*state).crc_fold, buf, (*strm).next_in, len as usize);
     } else {
         copy_nonoverlapping((*strm).next_in, buf, len as usize);
         if (*state).wrap == 1 {

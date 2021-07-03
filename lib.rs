@@ -53,6 +53,7 @@ mod compress;
 mod crc32;
 mod crc32_comb;
 mod crc32_comb_tbl;
+pub mod crc32_fold;
 #[doc(hidden)]
 pub mod crc32_p;
 mod crc32_tbl;
@@ -69,8 +70,8 @@ mod crc32_power8;
 #[path = "arch/s390/crc32-vx.rs"]
 mod crc32_vx;
 #[cfg(feature = "x86_pclmulqdq_crc")]
-#[path = "arch/x86/crc_folding.rs"]
-mod crc_folding;
+#[path = "arch/x86/crc32_fold_pclmulqdq.rs"]
+mod crc32_fold_pclmulqdq;
 #[doc(hidden)]
 pub mod deflate;
 mod deflate_fast;
