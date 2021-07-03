@@ -39,6 +39,9 @@ use crate::crc32::crc32_generic;
 use crate::crc32::crc32_little;
 #[cfg(feature = "arm_acle_crc_hash")]
 use crate::crc32_acle::crc32_acle;
+use crate::crc32_fold::*;
+#[cfg(feature = "x86_pclmulqdq_crc")]
+use crate::crc32_fold_pclmulqdq::*;
 #[cfg(feature = "power8_vsx_crc32")]
 use crate::crc32_power8::crc32_power8;
 #[cfg(feature = "s390_crc32_vx")]
@@ -72,6 +75,9 @@ pub struct functable_s {
     pub quick_insert_string: unsafe fn(s: *mut deflate_state, str: u32) -> Pos,
     pub adler32: unsafe fn(adler: u32, buf: *const c_uchar, len: usize) -> u32,
     pub crc32: unsafe fn(crc: u32, buf: *const c_uchar, len: u64) -> u32,
+    pub crc32_fold_reset: unsafe fn(crc: *mut crc32_fold) -> u32,
+    pub crc32_fold_copy: unsafe fn(crc: *mut crc32_fold, dst: *mut u8, src: *const u8, len: usize),
+    pub crc32_fold_final: unsafe fn(crc: *mut crc32_fold) -> u32,
     pub slide_hash: unsafe fn(s: *mut deflate_state),
     pub compare258: unsafe fn(src0: *const c_uchar, src1: *const c_uchar) -> u32,
     pub longest_match: unsafe fn(s: *mut deflate_state, cur_match: Pos) -> u32,
@@ -215,6 +221,42 @@ unsafe fn adler32_stub(adler: u32, buf: *const c_uchar, len: usize) -> u32 {
 
     functable.set(table);
     (table.adler32)(adler, buf, len)
+}
+
+unsafe fn crc32_fold_reset_stub(crc: *mut crc32_fold) -> u32 {
+    let mut table: functable_s = functable.get();
+    table.crc32_fold_reset = crc32_fold_reset_c;
+    cpu_check_features();
+    #[cfg(feature = "x86_pclmulqdq_crc")]
+    if x86_cpu_has_pclmulqdq != 0 {
+        table.crc32_fold_reset = crc32_fold_reset_pclmulqdq;
+    }
+    functable.set(table);
+    (table.crc32_fold_reset)(crc)
+}
+
+unsafe fn crc32_fold_copy_stub(crc: *mut crc32_fold, dst: *mut u8, src: *const u8, len: usize) {
+    let mut table: functable_s = functable.get();
+    table.crc32_fold_copy = crc32_fold_copy_c;
+    cpu_check_features();
+    #[cfg(feature = "x86_pclmulqdq_crc")]
+    if x86_cpu_has_pclmulqdq != 0 {
+        table.crc32_fold_copy = crc32_fold_copy_pclmulqdq;
+    }
+    functable.set(table);
+    (table.crc32_fold_copy)(crc, dst, src, len);
+}
+
+unsafe fn crc32_fold_final_stub(crc: *mut crc32_fold) -> u32 {
+    let mut table: functable_s = functable.get();
+    table.crc32_fold_final = crc32_fold_final_c;
+    cpu_check_features();
+    #[cfg(feature = "x86_pclmulqdq_crc")]
+    if x86_cpu_has_pclmulqdq != 0 {
+        table.crc32_fold_final = crc32_fold_final_pclmulqdq;
+    }
+    functable.set(table);
+    (table.crc32_fold_final)(crc)
 }
 
 unsafe fn chunksize_stub() -> u32 {
@@ -513,6 +555,9 @@ const functable_init: functable_s = functable_s {
     quick_insert_string: quick_insert_string_stub,
     adler32: adler32_stub,
     crc32: crc32_stub,
+    crc32_fold_reset: crc32_fold_reset_stub,
+    crc32_fold_copy: crc32_fold_copy_stub,
+    crc32_fold_final: crc32_fold_final_stub,
     slide_hash: slide_hash_stub,
     compare258: compare258_stub,
     longest_match: longest_match_stub,

@@ -10,19 +10,10 @@
  */
 
 use crate::crc32_tbl::*;
-#[cfg(feature = "x86_pclmulqdq_crc")]
-use crate::crc_folding::*;
-use crate::deflate::deflate_state;
 use crate::functable::functable;
-#[cfg(feature = "x86_pclmulqdq_crc")]
-use crate::x86::{x86_check_features, x86_cpu_has_pclmulqdq};
-use crate::zutil::*;
-#[cfg(feature = "x86_pclmulqdq_crc")]
-use core::ffi::c_long;
-#[cfg(any(feature = "x86_pclmulqdq_crc", feature = "zlib_compat"))]
-use core::ffi::c_uint;
-use core::ffi::{c_uchar, c_ulong};
-use core::ptr::copy_nonoverlapping;
+use core::ffi::c_uchar;
+#[cfg(feature = "zlib_compat")]
+use core::ffi::{c_uint, c_ulong};
 
 /* =========================================================================
  * This function can be used by asm versions of crc32()
@@ -190,32 +181,4 @@ pub unsafe fn crc32_big(crc: u32, mut buf: *const c_uchar, mut len: u64) -> u32 
     }
     c = !c;
     ZSWAP32!(c)
-}
-
-#[cfg(feature = "x86_pclmulqdq_crc")]
-pub unsafe fn crc_finalize(s: *mut deflate_state) {
-    if x86_cpu_has_pclmulqdq != 0 {
-        (*(*s).strm).adler = crc_fold_512to32(&raw mut (*s).crc0 as *mut c_uint) as _;
-    }
-}
-
-pub unsafe fn crc_reset(s: *mut deflate_state) {
-    #[cfg(feature = "x86_pclmulqdq_crc")]
-    {
-        x86_check_features();
-        if x86_cpu_has_pclmulqdq != 0 {
-            crc_fold_init(&raw mut (*s).crc0 as *mut c_uint);
-        }
-    }
-    (*(*s).strm).adler = CRC32_INITIAL_VALUE as _;
-}
-
-pub unsafe fn copy_with_crc(strm: *mut z_stream, dst: *mut c_uchar, size: c_ulong) {
-    #[cfg(feature = "x86_pclmulqdq_crc")]
-    if x86_cpu_has_pclmulqdq != 0 {
-        crc_fold_copy(&raw mut (*((*strm).state as *mut deflate_state)).crc0 as *mut c_uint, dst, (*strm).next_in, size as c_long);
-        return;
-    }
-    copy_nonoverlapping((*strm).next_in, dst, size as usize);
-    (*strm).adler = crc32((*strm).adler as _, dst, size as u32) as _;
 }
