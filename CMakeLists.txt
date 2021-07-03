@@ -529,7 +529,7 @@ if(WITH_OPTIM)
             check_pclmulqdq_intrinsics()
             if(HAVE_PCLMULQDQ_INTRIN AND HAVE_SSSE3_INTRIN)
                 add_feature(x86_pclmulqdq_crc)
-                set(PCLMULQDQ_SRCS ${ARCHDIR}/crc_folding.rs)
+                set(PCLMULQDQ_SRCS ${ARCHDIR}/crc32_fold_pclmulqdq.rs)
                 add_feature_info(PCLMUL_CRC 1 "Support CRC hash generation using PCLMULQDQ")
                 list(APPEND ZLIB_ARCH_SRCS ${PCLMULQDQ_SRCS})
             else()
@@ -586,6 +586,7 @@ set(ZLIB_SRCS
     compress.rs
     crc32.rs
     crc32_comb.rs
+    crc32_fold.rs
     deflate.rs
     deflate_fast.rs
     deflate_huff.rs
