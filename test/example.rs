@@ -928,6 +928,12 @@ unsafe fn test_deflate_set_header(compr: &mut [c_uchar]) {
     CHECK_ERR!(err, "deflateInit2");
 
     head.text = 1;
+    head.comment = c"comment".as_ptr() as *mut u8;
+    head.name = c"name".as_ptr() as *mut u8;
+    head.hcrc = 1;
+    head.extra = c"extra".as_ptr() as *mut u8;
+    head.extra_len = CStr::from_ptr(head.extra as *const c_char).count_bytes() as u32;
+
     err = deflateSetHeader(&mut c_stream, &mut head);
     CHECK_ERR!(err, "deflateSetHeader");
     if err == Z_OK {
