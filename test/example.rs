@@ -939,6 +939,7 @@ unsafe fn test_deflate_set_header(compr: &mut [c_uchar]) {
     if err == Z_OK {
         println!("deflateSetHeader(): OK");
     }
+    deflateBound(&mut c_stream, compr.len() as _);
 
     c_stream.next_in = hello.as_ptr() as *const c_uchar;
     c_stream.next_out = compr.as_mut_ptr();
