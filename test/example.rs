@@ -587,6 +587,8 @@ unsafe fn test_dict_deflate(compr: &mut [c_uchar]) {
  */
 unsafe fn test_dict_inflate(compr: &mut [c_uchar], uncompr: &mut [c_uchar]) {
     let mut err: c_int;
+    let mut check_dictionary: [u8; 10] = [0; 10];
+    let mut check_dictionary_len: u32 = 0;
     let mut d_stream: z_stream = std::mem::zeroed(); /* decompression stream */
 
     strcpy(uncompr, c"garbage garbage garbage");
@@ -618,6 +620,20 @@ unsafe fn test_dict_inflate(compr: &mut [c_uchar], uncompr: &mut [c_uchar]) {
                                        dictionary.count_bytes() as c_uint + 1);
         }
         CHECK_ERR!(err, "inflate with dict");
+    }
+
+    err = inflateGetDictionary(&mut d_stream, std::ptr::null_mut(), &mut check_dictionary_len);
+    CHECK_ERR!(err, "inflateGetDictionary");
+    if check_dictionary_len as usize != dictionary.count_bytes() + 1 {
+        eprintln!("bad dictionary length");
+        exit(1);
+    }
+
+    err = inflateGetDictionary(&mut d_stream, check_dictionary.as_mut_ptr(), &mut check_dictionary_len);
+    CHECK_ERR!(err, "inflateGetDictionary");
+    if check_dictionary[..dictionary.count_bytes() + 1] != *dictionary.to_bytes_with_nul() {
+        eprintln!("bad dictionary");
+        exit(1);
     }
 
     err = inflateEnd(&mut d_stream);
