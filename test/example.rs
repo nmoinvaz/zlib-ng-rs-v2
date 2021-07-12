@@ -9,15 +9,6 @@ use z::zlib::*;
 use std::ffi::{CStr, CString, c_char, c_int, c_uchar, c_uint, c_ulong, c_void};
 use std::process::exit;
 
-macro_rules! CHECK_ERR {
-    ($err:expr, $msg:expr) => {
-        if $err != Z_OK {
-            eprintln!("{} error: {}", $msg, $err);
-            exit(1);
-        }
-    };
-}
-
 static hello: &CStr = c"hello, hello!";
 /* "hello world" would be more standard, but the repeated "hello"
  * stresses the compression code better, sorry...
@@ -43,6 +34,25 @@ static zalloc: alloc_func = None;
 static zfree: free_func = None;
 
 /* ===========================================================================
+ * Display error message and exit
+ */
+macro_rules! error {
+    ($($arg:tt)*) => {{
+        eprint!($($arg)*);
+
+        exit(1);
+    }};
+}
+
+macro_rules! CHECK_ERR {
+    ($err:expr, $msg:expr) => {
+        if $err != Z_OK {
+            error!("{} error: {}\n", $msg, $err);
+        }
+    };
+}
+
+/* ===========================================================================
  * Test compress() and uncompress()
  */
 unsafe fn test_compress(compr: &mut [c_uchar], uncompr: &mut [c_uchar]) {
@@ -60,8 +70,7 @@ unsafe fn test_compress(compr: &mut [c_uchar], uncompr: &mut [c_uchar]) {
     CHECK_ERR!(err, "uncompress");
 
     if string(uncompr) != hello {
-        eprintln!("bad uncompress");
-        exit(1);
+        error!("bad uncompress\n");
     } else {
         println!("uncompress(): {}", string(uncompr).to_string_lossy());
     }
@@ -89,139 +98,117 @@ unsafe fn test_gzio(
         /* Write gz file with test data */
         file = gzopen(fname.as_ptr(), c"wb".as_ptr());
         if file.is_null() {
-            eprintln!("gzopen error");
-            exit(1);
+            error!("gzopen error\n");
         }
         /* Write hello, hello! using gzputs and gzprintf */
         gzputc(file, b'h' as c_int);
         if gzputs(file, c"ello".as_ptr()) != 4 {
-            eprintln!("gzputs err: {}", CStr::from_ptr(gzerror(file, &mut err)).to_string_lossy());
-            exit(1);
+            error!("gzputs err: {}\n", CStr::from_ptr(gzerror(file, &mut err)).to_string_lossy());
         }
         if gzprintf(file, c", %s!".as_ptr(), c"hello".as_ptr()) != 8 {
-            eprintln!("gzprintf err: {}", CStr::from_ptr(gzerror(file, &mut err)).to_string_lossy());
-            exit(1);
+            error!("gzprintf err: {}\n", CStr::from_ptr(gzerror(file, &mut err)).to_string_lossy());
         }
         /* Write string null-teriminator using gzseek */
         if gzseek(file, 1, SEEK_CUR) < 0 {
-            eprintln!("gzseek error, gztell={}", gztell(file));
-            exit(1);
+            error!("gzseek error, gztell={}\n", gztell(file));
         }
         /* Write hello, hello! using gzfwrite using best compression level */
         if gzsetparams(file, Z_BEST_COMPRESSION, Z_DEFAULT_STRATEGY) != Z_OK {
-            eprintln!("gzsetparams err: {}", CStr::from_ptr(gzerror(file, &mut err)).to_string_lossy());
-            exit(1);
+            error!("gzsetparams err: {}\n", CStr::from_ptr(gzerror(file, &mut err)).to_string_lossy());
         }
         if gzfwrite(hello.as_ptr() as *const c_void, len, 1, file) == 0 {
-            eprintln!("gzfwrite err: {}", CStr::from_ptr(gzerror(file, &mut err)).to_string_lossy());
-            exit(1);
+            error!("gzfwrite err: {}\n", CStr::from_ptr(gzerror(file, &mut err)).to_string_lossy());
         }
         /* Flush compressed bytes to file */
         if gzflush(file, Z_SYNC_FLUSH) != Z_OK {
-            eprintln!("gzflush err: {}", CStr::from_ptr(gzerror(file, &mut err)).to_string_lossy());
-            exit(1);
+            error!("gzflush err: {}\n", CStr::from_ptr(gzerror(file, &mut err)).to_string_lossy());
         }
         comprLen = gzoffset(file) as z_off64_t;
         if comprLen <= 0 {
-            eprintln!("gzoffset err: {}", CStr::from_ptr(gzerror(file, &mut err)).to_string_lossy());
-            exit(1);
+            error!("gzoffset err: {}\n", CStr::from_ptr(gzerror(file, &mut err)).to_string_lossy());
         }
         gzclose(file);
 
         /* Open gz file we previously wrote */
         file = gzopen(fname.as_ptr(), c"rb".as_ptr());
         if file.is_null() {
-            eprintln!("gzopen error");
-            exit(1);
+            error!("gzopen error\n");
         }
+
         /* Read uncompressed data - hello, hello! string twice */
         strcpy(uncompr, c"garbages");
         if gzread(file, uncompr.as_mut_ptr() as *mut c_void, uncomprLen as c_uint) != (len + len) as c_int {
-            eprintln!("gzread err: {}", CStr::from_ptr(gzerror(file, &mut err)).to_string_lossy());
-            exit(1);
+            error!("gzread err: {}\n", CStr::from_ptr(gzerror(file, &mut err)).to_string_lossy());
         }
         if string(uncompr) != hello {
-            eprintln!("bad gzread: {}", string(uncompr).to_string_lossy());
-            exit(1);
+            error!("bad gzread: {}\n", string(uncompr).to_string_lossy());
         } else {
             println!("gzread(): {}", string(uncompr).to_string_lossy());
         }
         /* Check position at the end of the gz file */
         if gzeof(file) != 1 {
-            eprintln!("gzeof err: not reporting end of stream");
-            exit(1);
+            error!("gzeof err: not reporting end of stream\n");
         }
+
         /* Seek backwards mid-string and check char reading with gzgetc and gzungetc */
         pos = gzseek(file, -22, SEEK_CUR) as z_off64_t;
         if pos != 6 || gztell(file) as z_off64_t != pos {
-            eprintln!("gzseek error, pos={}, gztell={}", pos, gztell(file));
-            exit(1);
+            error!("gzseek error, pos={}, gztell={}\n", pos, gztell(file));
         }
         if gzgetc(file) != b' ' as c_int {
-            eprintln!("gzgetc error");
-            exit(1);
+            error!("gzgetc error\n");
         }
         if gzungetc(b' ' as c_int, file) != b' ' as c_int {
-            eprintln!("gzungetc error");
-            exit(1);
+            error!("gzungetc error\n");
         }
         /* Read first hello, hello! string with gzgets */
         strcpy(uncompr, c"garbages");
         gzgets(file, uncompr.as_mut_ptr() as *mut c_char, uncomprLen as c_int);
         if string(uncompr).count_bytes() != 7 { /* " hello!" */
-            eprintln!("gzgets err after gzseek: {}", CStr::from_ptr(gzerror(file, &mut err)).to_string_lossy());
-            exit(1);
+            error!("gzgets err after gzseek: {}\n", CStr::from_ptr(gzerror(file, &mut err)).to_string_lossy());
         }
         if string(uncompr).to_bytes() != &hello.to_bytes()[6..] {
-            eprintln!("bad gzgets after gzseek");
-            exit(1);
+            error!("bad gzgets after gzseek\n");
         } else {
             println!("gzgets() after gzseek: {}", string(uncompr).to_string_lossy());
         }
         /* Seek to second hello, hello! string */
         pos = gzseek(file, 14, SEEK_SET) as z_off64_t;
         if pos != 14 || gztell(file) as z_off64_t != pos {
-            eprintln!("gzseek error, pos={}, gztell={}", pos, gztell(file));
-            exit(1);
+            error!("gzseek error, pos={}, gztell={}\n", pos, gztell(file));
         }
         /* Check position not at end of file */
         if gzeof(file) != 0 {
-            eprintln!("gzeof err: reporting end of stream");
-            exit(1);
+            error!("gzeof err: reporting end of stream\n");
         }
         /* Read first hello, hello! string with gzfread */
         strcpy(uncompr, c"garbages");
         read = gzfread(uncompr.as_mut_ptr() as *mut c_void, uncomprLen as usize, 1, file);
         if string(uncompr) != hello {
-            eprintln!("bad gzgets");
-            exit(1);
+            error!("bad gzgets\n");
         } else {
             println!("gzgets(): {}", string(uncompr).to_string_lossy());
         }
         pos = gzoffset(file) as z_off64_t;
         if pos < 0 || pos != comprLen + 10 {
-            eprintln!("gzoffset err: wrong offset at end");
-            exit(1);
+            error!("gzoffset err: wrong offset at end\n");
         }
         /* Trigger an error and clear it with gzclearerr */
         gzfread(uncompr.as_mut_ptr() as *mut c_void, usize::MAX, usize::MAX, file);
         gzerror(file, &mut err);
         if err == 0 {
-            eprintln!("gzerror err: no error returned");
-            exit(1);
+            error!("gzerror err: no error returned\n");
         }
         gzclearerr(file);
         gzerror(file, &mut err);
         if err != 0 {
-            eprintln!("gzclearerr err: not zero {}", err);
-            exit(1);
+            error!("gzclearerr err: not zero {}\n", err);
         }
 
         gzclose(file);
 
         if gzclose(std::ptr::null_mut()) != Z_STREAM_ERROR {
-            eprintln!("gzclose unexpected return when handle null");
-            exit(1);
+            error!("gzclose unexpected return when handle null\n");
         }
         let _ = read;
     }
@@ -303,8 +290,7 @@ unsafe fn test_inflate(compr: &mut [c_uchar], uncompr: &mut [c_uchar]) {
     CHECK_ERR!(err, "inflateEnd");
 
     if string(uncompr) != hello {
-        eprintln!("bad inflate");
-        exit(1);
+        error!("bad inflate\n");
     } else {
         println!("inflate(): {}", string(uncompr).to_string_lossy());
     }
@@ -354,8 +340,7 @@ unsafe fn test_large_deflate(compr: &mut [c_uchar], uncompr: &mut [c_uchar], zng
     err = deflate(&mut c_stream, Z_NO_FLUSH);
     CHECK_ERR!(err, "deflate");
     if c_stream.avail_in != 0 {
-        eprintln!("deflate not greedy");
-        exit(1);
+        error!("deflate not greedy\n");
     }
 
     /* Feed in already compressed data and switch to no compression: */
@@ -364,12 +349,10 @@ unsafe fn test_large_deflate(compr: &mut [c_uchar], uncompr: &mut [c_uchar], zng
         {
             zng_deflateGetParams(&mut c_stream, params.as_mut_ptr(), params.len());
             if level != Z_BEST_SPEED {
-                eprintln!("Expected compression level Z_BEST_SPEED, got {}", level);
-                exit(1);
+                error!("Expected compression level Z_BEST_SPEED, got {}\n", level);
             }
             if strategy != Z_DEFAULT_STRATEGY {
-                eprintln!("Expected compression strategy Z_DEFAULT_STRATEGY, got {}", strategy);
-                exit(1);
+                error!("Expected compression strategy Z_DEFAULT_STRATEGY, got {}\n", strategy);
             }
             level = Z_NO_COMPRESSION;
             strategy = Z_DEFAULT_STRATEGY;
@@ -377,8 +360,7 @@ unsafe fn test_large_deflate(compr: &mut [c_uchar], uncompr: &mut [c_uchar], zng
         }
         #[cfg(feature = "zlib_compat")]
         {
-            eprintln!("test_large_deflate() called with zng_params=1 in compat mode");
-            exit(1);
+            error!("test_large_deflate() called with zng_params=1 in compat mode\n");
         }
     } else {
         deflateParams(&mut c_stream, Z_NO_COMPRESSION, Z_DEFAULT_STRATEGY);
@@ -397,12 +379,10 @@ unsafe fn test_large_deflate(compr: &mut [c_uchar], uncompr: &mut [c_uchar], zng
             strategy = -1;
             zng_deflateGetParams(&mut c_stream, params.as_mut_ptr(), params.len());
             if level != Z_NO_COMPRESSION {
-                eprintln!("Expected compression level Z_NO_COMPRESSION, got {}", level);
-                exit(1);
+                error!("Expected compression level Z_NO_COMPRESSION, got {}\n", level);
             }
             if strategy != Z_DEFAULT_STRATEGY {
-                eprintln!("Expected compression strategy Z_DEFAULT_STRATEGY, got {}", strategy);
-                exit(1);
+                error!("Expected compression strategy Z_DEFAULT_STRATEGY, got {}\n", strategy);
             }
             level = Z_BEST_COMPRESSION;
             strategy = Z_FILTERED;
@@ -410,8 +390,7 @@ unsafe fn test_large_deflate(compr: &mut [c_uchar], uncompr: &mut [c_uchar], zng
         }
         #[cfg(feature = "zlib_compat")]
         {
-            eprintln!("test_large_deflate() called with zng_params=1 in compat mode");
-            exit(1);
+            error!("test_large_deflate() called with zng_params=1 in compat mode\n");
         }
     } else {
         deflateParams(&mut c_stream, Z_BEST_COMPRESSION, Z_FILTERED);
@@ -423,8 +402,7 @@ unsafe fn test_large_deflate(compr: &mut [c_uchar], uncompr: &mut [c_uchar], zng
 
     err = deflate(&mut c_stream, Z_FINISH);
     if err != Z_STREAM_END {
-        eprintln!("deflate should report Z_STREAM_END");
-        exit(1);
+        error!("deflate should report Z_STREAM_END\n");
     }
     err = deflateEnd(&mut c_stream);
     CHECK_ERR!(err, "deflateEnd");
@@ -465,8 +443,7 @@ unsafe fn test_large_inflate(compr: &mut [c_uchar], uncompr: &mut [c_uchar]) {
     CHECK_ERR!(err, "inflateEnd");
 
     if d_stream.total_out as usize != 2 * uncompr.len() + diff as usize {
-        eprintln!("bad large inflate: {}", d_stream.total_out);
-        exit(1);
+        error!("bad large inflate: {}\n", d_stream.total_out);
     } else {
         println!("large_inflate(): OK");
     }
@@ -538,8 +515,7 @@ unsafe fn test_sync(compr: &mut [c_uchar], uncompr: &mut [c_uchar]) {
 
     err = inflate(&mut d_stream, Z_FINISH);
     if err != Z_STREAM_END {
-        eprintln!("inflate should report Z_STREAM_END");
-        exit(1);
+        error!("inflate should report Z_STREAM_END\n");
     }
     err = inflateEnd(&mut d_stream);
     CHECK_ERR!(err, "inflateEnd");
@@ -575,8 +551,7 @@ unsafe fn test_dict_deflate(compr: &mut [c_uchar]) {
 
     err = deflate(&mut c_stream, Z_FINISH);
     if err != Z_STREAM_END {
-        eprintln!("deflate should report Z_STREAM_END");
-        exit(1);
+        error!("deflate should report Z_STREAM_END\n");
     }
     err = deflateEnd(&mut c_stream);
     CHECK_ERR!(err, "deflateEnd");
@@ -613,8 +588,7 @@ unsafe fn test_dict_inflate(compr: &mut [c_uchar], uncompr: &mut [c_uchar]) {
         }
         if err == Z_NEED_DICT {
             if d_stream.adler as c_ulong != dictId {
-                eprint!("unexpected dictionary");
-                exit(1);
+                error!("unexpected dictionary");
             }
             err = inflateSetDictionary(&mut d_stream, dictionary.as_ptr() as *const c_uchar,
                                        dictionary.count_bytes() as c_uint + 1);
@@ -625,23 +599,20 @@ unsafe fn test_dict_inflate(compr: &mut [c_uchar], uncompr: &mut [c_uchar]) {
     err = inflateGetDictionary(&mut d_stream, std::ptr::null_mut(), &mut check_dictionary_len);
     CHECK_ERR!(err, "inflateGetDictionary");
     if check_dictionary_len as usize != dictionary.count_bytes() + 1 {
-        eprintln!("bad dictionary length");
-        exit(1);
+        error!("bad dictionary length\n");
     }
 
     err = inflateGetDictionary(&mut d_stream, check_dictionary.as_mut_ptr(), &mut check_dictionary_len);
     CHECK_ERR!(err, "inflateGetDictionary");
     if check_dictionary[..dictionary.count_bytes() + 1] != *dictionary.to_bytes_with_nul() {
-        eprintln!("bad dictionary");
-        exit(1);
+        error!("bad dictionary\n");
     }
 
     err = inflateEnd(&mut d_stream);
     CHECK_ERR!(err, "inflateEnd");
 
     if uncompr[..hello.count_bytes() + 1] != *hello.to_bytes_with_nul() {
-        eprintln!("bad inflate with dict");
-        exit(1);
+        error!("bad inflate with dict\n");
     } else {
         println!("inflate with dictionary: {}", string(uncompr).to_string_lossy());
     }
@@ -763,8 +734,7 @@ unsafe fn test_deflate_get_dict(compr: &mut [c_uchar]) {
     err = deflate(&mut c_stream, Z_FINISH);
 
     if err != Z_STREAM_END {
-        eprintln!("deflate should report Z_STREAM_END");
-        exit(1);
+        error!("deflate should report Z_STREAM_END\n");
     }
 
     dictNew = vec![0; 256];
@@ -916,10 +886,8 @@ unsafe fn test_deflate_prime(compr: &mut [c_uchar], uncompr: &mut [c_uchar]) {
     CHECK_ERR!(err, "inflateEnd");
 
     if string(uncompr) != hello {
-        eprintln!("bad deflatePrime");
-        exit(1);
+        error!("bad deflatePrime\n");
     }
-
     if err == Z_OK {
         println!("deflatePrime(): OK");
     }
