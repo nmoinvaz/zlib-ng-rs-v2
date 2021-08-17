@@ -396,7 +396,7 @@ pub unsafe fn gen_codes(
             tree.cast_const() != &raw const static_ltree as *const ct_data,
             "\nn {:3} {} l {:2} c {:4x} ({:x}) ",
             n,
-            if n < 256 && (n as u8).is_ascii_graphic() { n as u8 as char } else { ' ' },
+            if ((n & 0xff) as u8).is_ascii_graphic() { n as u8 as char } else { ' ' },
             len,
             (*tree.add(n as usize)).fc.code,
             next_code[len as usize] - 1
