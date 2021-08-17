@@ -115,7 +115,7 @@ pub unsafe fn zng_emit_lit(s: *mut deflate_state, ltree: *const ct_data, c: c_ui
     (*s).bi_valid = bi_valid as c_int;
     (*s).bi_buf = bi_buf;
 
-    Tracecv!((c as u8).is_ascii_graphic(), " '{}' ", c as u8 as char);
+    Tracecv!(((c & 0xff) as u8).is_ascii_graphic(), " '{}' ", c as u8 as char);
 
     (*ltree.add(c as usize)).dl.len as u32
 }
