@@ -171,7 +171,7 @@ pub unsafe fn zng_inflate_fast(
     /* Detect if out and window point to the same memory allocation. In this instance it is
        necessary to use safe chunk copy functions to prevent overwriting the window. If the
        window is overwritten then future matches with far distances will fail to copy correctly. */
-    extra_safe = out >= window && out.wrapping_add(INFLATE_FAST_MIN_LEFT as usize) <= window.wrapping_add(wsize as usize);
+    extra_safe = wsize != 0 && out >= window && out.wrapping_add(INFLATE_FAST_MIN_LEFT as usize) <= window.wrapping_add(wsize as usize);
 
     /* decode literals and length/distances until end-of-block or not enough
        input data or output space */
