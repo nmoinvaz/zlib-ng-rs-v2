@@ -77,8 +77,8 @@ pub enum codetype {
 
 const MAXBITS: usize = 15;
 
-#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
-#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_inflate_copyright"))]
+#[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("inflate_copyright")))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_inflate_copyright")))]
 pub static inflate_copyright: [u8; 50] = *b" inflate 1.2.11.f Copyright 1995-2016 Mark Adler \0";
 /*
   If you use the zlib library in a product, an acknowledgment is welcome

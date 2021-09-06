@@ -48,6 +48,7 @@ builddfltccinflate=0
 buildcrc32vx=1
 native=0
 forcesse2=0
+symbol_prefix=""
 without_optimizations=0
 without_new_strategies=0
 reducedmem=0
@@ -67,6 +68,7 @@ case "$1" in
       echo '  configure [--prefix=PREFIX]  [--eprefix=EXPREFIX]' | tee -a configure.log
       echo '    [--static] [--32] [--64] [--libdir=LIBDIR] [--sharedlibdir=LIBDIR]' | tee -a configure.log
       echo '    [--includedir=INCLUDEDIR] [--archs="-arch i386 -arch x86_64"]' | tee -a configure.log
+      echo '    [--sprefix=SYMBOL_PREFIX]   Adds a prefix to all exported symbols' | tee -a configure.log
       echo '    [--warn]                    Enables extra compiler warnings' | tee -a configure.log
       echo '    [--debug]                   Enables extra debug prints during operation' | tee -a configure.log
       echo '    [--zlib-compat]             Compiles for zlib-compatible API instead of zlib-ng API' | tee -a configure.log
@@ -88,12 +90,14 @@ case "$1" in
         exit 0;;
     -p*=* | --prefix=*) prefix=$(echo $1 | sed 's/.*=//'); shift;;
     -e*=* | --eprefix=*) exec_prefix=$(echo $1 | sed 's/.*=//'); shift;;
+    -m*=* | --sprefix=*) symbol_prefix=$(echo $1 | sed 's/.*=//'); shift ;;
     -l*=* | --libdir=*) libdir=$(echo $1 | sed 's/.*=//'); shift;;
     --sharedlibdir=*) sharedlibdir=$(echo $1 | sed 's/.*=//'); shift;;
     -i*=* | --includedir=*) includedir=$(echo $1 | sed 's/.*=//');shift;;
     -u*=* | --uname=*) uname=$(echo $1 | sed 's/.*=//');shift;;
     -p* | --prefix) prefix="$2"; shift; shift;;
     -e* | --eprefix) exec_prefix="$2"; shift; shift;;
+    -m* | --sprefix) symbol_prefix="$2"; shift; shift ;;
     -l* | --libdir) libdir="$2"; shift; shift;;
     -i* | --includedir) includedir="$2"; shift; shift;;
     -s* | --shared | --enable-shared) shared=1; shift;;
@@ -197,6 +201,12 @@ if test $debug -eq 1; then
 fi
 if test "$SRCDIR" != "$BUILDDIR"; then
   CARGOFLAGS="$CARGOFLAGS --manifest-path $SRCDIR/Cargo.toml --target-dir target"
+fi
+
+# All exported symbols get $symbol_prefix
+if test -n "$symbol_prefix"; then
+  CARGO="env ZLIB_SYMBOL_PREFIX=$symbol_prefix $CARGO"
+  CARGOFLAGS="$CARGOFLAGS --features zlib_symbol_prefix"
 fi
 TARGET=${TARGET-"target/release"}
 if test -z "$uname"; then
@@ -1064,6 +1074,7 @@ echo includedir = $includedir >> configure.log
 echo libdir = $libdir >> configure.log
 echo mandir = $mandir >> configure.log
 echo prefix = $prefix >> configure.log
+echo symbol_prefix = $symbol_prefix >> configure.log
 echo sharedlibdir = $sharedlibdir >> configure.log
 echo uname = $uname >> configure.log
 echo SRCDIR = $SRCDIR >> configure.log
@@ -1099,6 +1110,7 @@ sed < $SRCDIR/Makefile.in "
 /^prefix *=/s#=.*#= $prefix#
 /^exec_prefix *=/s#=.*#= $exec_prefix#
 /^bindir *=/s#=.*#= $bindir#
+/^symbol_prefix *=/s#=.*#= $symbol_prefix#
 /^libdir *=/s#=.*#= $libdir#
 /^sharedlibdir *=/s#=.*#= $sharedlibdir#
 /^includedir *=/s#=.*#= $includedir#
@@ -1129,6 +1141,7 @@ sed < $SRCDIR/zlib.pc.in "
 /^prefix *=/s#=.*#=$prefix#
 /^exec_prefix *=/s#=.*#=$exec_prefix#
 /^bindir *=/s#=.*#=$bindir#
+/^symbol_prefix *=/s#=.*#=$symbol_prefix#
 /^libdir *=/s#=.*#=$libdir#
 /^sharedlibdir *=/s#=.*#=$sharedlibdir#
 /^includedir *=/s#=.*#=$includedir#
