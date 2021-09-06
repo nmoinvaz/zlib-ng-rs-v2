@@ -16,6 +16,7 @@ LOC =
 STATICLIB = zlib.lib
 SHAREDLIB = zlib1.dll
 IMPLIB    = zdll.lib
+SYMBOL_PREFIX =
 
 CARGO = cargo
 AR = lib
@@ -49,6 +50,10 @@ DEFFILE = zlib-ng.def
 FEATURES = $(FEATURES) with_gzfileop
 !endif
 
+!if "$(SYMBOL_PREFIX)" != ""
+FEATURES = $(FEATURES) zlib_symbol_prefix
+!endif
+
 # targets
 all: $(STATICLIB) $(SHAREDLIB) $(IMPLIB) example.exe minigzip.exe
 
@@ -71,7 +76,13 @@ minigzip.exe: FORCE
 	$(CARGO) build $(CARGOFLAGS) --features "$(LOC) $(FEATURES) with_gzfileop" --bin minigzip
 	$(CP) target\$(TARGET)\release\minigzip.exe $@
 
+$(TOP)/win32/$(DEFFILE): $(TOP)/win32/$(DEFFILE).in
+	cscript $(TOP)\win32\replace.vbs $(TOP)/win32/$(DEFFILE).in $(TOP)/win32/$(DEFFILE) "@ZLIB_SYMBOL_PREFIX@" "$(SYMBOL_PREFIX)"
+
 FORCE:
+!if "$(SYMBOL_PREFIX)" != ""
+	set ZLIB_SYMBOL_PREFIX=$(SYMBOL_PREFIX)
+!endif
 
 # testing
 test: example.exe minigzip.exe
@@ -94,3 +105,6 @@ clean:
 	-rd /s /q target
 
 distclean: clean
+	-del $(TOP)\win32\zlib.def
+	-del $(TOP)\win32\zlibcompat.def
+	-del $(TOP)\win32\zlib-ng.def
