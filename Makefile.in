@@ -45,6 +45,8 @@ EXE=
 
 SRCDIR=.
 
+BUILDDIR=.
+
 prefix=/usr/local
 exec_prefix = ${prefix}
 bindir = ${exec_prefix}/bin
@@ -141,6 +143,7 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	zbuild.rs \
 	zconf.rs \
 	zlib.rs \
+	zlib_name_mangling.rs \
 	zutil.rs \
 	zutil_p.rs)
 

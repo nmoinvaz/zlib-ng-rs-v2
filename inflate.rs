@@ -215,8 +215,8 @@ unsafe fn inflateStateCheck(strm: *mut z_stream) -> bool {
     mode < HEAD as c_int || mode > SYNC as c_int
 }
 
-#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
-#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_inflateResetKeep"))]
+#[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("inflateResetKeep")))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_inflateResetKeep")))]
 pub unsafe extern "C" fn inflateResetKeep(strm: *mut z_stream) -> i32 {
     let state: *mut inflate_state;
 
@@ -250,8 +250,8 @@ pub unsafe extern "C" fn inflateResetKeep(strm: *mut z_stream) -> i32 {
     Z_OK
 }
 
-#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
-#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_inflateReset"))]
+#[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("inflateReset")))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_inflateReset")))]
 pub unsafe extern "C" fn inflateReset(strm: *mut z_stream) -> i32 {
     let state: *mut inflate_state;
 
@@ -265,8 +265,8 @@ pub unsafe extern "C" fn inflateReset(strm: *mut z_stream) -> i32 {
     inflateResetKeep(strm)
 }
 
-#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
-#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_inflateReset2"))]
+#[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("inflateReset2")))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_inflateReset2")))]
 pub unsafe extern "C" fn inflateReset2(strm: *mut z_stream, mut windowBits: i32) -> i32 {
     let wrap: c_int;
     let state: *mut inflate_state;
@@ -304,8 +304,8 @@ pub unsafe extern "C" fn inflateReset2(strm: *mut z_stream, mut windowBits: i32)
     inflateReset(strm)
 }
 
-#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
-#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_inflateInit2_"))]
+#[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("inflateInit2_")))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_inflateInit2_")))]
 pub unsafe extern "C" fn inflateInit2_(
     strm: *mut z_stream,
     windowBits: i32,
@@ -353,14 +353,14 @@ pub unsafe extern "C" fn inflateInit2_(
     ret
 }
 
-#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
-#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_inflateInit_"))]
+#[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("inflateInit_")))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_inflateInit_")))]
 pub unsafe extern "C" fn inflateInit_(strm: *mut z_stream, version: *const c_char, stream_size: i32) -> i32 {
     inflateInit2_(strm, DEF_WBITS, version, stream_size)
 }
 
-#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
-#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_inflatePrime"))]
+#[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("inflatePrime")))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_inflatePrime")))]
 pub unsafe extern "C" fn inflatePrime(strm: *mut z_stream, bits: i32, mut value: i32) -> i32 {
     let state: *mut inflate_state;
 
@@ -551,8 +551,8 @@ unsafe fn updatewindow(strm: *mut z_stream, end: *const u8, mut copy: u32) -> i3
    will return Z_BUF_ERROR if it has not reached the end of the stream.
  */
 
-#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
-#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_inflate"))]
+#[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("inflate")))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_inflate")))]
 pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
     let state: *mut inflate_state;
     let mut next: *const c_uchar; /* next input */
@@ -1365,8 +1365,8 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
     ret
 }
 
-#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
-#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_inflateEnd"))]
+#[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("inflateEnd")))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_inflateEnd")))]
 pub unsafe extern "C" fn inflateEnd(strm: *mut z_stream) -> i32 {
     let state: *mut inflate_state;
     if inflateStateCheck(strm) {
@@ -1382,8 +1382,8 @@ pub unsafe extern "C" fn inflateEnd(strm: *mut z_stream) -> i32 {
     Z_OK
 }
 
-#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
-#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_inflateGetDictionary"))]
+#[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("inflateGetDictionary")))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_inflateGetDictionary")))]
 pub unsafe extern "C" fn inflateGetDictionary(strm: *mut z_stream, dictionary: *mut u8, dictLength: *mut u32) -> i32 {
     let state: *mut inflate_state;
 
@@ -1404,8 +1404,8 @@ pub unsafe extern "C" fn inflateGetDictionary(strm: *mut z_stream, dictionary: *
     Z_OK
 }
 
-#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
-#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_inflateSetDictionary"))]
+#[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("inflateSetDictionary")))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_inflateSetDictionary")))]
 pub unsafe extern "C" fn inflateSetDictionary(strm: *mut z_stream, dictionary: *const u8, dictLength: u32) -> i32 {
     let state: *mut inflate_state;
     let dictid: c_ulong;
@@ -1440,8 +1440,8 @@ pub unsafe extern "C" fn inflateSetDictionary(strm: *mut z_stream, dictionary: *
     Z_OK
 }
 
-#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
-#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_inflateGetHeader"))]
+#[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("inflateGetHeader")))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_inflateGetHeader")))]
 pub unsafe extern "C" fn inflateGetHeader(strm: *mut z_stream, head: gz_headerp) -> i32 {
     let state: *mut inflate_state;
 
@@ -1490,8 +1490,8 @@ unsafe fn syncsearch(have: *mut u32, buf: *const u8, len: u32) -> u32 {
     next
 }
 
-#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
-#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_inflateSync"))]
+#[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("inflateSync")))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_inflateSync")))]
 pub unsafe extern "C" fn inflateSync(strm: *mut z_stream) -> i32 {
     let mut len: c_uint;              /* number of bytes to look at or looked at */
     let flags: c_int;                 /* temporary to save header status */
@@ -1559,8 +1559,8 @@ pub unsafe extern "C" fn inflateSync(strm: *mut z_stream) -> i32 {
    block. When decompressing, PPP checks that at the end of input packet,
    inflate is waiting for these length bytes.
  */
-#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
-#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_inflateSyncPoint"))]
+#[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("inflateSyncPoint")))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_inflateSyncPoint")))]
 pub unsafe extern "C" fn inflateSyncPoint(strm: *mut z_stream) -> i32 {
     let state: *mut inflate_state;
 
@@ -1572,8 +1572,8 @@ pub unsafe extern "C" fn inflateSyncPoint(strm: *mut z_stream) -> i32 {
     ((*state).mode == STORED && (*state).bits == 0) as c_int
 }
 
-#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
-#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_inflateCopy"))]
+#[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("inflateCopy")))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_inflateCopy")))]
 pub unsafe extern "C" fn inflateCopy(dest: *mut z_stream, source: *mut z_stream) -> i32 {
     let state: *mut inflate_state;
     let copy: *mut inflate_state;
@@ -1621,8 +1621,8 @@ pub unsafe extern "C" fn inflateCopy(dest: *mut z_stream, source: *mut z_stream)
     Z_OK
 }
 
-#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
-#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_inflateUndermine"))]
+#[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("inflateUndermine")))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_inflateUndermine")))]
 pub unsafe extern "C" fn inflateUndermine(strm: *mut z_stream, subvert: i32) -> i32 {
     let state: *mut inflate_state;
 
@@ -1642,8 +1642,8 @@ pub unsafe extern "C" fn inflateUndermine(strm: *mut z_stream, subvert: i32) -> 
     }
 }
 
-#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
-#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_inflateValidate"))]
+#[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("inflateValidate")))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_inflateValidate")))]
 pub unsafe extern "C" fn inflateValidate(strm: *mut z_stream, check: i32) -> i32 {
     let state: *mut inflate_state;
 
@@ -1659,8 +1659,8 @@ pub unsafe extern "C" fn inflateValidate(strm: *mut z_stream, check: i32) -> i32
     Z_OK
 }
 
-#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
-#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_inflateMark"))]
+#[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("inflateMark")))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_inflateMark")))]
 pub unsafe extern "C" fn inflateMark(strm: *mut z_stream) -> c_long {
     let state: *mut inflate_state;
 
@@ -1679,8 +1679,8 @@ pub unsafe extern "C" fn inflateMark(strm: *mut z_stream) -> c_long {
         }) as c_long
 }
 
-#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
-#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_inflateCodesUsed"))]
+#[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("inflateCodesUsed")))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_inflateCodesUsed")))]
 pub unsafe extern "C" fn inflateCodesUsed(strm: *mut z_stream) -> c_ulong {
     let state: *mut inflate_state;
     if strm.is_null() || (*strm).state.is_null() {
