@@ -27,8 +27,8 @@ use core::ptr::{copy_nonoverlapping, null, null_mut};
    windowBits is in the range 8..15, and window is a user-supplied
    window and output buffer that is 2**windowBits bytes.
  */
-#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
-#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_inflateBackInit_"))]
+#[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("inflateBackInit_")))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_inflateBackInit_")))]
 pub unsafe extern "C" fn inflateBackInit_(
     strm: *mut z_stream,
     windowBits: i32,
@@ -97,8 +97,8 @@ pub unsafe extern "C" fn inflateBackInit_(
    inflateBack() can also return Z_STREAM_ERROR if the input parameters
    are not correct, i.e. strm is NULL or the state was not initialized.
  */
-#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
-#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_inflateBack"))]
+#[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("inflateBack")))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_inflateBack")))]
 pub unsafe extern "C" fn inflateBack(
     strm: *mut z_stream,
     r#in: in_func,
@@ -548,8 +548,8 @@ pub unsafe extern "C" fn inflateBack(
     ret
 }
 
-#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
-#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_inflateBackEnd"))]
+#[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("inflateBackEnd")))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_inflateBackEnd")))]
 pub unsafe extern "C" fn inflateBackEnd(strm: *mut z_stream) -> i32 {
     if strm.is_null() || (*strm).state.is_null() || (*strm).zfree.is_none() {
         return Z_STREAM_ERROR;
