@@ -193,18 +193,19 @@ pub static z_errmsg: [&CStr; 10] = [ /* indexed by 2-zlib_error */
 pub static zlibng_string: [u8; 38] = *b" zlib-ng 2.1.0.devel forked from zlib\0";
 
 #[cfg(feature = "zlib_compat")]
-#[unsafe(no_mangle)]
+#[unsafe(export_name = SYMBOL!("zlibVersion"))]
 pub unsafe extern "C" fn zlibVersion() -> *const c_char {
     ZLIB_VERSION.as_ptr()
 }
 
-#[unsafe(no_mangle)]
+#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zlibng_version")))]
 pub unsafe extern "C" fn zlibng_version() -> *const c_char {
     ZLIBNG_VERSION.as_ptr()
 }
 
-#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
-#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_zlibCompileFlags"))]
+#[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("zlibCompileFlags")))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_zlibCompileFlags")))]
 pub unsafe extern "C" fn zlibCompileFlags() -> c_ulong {
     let mut flags: c_ulong;
 
@@ -263,8 +264,8 @@ pub fn z_error(m: &CStr) -> ! {
 /* exported to allow conversion of error code to string for compress() and
  * uncompress()
  */
-#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
-#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_zError"))]
+#[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("zError")))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_zError")))]
 pub unsafe extern "C" fn zError(err: c_int) -> *const c_char {
     ERR_MSG!(err)
 }
