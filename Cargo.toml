@@ -190,6 +190,7 @@ x86_ssse3 = []
 x86_ssse3_adler32 = []
 zlib_compat = []
 zlib_debug = []
+zlib_symbol_prefix = []
 
 [profile.dev]
 panic = "abort"
