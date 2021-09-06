@@ -18,15 +18,15 @@ use core::ffi::{c_uint, c_ulong};
 /* =========================================================================
  * This function can be used by asm versions of crc32()
  */
-#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
-#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_get_crc_table"))]
+#[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("get_crc_table")))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_get_crc_table")))]
 pub unsafe extern "C" fn get_crc_table() -> *const u32 {
     &raw const crc_table as *const u32
 }
 
 /* ========================================================================= */
 #[cfg(feature = "zlib_compat")]
-#[unsafe(no_mangle)]
+#[unsafe(export_name = SYMBOL!("crc32_z"))]
 pub unsafe extern "C" fn crc32_z(crc: c_ulong, buf: *const c_uchar, len: usize) -> c_ulong {
     if buf.is_null() {
         return 0;
@@ -35,7 +35,7 @@ pub unsafe extern "C" fn crc32_z(crc: c_ulong, buf: *const c_uchar, len: usize) 
     (functable.get().crc32)(crc as u32, buf, len as u64) as c_ulong
 }
 #[cfg(not(feature = "zlib_compat"))]
-#[unsafe(export_name = "zng_crc32_z")]
+#[unsafe(export_name = SYMBOL!("zng_crc32_z"))]
 pub unsafe extern "C" fn crc32_z(crc: u32, buf: *const c_uchar, len: usize) -> u32 {
     if buf.is_null() {
         return 0;
@@ -78,12 +78,12 @@ pub unsafe fn crc32_generic(mut crc: u32, mut buf: *const c_uchar, mut len: u64)
 }
 
 #[cfg(feature = "zlib_compat")]
-#[unsafe(no_mangle)]
+#[unsafe(export_name = SYMBOL!("crc32"))]
 pub unsafe extern "C" fn crc32(crc: c_ulong, buf: *const c_uchar, len: c_uint) -> c_ulong {
     crc32_z(crc as u32 as c_ulong, buf, len as usize)
 }
 #[cfg(not(feature = "zlib_compat"))]
-#[unsafe(export_name = "zng_crc32")]
+#[unsafe(export_name = SYMBOL!("zng_crc32"))]
 pub unsafe extern "C" fn crc32(crc: u32, buf: *const c_uchar, len: u32) -> u32 {
     crc32_z(crc, buf, len as usize)
 }
