@@ -2,6 +2,8 @@
 //! See the copyright notice in zlib.rs.
 
 #[macro_use]
+mod zlib_name_mangling;
+#[macro_use]
 pub mod zutil;
 
 #[macro_use]

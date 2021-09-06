@@ -33,18 +33,18 @@ unsafe fn crc32_combine_(mut crc1: u32, crc2: u32, mut len2: z_off64_t) -> u32 {
 
 /* ========================================================================= */
 #[cfg(feature = "zlib_compat")]
-#[unsafe(no_mangle)]
+#[unsafe(export_name = SYMBOL!("crc32_combine"))]
 pub unsafe extern "C" fn crc32_combine(crc1: c_ulong, crc2: c_ulong, len2: z_off_t) -> c_ulong {
     crc32_combine_(crc1 as u32, crc2 as u32, len2 as z_off64_t) as c_ulong
 }
 
 #[cfg(feature = "zlib_compat")]
-#[unsafe(no_mangle)]
+#[unsafe(export_name = SYMBOL!("crc32_combine64"))]
 pub unsafe extern "C" fn crc32_combine64(crc1: c_ulong, crc2: c_ulong, len2: z_off64_t) -> c_ulong {
     crc32_combine_(crc1 as u32, crc2 as u32, len2) as c_ulong
 }
 #[cfg(not(feature = "zlib_compat"))]
-#[unsafe(export_name = "zng_crc32_combine")]
+#[unsafe(export_name = SYMBOL!("zng_crc32_combine"))]
 pub unsafe extern "C" fn crc32_combine64(crc1: u32, crc2: u32, len2: z_off64_t) -> u32 {
     crc32_combine_(crc1, crc2, len2)
 }
