@@ -56,6 +56,8 @@ pub const PRESET_DICT: c_uint = 0x20; /* preset dictionary flag in zlib header *
 pub const ADLER32_INITIAL_VALUE: u32 = 1; /* initial adler-32 hash value */
 pub const CRC32_INITIAL_VALUE: u32 = 0; /* initial crc-32 hash value */
 
+pub const ZLIB_WRAPLEN: u32 = 6; /* zlib format overhead */
+
         /* target dependencies */
 
 #[cfg(windows)]
