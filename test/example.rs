@@ -17,6 +17,9 @@ static hello: &CStr = c"hello, hello!";
 static dictionary: &CStr = c"hello";
 static mut dictId: c_ulong = 0; /* Adler32 value of the dictionary */
 
+/* Maximum dictionary size, according to inflateGetDictionary() description. */
+const MAX_DICTIONARY_SIZE: usize = 32768;
+
 fn strcpy(dest: &mut [c_uchar], source: &CStr) {
     let source = source.to_bytes_with_nul();
     dest[..source.len()].copy_from_slice(source);
@@ -562,7 +565,7 @@ unsafe fn test_dict_deflate(compr: &mut [c_uchar]) {
  */
 unsafe fn test_dict_inflate(compr: &mut [c_uchar], uncompr: &mut [c_uchar]) {
     let mut err: c_int;
-    let mut check_dictionary: [u8; 10] = [0; 10];
+    let mut check_dictionary: [u8; MAX_DICTIONARY_SIZE] = [0; MAX_DICTIONARY_SIZE];
     let mut check_dictionary_len: u32 = 0;
     let mut d_stream: z_stream = std::mem::zeroed(); /* decompression stream */
 
@@ -598,12 +601,14 @@ unsafe fn test_dict_inflate(compr: &mut [c_uchar], uncompr: &mut [c_uchar]) {
 
     err = inflateGetDictionary(&mut d_stream, std::ptr::null_mut(), &mut check_dictionary_len);
     CHECK_ERR!(err, "inflateGetDictionary");
+    #[cfg(not(feature = "s390_dfltcc_inflate"))]
     if check_dictionary_len as usize != dictionary.count_bytes() + 1 {
         error!("bad dictionary length\n");
     }
 
     err = inflateGetDictionary(&mut d_stream, check_dictionary.as_mut_ptr(), &mut check_dictionary_len);
     CHECK_ERR!(err, "inflateGetDictionary");
+    #[cfg(not(feature = "s390_dfltcc_inflate"))]
     if check_dictionary[..dictionary.count_bytes() + 1] != *dictionary.to_bytes_with_nul() {
         error!("bad dictionary\n");
     }
