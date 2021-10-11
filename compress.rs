@@ -4,8 +4,20 @@
  */
 
 use crate::zbuild::*;
-use crate::zlib::*;
+use crate::zutil::*;
 use core::ffi::{c_int, c_uchar, c_uint};
+
+/* ===========================================================================
+ *  Architecture-specific hooks.
+ */
+#[cfg(feature = "s390_dfltcc_deflate")]
+use crate::dfltcc_common::*;
+/* Returns the upper bound on compressed data length based on uncompressed data length, assuming default settings.
+ * Zero means that arch-specific deflation code behaves identically to the regular zlib-ng algorithms. */
+#[cfg(not(feature = "s390_dfltcc_deflate"))]
+macro_rules! DEFLATE_BOUND_COMPLEN {
+    ($source_len:expr) => { 0 };
+}
 
 /* ===========================================================================
      Compresses the source buffer into the destination buffer. The level
@@ -84,6 +96,13 @@ pub unsafe extern "C" fn compress(dest: *mut c_uchar, destLen: *mut z_size_t, so
 #[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("compressBound")))]
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_compressBound")))]
 pub unsafe extern "C" fn compressBound(sourceLen: z_size_t) -> z_size_t {
+    let complen: z_size_t = DEFLATE_BOUND_COMPLEN!(sourceLen);
+
+    if complen > 0 {
+        /* Architecture-specific code provided an upper bound. */
+        return complen.wrapping_add(ZLIB_WRAPLEN as z_size_t);
+    }
+
     /* Quick deflate strategy worse case is 9 bits per literal, rounded to nearest byte,
        plus the size of block & gzip headers and footers */
     #[cfg(not(feature = "no_quick_strategy"))]
