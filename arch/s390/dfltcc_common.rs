@@ -39,6 +39,34 @@ macro_rules! TRY_FREE_WINDOW {
 }
 pub(crate) use TRY_FREE_WINDOW;
 
+pub const DFLTCC_BLOCK_HEADER_BITS: u32 = 3;
+pub const DFLTCC_HLITS_COUNT_BITS: u32 = 5;
+pub const DFLTCC_HDISTS_COUNT_BITS: u32 = 5;
+pub const DFLTCC_HCLENS_COUNT_BITS: u32 = 4;
+pub const DFLTCC_MAX_HCLENS: u32 = 19;
+pub const DFLTCC_HCLEN_BITS: u32 = 3;
+pub const DFLTCC_MAX_HLITS: u32 = 286;
+pub const DFLTCC_MAX_HDISTS: u32 = 30;
+pub const DFLTCC_MAX_HLIT_HDIST_BITS: u32 = 7;
+pub const DFLTCC_MAX_SYMBOL_BITS: u32 = 16;
+pub const DFLTCC_MAX_EOBS_BITS: u32 = 15;
+pub const DFLTCC_MAX_PADDING_BITS: u32 = 7;
+
+macro_rules! DEFLATE_BOUND_COMPLEN {
+    ($source_len:expr) => {
+        $source_len.wrapping_mul(DFLTCC_MAX_SYMBOL_BITS as _).wrapping_add(
+            (DFLTCC_BLOCK_HEADER_BITS +
+             DFLTCC_HLITS_COUNT_BITS +
+             DFLTCC_HDISTS_COUNT_BITS +
+             DFLTCC_HCLENS_COUNT_BITS +
+             DFLTCC_MAX_HCLENS * DFLTCC_HCLEN_BITS +
+             (DFLTCC_MAX_HLITS + DFLTCC_MAX_HDISTS) * DFLTCC_MAX_HLIT_HDIST_BITS +
+             DFLTCC_MAX_EOBS_BITS +
+             DFLTCC_MAX_PADDING_BITS) as _) >> 3
+    };
+}
+pub(crate) use DEFLATE_BOUND_COMPLEN;
+
 /*
    Memory management.
 

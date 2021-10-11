@@ -64,7 +64,7 @@ pub(crate) use DEFLATE_DONE;
 macro_rules! DEFLATE_BOUND_ADJUST_COMPLEN {
     ($strm:expr, $complen:expr, $source_len:expr) => {
         if dfltcc_can_deflate($strm) {
-            $complen = $source_len.wrapping_mul(16).wrapping_add(3 + 5 + 5 + 4 + 19 * 3 + (286 + 30) * 7 + 15 + 7) >> 3;
+            $complen = DEFLATE_BOUND_COMPLEN!($source_len);
         }
     };
 }
