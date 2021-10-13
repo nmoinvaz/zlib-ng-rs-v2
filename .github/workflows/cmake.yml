@@ -8,8 +8,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: Ubuntu 22.04 GCC
-            os: ubuntu-22.04
+          - name: Ubuntu 24.04 GCC
+            os: ubuntu-24.04
             compiler: gcc
 
           - name: Ubuntu GCC
@@ -301,10 +301,10 @@ jobs:
              # Limit parallel test jobs to prevent wine errors
             parallels-jobs: 1
 
-          - name: Ubuntu 22.04 Clang
-            os: ubuntu-22.04
-            compiler: clang-14
-            packages: clang-14
+          - name: Ubuntu 24.04 Clang
+            os: ubuntu-24.04
+            compiler: clang-20
+            packages: clang-20
 
           - name: Ubuntu Clang
             os: ubuntu-latest
