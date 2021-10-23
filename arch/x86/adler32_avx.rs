@@ -56,10 +56,6 @@ pub unsafe fn adler32_avx2(mut adler: u32, mut buf: *const c_uchar, mut len: usi
         [1, 1, 1, 1, 1, 1, 1, 1,  1, 1, 1, 1, 1, 1, 1, 1]);
     let dot3v: __m256i = _mm256_load_si256(dot3.0.as_ptr() as *const __m256i);
 
-    // We will need to multiply by
-    let shift: ALIGNED_32<[i8; 16]> = ALIGNED_32([5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
-    let shiftv: __m128i = _mm_load_si128(shift.0.as_ptr() as *const __m128i);
-
     while len >= 32 {
         let mut vs1: __m256i = _mm256_load_si256(s1.0.as_ptr() as *const __m256i);
         let mut vs2: __m256i = _mm256_load_si256(s2.0.as_ptr() as *const __m256i);
@@ -83,7 +79,7 @@ pub unsafe fn adler32_avx2(mut adler: u32, mut buf: *const c_uchar, mut len: usi
             let v_short_sum2: __m256i = _mm256_maddubs_epi16(vbuf, dot2v);
             vs1 = _mm256_add_epi32(vsum1, vs1);
             let mut vsum2: __m256i = _mm256_madd_epi16(v_short_sum2, dot3v);
-            vs1_0 = _mm256_sll_epi32(vs1_0, shiftv);
+            vs1_0 = _mm256_slli_epi32(vs1_0, 5);
             vsum2 = _mm256_add_epi32(vsum2, vs2);
             vs2 = _mm256_add_epi32(vsum2, vs1_0);
             vs1_0 = vs1;
