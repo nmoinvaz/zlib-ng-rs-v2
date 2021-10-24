@@ -39,26 +39,21 @@ pub unsafe fn adler32_avx2(mut adler: u32, mut buf: *const c_uchar, mut len: usi
         return adler32_len_16(adler, buf, len, sum2);
     }
 
-    let (mut s1, mut s2): (ALIGNED_32<[u32; 8]>, ALIGNED_32<[u32; 8]>) = (ALIGNED_32([0; 8]), ALIGNED_32([0; 8]));
+    let vsMask: __m256i = _mm256_setr_epi32(0, 0, 0, 0, 0, 0, 0, -1);
+    let mut vs1: __m256i = _mm256_set1_epi32(adler as i32);
+    let mut vs2: __m256i = _mm256_set1_epi32(sum2 as i32);
+    vs1 = _mm256_and_si256(vs1, vsMask);
+    vs2 = _mm256_and_si256(vs2, vsMask);
 
-    s1.0[7] = adler; // TODO: would a masked load be faster?
-    s2.0[7] = sum2;
-
-    let dot1: ALIGNED_32<[i8; 32]> = ALIGNED_32(
-        [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-         1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]);
-    let dot1v: __m256i = _mm256_load_si256(dot1.0.as_ptr() as *const __m256i);
-    let dot2: ALIGNED_32<[i8; 32]> = ALIGNED_32(
-        [32, 31, 30, 29, 28, 27, 26, 25, 24, 23, 22, 21, 20, 19, 18, 17,
-         16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1]);
-    let dot2v: __m256i = _mm256_load_si256(dot2.0.as_ptr() as *const __m256i);
-    let dot3: ALIGNED_32<[i16; 16]> = ALIGNED_32(
-        [1, 1, 1, 1, 1, 1, 1, 1,  1, 1, 1, 1, 1, 1, 1, 1]);
-    let dot3v: __m256i = _mm256_load_si256(dot3.0.as_ptr() as *const __m256i);
+    let dot1v: __m256i = _mm256_set1_epi8(1);
+    let dot2v: __m256i = _mm256_setr_epi8(32, 31, 30, 29, 28, 27,
+                                          26, 25, 24, 23, 22, 21,
+                                          20, 19, 18, 17, 16, 15,
+                                          14, 13, 12, 11, 10, 9,
+                                          8, 7, 6, 5, 4, 3, 2, 1);
+    let dot3v: __m256i = _mm256_set1_epi16(1);
 
     while len >= 32 {
-        let mut vs1: __m256i = _mm256_load_si256(s1.0.as_ptr() as *const __m256i);
-        let mut vs2: __m256i = _mm256_load_si256(s2.0.as_ptr() as *const __m256i);
         let mut vs1_0: __m256i = vs1;
 
         let mut k: c_int = if len < NMAX as usize { len as c_int } else { NMAX as c_int };
@@ -93,15 +88,20 @@ pub unsafe fn adler32_avx2(mut adler: u32, mut buf: *const c_uchar, mut len: usi
         _mm256_store_si256(s1_unpack.0.as_mut_ptr() as *mut __m256i, vs1);
         _mm256_store_si256(s2_unpack.0.as_mut_ptr() as *mut __m256i, vs2);
 
-        adler = (s1_unpack.0[0] % BASE) + (s1_unpack.0[1] % BASE) + (s1_unpack.0[2] % BASE) + (s1_unpack.0[3] % BASE) +
-                (s1_unpack.0[4] % BASE) + (s1_unpack.0[5] % BASE) + (s1_unpack.0[6] % BASE) + (s1_unpack.0[7] % BASE);
-        adler %= BASE;
-        s1.0[7] = adler;
+        let adler64: u64 = (s1_unpack.0[0] as u64 + s1_unpack.0[1] as u64 + s1_unpack.0[2] as u64 +
+                            s1_unpack.0[3] as u64 + s1_unpack.0[4] as u64 + s1_unpack.0[5] as u64 +
+                            s1_unpack.0[6] as u64 + s1_unpack.0[7] as u64) % BASE as u64;
 
-        sum2 = (s2_unpack.0[0] % BASE) + (s2_unpack.0[1] % BASE) + (s2_unpack.0[2] % BASE) + (s2_unpack.0[3] % BASE) +
-               (s2_unpack.0[4] % BASE) + (s2_unpack.0[5] % BASE) + (s2_unpack.0[6] % BASE) + (s2_unpack.0[7] % BASE);
-        sum2 %= BASE;
-        s2.0[7] = sum2;
+        let sum264: u64  = (s2_unpack.0[0] as u64 + s2_unpack.0[1] as u64 + s2_unpack.0[2] as u64 +
+                            s2_unpack.0[3] as u64 + s2_unpack.0[4] as u64 + s2_unpack.0[5] as u64 +
+                            s2_unpack.0[6] as u64 + s2_unpack.0[7] as u64) % BASE as u64;
+
+        adler = adler64 as u32;
+        sum2 = sum264 as u32;
+        vs1 = _mm256_set1_epi32(adler as i32);
+        vs2 = _mm256_set1_epi32(sum2 as i32);
+        vs1 = _mm256_and_si256(vs1, vsMask);
+        vs2 = _mm256_and_si256(vs2, vsMask);
     }
 
     /* Process tail (len < 16).  */
