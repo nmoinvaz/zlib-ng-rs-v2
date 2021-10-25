@@ -1182,11 +1182,13 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
             }
 
             CHECK => {
-                RESTORE!();
-                window_output_flush(strm);
-                LOAD!();
-                if (*strm).avail_out == 0 && (*state).wnext != 0 {
-                    break 'inf_leave;
+                if INFLATE_NEED_WINDOW_OUTPUT_FLUSH!(strm) {
+                    RESTORE!();
+                    window_output_flush(strm);
+                    LOAD!();
+                    if (*strm).avail_out == 0 && (*state).wnext != 0 {
+                        break 'inf_leave;
+                    }
                 }
                 if (*state).wrap != 0 {
                     NEEDBITS!(32);
@@ -1264,7 +1266,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
      */
     RESTORE!();
 
-    if (*strm).avail_out != 0 && (*state).wnext != 0 {
+    if INFLATE_NEED_WINDOW_OUTPUT_FLUSH!(strm) && (*strm).avail_out != 0 && (*state).wnext != 0 {
         window_output_flush(strm);
     }
 
@@ -1309,12 +1311,12 @@ pub unsafe extern "C" fn inflateGetDictionary(strm: *mut z_stream, dictionary: *
     if inflateStateCheck(strm) {
         return Z_STREAM_ERROR;
     }
+    INFLATE_GET_DICTIONARY_HOOK!(strm, dictionary, dictLength); /* hook for IBM Z DFLTCC */
     state = (*strm).state as *mut inflate_state;
 
     /* copy dictionary */
     if (*state).whave != 0 && !dictionary.is_null() {
-        copy_nonoverlapping((*state).window.add((*state).wnext as usize), dictionary, (*state).whave.wrapping_sub((*state).wnext) as usize);
-        copy_nonoverlapping((*state).window, dictionary.wrapping_add((*state).whave as usize).wrapping_sub((*state).wnext as usize), (*state).wnext as usize);
+        copy_nonoverlapping((*state).window.add((*state).wsize as usize - (*state).whave as usize), dictionary, (*state).whave as usize);
     }
     if !dictLength.is_null() {
         *dictLength = (*state).whave;
@@ -1330,7 +1332,6 @@ pub unsafe extern "C" fn inflateSetDictionary(strm: *mut z_stream, dictionary: *
     let mut dict_copy: c_ulong;
     let mut hist_copy: c_ulong;
     let mut dict_from: *const c_uchar;
-    let hist_from: *const c_uchar;
     let dict_to: *mut c_uchar;
     let hist_to: *mut c_uchar;
     let ret: c_int;
@@ -1358,6 +1359,8 @@ pub unsafe extern "C" fn inflateSetDictionary(strm: *mut z_stream, dictionary: *
 
     Tracec!((*state).wnext != 0, "Setting dictionary with unflushed output");
 
+    INFLATE_SET_DICTIONARY_HOOK!(strm, dictionary, dictLength); /* hook for IBM Z DFLTCC */
+
     /* copy dictionary to window and amend if necessary */
     dict_from = dictionary;
     dict_copy = dictLength as c_ulong;
@@ -1367,7 +1370,6 @@ pub unsafe extern "C" fn inflateSetDictionary(strm: *mut z_stream, dictionary: *
     }
     dict_to = (*state).window.add((*state).wsize as usize - dict_copy as usize);
 
-    hist_from = (*state).window.add((*state).wsize as usize - (*state).whave as usize);
     hist_copy = (*state).wsize as c_ulong - dict_copy;
     if hist_copy > (*state).whave as c_ulong {
         hist_copy = (*state).whave as c_ulong;
@@ -1375,7 +1377,7 @@ pub unsafe extern "C" fn inflateSetDictionary(strm: *mut z_stream, dictionary: *
     hist_to = dict_to.sub(hist_copy as usize);
 
     if hist_copy != 0 {
-        copy(hist_from, hist_to, hist_copy as usize);
+        copy((*state).window.add((*state).wsize as usize - hist_copy as usize), hist_to, hist_copy as usize);
     }
     if dict_copy != 0 {
         copy_nonoverlapping(dict_from, dict_to, dict_copy as usize);
