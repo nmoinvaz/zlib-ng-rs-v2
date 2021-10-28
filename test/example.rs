@@ -602,7 +602,7 @@ unsafe fn test_dict_inflate(compr: &mut [c_uchar], uncompr: &mut [c_uchar]) {
     err = inflateGetDictionary(&mut d_stream, std::ptr::null_mut(), &mut check_dictionary_len);
     CHECK_ERR!(err, "inflateGetDictionary");
     #[cfg(not(feature = "s390_dfltcc_inflate"))]
-    if check_dictionary_len as usize != dictionary.count_bytes() + 1 {
+    if (check_dictionary_len as usize) < dictionary.count_bytes() + 1 {
         error!("bad dictionary length\n");
     }
 
