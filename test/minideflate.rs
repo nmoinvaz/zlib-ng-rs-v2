@@ -84,6 +84,8 @@ unsafe fn deflate_params(fin: &mut dyn Read, fout: &mut dyn Write, read_buf_size
     c_stream.opaque = null_mut();
     c_stream.total_in = 0;
     c_stream.total_out = 0;
+    c_stream.next_out = write_buf;
+    c_stream.avail_out = write_buf_size as u32;
 
     err = deflateInit2(&mut c_stream, level, Z_DEFLATED, window_bits, mem_level, strategy);
     CHECK_ERR!(err, "deflateInit2");
@@ -97,11 +99,9 @@ unsafe fn deflate_params(fin: &mut dyn Read, fout: &mut dyn Write, read_buf_size
         }
 
         c_stream.next_in = read_buf.as_ptr();
-        c_stream.next_out = write_buf;
         c_stream.avail_in = read as u32;
 
         loop {
-            c_stream.avail_out = write_buf_size as u32;
             err = deflate(&mut c_stream, flush);
             if err == Z_STREAM_END {
                 break;
@@ -111,6 +111,7 @@ unsafe fn deflate_params(fin: &mut dyn Read, fout: &mut dyn Write, read_buf_size
             if c_stream.next_out == write_buf.wrapping_add(write_buf_size as usize) {
                 fwrite(write_buf, write_buf_size as usize, fout);
                 c_stream.next_out = write_buf;
+                c_stream.avail_out = write_buf_size as u32;
             }
             if c_stream.next_in >= read_buf.as_ptr().add(read as usize) {
                 break;
@@ -128,9 +129,9 @@ unsafe fn deflate_params(fin: &mut dyn Read, fout: &mut dyn Write, read_buf_size
             if c_stream.next_out == write_buf.wrapping_add(write_buf_size as usize) {
                 fwrite(write_buf, write_buf_size as usize, fout);
                 c_stream.next_out = write_buf;
+                c_stream.avail_out = write_buf_size as u32;
             }
 
-            c_stream.avail_out = write_buf_size as u32;
             err = deflate(&mut c_stream, Z_FINISH);
             if err == Z_STREAM_END {
                 break;
@@ -176,6 +177,8 @@ unsafe fn inflate_params(fin: &mut dyn Read, fout: &mut dyn Write, read_buf_size
     d_stream.opaque = null_mut();
     d_stream.total_in = 0;
     d_stream.total_out = 0;
+    d_stream.next_out = write_buf;
+    d_stream.avail_out = write_buf_size as u32;
 
     err = inflateInit2(&mut d_stream, window_bits);
     CHECK_ERR!(err, "inflateInit2");
@@ -189,11 +192,9 @@ unsafe fn inflate_params(fin: &mut dyn Read, fout: &mut dyn Write, read_buf_size
         }
 
         d_stream.next_in = read_buf.as_ptr();
-        d_stream.next_out = write_buf;
         d_stream.avail_in = read as u32;
 
         loop {
-            d_stream.avail_out = write_buf_size as u32;
             err = inflate(&mut d_stream, flush);
             if err == Z_STREAM_END {
                 break;
@@ -203,6 +204,7 @@ unsafe fn inflate_params(fin: &mut dyn Read, fout: &mut dyn Write, read_buf_size
             if d_stream.next_out == write_buf.wrapping_add(write_buf_size as usize) {
                 fwrite(write_buf, write_buf_size as usize, fout);
                 d_stream.next_out = write_buf;
+                d_stream.avail_out = write_buf_size as u32;
             }
             if d_stream.next_in >= read_buf.as_ptr().add(read as usize) {
                 break;
@@ -220,9 +222,9 @@ unsafe fn inflate_params(fin: &mut dyn Read, fout: &mut dyn Write, read_buf_size
             if d_stream.next_out == write_buf.wrapping_add(write_buf_size as usize) {
                 fwrite(write_buf, write_buf_size as usize, fout);
                 d_stream.next_out = write_buf;
+                d_stream.avail_out = write_buf_size as u32;
             }
 
-            d_stream.avail_out = write_buf_size as u32;
             err = inflate(&mut d_stream, Z_FINISH);
             if err == Z_STREAM_END {
                 break;
