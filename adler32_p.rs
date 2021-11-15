@@ -49,15 +49,23 @@ pub unsafe fn adler32_len_16(mut adler: u32, mut buf: *const c_uchar, mut len: u
     }
     adler %= BASE;
     sum2 %= BASE; /* only added so many BASE's */
+    /* return recombined sums */
     adler | (sum2 << 16)
 }
 
 #[inline]
 pub unsafe fn adler32_len_64(mut adler: u32, mut buf: *const c_uchar, mut len: usize, mut sum2: u32) -> u32 {
+    #[cfg(feature = "unroll_more")]
     while len >= 16 {
         len -= 16;
         DO16!(adler, sum2, buf);
         buf = buf.add(16);
+    }
+    #[cfg(not(feature = "unroll_more"))]
+    while len >= 8 {
+        len -= 8;
+        DO8!(adler, sum2, buf, 0);
+        buf = buf.add(8);
     }
     /* Process tail (len < 16).  */
     adler32_len_16(adler, buf, len, sum2)
