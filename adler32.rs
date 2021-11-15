@@ -66,31 +66,7 @@ pub unsafe fn adler32_c(mut adler: u32, mut buf: *const c_uchar, mut len: usize)
     }
 
     /* do remaining bytes (less than NMAX, still just one modulo) */
-    if len != 0 { /* avoid modulos if none remaining */
-        #[cfg(feature = "unroll_more")]
-        while len >= 16 {
-            len -= 16;
-            DO16!(adler, sum2, buf);
-            buf = buf.add(16);
-        }
-        #[cfg(not(feature = "unroll_more"))]
-        while len >= 8 {
-            len -= 8;
-            DO8!(adler, sum2, buf, 0);
-            buf = buf.add(8);
-        }
-        while len != 0 {
-            len -= 1;
-            adler += *buf as u32;
-            buf = buf.add(1);
-            sum2 += adler;
-        }
-        adler %= BASE;
-        sum2 %= BASE;
-    }
-
-    /* return recombined sums */
-    adler | (sum2 << 16)
+    adler32_len_64(adler, buf, len, sum2)
 }
 
 #[cfg(feature = "zlib_compat")]
