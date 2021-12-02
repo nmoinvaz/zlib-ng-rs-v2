@@ -13,15 +13,24 @@ use core::arch::x86::*;
 use core::arch::x86_64::*;
 use core::ffi::{c_int, c_uchar};
 
-/* 64 bit horizontal sum, adapted from Agner Fog's
- * vector library. */
+/* 64 bit horizontal sum, adapted from Agner Fog's vector library. */
 #[inline]
 #[target_feature(enable = "avx2")]
 fn hsum(x: __m256i) -> u64 {
     let sum1: __m256i = _mm256_shuffle_epi32(x, 0x0E);
     let sum2: __m256i = _mm256_add_epi64(x, sum1);
     let sum3: __m128i = _mm256_extracti128_si256(sum2, 1);
-    _mm_cvtsi128_si64(_mm_add_epi64(_mm256_castsi256_si128(sum2), sum3)) as u64
+    #[cfg(target_arch = "x86_64")]
+    {
+        _mm_cvtsi128_si64(_mm_add_epi64(_mm256_castsi256_si128(sum2), sum3)) as u64
+    }
+    #[cfg(not(target_arch = "x86_64"))]
+    {
+        let ret_vec: __m128i = _mm_add_epi64(_mm256_castsi256_si128(sum2), sum3);
+        let mut ret_val: u64 = 0;
+        unsafe { _mm_storel_epi64(&raw mut ret_val as *mut __m128i, ret_vec) };
+        ret_val
+    }
 }
 
 #[target_feature(enable = "avx2")]
@@ -47,17 +56,15 @@ pub unsafe fn adler32_avx2(mut adler: u32, mut buf: *const c_uchar, mut len: usi
         return adler32_len_16(adler, buf, len, sum2);
     }
 
-    /* If we could shift over 128 bit lanes, a broadcast + shift would be better */
-    let sMask: __m256i = _mm256_setr_epi32(0, 0, 0, 0, 0, 0, 0, -1);
+    let vs_mask: __m256i = _mm256_setr_epi32(0, 0, 0, 0, 0, 0, 0, -1);
     let mut vs1: __m256i = _mm256_set1_epi32(adler as i32);
     let mut vs2: __m256i = _mm256_set1_epi32(sum2 as i32);
-    vs1 = _mm256_and_si256(vs1, sMask);
-    vs2 = _mm256_and_si256(vs2, sMask);
+    vs1 = _mm256_and_si256(vs1, vs_mask);
+    vs2 = _mm256_and_si256(vs2, vs_mask);
 
     let dot1v: __m256i = _mm256_set1_epi8(1);
-    let dot2v: __m256i = _mm256_setr_epi8(32, 31, 30, 29, 28, 27, 26, 25, 24, 23, 22,
-                                          21, 20, 19, 18, 17, 16, 15, 14, 13, 12, 11,
-                                          10, 9, 8, 7, 6, 5, 4, 3, 2, 1);
+    let dot2v: __m256i = _mm256_setr_epi8(32, 31, 30, 29, 28, 27, 26, 25, 24, 23, 22, 21, 20, 19, 18, 17, 16, 15,
+                                          14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1);
     let dot3v: __m256i = _mm256_set1_epi16(1);
 
     while len >= 32 {
@@ -70,7 +77,7 @@ pub unsafe fn adler32_avx2(mut adler: u32, mut buf: *const c_uchar, mut len: usi
         while k >= 32 {
             /*
                vs1 = adler + sum(c[i])
-               vs2 = sum2 + 16 vs1 + sum( (16-i+1) c[i] )
+               vs2 = sum2 + 32 vs1 + sum( (32-i+1) c[i] )
             */
             let vbuf: __m256i = _mm256_loadu_si256(buf as *const __m256i);
             buf = buf.add(32);
@@ -89,66 +96,61 @@ pub unsafe fn adler32_avx2(mut adler: u32, mut buf: *const c_uchar, mut len: usi
 
         /* The compiler is generating the following sequence for this integer modulus
         * when done the scalar way, in GPRs:
-            mov    $0x80078071,%edi // move magic constant into 32 bit register %edi
-            ...
-            vmovd  %xmm1,%esi // move vector lane 0 to 32 bit register %esi
-            mov    %rsi,%rax  // zero-extend this value to 64 bit precision in %rax
-            imul   %rdi,%rsi // do a signed multiplication with magic constant and vector element
-            shr    $0x2f,%rsi // shift right by 47
-            imul   $0xfff1,%esi,%esi // do a signed multiplication with value truncated to 32 bits with 0xfff1
-            sub    %esi,%eax // subtract lower 32 bits of original vector value from modified one above
-            ...
-            // repeats for each element with vpextract instructions
 
-            This is tricky with AVX2 for a number of reasons:
-                1.) There's no 64 bit multiplication instruction, but there is a sequence to get there
-                2.) There's ways to extend vectors to 64 bit precision, but no simple way to truncate
-                    back down to 32 bit precision later (there is in AVX512)
-                3.) Full width integer multiplications aren't cheap
-            */
+        adler = (s1_unpack[0] % BASE) + (s1_unpack[1] % BASE) + (s1_unpack[2] % BASE) + (s1_unpack[3] % BASE) +
+                (s1_unpack[4] % BASE) + (s1_unpack[5] % BASE) + (s1_unpack[6] % BASE) + (s1_unpack[7] % BASE);
 
-            // At this point, we have partial sums stored in vs1 and vs2.  There are AVX512 instructions that
-            // would allow us to sum these quickly (VP4DPWSSD).  For now, just unpack and move on.
-            /*uint32_t ALIGNED_(32) s1_unpack[8];
-            uint32_t ALIGNED_(32) s2_unpack[8];
+        mov    $0x80078071,%edi // move magic constant into 32 bit register %edi
+        ...
+        vmovd  %xmm1,%esi // move vector lane 0 to 32 bit register %esi
+        mov    %rsi,%rax  // zero-extend this value to 64 bit precision in %rax
+        imul   %rdi,%rsi // do a signed multiplication with magic constant and vector element
+        shr    $0x2f,%rsi // shift right by 47
+        imul   $0xfff1,%esi,%esi // do a signed multiplication with value truncated to 32 bits with 0xfff1
+        sub    %esi,%eax // subtract lower 32 bits of original vector value from modified one above
+        ...
+        // repeats for each element with vpextract instructions
 
-            _mm256_store_si256((__m256i*)s1_unpack, vs1);
-            _mm256_store_si256((__m256i*)s2_unpack, vs2);
+        This is tricky with AVX2 for a number of reasons:
+            1.) There's no 64 bit multiplication instruction, but there is a sequence to get there
+            2.) There's ways to extend vectors to 64 bit precision, but no simple way to truncate
+                back down to 32 bit precision later (there is in AVX512)
+            3.) Full width integer multiplications aren't cheap
 
+        We can, however, cast up to 64 bit precision on all 8 integers at once, and do a relatively
+        cheap sequence for horizontal sums. Then, we simply do the integer modulus on the resulting
+        64 bit GPR, on a scalar value
+        */
 
-            adler = (s1_unpack[0] % BASE) + (s1_unpack[1] % BASE) + (s1_unpack[2] % BASE) + (s1_unpack[3] % BASE) +
-                    (s1_unpack[4] % BASE) + (s1_unpack[5] % BASE) + (s1_unpack[6] % BASE) + (s1_unpack[7] % BASE);*/
+        /* Will translate to nops */
+        let s1lo: __m128i = _mm256_castsi256_si128(vs1);
+        let s2lo: __m128i = _mm256_castsi256_si128(vs2);
 
-            /* Will translate to nops */
-            let s1lo: __m128i = _mm256_castsi256_si128(vs1);
-            let s2lo: __m128i = _mm256_castsi256_si128(vs2);
+        /* Requires vextracti128 */
+        let s1hi: __m128i = _mm256_extracti128_si256(vs1, 1);
+        let s2hi: __m128i = _mm256_extracti128_si256(vs2, 1);
 
-            let s1hi: __m128i = _mm256_extracti128_si256(vs1, 1);
-            let s2hi: __m128i = _mm256_extracti128_si256(vs2, 1);
+        /* Convert up to 64 bit precision to prevent overflow */
+        let s1lo256: __m256i = _mm256_cvtepi32_epi64(s1lo);
+        let s1hi256: __m256i = _mm256_cvtepi32_epi64(s1hi);
+        let s2lo256: __m256i = _mm256_cvtepi32_epi64(s2lo);
+        let s2hi256: __m256i = _mm256_cvtepi32_epi64(s2hi);
 
-            /* Convert up to 64 bit precision to prevent overflow */
-            let s1lo256: __m256i = _mm256_cvtepi32_epi64(s1lo);
-            let s1hi256: __m256i = _mm256_cvtepi32_epi64(s1hi);
-            let s2lo256: __m256i = _mm256_cvtepi32_epi64(s2lo);
-            let s2hi256: __m256i = _mm256_cvtepi32_epi64(s2hi);
+        /* Sum vectors in existing lanes */
+        let s1_sum: __m256i = _mm256_add_epi64(s1lo256, s1hi256);
+        let s2_sum: __m256i = _mm256_add_epi64(s2lo256, s2hi256);
 
-            /* sum vectors in existing lanes */
-            let s1Sum: __m256i = _mm256_add_epi64(s1lo256, s1hi256);
-            let s2Sum: __m256i = _mm256_add_epi64(s2lo256, s2hi256);
+        /* In AVX2-land, this trip through GPRs will probably be unvoidable, as there's no cheap and easy
+         * conversion from 64 bit integer to 32 bit. This casting to 32 bit is cheap through GPRs
+         * (just register aliasing), and safe, as our base is significantly smaller than UINT32_MAX */
+        adler = (hsum(s1_sum) % BASE as u64) as u32;
+        sum2 = (hsum(s2_sum) % BASE as u64) as u32;
 
-            /* In AVX2-land, this trip through GPRs will probably
-             * be unvoidable, as there's no cheap and easy conversion
-             * from 64 bit integer to 32 bit. This casting to 32 bit
-             * is cheap through GPRs (just register aliasing), and safe,
-             * as our base is significantly smaller than UINT32_MAX */
-            adler = (hsum(s1Sum) % BASE as u64) as u32;
-            sum2 = (hsum(s2Sum) % BASE as u64) as u32;
+        vs1 = _mm256_set1_epi32(adler as i32);
+        vs2 = _mm256_set1_epi32(sum2 as i32);
 
-            vs1 = _mm256_set1_epi32(adler as i32);
-            vs1 = _mm256_and_si256(vs1, sMask);
-
-            vs2 = _mm256_set1_epi32(sum2 as i32);
-            vs2 = _mm256_and_si256(vs2, sMask);
+        vs1 = _mm256_and_si256(vs1, vs_mask);
+        vs2 = _mm256_and_si256(vs2, vs_mask);
     }
 
     /* Process tail (len < 16).  */
