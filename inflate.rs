@@ -1197,7 +1197,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                     (*state).total += out as c_ulong;
 
                     if INFLATE_NEED_CHECKSUM!(strm) && (*strm).total_out != 0 {
-                        if (*state).wrap & 2 != 0 {
+                        if (*state).flags != 0 {
                             (*state).check = (functable.get().crc32_fold_final)(&mut (*state).crc_fold) as c_ulong;
                             (*strm).adler = (*state).check as _;
                         }
