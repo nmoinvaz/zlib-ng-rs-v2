@@ -71,6 +71,10 @@ name = "hash_head_0"
 path = "test/hash_head_0.rs"
 
 [[bin]]
+name = "inflate_adler32"
+path = "test/inflate_adler32.rs"
+
+[[bin]]
 name = "checksum_fuzzer"
 path = "test/fuzz/checksum_fuzzer.rs"
 test = false
