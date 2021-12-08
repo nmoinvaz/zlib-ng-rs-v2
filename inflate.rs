@@ -736,8 +736,11 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                     (*(*state).head).hcrc = ((*state).flags >> 9) & 1;
                     (*(*state).head).done = 1;
                 }
-                (*state).check = (functable.get().crc32_fold_reset)(&mut (*state).crc_fold) as c_ulong;
-                (*strm).adler = (*state).check as _;
+                /* compute crc32 checksum if not in raw mode */
+                if (*state).wrap & 4 != 0 && (*state).flags != 0 {
+                    (*state).check = (functable.get().crc32_fold_reset)(&mut (*state).crc_fold) as c_ulong;
+                    (*strm).adler = (*state).check as _;
+                }
                 (*state).mode = TYPE;
             }
             DICTID => {
@@ -1197,7 +1200,8 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                     (*state).total += out as c_ulong;
 
                     if INFLATE_NEED_CHECKSUM!(strm) && (*strm).total_out != 0 {
-                        if (*state).flags != 0 {
+                        /* compute crc32 final value if not in raw mode */
+                        if (*state).wrap & 4 != 0 && (*state).flags != 0 {
                             (*state).check = (functable.get().crc32_fold_final)(&mut (*state).crc_fold) as c_ulong;
                             (*strm).adler = (*state).check as _;
                         }
