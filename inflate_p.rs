@@ -256,13 +256,18 @@ pub unsafe fn inf_crc_copy(strm: *mut z_stream, dst: *mut c_uchar, src: *const c
         return;
     }
 
-    /* check function to use adler32() for zlib or crc32() for gzip */
-    if cfg!(not(feature = "no_gzip")) && (*state).flags != 0 {
-        (functable.get().crc32_fold_copy)(&mut (*state).crc_fold, dst, src, len);
+    /* compute checksum if not in raw mode */
+    if (*state).wrap & 4 != 0 {
+        /* check flags to use adler32() for zlib or crc32() for gzip */
+        if cfg!(not(feature = "no_gzip")) && (*state).flags != 0 {
+            (functable.get().crc32_fold_copy)(&mut (*state).crc_fold, dst, src, len);
+        } else {
+            copy_nonoverlapping(src, dst, len);
+            (*state).check = (functable.get().adler32)((*state).check as u32, dst, len) as c_ulong;
+            (*strm).adler = (*state).check as _;
+        }
     } else {
         copy_nonoverlapping(src, dst, len);
-        (*state).check = (functable.get().adler32)((*state).check as u32, dst, len) as c_ulong;
-        (*strm).adler = (*state).check as _;
     }
 }
 
