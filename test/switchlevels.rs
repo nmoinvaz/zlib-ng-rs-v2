@@ -63,7 +63,7 @@ unsafe fn compress_chunk(strm: &mut z_stream, level: c_int, size: c_int, last: b
         return false;
     }
 
-    compsize = 100 + 2 * deflateBound(strm, size as c_ulong);
+    compsize = deflateBound(strm, size as c_ulong);
     buf = vec![0; size as usize + compsize as usize];
     let (input, output) = buf.split_at_mut(size as usize);
     if !read_all(input) {
