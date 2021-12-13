@@ -103,11 +103,11 @@ pub unsafe extern "C" fn compressBound(sourceLen: z_size_t) -> z_size_t {
         return complen.wrapping_add(ZLIB_WRAPLEN as z_size_t);
     }
 
-    /* Quick deflate strategy worse case is 9 bits per literal, rounded to nearest byte,
-       plus the size of block & gzip headers and footers */
     #[cfg(not(feature = "no_quick_strategy"))]
-    return sourceLen.wrapping_add(sourceLen.wrapping_add(13 + 7) >> 3).wrapping_add(18);
+    return sourceLen                                      /* The source size itself */
+        .wrapping_add(DEFLATE_QUICK_OVERHEAD!(sourceLen)) /* Source encoding overhead, padded to next full byte */
+        .wrapping_add(DEFLATE_BLOCK_OVERHEAD as z_size_t) /* Deflate block overhead bytes */
+        .wrapping_add(ZLIB_WRAPLEN as z_size_t);           /* zlib wrapper */
     #[cfg(feature = "no_quick_strategy")]
-    return sourceLen.wrapping_add(sourceLen >> 12).wrapping_add(sourceLen >> 14)
-        .wrapping_add(sourceLen >> 25).wrapping_add(13);
+    return sourceLen.wrapping_add(sourceLen >> 4).wrapping_add(7).wrapping_add(ZLIB_WRAPLEN as z_size_t);
 }
