@@ -56,7 +56,21 @@ pub const PRESET_DICT: c_uint = 0x20; /* preset dictionary flag in zlib header *
 pub const ADLER32_INITIAL_VALUE: u32 = 1; /* initial adler-32 hash value */
 pub const CRC32_INITIAL_VALUE: u32 = 0; /* initial crc-32 hash value */
 
-pub const ZLIB_WRAPLEN: u32 = 6; /* zlib format overhead */
+pub const ZLIB_WRAPLEN: u32 = 6;  /* zlib format overhead */
+pub const GZIP_WRAPLEN: u32 = 18; /* gzip format overhead */
+
+pub const DEFLATE_HEADER_BITS: u32 = 3;
+pub const DEFLATE_EOBS_BITS: u32 = 15;
+pub const DEFLATE_PAD_BITS: u32 = 6;
+pub const DEFLATE_BLOCK_OVERHEAD: u32 = (DEFLATE_HEADER_BITS + DEFLATE_EOBS_BITS + DEFLATE_PAD_BITS) >> 3;
+/* deflate block overhead: 3 bits for block start + 15 bits for block end + padding to nearest byte */
+
+pub const DEFLATE_QUICK_LIT_MAX_BITS: u32 = 9;
+macro_rules! DEFLATE_QUICK_OVERHEAD {
+    ($x:expr) => { $x.wrapping_mul((DEFLATE_QUICK_LIT_MAX_BITS - 8) as _).wrapping_add(7) >> 3 };
+}
+/* deflate_quick worst-case overhead: 9 bits per literal, round up to next byte (+7) */
+
 
         /* target dependencies */
 
