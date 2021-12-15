@@ -83,6 +83,9 @@ mod crc32_vx;
 #[cfg(feature = "x86_pclmulqdq_crc")]
 #[path = "arch/x86/crc32_fold_pclmulqdq.rs"]
 mod crc32_fold_pclmulqdq;
+#[cfg(feature = "x86_vpclmulqdq_crc")]
+#[path = "arch/x86/crc32_fold_vpclmulqdq.rs"]
+mod crc32_fold_vpclmulqdq;
 #[doc(hidden)]
 pub mod deflate;
 mod deflate_fast;
