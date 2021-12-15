@@ -27,6 +27,7 @@ pub static mut x86_cpu_has_ssse3: c_int = 0;
 pub static mut x86_cpu_has_sse41: c_int = 0;
 pub static mut x86_cpu_has_sse42: c_int = 0;
 pub static mut x86_cpu_has_pclmulqdq: c_int = 0;
+pub static mut x86_cpu_has_vpclmulqdq: c_int = 0;
 pub static mut x86_cpu_has_tzcnt: c_int = 0;
 pub static mut x86_cpu_well_suited_avx512: c_int = 0;
 
@@ -68,9 +69,11 @@ pub unsafe fn x86_check_features() {
         x86_cpu_has_avx2 = (ebx & 0x20) as c_int;
         x86_cpu_has_avx512 = (ebx & 0x00010000) as c_int;
         x86_cpu_has_avx512vnni = (ecx & 0x800) as c_int;
+        x86_cpu_has_vpclmulqdq = (ecx & 0x400) as c_int;
     } else {
         x86_cpu_has_tzcnt = 0;
         x86_cpu_has_avx2 = 0;
+        x86_cpu_has_vpclmulqdq = 0;
     }
 
 
