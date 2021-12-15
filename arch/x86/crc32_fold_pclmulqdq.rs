@@ -17,6 +17,10 @@
  */
 
 use crate::crc32_fold::crc32_fold;
+#[cfg(feature = "x86_vpclmulqdq_crc")]
+use crate::crc32_fold_vpclmulqdq::fold_16_vpclmulqdq;
+#[cfg(feature = "x86_vpclmulqdq_crc")]
+use crate::x86::{x86_cpu_has_avx512, x86_cpu_has_vpclmulqdq};
 #[cfg(target_arch = "x86")]
 use core::arch::x86::*;
 #[cfg(target_arch = "x86_64")]
@@ -351,6 +355,15 @@ pub unsafe fn crc32_fold_copy_pclmulqdq(crc: *mut crc32_fold, mut dst: *mut u8, 
                 partial_fold(algn_diff, &mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3, &mut xmm_crc_part);
             } else {
                 xmm_crc_part = _mm_setzero_si128();
+            }
+
+            #[cfg(feature = "x86_vpclmulqdq_crc")]
+            if x86_cpu_has_vpclmulqdq != 0 && x86_cpu_has_avx512 != 0 && len >= 256 {
+                let n: usize = fold_16_vpclmulqdq(&mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3, dst, src, len);
+
+                len -= n;
+                src = src.add(n);
+                dst = dst.add(n);
             }
 
             while len >= 64 {
