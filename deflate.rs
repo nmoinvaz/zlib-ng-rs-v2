@@ -333,16 +333,10 @@ pub(crate) use put_byte;
  */
 #[inline]
 pub unsafe fn put_short(s: *mut deflate_state, w: u16) {
-    #[cfg(feature = "unaligned_ok")]
-    {
-        ((*s).pending_buf.add((*s).pending as usize) as *mut u16).write_unaligned(w);
-        (*s).pending += 2;
-    }
-    #[cfg(not(feature = "unaligned_ok"))]
-    {
-        put_byte!(s, w & 0xff);
-        put_byte!(s, (w >> 8) & 0xff);
-    }
+    #[cfg(target_endian = "big")]
+    let w: u16 = ZSWAP16!(w);
+    ((*s).pending_buf.add((*s).pending as usize) as *mut u16).write_unaligned(w);
+    (*s).pending += 2;
 }
 
 /* ===========================================================================
@@ -351,8 +345,10 @@ pub unsafe fn put_short(s: *mut deflate_state, w: u16) {
  */
 #[inline]
 pub unsafe fn put_short_msb(s: *mut deflate_state, w: u16) {
-    put_byte!(s, (w >> 8) & 0xff);
-    put_byte!(s, w & 0xff);
+    #[cfg(target_endian = "little")]
+    let w: u16 = ZSWAP16!(w);
+    ((*s).pending_buf.add((*s).pending as usize) as *mut u16).write_unaligned(w);
+    (*s).pending += 2;
 }
 
 /* ===========================================================================
@@ -361,18 +357,10 @@ pub unsafe fn put_short_msb(s: *mut deflate_state, w: u16) {
  */
 #[inline]
 pub unsafe fn put_uint32(s: *mut deflate_state, dw: u32) {
-    #[cfg(feature = "unaligned_ok")]
-    {
-        ((*s).pending_buf.add((*s).pending as usize) as *mut u32).write_unaligned(dw);
-        (*s).pending += 4;
-    }
-    #[cfg(not(feature = "unaligned_ok"))]
-    {
-        put_byte!(s, dw & 0xff);
-        put_byte!(s, (dw >> 8) & 0xff);
-        put_byte!(s, (dw >> 16) & 0xff);
-        put_byte!(s, (dw >> 24) & 0xff);
-    }
+    #[cfg(target_endian = "big")]
+    let dw: u32 = ZSWAP32!(dw);
+    ((*s).pending_buf.add((*s).pending as usize) as *mut u32).write_unaligned(dw);
+    (*s).pending += 4;
 }
 
 /* ===========================================================================
@@ -381,18 +369,10 @@ pub unsafe fn put_uint32(s: *mut deflate_state, dw: u32) {
  */
 #[inline]
 pub unsafe fn put_uint32_msb(s: *mut deflate_state, dw: u32) {
-    #[cfg(feature = "unaligned_ok")]
-    {
-        ((*s).pending_buf.add((*s).pending as usize) as *mut u32).write_unaligned(ZSWAP32!(dw));
-        (*s).pending += 4;
-    }
-    #[cfg(not(feature = "unaligned_ok"))]
-    {
-        put_byte!(s, (dw >> 24) & 0xff);
-        put_byte!(s, (dw >> 16) & 0xff);
-        put_byte!(s, (dw >> 8) & 0xff);
-        put_byte!(s, dw & 0xff);
-    }
+    #[cfg(target_endian = "little")]
+    let dw: u32 = ZSWAP32!(dw);
+    ((*s).pending_buf.add((*s).pending as usize) as *mut u32).write_unaligned(dw);
+    (*s).pending += 4;
 }
 
 /* ===========================================================================
@@ -401,29 +381,10 @@ pub unsafe fn put_uint32_msb(s: *mut deflate_state, dw: u32) {
  */
 #[inline]
 pub unsafe fn put_uint64(s: *mut deflate_state, lld: u64) {
-    #[cfg(feature = "unaligned64_ok")]
-    {
-        ((*s).pending_buf.add((*s).pending as usize) as *mut u64).write_unaligned(lld);
-        (*s).pending += 8;
-    }
-    #[cfg(all(not(feature = "unaligned64_ok"), feature = "unaligned_ok"))]
-    {
-        ((*s).pending_buf.add((*s).pending as usize) as *mut u32).write_unaligned((lld & 0xffffffff) as u32);
-        (*s).pending += 4;
-        ((*s).pending_buf.add((*s).pending as usize) as *mut u32).write_unaligned(((lld >> 32) & 0xffffffff) as u32);
-        (*s).pending += 4;
-    }
-    #[cfg(not(any(feature = "unaligned64_ok", feature = "unaligned_ok")))]
-    {
-        put_byte!(s, lld & 0xff);
-        put_byte!(s, (lld >> 8) & 0xff);
-        put_byte!(s, (lld >> 16) & 0xff);
-        put_byte!(s, (lld >> 24) & 0xff);
-        put_byte!(s, (lld >> 32) & 0xff);
-        put_byte!(s, (lld >> 40) & 0xff);
-        put_byte!(s, (lld >> 48) & 0xff);
-        put_byte!(s, (lld >> 56) & 0xff);
-    }
+    #[cfg(target_endian = "big")]
+    let lld: u64 = ZSWAP64!(lld);
+    ((*s).pending_buf.add((*s).pending as usize) as *mut u64).write_unaligned(lld);
+    (*s).pending += 8;
 }
 
 
