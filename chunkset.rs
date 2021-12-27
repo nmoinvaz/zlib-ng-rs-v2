@@ -7,7 +7,7 @@ use crate::zbuild::MIN;
 use core::ffi::{c_uchar, c_uint};
 use core::ptr::copy_nonoverlapping;
 
-// We need sizeof(chunk_t) to be 8, no matter what.
+/* Define 8 byte chunks differently depending on unaligned support */
 #[cfg(feature = "unaligned64_ok")]
 type chunk_t = u64;
 #[cfg(all(not(feature = "unaligned64_ok"), feature = "unaligned_ok"))]
@@ -58,26 +58,21 @@ unsafe fn chunkmemset_4(from: *mut u8, chunk: &mut chunk_t) {
     #[cfg(not(any(feature = "unaligned64_ok", feature = "unaligned_ok")))]
     {
         let chunkptr: *mut u8 = chunk as *mut chunk_t as *mut u8;
-        copy_nonoverlapping(from, chunkptr, 4);
-        copy_nonoverlapping(from, chunkptr.add(4), 4);
+        copy_nonoverlapping(from, chunkptr, size_of::<u32>());
+        copy_nonoverlapping(from, chunkptr.add(4), size_of::<u32>());
     }
 }
 
 #[inline(always)]
 unsafe fn chunkmemset_8(from: *mut u8, chunk: &mut chunk_t) {
-    #[cfg(feature = "unaligned64_ok")]
+    #[cfg(all(feature = "unaligned_ok", not(feature = "unaligned64_ok")))]
     {
-        *chunk = (from as *const u64).read_unaligned();
+        chunk.u32[0] = (from as *const u32).read_unaligned();
+        chunk.u32[1] = (from.add(4) as *const u32).read_unaligned();
     }
-    #[cfg(all(not(feature = "unaligned64_ok"), feature = "unaligned_ok"))]
+    #[cfg(not(all(feature = "unaligned_ok", not(feature = "unaligned64_ok"))))]
     {
-        let p: *const u32 = from as *const u32;
-        chunk.u32[0] = p.read_unaligned();
-        chunk.u32[1] = p.add(1).read_unaligned();
-    }
-    #[cfg(not(any(feature = "unaligned64_ok", feature = "unaligned_ok")))]
-    {
-        *chunk = *(from as *const chunk_t);
+        copy_nonoverlapping(from, chunk as *mut chunk_t as *mut u8, size_of::<u64>());
     }
 }
 
@@ -88,19 +83,7 @@ unsafe fn loadchunk(s: *const u8, chunk: &mut chunk_t) {
 
 #[inline(always)]
 unsafe fn storechunk(out: *mut u8, chunk: &mut chunk_t) {
-    #[cfg(feature = "unaligned64_ok")]
-    {
-        (out as *mut u64).write_unaligned(*chunk);
-    }
-    #[cfg(all(not(feature = "unaligned64_ok"), feature = "unaligned_ok"))]
-    {
-        (out as *mut u32).write_unaligned(chunk.u32[0]);
-        (out as *mut u32).add(1).write_unaligned(chunk.u32[1]);
-    }
-    #[cfg(not(any(feature = "unaligned64_ok", feature = "unaligned_ok")))]
-    {
-        *(out as *mut chunk_t) = *chunk;
-    }
+    copy_nonoverlapping(chunk as *const chunk_t as *const u8, out, size_of::<u64>());
 }
 
 chunkset_tpl!(chunksize_c, chunkcopy_c, chunkcopy_safe_c, chunkunroll_c, chunkmemset_c, chunkmemset_safe_c,
