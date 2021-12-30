@@ -125,9 +125,6 @@ unsafe fn deflate_params(fin: &mut dyn Read, fout: &mut dyn Write, read_buf_size
                 break;
             }
             CHECK_ERR!(err, "deflate");
-            if err != Z_OK {
-                break;
-            }
         }
     }
 
@@ -218,9 +215,6 @@ unsafe fn inflate_params(fin: &mut dyn Read, fout: &mut dyn Write, read_buf_size
                 break;
             }
             CHECK_ERR!(err, "inflate");
-            if err != Z_OK {
-                break;
-            }
         }
     }
 
