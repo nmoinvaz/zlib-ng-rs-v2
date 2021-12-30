@@ -306,7 +306,7 @@ pub unsafe extern "C" fn gzfwrite(buf: *const c_void, size: usize, nitems: usize
 
     /* compute bytes to read -- error on overflow */
     len = nitems.wrapping_mul(size);
-    if size != 0 && len / size != nitems {
+    if len / size != nitems {
         gz_error(state, Z_STREAM_ERROR, c"request does not fit in a size_t".as_ptr());
         return 0;
     }
