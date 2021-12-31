@@ -432,32 +432,31 @@ unsafe fn crc32_stub(crc: u32, buf: *const c_uchar, len: u64) -> u32 {
     let use_byfour: bool = size_of::<*const c_void>() == size_of::<isize>();
     let mut table: functable_s = functable.get();
     Assert!(size_of::<u64>() >= size_of::<usize>(), c"crc32_z takes size_t but internally we have a uint64_t len");
-    /* return a function pointer for optimized arches here after a capability test */
-
-    table.crc32 = crc32_generic;
-    cpu_check_features();
 
     if use_byfour {
         #[cfg(target_endian = "little")]
         {
             table.crc32 = crc32_little;
-            #[cfg(feature = "arm_acle_crc_hash")]
-            if crate::arm::arm_cpu_has_crc32 != 0 {
-                table.crc32 = crc32_acle;
-            }
         }
         #[cfg(target_endian = "big")]
         {
             table.crc32 = crc32_big;
-            #[cfg(feature = "s390_crc32_vx")]
-            if crate::s390::s390_cpu_has_vx != 0 {
-                table.crc32 = s390_crc32_vx;
-            }
         }
+    } else {
+        table.crc32 = crc32_generic;
+    }
+    cpu_check_features();
+    #[cfg(feature = "arm_acle_crc_hash")]
+    if crate::arm::arm_cpu_has_crc32 != 0 {
+        table.crc32 = crc32_acle;
     }
     #[cfg(feature = "power8_vsx_crc32")]
     if crate::power::power_cpu_has_arch_2_07 != 0 {
         table.crc32 = crc32_power8;
+    }
+    #[cfg(feature = "s390_crc32_vx")]
+    if crate::s390::s390_cpu_has_vx != 0 {
+        table.crc32 = s390_crc32_vx;
     }
 
     functable.set(table);
