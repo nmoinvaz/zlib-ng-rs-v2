@@ -466,7 +466,6 @@ unsafe fn crc32_stub(crc: u32, buf: *const c_uchar, len: u64) -> u32 {
 
 unsafe fn compare258_stub(src0: *const c_uchar, src1: *const c_uchar) -> u32 {
     let mut table: functable_s = functable.get();
-    table.compare258 = compare258_c;
 
     #[cfg(feature = "unaligned_ok")]
     {
@@ -491,6 +490,10 @@ unsafe fn compare258_stub(src0: *const c_uchar, src1: *const c_uchar) -> u32 {
             table.compare258 = compare258_unaligned_avx2;
         }
     }
+    #[cfg(not(feature = "unaligned_ok"))]
+    {
+        table.compare258 = compare258_c;
+    }
 
     functable.set(table);
     (table.compare258)(src0, src1)
@@ -498,7 +501,6 @@ unsafe fn compare258_stub(src0: *const c_uchar, src1: *const c_uchar) -> u32 {
 
 unsafe fn longest_match_stub(s: *mut deflate_state, cur_match: Pos) -> u32 {
     let mut table: functable_s = functable.get();
-    table.longest_match = longest_match_c;
 
     #[cfg(feature = "unaligned_ok")]
     {
@@ -523,6 +525,10 @@ unsafe fn longest_match_stub(s: *mut deflate_state, cur_match: Pos) -> u32 {
             table.longest_match = longest_match_unaligned_avx2;
         }
     }
+    #[cfg(not(feature = "unaligned_ok"))]
+    {
+        table.longest_match = longest_match_c;
+    }
 
     functable.set(table);
     (table.longest_match)(s, cur_match)
@@ -530,7 +536,6 @@ unsafe fn longest_match_stub(s: *mut deflate_state, cur_match: Pos) -> u32 {
 
 unsafe fn longest_match_slow_stub(s: *mut deflate_state, cur_match: Pos) -> u32 {
     let mut table: functable_s = functable.get();
-    table.longest_match_slow = longest_match_slow_c;
 
     #[cfg(feature = "unaligned_ok")]
     {
@@ -554,6 +559,10 @@ unsafe fn longest_match_slow_stub(s: *mut deflate_state, cur_match: Pos) -> u32 
         if x86_cpu_has_avx2 != 0 {
             table.longest_match_slow = longest_match_slow_unaligned_avx2;
         }
+    }
+    #[cfg(not(feature = "unaligned_ok"))]
+    {
+        table.longest_match_slow = longest_match_slow_c;
     }
 
     functable.set(table);
