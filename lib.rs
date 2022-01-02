@@ -10,8 +10,8 @@ pub mod zutil;
 mod adler32_p;
 mod adler32;
 #[cfg(feature = "x86_avx2_adler32")]
-#[path = "arch/x86/adler32_avx.rs"]
-mod adler32_avx;
+#[path = "arch/x86/adler32_avx2.rs"]
+mod adler32_avx2;
 #[cfg(feature = "x86_avx512_adler32")]
 #[path = "arch/x86/adler32_avx512.rs"]
 mod adler32_avx512;
@@ -50,16 +50,16 @@ mod chunkset_neon;
 #[path = "arch/power/chunkset_power8.rs"]
 mod chunkset_power8;
 #[cfg(feature = "x86_sse2_chunkset")]
-#[path = "arch/x86/chunkset_sse.rs"]
-mod chunkset_sse;
+#[path = "arch/x86/chunkset_sse2.rs"]
+mod chunkset_sse2;
 mod chunkset_tpl;
 mod compare258;
 #[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
-#[path = "arch/x86/compare258_avx.rs"]
-mod compare258_avx;
+#[path = "arch/x86/compare258_avx2.rs"]
+mod compare258_avx2;
 #[cfg(feature = "x86_sse42_cmp_str")]
-#[path = "arch/x86/compare258_sse.rs"]
-mod compare258_sse;
+#[path = "arch/x86/compare258_sse42.rs"]
+mod compare258_sse42;
 mod compress;
 mod crc32;
 mod crc32_comb;
@@ -134,8 +134,8 @@ mod insert_string_roll;
 #[path = "arch/arm/insert_string_acle.rs"]
 mod insert_string_acle;
 #[cfg(feature = "x86_sse42_crc_hash")]
-#[path = "arch/x86/insert_string_sse.rs"]
-mod insert_string_sse;
+#[path = "arch/x86/insert_string_sse42.rs"]
+mod insert_string_sse42;
 mod insert_string_tpl;
 mod match_tpl;
 #[cfg(any(feature = "ppc_features", feature = "power_features"))]
@@ -149,8 +149,8 @@ mod power_builtins;
 mod s390;
 mod slide_hash;
 #[cfg(feature = "x86_avx2")]
-#[path = "arch/x86/slide_hash_avx.rs"]
-mod slide_hash_avx;
+#[path = "arch/x86/slide_hash_avx2.rs"]
+mod slide_hash_avx2;
 #[cfg(all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon", feature = "arm_neon_slidehash"))]
 #[path = "arch/arm/slide_hash_neon.rs"]
 mod slide_hash_neon;
@@ -158,8 +158,8 @@ mod slide_hash_neon;
 #[path = "arch/power/slide_hash_power8.rs"]
 mod slide_hash_power8;
 #[cfg(feature = "x86_sse2")]
-#[path = "arch/x86/slide_hash_sse.rs"]
-mod slide_hash_sse;
+#[path = "arch/x86/slide_hash_sse2.rs"]
+mod slide_hash_sse2;
 #[cfg(feature = "ppc_vmx_slidehash")]
 #[path = "arch/power/slide_hash_vmx.rs"]
 mod slide_hash_vmx;

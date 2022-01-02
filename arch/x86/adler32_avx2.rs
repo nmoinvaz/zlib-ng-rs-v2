@@ -1,4 +1,4 @@
-/* adler32.rs -- compute the Adler-32 checksum of a data stream
+/* adler32_avx2.rs -- compute the Adler-32 checksum of a data stream
  * Copyright (C) 1995-2011 Mark Adler
  * Authors:
  *   Brian Bockelman <bockelman@gmail.com>
