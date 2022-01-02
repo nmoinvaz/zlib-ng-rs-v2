@@ -6,13 +6,20 @@ use crate::functable::functable;
 use crate::zutil::*;
 use core::ptr::copy_nonoverlapping;
 
-#[cfg_attr(target_pointer_width = "64", repr(C, align(16)))]
-#[cfg_attr(not(target_pointer_width = "64"), repr(C))]
+pub const CRC32_FOLD_BUFFER_SIZE: usize = 16 * 5;
+/* size_of::<__m128i>() * (4 folds & 1 partial fold) */
+
+#[repr(C)]
 #[derive(Clone, Copy)]
 pub struct crc32_fold {
-    pub fold: [u32; 4 * 5],
+    pub fold: [u8; CRC32_FOLD_BUFFER_SIZE],
     pub value: u32,
 }
+
+/* a field of this type aligns the field after it to 16 bytes */
+#[repr(C, align(16))]
+#[derive(Clone, Copy)]
+pub struct align16;
 
 pub unsafe fn crc32_fold_reset_c(crc: *mut crc32_fold) -> u32 {
     (*crc).value = CRC32_INITIAL_VALUE;

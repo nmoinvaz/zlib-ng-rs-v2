@@ -10,6 +10,8 @@
 
 #[cfg(feature = "arm_features")]
 use crate::arm::arm_check_features;
+#[cfg(target_pointer_width = "64")]
+use crate::crc32_fold::align16;
 use crate::crc32_fold::crc32_fold;
 use crate::deflate_fast::deflate_fast;
 use crate::deflate_huff::deflate_huff;
@@ -224,6 +226,8 @@ pub struct deflate_state {
 
     pub nice_match: c_int, /* Stop searching when current match exceeds this */
 
+    #[cfg(target_pointer_width = "64")]
+    pub crc_align: align16,
     /* The memory comes from the application, and 32-bit allocators align it to 8 bytes only */
     #[cfg(not(target_pointer_width = "64"))]
     pub crc_align: [u32; 2],
