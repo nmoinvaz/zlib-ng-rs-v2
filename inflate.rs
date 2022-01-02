@@ -12,7 +12,7 @@
 use crate::arm::arm_check_features;
 #[cfg(not(feature = "no_gzip"))]
 use crate::crc32::crc32;
-use crate::crc32_fold::crc32_fold;
+use crate::crc32_fold::{align16, crc32_fold};
 use crate::functable::*;
 use crate::inffast::*;
 use crate::inffixed_tbl::*;
@@ -117,6 +117,7 @@ pub struct inflate_state {
     pub wnext: u32,             /* window write index */
     pub window: *mut c_uchar,   /* allocated sliding window, if needed */
 
+    pub crc_align: align16,
     pub crc_fold: crc32_fold,
 
         /* bit accumulator */
