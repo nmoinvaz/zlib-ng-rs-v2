@@ -9,7 +9,7 @@
 
 use crate::adler32::adler32_c;
 #[cfg(feature = "x86_avx2_adler32")]
-use crate::adler32_avx::adler32_avx2;
+use crate::adler32_avx2::adler32_avx2;
 #[cfg(feature = "x86_avx512_adler32")]
 use crate::adler32_avx512::adler32_avx512;
 #[cfg(feature = "x86_avx512vnni_adler32")]
@@ -32,12 +32,12 @@ use crate::chunkset_neon::*;
 #[cfg(feature = "power8_vsx_chunkset")]
 use crate::chunkset_power8::*;
 #[cfg(feature = "x86_sse2_chunkset")]
-use crate::chunkset_sse::*;
+use crate::chunkset_sse2::*;
 use crate::compare258::*;
 #[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", all(feature = "x86_features", target_env = "msvc"))))]
-use crate::compare258_avx::{compare258_unaligned_avx2, longest_match_slow_unaligned_avx2, longest_match_unaligned_avx2};
+use crate::compare258_avx2::{compare258_unaligned_avx2, longest_match_slow_unaligned_avx2, longest_match_unaligned_avx2};
 #[cfg(feature = "x86_sse42_cmp_str")]
-use crate::compare258_sse::{compare258_unaligned_sse4, longest_match_slow_unaligned_sse4, longest_match_unaligned_sse4};
+use crate::compare258_sse42::{compare258_unaligned_sse4, longest_match_slow_unaligned_sse4, longest_match_unaligned_sse4};
 #[cfg(target_endian = "big")]
 use crate::crc32::crc32_big;
 #[cfg(target_endian = "little")]
@@ -56,16 +56,16 @@ use crate::insert_string::{insert_string_c, quick_insert_string_c, update_hash_c
 #[cfg(feature = "arm_acle_crc_hash")]
 use crate::insert_string_acle::{insert_string_acle, quick_insert_string_acle, update_hash_acle};
 #[cfg(feature = "x86_sse42_crc_hash")]
-use crate::insert_string_sse::{insert_string_sse4, quick_insert_string_sse4, update_hash_sse4};
+use crate::insert_string_sse42::{insert_string_sse4, quick_insert_string_sse4, update_hash_sse4};
 #[cfg(feature = "x86_avx2")]
-use crate::slide_hash_avx::slide_hash_avx2;
+use crate::slide_hash_avx2::slide_hash_avx2;
 use crate::slide_hash::slide_hash_c;
 #[cfg(all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon", feature = "arm_neon_slidehash"))]
 use crate::slide_hash_neon::slide_hash_neon;
 #[cfg(feature = "power8_vsx_slidehash")]
 use crate::slide_hash_power8::slide_hash_power8;
 #[cfg(feature = "x86_sse2")]
-use crate::slide_hash_sse::slide_hash_sse2;
+use crate::slide_hash_sse2::slide_hash_sse2;
 #[cfg(feature = "ppc_vmx_slidehash")]
 use crate::slide_hash_vmx::slide_hash_vmx;
 #[cfg(feature = "x86_features")]
