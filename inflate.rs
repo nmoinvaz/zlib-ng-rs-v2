@@ -12,6 +12,8 @@
 use crate::arm::arm_check_features;
 #[cfg(not(feature = "no_gzip"))]
 use crate::crc32::crc32;
+#[cfg(target_pointer_width = "64")]
+use crate::crc32_fold::align16;
 use crate::crc32_fold::crc32_fold;
 use crate::functable::*;
 use crate::inffast::*;
@@ -117,6 +119,8 @@ pub struct inflate_state {
     pub wnext: u32,             /* window write index */
     pub window: *mut c_uchar,   /* allocated sliding window, if needed */
 
+    #[cfg(target_pointer_width = "64")]
+    pub crc_align: align16,
     /* The memory comes from the application, and 32-bit allocators align it to 8 bytes only */
     #[cfg(not(target_pointer_width = "64"))]
     pub crc_align: [u32; 1],
