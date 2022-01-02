@@ -10,7 +10,7 @@
 
 #[cfg(feature = "arm_features")]
 use crate::arm::arm_check_features;
-use crate::crc32_fold::crc32_fold;
+use crate::crc32_fold::{align16, crc32_fold};
 use crate::deflate_fast::deflate_fast;
 use crate::deflate_huff::deflate_huff;
 #[cfg(not(feature = "no_medium_strategy"))]
@@ -224,6 +224,7 @@ pub struct deflate_state {
 
     pub nice_match: c_int, /* Stop searching when current match exceeds this */
 
+    pub crc_align: align16,
     pub crc_fold: crc32_fold,
 
                 /* used by trees.rs: */
