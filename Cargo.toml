@@ -75,44 +75,44 @@ name = "inflate_adler32"
 path = "test/inflate_adler32.rs"
 
 [[bin]]
-name = "checksum_fuzzer"
-path = "test/fuzz/checksum_fuzzer.rs"
+name = "fuzzer_checksum"
+path = "test/fuzz/fuzzer_checksum.rs"
 test = false
 required-features = ["with_fuzzers", "with_gzfileop"]
 
 [[bin]]
-name = "compress_fuzzer"
-path = "test/fuzz/compress_fuzzer.rs"
+name = "fuzzer_compress"
+path = "test/fuzz/fuzzer_compress.rs"
 test = false
 required-features = ["with_fuzzers", "with_gzfileop"]
 
 [[bin]]
-name = "example_small_fuzzer"
-path = "test/fuzz/example_small_fuzzer.rs"
+name = "fuzzer_example_small"
+path = "test/fuzz/fuzzer_example_small.rs"
 test = false
 required-features = ["with_fuzzers", "with_gzfileop"]
 
 [[bin]]
-name = "example_large_fuzzer"
-path = "test/fuzz/example_large_fuzzer.rs"
+name = "fuzzer_example_large"
+path = "test/fuzz/fuzzer_example_large.rs"
 test = false
 required-features = ["with_fuzzers", "with_gzfileop"]
 
 [[bin]]
-name = "example_flush_fuzzer"
-path = "test/fuzz/example_flush_fuzzer.rs"
+name = "fuzzer_example_flush"
+path = "test/fuzz/fuzzer_example_flush.rs"
 test = false
 required-features = ["with_fuzzers", "with_gzfileop"]
 
 [[bin]]
-name = "example_dict_fuzzer"
-path = "test/fuzz/example_dict_fuzzer.rs"
+name = "fuzzer_example_dict"
+path = "test/fuzz/fuzzer_example_dict.rs"
 test = false
 required-features = ["with_fuzzers", "with_gzfileop"]
 
 [[bin]]
-name = "minigzip_fuzzer"
-path = "test/fuzz/minigzip_fuzzer.rs"
+name = "fuzzer_minigzip"
+path = "test/fuzz/fuzzer_minigzip.rs"
 test = false
 required-features = ["with_fuzzers", "with_gzfileop"]
 
