@@ -9,9 +9,7 @@
  */
 
 use crate::cpu_features::cpu_check_features;
-#[cfg(target_pointer_width = "64")]
-use crate::crc32_fold::align16;
-use crate::crc32_fold::crc32_fold;
+use crate::crc32_fold::{align16, crc32_fold};
 use crate::deflate_fast::deflate_fast;
 use crate::deflate_huff::deflate_huff;
 #[cfg(not(feature = "no_medium_strategy"))]
@@ -222,11 +220,7 @@ pub struct deflate_state {
 
     pub nice_match: c_int, /* Stop searching when current match exceeds this */
 
-    #[cfg(target_pointer_width = "64")]
     pub crc_align: align16,
-    /* The memory comes from the application, and 32-bit allocators align it to 8 bytes only */
-    #[cfg(not(target_pointer_width = "64"))]
-    pub crc_align: [u32; 2],
     pub crc_fold: crc32_fold,
 
                 /* used by trees.rs: */
@@ -298,8 +292,6 @@ pub struct deflate_state {
     /* Reserved for future use and alignment purposes */
     pub reserved: [i32; 11],
 }
-#[cfg(not(target_pointer_width = "64"))]
-const _: () = assert!(core::mem::offset_of!(deflate_state, crc_fold) % 16 == 0);
 
 impl deflate_state {
     pub fn max_insert_length(&self) -> c_uint {
