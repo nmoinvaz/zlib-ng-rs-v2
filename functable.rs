@@ -18,6 +18,8 @@ use crate::adler32_avx512_vnni::adler32_avx512_vnni;
 use crate::adler32_neon::adler32_neon;
 #[cfg(feature = "power8_vsx_adler32")]
 use crate::adler32_power8::adler32_power8;
+#[cfg(feature = "x86_sse41_adler32")]
+use crate::adler32_sse41::adler32_sse41;
 #[cfg(feature = "x86_ssse3_adler32")]
 use crate::adler32_ssse3::adler32_ssse3;
 #[cfg(feature = "ppc_vmx_adler32")]
@@ -208,6 +210,10 @@ unsafe fn adler32_stub(adler: u32, buf: *const c_uchar, len: usize) -> u32 {
     #[cfg(feature = "x86_ssse3_adler32")]
     if x86_cpu_has_ssse3 != 0 {
         table.adler32 = adler32_ssse3;
+    }
+    #[cfg(feature = "x86_sse41_adler32")]
+    if x86_cpu_has_sse41 != 0 {
+        table.adler32 = adler32_sse41;
     }
     #[cfg(feature = "x86_avx2_adler32")]
     if x86_cpu_has_avx2 != 0 {
