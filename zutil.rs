@@ -9,6 +9,7 @@
  */
 
 use core::ffi::{CStr, c_char, c_int, c_uint, c_ulong, c_void};
+use core::ptr::null_mut;
 
 pub use crate::zbuild::*;
 pub use crate::zlib::*;
@@ -99,14 +100,17 @@ pub unsafe fn errno() -> *mut c_int {
     errno_location()
 }
 
+pub type zng_calloc_func = unsafe extern "C" fn(opaque: *mut c_void, items: c_uint, size: c_uint) -> *mut c_void;
+pub type zng_cfree_func = unsafe extern "C" fn(opaque: *mut c_void, ptr: *mut c_void);
+
 macro_rules! ZALLOC {
     ($strm:expr, $items:expr, $size:expr) => {
-        (*$strm).zalloc.unwrap()((*$strm).opaque, $items as core::ffi::c_uint, $size as core::ffi::c_uint)
+        $crate::zutil::zng_calloc_aligned((*$strm).zalloc.unwrap(), (*$strm).opaque, $items as core::ffi::c_uint, $size as core::ffi::c_uint, 64)
     };
 }
 macro_rules! ZFREE {
     ($strm:expr, $addr:expr) => {
-        (*$strm).zfree.unwrap()((*$strm).opaque, $addr as *mut core::ffi::c_void)
+        $crate::zutil::zng_cfree_aligned((*$strm).zfree.unwrap(), (*$strm).opaque, $addr as *mut core::ffi::c_void)
     };
 }
 macro_rules! TRY_FREE {
@@ -222,4 +226,47 @@ pub unsafe extern "C" fn zng_calloc(opaque: *mut c_void, items: c_uint, size: c_
 
 pub unsafe extern "C" fn zng_cfree(opaque: *mut c_void, ptr: *mut c_void) {
     zng_free(ptr);
+}
+
+/* Since we support custom memory allocators, some which might not align memory as we expect,
+ * we have to ask for extra memory and return an aligned pointer. */
+pub unsafe fn zng_calloc_aligned(zalloc: zng_calloc_func, opaque: *mut c_void, items: c_uint, size: c_uint, align: c_uint) -> *mut c_void {
+    let mut return_ptr: usize;
+    let original_ptr: usize;
+    let (alloc_size, align_diff): (i32, i32);
+    let ptr: *mut c_void;
+
+    /* Allocate enough memory for proper alignment and to store the original memory pointer */
+    alloc_size = (size_of::<*mut c_void>() as c_uint + (items * size) + align) as i32;
+    ptr = zalloc(opaque, 1, alloc_size as c_uint);
+    if ptr.is_null() {
+        return null_mut();
+    }
+
+    /* Calculate return pointer address with space enough to store original pointer */
+    align_diff = (align as usize - (ptr as usize % align as usize)) as i32;
+    return_ptr = ptr as usize + align_diff as usize;
+    if (align_diff as usize) < size_of::<*mut c_void>() {
+        return_ptr += align as usize;
+    }
+
+    /* Store the original pointer for free() */
+    original_ptr = return_ptr - size_of::<*mut c_void>();
+    *ptr.with_addr(original_ptr).cast::<*mut c_void>() = ptr;
+
+    /* Return properly aligned pointer in allocation */
+    ptr.with_addr(return_ptr)
+}
+
+pub unsafe fn zng_cfree_aligned(zfree: zng_cfree_func, opaque: *mut c_void, ptr: *mut c_void) {
+    if ptr.is_null() {
+        return;
+    }
+
+    /* Calculate offset to original memory allocation pointer */
+    let original_ptr = ptr.wrapping_byte_sub(size_of::<*mut c_void>());
+    let free_ptr: *mut c_void = *(original_ptr as *mut *mut c_void);
+
+    /* Free original memory allocation */
+    zfree(opaque, free_ptr);
 }
