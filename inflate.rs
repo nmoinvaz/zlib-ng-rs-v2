@@ -11,9 +11,7 @@
 use crate::cpu_features::cpu_check_features;
 #[cfg(not(feature = "no_gzip"))]
 use crate::crc32::crc32;
-#[cfg(target_pointer_width = "64")]
-use crate::crc32_fold::align16;
-use crate::crc32_fold::crc32_fold;
+use crate::crc32_fold::{align16, crc32_fold};
 use crate::functable::*;
 use crate::inffast::*;
 use crate::inffixed_tbl::*;
@@ -116,11 +114,7 @@ pub struct inflate_state {
     pub wnext: u32,             /* window write index */
     pub window: *mut c_uchar,   /* allocated sliding window, if needed */
 
-    #[cfg(target_pointer_width = "64")]
     pub crc_align: align16,
-    /* The memory comes from the application, and 32-bit allocators align it to 8 bytes only */
-    #[cfg(not(target_pointer_width = "64"))]
-    pub crc_align: [u32; 1],
     pub crc_fold: crc32_fold,
 
         /* bit accumulator */
@@ -150,8 +144,6 @@ pub struct inflate_state {
     pub was: c_uint,            /* initial length of match */
     pub chunksize: u32,         /* size of memory copying chunk */
 }
-#[cfg(not(target_pointer_width = "64"))]
-const _: () = assert!(core::mem::offset_of!(inflate_state, crc_fold) % 16 == 0);
 
 /* inflate.rs -- zlib decompression
  * Copyright (C) 1995-2016 Mark Adler
