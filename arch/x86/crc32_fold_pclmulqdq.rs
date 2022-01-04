@@ -293,11 +293,10 @@ unsafe fn partial_fold(
 #[inline]
 #[target_feature(enable = "pclmulqdq,sse4.2")]
 unsafe fn crc32_fold_load(fold: *const __m128i, fold0: &mut __m128i, fold1: &mut __m128i, fold2: &mut __m128i, fold3: &mut __m128i) {
-    /* 32-bit allocators align the state to 8 bytes only */
-    *fold0 = _mm_loadu_si128(fold);
-    *fold1 = _mm_loadu_si128(fold.add(1));
-    *fold2 = _mm_loadu_si128(fold.add(2));
-    *fold3 = _mm_loadu_si128(fold.add(3));
+    *fold0 = _mm_load_si128(fold);
+    *fold1 = _mm_load_si128(fold.add(1));
+    *fold2 = _mm_load_si128(fold.add(2));
+    *fold3 = _mm_load_si128(fold.add(3));
 }
 
 #[inline]
@@ -312,7 +311,7 @@ unsafe fn crc32_fold_save(fold: *mut __m128i, fold0: __m128i, fold1: __m128i, fo
 #[inline]
 #[target_feature(enable = "pclmulqdq,sse4.2")]
 unsafe fn crc32_fold_save_partial(fold: *mut __m128i, foldp: __m128i) {
-    _mm_storeu_si128(fold.add(4), foldp);
+    _mm_store_si128(fold.add(4), foldp);
 }
 
 #[target_feature(enable = "pclmulqdq,sse4.2")]
