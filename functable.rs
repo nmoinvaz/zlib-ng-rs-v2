@@ -38,7 +38,6 @@ use crate::compare258_avx::{compare258_unaligned_avx2, longest_match_slow_unalig
 use crate::compare258_sse::{compare258_unaligned_sse4, longest_match_slow_unaligned_sse4, longest_match_unaligned_sse4};
 #[cfg(target_endian = "big")]
 use crate::crc32::crc32_big;
-use crate::crc32::crc32_generic;
 #[cfg(target_endian = "little")]
 use crate::crc32::crc32_little;
 #[cfg(feature = "arm_acle_crc_hash")]
@@ -69,7 +68,7 @@ use crate::slide_hash_sse::slide_hash_sse2;
 use crate::slide_hash_vmx::slide_hash_vmx;
 #[cfg(feature = "x86_features")]
 use crate::x86::*;
-use core::ffi::{c_int, c_uchar, c_uint, c_void};
+use core::ffi::{c_int, c_uchar, c_uint};
 use std::cell::Cell;
 
 #[derive(Clone, Copy)]
@@ -429,21 +428,16 @@ unsafe fn chunkmemset_safe_stub(out: *mut u8, dist: c_uint, len: c_uint, left: c
 }
 
 unsafe fn crc32_stub(crc: u32, buf: *const c_uchar, len: u64) -> u32 {
-    let use_byfour: bool = size_of::<*const c_void>() == size_of::<isize>();
     let mut table: functable_s = functable.get();
     Assert!(size_of::<u64>() >= size_of::<usize>(), c"crc32_z takes size_t but internally we have a uint64_t len");
 
-    if use_byfour {
-        #[cfg(target_endian = "little")]
-        {
-            table.crc32 = crc32_little;
-        }
-        #[cfg(target_endian = "big")]
-        {
-            table.crc32 = crc32_big;
-        }
-    } else {
-        table.crc32 = crc32_generic;
+    #[cfg(target_endian = "little")]
+    {
+        table.crc32 = crc32_little;
+    }
+    #[cfg(target_endian = "big")]
+    {
+        table.crc32 = crc32_big;
     }
     cpu_check_features();
     #[cfg(feature = "arm_acle_crc_hash")]
