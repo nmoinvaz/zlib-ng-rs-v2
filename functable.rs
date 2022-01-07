@@ -10,6 +10,10 @@
 use crate::adler32::adler32_c;
 #[cfg(feature = "x86_avx2_adler32")]
 use crate::adler32_avx::adler32_avx2;
+#[cfg(feature = "x86_avx512_adler32")]
+use crate::adler32_avx512::adler32_avx512;
+#[cfg(feature = "x86_avx512vnni_adler32")]
+use crate::adler32_avx512_vnni::adler32_avx512_vnni;
 #[cfg(feature = "arm_neon_adler32")]
 use crate::adler32_neon::adler32_neon;
 #[cfg(feature = "power8_vsx_adler32")]
@@ -209,6 +213,14 @@ unsafe fn adler32_stub(adler: u32, buf: *const c_uchar, len: usize) -> u32 {
     #[cfg(feature = "x86_avx2_adler32")]
     if x86_cpu_has_avx2 != 0 {
         table.adler32 = adler32_avx2;
+    }
+    #[cfg(feature = "x86_avx512_adler32")]
+    if x86_cpu_has_avx512 != 0 && x86_cpu_well_suited_avx512 != 0 {
+        table.adler32 = adler32_avx512;
+    }
+    #[cfg(feature = "x86_avx512vnni_adler32")]
+    if x86_cpu_has_avx512vnni != 0 && x86_cpu_well_suited_avx512 != 0 {
+        table.adler32 = adler32_avx512_vnni;
     }
     #[cfg(feature = "ppc_vmx_adler32")]
     if crate::power::power_cpu_has_altivec != 0 {

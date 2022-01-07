@@ -6,6 +6,19 @@ macro(check_acle_intrinsics)
     check_target_feature(crc HAVE_ACLE_INTRIN)
 endmacro()
 
+macro(check_avx512_intrinsics)
+    # Check whether compiler supports AVX512 intrinsics
+    check_target_feature(avx512f,avx512dq,avx512bw,avx512vl,bmi2 HAVE_AVX512_INTRIN)
+
+    # Evidently both GCC and clang were late to implementing these
+    check_target_feature(avx512f,avx512dq,avx512bw,avx512vl,bmi2 HAVE_MASK_INTRIN)
+endmacro()
+
+macro(check_avx512vnni_intrinsics)
+    # Check whether compiler supports AVX512vnni intrinsics
+    check_target_feature(avx512f,avx512dq,avx512bw,avx512vl,avx512vnni,bmi2 HAVE_AVX512VNNI_INTRIN)
+endmacro()
+
 macro(check_avx2_intrinsics)
     # Check whether compiler supports AVX2 intrinics
     check_target_feature(avx2,bmi2 HAVE_AVX2_INTRIN)
