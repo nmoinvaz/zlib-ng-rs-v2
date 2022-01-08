@@ -1,5 +1,4 @@
-/*
- * x86 feature check
+/* x86.rs - x86 feature check
  *
  * Copyright (C) 2013 Intel Corporation. All rights reserved.
  * Author:
@@ -8,7 +7,7 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
- /* cpu.rs -- check for CPU features
+ /* x86.rs -- check for CPU features
  * Copyright (C) 2013 Intel Corporation Jim Kukunas
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */

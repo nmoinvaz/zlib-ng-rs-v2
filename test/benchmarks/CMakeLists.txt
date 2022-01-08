@@ -1,0 +1,20 @@
+cmake_minimum_required(VERSION 4.4)
+
+include(FeatureSummary)
+
+set(PROGRAM_SRCS
+    benchmark_adler32.rs
+    benchmark_compare256.rs
+    benchmark_crc32.rs
+    benchmark_slidehash.rs
+)
+add_executable(benchmark_zlib benchmark_main.rs)
+list(TRANSFORM PROGRAM_SRCS PREPEND ${CMAKE_CURRENT_SOURCE_DIR}/)
+set_target_properties(benchmark_zlib PROPERTIES LINK_DEPENDS "${PROGRAM_SRCS}")
+
+target_link_libraries(benchmark_zlib zlibcrate)
+
+if(ZLIB_ENABLE_TESTS)
+    add_test(NAME benchmark_zlib
+        COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:benchmark_zlib>)
+endif()
