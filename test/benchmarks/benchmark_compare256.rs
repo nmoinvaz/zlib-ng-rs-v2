@@ -1,0 +1,74 @@
+/* benchmark_compare256.rs -- benchmark compare256 variants
+ * Copyright (C) 2022 Nathan Moinvaziri
+ * For conditions of distribution and use, see copyright notice in zlib.rs
+ */
+
+use crate::{Benchmark, Fixture, State, range};
+use std::ffi::c_uchar;
+use std::hint::black_box;
+use z::cpu_features::*;
+use z::zutil_p::*;
+
+const MAX_COMPARE_SIZE: usize = 256;
+
+type compare256_func = unsafe fn(src0: *const c_uchar, src1: *const c_uchar) -> u32;
+
+struct compare256 {
+    str1: *mut u8,
+    str2: *mut u8,
+}
+
+impl Fixture for compare256 {
+    unsafe fn new(state: &State) -> Self {
+        let str1 = zng_alloc(MAX_COMPARE_SIZE) as *mut u8;
+        assert!(!str1.is_null());
+        str1.write_bytes(b'a', MAX_COMPARE_SIZE);
+
+        let str2 = zng_alloc(MAX_COMPARE_SIZE) as *mut u8;
+        assert!(!str2.is_null());
+        str2.write_bytes(b'a', MAX_COMPARE_SIZE);
+        compare256 { str1, str2 }
+    }
+
+    unsafe fn tear_down(&mut self, state: &State) {
+        zng_free(self.str1 as _);
+        zng_free(self.str2 as _);
+    }
+}
+
+impl compare256 {
+    unsafe fn bench(&mut self, state: &mut State, compare256: compare256_func) {
+        let match_len: i32 = state.range() as i32;
+        let mut len: u32 = 0;
+
+        *self.str2.add(match_len as usize) = 0;
+        state.iterate(|| len = compare256(self.str1, self.str2));
+        *self.str2.add(match_len as usize) = b'a';
+
+        black_box(len);
+    }
+}
+
+macro_rules! BENCHMARK_COMPARE256 {
+    ($list:expr, $name:ident, $fptr:expr, $support_flag:expr) => {
+        BENCHMARK_F!($list, compare256, $name, $fptr, $support_flag != 0, range(8, 1, MAX_COMPARE_SIZE as i64))
+    };
+}
+
+pub fn register(list: &mut Vec<Benchmark>) {
+    BENCHMARK_COMPARE256!(list, c, compare256_c, 1);
+
+    #[cfg(feature = "unaligned_ok")]
+    {
+        BENCHMARK_COMPARE256!(list, unaligned_16, compare256_unaligned_16, 1);
+        #[cfg(any(feature = "have_builtin_ctz", target_env = "msvc"))]
+        BENCHMARK_COMPARE256!(list, unaligned_32, compare256_unaligned_32, 1);
+        #[cfg(all(feature = "unaligned64_ok", any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64"))))]
+        BENCHMARK_COMPARE256!(list, unaligned_64, compare256_unaligned_64, 1);
+    }
+
+    #[cfg(feature = "x86_sse42_cmp_str")]
+    BENCHMARK_COMPARE256!(list, unaligned_sse4, compare256_unaligned_sse4, x86_cpu_has_sse42);
+    #[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
+    BENCHMARK_COMPARE256!(list, unaligned_avx2, compare256_unaligned_avx2, x86_cpu_has_avx2);
+}
