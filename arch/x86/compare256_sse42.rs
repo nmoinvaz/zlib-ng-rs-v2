@@ -1,4 +1,4 @@
-/* compare258_sse42.rs -- SSE4.2 version of compare258
+/* compare256_sse42.rs -- SSE4.2 version of compare256
  *
  * Copyright (C) 2013 Intel Corporation. All rights reserved.
  * Authors:
@@ -62,19 +62,9 @@ unsafe fn compare256_unaligned_sse4_static(mut src0: *const c_uchar, mut src1: *
     256
 }
 
-#[inline]
 #[target_feature(enable = "sse4.2")]
-unsafe fn compare258_unaligned_sse4_static(src0: *const c_uchar, src1: *const c_uchar) -> u32 {
-    if (src0 as *const u16).read_unaligned() != (src1 as *const u16).read_unaligned() {
-        return (*src0 == *src1) as u32;
-    }
-
-    compare256_unaligned_sse4_static(src0.add(2), src1.add(2)) + 2
-}
-
-#[target_feature(enable = "sse4.2")]
-pub unsafe fn compare258_unaligned_sse4(src0: *const c_uchar, src1: *const c_uchar) -> u32 {
-    compare258_unaligned_sse4_static(src0, src1)
+pub unsafe fn compare256_unaligned_sse4(src0: *const c_uchar, src1: *const c_uchar) -> u32 {
+    compare256_unaligned_sse4_static(src0, src1)
 }
 
 match_tpl!(#[target_feature(enable = "sse4.2")] longest_match_unaligned_sse4, compare256_unaligned_sse4_static, false);
