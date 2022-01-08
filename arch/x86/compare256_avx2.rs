@@ -1,4 +1,4 @@
-/* compare258_avx2.rs -- AVX2 version of compare258
+/* compare256_avx2.rs -- AVX2 version of compare256
  * Copyright Mika T. Lindqvist  <postmaster@raasu.org>
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
@@ -54,19 +54,9 @@ unsafe fn compare256_unaligned_avx2_static(mut src0: *const c_uchar, mut src1: *
     256
 }
 
-#[inline]
 #[target_feature(enable = "avx2")]
-unsafe fn compare258_unaligned_avx2_static(src0: *const c_uchar, src1: *const c_uchar) -> u32 {
-    if (src0 as *const u16).read_unaligned() != (src1 as *const u16).read_unaligned() {
-        return (*src0 == *src1) as u32;
-    }
-
-    compare256_unaligned_avx2_static(src0.add(2), src1.add(2)) + 2
-}
-
-#[target_feature(enable = "avx2")]
-pub unsafe fn compare258_unaligned_avx2(src0: *const c_uchar, src1: *const c_uchar) -> u32 {
-    compare258_unaligned_avx2_static(src0, src1)
+pub unsafe fn compare256_unaligned_avx2(src0: *const c_uchar, src1: *const c_uchar) -> u32 {
+    compare256_unaligned_avx2_static(src0, src1)
 }
 
 match_tpl!(#[target_feature(enable = "avx2")] longest_match_unaligned_avx2, compare256_unaligned_avx2_static, false);
