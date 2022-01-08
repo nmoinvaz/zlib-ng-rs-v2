@@ -33,11 +33,11 @@ use crate::chunkset_neon::*;
 use crate::chunkset_power8::*;
 #[cfg(feature = "x86_sse2_chunkset")]
 use crate::chunkset_sse2::*;
-use crate::compare258::*;
+use crate::compare256::*;
 #[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", all(feature = "x86_features", target_env = "msvc"))))]
-use crate::compare258_avx2::{compare258_unaligned_avx2, longest_match_slow_unaligned_avx2, longest_match_unaligned_avx2};
+use crate::compare256_avx2::{compare256_unaligned_avx2, longest_match_slow_unaligned_avx2, longest_match_unaligned_avx2};
 #[cfg(feature = "x86_sse42_cmp_str")]
-use crate::compare258_sse42::{compare258_unaligned_sse4, longest_match_slow_unaligned_sse4, longest_match_unaligned_sse4};
+use crate::compare256_sse42::{compare256_unaligned_sse4, longest_match_slow_unaligned_sse4, longest_match_unaligned_sse4};
 use crate::crc32::crc32_byfour;
 #[cfg(feature = "arm_acle_crc_hash")]
 use crate::crc32_acle::crc32_acle;
@@ -81,7 +81,7 @@ pub struct functable_s {
     pub crc32_fold_copy: unsafe fn(crc: *mut crc32_fold, dst: *mut u8, src: *const u8, len: usize),
     pub crc32_fold_final: unsafe fn(crc: *mut crc32_fold) -> u32,
     pub slide_hash: unsafe fn(s: *mut deflate_state),
-    pub compare258: unsafe fn(src0: *const c_uchar, src1: *const c_uchar) -> u32,
+    pub compare256: unsafe fn(src0: *const c_uchar, src1: *const c_uchar) -> u32,
     pub longest_match: unsafe fn(s: *mut deflate_state, cur_match: Pos) -> u32,
     pub longest_match_slow: unsafe fn(s: *mut deflate_state, cur_match: Pos) -> u32,
     pub chunksize: unsafe fn() -> u32,
@@ -453,39 +453,39 @@ unsafe fn crc32_stub(crc: u32, buf: *const c_uchar, len: u64) -> u32 {
     (table.crc32)(crc, buf, len)
 }
 
-unsafe fn compare258_stub(src0: *const c_uchar, src1: *const c_uchar) -> u32 {
+unsafe fn compare256_stub(src0: *const c_uchar, src1: *const c_uchar) -> u32 {
     let mut table: functable_s = functable.get();
 
     #[cfg(feature = "unaligned_ok")]
     {
         #[cfg(all(feature = "unaligned64_ok", any(feature = "have_builtin_ctzll", all(feature = "x86_features", target_env = "msvc", target_arch = "x86_64"))))]
         {
-            table.compare258 = compare258_unaligned_64;
+            table.compare256 = compare256_unaligned_64;
         }
         #[cfg(all(any(feature = "have_builtin_ctz", all(feature = "x86_features", target_env = "msvc")), not(all(feature = "unaligned64_ok", any(feature = "have_builtin_ctzll", all(feature = "x86_features", target_env = "msvc", target_arch = "x86_64"))))))]
         {
-            table.compare258 = compare258_unaligned_32;
+            table.compare256 = compare256_unaligned_32;
         }
         #[cfg(not(any(any(feature = "have_builtin_ctz", all(feature = "x86_features", target_env = "msvc")), all(feature = "unaligned64_ok", any(feature = "have_builtin_ctzll", all(feature = "x86_features", target_env = "msvc", target_arch = "x86_64"))))))]
         {
-            table.compare258 = compare258_unaligned_16;
+            table.compare256 = compare256_unaligned_16;
         }
         #[cfg(feature = "x86_sse42_cmp_str")]
         if x86_cpu_has_sse42 != 0 {
-            table.compare258 = compare258_unaligned_sse4;
+            table.compare256 = compare256_unaligned_sse4;
         }
         #[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", all(feature = "x86_features", target_env = "msvc"))))]
         if x86_cpu_has_avx2 != 0 {
-            table.compare258 = compare258_unaligned_avx2;
+            table.compare256 = compare256_unaligned_avx2;
         }
     }
     #[cfg(not(feature = "unaligned_ok"))]
     {
-        table.compare258 = compare258_c;
+        table.compare256 = compare256_c;
     }
 
     functable.set(table);
-    (table.compare258)(src0, src1)
+    (table.compare256)(src0, src1)
 }
 
 unsafe fn longest_match_stub(s: *mut deflate_state, cur_match: Pos) -> u32 {
@@ -569,7 +569,7 @@ const functable_init: functable_s = functable_s {
     crc32_fold_copy: crc32_fold_copy_stub,
     crc32_fold_final: crc32_fold_final_stub,
     slide_hash: slide_hash_stub,
-    compare258: compare258_stub,
+    compare256: compare256_stub,
     longest_match: longest_match_stub,
     longest_match_slow: longest_match_slow_stub,
     chunksize: chunksize_stub,
