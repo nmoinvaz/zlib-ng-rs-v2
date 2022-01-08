@@ -7,67 +7,10 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-use crate::adler32::adler32_c;
-#[cfg(feature = "x86_avx2_adler32")]
-use crate::adler32_avx2::adler32_avx2;
-#[cfg(feature = "x86_avx512_adler32")]
-use crate::adler32_avx512::adler32_avx512;
-#[cfg(feature = "x86_avx512vnni_adler32")]
-use crate::adler32_avx512_vnni::adler32_avx512_vnni;
-#[cfg(feature = "arm_neon_adler32")]
-use crate::adler32_neon::adler32_neon;
-#[cfg(feature = "power8_vsx_adler32")]
-use crate::adler32_power8::adler32_power8;
-#[cfg(feature = "x86_sse41_adler32")]
-use crate::adler32_sse41::adler32_sse41;
-#[cfg(feature = "x86_ssse3_adler32")]
-use crate::adler32_ssse3::adler32_ssse3;
-#[cfg(feature = "ppc_vmx_adler32")]
-use crate::adler32_vmx::adler32_vmx;
-use crate::chunkset::*;
-#[cfg(feature = "x86_avx_chunkset")]
-use crate::chunkset_avx::*;
-#[cfg(feature = "arm_neon_chunkset")]
-use crate::chunkset_neon::*;
-#[cfg(feature = "power8_vsx_chunkset")]
-use crate::chunkset_power8::*;
-#[cfg(feature = "x86_sse2_chunkset")]
-use crate::chunkset_sse2::*;
-use crate::compare256::*;
-#[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", all(feature = "x86_features", target_env = "msvc"))))]
-use crate::compare256_avx2::{compare256_unaligned_avx2, longest_match_slow_unaligned_avx2, longest_match_unaligned_avx2};
-#[cfg(feature = "x86_sse42_cmp_str")]
-use crate::compare256_sse42::{compare256_unaligned_sse4, longest_match_slow_unaligned_sse4, longest_match_unaligned_sse4};
-use crate::crc32::crc32_byfour;
-#[cfg(feature = "arm_acle_crc_hash")]
-use crate::crc32_acle::crc32_acle;
+use crate::cpu_features::*;
 use crate::crc32_fold::*;
-#[cfg(feature = "x86_pclmulqdq_crc")]
-use crate::crc32_fold_pclmulqdq::*;
-#[cfg(feature = "power8_vsx_crc32")]
-use crate::crc32_power8::crc32_power8;
-#[cfg(feature = "s390_crc32_vx")]
-use crate::crc32_vx::s390_crc32_vx;
 use crate::deflate::*;
-use crate::insert_string::{insert_string_c, quick_insert_string_c, update_hash_c};
-#[cfg(feature = "arm_acle_crc_hash")]
-use crate::insert_string_acle::{insert_string_acle, quick_insert_string_acle, update_hash_acle};
-#[cfg(feature = "x86_sse42_crc_hash")]
-use crate::insert_string_sse42::{insert_string_sse4, quick_insert_string_sse4, update_hash_sse4};
-#[cfg(feature = "x86_avx2")]
-use crate::slide_hash_avx2::slide_hash_avx2;
-use crate::slide_hash::slide_hash_c;
-#[cfg(all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon", feature = "arm_neon_slidehash"))]
-use crate::slide_hash_neon::slide_hash_neon;
-#[cfg(feature = "power8_vsx_slidehash")]
-use crate::slide_hash_power8::slide_hash_power8;
-#[cfg(feature = "x86_sse2")]
-use crate::slide_hash_sse2::slide_hash_sse2;
-#[cfg(feature = "ppc_vmx_slidehash")]
-use crate::slide_hash_vmx::slide_hash_vmx;
-#[cfg(feature = "x86_features")]
-use crate::x86::*;
-use core::ffi::{c_int, c_uchar, c_uint};
+use core::ffi::{c_uchar, c_uint};
 use std::cell::Cell;
 
 #[derive(Clone, Copy)]
@@ -90,22 +33,6 @@ pub struct functable_s {
     pub chunkunroll: unsafe fn(out: *mut u8, dist: &mut c_uint, len: &mut c_uint) -> *mut u8,
     pub chunkmemset: unsafe fn(out: *mut u8, dist: c_uint, len: c_uint) -> *mut u8,
     pub chunkmemset_safe: unsafe fn(out: *mut u8, dist: c_uint, len: c_uint, left: c_uint) -> *mut u8,
-}
-
-unsafe fn cpu_check_features() {
-    static mut features_checked: c_int = 0;
-    if features_checked != 0 {
-        return;
-    }
-    #[cfg(feature = "x86_features")]
-    x86_check_features();
-    #[cfg(feature = "arm_features")]
-    crate::arm::arm_check_features();
-    #[cfg(any(feature = "ppc_features", feature = "power_features"))]
-    crate::power::power_check_features();
-    #[cfg(feature = "s390_features")]
-    crate::s390::s390_check_features();
-    features_checked = 1;
 }
 
 /* stub functions */
