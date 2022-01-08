@@ -1,0 +1,85 @@
+/* benchmark_slidehash.rs -- benchmark slide_hash variants
+ * Copyright (C) 2022 Adam Stylinski, Nathan Moinvaziri
+ * For conditions of distribution and use, see copyright notice in zlib.rs
+ */
+
+use crate::{Benchmark, Fixture, State, range};
+use std::ffi::{c_int, c_void};
+use std::hint::black_box;
+use z::cpu_features::*;
+use z::deflate::*;
+use z::zutil_p::*;
+
+const MAX_RANDOM_INTS: usize = 32768;
+
+type slide_hash_func = unsafe fn(s: *mut deflate_state);
+
+unsafe extern "C" {
+    fn malloc(size: usize) -> *mut c_void;
+    fn rand() -> c_int;
+}
+
+struct slide_hash {
+    l0: *mut u16,
+    l1: *mut u16,
+    s_g: *mut deflate_state,
+}
+
+impl Fixture for slide_hash {
+    unsafe fn new(state: &State) -> Self {
+        let l0 = zng_alloc(HASH_SIZE as usize * size_of::<u16>()) as *mut u16;
+
+        for i in 0..HASH_SIZE as usize {
+            *l0.add(i) = rand() as u16;
+        }
+
+        let l1 = zng_alloc(MAX_RANDOM_INTS * size_of::<u16>()) as *mut u16;
+
+        for i in 0..MAX_RANDOM_INTS {
+            *l1.add(i) = rand() as u16;
+        }
+
+        let s = malloc(size_of::<deflate_state>()) as *mut deflate_state;
+        (*s).head = l0;
+        (*s).prev = l1;
+        slide_hash { l0, l1, s_g: s }
+    }
+
+    unsafe fn tear_down(&mut self, state: &State) {
+        zng_free(self.l0 as _);
+        zng_free(self.l1 as _);
+    }
+}
+
+impl slide_hash {
+    unsafe fn bench(&mut self, state: &mut State, slide_hash: slide_hash_func) {
+        (*self.s_g).w_size = state.range() as u32;
+
+        state.iterate(|| {
+            slide_hash(self.s_g);
+            black_box(self.s_g);
+        });
+    }
+}
+
+macro_rules! BENCHMARK_SLIDEHASH {
+    ($list:expr, $name:ident, $fptr:expr, $support_flag:expr) => {
+        BENCHMARK_F!($list, slide_hash, $name, $fptr, $support_flag != 0, range(2, 1024, MAX_RANDOM_INTS as i64))
+    };
+}
+
+pub fn register(list: &mut Vec<Benchmark>) {
+    BENCHMARK_SLIDEHASH!(list, c, slide_hash_c, 1);
+
+    #[cfg(all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon", feature = "arm_neon_slidehash"))]
+    BENCHMARK_SLIDEHASH!(list, neon, slide_hash_neon, arm_cpu_has_neon);
+    #[cfg(feature = "power8_vsx_slidehash")]
+    BENCHMARK_SLIDEHASH!(list, power8, slide_hash_power8, power_cpu_has_arch_2_07);
+    #[cfg(feature = "ppc_vmx_slidehash")]
+    BENCHMARK_SLIDEHASH!(list, vmx, slide_hash_vmx, power_cpu_has_altivec);
+
+    #[cfg(feature = "x86_sse2")]
+    BENCHMARK_SLIDEHASH!(list, sse2, slide_hash_sse2, x86_cpu_has_sse2);
+    #[cfg(feature = "x86_avx2")]
+    BENCHMARK_SLIDEHASH!(list, avx2, slide_hash_avx2, x86_cpu_has_avx2);
+}
