@@ -77,5 +77,5 @@ pub unsafe fn compare258_unaligned_sse4(src0: *const c_uchar, src1: *const c_uch
     compare258_unaligned_sse4_static(src0, src1)
 }
 
-match_tpl!(#[target_feature(enable = "sse4.2")] longest_match_unaligned_sse4, compare256_unaligned_sse4_static, compare258_unaligned_sse4_static, false);
-match_tpl!(#[target_feature(enable = "sse4.2")] longest_match_slow_unaligned_sse4, compare256_unaligned_sse4_static, compare258_unaligned_sse4_static, true);
+match_tpl!(#[target_feature(enable = "sse4.2")] longest_match_unaligned_sse4, compare256_unaligned_sse4_static, false);
+match_tpl!(#[target_feature(enable = "sse4.2")] longest_match_slow_unaligned_sse4, compare256_unaligned_sse4_static, true);
