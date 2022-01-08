@@ -61,6 +61,8 @@ mod compare256_avx2;
 #[path = "arch/x86/compare256_sse42.rs"]
 mod compare256_sse42;
 mod compress;
+#[doc(hidden)]
+pub mod cpu_features;
 mod crc32;
 mod crc32_comb;
 mod crc32_comb_tbl;
@@ -178,4 +180,5 @@ mod x86;
 pub mod zbuild;
 pub mod zconf;
 pub mod zlib;
-mod zutil_p;
+#[doc(hidden)]
+pub mod zutil_p;
