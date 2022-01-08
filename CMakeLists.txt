@@ -474,8 +474,8 @@ if(WITH_OPTIM)
                 add_feature_info(AVX2_SLIDEHASH 1 "Support AVX2 optimized slide_hash")
                 list(APPEND AVX2_SRCS ${ARCHDIR}/chunkset_avx.rs)
                 add_feature_info(AVX_CHUNKSET 1 "Support AVX optimized chunkset")
-                list(APPEND AVX2_SRCS ${ARCHDIR}/compare258_avx2.rs)
-                add_feature_info(AVX2_COMPARE258 1 "Support AVX2 optimized compare258")
+                list(APPEND AVX2_SRCS ${ARCHDIR}/compare256_avx2.rs)
+                add_feature_info(AVX2_COMPARE256 1 "Support AVX2 optimized compare256")
                 list(APPEND AVX2_SRCS ${ARCHDIR}/adler32_avx2.rs)
                 add_feature_info(AVX2_ADLER32 1 "Support AVX2-accelerated adler32")
                 list(APPEND ZLIB_ARCH_SRCS ${AVX2_SRCS})
@@ -534,8 +534,8 @@ if(WITH_OPTIM)
             endif()
             if(HAVE_SSE42CMPSTR_INTRIN)
                 add_feature(x86_sse42_cmp_str)
-                set(SSE42_SRCS ${ARCHDIR}/compare258_sse42.rs)
-                add_feature_info(SSE42_COMPARE258 1 "Support SSE4.2 optimized compare258")
+                set(SSE42_SRCS ${ARCHDIR}/compare256_sse42.rs)
+                add_feature_info(SSE42_COMPARE256 1 "Support SSE4.2 optimized compare256")
                 list(APPEND ZLIB_ARCH_SRCS ${SSE42_SRCS})
             endif()
             if(NOT HAVE_SSE42CRC_INLINE_ASM AND NOT HAVE_SSE42CRC_INTRIN AND NOT HAVE_SSE42CMPSTR_INTRIN)
@@ -645,7 +645,7 @@ set(ZLIB_PRIVATE_HDRS
 set(ZLIB_SRCS
     adler32.rs
     chunkset.rs
-    compare258.rs
+    compare256.rs
     compress.rs
     crc32.rs
     crc32_comb.rs
