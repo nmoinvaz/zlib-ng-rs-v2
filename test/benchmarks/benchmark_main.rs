@@ -1,0 +1,137 @@
+/* benchmark_main.rs -- benchmark suite main entry point
+ * Copyright (C) 2022 Nathan Moinvaziri
+ * For conditions of distribution and use, see copyright notice in zlib.rs
+ */
+
+/* Defines a benchmark that is skipped when the CPU does not support it. */
+#[macro_export]
+macro_rules! BENCHMARK_F {
+    ($list:expr, $fixture:ident, $name:ident, $fptr:expr, $support_flag:expr, $range:expr) => {{
+        unsafe fn $name(state: &mut $crate::State) {
+            let mut fixture = <$fixture as $crate::Fixture>::new(state);
+            #[allow(unused_unsafe)]
+            if !unsafe { $support_flag } {
+                state.skip_with_error(concat!("CPU does not support ", stringify!($name)));
+            }
+            fixture.bench(state, $fptr);
+            $crate::Fixture::tear_down(&mut fixture, state);
+        }
+        $list.push($crate::Benchmark {
+            name: concat!(stringify!($fixture), "/", stringify!($name)),
+            args: $range,
+            func: $name,
+        });
+    }};
+}
+
+mod benchmark_adler32;
+mod benchmark_compare256;
+mod benchmark_crc32;
+mod benchmark_slidehash;
+
+use std::time::{Duration, Instant};
+use z::cpu_features::*;
+
+const MIN_TIME: Duration = Duration::from_millis(500);
+
+/* One benchmark with one argument, like the State of Google Benchmark. */
+pub struct State {
+    arg: i64,
+    iterations: u64,
+    elapsed: Duration,
+    error: Option<&'static str>,
+}
+
+impl State {
+    pub fn range(&self) -> i64 {
+        self.arg
+    }
+
+    pub fn skip_with_error(&mut self, msg: &'static str) {
+        self.error = Some(msg);
+    }
+
+    /* Runs the body until it took long enough to be timed. */
+    pub fn iterate(&mut self, mut body: impl FnMut()) {
+        let mut n: u64 = 1;
+        while self.error.is_none() {
+            let start = Instant::now();
+            for _ in 0..n {
+                body();
+            }
+            self.elapsed = start.elapsed();
+            self.iterations = n;
+            if self.elapsed >= MIN_TIME || n >= 1000000000 {
+                break;
+            }
+            n *= 10;
+        }
+    }
+}
+
+pub trait Fixture {
+    unsafe fn new(state: &State) -> Self;
+    unsafe fn tear_down(&mut self, state: &State);
+}
+
+pub struct Benchmark {
+    pub name: &'static str,
+    pub args: Vec<i64>,
+    pub func: unsafe fn(state: &mut State),
+}
+
+/* The arguments from lo to hi, with the powers of mult between them. */
+pub fn range(mult: i64, lo: i64, hi: i64) -> Vec<i64> {
+    let mut args = vec![lo];
+    let mut i = 1;
+    while i < hi {
+        if i > lo {
+            args.push(i);
+        }
+        i *= mult;
+    }
+    if hi != lo {
+        args.push(hi);
+    }
+    args
+}
+
+fn main() {
+    unsafe { cpu_check_features() };
+
+    /* --benchmark_filter=<text> runs only the benchmarks that have the text in their name,
+     * --benchmark_repetitions=<n> runs each benchmark n times */
+    let mut filter = String::new();
+    let mut repetitions = 1;
+    for arg in std::env::args() {
+        if let Some(text) = arg.strip_prefix("--benchmark_filter=") {
+            filter = text.trim_end_matches('*').to_string();
+        } else if let Some(n) = arg.strip_prefix("--benchmark_repetitions=") {
+            repetitions = n.parse().unwrap_or(1);
+        }
+    }
+
+    let mut list: Vec<Benchmark> = Vec::new();
+    benchmark_adler32::register(&mut list);
+    benchmark_compare256::register(&mut list);
+    benchmark_crc32::register(&mut list);
+    benchmark_slidehash::register(&mut list);
+
+    println!("{:<40} {:>15} {:>12}", "Benchmark", "Time", "Iterations");
+    for b in &list {
+        for &arg in &b.args {
+            let name = format!("{}/{}", b.name, arg);
+            if !name.contains(&filter) {
+                continue;
+            }
+            for _ in 0..repetitions {
+                let mut state = State { arg, iterations: 0, elapsed: Duration::ZERO, error: None };
+                unsafe { (b.func)(&mut state) };
+                match state.error {
+                    Some(msg) => println!("{:<40} ERROR OCCURRED: '{}'", name, msg),
+                    None => println!("{:<40} {:>12.2} ns {:>12}", name, state.elapsed.as_nanos() as f64 / state.iterations as f64, state.iterations),
+                }
+            }
+        }
+    }
+}

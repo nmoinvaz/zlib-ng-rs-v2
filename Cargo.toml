@@ -131,6 +131,11 @@ name = "makecrct"
 path = "tools/makecrct.rs"
 test = false
 
+[[bench]]
+name = "benchmark_zlib"
+path = "test/benchmarks/benchmark_main.rs"
+harness = false
+
 # Each feature is the C macro of the same name in upper case.
 [features]
 _largefile64_source = []
