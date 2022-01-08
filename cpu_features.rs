@@ -1,0 +1,146 @@
+/* cpu_features.rs -- CPU architecture feature check
+ * Copyright (C) 2017 Hans Kristian Rosbach
+ * For conditions of distribution and use, see copyright notice in zlib.rs
+ */
+
+#[cfg(feature = "arm_features")]
+pub use crate::arm::*;
+#[cfg(any(feature = "ppc_features", feature = "power_features"))]
+pub use crate::power::*;
+#[cfg(feature = "s390_features")]
+pub use crate::s390::*;
+#[cfg(feature = "x86_features")]
+pub use crate::x86::*;
+use core::ffi::c_int;
+
+/* update_hash */
+pub use crate::insert_string::update_hash_c;
+#[cfg(feature = "arm_acle_crc_hash")]
+pub use crate::insert_string_acle::update_hash_acle;
+#[cfg(feature = "x86_sse42_crc_hash")]
+pub use crate::insert_string_sse42::update_hash_sse4;
+
+/* insert_string */
+pub use crate::insert_string::insert_string_c;
+#[cfg(feature = "arm_acle_crc_hash")]
+pub use crate::insert_string_acle::insert_string_acle;
+#[cfg(feature = "x86_sse42_crc_hash")]
+pub use crate::insert_string_sse42::insert_string_sse4;
+
+/* quick_insert_string */
+pub use crate::insert_string::quick_insert_string_c;
+#[cfg(feature = "arm_acle_crc_hash")]
+pub use crate::insert_string_acle::quick_insert_string_acle;
+#[cfg(feature = "x86_sse42_crc_hash")]
+pub use crate::insert_string_sse42::quick_insert_string_sse4;
+
+/* slide_hash */
+pub use crate::slide_hash::slide_hash_c;
+#[cfg(feature = "x86_sse2")]
+pub use crate::slide_hash_sse2::slide_hash_sse2;
+#[cfg(all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon", feature = "arm_neon_slidehash"))]
+pub use crate::slide_hash_neon::slide_hash_neon;
+#[cfg(feature = "ppc_vmx_slidehash")]
+pub use crate::slide_hash_vmx::slide_hash_vmx;
+#[cfg(feature = "power8_vsx_slidehash")]
+pub use crate::slide_hash_power8::slide_hash_power8;
+#[cfg(feature = "x86_avx2")]
+pub use crate::slide_hash_avx2::slide_hash_avx2;
+
+/* adler32 */
+pub use crate::adler32::adler32_c;
+#[cfg(feature = "arm_neon_adler32")]
+pub use crate::adler32_neon::adler32_neon;
+#[cfg(feature = "ppc_vmx_adler32")]
+pub use crate::adler32_vmx::adler32_vmx;
+#[cfg(feature = "x86_sse41_adler32")]
+pub use crate::adler32_sse41::adler32_sse41;
+#[cfg(feature = "x86_ssse3_adler32")]
+pub use crate::adler32_ssse3::adler32_ssse3;
+#[cfg(feature = "x86_avx2_adler32")]
+pub use crate::adler32_avx2::adler32_avx2;
+#[cfg(feature = "x86_avx512_adler32")]
+pub use crate::adler32_avx512::adler32_avx512;
+#[cfg(feature = "x86_avx512vnni_adler32")]
+pub use crate::adler32_avx512_vnni::adler32_avx512_vnni;
+#[cfg(feature = "power8_vsx_adler32")]
+pub use crate::adler32_power8::adler32_power8;
+
+/* CRC32 folding */
+#[cfg(feature = "x86_pclmulqdq_crc")]
+pub use crate::crc32_fold_pclmulqdq::*;
+
+/* memory chunking */
+pub use crate::chunkset::*;
+#[cfg(feature = "x86_sse2_chunkset")]
+pub use crate::chunkset_sse2::*;
+#[cfg(feature = "x86_avx_chunkset")]
+pub use crate::chunkset_avx::*;
+#[cfg(feature = "arm_neon_chunkset")]
+pub use crate::chunkset_neon::*;
+#[cfg(feature = "power8_vsx_chunkset")]
+pub use crate::chunkset_power8::*;
+
+/* CRC32 */
+pub use crate::crc32::crc32_byfour;
+#[cfg(feature = "arm_acle_crc_hash")]
+pub use crate::crc32_acle::crc32_acle;
+#[cfg(feature = "power8_vsx_crc32")]
+pub use crate::crc32_power8::crc32_power8;
+#[cfg(feature = "s390_crc32_vx")]
+pub use crate::crc32_vx::s390_crc32_vx;
+
+/* compare256 */
+pub use crate::compare256::compare256_c;
+#[cfg(feature = "unaligned_ok")]
+pub use crate::compare256::compare256_unaligned_16;
+#[cfg(all(feature = "unaligned_ok", any(feature = "have_builtin_ctz", target_env = "msvc")))]
+pub use crate::compare256::compare256_unaligned_32;
+#[cfg(all(feature = "unaligned_ok", feature = "unaligned64_ok", any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64"))))]
+pub use crate::compare256::compare256_unaligned_64;
+#[cfg(feature = "x86_sse42_cmp_str")]
+pub use crate::compare256_sse42::compare256_unaligned_sse4;
+#[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
+pub use crate::compare256_avx2::compare256_unaligned_avx2;
+
+/* longest_match */
+pub use crate::compare256::longest_match_c;
+#[cfg(feature = "unaligned_ok")]
+pub use crate::compare256::longest_match_unaligned_16;
+#[cfg(all(feature = "unaligned_ok", any(feature = "have_builtin_ctz", target_env = "msvc")))]
+pub use crate::compare256::longest_match_unaligned_32;
+#[cfg(all(feature = "unaligned_ok", feature = "unaligned64_ok", any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64"))))]
+pub use crate::compare256::longest_match_unaligned_64;
+#[cfg(feature = "x86_sse42_cmp_str")]
+pub use crate::compare256_sse42::longest_match_unaligned_sse4;
+#[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
+pub use crate::compare256_avx2::longest_match_unaligned_avx2;
+
+/* longest_match_slow */
+pub use crate::compare256::longest_match_slow_c;
+#[cfg(feature = "unaligned_ok")]
+pub use crate::compare256::longest_match_slow_unaligned_16;
+#[cfg(all(feature = "unaligned_ok", any(feature = "have_builtin_ctz", target_env = "msvc")))]
+pub use crate::compare256::longest_match_slow_unaligned_32;
+#[cfg(all(feature = "unaligned_ok", feature = "unaligned64_ok", any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64"))))]
+pub use crate::compare256::longest_match_slow_unaligned_64;
+#[cfg(feature = "x86_sse42_cmp_str")]
+pub use crate::compare256_sse42::longest_match_slow_unaligned_sse4;
+#[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
+pub use crate::compare256_avx2::longest_match_slow_unaligned_avx2;
+
+pub unsafe fn cpu_check_features() {
+    static mut features_checked: c_int = 0;
+    if features_checked != 0 {
+        return;
+    }
+    #[cfg(feature = "x86_features")]
+    x86_check_features();
+    #[cfg(feature = "arm_features")]
+    arm_check_features();
+    #[cfg(any(feature = "ppc_features", feature = "power_features"))]
+    power_check_features();
+    #[cfg(feature = "s390_features")]
+    s390_check_features();
+    features_checked = 1;
+}
