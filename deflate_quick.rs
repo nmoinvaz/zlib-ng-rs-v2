@@ -101,21 +101,25 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
                 dist = (*s).strstart as i64 - hash_head as i64;
 
                 if dist <= MAX_DIST!(s) as i64 && dist > 0 {
-                    match_len = (functable.get().compare258)((*s).window.add((*s).strstart as usize),
-                                                             (*s).window.add(hash_head as usize));
+                    let str_start: *const u8 = (*s).window.add((*s).strstart as usize);
+                    let match_start: *const u8 = (*s).window.add(hash_head as usize);
 
-                    if match_len >= WANT_MIN_MATCH {
-                        if UNLIKELY(match_len > (*s).lookahead) {
-                            match_len = (*s).lookahead;
+                    if (str_start as *const u16).read_unaligned() == (match_start as *const u16).read_unaligned() {
+                        match_len = (functable.get().compare256)(str_start.add(2), match_start.add(2)) + 2;
+
+                        if match_len >= WANT_MIN_MATCH {
+                            if UNLIKELY(match_len > (*s).lookahead) {
+                                match_len = (*s).lookahead;
+                            }
+
+                            check_match(s, (*s).strstart as Pos, hash_head, match_len as c_int);
+
+                            zng_tr_emit_dist(s, &raw const static_ltree as *const ct_data, &raw const static_dtree as *const ct_data,
+                                             match_len - STD_MIN_MATCH, dist as u32);
+                            (*s).lookahead -= match_len;
+                            (*s).strstart += match_len;
+                            break 'next;
                         }
-
-                        check_match(s, (*s).strstart as Pos, hash_head, match_len as c_int);
-
-                        zng_tr_emit_dist(s, &raw const static_ltree as *const ct_data, &raw const static_dtree as *const ct_data,
-                                         match_len - STD_MIN_MATCH, dist as u32);
-                        (*s).lookahead -= match_len;
-                        (*s).strstart += match_len;
-                        break 'next;
                     }
                 }
             }
