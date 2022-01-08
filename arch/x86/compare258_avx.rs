@@ -69,5 +69,5 @@ pub unsafe fn compare258_unaligned_avx2(src0: *const c_uchar, src1: *const c_uch
     compare258_unaligned_avx2_static(src0, src1)
 }
 
-match_tpl!(#[target_feature(enable = "avx2")] longest_match_unaligned_avx2, compare256_unaligned_avx2_static, compare258_unaligned_avx2_static, false);
-match_tpl!(#[target_feature(enable = "avx2")] longest_match_slow_unaligned_avx2, compare256_unaligned_avx2_static, compare258_unaligned_avx2_static, true);
+match_tpl!(#[target_feature(enable = "avx2")] longest_match_unaligned_avx2, compare256_unaligned_avx2_static, false);
+match_tpl!(#[target_feature(enable = "avx2")] longest_match_slow_unaligned_avx2, compare256_unaligned_avx2_static, true);
