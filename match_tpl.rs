@@ -20,7 +20,7 @@ pub type bestcmp_t = u8;
 pub const EARLY_EXIT_TRIGGER_LEVEL: c_int = 5;
 
 macro_rules! match_tpl {
-    ($(#[$attr:meta])* $LONGEST_MATCH:ident, $COMPARE256:ident, $COMPARE258:ident, $LONGEST_MATCH_SLOW:literal) => {
+    ($(#[$attr:meta])* $LONGEST_MATCH:ident, $COMPARE256:ident, $LONGEST_MATCH_SLOW:literal) => {
         /* Set match_start to the longest match starting at the given string and
          * return its length. Matches shorter or equal to prev_length are discarded,
          * in which case the result is equal to prev_length and match_start is garbage.
