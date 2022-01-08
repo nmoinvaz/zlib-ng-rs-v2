@@ -53,13 +53,13 @@ mod chunkset_power8;
 #[path = "arch/x86/chunkset_sse2.rs"]
 mod chunkset_sse2;
 mod chunkset_tpl;
-mod compare258;
+mod compare256;
 #[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
-#[path = "arch/x86/compare258_avx2.rs"]
-mod compare258_avx2;
+#[path = "arch/x86/compare256_avx2.rs"]
+mod compare256_avx2;
 #[cfg(feature = "x86_sse42_cmp_str")]
-#[path = "arch/x86/compare258_sse42.rs"]
-mod compare258_sse42;
+#[path = "arch/x86/compare256_sse42.rs"]
+mod compare256_sse42;
 mod compress;
 mod crc32;
 mod crc32_comb;
