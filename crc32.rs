@@ -15,9 +15,7 @@ use core::ffi::c_uchar;
 #[cfg(feature = "zlib_compat")]
 use core::ffi::{c_uint, c_ulong};
 
-/* =========================================================================
- * This function can be used by asm versions of crc32()
- */
+/* ========================================================================= */
 #[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("get_crc_table")))]
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_get_crc_table")))]
 pub unsafe extern "C" fn get_crc_table() -> *const u32 {
@@ -44,39 +42,6 @@ pub unsafe extern "C" fn crc32_z(crc: u32, buf: *const c_uchar, len: usize) -> u
     (functable.get().crc32)(crc, buf, len as u64)
 }
 
-/* ========================================================================= */
-pub unsafe fn crc32_generic(mut crc: u32, mut buf: *const c_uchar, mut len: u64) -> u32 {
-    macro_rules! DO1 {
-        () => {
-            crc = crc_table[0][((crc ^ *buf as u32) & 0xff) as usize] as u32 ^ (crc >> 8);
-            buf = buf.add(1);
-        };
-    }
-    #[cfg(feature = "unroll_more")]
-    macro_rules! DO8 { () => { DO1!(); DO1!(); DO1!(); DO1!(); DO1!(); DO1!(); DO1!(); DO1!(); }; }
-    #[cfg(not(feature = "unroll_more"))]
-    macro_rules! DO4 { () => { DO1!(); DO1!(); DO1!(); DO1!(); }; }
-
-    crc = crc ^ 0xffffffff;
-
-    #[cfg(feature = "unroll_more")]
-    while len >= 8 {
-        DO8!();
-        len -= 8;
-    }
-    #[cfg(not(feature = "unroll_more"))]
-    while len >= 4 {
-        DO4!();
-        len -= 4;
-    }
-
-    while len != 0 {
-        DO1!();
-        len -= 1;
-    }
-    crc ^ 0xffffffff
-}
-
 #[cfg(feature = "zlib_compat")]
 #[unsafe(export_name = SYMBOL!("crc32"))]
 pub unsafe extern "C" fn crc32(crc: c_ulong, buf: *const c_uchar, len: c_uint) -> c_ulong {
@@ -90,73 +55,62 @@ pub unsafe extern "C" fn crc32(crc: u32, buf: *const c_uchar, len: u32) -> u32 {
 
 /* ========================================================================= */
 #[cfg(target_endian = "little")]
-pub unsafe fn crc32_little(crc: u32, mut buf: *const c_uchar, mut len: u64) -> u32 {
-    let mut c: u32;
-    let mut buf4: *const u32;
-
-    macro_rules! DOLIT4 {
-        () => {
-            c ^= *buf4;
-            buf4 = buf4.add(1);
-            c = crc_table[3][(c & 0xff) as usize] ^ crc_table[2][((c >> 8) & 0xff) as usize] ^
-                crc_table[1][((c >> 16) & 0xff) as usize] ^ crc_table[0][(c >> 24) as usize];
-        };
-    }
-    #[cfg(feature = "unroll_more")]
-    macro_rules! DOLIT32 { () => { DOLIT4!(); DOLIT4!(); DOLIT4!(); DOLIT4!(); DOLIT4!(); DOLIT4!(); DOLIT4!(); DOLIT4!(); }; }
-
-    c = crc;
-    c = !c;
-    while len != 0 && buf as usize & 3 != 0 {
-        c = crc_table[0][((c ^ *buf as u32) & 0xff) as usize] ^ (c >> 8);
-        buf = buf.add(1);
-        len -= 1;
-    }
-
-    buf4 = buf as *const u32;
-
-    #[cfg(feature = "unroll_more")]
-    while len >= 32 {
-        DOLIT32!();
-        len -= 32;
-    }
-
-    while len >= 4 {
-        DOLIT4!();
-        len -= 4;
-    }
-    buf = buf4 as *const c_uchar;
-
-    while len != 0 {
-        c = crc_table[0][((c ^ *buf as u32) & 0xff) as usize] ^ (c >> 8);
-        buf = buf.add(1);
-        len -= 1;
-    }
-    c = !c;
-    c
+macro_rules! DOSWAP {
+    ($crc:expr) => { $crc };
+}
+#[cfg(target_endian = "little")]
+macro_rules! DO1 {
+    ($c:ident, $buf:ident) => {
+        $c = crc_table[0][(($c ^ *$buf as u32) & 0xff) as usize] ^ ($c >> 8);
+        $buf = $buf.add(1);
+    };
+}
+#[cfg(target_endian = "little")]
+macro_rules! DO4 {
+    ($c:ident, $buf4:ident) => {
+        $c ^= *$buf4;
+        $buf4 = $buf4.add(1);
+        $c = crc_table[3][($c & 0xff) as usize] ^ crc_table[2][(($c >> 8) & 0xff) as usize] ^
+            crc_table[1][(($c >> 16) & 0xff) as usize] ^ crc_table[0][($c >> 24) as usize];
+    };
+}
+#[cfg(target_endian = "big")]
+macro_rules! DOSWAP {
+    ($crc:expr) => { ZSWAP32!($crc) };
+}
+#[cfg(target_endian = "big")]
+macro_rules! DO1 {
+    ($c:ident, $buf:ident) => {
+        $c = crc_table[4][(($c >> 24) ^ *$buf as u32) as usize] ^ ($c << 8);
+        $buf = $buf.add(1);
+    };
+}
+#[cfg(target_endian = "big")]
+macro_rules! DO4 {
+    ($c:ident, $buf4:ident) => {
+        $c ^= *$buf4;
+        $buf4 = $buf4.add(1);
+        $c = crc_table[4][($c & 0xff) as usize] ^ crc_table[5][(($c >> 8) & 0xff) as usize] ^
+            crc_table[6][(($c >> 16) & 0xff) as usize] ^ crc_table[7][($c >> 24) as usize];
+    };
+}
+#[cfg(feature = "unroll_more")]
+macro_rules! DO32 {
+    ($c:ident, $buf4:ident) => {
+        DO4!($c, $buf4); DO4!($c, $buf4); DO4!($c, $buf4); DO4!($c, $buf4);
+        DO4!($c, $buf4); DO4!($c, $buf4); DO4!($c, $buf4); DO4!($c, $buf4);
+    };
 }
 
 /* ========================================================================= */
-#[cfg(target_endian = "big")]
-pub unsafe fn crc32_big(crc: u32, mut buf: *const c_uchar, mut len: u64) -> u32 {
+pub unsafe fn crc32_byfour(crc: u32, mut buf: *const c_uchar, mut len: u64) -> u32 {
     let mut c: u32;
     let mut buf4: *const u32;
 
-    macro_rules! DOBIG4 {
-        () => {
-            c ^= *buf4;
-            buf4 = buf4.add(1);
-            c = crc_table[4][(c & 0xff) as usize] ^ crc_table[5][((c >> 8) & 0xff) as usize] ^
-                crc_table[6][((c >> 16) & 0xff) as usize] ^ crc_table[7][(c >> 24) as usize];
-        };
-    }
-    macro_rules! DOBIG32 { () => { DOBIG4!(); DOBIG4!(); DOBIG4!(); DOBIG4!(); DOBIG4!(); DOBIG4!(); DOBIG4!(); DOBIG4!(); }; }
-
-    c = ZSWAP32!(crc) as u32;
+    c = DOSWAP!(crc);
     c = !c;
     while len != 0 && buf as usize & 3 != 0 {
-        c = crc_table[4][((c >> 24) ^ *buf as u32) as usize] ^ (c << 8);
-        buf = buf.add(1);
+        DO1!(c, buf);
         len -= 1;
     }
 
@@ -164,21 +118,20 @@ pub unsafe fn crc32_big(crc: u32, mut buf: *const c_uchar, mut len: u64) -> u32 
 
     #[cfg(feature = "unroll_more")]
     while len >= 32 {
-        DOBIG32!();
+        DO32!(c, buf4);
         len -= 32;
     }
 
     while len >= 4 {
-        DOBIG4!();
+        DO4!(c, buf4);
         len -= 4;
     }
     buf = buf4 as *const c_uchar;
 
     while len != 0 {
-        c = crc_table[4][((c >> 24) ^ *buf as u32) as usize] ^ (c << 8);
-        buf = buf.add(1);
+        DO1!(c, buf);
         len -= 1;
     }
     c = !c;
-    ZSWAP32!(c)
+    DOSWAP!(c)
 }
