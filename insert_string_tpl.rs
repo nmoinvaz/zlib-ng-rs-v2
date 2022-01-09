@@ -23,13 +23,13 @@ use crate::deflate::HASH_MASK;
 
 pub const HASH_CALC_OFFSET: usize = 0;
 pub const HASH_CALC_MASK: u32 = HASH_MASK;
-#[cfg(feature = "unaligned_ok")]
+#[cfg(target_endian = "little")]
 macro_rules! HASH_CALC_READ {
     ($val:ident, $strstart:expr) => {
-        $val = ($strstart as *const u32).read_unaligned()
+        zmemcpy_4!(&raw mut $val, $strstart)
     };
 }
-#[cfg(not(feature = "unaligned_ok"))]
+#[cfg(not(target_endian = "little"))]
 macro_rules! HASH_CALC_READ {
     ($val:ident, $strstart:expr) => {
         $val = *$strstart as u32
@@ -66,7 +66,7 @@ macro_rules! insert_string_tpl {
         pub unsafe fn $QUICK_INSERT_STRING(s: *mut deflate_state, str: u32) -> Pos {
             let head: Pos;
             let strstart: *mut u8 = (*s).window.add(str as usize + HASH_CALC_OFFSET);
-            let val: u32;
+            let mut val: u32 = 0;
             let hm: u32;
 
             HASH_CALC_VAR_INIT!(h);
@@ -98,7 +98,7 @@ macro_rules! insert_string_tpl {
 
             let mut idx: Pos = str as Pos;
             while strstart < strend {
-                let val: u32;
+                let mut val: u32 = 0;
                 let hm: u32;
 
                 HASH_CALC_VAR_INIT!(h);
