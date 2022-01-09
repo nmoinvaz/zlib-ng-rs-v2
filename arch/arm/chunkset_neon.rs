@@ -77,17 +77,23 @@ unsafe fn chunkmemset_1(from: *mut u8, chunk: &mut chunk_t) {
 
 #[inline(always)]
 unsafe fn chunkmemset_2(from: *mut u8, chunk: &mut chunk_t) {
-    *chunk = vreinterpretq_u8_u16(vdupq_n_u16((from as *const u16).read_unaligned()));
+    let mut tmp: u16 = 0;
+    zmemcpy_2!(&raw mut tmp, from);
+    *chunk = vreinterpretq_u8_u16(vdupq_n_u16(tmp));
 }
 
 #[inline(always)]
 unsafe fn chunkmemset_4(from: *mut u8, chunk: &mut chunk_t) {
-    *chunk = vreinterpretq_u8_u32(vdupq_n_u32((from as *const u32).read_unaligned()));
+    let mut tmp: u32 = 0;
+    zmemcpy_4!(&raw mut tmp, from);
+    *chunk = vreinterpretq_u8_u32(vdupq_n_u32(tmp));
 }
 
 #[inline(always)]
 unsafe fn chunkmemset_8(from: *mut u8, chunk: &mut chunk_t) {
-    *chunk = vreinterpretq_u8_u64(vdupq_n_u64((from as *const u64).read_unaligned()));
+    let mut tmp: u64 = 0;
+    zmemcpy_8!(&raw mut tmp, from);
+    *chunk = vreinterpretq_u8_u64(vdupq_n_u64(tmp));
 }
 
 #[inline(always)]

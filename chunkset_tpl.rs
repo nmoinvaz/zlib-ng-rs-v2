@@ -64,20 +64,20 @@ macro_rules! chunkset_tpl {
             }
             if CHUNK_SIZE >= 8 {
                 while len >= 8 {
-                    core::ptr::copy(from, out, 8);
+                    zmemcpy_8!(out, from);
                     out = out.add(8);
                     from = from.add(8);
                     len -= 8;
                 }
             }
             if len >= 4 {
-                core::ptr::copy(from, out, 4);
+                zmemcpy_4!(out, from);
                 out = out.add(4);
                 from = from.add(4);
                 len -= 4;
             }
             if len >= 2 {
-                core::ptr::copy(from, out, 2);
+                zmemcpy_2!(out, from);
                 out = out.add(2);
                 from = from.add(2);
                 len -= 2;

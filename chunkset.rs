@@ -18,23 +18,26 @@ unsafe fn chunkmemset_1(from: *mut u8, chunk: &mut chunk_t) {
 #[inline(always)]
 unsafe fn chunkmemset_4(from: *mut u8, chunk: &mut chunk_t) {
     let dest: *mut u8 = chunk as *mut chunk_t as *mut u8;
-    copy_nonoverlapping(from, dest, size_of::<u32>());
-    copy_nonoverlapping(from, dest.add(4), size_of::<u32>());
+    zmemcpy_4!(dest, from);
+    #[cfg(feature = "unaligned_ok")]
+    zmemcpy_4!((dest as *mut u32).add(4), from);
+    #[cfg(not(feature = "unaligned_ok"))]
+    zmemcpy_4!(dest.add(4), from);
 }
 
 #[inline(always)]
 unsafe fn chunkmemset_8(from: *mut u8, chunk: &mut chunk_t) {
-    copy_nonoverlapping(from, chunk as *mut chunk_t as *mut u8, size_of::<u64>());
+    zmemcpy_8!(chunk, from);
 }
 
 #[inline(always)]
 unsafe fn loadchunk(s: *const u8, chunk: &mut chunk_t) {
-    chunkmemset_8(s as *mut u8, chunk);
+    zmemcpy_8!(chunk, s);
 }
 
 #[inline(always)]
 unsafe fn storechunk(out: *mut u8, chunk: &mut chunk_t) {
-    copy_nonoverlapping(chunk as *const chunk_t as *const u8, out, size_of::<u64>());
+    zmemcpy_8!(out, chunk as *const chunk_t);
 }
 
 chunkset_tpl!(chunksize_c, chunkcopy_c, chunkcopy_safe_c, chunkunroll_c, chunkmemset_c, chunkmemset_safe_c,
