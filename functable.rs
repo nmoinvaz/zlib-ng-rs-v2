@@ -38,10 +38,7 @@ use crate::compare258::*;
 use crate::compare258_avx2::{compare258_unaligned_avx2, longest_match_slow_unaligned_avx2, longest_match_unaligned_avx2};
 #[cfg(feature = "x86_sse42_cmp_str")]
 use crate::compare258_sse42::{compare258_unaligned_sse4, longest_match_slow_unaligned_sse4, longest_match_unaligned_sse4};
-#[cfg(target_endian = "big")]
-use crate::crc32::crc32_big;
-#[cfg(target_endian = "little")]
-use crate::crc32::crc32_little;
+use crate::crc32::crc32_byfour;
 #[cfg(feature = "arm_acle_crc_hash")]
 use crate::crc32_acle::crc32_acle;
 use crate::crc32_fold::*;
@@ -437,14 +434,7 @@ unsafe fn crc32_stub(crc: u32, buf: *const c_uchar, len: u64) -> u32 {
     let mut table: functable_s = functable.get();
     Assert!(size_of::<u64>() >= size_of::<usize>(), c"crc32_z takes size_t but internally we have a uint64_t len");
 
-    #[cfg(target_endian = "little")]
-    {
-        table.crc32 = crc32_little;
-    }
-    #[cfg(target_endian = "big")]
-    {
-        table.crc32 = crc32_big;
-    }
+    table.crc32 = crc32_byfour;
     cpu_check_features();
     #[cfg(feature = "arm_acle_crc_hash")]
     if crate::arm::arm_cpu_has_crc32 != 0 {
