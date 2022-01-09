@@ -13,24 +13,28 @@ use core::arch::x86::*;
 use core::arch::x86_64::*;
 use core::ffi::{c_int, c_uchar};
 
-/* 64 bit horizontal sum, adapted from Agner Fog's vector library. */
+/* 32 bit horizontal sum, adapted from Agner Fog's vector library. */
 #[inline]
 #[target_feature(enable = "avx2")]
-fn hsum(x: __m256i) -> u64 {
-    let sum1: __m256i = _mm256_shuffle_epi32(x, 0x0E);
-    let sum2: __m256i = _mm256_add_epi64(x, sum1);
-    let sum3: __m128i = _mm256_extracti128_si256(sum2, 1);
-    #[cfg(target_arch = "x86_64")]
-    {
-        _mm_cvtsi128_si64(_mm_add_epi64(_mm256_castsi256_si128(sum2), sum3)) as u64
-    }
-    #[cfg(not(target_arch = "x86_64"))]
-    {
-        let ret_vec: __m128i = _mm_add_epi64(_mm256_castsi256_si128(sum2), sum3);
-        let mut ret_val: u64 = 0;
-        unsafe { _mm_storel_epi64(&raw mut ret_val as *mut __m128i, ret_vec) };
-        ret_val
-    }
+fn hsum(x: __m256i) -> u32 {
+    let sum1: __m128i = _mm_add_epi32(_mm256_extracti128_si256(x, 1),
+                                      _mm256_castsi256_si128(x));
+    let sum2: __m128i = _mm_add_epi32(sum1, _mm_unpackhi_epi64(sum1, sum1));
+    let sum3: __m128i = _mm_add_epi32(sum2, _mm_shuffle_epi32(sum2, 1));
+    _mm_cvtsi128_si32(sum3) as u32
+}
+
+#[inline]
+#[target_feature(enable = "avx2")]
+fn partial_hsum(x: __m256i) -> u32 {
+    /* We need a permutation vector to extract every other integer. The
+     * rest are going to be zeros */
+    let perm_vec: __m256i = _mm256_setr_epi32(0, 2, 4, 6, 1, 1, 1, 1);
+    let non_zero: __m256i = _mm256_permutevar8x32_epi32(x, perm_vec);
+    let non_zero_sse: __m128i = _mm256_castsi256_si128(non_zero);
+    let sum2: __m128i = _mm_add_epi32(non_zero_sse, _mm_unpackhi_epi64(non_zero_sse, non_zero_sse));
+    let sum3: __m128i = _mm_add_epi32(sum2, _mm_shuffle_epi32(sum2, 1));
+    _mm_cvtsi128_si32(sum3) as u32
 }
 
 #[target_feature(enable = "avx2")]
@@ -56,19 +60,17 @@ pub unsafe fn adler32_avx2(mut adler: u32, mut buf: *const c_uchar, mut len: usi
         return adler32_len_16(adler, buf, len, sum2);
     }
 
-    let vs_mask: __m256i = _mm256_setr_epi32(0, 0, 0, 0, 0, 0, 0, -1);
-    let mut vs1: __m256i = _mm256_set1_epi32(adler as i32);
-    let mut vs2: __m256i = _mm256_set1_epi32(sum2 as i32);
-    vs1 = _mm256_and_si256(vs1, vs_mask);
-    vs2 = _mm256_and_si256(vs2, vs_mask);
+    let mut vs1: __m256i = _mm256_castsi128_si256(_mm_cvtsi32_si128(adler as i32));
+    let mut vs2: __m256i = _mm256_castsi128_si256(_mm_cvtsi32_si128(sum2 as i32));
 
-    let dot1v: __m256i = _mm256_set1_epi8(1);
     let dot2v: __m256i = _mm256_setr_epi8(32, 31, 30, 29, 28, 27, 26, 25, 24, 23, 22, 21, 20, 19, 18, 17, 16, 15,
                                           14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1);
     let dot3v: __m256i = _mm256_set1_epi16(1);
+    let zero: __m256i = _mm256_setzero_si256();
 
     while len >= 32 {
         let mut vs1_0: __m256i = vs1;
+        let mut vs3: __m256i = _mm256_setzero_si256();
 
         let mut k: c_int = if len < NMAX as usize { len as c_int } else { NMAX as c_int };
         k -= k % 32;
@@ -83,16 +85,18 @@ pub unsafe fn adler32_avx2(mut adler: u32, mut buf: *const c_uchar, mut len: usi
             buf = buf.add(32);
             k -= 32;
 
-            let v_short_sum1: __m256i = _mm256_maddubs_epi16(vbuf, dot1v); // multiply-add, resulting in 8 shorts.
-            let vsum1: __m256i = _mm256_madd_epi16(v_short_sum1, dot3v);   // sum 8 shorts to 4 int32_t;
-            let v_short_sum2: __m256i = _mm256_maddubs_epi16(vbuf, dot2v);
-            vs1 = _mm256_add_epi32(vsum1, vs1);
-            let mut vsum2: __m256i = _mm256_madd_epi16(v_short_sum2, dot3v);
-            vs1_0 = _mm256_slli_epi32(vs1_0, 5);
-            vsum2 = _mm256_add_epi32(vsum2, vs2);
-            vs2 = _mm256_add_epi32(vsum2, vs1_0);
+            let vs1_sad: __m256i = _mm256_sad_epu8(vbuf, zero); // Sum of abs diff, resulting in 2 x int32's
+            vs1 = _mm256_add_epi32(vs1, vs1_sad);
+            vs3 = _mm256_add_epi32(vs3, vs1_0);
+            let v_short_sum2: __m256i = _mm256_maddubs_epi16(vbuf, dot2v); // sum 32 uint8s to 16 shorts
+            let vsum2: __m256i = _mm256_madd_epi16(v_short_sum2, dot3v); // sum 16 shorts to 8 uint32s
+            vs2 = _mm256_add_epi32(vsum2, vs2);
             vs1_0 = vs1;
         }
+
+        /* Defer the multiplication with 32 to outside of the loop */
+        vs3 = _mm256_slli_epi32(vs3, 5);
+        vs2 = _mm256_add_epi32(vs2, vs3);
 
         /* The compiler is generating the following sequence for this integer modulus
         * when done the scalar way, in GPRs:
@@ -117,40 +121,22 @@ pub unsafe fn adler32_avx2(mut adler: u32, mut buf: *const c_uchar, mut len: usi
                 back down to 32 bit precision later (there is in AVX512)
             3.) Full width integer multiplications aren't cheap
 
-        We can, however, cast up to 64 bit precision on all 8 integers at once, and do a relatively
-        cheap sequence for horizontal sums. Then, we simply do the integer modulus on the resulting
-        64 bit GPR, on a scalar value
+        We can, however, and do a relatively cheap sequence for horizontal sums.
+        Then, we simply do the integer modulus on the resulting 64 bit GPR, on a scalar value. It was
+        previously thought that casting to 64 bit precision was needed prior to the horizontal sum, but
+        that is simply not the case, as NMAX is defined as the maximum number of scalar sums that can be
+        performed on the maximum possible inputs before overflow
         */
 
-        /* Will translate to nops */
-        let s1lo: __m128i = _mm256_castsi256_si128(vs1);
-        let s2lo: __m128i = _mm256_castsi256_si128(vs2);
-
-        /* Requires vextracti128 */
-        let s1hi: __m128i = _mm256_extracti128_si256(vs1, 1);
-        let s2hi: __m128i = _mm256_extracti128_si256(vs2, 1);
-
-        /* Convert up to 64 bit precision to prevent overflow */
-        let s1lo256: __m256i = _mm256_cvtepi32_epi64(s1lo);
-        let s1hi256: __m256i = _mm256_cvtepi32_epi64(s1hi);
-        let s2lo256: __m256i = _mm256_cvtepi32_epi64(s2lo);
-        let s2hi256: __m256i = _mm256_cvtepi32_epi64(s2hi);
-
-        /* Sum vectors in existing lanes */
-        let s1_sum: __m256i = _mm256_add_epi64(s1lo256, s1hi256);
-        let s2_sum: __m256i = _mm256_add_epi64(s2lo256, s2hi256);
-
         /* In AVX2-land, this trip through GPRs will probably be unvoidable, as there's no cheap and easy
-         * conversion from 64 bit integer to 32 bit. This casting to 32 bit is cheap through GPRs
-         * (just register aliasing), and safe, as our base is significantly smaller than UINT32_MAX */
-        adler = (hsum(s1_sum) % BASE as u64) as u32;
-        sum2 = (hsum(s2_sum) % BASE as u64) as u32;
+         * conversion from 64 bit integer to 32 bit (needed for the inexpensive modulus with a constant).
+         * This casting to 32 bit is cheap through GPRs (just register aliasing). See above for exactly
+         * what the compiler is doing to avoid integer divisions. */
+        adler = partial_hsum(vs1) % BASE;
+        sum2 = hsum(vs2) % BASE;
 
-        vs1 = _mm256_set1_epi32(adler as i32);
-        vs2 = _mm256_set1_epi32(sum2 as i32);
-
-        vs1 = _mm256_and_si256(vs1, vs_mask);
-        vs2 = _mm256_and_si256(vs2, vs_mask);
+        vs1 = _mm256_castsi128_si256(_mm_cvtsi32_si128(adler as i32));
+        vs2 = _mm256_castsi128_si256(_mm_cvtsi32_si128(sum2 as i32));
     }
 
     /* Process tail (len < 16).  */
