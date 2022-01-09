@@ -19,17 +19,23 @@ unsafe fn chunkmemset_1(from: *mut u8, chunk: &mut chunk_t) {
 
 #[inline(always)]
 unsafe fn chunkmemset_2(from: *mut u8, chunk: &mut chunk_t) {
-    *chunk = transmute([(from as *const u16).read_unaligned(); 8]);
+    let mut tmp: u16 = 0;
+    zmemcpy_2!(&raw mut tmp, from);
+    *chunk = transmute([tmp; 8]);
 }
 
 #[inline(always)]
 unsafe fn chunkmemset_4(from: *mut u8, chunk: &mut chunk_t) {
-    *chunk = transmute([(from as *const u32).read_unaligned(); 4]);
+    let mut tmp: u32 = 0;
+    zmemcpy_4!(&raw mut tmp, from);
+    *chunk = transmute([tmp; 4]);
 }
 
 #[inline(always)]
 unsafe fn chunkmemset_8(from: *mut u8, chunk: &mut chunk_t) {
-    *chunk = transmute([(from as *const u64).read_unaligned(); 2]);
+    let mut tmp: u64 = 0;
+    zmemcpy_8!(&raw mut tmp, from);
+    *chunk = transmute([tmp; 2]);
 }
 
 #[inline(always)]
