@@ -150,3 +150,13 @@ macro_rules! Tracecv {
         }
     };
 }
+
+macro_rules! zmemcpy_2 {
+    ($dest:expr, $src:expr) => { ($dest as *mut u16).write_unaligned(($src as *const u16).read_unaligned()) };
+}
+macro_rules! zmemcpy_4 {
+    ($dest:expr, $src:expr) => { ($dest as *mut u32).write_unaligned(($src as *const u32).read_unaligned()) };
+}
+macro_rules! zmemcpy_8 {
+    ($dest:expr, $src:expr) => { ($dest as *mut u64).write_unaligned(($src as *const u64).read_unaligned()) };
+}

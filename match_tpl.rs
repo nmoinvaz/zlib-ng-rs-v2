@@ -83,13 +83,13 @@ macro_rules! match_tpl {
 
             #[cfg(all(feature = "unaligned_ok", feature = "unaligned64_ok"))]
             {
-                copy_nonoverlapping(scan, scan_start.as_mut_ptr(), size_of::<u64>());
-                copy_nonoverlapping(scan.add(offset as usize), scan_end.as_mut_ptr(), size_of::<u64>());
+                zmemcpy_8!(scan_start.as_mut_ptr(), scan);
+                zmemcpy_8!(scan_end.as_mut_ptr(), (scan as *const u64).add(offset as usize));
             }
             #[cfg(all(feature = "unaligned_ok", not(feature = "unaligned64_ok")))]
             {
-                copy_nonoverlapping(scan, scan_start.as_mut_ptr(), size_of::<u32>());
-                copy_nonoverlapping(scan.add(offset as usize), scan_end.as_mut_ptr(), size_of::<u32>());
+                zmemcpy_4!(scan_start.as_mut_ptr(), scan);
+                zmemcpy_4!(scan_end.as_mut_ptr(), (scan as *const u32).add(offset as usize));
             }
             #[cfg(not(feature = "unaligned_ok"))]
             {
@@ -217,11 +217,11 @@ macro_rules! match_tpl {
 
                     #[cfg(all(feature = "unaligned_ok", feature = "unaligned64_ok"))]
                     {
-                        copy_nonoverlapping(scan.add(offset as usize), scan_end.as_mut_ptr(), size_of::<u64>());
+                        zmemcpy_8!(scan_end.as_mut_ptr(), (scan as *const u64).add(offset as usize));
                     }
                     #[cfg(all(feature = "unaligned_ok", not(feature = "unaligned64_ok")))]
                     {
-                        copy_nonoverlapping(scan.add(offset as usize), scan_end.as_mut_ptr(), size_of::<u32>());
+                        zmemcpy_4!(scan_end.as_mut_ptr(), (scan as *const u32).add(offset as usize));
                     }
                     #[cfg(not(feature = "unaligned_ok"))]
                     {

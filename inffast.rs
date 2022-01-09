@@ -27,7 +27,8 @@ pub const INFLATE_FAST_MIN_LEFT: c_uint = 258;
 /* Load 64 bits from IN and place the bytes at offset BITS in the result. */
 #[inline(always)]
 unsafe fn load_64_bits(r#in: *const c_uchar, bits: c_uint) -> u64 {
-    let chunk: u64 = (r#in as *const u64).read_unaligned();
+    let mut chunk: u64 = 0;
+    zmemcpy_8!(&raw mut chunk, r#in);
 
     if cfg!(target_endian = "little") {
         chunk << bits
