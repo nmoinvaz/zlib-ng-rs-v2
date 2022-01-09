@@ -12,8 +12,6 @@ use core::arch::x86::*;
 #[cfg(target_arch = "x86_64")]
 use core::arch::x86_64::*;
 use core::ffi::{c_uchar, c_uint};
-#[cfg(feature = "unaligned_ok")]
-use core::ptr::copy_nonoverlapping;
 
 /* UNALIGNED_OK, AVX2 intrinsic comparison */
 #[inline]
