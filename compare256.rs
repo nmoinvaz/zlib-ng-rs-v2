@@ -11,6 +11,8 @@ use crate::fallback_builtins::ctzll;
 use crate::match_tpl::*;
 use crate::zutil::*;
 use core::ffi::{c_uchar, c_uint};
+#[cfg(feature = "unaligned_ok")]
+use core::ptr::copy_nonoverlapping;
 
 /* ALIGNED, byte comparison */
 #[inline]
