@@ -10,13 +10,6 @@
 
 use core::ffi::c_int;
 
-#[cfg(all(feature = "unaligned_ok", feature = "unaligned64_ok"))]
-pub type bestcmp_t = u64;
-#[cfg(all(feature = "unaligned_ok", not(feature = "unaligned64_ok")))]
-pub type bestcmp_t = u32;
-#[cfg(not(feature = "unaligned_ok"))]
-pub type bestcmp_t = u8;
-
 pub const EARLY_EXIT_TRIGGER_LEVEL: c_int = 5;
 
 macro_rules! match_tpl {
@@ -43,11 +36,8 @@ macro_rules! match_tpl {
             let (mut chain_length, nice_match, mut best_len, mut offset): (u32, u32, u32, u32);
             let lookahead: u32 = (*s).lookahead;
             let mut match_offset: Pos = 0;
-            let mut scan_end: bestcmp_t;
-            #[cfg(not(feature = "unaligned_ok"))]
-            let mut scan_end0: bestcmp_t;
-            #[cfg(feature = "unaligned_ok")]
-            let scan_start: bestcmp_t;
+            #[allow(unused_mut)]
+            let (mut scan_start, mut scan_end): ([u8; 8], [u8; 8]) = ([0; 8], [0; 8]);
 
             macro_rules! GOTO_NEXT_CHAIN {
                 () => {
@@ -90,14 +80,20 @@ macro_rules! match_tpl {
                 }
             }
 
-            scan_end = (scan.add(offset as usize) as *const bestcmp_t).read_unaligned();
+            #[cfg(all(feature = "unaligned_ok", feature = "unaligned64_ok"))]
+            {
+                copy_nonoverlapping(scan, scan_start.as_mut_ptr(), size_of::<u64>());
+                copy_nonoverlapping(scan.add(offset as usize), scan_end.as_mut_ptr(), size_of::<u64>());
+            }
+            #[cfg(all(feature = "unaligned_ok", not(feature = "unaligned64_ok")))]
+            {
+                copy_nonoverlapping(scan, scan_start.as_mut_ptr(), size_of::<u32>());
+                copy_nonoverlapping(scan.add(offset as usize), scan_end.as_mut_ptr(), size_of::<u32>());
+            }
             #[cfg(not(feature = "unaligned_ok"))]
             {
-                scan_end0 = *scan.add(offset as usize + 1);
-            }
-            #[cfg(feature = "unaligned_ok")]
-            {
-                scan_start = (scan as *const bestcmp_t).read_unaligned();
+                scan_end[0] = *scan.add(offset as usize);
+                scan_end[1] = *scan.add(offset as usize + 1);
             }
             mbase_end = mbase_start.wrapping_add(offset as usize);
 
@@ -161,24 +157,24 @@ macro_rules! match_tpl {
                 #[cfg(feature = "unaligned_ok")]
                 if (best_len as usize) < size_of::<u32>() {
                     loop {
-                        if (mbase_end.wrapping_add(cur_match as usize) as *const u16).read_unaligned() == scan_end as u16 &&
-                            (mbase_start.wrapping_add(cur_match as usize) as *const u16).read_unaligned() == scan_start as u16 {
+                        if (mbase_end.wrapping_add(cur_match as usize) as *const u16).read_unaligned() == (scan_end.as_ptr() as *const u16).read_unaligned() &&
+                            (mbase_start.wrapping_add(cur_match as usize) as *const u16).read_unaligned() == (scan_start.as_ptr() as *const u16).read_unaligned() {
                             break;
                         }
                         GOTO_NEXT_CHAIN!();
                     }
                 } else if cfg!(feature = "unaligned64_ok") && best_len as usize >= size_of::<u64>() {
                     loop {
-                        if (mbase_end.wrapping_add(cur_match as usize) as *const u64).read_unaligned() == scan_end as u64 &&
-                            (mbase_start.wrapping_add(cur_match as usize) as *const u64).read_unaligned() == scan_start as u64 {
+                        if (mbase_end.wrapping_add(cur_match as usize) as *const u64).read_unaligned() == (scan_end.as_ptr() as *const u64).read_unaligned() &&
+                            (mbase_start.wrapping_add(cur_match as usize) as *const u64).read_unaligned() == (scan_start.as_ptr() as *const u64).read_unaligned() {
                             break;
                         }
                         GOTO_NEXT_CHAIN!();
                     }
                 } else {
                     loop {
-                        if (mbase_end.wrapping_add(cur_match as usize) as *const u32).read_unaligned() == scan_end as u32 &&
-                            (mbase_start.wrapping_add(cur_match as usize) as *const u32).read_unaligned() == scan_start as u32 {
+                        if (mbase_end.wrapping_add(cur_match as usize) as *const u32).read_unaligned() == (scan_end.as_ptr() as *const u32).read_unaligned() &&
+                            (mbase_start.wrapping_add(cur_match as usize) as *const u32).read_unaligned() == (scan_start.as_ptr() as *const u32).read_unaligned() {
                             break;
                         }
                         GOTO_NEXT_CHAIN!();
@@ -186,7 +182,7 @@ macro_rules! match_tpl {
                 }
                 #[cfg(not(feature = "unaligned_ok"))]
                 loop {
-                    if *mbase_end.wrapping_add(cur_match as usize) == scan_end && *mbase_end.wrapping_add(cur_match as usize + 1) == scan_end0 &&
+                    if *mbase_end.wrapping_add(cur_match as usize) == scan_end[0] && *mbase_end.wrapping_add(cur_match as usize + 1) == scan_end[1] &&
                         *mbase_start.wrapping_add(cur_match as usize) == *scan && *mbase_start.wrapping_add(cur_match as usize + 1) == *scan.add(1) {
                         break;
                     }
@@ -217,11 +213,21 @@ macro_rules! match_tpl {
                             offset -= 4;
                         }
                     }
-                    scan_end = (scan.add(offset as usize) as *const bestcmp_t).read_unaligned();
+
+                    #[cfg(all(feature = "unaligned_ok", feature = "unaligned64_ok"))]
+                    {
+                        copy_nonoverlapping(scan.add(offset as usize), scan_end.as_mut_ptr(), size_of::<u64>());
+                    }
+                    #[cfg(all(feature = "unaligned_ok", not(feature = "unaligned64_ok")))]
+                    {
+                        copy_nonoverlapping(scan.add(offset as usize), scan_end.as_mut_ptr(), size_of::<u32>());
+                    }
                     #[cfg(not(feature = "unaligned_ok"))]
                     {
-                        scan_end0 = *scan.add(offset as usize + 1);
+                        scan_end[0] = *scan.add(offset as usize);
+                        scan_end[1] = *scan.add(offset as usize + 1);
                     }
+
                     /* Look for a better string offset */
                     if $LONGEST_MATCH_SLOW && UNLIKELY(len > STD_MIN_MATCH && match_start + len < strstart) {
                         let (mut pos, mut next_pos): (Pos, Pos);
