@@ -8,6 +8,11 @@
  */
 
 use crate::adler32_p::*;
+#[cfg(feature = "x86_avx2_adler32")]
+use crate::cpu_features::adler32_avx2;
+#[cfg(feature = "x86_sse41_adler32")]
+use crate::cpu_features::adler32_sse41;
+#[cfg(not(any(feature = "x86_avx2_adler32", feature = "x86_sse41_adler32")))]
 use crate::zutil::*;
 #[cfg(target_arch = "x86")]
 use core::arch::x86::*;
@@ -24,6 +29,7 @@ fn partial_hsum(x: __m512i) -> u32 {
      * loop execution. We certainly have enough zmm registers (32) */
     let perm_vec: __m512i = _mm512_setr_epi32(0, 2, 4, 6, 8, 10, 12, 14,
                                               1, 1, 1, 1, 1,  1,  1,  1);
+
     let non_zero: __m512i = _mm512_permutexvar_epi32(perm_vec, x);
 
     /* From here, it's a simple 256 bit wide reduction sum */
@@ -42,33 +48,49 @@ fn partial_hsum(x: __m512i) -> u32 {
 pub unsafe fn adler32_avx512_vnni(mut adler: u32, mut buf: *const c_uchar, mut len: usize) -> u32 {
     let mut sum2: u32;
 
+    /* For impossibly tiny sizes, use the smaller width versions. We still need
+     * to check for compile time support for these but they are likely there */
+    #[cfg(feature = "x86_sse41_adler32")]
+    if len < 32 {
+        return adler32_sse41(adler, buf, len);
+    }
+
+    #[cfg(feature = "x86_avx2_adler32")]
+    if len < 64 {
+        return adler32_avx2(adler, buf, len);
+    }
+
      /* split Adler-32 into component sums */
     sum2 = (adler >> 16) & 0xffff;
     adler &= 0xffff;
 
-    /* in case user likes doing a byte at a time, keep it fast */
-    if UNLIKELY(len == 1) {
-        return adler32_len_1(adler, buf, sum2);
+    /* Only capture these corner cases if we didn't compile with SSE41 and AVX2 support
+     * This should make for shorter compiled code */
+    #[cfg(not(any(feature = "x86_avx2_adler32", feature = "x86_sse41_adler32")))]
+    {
+        /* in case user likes doing a byte at a time, keep it fast */
+        if UNLIKELY(len == 1) {
+            return adler32_len_1(adler, buf, sum2);
+        }
+
+        /* initial Adler-32 value (deferred check for len == 1 speed) */
+        if UNLIKELY(buf.is_null()) {
+            return 1;
+        }
+
+        /* in case short lengths are provided, keep it somewhat fast */
+        if UNLIKELY(len < 16) {
+            return adler32_len_16(adler, buf, len, sum2);
+        }
     }
 
-    /* initial Adler-32 value (deferred check for len == 1 speed) */
-    if UNLIKELY(buf.is_null()) {
-        return 1;
-    }
-
-    /* in case short lengths are provided, keep it somewhat fast */
-    if UNLIKELY(len < 16) {
-        return adler32_len_16(adler, buf, len, sum2);
-    }
-
-    let vs_mask: __mmask16 = 1 << 15;
     /* We want to place initial adler sum at vector position 0, as it is one of the lanes that line up
      * with the sum of absolute differences' reduction sum. If we do this, we can get away with a partial,
      * less expensive horizontal sum for the vs1 component at the end. It also happens to be marginally better
      * (by a single cycle) to do this with the ancient vmovd insruction, and simply allow the register to be
      * aliased up to a 512 bit wide zmm */
-    let mut vs1: __m512i = _mm512_castsi128_si512(_mm_cvtsi32_si128(adler as i32));
-    let mut vs2: __m512i = _mm512_maskz_set1_epi32(vs_mask, sum2 as i32);
+    let mut vs1: __m512i = _mm512_zextsi128_si512(_mm_cvtsi32_si128(adler as i32));
+    let mut vs2: __m512i = _mm512_zextsi128_si512(_mm_cvtsi32_si128(sum2 as i32));
 
     let dot2v: __m512i = _mm512_set_epi8(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19,
                                          20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37,
@@ -84,14 +106,31 @@ pub unsafe fn adler32_avx512_vnni(mut adler: u32, mut buf: *const c_uchar, mut l
         let mut vs1_0: __m512i = vs1;
         let mut vs3: __m512i = _mm512_setzero_si512();
 
+        /* We might get a tad bit more ILP here if we sum to a second register in the loop */
+        let mut vs2_1: __m512i = _mm512_setzero_si512();
+        let (mut vbuf0, mut vbuf1): (__m512i, __m512i);
+
+        /* Remainder peeling */
+        if k % 128 != 0 {
+            vbuf1 = _mm512_loadu_si512(buf as *const __m512i);
+            buf = buf.add(64);
+            k -= 64;
+
+            let vs1_sad: __m512i = _mm512_sad_epu8(vbuf1, zero);
+            vs1 = _mm512_add_epi32(vs1, vs1_sad);
+            vs3 = _mm512_add_epi32(vs3, vs1_0);
+            vs2 = _mm512_dpbusd_epi32(vs2, vbuf1, dot2v);
+            vs1_0 = vs1;
+        }
+
         /* Manually unrolled this loop by 2 for an decent amount of ILP */
         while k >= 128 {
             /*
                vs1 = adler + sum(c[i])
                vs2 = sum2 + 64 vs1 + sum( (64-i+1) c[i] )
             */
-            let vbuf0: __m512i = _mm512_loadu_si512(buf as *const __m512i);
-            let vbuf1: __m512i = _mm512_loadu_si512(buf.add(64) as *const __m512i);
+            vbuf0 = _mm512_loadu_si512(buf as *const __m512i);
+            vbuf1 = _mm512_loadu_si512(buf.add(64) as *const __m512i);
             buf = buf.add(128);
             k -= 128;
 
@@ -101,37 +140,24 @@ pub unsafe fn adler32_avx512_vnni(mut adler: u32, mut buf: *const c_uchar, mut l
             /* multiply-add, resulting in 16 ints. Fuse with sum stage from prior versions, as we now have the dp
              * instructions to eliminate them */
             vs2 = _mm512_dpbusd_epi32(vs2, vbuf0, dot2v);
-            vs1_0 = vs1;
 
+            vs3 = _mm512_add_epi32(vs3, vs1);
             vs1_sad = _mm512_sad_epu8(vbuf1, zero);
             vs1 = _mm512_add_epi32(vs1, vs1_sad);
-            vs3 = _mm512_add_epi32(vs3, vs1_0);
-            vs2 = _mm512_dpbusd_epi32(vs2, vbuf1, dot2v);
-            vs1_0 = vs1;
-        }
-
-        /* Remainder peeling */
-        while k >= 64 {
-            let vbuf: __m512i = _mm512_loadu_si512(buf as *const __m512i);
-            buf = buf.add(64);
-            k -= 64;
-
-            let vs1_sad: __m512i = _mm512_sad_epu8(vbuf, zero);
-            vs1 = _mm512_add_epi32(vs1, vs1_sad);
-            vs3 = _mm512_add_epi32(vs3, vs1_0);
-            vs2 = _mm512_dpbusd_epi32(vs2, vbuf, dot2v);
+            vs2_1 = _mm512_dpbusd_epi32(vs2_1, vbuf1, dot2v);
             vs1_0 = vs1;
         }
 
         vs3 = _mm512_slli_epi32(vs3, 6);
         vs2 = _mm512_add_epi32(vs2, vs3);
+        vs2 = _mm512_add_epi32(vs2, vs2_1);
 
         adler = partial_hsum(vs1) % BASE;
-        vs1 = _mm512_castsi128_si512(_mm_cvtsi32_si128(adler as i32));
+        vs1 = _mm512_zextsi128_si512(_mm_cvtsi32_si128(adler as i32));
         sum2 = _mm512_reduce_add_epi32(vs2) as u32 % BASE;
-        vs2 = _mm512_maskz_set1_epi32(vs_mask, sum2 as i32);
+        vs2 = _mm512_zextsi128_si512(_mm_cvtsi32_si128(sum2 as i32));
     }
 
-    /* Process tail (len < 16).  */
+    /* Process tail (len < 64). */
     adler32_len_16(adler, buf, len, sum2)
 }

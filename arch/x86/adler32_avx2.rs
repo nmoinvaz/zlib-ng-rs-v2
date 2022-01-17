@@ -60,8 +60,8 @@ pub unsafe fn adler32_avx2(mut adler: u32, mut buf: *const c_uchar, mut len: usi
         return adler32_len_16(adler, buf, len, sum2);
     }
 
-    let mut vs1: __m256i = _mm256_castsi128_si256(_mm_cvtsi32_si128(adler as i32));
-    let mut vs2: __m256i = _mm256_castsi128_si256(_mm_cvtsi32_si128(sum2 as i32));
+    let mut vs1: __m256i = _mm256_zextsi128_si256(_mm_cvtsi32_si128(adler as i32));
+    let mut vs2: __m256i = _mm256_zextsi128_si256(_mm_cvtsi32_si128(sum2 as i32));
 
     let dot2v: __m256i = _mm256_setr_epi8(32, 31, 30, 29, 28, 27, 26, 25, 24, 23, 22, 21, 20, 19, 18, 17, 16, 15,
                                           14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1);
@@ -135,8 +135,8 @@ pub unsafe fn adler32_avx2(mut adler: u32, mut buf: *const c_uchar, mut len: usi
         adler = partial_hsum(vs1) % BASE;
         sum2 = hsum(vs2) % BASE;
 
-        vs1 = _mm256_castsi128_si256(_mm_cvtsi32_si128(adler as i32));
-        vs2 = _mm256_castsi128_si256(_mm_cvtsi32_si128(sum2 as i32));
+        vs1 = _mm256_zextsi128_si256(_mm_cvtsi32_si128(adler as i32));
+        vs2 = _mm256_zextsi128_si256(_mm_cvtsi32_si128(sum2 as i32));
     }
 
     /* Process tail (len < 16).  */
