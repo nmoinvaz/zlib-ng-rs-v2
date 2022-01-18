@@ -139,22 +139,19 @@ macro_rules! chunkset_tpl {
 
         $(#[$target])*
         pub unsafe fn $CHUNKMEMSET_SAFE(mut out: *mut u8, dist: c_uint, mut len: c_uint, left: c_uint) -> *mut u8 {
-            #[cfg(all(not(feature = "unaligned64_ok"), not(feature = "unaligned_ok")))]
-            const align_mask: u32 = 7;
-            #[cfg(all(not(feature = "unaligned64_ok"), feature = "unaligned_ok"))]
-            const align_mask: u32 = 3;
-            #[cfg(not(feature = "unaligned64_ok"))]
+            const align_mask: u32 = if !UNALIGNED_OK { 7 } else { 3 };
             let mut left: c_uint = left;
 
             len = MIN!(len, left);
             let mut from: *mut u8 = out.wrapping_sub(dist as usize);
-            #[cfg(not(feature = "unaligned64_ok"))]
-            while out as usize & align_mask as usize != 0 && len > 0 {
-                *out = *from;
-                out = out.add(1);
-                from = from.add(1);
-                len -= 1;
-                left -= 1;
+            if !UNALIGNED64_OK {
+                while out as usize & align_mask as usize != 0 && len > 0 {
+                    *out = *from;
+                    out = out.add(1);
+                    from = from.add(1);
+                    len -= 1;
+                    left -= 1;
+                }
             }
             if left < (3 * size_of::<chunk_t>()) as c_uint {
                 while len > 0 {
