@@ -16,13 +16,13 @@ test = false
 doctest = false
 
 [[bin]]
-name = "adler32_test"
-path = "test/adler32_test.rs"
+name = "test_adler32"
+path = "test/test_adler32.rs"
 test = false
 
 [[bin]]
-name = "crc32_test"
-path = "test/crc32_test.rs"
+name = "test_crc32"
+path = "test/test_crc32.rs"
 test = false
 
 [[bin]]
@@ -59,20 +59,20 @@ path = "test/switchlevels.rs"
 test = false
 
 [[bin]]
-name = "deflate_quick_bi_valid"
-path = "test/deflate_quick_bi_valid.rs"
+name = "test_deflate_quick_bi_valid"
+path = "test/test_deflate_quick_bi_valid.rs"
 
 [[bin]]
-name = "deflate_quick_block_open"
-path = "test/deflate_quick_block_open.rs"
+name = "test_deflate_quick_block_open"
+path = "test/test_deflate_quick_block_open.rs"
 
 [[bin]]
-name = "hash_head_0"
-path = "test/hash_head_0.rs"
+name = "test_hash_head_0"
+path = "test/test_hash_head_0.rs"
 
 [[bin]]
-name = "inflate_adler32"
-path = "test/inflate_adler32.rs"
+name = "test_inflate_adler32"
+path = "test/test_inflate_adler32.rs"
 
 [[bin]]
 name = "fuzzer_checksum"
