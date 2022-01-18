@@ -144,11 +144,11 @@ unsafe fn adler32_stub(adler: u32, buf: *const c_uchar, len: usize) -> u32 {
         table.adler32 = adler32_avx2;
     }
     #[cfg(feature = "x86_avx512_adler32")]
-    if x86_cpu_has_avx512 != 0 && x86_cpu_well_suited_avx512 != 0 {
+    if x86_cpu_has_avx512 != 0 {
         table.adler32 = adler32_avx512;
     }
     #[cfg(feature = "x86_avx512vnni_adler32")]
-    if x86_cpu_has_avx512vnni != 0 && x86_cpu_well_suited_avx512 != 0 {
+    if x86_cpu_has_avx512vnni != 0 {
         table.adler32 = adler32_avx512_vnni;
     }
     #[cfg(feature = "ppc_vmx_adler32")]
