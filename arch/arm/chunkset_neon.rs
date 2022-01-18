@@ -3,6 +3,7 @@
  */
 
 use crate::chunkset_tpl::chunkset_tpl;
+use crate::zbuild::*;
 #[cfg(target_arch = "aarch64")]
 use core::arch::aarch64::*;
 use core::ffi::{c_uchar, c_uint};
