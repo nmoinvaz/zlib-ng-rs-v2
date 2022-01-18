@@ -4,9 +4,9 @@
  */
 
 use crate::deflate::*;
-#[cfg(all(feature = "unaligned_ok", any(feature = "have_builtin_ctz", target_env = "msvc")))]
+#[cfg(any(feature = "have_builtin_ctz", target_env = "msvc"))]
 use crate::fallback_builtins::ctz;
-#[cfg(all(feature = "unaligned_ok", feature = "unaligned64_ok", any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64"))))]
+#[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64")))]
 use crate::fallback_builtins::ctzll;
 use crate::match_tpl::*;
 use crate::zutil::*;
@@ -81,8 +81,7 @@ pub unsafe fn compare256_c(src0: *const u8, src1: *const u8) -> u32 {
 match_tpl!(longest_match_c, compare256_c_static, false);
 match_tpl!(longest_match_slow_c, compare256_c_static, true);
 
-/* UNALIGNED_OK, 16-bit integer comparison */
-#[cfg(feature = "unaligned_ok")]
+/* 16-bit unaligned integer comparison */
 #[inline]
 unsafe fn compare256_unaligned_16_static(mut src0: *const u8, mut src1: *const u8) -> u32 {
     let mut len: u32 = 0;
@@ -120,18 +119,15 @@ unsafe fn compare256_unaligned_16_static(mut src0: *const u8, mut src1: *const u
     256
 }
 
-#[cfg(feature = "unaligned_ok")]
 pub unsafe fn compare256_unaligned_16(src0: *const u8, src1: *const u8) -> u32 {
     compare256_unaligned_16_static(src0, src1)
 }
 
-#[cfg(feature = "unaligned_ok")]
 match_tpl!(longest_match_unaligned_16, compare256_unaligned_16_static, false);
-#[cfg(feature = "unaligned_ok")]
 match_tpl!(longest_match_slow_unaligned_16, compare256_unaligned_16_static, true);
 
-/* UNALIGNED_OK, 32-bit integer comparison */
-#[cfg(all(feature = "unaligned_ok", any(feature = "have_builtin_ctz", target_env = "msvc")))]
+/* 32-bit unaligned integer comparison */
+#[cfg(any(feature = "have_builtin_ctz", target_env = "msvc"))]
 #[inline]
 unsafe fn compare256_unaligned_32_static(mut src0: *const u8, mut src1: *const u8) -> u32 {
     let mut len: u32 = 0;
@@ -160,18 +156,18 @@ unsafe fn compare256_unaligned_32_static(mut src0: *const u8, mut src1: *const u
     256
 }
 
-#[cfg(all(feature = "unaligned_ok", any(feature = "have_builtin_ctz", target_env = "msvc")))]
+#[cfg(any(feature = "have_builtin_ctz", target_env = "msvc"))]
 pub unsafe fn compare256_unaligned_32(src0: *const u8, src1: *const u8) -> u32 {
     compare256_unaligned_32_static(src0, src1)
 }
 
-#[cfg(all(feature = "unaligned_ok", any(feature = "have_builtin_ctz", target_env = "msvc")))]
+#[cfg(any(feature = "have_builtin_ctz", target_env = "msvc"))]
 match_tpl!(longest_match_unaligned_32, compare256_unaligned_32_static, false);
-#[cfg(all(feature = "unaligned_ok", any(feature = "have_builtin_ctz", target_env = "msvc")))]
+#[cfg(any(feature = "have_builtin_ctz", target_env = "msvc"))]
 match_tpl!(longest_match_slow_unaligned_32, compare256_unaligned_32_static, true);
 
 /* UNALIGNED64_OK, 64-bit integer comparison */
-#[cfg(all(feature = "unaligned_ok", feature = "unaligned64_ok", any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64"))))]
+#[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64")))]
 #[inline]
 unsafe fn compare256_unaligned_64_static(mut src0: *const u8, mut src1: *const u8) -> u32 {
     let mut len: u32 = 0;
@@ -200,12 +196,12 @@ unsafe fn compare256_unaligned_64_static(mut src0: *const u8, mut src1: *const u
     256
 }
 
-#[cfg(all(feature = "unaligned_ok", feature = "unaligned64_ok", any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64"))))]
+#[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64")))]
 pub unsafe fn compare256_unaligned_64(src0: *const u8, src1: *const u8) -> u32 {
     compare256_unaligned_64_static(src0, src1)
 }
 
-#[cfg(all(feature = "unaligned_ok", feature = "unaligned64_ok", any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64"))))]
+#[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64")))]
 match_tpl!(longest_match_unaligned_64, compare256_unaligned_64_static, false);
-#[cfg(all(feature = "unaligned_ok", feature = "unaligned64_ok", any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64"))))]
+#[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64")))]
 match_tpl!(longest_match_slow_unaligned_64, compare256_unaligned_64_static, true);

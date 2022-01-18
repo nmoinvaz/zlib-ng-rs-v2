@@ -36,7 +36,6 @@ macro_rules! match_tpl {
             let (mut chain_length, nice_match, mut best_len, mut offset): (u32, u32, u32, u32);
             let lookahead: u32 = (*s).lookahead;
             let mut match_offset: Pos = 0;
-            #[cfg(feature = "unaligned_ok")]
             let mut scan_start: [u8; 8] = [0; 8];
             let mut scan_end: [u8; 8] = [0; 8];
 
@@ -72,27 +71,20 @@ macro_rules! match_tpl {
              * to find the next best match length.
              */
             offset = best_len - 1;
-            #[cfg(feature = "unaligned_ok")]
-            if best_len as usize >= size_of::<u32>() {
+            if UNALIGNED_OK && best_len as usize >= size_of::<u32>() {
                 offset -= 2;
-                #[cfg(feature = "unaligned64_ok")]
-                if best_len as usize >= size_of::<u64>() {
+                if UNALIGNED64_OK && best_len as usize >= size_of::<u64>() {
                     offset -= 4;
                 }
             }
 
-            #[cfg(all(feature = "unaligned_ok", feature = "unaligned64_ok"))]
-            {
+            if UNALIGNED_OK && UNALIGNED64_OK {
                 zmemcpy_8!(scan_start.as_mut_ptr(), scan);
                 zmemcpy_8!(scan_end.as_mut_ptr(), scan.add(offset as usize));
-            }
-            #[cfg(all(feature = "unaligned_ok", not(feature = "unaligned64_ok")))]
-            {
+            } else if UNALIGNED_OK {
                 zmemcpy_4!(scan_start.as_mut_ptr(), scan);
                 zmemcpy_4!(scan_end.as_mut_ptr(), scan.add(offset as usize));
-            }
-            #[cfg(not(feature = "unaligned_ok"))]
-            {
+            } else {
                 scan_end[0] = *scan.add(offset as usize);
                 scan_end[1] = *scan.add(offset as usize + 1);
             }
@@ -155,39 +147,40 @@ macro_rules! match_tpl {
                  * that depend on those values. However the length of the match is limited to the
                  * lookahead, so the output of deflate is not affected by the uninitialized values.
                  */
-                #[cfg(feature = "unaligned_ok")]
-                if (best_len as usize) < size_of::<u32>() {
-                    loop {
-                        if zmemcmp_2!(mbase_end.wrapping_add(cur_match as usize), scan_end.as_ptr()) == 0 &&
-                            zmemcmp_2!(mbase_start.wrapping_add(cur_match as usize), scan_start.as_ptr()) == 0 {
-                            break;
+                if UNALIGNED_OK {
+                    if (best_len as usize) < size_of::<u32>() {
+                        loop {
+                            if zmemcmp_2!(mbase_end.wrapping_add(cur_match as usize), scan_end.as_ptr()) == 0 &&
+                                zmemcmp_2!(mbase_start.wrapping_add(cur_match as usize), scan_start.as_ptr()) == 0 {
+                                break;
+                            }
+                            GOTO_NEXT_CHAIN!();
                         }
-                        GOTO_NEXT_CHAIN!();
-                    }
-                } else if cfg!(feature = "unaligned64_ok") && best_len as usize >= size_of::<u64>() {
-                    loop {
-                        if zmemcmp_8!(mbase_end.wrapping_add(cur_match as usize), scan_end.as_ptr()) == 0 &&
-                            zmemcmp_8!(mbase_start.wrapping_add(cur_match as usize), scan_start.as_ptr()) == 0 {
-                            break;
+                    } else if UNALIGNED64_OK && best_len as usize >= size_of::<u64>() {
+                        loop {
+                            if zmemcmp_8!(mbase_end.wrapping_add(cur_match as usize), scan_end.as_ptr()) == 0 &&
+                                zmemcmp_8!(mbase_start.wrapping_add(cur_match as usize), scan_start.as_ptr()) == 0 {
+                                break;
+                            }
+                            GOTO_NEXT_CHAIN!();
                         }
-                        GOTO_NEXT_CHAIN!();
+                    } else {
+                        loop {
+                            if zmemcmp_4!(mbase_end.wrapping_add(cur_match as usize), scan_end.as_ptr()) == 0 &&
+                                zmemcmp_4!(mbase_start.wrapping_add(cur_match as usize), scan_start.as_ptr()) == 0 {
+                                break;
+                            }
+                            GOTO_NEXT_CHAIN!();
+                        }
                     }
                 } else {
                     loop {
-                        if zmemcmp_4!(mbase_end.wrapping_add(cur_match as usize), scan_end.as_ptr()) == 0 &&
-                            zmemcmp_4!(mbase_start.wrapping_add(cur_match as usize), scan_start.as_ptr()) == 0 {
+                        if *mbase_end.wrapping_add(cur_match as usize) == scan_end[0] && *mbase_end.wrapping_add(cur_match as usize + 1) == scan_end[1] &&
+                            *mbase_start.wrapping_add(cur_match as usize) == *scan && *mbase_start.wrapping_add(cur_match as usize + 1) == *scan.add(1) {
                             break;
                         }
                         GOTO_NEXT_CHAIN!();
                     }
-                }
-                #[cfg(not(feature = "unaligned_ok"))]
-                loop {
-                    if *mbase_end.wrapping_add(cur_match as usize) == scan_end[0] && *mbase_end.wrapping_add(cur_match as usize + 1) == scan_end[1] &&
-                        *mbase_start.wrapping_add(cur_match as usize) == *scan && *mbase_start.wrapping_add(cur_match as usize + 1) == *scan.add(1) {
-                        break;
-                    }
-                    GOTO_NEXT_CHAIN!();
                 }
                 let len: u32 = $COMPARE256(scan.add(2), mbase_start.wrapping_add(cur_match as usize + 2)) + 2;
                 Assert!(scan.add(len as usize) <= window.add((*s).window_size as usize - 1), c"wild scan");
@@ -206,25 +199,18 @@ macro_rules! match_tpl {
                     }
 
                     offset = best_len - 1;
-                    #[cfg(feature = "unaligned_ok")]
-                    if best_len as usize >= size_of::<u32>() {
+                    if UNALIGNED_OK && best_len as usize >= size_of::<u32>() {
                         offset -= 2;
-                        #[cfg(feature = "unaligned64_ok")]
-                        if best_len as usize >= size_of::<u64>() {
+                        if UNALIGNED64_OK && best_len as usize >= size_of::<u64>() {
                             offset -= 4;
                         }
                     }
 
-                    #[cfg(all(feature = "unaligned_ok", feature = "unaligned64_ok"))]
-                    {
+                    if UNALIGNED_OK && UNALIGNED64_OK {
                         zmemcpy_8!(scan_end.as_mut_ptr(), scan.add(offset as usize));
-                    }
-                    #[cfg(all(feature = "unaligned_ok", not(feature = "unaligned64_ok")))]
-                    {
+                    } else if UNALIGNED_OK {
                         zmemcpy_4!(scan_end.as_mut_ptr(), scan.add(offset as usize));
-                    }
-                    #[cfg(not(feature = "unaligned_ok"))]
-                    {
+                    } else {
                         scan_end[0] = *scan.add(offset as usize);
                         scan_end[1] = *scan.add(offset as usize + 1);
                     }
