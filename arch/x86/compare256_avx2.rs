@@ -13,7 +13,7 @@ use core::arch::x86::*;
 use core::arch::x86_64::*;
 use core::ffi::{c_uchar, c_uint};
 
-/* UNALIGNED_OK, AVX2 intrinsic comparison */
+/* AVX2 unaligned intrinsic comparison */
 #[inline]
 #[target_feature(enable = "avx2")]
 unsafe fn compare256_unaligned_avx2_static(mut src0: *const u8, mut src1: *const u8) -> u32 {
