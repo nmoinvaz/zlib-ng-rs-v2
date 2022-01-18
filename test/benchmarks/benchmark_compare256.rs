@@ -6,6 +6,7 @@
 use crate::{Benchmark, Fixture, State, range};
 use std::hint::black_box;
 use z::cpu_features::*;
+use z::zbuild::*;
 use z::zutil_p::*;
 
 const MAX_COMPARE_SIZE: usize = 256;
@@ -55,13 +56,14 @@ macro_rules! BENCHMARK_COMPARE256 {
 pub fn register(list: &mut Vec<Benchmark>) {
     BENCHMARK_COMPARE256!(list, c, compare256_c, 1);
 
-    #[cfg(feature = "unaligned_ok")]
-    {
+    if UNALIGNED_OK {
         BENCHMARK_COMPARE256!(list, unaligned_16, compare256_unaligned_16, 1);
         #[cfg(any(feature = "have_builtin_ctz", target_env = "msvc"))]
         BENCHMARK_COMPARE256!(list, unaligned_32, compare256_unaligned_32, 1);
-        #[cfg(all(feature = "unaligned64_ok", any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64"))))]
-        BENCHMARK_COMPARE256!(list, unaligned_64, compare256_unaligned_64, 1);
+        #[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64")))]
+        if UNALIGNED64_OK {
+            BENCHMARK_COMPARE256!(list, unaligned_64, compare256_unaligned_64, 1);
+        }
     }
 
     #[cfg(feature = "x86_sse2")]
