@@ -3,6 +3,7 @@
  */
 
 use crate::chunkset_tpl::chunkset_tpl;
+use crate::zbuild::*;
 use core::ffi::{c_uchar, c_uint};
 use core::ptr::{copy_nonoverlapping, write_bytes};
 
