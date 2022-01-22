@@ -4,7 +4,6 @@
 
 use crate::functable::functable;
 use crate::inflate::inflate_state;
-use crate::zbuild::MIN;
 use crate::zutil::*;
 use core::ffi::{c_uchar, c_ulong};
 use core::ptr::{copy, copy_nonoverlapping};
