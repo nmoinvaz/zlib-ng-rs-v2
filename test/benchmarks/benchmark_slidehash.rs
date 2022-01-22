@@ -12,8 +12,6 @@ use z::zutil_p::*;
 
 const MAX_RANDOM_INTS: usize = 32768;
 
-type slide_hash_func = unsafe fn(s: *mut deflate_state);
-
 unsafe extern "C" {
     fn malloc(size: usize) -> *mut c_void;
     fn rand() -> c_int;
