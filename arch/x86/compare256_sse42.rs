@@ -33,14 +33,14 @@ unsafe fn compare256_unaligned_sse4_static(mut src0: *const u8, mut src1: *const
     let mut len: u32 = 0;
 
     loop {
-        const mode: c_int = _SIDD_UBYTE_OPS | _SIDD_CMP_EQUAL_EACH | _SIDD_NEGATIVE_POLARITY;
+        const cmp_mode: c_int = _SIDD_UBYTE_OPS | _SIDD_CMP_EQUAL_EACH | _SIDD_NEGATIVE_POLARITY;
         let (mut xmm_src0, mut xmm_src1): (__m128i, __m128i);
         let mut ret: u32;
 
         xmm_src0 = _mm_loadu_si128(src0 as *const __m128i);
         xmm_src1 = _mm_loadu_si128(src1 as *const __m128i);
-        ret = _mm_cmpestri::<mode>(xmm_src0, 16, xmm_src1, 16) as u32;
-        if _mm_cmpestrc::<mode>(xmm_src0, 16, xmm_src1, 16) != 0 {
+        ret = _mm_cmpestri::<cmp_mode>(xmm_src0, 16, xmm_src1, 16) as u32;
+        if _mm_cmpestrc::<cmp_mode>(xmm_src0, 16, xmm_src1, 16) != 0 {
             return len + ret;
         }
         src0 = src0.add(16);
@@ -49,8 +49,8 @@ unsafe fn compare256_unaligned_sse4_static(mut src0: *const u8, mut src1: *const
 
         xmm_src0 = _mm_loadu_si128(src0 as *const __m128i);
         xmm_src1 = _mm_loadu_si128(src1 as *const __m128i);
-        ret = _mm_cmpestri::<mode>(xmm_src0, 16, xmm_src1, 16) as u32;
-        if _mm_cmpestrc::<mode>(xmm_src0, 16, xmm_src1, 16) != 0 {
+        ret = _mm_cmpestri::<cmp_mode>(xmm_src0, 16, xmm_src1, 16) as u32;
+        if _mm_cmpestrc::<cmp_mode>(xmm_src0, 16, xmm_src1, 16) != 0 {
             return len + ret;
         }
         src0 = src0.add(16);
