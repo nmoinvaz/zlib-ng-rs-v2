@@ -5,15 +5,18 @@
 
 #[cfg(feature = "arm_features")]
 pub use crate::arm::*;
+use crate::deflate::deflate_state;
 #[cfg(any(feature = "ppc_features", feature = "power_features"))]
 pub use crate::power::*;
 #[cfg(feature = "s390_features")]
 pub use crate::s390::*;
 #[cfg(feature = "x86_features")]
 pub use crate::x86::*;
-use core::ffi::c_int;
+use core::ffi::{c_int, c_uchar};
 
 /* adler32 */
+pub type adler32_func = unsafe fn(adler: u32, buf: *const c_uchar, len: usize) -> u32;
+
 pub use crate::adler32::adler32_c;
 #[cfg(feature = "arm_neon_adler32")]
 pub use crate::adler32_neon::adler32_neon;
@@ -48,6 +51,8 @@ pub use crate::chunkset_neon::*;
 pub use crate::chunkset_power8::*;
 
 /* CRC32 */
+pub type crc32_func = unsafe fn(crc32: u32, buf: *const c_uchar, len: u64) -> u32;
+
 pub use crate::crc32::crc32_byfour;
 #[cfg(feature = "arm_acle_crc_hash")]
 pub use crate::crc32_acle::crc32_acle;
@@ -57,6 +62,8 @@ pub use crate::crc32_power8::crc32_power8;
 pub use crate::crc32_vx::s390_crc32_vx;
 
 /* compare256 */
+pub type compare256_func = unsafe fn(src0: *const u8, src1: *const u8) -> u32;
+
 pub use crate::compare256::compare256_c;
 #[cfg(feature = "unaligned_ok")]
 pub use crate::compare256::compare256_unaligned_16;
@@ -110,6 +117,8 @@ pub use crate::insert_string_acle::quick_insert_string_acle;
 pub use crate::insert_string_sse42::quick_insert_string_sse4;
 
 /* slide_hash */
+pub type slide_hash_func = unsafe fn(s: *mut deflate_state);
+
 pub use crate::slide_hash::slide_hash_c;
 #[cfg(feature = "x86_sse2")]
 pub use crate::slide_hash_sse2::slide_hash_sse2;
