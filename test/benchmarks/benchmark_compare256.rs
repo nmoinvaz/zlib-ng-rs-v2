@@ -4,14 +4,13 @@
  */
 
 use crate::{Benchmark, Fixture, State, range};
-use std::ffi::c_uchar;
 use std::hint::black_box;
 use z::cpu_features::*;
 use z::zutil_p::*;
 
 const MAX_COMPARE_SIZE: usize = 256;
 
-type compare256_func = unsafe fn(src0: *const c_uchar, src1: *const c_uchar) -> u32;
+type compare256_func = unsafe fn(src0: *const u8, src1: *const u8) -> u32;
 
 struct compare256 {
     str1: *mut u8,
