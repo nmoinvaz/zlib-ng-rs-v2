@@ -12,8 +12,6 @@ use z::zutil_p::*;
 const MAX_RANDOM_INTS: usize = 1024 * 1024;
 const MAX_RANDOM_INTS_SIZE: usize = MAX_RANDOM_INTS * size_of::<u32>();
 
-type crc32_func = unsafe fn(crc32: u32, buf: *const c_uchar, len: u64) -> u32;
-
 unsafe extern "C" {
     fn rand() -> c_int;
 }
