@@ -8,7 +8,6 @@
    subject to change. Applications should only use zlib.rs.
  */
 
-use crate::zbuild::{MAX, MIN};
 use crate::zutil::{LIKELY, UNLIKELY};
 use core::ffi::{c_int, c_uchar, c_uint};
 use codetype::*;
