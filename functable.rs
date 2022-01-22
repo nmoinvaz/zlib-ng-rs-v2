@@ -24,7 +24,7 @@ pub struct functable_s {
     pub crc32_fold_copy: unsafe fn(crc: *mut crc32_fold, dst: *mut u8, src: *const u8, len: usize),
     pub crc32_fold_final: unsafe fn(crc: *mut crc32_fold) -> u32,
     pub slide_hash: unsafe fn(s: *mut deflate_state),
-    pub compare256: unsafe fn(src0: *const c_uchar, src1: *const c_uchar) -> u32,
+    pub compare256: unsafe fn(src0: *const u8, src1: *const u8) -> u32,
     pub longest_match: unsafe fn(s: *mut deflate_state, cur_match: Pos) -> u32,
     pub longest_match_slow: unsafe fn(s: *mut deflate_state, cur_match: Pos) -> u32,
     pub chunksize: unsafe fn() -> u32,
@@ -380,7 +380,7 @@ unsafe fn crc32_stub(crc: u32, buf: *const c_uchar, len: u64) -> u32 {
     (table.crc32)(crc, buf, len)
 }
 
-unsafe fn compare256_stub(src0: *const c_uchar, src1: *const c_uchar) -> u32 {
+unsafe fn compare256_stub(src0: *const u8, src1: *const u8) -> u32 {
     let mut table: functable_s = functable.get();
 
     #[cfg(feature = "unaligned_ok")]
