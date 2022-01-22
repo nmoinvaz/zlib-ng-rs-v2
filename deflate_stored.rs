@@ -8,7 +8,6 @@ use crate::deflate::block_state::*;
 use crate::deflate::*;
 use crate::deflate_p::*;
 use crate::trees::*;
-use crate::zbuild::{MAX, MIN};
 use crate::zutil::*;
 use core::ffi::{c_int, c_uint, c_ulong};
 use core::ptr::copy_nonoverlapping;
