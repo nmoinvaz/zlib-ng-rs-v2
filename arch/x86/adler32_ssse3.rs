@@ -6,7 +6,7 @@
  */
 
 use crate::adler32_p::*;
-use crate::zutil::*;
+use crate::zbuild::*;
 #[cfg(target_arch = "x86")]
 use core::arch::x86::*;
 #[cfg(target_arch = "x86_64")]

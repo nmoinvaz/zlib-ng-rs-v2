@@ -13,7 +13,7 @@ use crate::cpu_features::adler32_avx2;
 #[cfg(feature = "x86_sse41_adler32")]
 use crate::cpu_features::adler32_sse41;
 #[cfg(not(any(feature = "x86_avx2_adler32", feature = "x86_sse41_adler32")))]
-use crate::zutil::*;
+use crate::zbuild::*;
 #[cfg(target_arch = "x86")]
 use core::arch::x86::*;
 #[cfg(target_arch = "x86_64")]
