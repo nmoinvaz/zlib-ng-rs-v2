@@ -8,8 +8,7 @@
    subject to change. Applications should only use zlib.rs.
  */
 
-#[cfg(feature = "arm_features")]
-use crate::arm::arm_check_features;
+use crate::cpu_features::cpu_check_features;
 #[cfg(not(feature = "no_gzip"))]
 use crate::crc32::crc32;
 #[cfg(target_pointer_width = "64")]
@@ -20,8 +19,6 @@ use crate::inffast::*;
 use crate::inffixed_tbl::*;
 use crate::inflate_p::*;
 use crate::inftrees::{codetype::*, *};
-#[cfg(feature = "x86_features")]
-use crate::x86::x86_check_features;
 use crate::zbuild::{MIN, z_size_t};
 use crate::zutil::*;
 use core::ffi::{c_char, c_int, c_long, c_uchar, c_uint, c_ulong};
@@ -275,10 +272,7 @@ pub unsafe extern "C" fn inflateInit2_(
     let ret: i32;
     let state: *mut inflate_state;
 
-    #[cfg(feature = "x86_features")]
-    x86_check_features();
-    #[cfg(feature = "arm_features")]
-    arm_check_features();
+    cpu_check_features();
 
     if version.is_null() || *version != *crate::PREFIX2!(VERSION).as_ptr() ||
         stream_size != size_of::<z_stream>() as c_int {
