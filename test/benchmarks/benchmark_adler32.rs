@@ -12,8 +12,6 @@ use z::zutil_p::*;
 const MAX_RANDOM_INTS: usize = 1024 * 1024;
 const MAX_RANDOM_INTS_SIZE: usize = MAX_RANDOM_INTS * size_of::<u32>();
 
-type adler32_func = unsafe fn(adler: u32, buf: *const c_uchar, len: usize) -> u32;
-
 unsafe extern "C" {
     fn rand() -> c_int;
 }
