@@ -15,24 +15,24 @@ use std::cell::Cell;
 
 #[derive(Clone, Copy)]
 pub struct functable_s {
-    pub update_hash: unsafe fn(s: *mut deflate_state, h: u32, val: u32) -> u32,
-    pub insert_string: unsafe fn(s: *mut deflate_state, str: u32, count: u32),
-    pub quick_insert_string: unsafe fn(s: *mut deflate_state, str: u32) -> Pos,
     pub adler32: unsafe fn(adler: u32, buf: *const c_uchar, len: usize) -> u32,
     pub crc32: unsafe fn(crc: u32, buf: *const c_uchar, len: u64) -> u32,
     pub crc32_fold_reset: unsafe fn(crc: *mut crc32_fold) -> u32,
     pub crc32_fold_copy: unsafe fn(crc: *mut crc32_fold, dst: *mut u8, src: *const u8, len: usize),
     pub crc32_fold_final: unsafe fn(crc: *mut crc32_fold) -> u32,
-    pub slide_hash: unsafe fn(s: *mut deflate_state),
     pub compare256: unsafe fn(src0: *const u8, src1: *const u8) -> u32,
-    pub longest_match: unsafe fn(s: *mut deflate_state, cur_match: Pos) -> u32,
-    pub longest_match_slow: unsafe fn(s: *mut deflate_state, cur_match: Pos) -> u32,
     pub chunksize: unsafe fn() -> u32,
     pub chunkcopy: unsafe fn(out: *mut u8, from: *const u8, len: c_uint) -> *mut u8,
     pub chunkcopy_safe: unsafe fn(out: *mut u8, from: *const u8, len: c_uint, safe: *mut u8) -> *mut u8,
     pub chunkunroll: unsafe fn(out: *mut u8, dist: &mut c_uint, len: &mut c_uint) -> *mut u8,
     pub chunkmemset: unsafe fn(out: *mut u8, dist: c_uint, len: c_uint) -> *mut u8,
     pub chunkmemset_safe: unsafe fn(out: *mut u8, dist: c_uint, len: c_uint, left: c_uint) -> *mut u8,
+    pub insert_string: unsafe fn(s: *mut deflate_state, str: u32, count: u32),
+    pub longest_match: unsafe fn(s: *mut deflate_state, cur_match: Pos) -> u32,
+    pub longest_match_slow: unsafe fn(s: *mut deflate_state, cur_match: Pos) -> u32,
+    pub quick_insert_string: unsafe fn(s: *mut deflate_state, str: u32) -> Pos,
+    pub slide_hash: unsafe fn(s: *mut deflate_state),
+    pub update_hash: unsafe fn(s: *mut deflate_state, h: u32, val: u32) -> u32,
 }
 
 /* stub functions */
@@ -119,6 +119,76 @@ unsafe fn slide_hash_stub(s: *mut deflate_state) {
 
     functable.set(table);
     (table.slide_hash)(s)
+}
+
+unsafe fn longest_match_stub(s: *mut deflate_state, cur_match: Pos) -> u32 {
+    let mut table: functable_s = functable.get();
+
+    #[cfg(feature = "unaligned_ok")]
+    {
+        #[cfg(all(feature = "unaligned64_ok", any(feature = "have_builtin_ctzll", all(feature = "x86_features", target_env = "msvc", target_arch = "x86_64"))))]
+        {
+            table.longest_match = longest_match_unaligned_64;
+        }
+        #[cfg(all(any(feature = "have_builtin_ctz", all(feature = "x86_features", target_env = "msvc")), not(all(feature = "unaligned64_ok", any(feature = "have_builtin_ctzll", all(feature = "x86_features", target_env = "msvc", target_arch = "x86_64"))))))]
+        {
+            table.longest_match = longest_match_unaligned_32;
+        }
+        #[cfg(not(any(any(feature = "have_builtin_ctz", all(feature = "x86_features", target_env = "msvc")), all(feature = "unaligned64_ok", any(feature = "have_builtin_ctzll", all(feature = "x86_features", target_env = "msvc", target_arch = "x86_64"))))))]
+        {
+            table.longest_match = longest_match_unaligned_16;
+        }
+        #[cfg(feature = "x86_sse42_cmp_str")]
+        if x86_cpu_has_sse42 != 0 {
+            table.longest_match = longest_match_unaligned_sse4;
+        }
+        #[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", all(feature = "x86_features", target_env = "msvc"))))]
+        if x86_cpu_has_avx2 != 0 {
+            table.longest_match = longest_match_unaligned_avx2;
+        }
+    }
+    #[cfg(not(feature = "unaligned_ok"))]
+    {
+        table.longest_match = longest_match_c;
+    }
+
+    functable.set(table);
+    (table.longest_match)(s, cur_match)
+}
+
+unsafe fn longest_match_slow_stub(s: *mut deflate_state, cur_match: Pos) -> u32 {
+    let mut table: functable_s = functable.get();
+
+    #[cfg(feature = "unaligned_ok")]
+    {
+        #[cfg(all(feature = "unaligned64_ok", any(feature = "have_builtin_ctzll", all(feature = "x86_features", target_env = "msvc", target_arch = "x86_64"))))]
+        {
+            table.longest_match_slow = longest_match_slow_unaligned_64;
+        }
+        #[cfg(all(any(feature = "have_builtin_ctz", all(feature = "x86_features", target_env = "msvc")), not(all(feature = "unaligned64_ok", any(feature = "have_builtin_ctzll", all(feature = "x86_features", target_env = "msvc", target_arch = "x86_64"))))))]
+        {
+            table.longest_match_slow = longest_match_slow_unaligned_32;
+        }
+        #[cfg(not(any(any(feature = "have_builtin_ctz", all(feature = "x86_features", target_env = "msvc")), all(feature = "unaligned64_ok", any(feature = "have_builtin_ctzll", all(feature = "x86_features", target_env = "msvc", target_arch = "x86_64"))))))]
+        {
+            table.longest_match_slow = longest_match_slow_unaligned_16;
+        }
+        #[cfg(feature = "x86_sse42_cmp_str")]
+        if x86_cpu_has_sse42 != 0 {
+            table.longest_match_slow = longest_match_slow_unaligned_sse4;
+        }
+        #[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", all(feature = "x86_features", target_env = "msvc"))))]
+        if x86_cpu_has_avx2 != 0 {
+            table.longest_match_slow = longest_match_slow_unaligned_avx2;
+        }
+    }
+    #[cfg(not(feature = "unaligned_ok"))]
+    {
+        table.longest_match_slow = longest_match_slow_c;
+    }
+
+    functable.set(table);
+    (table.longest_match_slow)(s, cur_match)
 }
 
 unsafe fn adler32_stub(adler: u32, buf: *const c_uchar, len: usize) -> u32 {
@@ -415,96 +485,26 @@ unsafe fn compare256_stub(src0: *const u8, src1: *const u8) -> u32 {
     (table.compare256)(src0, src1)
 }
 
-unsafe fn longest_match_stub(s: *mut deflate_state, cur_match: Pos) -> u32 {
-    let mut table: functable_s = functable.get();
-
-    #[cfg(feature = "unaligned_ok")]
-    {
-        #[cfg(all(feature = "unaligned64_ok", any(feature = "have_builtin_ctzll", all(feature = "x86_features", target_env = "msvc", target_arch = "x86_64"))))]
-        {
-            table.longest_match = longest_match_unaligned_64;
-        }
-        #[cfg(all(any(feature = "have_builtin_ctz", all(feature = "x86_features", target_env = "msvc")), not(all(feature = "unaligned64_ok", any(feature = "have_builtin_ctzll", all(feature = "x86_features", target_env = "msvc", target_arch = "x86_64"))))))]
-        {
-            table.longest_match = longest_match_unaligned_32;
-        }
-        #[cfg(not(any(any(feature = "have_builtin_ctz", all(feature = "x86_features", target_env = "msvc")), all(feature = "unaligned64_ok", any(feature = "have_builtin_ctzll", all(feature = "x86_features", target_env = "msvc", target_arch = "x86_64"))))))]
-        {
-            table.longest_match = longest_match_unaligned_16;
-        }
-        #[cfg(feature = "x86_sse42_cmp_str")]
-        if x86_cpu_has_sse42 != 0 {
-            table.longest_match = longest_match_unaligned_sse4;
-        }
-        #[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", all(feature = "x86_features", target_env = "msvc"))))]
-        if x86_cpu_has_avx2 != 0 {
-            table.longest_match = longest_match_unaligned_avx2;
-        }
-    }
-    #[cfg(not(feature = "unaligned_ok"))]
-    {
-        table.longest_match = longest_match_c;
-    }
-
-    functable.set(table);
-    (table.longest_match)(s, cur_match)
-}
-
-unsafe fn longest_match_slow_stub(s: *mut deflate_state, cur_match: Pos) -> u32 {
-    let mut table: functable_s = functable.get();
-
-    #[cfg(feature = "unaligned_ok")]
-    {
-        #[cfg(all(feature = "unaligned64_ok", any(feature = "have_builtin_ctzll", all(feature = "x86_features", target_env = "msvc", target_arch = "x86_64"))))]
-        {
-            table.longest_match_slow = longest_match_slow_unaligned_64;
-        }
-        #[cfg(all(any(feature = "have_builtin_ctz", all(feature = "x86_features", target_env = "msvc")), not(all(feature = "unaligned64_ok", any(feature = "have_builtin_ctzll", all(feature = "x86_features", target_env = "msvc", target_arch = "x86_64"))))))]
-        {
-            table.longest_match_slow = longest_match_slow_unaligned_32;
-        }
-        #[cfg(not(any(any(feature = "have_builtin_ctz", all(feature = "x86_features", target_env = "msvc")), all(feature = "unaligned64_ok", any(feature = "have_builtin_ctzll", all(feature = "x86_features", target_env = "msvc", target_arch = "x86_64"))))))]
-        {
-            table.longest_match_slow = longest_match_slow_unaligned_16;
-        }
-        #[cfg(feature = "x86_sse42_cmp_str")]
-        if x86_cpu_has_sse42 != 0 {
-            table.longest_match_slow = longest_match_slow_unaligned_sse4;
-        }
-        #[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", all(feature = "x86_features", target_env = "msvc"))))]
-        if x86_cpu_has_avx2 != 0 {
-            table.longest_match_slow = longest_match_slow_unaligned_avx2;
-        }
-    }
-    #[cfg(not(feature = "unaligned_ok"))]
-    {
-        table.longest_match_slow = longest_match_slow_c;
-    }
-
-    functable.set(table);
-    (table.longest_match_slow)(s, cur_match)
-}
-
 /* functable init */
 const functable_init: functable_s = functable_s {
-    update_hash: update_hash_stub,
-    insert_string: insert_string_stub,
-    quick_insert_string: quick_insert_string_stub,
     adler32: adler32_stub,
     crc32: crc32_stub,
     crc32_fold_reset: crc32_fold_reset_stub,
     crc32_fold_copy: crc32_fold_copy_stub,
     crc32_fold_final: crc32_fold_final_stub,
-    slide_hash: slide_hash_stub,
     compare256: compare256_stub,
-    longest_match: longest_match_stub,
-    longest_match_slow: longest_match_slow_stub,
     chunksize: chunksize_stub,
     chunkcopy: chunkcopy_stub,
     chunkcopy_safe: chunkcopy_safe_stub,
     chunkunroll: chunkunroll_stub,
     chunkmemset: chunkmemset_stub,
     chunkmemset_safe: chunkmemset_safe_stub,
+    insert_string: insert_string_stub,
+    longest_match: longest_match_stub,
+    longest_match_slow: longest_match_slow_stub,
+    quick_insert_string: quick_insert_string_stub,
+    slide_hash: slide_hash_stub,
+    update_hash: update_hash_stub,
 };
 
 thread_local! {
