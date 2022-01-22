@@ -29,7 +29,7 @@ use core::ptr::copy_nonoverlapping;
 /* UNALIGNED_OK, SSE4.2 intrinsic comparison */
 #[inline]
 #[target_feature(enable = "sse4.2")]
-unsafe fn compare256_unaligned_sse4_static(mut src0: *const c_uchar, mut src1: *const c_uchar) -> u32 {
+unsafe fn compare256_unaligned_sse4_static(mut src0: *const u8, mut src1: *const u8) -> u32 {
     let mut len: u32 = 0;
 
     loop {
@@ -65,7 +65,7 @@ unsafe fn compare256_unaligned_sse4_static(mut src0: *const c_uchar, mut src1: *
 }
 
 #[target_feature(enable = "sse4.2")]
-pub unsafe fn compare256_unaligned_sse4(src0: *const c_uchar, src1: *const c_uchar) -> u32 {
+pub unsafe fn compare256_unaligned_sse4(src0: *const u8, src1: *const u8) -> u32 {
     compare256_unaligned_sse4_static(src0, src1)
 }
 
