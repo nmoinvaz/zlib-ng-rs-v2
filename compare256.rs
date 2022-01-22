@@ -16,7 +16,7 @@ use core::ptr::copy_nonoverlapping;
 
 /* ALIGNED, byte comparison */
 #[inline]
-unsafe fn compare256_c_static(mut src0: *const c_uchar, mut src1: *const c_uchar) -> u32 {
+unsafe fn compare256_c_static(mut src0: *const u8, mut src1: *const u8) -> u32 {
     let mut len: u32 = 0;
 
     loop {
@@ -76,7 +76,7 @@ unsafe fn compare256_c_static(mut src0: *const c_uchar, mut src1: *const c_uchar
     256
 }
 
-pub unsafe fn compare256_c(src0: *const c_uchar, src1: *const c_uchar) -> u32 {
+pub unsafe fn compare256_c(src0: *const u8, src1: *const u8) -> u32 {
     compare256_c_static(src0, src1)
 }
 
@@ -86,7 +86,7 @@ match_tpl!(longest_match_slow_c, compare256_c_static, true);
 /* UNALIGNED_OK, 16-bit integer comparison */
 #[cfg(feature = "unaligned_ok")]
 #[inline]
-unsafe fn compare256_unaligned_16_static(mut src0: *const c_uchar, mut src1: *const c_uchar) -> u32 {
+unsafe fn compare256_unaligned_16_static(mut src0: *const u8, mut src1: *const u8) -> u32 {
     let mut len: u32 = 0;
 
     loop {
@@ -123,7 +123,7 @@ unsafe fn compare256_unaligned_16_static(mut src0: *const c_uchar, mut src1: *co
 }
 
 #[cfg(feature = "unaligned_ok")]
-pub unsafe fn compare256_unaligned_16(src0: *const c_uchar, src1: *const c_uchar) -> u32 {
+pub unsafe fn compare256_unaligned_16(src0: *const u8, src1: *const u8) -> u32 {
     compare256_unaligned_16_static(src0, src1)
 }
 
@@ -135,7 +135,7 @@ match_tpl!(longest_match_slow_unaligned_16, compare256_unaligned_16_static, true
 /* UNALIGNED_OK, 32-bit integer comparison */
 #[cfg(all(feature = "unaligned_ok", any(feature = "have_builtin_ctz", target_env = "msvc")))]
 #[inline]
-unsafe fn compare256_unaligned_32_static(mut src0: *const c_uchar, mut src1: *const c_uchar) -> u32 {
+unsafe fn compare256_unaligned_32_static(mut src0: *const u8, mut src1: *const u8) -> u32 {
     let mut len: u32 = 0;
 
     loop {
@@ -160,7 +160,7 @@ unsafe fn compare256_unaligned_32_static(mut src0: *const c_uchar, mut src1: *co
 }
 
 #[cfg(all(feature = "unaligned_ok", any(feature = "have_builtin_ctz", target_env = "msvc")))]
-pub unsafe fn compare256_unaligned_32(src0: *const c_uchar, src1: *const c_uchar) -> u32 {
+pub unsafe fn compare256_unaligned_32(src0: *const u8, src1: *const u8) -> u32 {
     compare256_unaligned_32_static(src0, src1)
 }
 
@@ -172,7 +172,7 @@ match_tpl!(longest_match_slow_unaligned_32, compare256_unaligned_32_static, true
 /* UNALIGNED64_OK, 64-bit integer comparison */
 #[cfg(all(feature = "unaligned_ok", feature = "unaligned64_ok", any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64"))))]
 #[inline]
-unsafe fn compare256_unaligned_64_static(mut src0: *const c_uchar, mut src1: *const c_uchar) -> u32 {
+unsafe fn compare256_unaligned_64_static(mut src0: *const u8, mut src1: *const u8) -> u32 {
     let mut len: u32 = 0;
 
     loop {
@@ -197,7 +197,7 @@ unsafe fn compare256_unaligned_64_static(mut src0: *const c_uchar, mut src1: *co
 }
 
 #[cfg(all(feature = "unaligned_ok", feature = "unaligned64_ok", any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64"))))]
-pub unsafe fn compare256_unaligned_64(src0: *const c_uchar, src1: *const c_uchar) -> u32 {
+pub unsafe fn compare256_unaligned_64(src0: *const u8, src1: *const u8) -> u32 {
     compare256_unaligned_64_static(src0, src1)
 }
 
