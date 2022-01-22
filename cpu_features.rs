@@ -13,40 +13,6 @@ pub use crate::s390::*;
 pub use crate::x86::*;
 use core::ffi::c_int;
 
-/* update_hash */
-pub use crate::insert_string::update_hash_c;
-#[cfg(feature = "arm_acle_crc_hash")]
-pub use crate::insert_string_acle::update_hash_acle;
-#[cfg(feature = "x86_sse42_crc_hash")]
-pub use crate::insert_string_sse42::update_hash_sse4;
-
-/* insert_string */
-pub use crate::insert_string::insert_string_c;
-#[cfg(feature = "arm_acle_crc_hash")]
-pub use crate::insert_string_acle::insert_string_acle;
-#[cfg(feature = "x86_sse42_crc_hash")]
-pub use crate::insert_string_sse42::insert_string_sse4;
-
-/* quick_insert_string */
-pub use crate::insert_string::quick_insert_string_c;
-#[cfg(feature = "arm_acle_crc_hash")]
-pub use crate::insert_string_acle::quick_insert_string_acle;
-#[cfg(feature = "x86_sse42_crc_hash")]
-pub use crate::insert_string_sse42::quick_insert_string_sse4;
-
-/* slide_hash */
-pub use crate::slide_hash::slide_hash_c;
-#[cfg(feature = "x86_sse2")]
-pub use crate::slide_hash_sse2::slide_hash_sse2;
-#[cfg(all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon", feature = "arm_neon_slidehash"))]
-pub use crate::slide_hash_neon::slide_hash_neon;
-#[cfg(feature = "ppc_vmx_slidehash")]
-pub use crate::slide_hash_vmx::slide_hash_vmx;
-#[cfg(feature = "power8_vsx_slidehash")]
-pub use crate::slide_hash_power8::slide_hash_power8;
-#[cfg(feature = "x86_avx2")]
-pub use crate::slide_hash_avx2::slide_hash_avx2;
-
 /* adler32 */
 pub use crate::adler32::adler32_c;
 #[cfg(feature = "arm_neon_adler32")]
@@ -103,6 +69,13 @@ pub use crate::compare256_sse42::compare256_unaligned_sse4;
 #[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
 pub use crate::compare256_avx2::compare256_unaligned_avx2;
 
+/* insert_string */
+pub use crate::insert_string::insert_string_c;
+#[cfg(feature = "arm_acle_crc_hash")]
+pub use crate::insert_string_acle::insert_string_acle;
+#[cfg(feature = "x86_sse42_crc_hash")]
+pub use crate::insert_string_sse42::insert_string_sse4;
+
 /* longest_match */
 pub use crate::compare256::longest_match_c;
 #[cfg(feature = "unaligned_ok")]
@@ -128,6 +101,33 @@ pub use crate::compare256::longest_match_slow_unaligned_64;
 pub use crate::compare256_sse42::longest_match_slow_unaligned_sse4;
 #[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
 pub use crate::compare256_avx2::longest_match_slow_unaligned_avx2;
+
+/* quick_insert_string */
+pub use crate::insert_string::quick_insert_string_c;
+#[cfg(feature = "arm_acle_crc_hash")]
+pub use crate::insert_string_acle::quick_insert_string_acle;
+#[cfg(feature = "x86_sse42_crc_hash")]
+pub use crate::insert_string_sse42::quick_insert_string_sse4;
+
+/* slide_hash */
+pub use crate::slide_hash::slide_hash_c;
+#[cfg(feature = "x86_sse2")]
+pub use crate::slide_hash_sse2::slide_hash_sse2;
+#[cfg(all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon", feature = "arm_neon_slidehash"))]
+pub use crate::slide_hash_neon::slide_hash_neon;
+#[cfg(feature = "ppc_vmx_slidehash")]
+pub use crate::slide_hash_vmx::slide_hash_vmx;
+#[cfg(feature = "power8_vsx_slidehash")]
+pub use crate::slide_hash_power8::slide_hash_power8;
+#[cfg(feature = "x86_avx2")]
+pub use crate::slide_hash_avx2::slide_hash_avx2;
+
+/* update_hash */
+pub use crate::insert_string::update_hash_c;
+#[cfg(feature = "arm_acle_crc_hash")]
+pub use crate::insert_string_acle::update_hash_acle;
+#[cfg(feature = "x86_sse42_crc_hash")]
+pub use crate::insert_string_sse42::update_hash_sse4;
 
 pub unsafe fn cpu_check_features() {
     static mut features_checked: c_int = 0;
