@@ -8,8 +8,7 @@
    subject to change. Applications should only use zlib.rs.
  */
 
-#[cfg(feature = "arm_features")]
-use crate::arm::arm_check_features;
+use crate::cpu_features::cpu_check_features;
 #[cfg(target_pointer_width = "64")]
 use crate::crc32_fold::align16;
 use crate::crc32_fold::crc32_fold;
@@ -28,8 +27,6 @@ use crate::deflate_stored::deflate_stored;
 use crate::dfltcc_deflate::*;
 use crate::insert_string_roll::*;
 use crate::trees::*;
-#[cfg(feature = "x86_features")]
-use crate::x86::*;
 use crate::zbuild::MIN;
 use crate::zutil::*;
 use core::ffi::{CStr, c_char, c_int, c_uchar, c_uint, c_ulong};
@@ -694,10 +691,7 @@ pub unsafe extern "C" fn deflateInit2_(
     let mut wrap: c_int = 1;
     static my_version: &CStr = crate::PREFIX2!(VERSION);
 
-    #[cfg(feature = "x86_features")]
-    x86_check_features();
-    #[cfg(feature = "arm_features")]
-    arm_check_features();
+    cpu_check_features();
 
     if version.is_null() || *version != *my_version.as_ptr() ||
         stream_size != size_of::<z_stream>() as c_int {
