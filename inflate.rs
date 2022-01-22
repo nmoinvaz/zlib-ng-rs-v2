@@ -17,7 +17,7 @@ use crate::inffast::*;
 use crate::inffixed_tbl::*;
 use crate::inflate_p::*;
 use crate::inftrees::{codetype::*, *};
-use crate::zbuild::{MIN, z_size_t};
+use crate::zbuild::z_size_t;
 use crate::zutil::*;
 use core::ffi::{c_char, c_int, c_long, c_uchar, c_uint, c_ulong};
 use core::ptr::{copy, copy_nonoverlapping, null, null_mut, write_bytes};

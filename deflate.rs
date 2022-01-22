@@ -25,7 +25,6 @@ use crate::deflate_stored::deflate_stored;
 use crate::dfltcc_deflate::*;
 use crate::insert_string_roll::*;
 use crate::trees::*;
-use crate::zbuild::MIN;
 use crate::zutil::*;
 use core::ffi::{CStr, c_char, c_int, c_uchar, c_uint, c_ulong};
 #[cfg(not(feature = "zlib_compat"))]
@@ -435,7 +434,7 @@ macro_rules! sent_bits_align {
 }
 #[cfg(not(feature = "zlib_debug"))]
 macro_rules! cmpr_bits_add {
-    ($s:expr, $len:expr) => { $crate::zbuild::Z_UNUSED!($len); };
+    ($s:expr, $len:expr) => { Z_UNUSED!($len); };
 }
 #[cfg(not(feature = "zlib_debug"))]
 macro_rules! cmpr_bits_align {
@@ -443,7 +442,7 @@ macro_rules! cmpr_bits_align {
 }
 #[cfg(not(feature = "zlib_debug"))]
 macro_rules! sent_bits_add {
-    ($s:expr, $bits:expr) => { $crate::zbuild::Z_UNUSED!($bits); };
+    ($s:expr, $bits:expr) => { Z_UNUSED!($bits); };
 }
 #[cfg(not(feature = "zlib_debug"))]
 macro_rules! sent_bits_align {
