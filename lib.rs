@@ -3,6 +3,9 @@
 
 #[macro_use]
 mod zlib_name_mangling;
+#[doc(hidden)]
+#[macro_use]
+pub mod zbuild;
 #[macro_use]
 pub mod zutil;
 
@@ -176,8 +179,6 @@ mod uncompr;
 #[cfg(feature = "x86_features")]
 #[path = "arch/x86/x86.rs"]
 mod x86;
-#[doc(hidden)]
-pub mod zbuild;
 pub mod zconf;
 pub mod zlib;
 #[doc(hidden)]
