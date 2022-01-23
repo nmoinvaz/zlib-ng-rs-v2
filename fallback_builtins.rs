@@ -1,5 +1,7 @@
 #[cfg(all(target_env = "msvc", feature = "x86_features", any(target_arch = "x86", target_arch = "x86_64")))]
 use crate::x86::x86_cpu_has_tzcnt;
+#[cfg(all(target_arch = "aarch64", feature = "arm_neon_slidehash", not(feature = "arm_neon_hasld4")))]
+use core::arch::aarch64::*;
 #[cfg(target_env = "msvc")]
 use core::ffi::c_ulong;
 #[cfg(all(target_env = "msvc", target_arch = "x86_64"))]
@@ -43,4 +45,31 @@ pub unsafe fn ctzll(value: u64) -> c_ulonglong {
 #[inline(always)]
 pub unsafe fn ctzll(value: u64) -> u32 {
     value.trailing_zeros()
+}
+
+#[cfg(all(target_arch = "aarch64", feature = "arm_neon_slidehash"))]
+macro_rules! vqsubq_u16_x4_x1 {
+    ($out:ident, $a:ident, $b:expr) => {
+        $out.0 = vqsubq_u16($a.0, $b);
+        $out.1 = vqsubq_u16($a.1, $b);
+        $out.2 = vqsubq_u16($a.2, $b);
+        $out.3 = vqsubq_u16($a.3, $b);
+    };
+}
+#[cfg(all(target_arch = "aarch64", feature = "arm_neon_slidehash"))]
+pub(crate) use vqsubq_u16_x4_x1;
+
+#[cfg(all(target_arch = "aarch64", feature = "arm_neon_slidehash", not(feature = "arm_neon_hasld4")))]
+#[inline(always)]
+pub unsafe fn vld1q_u16_x4(a: *const u16) -> uint16x8x4_t {
+    uint16x8x4_t(vld1q_u16(a), vld1q_u16(a.add(8)), vld1q_u16(a.add(16)), vld1q_u16(a.add(24)))
+}
+
+#[cfg(all(target_arch = "aarch64", feature = "arm_neon_slidehash", not(feature = "arm_neon_hasld4")))]
+#[inline(always)]
+pub unsafe fn vst1q_u16_x4(p: *mut u16, a: uint16x8x4_t) {
+    vst1q_u16(p, a.0);
+    vst1q_u16(p.add(8), a.1);
+    vst1q_u16(p.add(16), a.2);
+    vst1q_u16(p.add(24), a.3);
 }
