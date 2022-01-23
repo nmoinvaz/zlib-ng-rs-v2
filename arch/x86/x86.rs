@@ -30,7 +30,8 @@ pub static mut x86_cpu_has_vpclmulqdq: c_int = 0;
 pub static mut x86_cpu_has_tzcnt: c_int = 0;
 
 pub unsafe fn x86_check_features() {
-    let CpuidResult { eax: maxbasic, ecx, edx, .. } = __cpuid(0);
+    let CpuidResult { eax: maxbasic, .. } = __cpuid(0);
+    let CpuidResult { ecx, edx, .. } = __cpuid(1);
 
     x86_cpu_has_sse2 = (edx & 0x4000000) as c_int;
     x86_cpu_has_ssse3 = (ecx & 0x200) as c_int;
