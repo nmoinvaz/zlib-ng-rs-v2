@@ -71,6 +71,8 @@ pub use crate::compare256::compare256_unaligned_16;
 pub use crate::compare256::compare256_unaligned_32;
 #[cfg(all(feature = "unaligned_ok", feature = "unaligned64_ok", any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64"))))]
 pub use crate::compare256::compare256_unaligned_64;
+#[cfg(all(feature = "x86_sse2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
+pub use crate::compare256_sse2::compare256_unaligned_sse2;
 #[cfg(feature = "x86_sse42_cmp_str")]
 pub use crate::compare256_sse42::compare256_unaligned_sse4;
 #[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
@@ -91,6 +93,8 @@ pub use crate::compare256::longest_match_unaligned_16;
 pub use crate::compare256::longest_match_unaligned_32;
 #[cfg(all(feature = "unaligned_ok", feature = "unaligned64_ok", any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64"))))]
 pub use crate::compare256::longest_match_unaligned_64;
+#[cfg(all(feature = "x86_sse2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
+pub use crate::compare256_sse2::longest_match_unaligned_sse2;
 #[cfg(feature = "x86_sse42_cmp_str")]
 pub use crate::compare256_sse42::longest_match_unaligned_sse4;
 #[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
@@ -104,6 +108,8 @@ pub use crate::compare256::longest_match_slow_unaligned_16;
 pub use crate::compare256::longest_match_slow_unaligned_32;
 #[cfg(all(feature = "unaligned_ok", feature = "unaligned64_ok", any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64"))))]
 pub use crate::compare256::longest_match_slow_unaligned_64;
+#[cfg(all(feature = "x86_sse2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
+pub use crate::compare256_sse2::longest_match_slow_unaligned_sse2;
 #[cfg(feature = "x86_sse42_cmp_str")]
 pub use crate::compare256_sse42::longest_match_slow_unaligned_sse4;
 #[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
