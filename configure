@@ -1026,10 +1026,6 @@ i386 | i486 | i586 | i686 | x86_64)
       fi
     fi
 
-    if test $HAVE_SSE42CMPSTR_INTRIN -eq 1; then
-      CARGOFLAGS="$CARGOFLAGS --features x86_sse42_cmp_str"
-    fi
-
     check_sse2_intrinsics
 
     if test $HAVE_SSE2_INTRIN -eq 1; then
