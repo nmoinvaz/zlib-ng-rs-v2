@@ -29,6 +29,11 @@ macro(check_neon_compiler_flag)
     check_target_feature(neon MFPU_NEON_AVAILABLE)
 endmacro()
 
+macro(check_neon_ld4_intrinsics)
+    # Check whether compiler supports loading 4 neon vecs into a register range
+    check_target_feature(neon NEON_HAS_LD4)
+endmacro()
+
 macro(check_pclmulqdq_intrinsics)
     # Check whether compiler supports PCLMULQDQ intrinsics
     if(NOT (APPLE AND "${ARCH}" MATCHES "i386"))
