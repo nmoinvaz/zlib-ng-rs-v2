@@ -57,6 +57,9 @@ mod compare256;
 #[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
 #[path = "arch/x86/compare256_avx2.rs"]
 mod compare256_avx2;
+#[cfg(all(feature = "x86_sse2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
+#[path = "arch/x86/compare256_sse2.rs"]
+mod compare256_sse2;
 #[cfg(feature = "x86_sse42_cmp_str")]
 #[path = "arch/x86/compare256_sse42.rs"]
 mod compare256_sse42;
