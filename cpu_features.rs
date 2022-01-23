@@ -73,8 +73,6 @@ pub use crate::compare256::compare256_unaligned_32;
 pub use crate::compare256::compare256_unaligned_64;
 #[cfg(all(feature = "x86_sse2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
 pub use crate::compare256_sse2::compare256_unaligned_sse2;
-#[cfg(feature = "x86_sse42_cmp_str")]
-pub use crate::compare256_sse42::compare256_unaligned_sse4;
 #[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
 pub use crate::compare256_avx2::compare256_unaligned_avx2;
 
@@ -95,8 +93,6 @@ pub use crate::compare256::longest_match_unaligned_32;
 pub use crate::compare256::longest_match_unaligned_64;
 #[cfg(all(feature = "x86_sse2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
 pub use crate::compare256_sse2::longest_match_unaligned_sse2;
-#[cfg(feature = "x86_sse42_cmp_str")]
-pub use crate::compare256_sse42::longest_match_unaligned_sse4;
 #[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
 pub use crate::compare256_avx2::longest_match_unaligned_avx2;
 
@@ -110,8 +106,6 @@ pub use crate::compare256::longest_match_slow_unaligned_32;
 pub use crate::compare256::longest_match_slow_unaligned_64;
 #[cfg(all(feature = "x86_sse2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
 pub use crate::compare256_sse2::longest_match_slow_unaligned_sse2;
-#[cfg(feature = "x86_sse42_cmp_str")]
-pub use crate::compare256_sse42::longest_match_slow_unaligned_sse4;
 #[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
 pub use crate::compare256_avx2::longest_match_slow_unaligned_avx2;
 
