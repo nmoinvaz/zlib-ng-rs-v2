@@ -64,6 +64,8 @@ pub fn register(list: &mut Vec<Benchmark>) {
         BENCHMARK_COMPARE256!(list, unaligned_64, compare256_unaligned_64, 1);
     }
 
+    #[cfg(feature = "x86_sse2")]
+    BENCHMARK_COMPARE256!(list, unaligned_sse2, compare256_unaligned_sse2, x86_cpu_has_sse2);
     #[cfg(feature = "x86_sse42_cmp_str")]
     BENCHMARK_COMPARE256!(list, unaligned_sse4, compare256_unaligned_sse4, x86_cpu_has_sse42);
     #[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
