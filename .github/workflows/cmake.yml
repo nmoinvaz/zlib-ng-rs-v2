@@ -84,7 +84,7 @@ jobs:
             os: ubuntu-latest
             compiler: gcc
             cxx-compiler: g++
-            cmake-args: -DWITH_AVX2=OFF -DWITH_SANITIZER=Undefined
+            cmake-args: -DWITH_AVX2=OFF -DCMAKE_Rust_FLAGS="-Coverflow-checks=on -Zub-checks=yes"
             codecov: ubuntu_gcc_no_avx2
 
           - name: Ubuntu GCC No SSE2 UBSAN
