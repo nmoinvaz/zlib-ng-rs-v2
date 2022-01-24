@@ -36,8 +36,9 @@ macro_rules! match_tpl {
             let (mut chain_length, nice_match, mut best_len, mut offset): (u32, u32, u32, u32);
             let lookahead: u32 = (*s).lookahead;
             let mut match_offset: Pos = 0;
-            #[allow(unused_mut)]
-            let (mut scan_start, mut scan_end): ([u8; 8], [u8; 8]) = ([0; 8], [0; 8]);
+            #[cfg(feature = "unaligned_ok")]
+            let mut scan_start: [u8; 8] = [0; 8];
+            let mut scan_end: [u8; 8] = [0; 8];
 
             macro_rules! GOTO_NEXT_CHAIN {
                 () => {
