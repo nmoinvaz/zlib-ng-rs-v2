@@ -617,6 +617,17 @@ EOF
   fi
 }
 
+check_acle_intrinsics() {
+  # Check whether the target feature crc is available on ARM processors.
+  if ${RUSTC-rustc} --print target-features 2>/dev/null | grep -q '^ *crc '; then
+    ACLE_AVAILABLE=1
+    echo "Check whether crc is available ... Yes." | tee -a configure.log
+  else
+    ACLE_AVAILABLE=0
+    echo "Check whether crc is available ... No." | tee -a configure.log
+  fi
+}
+
 check_neon_intrinsics() {
   # Check whether the target feature neon is available on ARM processors.
   if ${RUSTC-rustc} --print target-features 2>/dev/null | grep -q '^ *neon '; then
@@ -1040,6 +1051,7 @@ EOF
   fi
 
   if test $without_optimizations -eq 0; then
+    check_acle_intrinsics
     check_neon_intrinsics
   fi
 
@@ -1108,7 +1120,9 @@ EOF
     fi
 
     if test $without_optimizations -eq 0; then
-      CARGOFLAGS="$CARGOFLAGS --features arm_acle_crc_hash"
+      if test $ACLE_AVAILABLE -eq 1; then
+        CARGOFLAGS="$CARGOFLAGS --features arm_acle_crc_hash"
+      fi
 
       if test $buildneon -eq 1; then
         CARGOFLAGS="$CARGOFLAGS --features arm_neon_adler32,arm_neon_chunkset,arm_neon_slidehash"
