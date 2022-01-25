@@ -237,6 +237,7 @@ if test $reducedmem -eq 1; then
 fi
 if test $debug -eq 1; then
   CARGOFLAGS="$CARGOFLAGS --features zlib_debug"
+  CARGO="env CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS=true $CARGO"
 fi
 if test "$SRCDIR" != "$BUILDDIR"; then
   CARGOFLAGS="$CARGOFLAGS --manifest-path $SRCDIR/Cargo.toml --target-dir target"
