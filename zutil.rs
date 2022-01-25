@@ -9,7 +9,7 @@
  */
 
 use core::ffi::{CStr, c_char, c_int, c_uint, c_ulong, c_void};
-use core::ptr::null_mut;
+use core::ptr::{fn_addr_eq, null_mut};
 
 pub use crate::zbuild::*;
 pub use crate::zlib::*;
@@ -236,6 +236,11 @@ pub unsafe fn zng_calloc_aligned(zalloc: zng_calloc_func, opaque: *mut c_void, i
     let (alloc_size, align_diff): (i32, i32);
     let ptr: *mut c_void;
 
+    /* If no custom calloc function used then call zlib-ng's aligned calloc */
+    if fn_addr_eq(zalloc, zng_calloc as zng_calloc_func) {
+        return zng_calloc(opaque, items, size);
+    }
+
     /* Allocate enough memory for proper alignment and to store the original memory pointer */
     alloc_size = (size_of::<*mut c_void>() as c_uint + (items * size) + align) as i32;
     ptr = zalloc(opaque, 1, alloc_size as c_uint);
@@ -259,6 +264,11 @@ pub unsafe fn zng_calloc_aligned(zalloc: zng_calloc_func, opaque: *mut c_void, i
 }
 
 pub unsafe fn zng_cfree_aligned(zfree: zng_cfree_func, opaque: *mut c_void, ptr: *mut c_void) {
+    /* If no custom cfree function used then call zlib-ng's aligned cfree */
+    if fn_addr_eq(zfree, zng_cfree as zng_cfree_func) {
+        zng_cfree(opaque, ptr);
+        return;
+    }
     if ptr.is_null() {
         return;
     }
