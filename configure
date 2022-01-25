@@ -608,7 +608,7 @@ EOF
   fi
 }
 
-check_acle_intrinsics() {
+check_acle_compiler_flag() {
   # Check whether the target feature crc is available on ARM processors.
   if ${RUSTC-rustc} --print target-features 2>/dev/null | grep -q '^ *crc '; then
     ACLE_AVAILABLE=1
@@ -619,7 +619,7 @@ check_acle_intrinsics() {
   fi
 }
 
-check_neon_intrinsics() {
+check_neon_compiler_flag() {
   # Check whether the target feature neon is available on ARM processors.
   if ${RUSTC-rustc} --print target-features 2>/dev/null | grep -q '^ *neon '; then
     NEON_AVAILABLE=1
@@ -1042,8 +1042,8 @@ EOF
   fi
 
   if test $without_optimizations -eq 0; then
-    check_acle_intrinsics
-    check_neon_intrinsics
+    check_acle_compiler_flag
+    check_neon_compiler_flag
   fi
 
   case "$ARCH" in
