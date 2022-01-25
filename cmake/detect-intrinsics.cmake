@@ -1,9 +1,9 @@
 # detect-intrinsics.cmake -- Detect compiler intrinsics support
 # Licensed under the Zlib license, see LICENSE.md for details
 
-macro(check_acle_intrinsics)
+macro(check_acle_compiler_flag)
     # Check whether compiler supports ACLE flag
-    check_target_feature(crc HAVE_ACLE_INTRIN)
+    check_target_feature(crc HAVE_ACLE_FLAG)
 endmacro()
 
 macro(check_avx512_intrinsics)
@@ -24,7 +24,7 @@ macro(check_avx2_intrinsics)
     check_target_feature(avx2,bmi2 HAVE_AVX2_INTRIN)
 endmacro()
 
-macro(check_neon_intrinsics)
+macro(check_neon_compiler_flag)
     # Check whether compiler supports NEON flag
     check_target_feature(neon MFPU_NEON_AVAILABLE)
 endmacro()
