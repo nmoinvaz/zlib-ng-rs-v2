@@ -1,5 +1,5 @@
 /* zutil_p.rs -- Private inline functions used internally in zlib-ng
- *
+ * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
 #[cfg(feature = "have_posix_memalign")]
