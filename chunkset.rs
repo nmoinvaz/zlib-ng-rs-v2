@@ -19,9 +19,6 @@ unsafe fn chunkmemset_1(from: *mut u8, chunk: &mut chunk_t) {
 unsafe fn chunkmemset_4(from: *mut u8, chunk: &mut chunk_t) {
     let dest: *mut u8 = chunk as *mut chunk_t as *mut u8;
     zmemcpy_4!(dest, from);
-    #[cfg(feature = "unaligned_ok")]
-    zmemcpy_4!((dest as *mut u32).add(4), from);
-    #[cfg(not(feature = "unaligned_ok"))]
     zmemcpy_4!(dest.add(4), from);
 }
 
