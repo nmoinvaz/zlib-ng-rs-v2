@@ -84,12 +84,12 @@ macro_rules! match_tpl {
             #[cfg(all(feature = "unaligned_ok", feature = "unaligned64_ok"))]
             {
                 zmemcpy_8!(scan_start.as_mut_ptr(), scan);
-                zmemcpy_8!(scan_end.as_mut_ptr(), (scan as *const u64).add(offset as usize));
+                zmemcpy_8!(scan_end.as_mut_ptr(), scan.add(offset as usize));
             }
             #[cfg(all(feature = "unaligned_ok", not(feature = "unaligned64_ok")))]
             {
                 zmemcpy_4!(scan_start.as_mut_ptr(), scan);
-                zmemcpy_4!(scan_end.as_mut_ptr(), (scan as *const u32).add(offset as usize));
+                zmemcpy_4!(scan_end.as_mut_ptr(), scan.add(offset as usize));
             }
             #[cfg(not(feature = "unaligned_ok"))]
             {
@@ -158,24 +158,24 @@ macro_rules! match_tpl {
                 #[cfg(feature = "unaligned_ok")]
                 if (best_len as usize) < size_of::<u32>() {
                     loop {
-                        if (mbase_end.wrapping_add(cur_match as usize) as *const u16).read_unaligned() == (scan_end.as_ptr() as *const u16).read_unaligned() &&
-                            (mbase_start.wrapping_add(cur_match as usize) as *const u16).read_unaligned() == (scan_start.as_ptr() as *const u16).read_unaligned() {
+                        if zmemcmp_2!(mbase_end.wrapping_add(cur_match as usize), scan_end.as_ptr()) == 0 &&
+                            zmemcmp_2!(mbase_start.wrapping_add(cur_match as usize), scan_start.as_ptr()) == 0 {
                             break;
                         }
                         GOTO_NEXT_CHAIN!();
                     }
                 } else if cfg!(feature = "unaligned64_ok") && best_len as usize >= size_of::<u64>() {
                     loop {
-                        if (mbase_end.wrapping_add(cur_match as usize) as *const u64).read_unaligned() == (scan_end.as_ptr() as *const u64).read_unaligned() &&
-                            (mbase_start.wrapping_add(cur_match as usize) as *const u64).read_unaligned() == (scan_start.as_ptr() as *const u64).read_unaligned() {
+                        if zmemcmp_8!(mbase_end.wrapping_add(cur_match as usize), scan_end.as_ptr()) == 0 &&
+                            zmemcmp_8!(mbase_start.wrapping_add(cur_match as usize), scan_start.as_ptr()) == 0 {
                             break;
                         }
                         GOTO_NEXT_CHAIN!();
                     }
                 } else {
                     loop {
-                        if (mbase_end.wrapping_add(cur_match as usize) as *const u32).read_unaligned() == (scan_end.as_ptr() as *const u32).read_unaligned() &&
-                            (mbase_start.wrapping_add(cur_match as usize) as *const u32).read_unaligned() == (scan_start.as_ptr() as *const u32).read_unaligned() {
+                        if zmemcmp_4!(mbase_end.wrapping_add(cur_match as usize), scan_end.as_ptr()) == 0 &&
+                            zmemcmp_4!(mbase_start.wrapping_add(cur_match as usize), scan_start.as_ptr()) == 0 {
                             break;
                         }
                         GOTO_NEXT_CHAIN!();
@@ -217,11 +217,11 @@ macro_rules! match_tpl {
 
                     #[cfg(all(feature = "unaligned_ok", feature = "unaligned64_ok"))]
                     {
-                        zmemcpy_8!(scan_end.as_mut_ptr(), (scan as *const u64).add(offset as usize));
+                        zmemcpy_8!(scan_end.as_mut_ptr(), scan.add(offset as usize));
                     }
                     #[cfg(all(feature = "unaligned_ok", not(feature = "unaligned64_ok")))]
                     {
-                        zmemcpy_4!(scan_end.as_mut_ptr(), (scan as *const u32).add(offset as usize));
+                        zmemcpy_4!(scan_end.as_mut_ptr(), scan.add(offset as usize));
                     }
                     #[cfg(not(feature = "unaligned_ok"))]
                     {
