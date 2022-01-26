@@ -151,12 +151,26 @@ macro_rules! Tracecv {
     };
 }
 
+/* Force compiler to emit unaligned memory accesses if unaligned access is supported
+   on the architecture, otherwise don't assume unaligned access is supported. Older
+   compilers don't optimize memcpy and memcmp calls to unaligned access instructions
+   when it is supported on the architecture resulting in significant performance impact.
+   Newer compilers might optimize memcpy but not all optimize memcmp for all integer types. */
 macro_rules! zmemcpy_2 {
     ($dest:expr, $src:expr) => { ($dest as *mut u16).write_unaligned(($src as *const u16).read_unaligned()) };
+}
+macro_rules! zmemcmp_2 {
+    ($str1:expr, $str2:expr) => { (($str1 as *const u16).read_unaligned() != ($str2 as *const u16).read_unaligned()) as core::ffi::c_int };
 }
 macro_rules! zmemcpy_4 {
     ($dest:expr, $src:expr) => { ($dest as *mut u32).write_unaligned(($src as *const u32).read_unaligned()) };
 }
+macro_rules! zmemcmp_4 {
+    ($str1:expr, $str2:expr) => { (($str1 as *const u32).read_unaligned() != ($str2 as *const u32).read_unaligned()) as core::ffi::c_int };
+}
 macro_rules! zmemcpy_8 {
     ($dest:expr, $src:expr) => { ($dest as *mut u64).write_unaligned(($src as *const u64).read_unaligned()) };
+}
+macro_rules! zmemcmp_8 {
+    ($str1:expr, $str2:expr) => { (($str1 as *const u64).read_unaligned() != ($str2 as *const u64).read_unaligned()) as core::ffi::c_int };
 }
