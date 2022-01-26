@@ -179,12 +179,6 @@ if(WITH_CODE_COVERAGE)
     add_code_coverage()
 endif()
 
-# Set native instruction set compiler flag
-if(WITH_NATIVE_INSTRUCTIONS AND DEFINED NATIVEFLAG)
-    # Apply flag to all source files and compilation checks
-    string(APPEND CMAKE_Rust_FLAGS " ${NATIVEFLAG}")
-endif()
-
 #
 # Check to see if we have large file support
 #
