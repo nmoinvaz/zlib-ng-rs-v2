@@ -64,7 +64,7 @@ pub fn register(list: &mut Vec<Benchmark>) {
     BENCHMARK_ADLER32!(list, c, adler32_c, 1);
 
     #[cfg(feature = "arm_neon_adler32")]
-    BENCHMARK_ADLER32!(list, neon, adler32_neon, arm_has_neon);
+    BENCHMARK_ADLER32!(list, neon, adler32_neon, arm_cpu_has_neon);
     #[cfg(all(feature = "power8_vsx_adler32", not(feature = "arm_neon_adler32")))]
     BENCHMARK_ADLER32!(list, power8, adler32_power8, power_cpu_has_arch_2_07);
     #[cfg(all(feature = "ppc_vmx_adler32", not(any(feature = "arm_neon_adler32", feature = "power8_vsx_adler32"))))]
