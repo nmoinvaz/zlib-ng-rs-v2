@@ -1,7 +1,5 @@
 cmake_minimum_required(VERSION 4.4)
 
-include(FeatureSummary)
-
 set(PROGRAM_SRCS
     benchmark_adler32.rs
     benchmark_compare256.rs
