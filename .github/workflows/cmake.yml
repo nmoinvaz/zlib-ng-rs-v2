@@ -271,7 +271,6 @@ jobs:
           - name: Ubuntu MinGW i686
             os: ubuntu-latest
             rust-target: i686-pc-windows-gnu
-            compiler: i686-w64-mingw32-gcc
             cmake-args: -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-mingw-i686.cmake
             packages: wine32:i386 wine64 wine gcc-mingw-w64
             # Limit parallel test jobs to prevent wine errors
@@ -280,7 +279,6 @@ jobs:
           - name: Ubuntu MinGW x86_64
             os: ubuntu-latest
             rust-target: x86_64-pc-windows-gnu
-            compiler: x86_64-w64-mingw32-gcc
             cmake-args: -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-mingw-x86_64.cmake
             packages: wine64 wine gcc-mingw-w64
              # Limit parallel test jobs to prevent wine errors
