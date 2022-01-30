@@ -45,7 +45,6 @@ jobs:
             rust-target: aarch64-unknown-linux-gnu
             cmake-args: -DCMAKE_TOOLCHAIN_FILE=../../cmake/toolchain-aarch64.cmake
             packages: qemu-user gcc-aarch64-linux-gnu libc-dev-arm64-cross
-            qemu-run: qemu-aarch64
             codecov: ubuntu_gcc_pigz_aarch64
 
     steps:
