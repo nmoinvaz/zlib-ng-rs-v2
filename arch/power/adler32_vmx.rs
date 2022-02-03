@@ -22,7 +22,11 @@ unsafe fn vmx_handle_head_or_tail(pair: &mut [u32; 16], buf: *const c_uchar, len
 }
 
 unsafe fn vmx_accum32(s: &mut aligned16<[u32; 16]>, mut buf: *const c_uchar, len: usize) {
-    static t0: aligned16<[u8; 16]> = aligned16([16, 15, 14, 13, 12, 11, 10,  9,  8,  7,  6,  5,  4,  3,  2,  1]);
+    /* Different taps for the separable components of sums */
+    static t0: aligned16<[u8; 16]> = aligned16([64, 63, 62, 61, 60, 59, 58, 57, 56, 55, 54, 53, 52, 51, 50, 49]);
+    static t1: aligned16<[u8; 16]> = aligned16([48, 47, 46, 45, 44, 43, 42, 41, 40, 39, 38, 37, 36, 35, 34, 33]);
+    static t2: aligned16<[u8; 16]> = aligned16([32, 31, 30, 29, 28, 27, 26, 25, 24, 23, 22, 21, 20, 19, 18, 17]);
+    static t3: aligned16<[u8; 16]> = aligned16([16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1]);
 
     let adacc: aligned16<[u32; 4]> = aligned16([s.0[0], 0, 0, 0]);
     /* The pair moves by one element, which goes the other way on little endian. */
@@ -31,44 +35,77 @@ unsafe fn vmx_accum32(s: &mut aligned16<[u32; 16]>, mut buf: *const c_uchar, len
     #[cfg(target_endian = "little")]
     let s2acc: aligned16<[u32; 4]> = aligned16([0, s.0[0], s.0[1], 0]);
 
-    let num_iter: usize = len / 2;
-    let rem: usize = len & 1;
+    let num_iter: usize = len / 4;
+    let rem: usize = len & 3;
 
     asm!(
         "lvx 0, 0, {t0}",
+        "lvx 9, 0, {t1}",
+        "lvx 10, 0, {t2}",
+        "lvx 11, 0, {t3}",
         "lvx 1, 0, {adacc}",
         "lvx 2, 0, {s2acc}",
-        /* s3acc, s2acc_0 and adacc_0 */
+        /* s3acc, s3acc_0, adacc_prev and adacc_prev_0 */
         "vxor 3, 3, 3",
-        "vxor 4, 4, 4",
+        "vxor 8, 8, 8",
         "vor 5, 1, 1",
+        "vxor 12, 12, 12",
+        /* s2acc_0, s2acc_1 and s2acc_2 */
+        "vxor 4, 4, 4",
+        "vxor 13, 13, 13",
+        "vxor 14, 14, 14",
+        /* Maintain a running sum of a second half, this might help use break yet another
+         * data dependency bubble in the sum */
+        "vxor 15, 15, 15",
         "cmpwi 0, {num_iter}, 0",
         "beq 0, 3f",
         "mtctr {num_iter}",
         "2:",
-        "lvx 6, 0, {buf}",
-        "lvx 7, {c16}, {buf}",
-        "vsum4ubs 1, 6, 1",
+        "lvx 16, 0, {buf}",
+        "lvx 17, {c16}, {buf}",
+        "lvx 18, {c32}, {buf}",
+        "lvx 19, {c48}, {buf}",
+        /* The core operation of the loop, basically
+         * what is being unrolled below */
+        "vsum4ubs 1, 16, 1",
         "vadduwm 3, 3, 5",
-        "vmsumubm 2, 0, 6, 2",
-        "vadduwm 3, 3, 1",
-        "vsum4ubs 1, 7, 1",
-        "vmsumubm 4, 0, 7, 4",
+        "vadduwm 8, 8, 12",
+        "vmsumubm 2, 0, 16, 2",
+        /* interleave dependent sums in here */
+        "vsum4ubs 15, 17, 15",
+        "vmsumubm 4, 9, 17, 4",
+        "vsum4ubs 1, 18, 1",
+        "vmsumubm 13, 10, 18, 13",
+        "vmsumubm 14, 11, 19, 14",
+        "vsum4ubs 15, 19, 15",
         "vor 5, 1, 1",
-        "addi {buf}, {buf}, 32",
+        "vor 12, 15, 15",
+        "addi {buf}, {buf}, 64",
         "bdnz 2b",
         "3:",
-        "cmpwi 0, {rem}, 0",
-        "beq 0, 4f",
-        "lvx 6, 0, {buf}",
-        "vadduwm 3, 3, 1",
-        "vmsumubm 2, 0, 6, 2",
-        "vsum4ubs 1, 6, 1",
-        "4:",
-        /* s2acc += s2acc_0 + (s3acc << 4) */
-        "vadduwm 2, 2, 4",
-        "vspltisw 7, 4",
+        "vadduwm 1, 1, 15",
+        "vadduwm 3, 3, 8",
+        "vspltisw 7, 6",
         "vslw 3, 3, 7",
+        "cmpwi 0, {rem}, 0",
+        "beq 0, 5f",
+        "vspltisw 7, 4",
+        "vadduwm 5, 12, 5",
+        "vslw 5, 5, 7",
+        "mtctr {rem}",
+        "4:",
+        "lvx 16, 0, {buf}",
+        "vsum4ubs 1, 16, 1",
+        "vadduwm 3, 3, 5",
+        "vmsumubm 2, 11, 16, 2",
+        "vslw 5, 1, 7",
+        "addi {buf}, {buf}, 16",
+        "bdnz 4b",
+        "5:",
+        /* Sum up independent second sums */
+        "vadduwm 2, 2, 4",
+        "vadduwm 14, 13, 14",
+        "vadduwm 2, 2, 14",
         "vadduwm 2, 2, 3",
         "vsldoi 6, 1, 1, 8",
         "vsldoi 7, 2, 2, 8",
@@ -81,6 +118,9 @@ unsafe fn vmx_accum32(s: &mut aligned16<[u32; 16]>, mut buf: *const c_uchar, len
         "stvewx 1, 0, {s}",
         "stvewx 2, {c4}, {s}",
         t0 = in(reg) &raw const t0,
+        t1 = in(reg) &raw const t1,
+        t2 = in(reg) &raw const t2,
+        t3 = in(reg) &raw const t3,
         adacc = in(reg) &raw const adacc,
         s2acc = in(reg) &raw const s2acc,
         s = in(reg) &raw mut s.0,
@@ -88,6 +128,8 @@ unsafe fn vmx_accum32(s: &mut aligned16<[u32; 16]>, mut buf: *const c_uchar, len
         rem = in(reg) rem,
         c4 = in(reg_nonzero) 4usize,
         c16 = in(reg_nonzero) 16usize,
+        c32 = in(reg_nonzero) 32usize,
+        c48 = in(reg_nonzero) 48usize,
         buf = inout(reg_nonzero) buf,
         out("v0") _,
         out("v1") _,
@@ -97,6 +139,18 @@ unsafe fn vmx_accum32(s: &mut aligned16<[u32; 16]>, mut buf: *const c_uchar, len
         out("v5") _,
         out("v6") _,
         out("v7") _,
+        out("v8") _,
+        out("v9") _,
+        out("v10") _,
+        out("v11") _,
+        out("v12") _,
+        out("v13") _,
+        out("v14") _,
+        out("v15") _,
+        out("v16") _,
+        out("v17") _,
+        out("v18") _,
+        out("v19") _,
         out("ctr") _,
         out("cr0") _,
         options(nostack),
