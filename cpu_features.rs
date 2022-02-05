@@ -4,14 +4,14 @@
  */
 
 #[cfg(feature = "arm_features")]
-pub use crate::arm::*;
+pub use crate::arm_features::*;
 use crate::deflate::deflate_state;
 #[cfg(any(feature = "ppc_features", feature = "power_features"))]
-pub use crate::power::*;
+pub use crate::power_features::*;
 #[cfg(feature = "s390_features")]
-pub use crate::s390::*;
+pub use crate::s390_features::*;
 #[cfg(feature = "x86_features")]
-pub use crate::x86::*;
+pub use crate::x86_features::*;
 use core::ffi::{c_int, c_uchar};
 
 /* adler32 */
