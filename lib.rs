@@ -37,11 +37,8 @@ mod adler32_ssse3;
 #[path = "arch/power/adler32_vmx.rs"]
 mod adler32_vmx;
 #[cfg(feature = "arm_features")]
-#[path = "arch/arm/arm.rs"]
-mod arm;
-#[cfg(feature = "arm_features")]
-#[path = "arch/arm/armfeature.rs"]
-mod armfeature;
+#[path = "arch/arm/arm_features.rs"]
+mod arm_features;
 mod chunkset;
 #[cfg(feature = "x86_avx_chunkset")]
 #[path = "arch/x86/chunkset_avx.rs"]
@@ -144,14 +141,14 @@ mod insert_string_sse42;
 mod insert_string_tpl;
 mod match_tpl;
 #[cfg(any(feature = "ppc_features", feature = "power_features"))]
-#[path = "arch/power/power.rs"]
-mod power;
+#[path = "arch/power/power_features.rs"]
+mod power_features;
 #[cfg(feature = "power8_vsx_crc32")]
 #[path = "arch/power/fallback_builtins.rs"]
 mod power_builtins;
 #[cfg(feature = "s390_features")]
-#[path = "arch/s390/s390.rs"]
-mod s390;
+#[path = "arch/s390/s390_features.rs"]
+mod s390_features;
 mod slide_hash;
 #[cfg(feature = "x86_avx2")]
 #[path = "arch/x86/slide_hash_avx2.rs"]
@@ -177,8 +174,8 @@ mod trees_emit;
 mod trees_tbl;
 mod uncompr;
 #[cfg(feature = "x86_features")]
-#[path = "arch/x86/x86.rs"]
-mod x86;
+#[path = "arch/x86/x86_features.rs"]
+mod x86_features;
 pub mod zconf;
 pub mod zlib;
 #[doc(hidden)]
