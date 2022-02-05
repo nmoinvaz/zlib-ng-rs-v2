@@ -47,7 +47,7 @@ unsafe fn update_hash_stub(s: *mut deflate_state, h: u32, val: u32) -> u32 {
         table.update_hash = update_hash_sse4;
     }
     #[cfg(feature = "arm_acle_crc_hash")]
-    if crate::arm::arm_cpu_has_crc32 != 0 {
+    if crate::arm_features::arm_cpu_has_crc32 != 0 {
         table.update_hash = update_hash_acle;
     }
 
@@ -66,7 +66,7 @@ unsafe fn insert_string_stub(s: *mut deflate_state, str: u32, count: u32) {
         table.insert_string = insert_string_sse4;
     }
     #[cfg(feature = "arm_acle_crc_hash")]
-    if crate::arm::arm_cpu_has_crc32 != 0 {
+    if crate::arm_features::arm_cpu_has_crc32 != 0 {
         table.insert_string = insert_string_acle;
     }
 
@@ -83,7 +83,7 @@ unsafe fn quick_insert_string_stub(s: *mut deflate_state, str: u32) -> Pos {
         table.quick_insert_string = quick_insert_string_sse4;
     }
     #[cfg(feature = "arm_acle_crc_hash")]
-    if crate::arm::arm_cpu_has_crc32 != 0 {
+    if crate::arm_features::arm_cpu_has_crc32 != 0 {
         table.quick_insert_string = quick_insert_string_acle;
     }
 
@@ -101,7 +101,7 @@ unsafe fn slide_hash_stub(s: *mut deflate_state) {
         table.slide_hash = slide_hash_sse2;
     }
     #[cfg(all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon", feature = "arm_neon_slidehash"))]
-    if cfg!(feature = "arm_nocheck_neon") || crate::arm::arm_cpu_has_neon != 0 {
+    if cfg!(feature = "arm_nocheck_neon") || crate::arm_features::arm_cpu_has_neon != 0 {
         table.slide_hash = slide_hash_neon;
     }
     #[cfg(feature = "x86_avx2")]
@@ -109,11 +109,11 @@ unsafe fn slide_hash_stub(s: *mut deflate_state) {
         table.slide_hash = slide_hash_avx2;
     }
     #[cfg(feature = "ppc_vmx_slidehash")]
-    if crate::power::power_cpu_has_altivec != 0 {
+    if crate::power_features::power_cpu_has_altivec != 0 {
         table.slide_hash = slide_hash_vmx;
     }
     #[cfg(feature = "power8_vsx_slidehash")]
-    if crate::power::power_cpu_has_arch_2_07 != 0 {
+    if crate::power_features::power_cpu_has_arch_2_07 != 0 {
         table.slide_hash = slide_hash_power8;
     }
 
@@ -198,7 +198,7 @@ unsafe fn adler32_stub(adler: u32, buf: *const c_uchar, len: usize) -> u32 {
     cpu_check_features();
 
     #[cfg(feature = "arm_neon_adler32")]
-    if cfg!(feature = "arm_nocheck_neon") || crate::arm::arm_cpu_has_neon != 0 {
+    if cfg!(feature = "arm_nocheck_neon") || crate::arm_features::arm_cpu_has_neon != 0 {
         table.adler32 = adler32_neon;
     }
     #[cfg(feature = "x86_ssse3_adler32")]
@@ -222,11 +222,11 @@ unsafe fn adler32_stub(adler: u32, buf: *const c_uchar, len: usize) -> u32 {
         table.adler32 = adler32_avx512_vnni;
     }
     #[cfg(feature = "ppc_vmx_adler32")]
-    if crate::power::power_cpu_has_altivec != 0 {
+    if crate::power_features::power_cpu_has_altivec != 0 {
         table.adler32 = adler32_vmx;
     }
     #[cfg(feature = "power8_vsx_adler32")]
-    if crate::power::power_cpu_has_arch_2_07 != 0 {
+    if crate::power_features::power_cpu_has_arch_2_07 != 0 {
         table.adler32 = adler32_power8;
     }
 
@@ -285,11 +285,11 @@ unsafe fn chunksize_stub() -> u32 {
         table.chunksize = chunksize_avx;
     }
     #[cfg(feature = "arm_neon_chunkset")]
-    if crate::arm::arm_cpu_has_neon != 0 {
+    if crate::arm_features::arm_cpu_has_neon != 0 {
         table.chunksize = chunksize_neon;
     }
     #[cfg(feature = "power8_vsx_chunkset")]
-    if crate::power::power_cpu_has_arch_2_07 != 0 {
+    if crate::power_features::power_cpu_has_arch_2_07 != 0 {
         table.chunksize = chunksize_power8;
     }
 
@@ -311,11 +311,11 @@ unsafe fn chunkcopy_stub(out: *mut u8, from: *const u8, len: c_uint) -> *mut u8 
         table.chunkcopy = chunkcopy_avx;
     }
     #[cfg(feature = "arm_neon_chunkset")]
-    if crate::arm::arm_cpu_has_neon != 0 {
+    if crate::arm_features::arm_cpu_has_neon != 0 {
         table.chunkcopy = chunkcopy_neon;
     }
     #[cfg(feature = "power8_vsx_chunkset")]
-    if crate::power::power_cpu_has_arch_2_07 != 0 {
+    if crate::power_features::power_cpu_has_arch_2_07 != 0 {
         table.chunkcopy = chunkcopy_power8;
     }
 
@@ -337,11 +337,11 @@ unsafe fn chunkcopy_safe_stub(out: *mut u8, from: *const u8, len: c_uint, safe: 
         table.chunkcopy_safe = chunkcopy_safe_avx;
     }
     #[cfg(feature = "arm_neon_chunkset")]
-    if crate::arm::arm_cpu_has_neon != 0 {
+    if crate::arm_features::arm_cpu_has_neon != 0 {
         table.chunkcopy_safe = chunkcopy_safe_neon;
     }
     #[cfg(feature = "power8_vsx_chunkset")]
-    if crate::power::power_cpu_has_arch_2_07 != 0 {
+    if crate::power_features::power_cpu_has_arch_2_07 != 0 {
         table.chunkcopy_safe = chunkcopy_safe_power8;
     }
 
@@ -363,11 +363,11 @@ unsafe fn chunkunroll_stub(out: *mut u8, dist: &mut c_uint, len: &mut c_uint) ->
         table.chunkunroll = chunkunroll_avx;
     }
     #[cfg(feature = "arm_neon_chunkset")]
-    if crate::arm::arm_cpu_has_neon != 0 {
+    if crate::arm_features::arm_cpu_has_neon != 0 {
         table.chunkunroll = chunkunroll_neon;
     }
     #[cfg(feature = "power8_vsx_chunkset")]
-    if crate::power::power_cpu_has_arch_2_07 != 0 {
+    if crate::power_features::power_cpu_has_arch_2_07 != 0 {
         table.chunkunroll = chunkunroll_power8;
     }
 
@@ -389,11 +389,11 @@ unsafe fn chunkmemset_stub(out: *mut u8, dist: c_uint, len: c_uint) -> *mut u8 {
         table.chunkmemset = chunkmemset_avx;
     }
     #[cfg(feature = "arm_neon_chunkset")]
-    if crate::arm::arm_cpu_has_neon != 0 {
+    if crate::arm_features::arm_cpu_has_neon != 0 {
         table.chunkmemset = chunkmemset_neon;
     }
     #[cfg(feature = "power8_vsx_chunkset")]
-    if crate::power::power_cpu_has_arch_2_07 != 0 {
+    if crate::power_features::power_cpu_has_arch_2_07 != 0 {
         table.chunkmemset = chunkmemset_power8;
     }
 
@@ -415,11 +415,11 @@ unsafe fn chunkmemset_safe_stub(out: *mut u8, dist: c_uint, len: c_uint, left: c
         table.chunkmemset_safe = chunkmemset_safe_avx;
     }
     #[cfg(feature = "arm_neon_chunkset")]
-    if crate::arm::arm_cpu_has_neon != 0 {
+    if crate::arm_features::arm_cpu_has_neon != 0 {
         table.chunkmemset_safe = chunkmemset_safe_neon;
     }
     #[cfg(feature = "power8_vsx_chunkset")]
-    if crate::power::power_cpu_has_arch_2_07 != 0 {
+    if crate::power_features::power_cpu_has_arch_2_07 != 0 {
         table.chunkmemset_safe = chunkmemset_safe_power8;
     }
 
@@ -434,15 +434,15 @@ unsafe fn crc32_stub(crc: u32, buf: *const c_uchar, len: u64) -> u32 {
     table.crc32 = crc32_byfour;
     cpu_check_features();
     #[cfg(feature = "arm_acle_crc_hash")]
-    if crate::arm::arm_cpu_has_crc32 != 0 {
+    if crate::arm_features::arm_cpu_has_crc32 != 0 {
         table.crc32 = crc32_acle;
     }
     #[cfg(feature = "power8_vsx_crc32")]
-    if crate::power::power_cpu_has_arch_2_07 != 0 {
+    if crate::power_features::power_cpu_has_arch_2_07 != 0 {
         table.crc32 = crc32_power8;
     }
     #[cfg(feature = "s390_crc32_vx")]
-    if crate::s390::s390_cpu_has_vx != 0 {
+    if crate::s390_features::s390_cpu_has_vx != 0 {
         table.crc32 = s390_crc32_vx;
     }
 

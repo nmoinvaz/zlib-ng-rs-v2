@@ -1,3 +1,7 @@
+/* arm_features.rs -- check for ARM features.
+ * For conditions of distribution and use, see copyright notice in zlib.rs
+ */
+
 use core::ffi::c_int;
 #[cfg(any(target_os = "linux", target_os = "android"))]
 use core::ffi::c_ulong;
