@@ -1,5 +1,5 @@
 #[cfg(all(target_env = "msvc", feature = "x86_features", any(target_arch = "x86", target_arch = "x86_64")))]
-use crate::x86::x86_cpu_has_tzcnt;
+use crate::x86_features::x86_cpu_has_tzcnt;
 #[cfg(all(target_arch = "aarch64", feature = "arm_neon_slidehash", not(feature = "arm_neon_hasld4")))]
 use core::arch::aarch64::*;
 #[cfg(target_env = "msvc")]

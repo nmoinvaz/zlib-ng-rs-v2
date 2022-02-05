@@ -20,7 +20,7 @@ use crate::crc32_fold::crc32_fold;
 #[cfg(feature = "x86_vpclmulqdq_crc")]
 use crate::crc32_fold_vpclmulqdq::fold_16_vpclmulqdq;
 #[cfg(feature = "x86_vpclmulqdq_crc")]
-use crate::x86::{x86_cpu_has_avx512, x86_cpu_has_vpclmulqdq};
+use crate::x86_features::{x86_cpu_has_avx512, x86_cpu_has_vpclmulqdq};
 #[cfg(target_arch = "x86")]
 use core::arch::x86::*;
 #[cfg(target_arch = "x86_64")]
