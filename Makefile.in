@@ -73,8 +73,7 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	arch/x86/adler32_avx512_vnni.rs \
 	arch/x86/adler32_sse41.rs \
 	arch/x86/adler32_ssse3.rs \
-	arch/arm/arm.rs \
-	arch/arm/armfeature.rs \
+	arch/arm/arm_features.rs \
 	chunkset.rs \
 	arch/x86/chunkset_avx.rs \
 	arch/arm/chunkset_neon.rs \
@@ -131,8 +130,8 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	arch/arm/insert_string_acle.rs \
 	arch/x86/insert_string_sse42.rs \
 	match_tpl.rs \
-	arch/power/power.rs \
-	arch/s390/s390.rs \
+	arch/power/power_features.rs \
+	arch/s390/s390_features.rs \
 	slide_hash.rs \
 	arch/arm/slide_hash_neon.rs \
 	arch/x86/slide_hash_avx2.rs \
@@ -144,7 +143,7 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	trees_emit.rs \
 	trees_tbl.rs \
 	uncompr.rs \
-	arch/x86/x86.rs \
+	arch/x86/x86_features.rs \
 	zbuild.rs \
 	zconf.rs \
 	zlib.rs \
