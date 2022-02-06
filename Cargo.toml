@@ -16,16 +16,6 @@ test = false
 doctest = false
 
 [[bin]]
-name = "test_adler32"
-path = "test/test_adler32.rs"
-test = false
-
-[[bin]]
-name = "test_crc32"
-path = "test/test_crc32.rs"
-test = false
-
-[[bin]]
 name = "example"
 path = "test/example.rs"
 test = false
@@ -57,22 +47,6 @@ required-features = ["with_gzfileop"]
 name = "switchlevels"
 path = "test/switchlevels.rs"
 test = false
-
-[[bin]]
-name = "test_deflate_quick_bi_valid"
-path = "test/test_deflate_quick_bi_valid.rs"
-
-[[bin]]
-name = "test_deflate_quick_block_open"
-path = "test/test_deflate_quick_block_open.rs"
-
-[[bin]]
-name = "test_hash_head_0"
-path = "test/test_hash_head_0.rs"
-
-[[bin]]
-name = "test_inflate_adler32"
-path = "test/test_inflate_adler32.rs"
 
 [[bin]]
 name = "fuzzer_checksum"
@@ -130,6 +104,11 @@ test = false
 name = "makecrct"
 path = "tools/makecrct.rs"
 test = false
+
+[[test]]
+name = "gtest_zlib"
+path = "test/test_main.rs"
+required-features = ["with_gzfileop"]
 
 [[bench]]
 name = "benchmark_zlib"
