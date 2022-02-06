@@ -38,12 +38,6 @@ path = "test/infcover.rs"
 test = false
 
 [[bin]]
-name = "CVE-2003-0107"
-path = "test/CVE-2003-0107.rs"
-test = false
-required-features = ["with_gzfileop"]
-
-[[bin]]
 name = "switchlevels"
 path = "test/switchlevels.rs"
 test = false
