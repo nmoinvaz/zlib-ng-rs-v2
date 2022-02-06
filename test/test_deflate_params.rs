@@ -1,0 +1,147 @@
+/* test_deflate_params.rs - Test deflate() with dynamic change of compression level */
+
+use std::ffi::{c_int, c_uint, c_void};
+use std::mem::zeroed;
+use z::zlib::*;
+
+#[cfg(any(windows, target_os = "emscripten"))]
+type time_t = i64;
+#[cfg(not(any(windows, target_os = "emscripten")))]
+type time_t = std::ffi::c_long;
+
+unsafe extern "C" {
+    fn calloc(nmemb: usize, size: usize) -> *mut c_void;
+    fn free(ptr: *mut c_void);
+    fn rand() -> c_int;
+    fn srand(seed: c_uint);
+    #[cfg_attr(windows, link_name = "_time64")]
+    fn time(tloc: *mut time_t) -> time_t;
+}
+
+const COMPR_BUFFER_SIZE: u32 = 48 * 1024;
+const UNCOMPR_BUFFER_SIZE: u32 = 64 * 1024;
+const UNCOMPR_RAND_SIZE: u32 = 8 * 1024;
+
+#[test]
+fn deflate_params() {
+    unsafe {
+        let (mut c_stream, mut d_stream): (z_stream, z_stream) = (zeroed(), zeroed());
+        let (compr, uncompr): (*mut u8, *mut u8);
+        let (compr_len, uncompr_len): (u32, u32);
+        let diff: u32;
+        let mut now: time_t = 0;
+        let mut err: c_int;
+        #[cfg(not(feature = "zlib_compat"))]
+        let mut level: c_int = -1;
+        #[cfg(not(feature = "zlib_compat"))]
+        let mut strategy: c_int = -1;
+        #[cfg(not(feature = "zlib_compat"))]
+        let mut params: [zng_deflate_param_value; 2] = [
+            zng_deflate_param_value { param: Z_DEFLATE_LEVEL, buf: &raw mut level as *mut c_void, size: size_of_val(&level), status: 0 },
+            zng_deflate_param_value { param: Z_DEFLATE_STRATEGY, buf: &raw mut strategy as *mut c_void, size: size_of_val(&strategy), status: 0 },
+        ];
+
+        compr = calloc(1, COMPR_BUFFER_SIZE as usize) as *mut u8;
+        assert!(!compr.is_null());
+        uncompr = calloc(1, UNCOMPR_BUFFER_SIZE as usize) as *mut u8;
+        assert!(!uncompr.is_null());
+
+        compr_len = COMPR_BUFFER_SIZE;
+        uncompr_len = UNCOMPR_BUFFER_SIZE;
+
+        srand(time(&mut now) as c_uint);
+        for i in 0..UNCOMPR_RAND_SIZE as usize {
+            *uncompr.add(i) = (rand() % 256) as u8;
+        }
+
+        err = deflateInit(&mut c_stream, Z_BEST_SPEED);
+        assert_eq!(err, Z_OK);
+
+        c_stream.next_out = compr;
+        c_stream.avail_out = compr_len;
+        c_stream.next_in = uncompr;
+        c_stream.avail_in = uncompr_len;
+
+        err = deflate(&mut c_stream, Z_NO_FLUSH);
+        assert_eq!(err, Z_OK);
+        assert_eq!(c_stream.avail_in, 0);
+
+        /* Feed in already compressed data and switch to no compression: */
+        #[cfg(not(feature = "zlib_compat"))]
+        {
+            zng_deflateGetParams(&mut c_stream, params.as_mut_ptr(), params.len());
+            assert_eq!(level, Z_BEST_SPEED);
+            assert_eq!(strategy, Z_DEFAULT_STRATEGY);
+
+            level = Z_NO_COMPRESSION;
+            strategy = Z_DEFAULT_STRATEGY;
+            zng_deflateSetParams(&mut c_stream, params.as_mut_ptr(), params.len());
+        }
+        #[cfg(feature = "zlib_compat")]
+        {
+            deflateParams(&mut c_stream, Z_NO_COMPRESSION, Z_DEFAULT_STRATEGY);
+        }
+
+        c_stream.next_in = compr;
+        diff = c_stream.next_out.offset_from(compr) as u32;
+        c_stream.avail_in = diff;
+        err = deflate(&mut c_stream, Z_NO_FLUSH);
+        assert_eq!(err, Z_OK);
+
+        /* Switch back to compressing mode: */
+        #[cfg(not(feature = "zlib_compat"))]
+        {
+            level = -1;
+            strategy = -1;
+            zng_deflateGetParams(&mut c_stream, params.as_mut_ptr(), params.len());
+            assert_eq!(level, Z_NO_COMPRESSION);
+            assert_eq!(strategy, Z_DEFAULT_STRATEGY);
+
+            level = Z_BEST_COMPRESSION;
+            strategy = Z_FILTERED;
+            zng_deflateSetParams(&mut c_stream, params.as_mut_ptr(), params.len());
+        }
+        #[cfg(feature = "zlib_compat")]
+        {
+            deflateParams(&mut c_stream, Z_BEST_COMPRESSION, Z_FILTERED);
+        }
+
+        c_stream.next_in = uncompr;
+        c_stream.avail_in = uncompr_len as _;
+        err = deflate(&mut c_stream, Z_NO_FLUSH);
+        assert_eq!(err, Z_OK);
+
+        err = deflate(&mut c_stream, Z_FINISH);
+        assert_eq!(err, Z_STREAM_END);
+
+        err = deflateEnd(&mut c_stream);
+        assert_eq!(err, Z_OK);
+
+        d_stream.next_in = compr;
+        d_stream.avail_in = compr_len as _;
+
+        err = inflateInit(&mut d_stream);
+        assert_eq!(err, Z_OK);
+
+        loop {
+            d_stream.next_out = uncompr; /* discard the output */
+            d_stream.avail_out = uncompr_len;
+            err = inflate(&mut d_stream, Z_NO_FLUSH);
+            if err == Z_STREAM_END {
+                break;
+            }
+            assert_eq!(err, Z_OK);
+            if err != Z_OK {
+                break;
+            }
+        }
+
+        err = inflateEnd(&mut d_stream);
+        assert_eq!(err, Z_OK);
+
+        assert_eq!(d_stream.total_out, ((2 * uncompr_len) + diff) as _);
+
+        free(compr as *mut c_void);
+        free(uncompr as *mut c_void);
+    }
+}
