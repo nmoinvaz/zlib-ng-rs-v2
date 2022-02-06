@@ -9,12 +9,11 @@ EXE=
 SRCDIR=
 SRCTOP=
 
-COMPATTESTS =
 WITH_FUZZERS=
 QEMU_RUN=
 QEMU_VER:=$(shell command -v $(QEMU_RUN) --version 2> /dev/null)
 
-all: oldtests cvetests $(COMPATTESTS) fuzzer ghtests
+all: oldtests cvetests fuzzer ghtests
 
 oldtests: #set by ../configure
 check_cross_dep:
@@ -56,22 +55,8 @@ teststatic: check_cross_dep
 
 cvetests: testCVEinputs
 
-# Tests requiring zlib-ng to be built with --zlib-compat
-compattests: testCVE-2003-0107
-
 testCVEinputs: check_cross_dep
 	@EXE=$(EXE) QEMU_RUN="${QEMU_RUN}" $(SRCDIR)/testCVEinputs.sh
-
-testCVE-2003-0107: CVE-2003-0107$(EXE) check_cross_dep
-	@if ${QEMU_RUN} ./CVE-2003-0107$(EXE); then \
-	  echo '                *** zlib not vulnerable to CVE-2003-0107 ***'; \
-	else \
-	  echo '                *** zlib VULNERABLE to CVE-2003-0107 ***'; exit 1; \
-	fi
-
-CVE-2003-0107$(EXE): $(SRCDIR)/CVE-2003-0107.rs
-	cd .. && $(CARGO) build $(CARGOFLAGS) --bin CVE-2003-0107 && cp $(TARGET)/$@ test/$@
-
 
 .PHONY: ghtests
 ghtests: testGH-361 testGH-364 testGH-751
@@ -93,7 +78,7 @@ testGH-751:
 
 clean:
 	rm -f *.profraw *.profdata
-	rm -f CVE-2003-0107$(EXE) switchlevels$(EXE)
+	rm -f switchlevels$(EXE)
 
 distclean:
 	rm -f Makefile
