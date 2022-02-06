@@ -1,0 +1,26 @@
+/* test_test.rs - Main entry point for test framework */
+
+#![allow(non_upper_case_globals, non_camel_case_types, unused_unsafe)]
+
+mod test_adler32;
+mod test_compress;
+mod test_crc32;
+mod test_deflate_bound;
+mod test_deflate_copy;
+mod test_deflate_dict;
+mod test_deflate_hash_head_0;
+mod test_deflate_header;
+mod test_deflate_params;
+mod test_deflate_pending;
+mod test_deflate_prime;
+mod test_deflate_quick_bi_valid;
+mod test_deflate_quick_block_open;
+mod test_deflate_tune;
+mod test_dict;
+mod test_gzio;
+mod test_inflate_adler32;
+mod test_inflate_sync;
+mod test_large_buffers;
+mod test_shared;
+mod test_small_buffers;
+mod test_version;
