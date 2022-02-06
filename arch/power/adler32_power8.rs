@@ -37,7 +37,7 @@
  */
 
 use crate::adler32_p::*;
-use crate::zutil::*;
+use crate::zbuild::*;
 use core::arch::asm;
 use core::ffi::{c_int, c_uchar};
 
