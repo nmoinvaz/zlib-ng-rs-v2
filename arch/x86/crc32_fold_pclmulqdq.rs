@@ -6,6 +6,7 @@
  * https://www.intel.com/content/dam/www/public/us/en/documents/white-papers/fast-crc-computation-generic-polynomials-pclmulqdq-paper.pdf
  *
  * Copyright (C) 2013 Intel Corporation. All rights reserved.
+ * Copyright (C) 2016 Marian Beermann (support for initial value)
  * Authors:
  *  Wajdi Feghali   <wajdi.k.feghali@intel.com>
  *  Jim Guilford    <james.guilford@intel.com>
@@ -16,9 +17,10 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
+use crate::cpu_features::crc32_byfour;
 use crate::crc32_fold::crc32_fold;
 #[cfg(feature = "x86_vpclmulqdq_crc")]
-use crate::crc32_fold_vpclmulqdq::fold_16_vpclmulqdq;
+use crate::crc32_fold_vpclmulqdq::{fold_16_vpclmulqdq, fold_16_vpclmulqdq_nocp};
 #[cfg(feature = "x86_vpclmulqdq_crc")]
 use crate::x86_features::{x86_cpu_has_avx512, x86_cpu_has_vpclmulqdq};
 #[cfg(target_arch = "x86")]
@@ -458,6 +460,131 @@ pub unsafe fn crc32_fold_copy_pclmulqdq(crc: *mut crc32_fold, mut dst: *mut u8, 
     crc32_fold_save_partial(&raw mut (*crc).fold as *mut __m128i, xmm_crc_part);
 }
 
+macro_rules! ONCE {
+    ($first:ident, $op:expr) => {
+        if $first != 0 {
+            $first = 0;
+            $op;
+        }
+    };
+}
+macro_rules! XOR_INITIAL {
+    ($where:ident, $xmm_initial:ident, $first:ident) => { ONCE!($first, $where = _mm_xor_si128($where, $xmm_initial)) };
+}
+
+#[target_feature(enable = "pclmulqdq,sse4.2")]
+pub unsafe fn crc32_fold_pclmulqdq(crc: *mut crc32_fold, mut src: *const u8, mut len: usize, init_crc: u32) {
+    let algn_diff: usize;
+    let (mut xmm_t0, mut xmm_t1, mut xmm_t2, mut xmm_t3) = (_mm_setzero_si128(), _mm_setzero_si128(), _mm_setzero_si128(), _mm_setzero_si128());
+    let (mut xmm_crc0, mut xmm_crc1, mut xmm_crc2, mut xmm_crc3) = (_mm_setzero_si128(), _mm_setzero_si128(), _mm_setzero_si128(), _mm_setzero_si128());
+    let mut xmm_crc_part: __m128i;
+    let xmm_initial: __m128i = _mm_cvtsi32_si128(init_crc as i32);
+    let mut first: i32 = 1;
+
+    /* Technically the CRC functions don't even call this for input < 64, but a bare minimum of 31
+     * bytes of input is needed for the aligning load that occurs.  If there's an initial CRC, to
+     * carry it forward through the folded CRC there must be 16 - src % 16 + 16 bytes available, which
+     * by definition can be up to 15 bytes + one full vector load. */
+    debug_assert!(len >= 31);
+    crc32_fold_load(&raw const (*crc).fold as *const __m128i, &mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3);
+
+    algn_diff = (16 - (src as usize & 0xF)) & 0xF;
+    if algn_diff != 0 {
+        if algn_diff >= 4 {
+            xmm_crc_part = _mm_loadu_si128(src as *const __m128i);
+
+            src = src.add(algn_diff);
+            len -= algn_diff;
+
+            XOR_INITIAL!(xmm_crc_part, xmm_initial, first);
+            partial_fold(algn_diff, &mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3, &mut xmm_crc_part);
+        } else {
+            xmm_t0 = _mm_loadu_si128(src as *const __m128i);
+            xmm_crc_part = _mm_loadu_si128((src as *const __m128i).add(1));
+            XOR_INITIAL!(xmm_t0, xmm_initial, first);
+            fold_1(&mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3);
+            xmm_crc3 = _mm_xor_si128(xmm_crc3, xmm_t0);
+            partial_fold(algn_diff, &mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3, &mut xmm_crc_part);
+
+            src = src.add(algn_diff + 16);
+            len -= algn_diff + 16;
+        }
+    }
+
+    xmm_crc_part = _mm_setzero_si128();
+
+    #[cfg(feature = "x86_vpclmulqdq_crc")]
+    if x86_cpu_has_vpclmulqdq != 0 && x86_cpu_has_avx512 != 0 && len >= 256 {
+        let n: usize = fold_16_vpclmulqdq_nocp(&mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3, src, len,
+            xmm_initial, first);
+        first = 0;
+
+        len -= n;
+        src = src.add(n);
+    }
+
+    while len >= 64 {
+        crc32_fold_load(src as *const __m128i, &mut xmm_t0, &mut xmm_t1, &mut xmm_t2, &mut xmm_t3);
+        XOR_INITIAL!(xmm_t0, xmm_initial, first);
+        fold_4(&mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3);
+
+        xmm_crc0 = _mm_xor_si128(xmm_crc0, xmm_t0);
+        xmm_crc1 = _mm_xor_si128(xmm_crc1, xmm_t1);
+        xmm_crc2 = _mm_xor_si128(xmm_crc2, xmm_t2);
+        xmm_crc3 = _mm_xor_si128(xmm_crc3, xmm_t3);
+
+        src = src.add(64);
+        len -= 64;
+    }
+
+    /*
+     * len = num bytes left - 64
+     */
+    if len >= 48 {
+        xmm_t0 = _mm_load_si128(src as *const __m128i);
+        xmm_t1 = _mm_load_si128((src as *const __m128i).add(1));
+        xmm_t2 = _mm_load_si128((src as *const __m128i).add(2));
+        XOR_INITIAL!(xmm_t0, xmm_initial, first);
+
+        fold_3(&mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3);
+
+        xmm_crc1 = _mm_xor_si128(xmm_crc1, xmm_t0);
+        xmm_crc2 = _mm_xor_si128(xmm_crc2, xmm_t1);
+        xmm_crc3 = _mm_xor_si128(xmm_crc3, xmm_t2);
+        len -= 48;
+        src = src.add(48);
+    } else if len >= 32 {
+        xmm_t0 = _mm_load_si128(src as *const __m128i);
+        xmm_t1 = _mm_load_si128((src as *const __m128i).add(1));
+        XOR_INITIAL!(xmm_t0, xmm_initial, first);
+
+        fold_2(&mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3);
+
+        xmm_crc2 = _mm_xor_si128(xmm_crc2, xmm_t0);
+        xmm_crc3 = _mm_xor_si128(xmm_crc3, xmm_t1);
+
+        len -= 32;
+        src = src.add(32);
+    } else if len >= 16 {
+        xmm_t0 = _mm_load_si128(src as *const __m128i);
+        XOR_INITIAL!(xmm_t0, xmm_initial, first);
+
+        fold_1(&mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3);
+
+        xmm_crc3 = _mm_xor_si128(xmm_crc3, xmm_t0);
+
+        len -= 16;
+        src = src.add(16);
+    }
+
+    if len != 0 {
+        copy_nonoverlapping(src, &raw mut xmm_crc_part as *mut u8, len);
+        partial_fold(len, &mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3, &mut xmm_crc_part);
+    }
+
+    crc32_fold_save(&raw mut (*crc).fold as *mut __m128i, xmm_crc0, xmm_crc1, xmm_crc2, xmm_crc3);
+}
+
 static crc_k: aligned16<[c_uint; 12]> = aligned16([
     0xccaa009e, 0x00000000, /* rk1 */
     0x751997d0, 0x00000001, /* rk2 */
@@ -542,4 +669,20 @@ pub unsafe fn crc32_fold_final_pclmulqdq(crc: *mut crc32_fold) -> u32 {
     (*crc).value = !(_mm_extract_epi32::<2>(xmm_crc3) as u32);
 
     (*crc).value
+}
+
+#[target_feature(enable = "pclmulqdq,sse4.2")]
+pub unsafe fn crc32_pclmulqdq(crc32: u32, buf: *const c_uchar, len: u64) -> u32 {
+    /* For lens < 64, crc32_byfour method is faster. The CRC32 instruction for
+     * these short lengths might also prove to be effective */
+    if len < 64 {
+        return crc32_byfour(crc32, buf, len);
+    }
+
+    #[repr(C, align(16))]
+    struct aligned(crc32_fold);
+    let mut crc_state: aligned = core::mem::zeroed();
+    crc32_fold_reset_pclmulqdq(&mut crc_state.0);
+    crc32_fold_pclmulqdq(&mut crc_state.0, buf, len as usize, crc32);
+    crc32_fold_final_pclmulqdq(&mut crc_state.0)
 }

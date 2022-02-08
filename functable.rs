@@ -445,6 +445,10 @@ unsafe fn crc32_stub(crc: u32, buf: *const c_uchar, len: u64) -> u32 {
     if crate::s390_features::s390_cpu_has_vx != 0 {
         table.crc32 = s390_crc32_vx;
     }
+    #[cfg(all(feature = "x86_pclmulqdq_crc", not(any(feature = "arm_acle_crc_hash", feature = "power8_vsx_crc32", feature = "s390_crc32_vx"))))]
+    if x86_cpu_has_pclmulqdq != 0 {
+        table.crc32 = crc32_pclmulqdq;
+    }
 
     functable.set(table);
     (table.crc32)(crc, buf, len)
