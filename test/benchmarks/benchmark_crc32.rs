@@ -53,15 +53,6 @@ macro_rules! BENCHMARK_CRC32 {
     };
 }
 
-/* CRC32 fold does a memory copy while hashing */
-#[cfg(all(feature = "x86_pclmulqdq_crc", not(any(feature = "arm_acle_crc_hash", feature = "power8_vsx_crc32", feature = "s390_crc32_vx"))))]
-unsafe fn crc32_pclmulqdq(crc32: u32, buf: *const c_uchar, len: u64) -> u32 {
-    let mut crc_state: z::crc32_fold::crc32_fold = std::mem::zeroed();
-    crc32_fold_reset_pclmulqdq(&mut crc_state);
-    crc32_fold_copy_pclmulqdq(&mut crc_state, buf as *mut u8, buf, len as usize);
-    crc32_fold_final_pclmulqdq(&mut crc_state)
-}
-
 pub fn register(list: &mut Vec<Benchmark>) {
     BENCHMARK_CRC32!(list, byfour, crc32_byfour, 1);
 
@@ -71,6 +62,7 @@ pub fn register(list: &mut Vec<Benchmark>) {
     BENCHMARK_CRC32!(list, power8, crc32_power8, power_cpu_has_arch_2_07);
     #[cfg(all(feature = "s390_crc32_vx", not(any(feature = "arm_acle_crc_hash", feature = "power8_vsx_crc32"))))]
     BENCHMARK_CRC32!(list, vx, s390_crc32_vx, s390_cpu_has_vx);
+    /* CRC32 fold does a memory copy while hashing */
     #[cfg(all(feature = "x86_pclmulqdq_crc", not(any(feature = "arm_acle_crc_hash", feature = "power8_vsx_crc32", feature = "s390_crc32_vx"))))]
     BENCHMARK_CRC32!(list, pclmulqdq, crc32_pclmulqdq, x86_cpu_has_pclmulqdq);
 }
