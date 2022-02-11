@@ -1765,26 +1765,40 @@ pub use crate::crc32_braid_comb::crc32_combine_op;
 /* deflateInit and inflateInit are macros to allow checking the zlib version
  * and the compiler's view of z_stream:
  */
+#[cfg(feature = "zlib_compat")]
 pub use crate::deflate::{deflateInit_, deflateInit2_};
+#[cfg(feature = "zlib_compat")]
 pub use crate::inflate::{inflateInit_, inflateInit2_};
+#[cfg(feature = "zlib_compat")]
 pub use crate::infback::inflateBackInit_;
+#[cfg(not(feature = "zlib_compat"))]
+pub use crate::deflate::{deflateInit, deflateInit2};
+#[cfg(not(feature = "zlib_compat"))]
+pub use crate::inflate::{inflateInit, inflateInit2};
+#[cfg(not(feature = "zlib_compat"))]
+pub use crate::infback::inflateBackInit;
 
+#[cfg(feature = "zlib_compat")]
 #[inline]
 pub unsafe fn deflateInit(strm: *mut z_stream, level: i32) -> i32 {
     deflateInit_(strm, level, crate::PREFIX2!(VERSION).as_ptr(), size_of::<z_stream>() as i32)
 }
+#[cfg(feature = "zlib_compat")]
 #[inline]
 pub unsafe fn inflateInit(strm: *mut z_stream) -> i32 {
     inflateInit_(strm, crate::PREFIX2!(VERSION).as_ptr(), size_of::<z_stream>() as i32)
 }
+#[cfg(feature = "zlib_compat")]
 #[inline]
 pub unsafe fn deflateInit2(strm: *mut z_stream, level: i32, method: i32, windowBits: i32, memLevel: i32, strategy: i32) -> i32 {
     deflateInit2_(strm, level, method, windowBits, memLevel, strategy, crate::PREFIX2!(VERSION).as_ptr(), size_of::<z_stream>() as i32)
 }
+#[cfg(feature = "zlib_compat")]
 #[inline]
 pub unsafe fn inflateInit2(strm: *mut z_stream, windowBits: i32) -> i32 {
     inflateInit2_(strm, windowBits, crate::PREFIX2!(VERSION).as_ptr(), size_of::<z_stream>() as i32)
 }
+#[cfg(feature = "zlib_compat")]
 #[inline]
 pub unsafe fn inflateBackInit(strm: *mut z_stream, windowBits: i32, window: *mut u8) -> i32 {
     inflateBackInit_(strm, windowBits, window, crate::PREFIX2!(VERSION).as_ptr(), size_of::<z_stream>() as i32)

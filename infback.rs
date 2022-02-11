@@ -25,22 +25,13 @@ use core::ptr::{copy_nonoverlapping, null, null_mut};
 
    windowBits is in the range 8..15, and window is a user-supplied
    window and output buffer that is 2**windowBits bytes.
+
+   This function is hidden in ZLIB_COMPAT builds.
  */
-#[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("inflateBackInit_")))]
-#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_inflateBackInit_")))]
-pub unsafe extern "C" fn inflateBackInit_(
-    strm: *mut z_stream,
-    windowBits: i32,
-    window: *mut u8,
-    version: *const c_char,
-    stream_size: i32,
-) -> i32 {
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_inflateBackInit")))]
+pub unsafe extern "C" fn inflateBackInit(strm: *mut z_stream, windowBits: i32, window: *mut u8) -> i32 {
     let state: *mut inflate_state;
 
-    if version.is_null() || *version != *crate::PREFIX2!(VERSION).as_ptr() ||
-        stream_size != size_of::<z_stream>() as c_int {
-        return Z_VERSION_ERROR;
-    }
     if strm.is_null() || window.is_null() ||
         windowBits < 8 || windowBits > 15 {
         return Z_STREAM_ERROR;
@@ -67,6 +58,23 @@ pub unsafe extern "C" fn inflateBackInit_(
     (*state).whave = 0;
     (*state).chunksize = (functable.get().chunksize)();
     Z_OK
+}
+
+/* Function used by zlib.h and zlib-ng version 2.0 macros */
+#[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("inflateBackInit_")))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_inflateBackInit_")))]
+pub unsafe extern "C" fn inflateBackInit_(
+    strm: *mut z_stream,
+    windowBits: i32,
+    window: *mut u8,
+    version: *const c_char,
+    stream_size: i32,
+) -> i32 {
+    if version.is_null() || *version != *crate::PREFIX2!(VERSION).as_ptr() ||
+        stream_size != size_of::<z_stream>() as c_int {
+        return Z_VERSION_ERROR;
+    }
+    inflateBackInit(strm, windowBits, window)
 }
 
 /*
