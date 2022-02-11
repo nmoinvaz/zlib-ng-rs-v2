@@ -70,8 +70,7 @@ pub unsafe extern "C" fn inflateBackInit_(
     version: *const c_char,
     stream_size: i32,
 ) -> i32 {
-    if version.is_null() || *version != *crate::PREFIX2!(VERSION).as_ptr() ||
-        stream_size != size_of::<z_stream>() as c_int {
+    if CHECK_VER_STSIZE!(version, stream_size) {
         return Z_VERSION_ERROR;
     }
     inflateBackInit(strm, windowBits, window)
