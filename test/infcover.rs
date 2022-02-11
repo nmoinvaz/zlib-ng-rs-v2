@@ -11,7 +11,7 @@ use z::zutil::*;
 
 /* get definition of internal structure so we can mess with it (see pull()),
    and so we can call inflate_trees() (see cover5()) */
-use z::inflate::*;
+use z::inflate::{inflate_mode, inflate_state};
 use z::inftrees::*;
 
 unsafe extern "C" {
@@ -383,12 +383,15 @@ unsafe fn cover_support() {
     inf("3 0", "use fixed blocks", 0, -15, 1, Z_STREAM_END);
     inf("", "bad window size", 0, 1, 0, Z_STREAM_ERROR);
 
-    mem_setup(&mut strm);
-    strm.avail_in = 0;
-    strm.next_in = null();
-    ret = inflateInit_(&mut strm, z::PREFIX2!(VERSION).as_ptr().add(1), size_of::<z_stream>() as c_int);
-    assert!(ret == Z_VERSION_ERROR);
-    mem_done(&mut strm, "wrong version");
+    #[cfg(feature = "zlib_compat")]
+    {
+        mem_setup(&mut strm);
+        strm.avail_in = 0;
+        strm.next_in = null();
+        ret = inflateInit_(&mut strm, z::PREFIX2!(VERSION).as_ptr().add(1), size_of::<z_stream>() as c_int);
+        assert!(ret == Z_VERSION_ERROR);
+        mem_done(&mut strm, "wrong version");
+    }
 
     strm.avail_in = 0;
     strm.next_in = null();
@@ -506,8 +509,12 @@ unsafe fn cover_back() {
     let mut strm: z_stream = core::mem::zeroed();
     let mut win: [c_uchar; 32768] = [0; 32768];
 
-    ret = inflateBackInit_(null_mut(), 0, win.as_mut_ptr(), null_mut(), 0);
-    assert!(ret == Z_VERSION_ERROR);
+    #[cfg(feature = "zlib_compat")]
+    {
+        ret = inflateBackInit_(null_mut(), 0, win.as_mut_ptr(), null_mut(), 0);
+        assert!(ret == Z_VERSION_ERROR);
+    }
+
     ret = inflateBackInit(null_mut(), 0, win.as_mut_ptr());
     assert!(ret == Z_STREAM_ERROR);
     ret = inflateBack(null_mut(), None, null_mut(), None, null_mut());
