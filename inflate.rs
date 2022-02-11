@@ -278,23 +278,14 @@ pub unsafe extern "C" fn inflateReset2(strm: *mut z_stream, mut windowBits: i32)
     inflateReset(strm)
 }
 
-#[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("inflateInit2_")))]
-#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_inflateInit2_")))]
-pub unsafe extern "C" fn inflateInit2_(
-    strm: *mut z_stream,
-    windowBits: i32,
-    version: *const c_char,
-    stream_size: i32,
-) -> i32 {
+/* This function is hidden in ZLIB_COMPAT builds. */
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_inflateInit2")))]
+pub unsafe extern "C" fn inflateInit2(strm: *mut z_stream, windowBits: i32) -> i32 {
     let ret: i32;
     let state: *mut inflate_state;
 
     cpu_check_features();
 
-    if version.is_null() || *version != *crate::PREFIX2!(VERSION).as_ptr() ||
-        stream_size != size_of::<z_stream>() as c_int {
-        return Z_VERSION_ERROR;
-    }
     if strm.is_null() {
         return Z_STREAM_ERROR;
     }
@@ -324,10 +315,37 @@ pub unsafe extern "C" fn inflateInit2_(
     ret
 }
 
+#[cfg(not(feature = "zlib_compat"))]
+#[unsafe(export_name = SYMBOL!("zng_inflateInit"))]
+pub unsafe extern "C" fn inflateInit(strm: *mut z_stream) -> i32 {
+    inflateInit2(strm, DEF_WBITS)
+}
+
+/* Function used by zlib.h and zlib-ng version 2.0 macros */
 #[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("inflateInit_")))]
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_inflateInit_")))]
 pub unsafe extern "C" fn inflateInit_(strm: *mut z_stream, version: *const c_char, stream_size: i32) -> i32 {
-    inflateInit2_(strm, DEF_WBITS, version, stream_size)
+    if version.is_null() || *version != *crate::PREFIX2!(VERSION).as_ptr() ||
+        stream_size != size_of::<z_stream>() as c_int {
+        return Z_VERSION_ERROR;
+    }
+    inflateInit2(strm, DEF_WBITS)
+}
+
+/* Function used by zlib.h and zlib-ng version 2.0 macros */
+#[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("inflateInit2_")))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_inflateInit2_")))]
+pub unsafe extern "C" fn inflateInit2_(
+    strm: *mut z_stream,
+    windowBits: i32,
+    version: *const c_char,
+    stream_size: i32,
+) -> i32 {
+    if version.is_null() || *version != *crate::PREFIX2!(VERSION).as_ptr() ||
+        stream_size != size_of::<z_stream>() as c_int {
+        return Z_VERSION_ERROR;
+    }
+    inflateInit2(strm, windowBits)
 }
 
 #[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("inflatePrime")))]
