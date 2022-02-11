@@ -26,7 +26,7 @@ use crate::dfltcc_deflate::*;
 use crate::insert_string_roll::*;
 use crate::trees::*;
 use crate::zutil::*;
-use core::ffi::{CStr, c_char, c_int, c_uchar, c_uint, c_ulong};
+use core::ffi::{c_char, c_int, c_uchar, c_uint, c_ulong};
 #[cfg(not(feature = "zlib_compat"))]
 use core::ptr::null_mut;
 use core::ptr::{copy_nonoverlapping, write_bytes};
@@ -652,42 +652,23 @@ macro_rules! CLEAR_HASH {
 }
 
 /* ========================================================================= */
-#[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("deflateInit_")))]
-#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_deflateInit_")))]
-pub unsafe extern "C" fn deflateInit_(
-    strm: *mut z_stream,
-    level: i32,
-    version: *const c_char,
-    stream_size: i32,
-) -> i32 {
-    deflateInit2_(strm, level, Z_DEFLATED, MAX_WBITS, DEF_MEM_LEVEL, Z_DEFAULT_STRATEGY, version, stream_size)
-    /* Todo: ignore strm->next_in if we use it as window */
-}
-
-/* ========================================================================= */
-#[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("deflateInit2_")))]
-#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_deflateInit2_")))]
-pub unsafe extern "C" fn deflateInit2_(
+/* This function is hidden in ZLIB_COMPAT builds. */
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_deflateInit2")))]
+pub unsafe extern "C" fn deflateInit2(
     strm: *mut z_stream,
     mut level: i32,
     method: i32,
     mut windowBits: i32,
     memLevel: i32,
     strategy: i32,
-    version: *const c_char,
-    stream_size: i32,
 ) -> i32 {
+    /* Todo: ignore strm->next_in if we use it as window */
     let window_padding: u32 = if cfg!(feature = "x86_pclmulqdq_crc") { 8 } else { 0 };
     let s: *mut deflate_state;
     let mut wrap: c_int = 1;
-    static my_version: &CStr = crate::PREFIX2!(VERSION);
 
     cpu_check_features();
 
-    if version.is_null() || *version != *my_version.as_ptr() ||
-        stream_size != size_of::<z_stream>() as c_int {
-        return Z_VERSION_ERROR;
-    }
     if strm.is_null() {
         return Z_STREAM_ERROR;
     }
@@ -805,6 +786,48 @@ pub unsafe extern "C" fn deflateInit2_(
     (*s).reproducible = 0;
 
     deflateReset(strm)
+}
+
+#[cfg(not(feature = "zlib_compat"))]
+#[unsafe(export_name = SYMBOL!("zng_deflateInit"))]
+pub unsafe extern "C" fn deflateInit(strm: *mut z_stream, level: i32) -> i32 {
+    deflateInit2(strm, level, Z_DEFLATED, MAX_WBITS, DEF_MEM_LEVEL, Z_DEFAULT_STRATEGY)
+}
+
+/* Function used by zlib.h and zlib-ng version 2.0 macros */
+#[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("deflateInit_")))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_deflateInit_")))]
+pub unsafe extern "C" fn deflateInit_(
+    strm: *mut z_stream,
+    level: i32,
+    version: *const c_char,
+    stream_size: i32,
+) -> i32 {
+    if version.is_null() || *version != *crate::PREFIX2!(VERSION).as_ptr() ||
+        stream_size != size_of::<z_stream>() as c_int {
+        return Z_VERSION_ERROR;
+    }
+    deflateInit2(strm, level, Z_DEFLATED, MAX_WBITS, DEF_MEM_LEVEL, Z_DEFAULT_STRATEGY)
+}
+
+/* Function used by zlib.h and zlib-ng version 2.0 macros */
+#[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("deflateInit2_")))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_deflateInit2_")))]
+pub unsafe extern "C" fn deflateInit2_(
+    strm: *mut z_stream,
+    level: i32,
+    method: i32,
+    windowBits: i32,
+    memLevel: i32,
+    strategy: i32,
+    version: *const c_char,
+    stream_size: i32,
+) -> i32 {
+    if version.is_null() || *version != *crate::PREFIX2!(VERSION).as_ptr() ||
+        stream_size != size_of::<z_stream>() as c_int {
+        return Z_VERSION_ERROR;
+    }
+    deflateInit2(strm, level, method, windowBits, memLevel, strategy)
 }
 
 /* =========================================================================
