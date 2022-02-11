@@ -1818,7 +1818,7 @@ pub struct gzFile_s {
     pub next: *mut core::ffi::c_uchar,
     pub pos: z_off64_t,
 }
-#[cfg(feature = "with_gzfileop")]
+#[cfg(all(feature = "zlib_compat", feature = "with_gzfileop"))]
 pub use gzread::gzgetc_; /* backward compatibility */
 #[cfg(feature = "with_gzfileop")]
 #[inline(always)]
