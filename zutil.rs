@@ -87,6 +87,14 @@ pub const OS_CODE: c_int = 19;
 #[cfg(not(any(windows, target_vendor = "apple")))]
 pub const OS_CODE: c_int = 3; /* assume Unix */
 
+         /* macros */
+
+macro_rules! CHECK_VER_STSIZE {
+    ($ver:expr, $stsize:expr) => {
+        $ver.is_null() || *$ver != *$crate::PREFIX2!(VERSION).as_ptr() || $stsize != size_of::<$crate::zlib::z_stream>() as i32
+    };
+}
+
          /* memory allocation functions */
 
 pub unsafe fn errno() -> *mut c_int {
