@@ -485,8 +485,8 @@ pub unsafe extern "C" fn gzgetc(file: gzFile) -> c_int {
     if gz_read(state, buf.as_mut_ptr() as *mut c_void, 1) < 1 { -1 } else { buf[0] as c_int }
 }
 
-#[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("gzgetc_")))]
-#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_gzgetc_")))]
+#[cfg(feature = "zlib_compat")]
+#[unsafe(export_name = SYMBOL!("gzgetc_"))]
 pub unsafe extern "C" fn gzgetc_(file: gzFile) -> c_int {
     gzgetc(file)
 }
