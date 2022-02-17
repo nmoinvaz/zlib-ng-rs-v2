@@ -1164,6 +1164,8 @@ aarch64)
   CARGOFLAGS="$CARGOFLAGS --features unaligned_ok,unaligned64_ok"
 
   if test $without_optimizations -eq 0; then
+    check_neon_ld4_intrinsics
+
     CARGOFLAGS="$CARGOFLAGS --features arm_features"
 
     if test $LINUX -eq 1; then
