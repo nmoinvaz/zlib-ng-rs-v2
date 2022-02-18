@@ -631,6 +631,9 @@ check_neon_compiler_flag() {
 }
 
 check_neon_ld4_intrinsics() {
+  if test $buildneon -eq 1 && test $native -eq 0; then
+    neonflag="-Ctarget-feature=+neon"
+  fi
   cat > ztest$$.rs <<EOF
 #[cfg(target_arch = "arm")]
 use std::arch::arm::*;
@@ -641,7 +644,7 @@ fn main() {
     let _v = unsafe { vld1q_s32_x4(stack_var.as_ptr()) };
 }
 EOF
-  if try ${RUSTC-rustc} -Ctarget-cpu=native ztest$$.rs; then
+  if try ${RUSTC-rustc} $neonflag ztest$$.rs; then
     NEON_HAS_LD4=1
     echo "check whether compiler supports 4 wide register loads ... Yes." | tee -a configure.log
   else
