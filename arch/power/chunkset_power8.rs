@@ -48,5 +48,5 @@ unsafe fn storechunk(out: *mut u8, chunk: &mut chunk_t) {
     *(out as *mut chunk_t) = *chunk;
 }
 
-chunkset_tpl!(chunksize_power8, chunkcopy_power8, chunkcopy_safe_power8, chunkunroll_power8, chunkmemset_power8, chunkmemset_safe_power8,
-              [1 => chunkmemset_1, 2 => chunkmemset_2, 4 => chunkmemset_4, 8 => chunkmemset_8]);
+chunkset_tpl!(chunksize_power8, chunkcopy_power8, chunkunroll_power8, chunkmemset_power8, chunkmemset_safe_power8,
+              [2 => chunkmemset_2, 4 => chunkmemset_4, 8 => chunkmemset_8]);
