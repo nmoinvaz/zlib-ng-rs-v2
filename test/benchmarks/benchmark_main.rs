@@ -27,9 +27,16 @@ macro_rules! BENCHMARK_F {
 mod benchmark_adler32;
 mod benchmark_compare256;
 mod benchmark_crc32;
+#[cfg(feature = "with_benchmark_apps")]
+mod benchmark_png_decode;
+#[cfg(feature = "with_benchmark_apps")]
+mod benchmark_png_encode;
+#[cfg(feature = "with_benchmark_apps")]
+mod benchmark_png_shared;
 mod benchmark_slidehash;
 
 use std::time::{Duration, Instant};
+#[cfg(not(feature = "build_alt"))]
 use z::cpu_features::*;
 
 const MIN_TIME: Duration = Duration::from_millis(500);
@@ -97,6 +104,7 @@ pub fn range(mult: i64, lo: i64, hi: i64) -> Vec<i64> {
 }
 
 fn main() {
+    #[cfg(not(feature = "build_alt"))]
     unsafe { cpu_check_features() };
 
     /* --benchmark_filter=<text> runs only the benchmarks that have the text in their name,
@@ -115,6 +123,11 @@ fn main() {
     benchmark_adler32::register(&mut list);
     benchmark_compare256::register(&mut list);
     benchmark_crc32::register(&mut list);
+    #[cfg(feature = "with_benchmark_apps")]
+    {
+        benchmark_png_decode::register(&mut list);
+        benchmark_png_encode::register(&mut list);
+    }
     benchmark_slidehash::register(&mut list);
 
     println!("{:<40} {:>15} {:>12}", "Benchmark", "Time", "Iterations");
