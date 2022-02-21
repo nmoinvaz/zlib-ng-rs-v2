@@ -37,5 +37,5 @@ unsafe fn storechunk(out: *mut u8, chunk: &mut chunk_t) {
     zmemcpy_8!(out, chunk as *const chunk_t);
 }
 
-chunkset_tpl!(chunksize_c, chunkcopy_c, chunkcopy_safe_c, chunkunroll_c, chunkmemset_c, chunkmemset_safe_c,
-              [1 => chunkmemset_1, 4 => chunkmemset_4, 8 => chunkmemset_8]);
+chunkset_tpl!(chunksize_c, chunkcopy_c, chunkunroll_c, chunkmemset_c, chunkmemset_safe_c,
+              [4 => chunkmemset_4, 8 => chunkmemset_8]);
