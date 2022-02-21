@@ -1147,8 +1147,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                 }
                 let next_out: *mut c_uchar = (*state).window.add((*state).wsize as usize + (*state).wnext as usize);
                 if copy <= (*state).offset {
-                    (functable.get().chunkcopy_safe)(next_out, next_out.wrapping_sub((*state).offset as usize), copy,
-                                                     put.wrapping_offset(buf_left as isize));
+                    chunkcopy_safe(next_out, next_out.wrapping_sub((*state).offset as usize), copy, put.wrapping_offset(buf_left as isize));
                 } else { /* copy from output */
                     (functable.get().chunkmemset_safe)(next_out, (*state).offset, copy, buf_left as u32);
                 }

@@ -3,7 +3,7 @@
  */
 
 macro_rules! chunkset_tpl {
-    ($(#[$target:meta])* $CHUNKSIZE:ident, $CHUNKCOPY:ident, $CHUNKCOPY_SAFE:ident, $CHUNKUNROLL:ident, $CHUNKMEMSET:ident, $CHUNKMEMSET_SAFE:ident,
+    ($(#[$target:meta])* $CHUNKSIZE:ident, $CHUNKCOPY:ident, $CHUNKUNROLL:ident, $CHUNKMEMSET:ident, $CHUNKMEMSET_SAFE:ident,
      [$($dist:literal => $chunkmemset:ident),*]) => {
         /* Returns the chunk size */
         $(#[$target])*
@@ -41,54 +41,6 @@ macro_rules! chunkset_tpl {
             out
         }
 
-        /* Behave like chunkcopy, but avoid writing beyond of legal output. */
-        $(#[$target])*
-        pub unsafe fn $CHUNKCOPY_SAFE(mut out: *mut u8, mut from: *const u8, mut len: c_uint, safe: *mut u8) -> *mut u8 {
-            let safelen: c_uint = (safe as isize).wrapping_sub(out as isize).wrapping_add(1) as c_uint;
-            len = MIN!(len, safelen);
-            if CHUNK_SIZE >= 32 {
-                while len >= 32 {
-                    copy_nonoverlapping(from, out, 32);
-                    out = out.add(32);
-                    from = from.add(32);
-                    len -= 32;
-                }
-            }
-            if CHUNK_SIZE >= 16 {
-                while len >= 16 {
-                    copy_nonoverlapping(from, out, 16);
-                    out = out.add(16);
-                    from = from.add(16);
-                    len -= 16;
-                }
-            }
-            if CHUNK_SIZE >= 8 {
-                while len >= 8 {
-                    zmemcpy_8!(out, from);
-                    out = out.add(8);
-                    from = from.add(8);
-                    len -= 8;
-                }
-            }
-            if len >= 4 {
-                zmemcpy_4!(out, from);
-                out = out.add(4);
-                from = from.add(4);
-                len -= 4;
-            }
-            if len >= 2 {
-                zmemcpy_2!(out, from);
-                out = out.add(2);
-                from = from.add(2);
-                len -= 2;
-            }
-            if len == 1 {
-                *out = *from;
-                out = out.add(1);
-            }
-            out
-        }
-
         /* Perform short copies until distance can be rewritten as being at least
            sizeof chunk_t.
 
@@ -114,56 +66,72 @@ macro_rules! chunkset_tpl {
         /* Copy DIST bytes from OUT - DIST into OUT + DIST * k, for 0 <= k < LEN/DIST.
            Return OUT + LEN. */
         $(#[$target])*
-        pub unsafe fn $CHUNKMEMSET(mut out: *mut u8, mut dist: c_uint, mut len: c_uint) -> *mut u8 {
+        pub unsafe fn $CHUNKMEMSET(mut out: *mut u8, dist: c_uint, mut len: c_uint) -> *mut u8 {
             /* Debug performance related issues when len < sizeof(uint64_t):
                Assert!(len >= size_of::<u64>() as c_uint, c"chunkmemset should be called on larger chunks"); */
             Assert!(dist > 0, c"chunkmemset cannot have a distance 0");
 
-            let mut from: *mut c_uchar = out.wrapping_sub(dist as usize);
-            let mut chunk: chunk_t = core::mem::zeroed();
-            let sz: c_uint = size_of_val(&chunk) as c_uint;
-            if len < sz {
-                while len != 0 {
-                    *out = *from;
-                    out = out.add(1);
-                    from = from.add(1);
-                    len -= 1;
-                }
-                return out;
+            let from: *mut u8 = out.wrapping_sub(dist as usize);
+
+            if dist == 1 {
+                out.write_bytes(*from, len as usize);
+                return out.add(len as usize);
+            } else if dist as usize > size_of::<chunk_t>() {
+                return $CHUNKCOPY(out, out.wrapping_sub(dist as usize), len);
             }
 
+            let mut chunk_load: chunk_t = core::mem::zeroed();
+            let mut chunk_mod: u32 = 0;
+
+            /* TODO: possibly build up a permutation table for this if not an even modulus */
             match dist {
-                $($dist => $chunkmemset(from, &mut chunk),)*
-                _ if dist == sz => loadchunk(from, &mut chunk),
-                _ if dist < sz => {
-                    let end: *mut c_uchar = out.add(len as usize - 1);
-                    while len > dist {
-                        out = $CHUNKCOPY_SAFE(out, from, dist, end);
-                        len -= dist;
-                    }
-                    if len > 0 {
-                        out = $CHUNKCOPY_SAFE(out, from, len, end);
-                    }
-                    return out;
-                }
+                $($dist => $chunkmemset(from, &mut chunk_load),)*
+                _ if dist as usize == size_of::<chunk_t>() => loadchunk(from, &mut chunk_load),
                 _ => {
-                    out = $CHUNKUNROLL(out, &mut dist, &mut len);
-                    return $CHUNKCOPY(out, out.wrapping_sub(dist as usize), len);
+                    /* This code takes string of length dist from "from" and repeats
+                     * it for as many times as can fit in a chunk_t (vector register) */
+                    let mut cpy_dist: u32;
+                    let mut bytes_remaining: u32 = size_of::<chunk_t>() as u32;
+                    let mut cur_chunk: *mut u8 = &raw mut chunk_load as *mut u8;
+                    while bytes_remaining != 0 {
+                        cpy_dist = MIN!(dist, bytes_remaining);
+                        copy_nonoverlapping(from, cur_chunk, cpy_dist as usize);
+                        bytes_remaining -= cpy_dist;
+                        cur_chunk = cur_chunk.add(cpy_dist as usize);
+                        /* This allows us to bypass an expensive integer division since we're effectively
+                         * counting in this loop, anyway. However, we may have to derive a similarly
+                         * sensible solution for if we use a permutation table that allows us to construct
+                         * this vector in one load and one permute instruction */
+                        chunk_mod = cpy_dist;
+                    }
                 }
             }
 
-            let rem: c_uint = len % sz;
-            len -= rem;
-            while len != 0 {
-                storechunk(out, &mut chunk);
-                out = out.add(sz as usize);
-                len -= sz;
+            /* If we're lucky enough and dist happens to be an even modulus of our vector length,
+             * we can do two stores per loop iteration, which for most ISAs, especially x86, is beneficial */
+            if chunk_mod == 0 {
+                while len as usize >= 2 * size_of::<chunk_t>() {
+                    storechunk(out, &mut chunk_load);
+                    storechunk(out.add(size_of::<chunk_t>()), &mut chunk_load);
+                    out = out.add(2 * size_of::<chunk_t>());
+                    len -= 2 * size_of::<chunk_t>() as c_uint;
+                }
             }
 
-            /* Last, deal with the case when LEN is not a multiple of SZ. */
-            if rem != 0 {
-                copy_nonoverlapping(from, out, rem as usize);
-                out = out.add(rem as usize);
+            /* If we don't have a "dist" length that divides evenly into a vector
+             * register, we can write the whole vector register but we need only
+             * advance by the amount of the whole string that fits in our chunk_t.
+             * If we do divide evenly into the vector length, adv_amount = chunk_t size*/
+            let adv_amount: u32 = size_of::<chunk_t>() as u32 - chunk_mod;
+            while len as usize >= size_of::<chunk_t>() {
+                storechunk(out, &mut chunk_load);
+                len -= adv_amount;
+                out = out.add(adv_amount as usize);
+            }
+
+            if len != 0 {
+                copy_nonoverlapping(&raw const chunk_load as *const u8, out, len as usize);
+                out = out.add(len as usize);
             }
 
             out
