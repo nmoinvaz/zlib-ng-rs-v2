@@ -106,5 +106,5 @@ unsafe fn storechunk(out: *mut u8, chunk: &mut chunk_t) {
     vst1q_u8(out, *chunk);
 }
 
-chunkset_tpl!(chunksize_neon, chunkcopy_neon, chunkcopy_safe_neon, chunkunroll_neon, chunkmemset_neon, chunkmemset_safe_neon,
-              [1 => chunkmemset_1, 2 => chunkmemset_2, 4 => chunkmemset_4, 8 => chunkmemset_8]);
+chunkset_tpl!(chunksize_neon, chunkcopy_neon, chunkunroll_neon, chunkmemset_neon, chunkmemset_safe_neon,
+              [2 => chunkmemset_2, 4 => chunkmemset_4, 8 => chunkmemset_8]);
