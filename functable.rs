@@ -23,7 +23,6 @@ pub struct functable_s {
     pub compare256: unsafe fn(src0: *const u8, src1: *const u8) -> u32,
     pub chunksize: unsafe fn() -> u32,
     pub chunkcopy: unsafe fn(out: *mut u8, from: *const u8, len: c_uint) -> *mut u8,
-    pub chunkcopy_safe: unsafe fn(out: *mut u8, from: *const u8, len: c_uint, safe: *mut u8) -> *mut u8,
     pub chunkunroll: unsafe fn(out: *mut u8, dist: &mut c_uint, len: &mut c_uint) -> *mut u8,
     pub chunkmemset: unsafe fn(out: *mut u8, dist: c_uint, len: c_uint) -> *mut u8,
     pub chunkmemset_safe: unsafe fn(out: *mut u8, dist: c_uint, len: c_uint, left: c_uint) -> *mut u8,
@@ -323,32 +322,6 @@ unsafe fn chunkcopy_stub(out: *mut u8, from: *const u8, len: c_uint) -> *mut u8 
     (table.chunkcopy)(out, from, len)
 }
 
-unsafe fn chunkcopy_safe_stub(out: *mut u8, from: *const u8, len: c_uint, safe: *mut u8) -> *mut u8 {
-    let mut table: functable_s = functable.get();
-    // Initialize default
-    table.chunkcopy_safe = chunkcopy_safe_c;
-
-    #[cfg(feature = "x86_sse2_chunkset")]
-    if cfg!(any(target_arch = "x86_64", feature = "x86_nocheck_sse2")) || x86_cpu_has_sse2 != 0 {
-        table.chunkcopy_safe = chunkcopy_safe_sse2;
-    }
-    #[cfg(feature = "x86_avx_chunkset")]
-    if x86_cpu_has_avx2 != 0 {
-        table.chunkcopy_safe = chunkcopy_safe_avx;
-    }
-    #[cfg(feature = "arm_neon_chunkset")]
-    if crate::arm_features::arm_cpu_has_neon != 0 {
-        table.chunkcopy_safe = chunkcopy_safe_neon;
-    }
-    #[cfg(feature = "power8_vsx_chunkset")]
-    if crate::power_features::power_cpu_has_arch_2_07 != 0 {
-        table.chunkcopy_safe = chunkcopy_safe_power8;
-    }
-
-    functable.set(table);
-    (table.chunkcopy_safe)(out, from, len, safe)
-}
-
 unsafe fn chunkunroll_stub(out: *mut u8, dist: &mut c_uint, len: &mut c_uint) -> *mut u8 {
     let mut table: functable_s = functable.get();
     // Initialize default
@@ -499,7 +472,6 @@ const functable_init: functable_s = functable_s {
     compare256: compare256_stub,
     chunksize: chunksize_stub,
     chunkcopy: chunkcopy_stub,
-    chunkcopy_safe: chunkcopy_safe_stub,
     chunkunroll: chunkunroll_stub,
     chunkmemset: chunkmemset_stub,
     chunkmemset_safe: chunkmemset_safe_stub,
