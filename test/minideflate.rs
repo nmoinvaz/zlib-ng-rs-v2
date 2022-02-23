@@ -196,7 +196,7 @@ unsafe fn inflate_params(fin: &mut dyn Read, fout: &mut dyn Write, read_buf_size
             if err == Z_STREAM_END {
                 break;
             }
-            CHECK_ERR!(err, "deflate");
+            CHECK_ERR!(err, "inflate");
 
             if d_stream.next_out == write_buf.wrapping_add(write_buf_size as usize) {
                 fwrite(write_buf, write_buf_size as usize, fout);
