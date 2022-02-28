@@ -251,7 +251,7 @@ fn main() {
     let atoi = |arg: &OsString| arg.to_string_lossy().parse::<i32>().unwrap_or(0);
     let mut i;
     let mut mem_level: i32 = DEF_MEM_LEVEL;
-    let mut window_bits: i32 = MAX_WBITS;
+    let mut window_bits: i32 = i32::MAX;
     let mut strategy: i32 = Z_DEFAULT_STRATEGY;
     let mut level: i32 = Z_DEFAULT_COMPRESSION;
     let mut read_buf_size: i32 = 4096;
@@ -303,6 +303,14 @@ fn main() {
             break;
         }
         i += 1;
+    }
+
+    if window_bits == i32::MAX {
+        window_bits = MAX_WBITS;
+        /* Auto-detect wrapper for inflateInit */
+        if uncompr {
+            window_bits += 32;
+        }
     }
 
     if i != argv.len() {
