@@ -18,9 +18,8 @@ use crate::dfltcc_detail::*;
 use crate::inflate::inflate_mode::*;
 use crate::inflate::*;
 use crate::zutil::*;
-use core::ffi::{c_int, c_uchar, c_uint, c_void};
+use core::ffi::{c_int, c_uint, c_void};
 use core::mem::zeroed;
-use core::ptr::copy_nonoverlapping;
 use dfltcc_inflate_action::*;
 
 #[derive(Clone, Copy, PartialEq)]
@@ -65,10 +64,11 @@ macro_rules! INFLATE_NEED_CHECKSUM {
 }
 pub(crate) use INFLATE_NEED_CHECKSUM;
 
-macro_rules! INFLATE_NEED_WINDOW_OUTPUT_FLUSH {
+macro_rules! INFLATE_NEED_UPDATEWINDOW {
     ($strm:expr) => { !dfltcc_can_inflate($strm) };
 }
-pub(crate) use INFLATE_NEED_WINDOW_OUTPUT_FLUSH;
+#[allow(unused_imports)]
+pub(crate) use INFLATE_NEED_UPDATEWINDOW;
 
 macro_rules! INFLATE_MARK_HOOK {
     ($strm:expr) => {
@@ -87,24 +87,6 @@ macro_rules! INFLATE_SYNC_POINT_HOOK {
     };
 }
 pub(crate) use INFLATE_SYNC_POINT_HOOK;
-
-macro_rules! INFLATE_SET_DICTIONARY_HOOK {
-    ($strm:expr, $dict:expr, $dict_len:expr) => {
-        if dfltcc_can_inflate($strm) {
-            return dfltcc_inflate_set_dictionary($strm, $dict, $dict_len);
-        }
-    };
-}
-pub(crate) use INFLATE_SET_DICTIONARY_HOOK;
-
-macro_rules! INFLATE_GET_DICTIONARY_HOOK {
-    ($strm:expr, $dict:expr, $dict_len:expr) => {
-        if dfltcc_can_inflate($strm) {
-            return dfltcc_inflate_get_dictionary($strm, $dict, $dict_len);
-        }
-    };
-}
-pub(crate) use INFLATE_GET_DICTIONARY_HOOK;
 
 pub unsafe fn dfltcc_can_inflate(strm: *mut z_stream) -> bool {
     let state = (*strm).state as *mut inflate_state;
@@ -174,6 +156,8 @@ pub unsafe fn dfltcc_inflate(strm: *mut z_stream, flush: c_int, ret: *mut c_int)
     /* Translate stream to parameter block */
     (*param).set_cvt(if (*state).flags != 0 { CVT_CRC32 } else { CVT_ADLER32 });
     (*param).set_sbb((*state).bits);
+    (*param).hl = (*state).whave as u16; /* Software and hardware history formats match */
+    (*param).set_ho(((*state).wnext.wrapping_sub((*state).whave) & ((1 << HB_BITS) - 1)) as u16);
     if (*param).hl != 0 {
         (*param).set_nt(0); /* Honor history for the first block */
     }
@@ -191,6 +175,8 @@ pub unsafe fn dfltcc_inflate(strm: *mut z_stream, flush: c_int, ret: *mut c_int)
     (*strm).msg = oesc_msg(&raw mut (*dfltcc_state).msg, (*param).oesc());
     (*state).last = (cc == DFLTCC_CC_OK) as c_int;
     (*state).bits = (*param).sbb();
+    (*state).whave = (*param).hl as c_uint;
+    (*state).wnext = ((*param).ho() as c_uint + (*param).hl as c_uint) & ((1 << HB_BITS) - 1);
     (*state).check = (if (*state).flags != 0 { ZSWAP32!((*param).cv) } else { (*param).cv }) as _;
     if cc == DFLTCC_CC_OP2_CORRUPT && (*param).oesc() != 0 {
         /* Report an error if stream is corrupted */
@@ -216,8 +202,6 @@ pub unsafe fn dfltcc_was_inflate_used(strm: *mut z_stream) -> bool {
 pub unsafe fn dfltcc_inflate_disable(strm: *mut z_stream) -> bool {
     let state = (*strm).state as *mut inflate_state;
     let dfltcc_state = GET_DFLTCC_STATE!(state);
-    let param = &raw mut (*dfltcc_state).param;
-    let mut count: c_uint = 0;
 
     if !dfltcc_can_inflate(strm) {
         return false;
@@ -231,30 +215,5 @@ pub unsafe fn dfltcc_inflate_disable(strm: *mut z_stream) -> bool {
     }
     /* DFLTCC was not used yet - decompress in software */
     (*dfltcc_state).af = zeroed();
-    /* Convert window from hardware to software format. Use its second part as scratch space. */
-    dfltcc_get_history(param, (*state).window, (*state).window.wrapping_add((*state).wsize as usize), &raw mut count);
-    (*state).whave = count;
-    (*state).wnext = 0;
-    copy_nonoverlapping((*state).window.wrapping_add((*state).wsize as usize),
-                        (*state).window.wrapping_add((*state).wsize as usize).wrapping_sub((*state).whave as usize), (*state).whave as usize);
     false
-}
-
-pub unsafe fn dfltcc_inflate_set_dictionary(strm: *mut z_stream, dictionary: *const c_uchar, dict_length: c_uint) -> c_int {
-    let state = (*strm).state as *mut inflate_state;
-    let dfltcc_state = GET_DFLTCC_STATE!(state);
-    let param = &raw mut (*dfltcc_state).param;
-
-    dfltcc_append_history(param, (*state).window, dictionary, dict_length);
-    (*state).havedict = 1;
-    Z_OK
-}
-
-pub unsafe fn dfltcc_inflate_get_dictionary(strm: *mut z_stream, dictionary: *mut c_uchar, dict_length: *mut c_uint) -> c_int {
-    let state = (*strm).state as *mut inflate_state;
-    let dfltcc_state = GET_DFLTCC_STATE!(state);
-    let param = &raw mut (*dfltcc_state).param;
-
-    dfltcc_get_history(param, (*state).window, dictionary, dict_length);
-    Z_OK
 }
