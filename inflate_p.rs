@@ -123,7 +123,7 @@ macro_rules! CRC4 {
 #[cfg(not(feature = "no_gzip"))]
 pub(crate) use CRC4;
 
-/* Defines LOAD!(), LOAD_BACK!(), RESTORE!() and RESTORE_BACK!() for the local variables of a function. */
+/* Defines LOAD!() and RESTORE!() for the local variables of a function. */
 macro_rules! state_macros {
     ($strm:ident, $state:ident, $next:ident, $put:ident, $have:ident, $left:ident, $hold:ident, $bits:ident) => {
         /* Load registers with state in inflate() for speed */
@@ -138,34 +138,10 @@ macro_rules! state_macros {
             };
         }
 
-        /* Load registers with state in inflateBack() for speed */
-        macro_rules! LOAD_BACK {
-            () => {
-                $put = (*$strm).next_out;
-                $left = (*$strm).avail_out;
-                $next = (*$strm).next_in;
-                $have = (*$strm).avail_in;
-                $hold = (*$state).hold;
-                $bits = (*$state).bits;
-            };
-        }
-
         /* Restore state from registers in inflate() */
         macro_rules! RESTORE {
             () => {
                 (*$state).wnext = ($put as usize).wrapping_sub((*$state).window as usize + (*$state).wsize as usize) as u32;
-                (*$strm).avail_out = $left;
-                (*$strm).next_in = $next;
-                (*$strm).avail_in = $have;
-                (*$state).hold = $hold;
-                (*$state).bits = $bits;
-            };
-        }
-
-        /* Restore state from registers in inflateBack() */
-        macro_rules! RESTORE_BACK {
-            () => {
-                (*$strm).next_out = $put;
                 (*$strm).avail_out = $left;
                 (*$strm).next_in = $next;
                 (*$strm).avail_in = $have;
