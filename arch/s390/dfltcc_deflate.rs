@@ -21,7 +21,7 @@ use crate::trees::bi_reverse;
 use crate::trees_emit::*;
 use crate::zutil::*;
 use core::ffi::{c_int, c_uchar, c_uint, c_void};
-use core::ptr::{copy, null_mut};
+use core::ptr::{copy, copy_nonoverlapping, null_mut};
 
 macro_rules! DEFLATE_SET_DICTIONARY_HOOK {
     ($strm:expr, $dict:expr, $dict_len:expr) => {
@@ -443,13 +443,46 @@ pub unsafe fn dfltcc_can_set_reproducible(strm: *mut z_stream, reproducible: c_i
     reproducible != (*state).reproducible && !dfltcc_was_deflate_used(strm)
 }
 
+/*
+   Preloading history.
+*/
+unsafe fn append_history(param: *mut dfltcc_param_v0, history: *mut c_uchar, mut buf: *const c_uchar, mut count: c_uint) {
+    let offset: usize;
+    let mut n: usize;
+
+    /* Do not use more than 32K */
+    if count as usize > HB_SIZE {
+        buf = buf.add(count as usize - HB_SIZE);
+        count = HB_SIZE as c_uint;
+    }
+    offset = ((*param).ho() as usize + (*param).hl as usize) % HB_SIZE;
+    if offset + count as usize <= HB_SIZE {
+        /* Circular history buffer does not wrap - copy one chunk */
+        copy_nonoverlapping(buf, history.add(offset), count as usize);
+    } else {
+        /* Circular history buffer wraps - copy two chunks */
+        n = HB_SIZE - offset;
+        copy_nonoverlapping(buf, history.add(offset), n);
+        copy_nonoverlapping(buf.add(n), history, count as usize - n);
+    }
+    n = (*param).hl as usize + count as usize;
+    if n <= HB_SIZE {
+        /* All history fits into buffer - no need to discard anything */
+        (*param).hl = n as u16;
+    } else {
+        /* History does not fit into buffer - discard extra bytes */
+        (*param).set_ho((((*param).ho() as usize + (n - HB_SIZE)) % HB_SIZE) as u16);
+        (*param).hl = HB_SIZE as u16;
+    }
+}
+
 pub unsafe fn dfltcc_deflate_set_dictionary(strm: *mut z_stream,
                                             dictionary: *const c_uchar, dict_length: c_uint) -> c_int {
     let state = (*strm).state as *mut deflate_state;
     let dfltcc_state = GET_DFLTCC_STATE!(state);
     let param = &raw mut (*dfltcc_state).param;
 
-    dfltcc_append_history(param, (*state).window, dictionary, dict_length);
+    append_history(param, (*state).window, dictionary, dict_length);
     (*state).strstart = 1; /* Add FDICT to zlib header */
     (*state).block_start = (*state).strstart as _; /* Make deflate_stored happy */
     Z_OK
@@ -459,7 +492,20 @@ pub unsafe fn dfltcc_deflate_get_dictionary(strm: *mut z_stream, dictionary: *mu
     let state = (*strm).state as *mut deflate_state;
     let dfltcc_state = GET_DFLTCC_STATE!(state);
     let param = &raw mut (*dfltcc_state).param;
+    let (ho, hl) = ((*param).ho() as usize, (*param).hl as usize);
 
-    dfltcc_get_history(param, (*state).window, dictionary, dict_length);
+    if !dictionary.is_null() {
+        if ho + hl <= HB_SIZE {
+            /* Circular history buffer does not wrap - copy one chunk */
+            copy_nonoverlapping((*state).window.add(ho), dictionary, hl);
+        } else {
+            /* Circular history buffer wraps - copy two chunks */
+            copy_nonoverlapping((*state).window.add(ho), dictionary, HB_SIZE - ho);
+            copy_nonoverlapping((*state).window, dictionary.add(HB_SIZE - ho), ho + hl - HB_SIZE);
+        }
+    }
+    if !dict_length.is_null() {
+        *dict_length = (*param).hl as c_uint;
+    }
     Z_OK
 }
