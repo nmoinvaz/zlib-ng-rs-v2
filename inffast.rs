@@ -18,7 +18,7 @@ use crate::inflate::*;
 use crate::inflate_p::*;
 use crate::inftrees::*;
 use crate::zutil::*;
-use core::ffi::{c_uchar, c_uint};
+use core::ffi::{c_uchar, c_uint, c_ulong};
 use inflate_mode::*;
 
 pub const INFLATE_FAST_MIN_HAVE: c_uint = 8;
@@ -75,15 +75,21 @@ unsafe fn load_64_bits(r#in: *const c_uchar, bits: c_uint) -> u64 {
       requires strm->avail_out >= 258 for each loop to avoid checking for
       output space.
  */
-pub unsafe fn zng_inflate_fast(strm: *mut z_stream) {
+pub unsafe fn zng_inflate_fast(strm: *mut z_stream, start: c_ulong) {
+    /* start: inflate()'s starting value for strm->avail_out */
     let state: *mut inflate_state;
     let mut r#in: *const c_uchar; /* local strm->next_in */
     let last: *const c_uchar;     /* have enough input while in < last */
     let mut out: *mut c_uchar;  /* local strm->next_out */
+    let beg: *mut c_uchar;      /* inflate()'s initial strm->next_out */
     let end: *mut c_uchar;      /* while out < end, enough space available */
+    let safe: *mut c_uchar;     /* can use chunkcopy provided out < safe */
     #[cfg(feature = "inflate_strict")]
     let dmax: c_uint;                 /* maximum distance from zlib header */
     let wsize: c_uint;          /* window size or zero if not using window */
+    let whave: c_uint;          /* valid bytes in the window */
+    let wnext: c_uint;          /* window write index */
+    let window: *mut c_uchar;   /* allocated sliding window, if wsize != 0 */
 
     /* hold is a local copy of strm->hold. By default, hold satisfies the same
        invariants that strm->hold does, namely that (hold >> bits) == 0. This
@@ -133,6 +139,8 @@ pub unsafe fn zng_inflate_fast(strm: *mut z_stream) {
                                 /*  window position, window bytes to copy */
     let mut len: c_uint;        /* match length, unused bytes */
     let mut dist: c_uint;       /* match distance */
+    let mut from: *mut c_uchar; /* where to copy match from */
+    let extra_safe: bool;       /* copy chunks safely in all cases */
 
     bit_macros!($, hold, bits);
 
@@ -140,19 +148,29 @@ pub unsafe fn zng_inflate_fast(strm: *mut z_stream) {
     state = (*strm).state as *mut inflate_state;
     r#in = (*strm).next_in;
     last = r#in.wrapping_add(((*strm).avail_in - (INFLATE_FAST_MIN_HAVE - 1)) as usize);
-    wsize = (*state).wsize;
-    out = (*state).window.add(wsize as usize + (*state).wnext as usize);
-    end = (*state).window.add(wsize as usize * 2 - (INFLATE_FAST_MIN_LEFT as usize - 1));
+    out = (*strm).next_out;
+    beg = out.wrapping_sub((start - (*strm).avail_out as c_ulong) as usize);
+    end = out.wrapping_add(((*strm).avail_out - (INFLATE_FAST_MIN_LEFT - 1)) as usize);
+    safe = out.wrapping_add((*strm).avail_out as usize);
     #[cfg(feature = "inflate_strict")]
     {
         dmax = (*state).dmax;
     }
+    wsize = (*state).wsize;
+    whave = (*state).whave;
+    wnext = (*state).wnext;
+    window = (*state).window;
     hold = (*state).hold as u64;
     bits = (*state).bits;
     lcode = (*state).lencode;
     dcode = (*state).distcode;
     lmask = (1 << (*state).lenbits) - 1;
     dmask = (1 << (*state).distbits) - 1;
+
+    /* Detect if out and window point to the same memory allocation. In this instance it is
+       necessary to use safe chunk copy functions to prevent overwriting the window. If the
+       window is overwritten then future matches with far distances will fail to copy correctly. */
+    extra_safe = wsize != 0 && out >= window && out.wrapping_add(INFLATE_FAST_MIN_LEFT as usize) <= window.wrapping_add(wsize as usize);
 
     /* decode literals and length/distances until end-of-block or not enough
        input data or output space */
@@ -161,14 +179,6 @@ pub unsafe fn zng_inflate_fast(strm: *mut z_stream) {
             hold |= load_64_bits(r#in, bits);
             r#in = r#in.add(6);
             bits += 48;
-        }
-        if out >= end {
-            (*state).wnext = out.offset_from((*state).window.add(wsize as usize)) as u32;
-            window_output_flush(strm);
-            out = (*state).window.add((*state).wsize as usize + (*state).wnext as usize);
-            if (*strm).avail_out == 0 {
-                break;
-            }
         }
         here = lcode.add((hold & lmask as u64) as usize);
         'dolen: loop {
@@ -215,18 +225,95 @@ pub unsafe fn zng_inflate_fast(strm: *mut z_stream) {
                         }
                         DROPBITS!(op);
                         Tracevv!("inflate:         distance {}\n", dist);
-
-                        if out.wrapping_sub(dist as usize) < (*state).window.wrapping_add((*state).wsize as usize - (*state).whave as usize) {
-                            if (*state).sane != 0 {
-                                SET_BAD!(state, strm, c"invalid distance too far back");
-                                break 'decode;
+                        op = out.offset_from(beg) as c_uint; /* max distance in output */
+                        if dist > op { /* see if copy from window */
+                            op = dist - op; /* distance back in window */
+                            if op > whave {
+                                if (*state).sane != 0 {
+                                    SET_BAD!(state, strm, c"invalid distance too far back");
+                                    break 'decode;
+                                }
+                                #[cfg(feature = "inflate_allow_invalid_distance_toofar_arrr")]
+                                {
+                                    if len <= op - whave {
+                                        loop {
+                                            *out = 0;
+                                            out = out.add(1);
+                                            len -= 1;
+                                            if len == 0 {
+                                                break;
+                                            }
+                                        }
+                                        break 'dolen;
+                                    }
+                                    len -= op - whave;
+                                    loop {
+                                        *out = 0;
+                                        out = out.add(1);
+                                        op -= 1;
+                                        if op <= whave {
+                                            break;
+                                        }
+                                    }
+                                    if op == 0 {
+                                        from = out.wrapping_sub(dist as usize);
+                                        loop {
+                                            *out = *from;
+                                            out = out.add(1);
+                                            from = from.add(1);
+                                            len -= 1;
+                                            if len == 0 {
+                                                break;
+                                            }
+                                        }
+                                        break 'dolen;
+                                    }
+                                }
                             }
-                        }
-
-                        if len > dist || dist < (*state).chunksize {
-                            out = (functable.get().chunkmemset)(out, dist, len);
+                            from = window;
+                            if wnext == 0 { /* very common case */
+                                from = from.wrapping_add((wsize - op) as usize);
+                            } else if wnext >= op { /* contiguous in window */
+                                from = from.wrapping_add((wnext - op) as usize);
+                            } else { /* wrap around window */
+                                op -= wnext;
+                                from = from.wrapping_add((wsize - op) as usize);
+                                if op < len { /* some from end of window */
+                                    len -= op;
+                                    out = chunkcopy_safe(out, from, op, safe);
+                                    from = window; /* more from start of window */
+                                    op = wnext;
+                                    /* This (rare) case can create a situation where
+                                       the first chunkcopy below must be checked.
+                                     */
+                                }
+                            }
+                            if op < len { /* still need some from output */
+                                len -= op;
+                                out = chunkcopy_safe(out, from, op, safe);
+                                out = (functable.get().chunkunroll)(out, &mut dist, &mut len);
+                                out = chunkcopy_safe(out, out.wrapping_sub(dist as usize), len, safe);
+                            } else {
+                                out = chunkcopy_safe(out, from, len, safe);
+                            }
+                        } else if extra_safe {
+                            /* Whole reference is in range of current output. */
+                            if dist >= len || dist >= (*state).chunksize {
+                                out = chunkcopy_safe(out, out.wrapping_sub(dist as usize), len, safe);
+                            } else {
+                                out = (functable.get().chunkmemset_safe)(out, dist, len, (safe as isize).wrapping_sub(out as isize).wrapping_add(1) as c_uint);
+                            }
                         } else {
-                            out = (functable.get().chunkcopy)(out, out.wrapping_sub(dist as usize), len);
+                            /* Whole reference is in range of current output.  No range checks are
+                               necessary because we start with room for at least 258 bytes of output,
+                               so unroll and roundoff operations can write beyond `out+len` so long
+                               as they stay within 258 bytes of `out`.
+                            */
+                            if dist >= len || dist >= (*state).chunksize {
+                                out = (functable.get().chunkcopy)(out, out.wrapping_sub(dist as usize), len);
+                            } else {
+                                out = (functable.get().chunkmemset)(out, dist, len);
+                            }
                         }
                     } else if op & 64 == 0 { /* 2nd level distance code */
                         here = dcode.add((*here).val as usize + BITS!(op) as usize);
@@ -250,7 +337,7 @@ pub unsafe fn zng_inflate_fast(strm: *mut z_stream) {
             }
             break;
         }
-        if r#in >= last {
+        if !(r#in < last && out < end) {
             break;
         }
     }
@@ -263,12 +350,18 @@ pub unsafe fn zng_inflate_fast(strm: *mut z_stream) {
 
     /* update state and return */
     (*strm).next_in = r#in;
+    (*strm).next_out = out;
     (*strm).avail_in = (if r#in < last {
         (INFLATE_FAST_MIN_HAVE - 1) as isize + last.offset_from(r#in)
     } else {
         (INFLATE_FAST_MIN_HAVE - 1) as isize - r#in.offset_from(last)
     }) as c_uint;
-    (*state).wnext = out.offset_from((*state).window.add((*state).wsize as usize)) as u32;
+    (*strm).avail_out = (if out < end {
+        (INFLATE_FAST_MIN_LEFT - 1) as isize + end.offset_from(out)
+    } else {
+        (INFLATE_FAST_MIN_LEFT - 1) as isize - out.offset_from(end)
+    }) as c_uint;
+
     Assert!(bits <= 32, c"Remaining bits greater than 32");
     (*state).hold = hold as u32;
     (*state).bits = bits;
