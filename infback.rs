@@ -11,12 +11,11 @@
  */
 
 use crate::functable::*;
-use crate::inffast::*;
 use crate::inflate::{inflate_mode::*, *};
 use crate::inflate_p::*;
 use crate::inftrees::{codetype::*, *};
 use crate::zutil::*;
-use core::ffi::{c_char, c_int, c_uchar, c_uint, c_ulong, c_void};
+use core::ffi::{c_char, c_int, c_uchar, c_uint, c_void};
 use core::ptr::{copy_nonoverlapping, null, null_mut};
 
 /*
@@ -121,7 +120,6 @@ pub unsafe extern "C" fn inflateBack(
     static order: [u16; 19] = /* permutation of code lengths */
         [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15];
 
-    state_macros!(strm, state, next, put, have, left, hold, bits);
     bit_macros!($, hold, bits);
 
     /* Check that the strm exists and that the state was initialized */
@@ -379,18 +377,6 @@ pub unsafe extern "C" fn inflateBack(
             }
 
             LEN => {
-                /* use inflate_fast() if we have enough input and output */
-                if have >= INFLATE_FAST_MIN_HAVE &&
-                    left >= INFLATE_FAST_MIN_LEFT {
-                    RESTORE_BACK!();
-                    if (*state).whave < (*state).wsize {
-                        (*state).whave = (*state).wsize - left;
-                    }
-                    zng_inflate_fast_back(strm, (*state).wsize as c_ulong);
-                    LOAD_BACK!();
-                    continue;
-                }
-
                 /* get a literal, length, or end-of-block code */
                 loop {
                     here = *(*state).lencode.add(BITS!((*state).lenbits) as usize);
