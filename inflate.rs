@@ -11,7 +11,6 @@
 use crate::cpu_features::cpu_check_features;
 #[cfg(not(feature = "no_gzip"))]
 use crate::crc32::crc32;
-use crate::crc32_fold::{align16, crc32_fold};
 use crate::functable::*;
 use crate::inffast::*;
 use crate::inffixed_tbl::*;
@@ -20,7 +19,7 @@ use crate::inftrees::{codetype::*, *};
 use crate::zbuild::z_size_t;
 use crate::zutil::*;
 use core::ffi::{c_char, c_int, c_long, c_uchar, c_uint, c_ulong};
-use core::ptr::{copy, copy_nonoverlapping, null, null_mut, write_bytes};
+use core::ptr::{copy_nonoverlapping, null, null_mut, write_bytes};
 use inflate_mode::*;
 
 /* define the no_gzip feature when compiling if you want to disable gzip header and trailer decoding by inflate().
@@ -114,9 +113,6 @@ pub struct inflate_state {
     pub wnext: u32,             /* window write index */
     pub window: *mut c_uchar,   /* allocated sliding window, if needed */
 
-    pub crc_align: align16,
-    pub crc_fold: crc32_fold,
-
         /* bit accumulator */
     pub hold: u32,              /* input bit accumulator */
     pub bits: c_uint,           /* number of bits in "in" */
@@ -208,6 +204,7 @@ pub unsafe extern "C" fn inflateReset(strm: *mut z_stream) -> i32 {
         return Z_STREAM_ERROR;
     }
     state = (*strm).state as *mut inflate_state;
+    (*state).wsize = 0;
     (*state).whave = 0;
     (*state).wnext = 0;
     inflateResetKeep(strm)
@@ -244,7 +241,6 @@ pub unsafe extern "C" fn inflateReset2(strm: *mut z_stream, mut windowBits: i32)
     if !(*state).window.is_null() && (*state).wbits != windowBits as c_uint {
         ZFREE_WINDOW!(strm, (*state).window);
         (*state).window = null_mut();
-        (*state).wsize = 0;
     }
 
     /* update state and reset the rest of it */
@@ -289,14 +285,12 @@ pub unsafe extern "C" fn inflateInit2_(
     (*strm).state = state as *mut internal_state;
     (*state).strm = strm;
     (*state).window = null_mut();
-    (*state).wsize = 0;
     (*state).mode = HEAD; /* to pass state test in inflateReset2() */
     (*state).chunksize = (functable.get().chunksize)();
     ret = inflateReset2(strm, windowBits);
     if ret != Z_OK {
         ZFREE_STATE!(strm, state);
         (*strm).state = null_mut();
-        return ret;
     }
     ret
 }
@@ -347,7 +341,7 @@ pub unsafe fn inflate_ensure_window(state: *mut inflate_state) -> c_int {
     /* if it hasn't been done already, allocate space for the window */
     if (*state).window.is_null() {
         let wsize: c_uint = 1 << (*state).wbits;
-        (*state).window = ZALLOC_WINDOW!((*state).strm, (wsize * 2) + (*state).chunksize, size_of::<c_uchar>()) as *mut c_uchar;
+        (*state).window = ZALLOC_WINDOW!((*state).strm, wsize + (*state).chunksize, size_of::<c_uchar>()) as *mut c_uchar;
         if (*state).window.is_null() {
             return Z_MEM_ERROR;
         }
@@ -362,6 +356,59 @@ pub unsafe fn inflate_ensure_window(state: *mut inflate_state) -> c_int {
     }
 
     Z_OK
+}
+
+/*
+   Update the window with the last wsize (normally 32K) bytes written before
+   returning.  If window does not exist yet, create it.  This is only called
+   when a window is already in use, or when output has been written during this
+   inflate call, but the end of the deflate stream has not been reached yet.
+   It is also called to create a window for dictionary data when a dictionary
+   is loaded.
+
+   Providing output buffers larger than 32K to inflate() should provide a speed
+   advantage, since only the last 32K of output is copied to the sliding window
+   upon return from inflate(), and since all distances after the first 32K of
+   output will fall in the output data, making match copies simpler and faster.
+   The advantage may be dependent on the size of the processor's data caches.
+ */
+unsafe fn updatewindow(strm: *mut z_stream, end: *const u8, mut copy: u32) -> i32 {
+    let state: *mut inflate_state;
+    let mut dist: u32;
+
+    state = (*strm).state as *mut inflate_state;
+
+    if inflate_ensure_window(state) != 0 {
+        return 1;
+    }
+
+    /* copy state->wsize or less output bytes into the circular window */
+    if copy >= (*state).wsize {
+        copy_nonoverlapping(end.sub((*state).wsize as usize), (*state).window, (*state).wsize as usize);
+        (*state).wnext = 0;
+        (*state).whave = (*state).wsize;
+    } else {
+        dist = (*state).wsize - (*state).wnext;
+        if dist > copy {
+            dist = copy;
+        }
+        copy_nonoverlapping(end.wrapping_sub(copy as usize), (*state).window.add((*state).wnext as usize), dist as usize);
+        copy -= dist;
+        if copy != 0 {
+            copy_nonoverlapping(end.sub(copy as usize), (*state).window, copy as usize);
+            (*state).wnext = copy;
+            (*state).whave = (*state).wsize;
+        } else {
+            (*state).wnext += dist;
+            if (*state).wnext == (*state).wsize {
+                (*state).wnext = 0;
+            }
+            if (*state).whave < (*state).wsize {
+                (*state).whave += dist;
+            }
+        }
+    }
+    0
 }
 
 /*
@@ -459,6 +506,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
     let mut r#in: u32;          /* save starting available input */
     let mut out: u32;           /* save starting available output */
     let mut copy: c_uint;       /* number of stored or match bytes to copy */
+    let mut from: *mut c_uchar; /* where to copy match bytes from */
     let mut here: code;         /* current decoding table entry */
     let mut last: code;         /* parent table entry */
     let mut len: c_uint;        /* length to copy for repeats, bits to drop */
@@ -726,11 +774,8 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                     (*(*state).head).hcrc = ((*state).flags >> 9) & 1;
                     (*(*state).head).done = 1;
                 }
-                /* compute crc32 checksum if not in raw mode */
-                if (*state).wrap & 4 != 0 && (*state).flags != 0 {
-                    (*state).check = (functable.get().crc32_fold_reset)(&mut (*state).crc_fold) as c_ulong;
-                    (*strm).adler = (*state).check as _;
-                }
+                (*state).check = CRC32_INITIAL_VALUE as c_ulong;
+                (*strm).adler = (*state).check as _;
                 (*state).mode = TYPE;
             }
             DICTID => {
@@ -754,17 +799,6 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
             TYPE | TYPEDO => {
                 if (*state).mode == TYPE && (flush == Z_BLOCK || flush == Z_TREES) {
                     break 'inf_leave;
-                }
-                /* create window if it doesn't exist */
-                if (*state).window.is_null() {
-                    RESTORE!();
-                    ret = inflate_ensure_window(state);
-                    if ret != Z_OK {
-                        ZFREE_STATE!(strm, state);
-                        (*strm).state = null_mut();
-                        return ret;
-                    }
-                    LOAD!();
                 }
                 /* determine and dispatch block type */
                 INFLATE_TYPEDO_HOOK!('inf_leave, strm, flush, ret); /* hook for IBM Z DFLTCC */
@@ -826,25 +860,15 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                 /* copy stored block from input to output */
                 copy = (*state).length;
                 if copy != 0 {
-                    let end: *mut c_uchar = (*state).window.add((*state).wsize as usize * 2);
-                    let mut diff: i64 = end.offset_from(put) as i64;
-
                     copy = MIN!(copy, have);
-                    if copy as i64 > diff {
-                        if left > 0 {
-                            RESTORE!();
-                            window_output_flush(strm);
-                            LOAD!();
-                            diff = end.offset_from(put) as i64;
-                        }
-                        copy = MIN!(copy, diff as u32);
-                    }
+                    copy = MIN!(copy, left);
                     if copy == 0 {
                         break 'inf_leave;
                     }
                     copy_nonoverlapping(next, put, copy as usize);
                     have -= copy;
                     next = next.add(copy as usize);
+                    left -= copy;
                     put = put.add(copy as usize);
                     (*state).length -= copy;
                     continue;
@@ -993,7 +1017,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                 /* use inflate_fast() if we have enough input and output */
                 if have >= INFLATE_FAST_MIN_HAVE && left >= INFLATE_FAST_MIN_LEFT {
                     RESTORE!();
-                    zng_inflate_fast(strm);
+                    zng_inflate_fast(strm, out as c_ulong);
                     LOAD!();
                     if (*state).mode == TYPE {
                         (*state).back = -1;
@@ -1122,76 +1146,77 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                 if left == 0 {
                     break 'inf_leave;
                 }
+                copy = out - left;
+                if (*state).offset > copy { /* copy from window */
+                    copy = (*state).offset - copy;
+                    if copy > (*state).whave {
+                        if (*state).sane != 0 {
+                            SET_BAD!(state, strm, c"invalid distance too far back");
+                            continue;
+                        }
+                        #[cfg(feature = "inflate_allow_invalid_distance_toofar_arrr")]
+                        {
+                            Trace!("inflate.rs too far\n");
+                            copy -= (*state).whave;
+                            copy = MIN!(copy, (*state).length);
+                            copy = MIN!(copy, left);
+                            left -= copy;
+                            (*state).length -= copy;
+                            loop {
+                                *put = 0;
+                                put = put.add(1);
+                                copy -= 1;
+                                if copy == 0 {
+                                    break;
+                                }
+                            }
+                            if (*state).length == 0 {
+                                (*state).mode = LEN;
+                            }
+                            continue;
+                        }
+                    }
+                    if copy > (*state).wnext {
+                        copy -= (*state).wnext;
+                        from = (*state).window.wrapping_add(((*state).wsize - copy) as usize);
+                    } else {
+                        from = (*state).window.wrapping_add(((*state).wnext - copy) as usize);
+                    }
+                    copy = MIN!(copy, (*state).length);
+                    copy = MIN!(copy, left);
 
-                let end: *mut c_uchar = (*state).window.add((*state).wsize as usize * 2);
-                let mut buf_left: i64 = end.offset_from(put) as i64;
-                copy = (*state).length;
-                RESTORE!();
-                if copy as i64 > buf_left {
-                    if (*strm).avail_out > 0 {
-                        /* relies on RESTORE() above with no changes to those vars */
-                        window_output_flush(strm);
-                        LOAD!();
-                        buf_left = end.offset_from(put) as i64;
-                    }
-                    copy = MIN!(copy, buf_left as u32);
+                    put = chunkcopy_safe(put, from, copy, put.add(left as usize));
+                } else {
+                    copy = MIN!((*state).length, left);
+
+                    put = (functable.get().chunkmemset_safe)(put, (*state).offset, copy, left);
                 }
-                if copy == 0 {
-                    break 'inf_leave;
-                }
-                if (*state).offset > (*state).wnext + (*state).whave {
-                    if (*state).sane != 0 {
-                        SET_BAD!(state, strm, c"invalid distance too far back");
-                        continue;
-                    }
-                }
-                let next_out: *mut c_uchar = (*state).window.add((*state).wsize as usize + (*state).wnext as usize);
-                if copy <= (*state).offset {
-                    chunkcopy_safe(next_out, next_out.wrapping_sub((*state).offset as usize), copy, put.wrapping_offset(buf_left as isize));
-                } else { /* copy from output */
-                    (functable.get().chunkmemset_safe)(next_out, (*state).offset, copy, buf_left as u32);
-                }
-                (*state).wnext += copy;
+                left -= copy;
                 (*state).length -= copy;
-                LOAD!();
                 if (*state).length == 0 {
                     (*state).mode = LEN;
                 }
             }
 
             LIT => {
-                if put >= (*state).window.add((*state).wsize as usize * 2) {
-                    RESTORE!();
-                    window_output_flush(strm);
-                    LOAD!();
-                }
                 if left == 0 {
                     break 'inf_leave;
                 }
                 *put = (*state).length as c_uchar;
                 put = put.add(1);
+                left -= 1;
                 (*state).mode = LEN;
             }
 
             CHECK => {
-                RESTORE!();
-                window_output_flush(strm);
-                LOAD!();
-                if (*strm).avail_out == 0 && (*state).wnext != 0 {
-                    break 'inf_leave;
-                }
                 if (*state).wrap != 0 {
                     NEEDBITS!(32);
                     out -= left;
                     (*strm).total_out = ((*strm).total_out as u64 + out as u64) as _;
                     (*state).total += out as c_ulong;
-
-                    if INFLATE_NEED_CHECKSUM!(strm) && (*strm).total_out != 0 {
-                        /* compute crc32 final value if not in raw mode */
-                        if (*state).wrap & 4 != 0 && (*state).flags != 0 {
-                            (*state).check = (functable.get().crc32_fold_final)(&mut (*state).crc_fold) as c_ulong;
-                            (*strm).adler = (*state).check as _;
-                        }
+                    if INFLATE_NEED_CHECKSUM!(strm) && (*state).wrap & 4 != 0 && out != 0 {
+                        (*state).check = UPDATE!(state, (*state).check, put.sub(out as usize), out);
+                        (*strm).adler = (*state).check as _;
                     }
                     out = left;
                     if (*state).wrap & 4 != 0 && (if cfg!(not(feature = "no_gzip")) && (*state).flags != 0 {
@@ -1252,21 +1277,27 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
     /*
        Return from inflate(), updating the total counts and the check value.
        If there was no progress during the inflate() call, return a buffer
-       error.
+       error.  Call updatewindow() to create and/or update the window state.
        Note: a memory error from inflate() is non-recoverable.
      */
     RESTORE!();
-
-    if (*strm).avail_out != 0 && (*state).wnext != 0 {
-        window_output_flush(strm);
+    if INFLATE_NEED_UPDATEWINDOW!(strm) &&
+        ((*state).wsize != 0 || (out != (*strm).avail_out && (*state).mode < BAD &&
+            ((*state).mode < CHECK || flush != Z_FINISH))) {
+        if updatewindow(strm, (*strm).next_out, out - (*strm).avail_out) != 0 {
+            (*state).mode = MEM;
+            return Z_MEM_ERROR;
+        }
     }
-
     r#in = r#in.wrapping_sub((*strm).avail_in);
     out -= (*strm).avail_out;
     (*strm).total_in = ((*strm).total_in as u64 + r#in as u64) as _;
     (*strm).total_out = ((*strm).total_out as u64 + out as u64) as _;
     (*state).total += out as c_ulong;
-
+    if INFLATE_NEED_CHECKSUM!(strm) && (*state).wrap & 4 != 0 && out != 0 {
+        (*state).check = UPDATE!(state, (*state).check, (*strm).next_out.sub(out as usize), out);
+        (*strm).adler = (*state).check as _;
+    }
     (*strm).data_type = (*state).bits as c_int + (if (*state).last != 0 { 64 } else { 0 }) +
         (if (*state).mode == TYPE { 128 } else { 0 }) +
         (if (*state).mode == LEN_ || (*state).mode == COPY_ { 256 } else { 0 });
@@ -1320,13 +1351,7 @@ pub unsafe extern "C" fn inflateGetDictionary(strm: *mut z_stream, dictionary: *
 pub unsafe extern "C" fn inflateSetDictionary(strm: *mut z_stream, dictionary: *const u8, dictLength: u32) -> i32 {
     let state: *mut inflate_state;
     let dictid: c_ulong;
-    let mut dict_copy: c_ulong;
-    let mut hist_copy: c_ulong;
-    let mut dict_from: *const c_uchar;
-    let hist_from: *const c_uchar;
-    let dict_to: *mut c_uchar;
-    let hist_to: *mut c_uchar;
-    let ret: c_int;
+    let ret: i32;
 
     /* check state */
     if inflateStateCheck(strm) {
@@ -1344,37 +1369,14 @@ pub unsafe extern "C" fn inflateSetDictionary(strm: *mut z_stream, dictionary: *
             return Z_DATA_ERROR;
         }
     }
-    ret = inflate_ensure_window(state);
-    if ret != Z_OK {
+
+    /* copy dictionary to window using updatewindow(), which will amend the
+       existing dictionary if appropriate */
+    ret = updatewindow(strm, dictionary.wrapping_add(dictLength as usize), dictLength);
+    if ret != 0 {
+        (*state).mode = MEM;
         return Z_MEM_ERROR;
     }
-
-    Tracec!((*state).wnext != 0, "Setting dictionary with unflushed output");
-
-    /* copy dictionary to window and amend if necessary */
-    dict_from = dictionary;
-    dict_copy = dictLength as c_ulong;
-    if dict_copy > (*state).wsize as c_ulong {
-        dict_copy = (*state).wsize as c_ulong;
-        dict_from = dict_from.add((dictLength as c_ulong - dict_copy) as usize);
-    }
-    dict_to = (*state).window.add((*state).wsize as usize - dict_copy as usize);
-
-    hist_from = (*state).window.add((*state).wsize as usize - (*state).whave as usize);
-    hist_copy = (*state).wsize as c_ulong - dict_copy;
-    if hist_copy > (*state).whave as c_ulong {
-        hist_copy = (*state).whave as c_ulong;
-    }
-    hist_to = dict_to.sub(hist_copy as usize);
-
-    if hist_copy != 0 {
-        copy(hist_from, hist_to, hist_copy as usize);
-    }
-    if dict_copy != 0 {
-        copy_nonoverlapping(dict_from, dict_to, dict_copy as usize);
-    }
-
-    (*state).whave = (hist_copy + dict_copy) as u32;
     (*state).havedict = 1;
     Tracev!("inflate:   dictionary set\n");
     Z_OK
@@ -1534,7 +1536,7 @@ pub unsafe extern "C" fn inflateCopy(dest: *mut z_stream, source: *mut z_stream)
     window = null_mut();
     if !(*state).window.is_null() {
         wsize = 1 << (*state).wbits;
-        window = ZALLOC_WINDOW!((*state).strm, (wsize * 2) + (*state).chunksize, size_of::<c_uchar>()) as *mut c_uchar;
+        window = ZALLOC_WINDOW!(source, wsize, size_of::<c_uchar>()) as *mut c_uchar;
         if window.is_null() {
             ZFREE_STATE!(source, copy);
             return Z_MEM_ERROR;
@@ -1555,7 +1557,7 @@ pub unsafe extern "C" fn inflateCopy(dest: *mut z_stream, source: *mut z_stream)
     (*copy).next = copied.wrapping_add(((*state).next as usize).wrapping_sub(codes)) as *mut code;
     if !window.is_null() {
         wsize = 1 << (*state).wbits;
-        copy_nonoverlapping((*state).window, window, ((wsize * 2) + (*state).chunksize) as usize);
+        copy_nonoverlapping((*state).window, window, wsize as usize);
     }
     (*copy).window = window;
     (*dest).state = copy as *mut internal_state;
