@@ -71,14 +71,14 @@ macro_rules! INFLATE_NEED_CHECKSUM {
 }
 #[cfg(not(feature = "s390_dfltcc_inflate"))]
 pub(crate) use INFLATE_NEED_CHECKSUM;
-/* Returns whether zlib-ng should flush the window to the output buffer.
-   Set to 0 if arch-specific inflation code already does that. */
+/* Returns whether zlib-ng should update a window. Set to 0 if arch-specific inflation code already does that. */
 #[cfg(not(feature = "s390_dfltcc_inflate"))]
-macro_rules! INFLATE_NEED_WINDOW_OUTPUT_FLUSH {
+macro_rules! INFLATE_NEED_UPDATEWINDOW {
     ($strm:expr) => { true };
 }
 #[cfg(not(feature = "s390_dfltcc_inflate"))]
-pub(crate) use INFLATE_NEED_WINDOW_OUTPUT_FLUSH;
+#[allow(unused_imports)]
+pub(crate) use INFLATE_NEED_UPDATEWINDOW;
 /* Invoked at the beginning of inflateMark(). Useful for updating arch-specific pointers and offsets. */
 #[cfg(not(feature = "s390_dfltcc_inflate"))]
 macro_rules! INFLATE_MARK_HOOK {
@@ -93,20 +93,6 @@ macro_rules! INFLATE_SYNC_POINT_HOOK {
 }
 #[cfg(not(feature = "s390_dfltcc_inflate"))]
 pub(crate) use INFLATE_SYNC_POINT_HOOK;
-/* Invoked at the beginning of inflateSetDictionary(). Useful for checking arch-specific window data. */
-#[cfg(not(feature = "s390_dfltcc_inflate"))]
-macro_rules! INFLATE_SET_DICTIONARY_HOOK {
-    ($strm:expr, $dict:expr, $dict_len:expr) => {};
-}
-#[cfg(not(feature = "s390_dfltcc_inflate"))]
-pub(crate) use INFLATE_SET_DICTIONARY_HOOK;
-/* Invoked at the beginning of inflateGetDictionary(). Useful for adjusting arch-specific window data. */
-#[cfg(not(feature = "s390_dfltcc_inflate"))]
-macro_rules! INFLATE_GET_DICTIONARY_HOOK {
-    ($strm:expr, $dict:expr, $dict_len:expr) => {};
-}
-#[cfg(not(feature = "s390_dfltcc_inflate"))]
-pub(crate) use INFLATE_GET_DICTIONARY_HOOK;
 
 /*
  *   Macros shared by inflate() and inflateBack()
