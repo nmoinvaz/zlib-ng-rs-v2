@@ -2,11 +2,8 @@
  *
  */
 
-use crate::functable::functable;
-use crate::inflate::inflate_state;
-use crate::zutil::*;
-use core::ffi::{c_uchar, c_uint, c_ulong};
-use core::ptr::{copy, copy_nonoverlapping};
+use core::ffi::c_uint;
+use core::ptr::copy_nonoverlapping;
 
 /* Architecture-specific hooks. */
 #[cfg(feature = "s390_dfltcc_inflate")]
@@ -77,7 +74,6 @@ macro_rules! INFLATE_NEED_UPDATEWINDOW {
     ($strm:expr) => { true };
 }
 #[cfg(not(feature = "s390_dfltcc_inflate"))]
-#[allow(unused_imports)]
 pub(crate) use INFLATE_NEED_UPDATEWINDOW;
 /* Invoked at the beginning of inflateMark(). Useful for updating arch-specific pointers and offsets. */
 #[cfg(not(feature = "s390_dfltcc_inflate"))]
@@ -97,6 +93,21 @@ pub(crate) use INFLATE_SYNC_POINT_HOOK;
 /*
  *   Macros shared by inflate() and inflateBack()
  */
+
+/* check function to use adler32() for zlib or crc32() for gzip */
+#[cfg(not(feature = "no_gzip"))]
+macro_rules! UPDATE {
+    ($state:expr, $check:expr, $buf:expr, $len:expr) => {
+        if (*$state).flags != 0 { crc32($check as _, $buf, $len) as c_ulong } else { (functable.get().adler32)($check as u32, $buf, $len as usize) as c_ulong }
+    };
+}
+#[cfg(feature = "no_gzip")]
+macro_rules! UPDATE {
+    ($state:expr, $check:expr, $buf:expr, $len:expr) => {
+        (functable.get().adler32)($check as u32, $buf, $len as usize) as c_ulong
+    };
+}
+pub(crate) use UPDATE;
 
 /* check macros for header crc */
 #[cfg(not(feature = "no_gzip"))]
@@ -129,7 +140,7 @@ macro_rules! state_macros {
         /* Load registers with state in inflate() for speed */
         macro_rules! LOAD {
             () => {
-                $put = (*$state).window.wrapping_add((*$state).wsize as usize + (*$state).wnext as usize);
+                $put = (*$strm).next_out;
                 $left = (*$strm).avail_out;
                 $next = (*$strm).next_in;
                 $have = (*$strm).avail_in;
@@ -141,7 +152,7 @@ macro_rules! state_macros {
         /* Restore state from registers in inflate() */
         macro_rules! RESTORE {
             () => {
-                (*$state).wnext = ($put as usize).wrapping_sub((*$state).window as usize + (*$state).wsize as usize) as u32;
+                (*$strm).next_out = $put;
                 (*$strm).avail_out = $left;
                 (*$strm).next_in = $next;
                 (*$strm).avail_in = $have;
@@ -208,69 +219,6 @@ macro_rules! SET_BAD {
     };
 }
 pub(crate) use SET_BAD;
-
-#[inline]
-pub unsafe fn inf_crc_copy(strm: *mut z_stream, dst: *mut c_uchar, src: *const c_uchar, len: usize) {
-    let state = (*strm).state as *mut inflate_state;
-
-    if !INFLATE_NEED_CHECKSUM!(strm) {
-        return;
-    }
-
-    /* compute checksum if not in raw mode */
-    if (*state).wrap & 4 != 0 {
-        /* check flags to use adler32() for zlib or crc32() for gzip */
-        if cfg!(not(feature = "no_gzip")) && (*state).flags != 0 {
-            (functable.get().crc32_fold_copy)(&mut (*state).crc_fold, dst, src, len);
-        } else {
-            copy_nonoverlapping(src, dst, len);
-            (*state).check = (functable.get().adler32)((*state).check as u32, dst, len) as c_ulong;
-            (*strm).adler = (*state).check as _;
-        }
-    } else {
-        copy_nonoverlapping(src, dst, len);
-    }
-}
-
-#[inline]
-pub unsafe fn window_output_flush(strm: *mut z_stream) {
-    let state = (*strm).state as *mut inflate_state;
-    let write_offset: usize;
-    let read_offset: usize;
-    let mut copy_size: usize;
-    let out_bytes: u32;
-
-    if (*state).wnext > (*strm).avail_out {
-        out_bytes = (*strm).avail_out;
-        copy_size = ((*state).wnext - out_bytes) as usize;
-    } else {
-        out_bytes = (*state).wnext;
-        copy_size = 0;
-    }
-
-    /* Copy from pending buffer to stream output */
-    inf_crc_copy(strm, (*strm).next_out, (*state).window.add((*state).wsize as usize), out_bytes as usize);
-
-    (*strm).avail_out -= out_bytes;
-    (*strm).next_out = (*strm).next_out.add(out_bytes as usize);
-
-    /* Discard bytes in sliding window */
-    if (*state).whave + out_bytes > (*state).wsize {
-        write_offset = 0;
-        read_offset = out_bytes as usize;
-        copy_size += (*state).wsize as usize;
-    } else {
-        read_offset = ((*state).wsize - (*state).whave) as usize;
-        write_offset = read_offset - out_bytes as usize;
-        copy_size += ((*state).whave + out_bytes) as usize;
-    }
-
-    copy((*state).window.add(read_offset), (*state).window.add(write_offset), copy_size);
-
-    (*state).wnext -= out_bytes;
-    (*state).whave += out_bytes;
-    (*state).whave = MIN!((*state).whave, (*state).wsize);
-}
 
 /* Behave like chunkcopy, but avoid writing beyond of legal output. */
 #[inline]
