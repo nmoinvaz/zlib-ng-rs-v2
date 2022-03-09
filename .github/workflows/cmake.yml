@@ -350,6 +350,19 @@ jobs:
             compiler: cl
             cmake-args: -G Ninja -DCMAKE_Rust_COMPILER_TARGET=aarch64-pc-windows-msvc -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_SYSTEM_PROCESSOR=ARM64
 
+          - name: Windows ClangCl Win32
+            os: windows-latest
+            rust-target: i686-pc-windows-msvc
+            msvc-arch: amd64_x86
+            compiler: clang-cl
+            cmake-args: -G Ninja -DCMAKE_Rust_COMPILER_TARGET=i686-pc-windows-msvc -DCMAKE_C_FLAGS=-m32
+
+          - name: Windows ClangCl Win64
+            os: windows-latest
+            msvc-arch: amd64
+            compiler: clang-cl
+            cmake-args: -G Ninja
+
           - name: Windows GCC
             os: windows-latest
             rust-host: x86_64-pc-windows-gnu
