@@ -11,7 +11,7 @@ use std::mem::zeroed;
 use std::process::exit;
 use std::ptr::null_mut;
 use std::slice;
-use z::zlib::*;
+use z::zutil::*;
 
 /* The C runtime, which the library uses, translates the line ends of these streams by default. */
 #[cfg(any(windows, target_os = "cygwin"))]
@@ -24,8 +24,6 @@ fn set_binary_mode(fd: c_int) {
 }
 #[cfg(not(any(windows, target_os = "cygwin")))]
 fn set_binary_mode(_fd: c_int) {}
-
-const DEF_MEM_LEVEL: c_int = if MAX_MEM_LEVEL >= 8 { 8 } else { MAX_MEM_LEVEL };
 
 macro_rules! CHECK_ERR {
     ($err:expr, $msg:expr) => {
