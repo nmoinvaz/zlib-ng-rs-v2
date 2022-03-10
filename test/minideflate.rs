@@ -46,6 +46,9 @@ unsafe fn fwrite(buf: *const u8, size: usize, file: &mut dyn Write) {
     let _ = file.write_all(slice::from_raw_parts(buf, size));
 }
 
+/* Default read/write i/o buffer size based on GZBUFSIZE */
+const BUFSIZE: i32 = 131072;
+
 /* ===========================================================================
  * deflate() using specialized parameters
  */
@@ -252,8 +255,8 @@ fn main() {
     let mut window_bits: i32 = i32::MAX;
     let mut strategy: i32 = Z_DEFAULT_STRATEGY;
     let mut level: i32 = Z_DEFAULT_COMPRESSION;
-    let mut read_buf_size: i32 = 4096;
-    let mut write_buf_size: i32 = 4096;
+    let mut read_buf_size: i32 = BUFSIZE;
+    let mut write_buf_size: i32 = BUFSIZE;
     let mut flush: i32 = Z_NO_FLUSH;
     let mut copyout = false;
     let mut uncompr = false;
