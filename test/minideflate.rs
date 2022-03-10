@@ -11,9 +11,7 @@ use std::mem::zeroed;
 use std::process::exit;
 use std::ptr::null_mut;
 use std::slice;
-use z::zlib::*;
-
-const DEF_MEM_LEVEL: c_int = if MAX_MEM_LEVEL >= 8 { 8 } else { MAX_MEM_LEVEL };
+use z::zutil::*;
 
 macro_rules! CHECK_ERR {
     ($err:expr, $msg:expr) => {
