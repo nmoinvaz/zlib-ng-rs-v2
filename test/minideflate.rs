@@ -277,6 +277,11 @@ fn main() {
     let mut fin: Box<dyn Read> = Box::new(stdin());
     let mut fout: Box<dyn Write> = Box::new(stdout());
 
+    if argv.len() == 1 {
+        show_help();
+        exit(64);   /* EX_USAGE */
+    }
+
     i = 1;
     while i < argv.len() {
         let arg = argv[i].as_encoded_bytes();
@@ -363,6 +368,14 @@ fn main() {
                     exit(1);
                 }
             }
+        }
+    }
+
+    if window_bits == i32::MAX {
+        window_bits = MAX_WBITS;
+        /* Auto-detect wrapper for inflateInit */
+        if uncompr {
+            window_bits += 32;
         }
     }
 
