@@ -274,7 +274,6 @@ fn main() {
     let mut copyout = false;
     let mut uncompr = false;
     let mut keep = false;
-    let mut out_file: OsString;
     let mut fin: Box<dyn Read> = Box::new(stdin());
     let mut fout: Box<dyn Write> = Box::new(stdout());
 
@@ -342,8 +341,21 @@ fn main() {
             }
         }
         if !copyout {
-            out_file = argv[i].clone();
-            out_file.push(if window_bits < 0 { ".zz" } else { ".gz" });
+            let mut out_file: OsString = argv[i].clone();
+            if !uncompr {
+                if window_bits < 0 {
+                    out_file.push(".zraw");
+                } else if window_bits > MAX_WBITS {
+                    out_file.push(".gz");
+                } else {
+                    out_file.push(".z");
+                }
+            } else {
+                let out_ext = out_file.as_encoded_bytes().iter().rposition(|&c| c == b'.');
+                if let Some(out_ext) = out_ext {
+                    out_file = unsafe { OsString::from_encoded_bytes_unchecked(out_file.as_encoded_bytes()[..out_ext].to_vec()) };
+                }
+            }
             match File::create(&out_file) {
                 Ok(file) => fout = Box::new(file),
                 Err(_) => {
