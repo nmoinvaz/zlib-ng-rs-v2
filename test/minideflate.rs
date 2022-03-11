@@ -5,7 +5,7 @@
 
 use std::env::args_os;
 use std::ffi::{OsString, c_int};
-use std::fs::{File, OpenOptions};
+use std::fs::{File, OpenOptions, remove_file};
 use std::io::{Read, Write, stdin, stdout};
 use std::mem::zeroed;
 use std::process::exit;
@@ -229,9 +229,10 @@ unsafe fn inflate_params(fin: &mut dyn Read, fout: &mut dyn Write, read_buf_size
 }
 
 fn show_help() {
-    print!(concat!("Usage: minideflate [-c] [-f|-h|-R|-F] [-m level] [-r/-t size] [-s flush] [-w bits] [-0 to -9] [input file]\n\n",
+    print!(concat!("Usage: minideflate [-c][-d][-k] [-f|-h|-R|-F] [-m level] [-r/-t size] [-s flush] [-w bits] [-0 to -9] [input file]\n\n",
         "  -c : write to standard output\n",
         "  -d : decompress\n",
+        "  -k : keep input file\n",
         "  -f : compress with Z_FILTERED\n",
         "  -h : compress with Z_HUFFMAN_ONLY\n",
         "  -R : compress with Z_RLE\n",
@@ -260,6 +261,7 @@ fn main() {
     let mut flush: i32 = Z_NO_FLUSH;
     let mut copyout = false;
     let mut uncompr = false;
+    let mut keep = false;
     let mut out_file: OsString;
     let mut fin: Box<dyn Read> = Box::new(stdin());
     let mut fout: Box<dyn Write> = Box::new(stdout());
@@ -286,6 +288,8 @@ fn main() {
             copyout = true;
         } else if arg == b"-d" {
             uncompr = true;
+        } else if arg == b"-k" {
+            keep = true;
         } else if arg == b"-f" {
             strategy = Z_FILTERED;
         } else if arg == b"-h" {
@@ -340,6 +344,13 @@ fn main() {
             inflate_params(&mut fin, &mut fout, read_buf_size, write_buf_size, window_bits, flush);
         } else {
             deflate_params(&mut fin, &mut fout, read_buf_size, write_buf_size, level, window_bits, mem_level, strategy, flush);
+        }
+    }
+
+    if i != argv.len() {
+        drop(fin);
+        if !keep {
+            let _ = remove_file(&argv[i]);
         }
     }
 }
