@@ -314,14 +314,6 @@ fn main() {
         i += 1;
     }
 
-    if window_bits == i32::MAX {
-        window_bits = MAX_WBITS;
-        /* Auto-detect wrapper for inflateInit */
-        if uncompr {
-            window_bits += 32;
-        }
-    }
-
     if i != argv.len() {
         match OpenOptions::new().read(true).write(true).open(&argv[i]) {
             Ok(file) => fin = Box::new(file),
@@ -343,6 +335,10 @@ fn main() {
             } else {
                 let out_ext = out_file.as_encoded_bytes().iter().rposition(|&c| c == b'.');
                 if let Some(out_ext) = out_ext {
+                    if out_file.as_encoded_bytes()[out_ext..].eq_ignore_ascii_case(b".zraw") && window_bits == i32::MAX {
+                        eprintln!("Must specify window bits for raw deflate stream");
+                        exit(1);
+                    }
                     out_file = unsafe { OsString::from_encoded_bytes_unchecked(out_file.as_encoded_bytes()[..out_ext].to_vec()) };
                 }
             }
@@ -353,6 +349,14 @@ fn main() {
                     exit(1);
                 }
             }
+        }
+    }
+
+    if window_bits == i32::MAX {
+        window_bits = MAX_WBITS;
+        /* Auto-detect wrapper for inflateInit */
+        if uncompr {
+            window_bits += 32;
         }
     }
 
