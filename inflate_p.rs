@@ -106,6 +106,7 @@ macro_rules! UPDATE {
         (functable.get().adler32)($check as u32, $buf, $len as usize) as c_ulong
     };
 }
+#[allow(unused_imports)]
 pub(crate) use UPDATE;
 
 /* check macros for header crc */

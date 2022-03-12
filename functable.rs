@@ -20,6 +20,7 @@ pub struct functable_s {
     pub crc32: unsafe fn(crc: u32, buf: *const c_uchar, len: u64) -> u32,
     pub crc32_fold_reset: unsafe fn(crc: *mut crc32_fold) -> u32,
     pub crc32_fold_copy: unsafe fn(crc: *mut crc32_fold, dst: *mut u8, src: *const u8, len: usize),
+    pub crc32_fold: unsafe fn(crc: *mut crc32_fold, src: *const u8, len: usize, init_crc: u32),
     pub crc32_fold_final: unsafe fn(crc: *mut crc32_fold) -> u32,
     pub compare256: unsafe fn(src0: *const u8, src1: *const u8) -> u32,
     pub chunksize: unsafe fn() -> u32,
@@ -242,6 +243,18 @@ unsafe fn crc32_fold_copy_stub(crc: *mut crc32_fold, dst: *mut u8, src: *const u
     (table.crc32_fold_copy)(crc, dst, src, len);
 }
 
+unsafe fn crc32_fold_stub(crc: *mut crc32_fold, src: *const u8, len: usize, init_crc: u32) {
+    let mut table: functable_s = functable.get();
+    table.crc32_fold = crc32_fold_c;
+    cpu_check_features();
+    #[cfg(feature = "x86_pclmulqdq_crc")]
+    if x86_cpu_has_pclmulqdq != 0 {
+        table.crc32_fold = crc32_fold_pclmulqdq;
+    }
+    functable.set(table);
+    (table.crc32_fold)(crc, src, len, init_crc);
+}
+
 unsafe fn crc32_fold_final_stub(crc: *mut crc32_fold) -> u32 {
     let mut table: functable_s = functable.get();
     table.crc32_fold_final = crc32_fold_final_c;
@@ -447,6 +460,7 @@ const functable_init: functable_s = functable_s {
     crc32: crc32_stub,
     crc32_fold_reset: crc32_fold_reset_stub,
     crc32_fold_copy: crc32_fold_copy_stub,
+    crc32_fold: crc32_fold_stub,
     crc32_fold_final: crc32_fold_final_stub,
     compare256: compare256_stub,
     chunksize: chunksize_stub,
