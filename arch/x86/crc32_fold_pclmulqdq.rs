@@ -479,102 +479,109 @@ pub unsafe fn crc32_fold_pclmulqdq(crc: *mut crc32_fold, mut src: *const u8, mut
     let (mut xmm_crc0, mut xmm_crc1, mut xmm_crc2, mut xmm_crc3) = (_mm_setzero_si128(), _mm_setzero_si128(), _mm_setzero_si128(), _mm_setzero_si128());
     let mut xmm_crc_part: __m128i;
     let xmm_initial: __m128i = _mm_cvtsi32_si128(init_crc as i32);
-    let mut first: i32 = 1;
+    xmm_crc_part = _mm_setzero_si128();
+    let mut first: i32 = (init_crc != 0) as i32;
 
     /* Technically the CRC functions don't even call this for input < 64, but a bare minimum of 31
      * bytes of input is needed for the aligning load that occurs.  If there's an initial CRC, to
      * carry it forward through the folded CRC there must be 16 - src % 16 + 16 bytes available, which
      * by definition can be up to 15 bytes + one full vector load. */
-    debug_assert!(len >= 31);
+    debug_assert!(len >= 31 || first == 0);
     crc32_fold_load(&raw const (*crc).fold as *const __m128i, &mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3);
 
-    algn_diff = (16 - (src as usize & 0xF)) & 0xF;
-    if algn_diff != 0 {
-        if algn_diff >= 4 {
-            xmm_crc_part = _mm_loadu_si128(src as *const __m128i);
-
-            src = src.add(algn_diff);
-            len -= algn_diff;
-
-            XOR_INITIAL!(xmm_crc_part, xmm_initial, first);
-            partial_fold(algn_diff, &mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3, &mut xmm_crc_part);
-        } else {
-            xmm_t0 = _mm_loadu_si128(src as *const __m128i);
-            xmm_crc_part = _mm_loadu_si128((src as *const __m128i).add(1));
-            XOR_INITIAL!(xmm_t0, xmm_initial, first);
-            fold_1(&mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3);
-            xmm_crc3 = _mm_xor_si128(xmm_crc3, xmm_t0);
-            partial_fold(algn_diff, &mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3, &mut xmm_crc_part);
-
-            src = src.add(algn_diff + 16);
-            len -= algn_diff + 16;
+    'partial_nocpy: {
+        if len < 16 {
+            break 'partial_nocpy;
         }
-    }
 
-    xmm_crc_part = _mm_setzero_si128();
+        algn_diff = (16 - (src as usize & 0xF)) & 0xF;
+        if algn_diff != 0 {
+            if algn_diff >= 4 || init_crc == 0 {
+                xmm_crc_part = _mm_loadu_si128(src as *const __m128i);
 
-    #[cfg(feature = "x86_vpclmulqdq_crc")]
-    if x86_cpu_has_vpclmulqdq != 0 && x86_cpu_has_avx512 != 0 && len >= 256 {
-        let n: usize = fold_16_vpclmulqdq_nocp(&mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3, src, len,
-            xmm_initial, first);
-        first = 0;
+                src = src.add(algn_diff);
+                len -= algn_diff;
 
-        len -= n;
-        src = src.add(n);
-    }
+                XOR_INITIAL!(xmm_crc_part, xmm_initial, first);
+                partial_fold(algn_diff, &mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3, &mut xmm_crc_part);
+            } else {
+                xmm_t0 = _mm_loadu_si128(src as *const __m128i);
+                xmm_crc_part = _mm_loadu_si128((src as *const __m128i).add(1));
+                XOR_INITIAL!(xmm_t0, xmm_initial, first);
+                fold_1(&mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3);
+                xmm_crc3 = _mm_xor_si128(xmm_crc3, xmm_t0);
+                partial_fold(algn_diff, &mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3, &mut xmm_crc_part);
 
-    while len >= 64 {
-        crc32_fold_load(src as *const __m128i, &mut xmm_t0, &mut xmm_t1, &mut xmm_t2, &mut xmm_t3);
-        XOR_INITIAL!(xmm_t0, xmm_initial, first);
-        fold_4(&mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3);
+                src = src.add(algn_diff + 16);
+                len -= algn_diff + 16;
+            }
 
-        xmm_crc0 = _mm_xor_si128(xmm_crc0, xmm_t0);
-        xmm_crc1 = _mm_xor_si128(xmm_crc1, xmm_t1);
-        xmm_crc2 = _mm_xor_si128(xmm_crc2, xmm_t2);
-        xmm_crc3 = _mm_xor_si128(xmm_crc3, xmm_t3);
+            xmm_crc_part = _mm_setzero_si128();
+        }
 
-        src = src.add(64);
-        len -= 64;
-    }
+        #[cfg(feature = "x86_vpclmulqdq_crc")]
+        if x86_cpu_has_vpclmulqdq != 0 && x86_cpu_has_avx512 != 0 && len >= 256 {
+            let n: usize = fold_16_vpclmulqdq_nocp(&mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3, src, len,
+                xmm_initial, first);
+            first = 0;
 
-    /*
-     * len = num bytes left - 64
-     */
-    if len >= 48 {
-        xmm_t0 = _mm_load_si128(src as *const __m128i);
-        xmm_t1 = _mm_load_si128((src as *const __m128i).add(1));
-        xmm_t2 = _mm_load_si128((src as *const __m128i).add(2));
-        XOR_INITIAL!(xmm_t0, xmm_initial, first);
+            len -= n;
+            src = src.add(n);
+        }
 
-        fold_3(&mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3);
+        while len >= 64 {
+            crc32_fold_load(src as *const __m128i, &mut xmm_t0, &mut xmm_t1, &mut xmm_t2, &mut xmm_t3);
+            XOR_INITIAL!(xmm_t0, xmm_initial, first);
+            fold_4(&mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3);
 
-        xmm_crc1 = _mm_xor_si128(xmm_crc1, xmm_t0);
-        xmm_crc2 = _mm_xor_si128(xmm_crc2, xmm_t1);
-        xmm_crc3 = _mm_xor_si128(xmm_crc3, xmm_t2);
-        len -= 48;
-        src = src.add(48);
-    } else if len >= 32 {
-        xmm_t0 = _mm_load_si128(src as *const __m128i);
-        xmm_t1 = _mm_load_si128((src as *const __m128i).add(1));
-        XOR_INITIAL!(xmm_t0, xmm_initial, first);
+            xmm_crc0 = _mm_xor_si128(xmm_crc0, xmm_t0);
+            xmm_crc1 = _mm_xor_si128(xmm_crc1, xmm_t1);
+            xmm_crc2 = _mm_xor_si128(xmm_crc2, xmm_t2);
+            xmm_crc3 = _mm_xor_si128(xmm_crc3, xmm_t3);
 
-        fold_2(&mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3);
+            src = src.add(64);
+            len -= 64;
+        }
 
-        xmm_crc2 = _mm_xor_si128(xmm_crc2, xmm_t0);
-        xmm_crc3 = _mm_xor_si128(xmm_crc3, xmm_t1);
+        /*
+         * len = num bytes left - 64
+         */
+        if len >= 48 {
+            xmm_t0 = _mm_load_si128(src as *const __m128i);
+            xmm_t1 = _mm_load_si128((src as *const __m128i).add(1));
+            xmm_t2 = _mm_load_si128((src as *const __m128i).add(2));
+            XOR_INITIAL!(xmm_t0, xmm_initial, first);
 
-        len -= 32;
-        src = src.add(32);
-    } else if len >= 16 {
-        xmm_t0 = _mm_load_si128(src as *const __m128i);
-        XOR_INITIAL!(xmm_t0, xmm_initial, first);
+            fold_3(&mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3);
 
-        fold_1(&mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3);
+            xmm_crc1 = _mm_xor_si128(xmm_crc1, xmm_t0);
+            xmm_crc2 = _mm_xor_si128(xmm_crc2, xmm_t1);
+            xmm_crc3 = _mm_xor_si128(xmm_crc3, xmm_t2);
+            len -= 48;
+            src = src.add(48);
+        } else if len >= 32 {
+            xmm_t0 = _mm_load_si128(src as *const __m128i);
+            xmm_t1 = _mm_load_si128((src as *const __m128i).add(1));
+            XOR_INITIAL!(xmm_t0, xmm_initial, first);
 
-        xmm_crc3 = _mm_xor_si128(xmm_crc3, xmm_t0);
+            fold_2(&mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3);
 
-        len -= 16;
-        src = src.add(16);
+            xmm_crc2 = _mm_xor_si128(xmm_crc2, xmm_t0);
+            xmm_crc3 = _mm_xor_si128(xmm_crc3, xmm_t1);
+
+            len -= 32;
+            src = src.add(32);
+        } else if len >= 16 {
+            xmm_t0 = _mm_load_si128(src as *const __m128i);
+            XOR_INITIAL!(xmm_t0, xmm_initial, first);
+
+            fold_1(&mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3);
+
+            xmm_crc3 = _mm_xor_si128(xmm_crc3, xmm_t0);
+
+            len -= 16;
+            src = src.add(16);
+        }
     }
 
     if len != 0 {
