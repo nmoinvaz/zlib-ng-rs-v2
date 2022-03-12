@@ -11,6 +11,7 @@
 use crate::cpu_features::cpu_check_features;
 #[cfg(not(feature = "no_gzip"))]
 use crate::crc32::crc32;
+use crate::crc32_fold::{align16, crc32_fold};
 use crate::functable::*;
 use crate::inffast::*;
 use crate::inffixed_tbl::*;
@@ -113,6 +114,9 @@ pub struct inflate_state {
     pub wnext: u32,             /* window write index */
     pub window: *mut c_uchar,   /* allocated sliding window, if needed */
 
+    pub crc_align: align16,
+    pub crc_fold: crc32_fold,
+
         /* bit accumulator */
     pub hold: u32,              /* input bit accumulator */
     pub bits: c_uint,           /* number of bits in "in" */
@@ -145,6 +149,29 @@ pub struct inflate_state {
  * Copyright (C) 1995-2016 Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
+
+#[inline]
+unsafe fn inf_chksum_cpy(strm: *mut z_stream, dst: *mut u8, src: *const u8, copy: u32) {
+    let state: *mut inflate_state = (*strm).state as *mut inflate_state;
+    if cfg!(not(feature = "no_gzip")) && (*state).flags != 0 {
+        (functable.get().crc32_fold_copy)(&mut (*state).crc_fold, dst, src, copy as usize);
+    } else {
+        (*state).check = (functable.get().adler32)((*state).check as u32, src, copy as usize) as c_ulong;
+        (*strm).adler = (*state).check as _;
+        copy_nonoverlapping(src, dst, copy as usize);
+    }
+}
+
+#[inline]
+unsafe fn inf_chksum(strm: *mut z_stream, src: *const u8, len: u32) {
+    let state: *mut inflate_state = (*strm).state as *mut inflate_state;
+    if cfg!(not(feature = "no_gzip")) && (*state).flags != 0 {
+        (functable.get().crc32_fold)(&mut (*state).crc_fold, src, len as usize, 0);
+    } else {
+        (*state).check = (functable.get().adler32)((*state).check as u32, src, len as usize) as c_ulong;
+        (*strm).adler = (*state).check as _;
+    }
+}
 
 unsafe fn inflateStateCheck(strm: *mut z_stream) -> bool {
     let state: *mut inflate_state;
@@ -384,18 +411,40 @@ unsafe fn updatewindow(strm: *mut z_stream, end: *const u8, mut copy: u32) -> i3
 
     /* copy state->wsize or less output bytes into the circular window */
     if copy >= (*state).wsize {
-        copy_nonoverlapping(end.sub((*state).wsize as usize), (*state).window, (*state).wsize as usize);
+        /* Only do this if the caller specifies to checksum bytes AND the platform requires
+         * it (s/390 being the primary exception to this. Also, for now, do the adler checksums
+         * if not a gzip based header. The inline adler checksums will come in the near future,
+         * possibly the next commit */
+        if INFLATE_NEED_CHECKSUM!(strm) && (*state).wrap & 4 != 0 {
+            /* We have to split the checksum over non-copied and copied bytes */
+            if copy > (*state).wsize {
+                inf_chksum(strm, end.sub(copy as usize), copy - (*state).wsize);
+            }
+            inf_chksum_cpy(strm, (*state).window, end.sub((*state).wsize as usize), (*state).wsize);
+        } else {
+            copy_nonoverlapping(end.sub((*state).wsize as usize), (*state).window, (*state).wsize as usize);
+        }
+
         (*state).wnext = 0;
         (*state).whave = (*state).wsize;
     } else {
         dist = (*state).wsize - (*state).wnext;
-        if dist > copy {
-            dist = copy;
+        /* Only do this if the caller specifies to checksum bytes AND the platform requires
+         * We need to maintain the correct order here for the checksum */
+        dist = MIN!(dist, copy);
+        if INFLATE_NEED_CHECKSUM!(strm) && (*state).wrap & 4 != 0 {
+            inf_chksum_cpy(strm, (*state).window.add((*state).wnext as usize), end.wrapping_sub(copy as usize), dist);
+        } else {
+            copy_nonoverlapping(end.wrapping_sub(copy as usize), (*state).window.add((*state).wnext as usize), dist as usize);
         }
-        copy_nonoverlapping(end.wrapping_sub(copy as usize), (*state).window.add((*state).wnext as usize), dist as usize);
         copy -= dist;
         if copy != 0 {
-            copy_nonoverlapping(end.sub(copy as usize), (*state).window, copy as usize);
+            if INFLATE_NEED_CHECKSUM!(strm) && (*state).wrap & 4 != 0 {
+                inf_chksum_cpy(strm, (*state).window, end.sub(copy as usize), copy);
+            } else {
+                copy_nonoverlapping(end.sub(copy as usize), (*state).window, copy as usize);
+            }
+
             (*state).wnext = copy;
             (*state).whave = (*state).wsize;
         } else {
@@ -774,8 +823,11 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                     (*(*state).head).hcrc = ((*state).flags >> 9) & 1;
                     (*(*state).head).done = 1;
                 }
-                (*state).check = CRC32_INITIAL_VALUE as c_ulong;
-                (*strm).adler = (*state).check as _;
+                /* compute crc32 checksum if not in raw mode */
+                if (*state).wrap & 4 != 0 && (*state).flags != 0 {
+                    (*state).check = (functable.get().crc32_fold_reset)(&mut (*state).crc_fold) as c_ulong;
+                    (*strm).adler = (*state).check as _;
+                }
                 (*state).mode = TYPE;
             }
             DICTID => {
@@ -1214,9 +1266,17 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                     out -= left;
                     (*strm).total_out = ((*strm).total_out as u64 + out as u64) as _;
                     (*state).total += out as c_ulong;
-                    if INFLATE_NEED_CHECKSUM!(strm) && (*state).wrap & 4 != 0 && out != 0 {
-                        (*state).check = UPDATE!(state, (*state).check, put.sub(out as usize), out);
-                        (*strm).adler = (*state).check as _;
+
+                    /* compute crc32 checksum if not in raw mode */
+                    if INFLATE_NEED_CHECKSUM!(strm) && (*state).wrap & 4 != 0 {
+                        if out != 0 {
+                            inf_chksum(strm, put.sub(out as usize), out);
+                        }
+                        #[cfg(not(feature = "no_gzip"))]
+                        if (*state).flags != 0 {
+                            (*state).check = (functable.get().crc32_fold_final)(&mut (*state).crc_fold) as c_ulong;
+                            (*strm).adler = (*state).check as _;
+                        }
                     }
                     out = left;
                     if (*state).wrap & 4 != 0 && (if cfg!(not(feature = "no_gzip")) && (*state).flags != 0 {
@@ -1294,10 +1354,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
     (*strm).total_in = ((*strm).total_in as u64 + r#in as u64) as _;
     (*strm).total_out = ((*strm).total_out as u64 + out as u64) as _;
     (*state).total += out as c_ulong;
-    if INFLATE_NEED_CHECKSUM!(strm) && (*state).wrap & 4 != 0 && out != 0 {
-        (*state).check = UPDATE!(state, (*state).check, (*strm).next_out.sub(out as usize), out);
-        (*strm).adler = (*state).check as _;
-    }
+
     (*strm).data_type = (*state).bits as c_int + (if (*state).last != 0 { 64 } else { 0 }) +
         (if (*state).mode == TYPE { 128 } else { 0 }) +
         (if (*state).mode == LEN_ || (*state).mode == COPY_ { 256 } else { 0 });
