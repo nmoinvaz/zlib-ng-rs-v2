@@ -31,7 +31,7 @@ unsafe fn _tzcnt_u64(value: u64) -> u64 {
 pub unsafe fn ctz(value: u32) -> c_ulong {
     #[cfg(all(feature = "x86_features", any(target_arch = "x86", target_arch = "x86_64")))]
     {
-        if x86_cpu_has_tzcnt != 0 {
+        if cfg!(feature = "x86_nocheck_tzcnt") || x86_cpu_has_tzcnt != 0 {
             return _tzcnt_u32(value);
         }
     }
@@ -49,7 +49,7 @@ pub unsafe fn ctz(value: u32) -> u32 {
 #[inline(always)]
 pub unsafe fn ctzll(value: u64) -> c_ulonglong {
     #[cfg(feature = "x86_features")]
-    if x86_cpu_has_tzcnt != 0 {
+    if cfg!(feature = "x86_nocheck_tzcnt") || x86_cpu_has_tzcnt != 0 {
         return _tzcnt_u64(value);
     }
     value.trailing_zeros() as c_ulonglong
