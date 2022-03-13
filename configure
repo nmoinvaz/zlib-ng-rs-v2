@@ -77,6 +77,7 @@ builddfltccinflate=0
 buildcrc32vx=1
 native=0
 forcesse2=0
+forcetzcnt=0
 symbol_prefix=""
 without_optimizations=0
 without_new_strategies=0
@@ -113,6 +114,7 @@ case "$1" in
       echo '    [--without-crc32-vx]        Build without vectorized CRC32 on IBM Z' | tee -a configure.log
       echo '    [--with-reduced-mem]        Reduced memory usage for special cases (reduces performance)' | tee -a configure.log
       echo '    [--force-sse2]              Assume SSE2 instructions are always available (disabled by default on x86, enabled on x86_64)' | tee -a configure.log
+      echo '    [--force-tzcnt]             Assume TZCNT instructions are always available (disabled by default)' | tee -a configure.log
       echo '    [--with-sanitizer]          Build with sanitizer (memory, address, undefined)' | tee -a configure.log
       echo '    [--with-fuzzers]            Build test/fuzz (disabled by default)' | tee -a configure.log
       echo '    [--native]                  Compiles with full instruction set supported on this host' | tee -a configure.log
@@ -148,6 +150,7 @@ case "$1" in
     --without-crc32-vx) buildcrc32vx=0; shift ;;
     --with-reduced-mem) reducedmem=1; shift ;;
     --force-sse2) forcesse2=1; shift;;
+    --force-tzcnt) forcetzcnt=1; shift;;
     -n | --native) native=1; shift;;
     -a*=* | --archs=*) echo "ignored option: --archs" | tee -a configure.log; shift;;
     --sysconfdir=*) echo "ignored option: --sysconfdir" | tee -a configure.log; shift;;
@@ -1057,6 +1060,10 @@ i386 | i486 | i586 | i686 | x86_64)
           CARGOFLAGS="$CARGOFLAGS --features x86_vpclmulqdq_crc"
         fi
       fi
+    fi
+
+    if test $forcetzcnt -eq 1; then
+      CARGOFLAGS="$CARGOFLAGS --features x86_nocheck_tzcnt"
     fi
   fi;;
 
