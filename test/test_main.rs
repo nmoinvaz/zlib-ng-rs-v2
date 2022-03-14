@@ -3,6 +3,7 @@
 #![allow(non_upper_case_globals, non_camel_case_types, unused_unsafe)]
 
 mod test_adler32;
+mod test_aligned_alloc;
 mod test_compress;
 mod test_crc32;
 #[path = "test_cve-2003-0107.rs"]
