@@ -151,9 +151,9 @@ macro_rules! Tracecv {
     };
 }
 
-pub const UNALIGNED_OK: bool = cfg!(any(target_arch = "x86_64", target_arch = "x86", target_arch = "aarch64", target_arch = "arm",
+pub const UNALIGNED_OK: bool = !cfg!(feature = "no_unaligned") && cfg!(any(target_arch = "x86_64", target_arch = "x86", target_arch = "aarch64", target_arch = "arm",
     all(target_arch = "powerpc64", target_endian = "little")));
-pub const UNALIGNED64_OK: bool = cfg!(any(target_arch = "x86_64", target_arch = "aarch64", all(target_arch = "powerpc64", target_endian = "little")));
+pub const UNALIGNED64_OK: bool = !cfg!(feature = "no_unaligned") && cfg!(any(target_arch = "x86_64", target_arch = "aarch64", all(target_arch = "powerpc64", target_endian = "little")));
 
 /* Force compiler to emit unaligned memory accesses if unaligned access is supported
    on the architecture, otherwise don't assume unaligned access is supported. Older
