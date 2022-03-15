@@ -65,6 +65,7 @@ shared=1
 with_sanitizer=""
 with_fuzzers=0
 gzfileops=1
+unalignedok=1
 compat=0
 cover=0
 buildvpclmulqdq=1
@@ -102,7 +103,8 @@ case "$1" in
       echo '    [--warn]                    Enables extra compiler warnings' | tee -a configure.log
       echo '    [--debug]                   Enables extra debug prints during operation' | tee -a configure.log
       echo '    [--zlib-compat]             Compiles for zlib-compatible API instead of zlib-ng API' | tee -a configure.log
-      echo '    [--without-gzfileops]       Compiles with the gzfile parts of the API enabled' | tee -a configure.log
+      echo '    [--without-unaligned]       Compiles without fast unaligned access' | tee -a configure.log
+      echo '    [--without-gzfileops]       Compiles without the gzfile parts of the API enabled' | tee -a configure.log
       echo '    [--without-optimizations]   Compiles without support for optional instruction sets' | tee -a configure.log
       echo '    [--without-new-strategies]  Compiles without using new additional deflate strategies' | tee -a configure.log
       echo '    [--without-acle]            Compiles without ARM C Language Extensions' | tee -a configure.log
@@ -134,6 +136,7 @@ case "$1" in
     -s* | --shared | --enable-shared) shared=1; shift;;
     -t | --static) shared=0; shift;;
     --zlib-compat) compat=1; shift;;
+    --without-unaligned) unalignedok=0; shift;;
     --without-gzfileops) gzfileops=0; shift;;
     --with-sanitizer=*) with_sanitizer=$(echo $1 | sed 's/.*=//'); shift ;;
     --with-fuzzers) with_fuzzers=1; shift ;;
@@ -367,6 +370,12 @@ else
 fi
 
 echo >> configure.log
+
+# set architecture alignment requirements
+if test $unalignedok -eq 0; then
+  LDSHARED="$LDSHARED --features no_unaligned"
+  echo "Unaligned reads manually disabled." | tee -a configure.log
+fi
 
 case "$LDSHAREDFLAGS" in
 *ldshared*)
