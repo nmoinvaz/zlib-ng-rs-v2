@@ -60,6 +60,15 @@ jobs:
             codecov: ubuntu_gcc_o3
             cflags: -O3
 
+          - name: Ubuntu GCC 32-bit
+            os: ubuntu-latest
+            rust-target: i686-unknown-linux-gnu
+            compiler: gcc
+            cxx-compiler: g++
+            cmake-args: -DCMAKE_C_FLAGS=-m32 -DCMAKE_Rust_COMPILER_TARGET=i686-unknown-linux-gnu
+            packages: gcc-multilib
+            codecov: ubuntu_gcc_m32
+
           - name: Ubuntu GCC No CTZLL
             os: ubuntu-latest
             compiler: gcc
