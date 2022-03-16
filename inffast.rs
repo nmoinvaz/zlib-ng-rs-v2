@@ -280,7 +280,7 @@ pub unsafe fn zng_inflate_fast(strm: *mut z_stream, start: c_ulong) {
                                 from = from.wrapping_add((wsize - op) as usize);
                                 if op < len { /* some from end of window */
                                     len -= op;
-                                    out = chunkcopy_safe(out, from, op, safe);
+                                    out = chunkcopy_safe(out, from, op as usize, safe);
                                     from = window; /* more from start of window */
                                     op = wnext;
                                     /* This (rare) case can create a situation where
@@ -290,16 +290,16 @@ pub unsafe fn zng_inflate_fast(strm: *mut z_stream, start: c_ulong) {
                             }
                             if op < len { /* still need some from output */
                                 len -= op;
-                                out = chunkcopy_safe(out, from, op, safe);
+                                out = chunkcopy_safe(out, from, op as usize, safe);
                                 out = (functable.get().chunkunroll)(out, &mut dist, &mut len);
-                                out = chunkcopy_safe(out, out.wrapping_sub(dist as usize), len, safe);
+                                out = chunkcopy_safe(out, out.wrapping_sub(dist as usize), len as usize, safe);
                             } else {
-                                out = chunkcopy_safe(out, from, len, safe);
+                                out = chunkcopy_safe(out, from, len as usize, safe);
                             }
                         } else if extra_safe {
                             /* Whole reference is in range of current output. */
                             if dist >= len || dist >= (*state).chunksize {
-                                out = chunkcopy_safe(out, out.wrapping_sub(dist as usize), len, safe);
+                                out = chunkcopy_safe(out, out.wrapping_sub(dist as usize), len as usize, safe);
                             } else {
                                 out = (functable.get().chunkmemset_safe)(out, dist, len, (safe as isize).wrapping_sub(out as isize).wrapping_add(1) as c_uint);
                             }
