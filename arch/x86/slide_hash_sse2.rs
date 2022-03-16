@@ -59,8 +59,8 @@ pub unsafe fn slide_hash_sse2(s: *mut deflate_state) {
     let wsize: u16 = (*s).w_size as u16;
     let xmm_wsize: __m128i = _mm_set1_epi16(wsize as i16);
 
-    debug_assert!((*s).head as usize & (15 == 0) as usize != 0);
-    debug_assert!((*s).prev as usize & (15 == 0) as usize != 0);
+    debug_assert!((*s).head as usize & 15 == 0);
+    debug_assert!((*s).prev as usize & 15 == 0);
 
     slide_hash_chain((*s).head, (*s).prev, HASH_SIZE, wsize as u32, xmm_wsize);
 }
