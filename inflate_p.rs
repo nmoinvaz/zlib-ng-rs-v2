@@ -2,7 +2,6 @@
  *
  */
 
-use core::ffi::c_uint;
 use core::ptr::copy_nonoverlapping;
 
 /* Architecture-specific hooks. */
@@ -222,17 +221,17 @@ pub(crate) use SET_BAD;
 
 /* Behave like chunkcopy, but avoid writing beyond of legal output. */
 #[inline]
-pub unsafe fn chunkcopy_safe(mut out: *mut u8, mut from: *mut u8, mut len: c_uint, safe: *mut u8) -> *mut u8 {
+pub unsafe fn chunkcopy_safe(mut out: *mut u8, mut from: *mut u8, mut len: usize, safe: *mut u8) -> *mut u8 {
     let safelen: u32 = (safe as isize).wrapping_sub(out as isize).wrapping_add(1) as u32;
-    len = MIN!(len, safelen);
-    let olap_src: bool = from >= out && from < out.wrapping_add(len as usize);
-    let olap_dst: bool = out >= from && out < from.wrapping_add(len as usize);
-    let mut tocopy: c_uint;
+    len = MIN!(len, safelen as usize);
+    let olap_src: bool = from >= out && from < out.wrapping_add(len);
+    let olap_dst: bool = out >= from && out < from.wrapping_add(len);
+    let mut tocopy: usize;
 
     /* For all cases without overlap, memcpy is ideal */
     if !(olap_src || olap_dst) {
-        copy_nonoverlapping(from, out, len as usize);
-        return out.wrapping_add(len as usize);
+        copy_nonoverlapping(from, out, len);
+        return out.wrapping_add(len);
     }
 
     /* We are emulating a self-modifying copy loop here. To do this in a way that doesn't produce undefined behavior,
@@ -240,17 +239,17 @@ pub unsafe fn chunkcopy_safe(mut out: *mut u8, mut from: *mut u8, mut len: c_uin
      * initial bulk memcpy of the nonoverlapping region. Then, we can leverage the size of this to determine the safest
      * atomic memcpy size we can pick such that we have non-overlapping regions. This effectively becomes a safe look
      * behind or lookahead distance */
-    let non_olap_size: c_uint = (from as usize).abs_diff(out as usize) as c_uint;
+    let non_olap_size: i32 = (from as usize).abs_diff(out as usize) as i32;
 
     copy_nonoverlapping(from, out, non_olap_size as usize);
     out = out.add(non_olap_size as usize);
     from = from.add(non_olap_size as usize);
-    len -= non_olap_size;
+    len -= non_olap_size as usize;
 
     /* So this doesn't give use a worst case scenario of function calls in a loop,
      * we want to instead break this down into copy blocks of fixed lengths */
     while len != 0 {
-        tocopy = MIN!(non_olap_size, len);
+        tocopy = MIN!(non_olap_size as usize, len);
         len -= tocopy;
 
         while tocopy >= 32 {
