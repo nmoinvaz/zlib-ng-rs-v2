@@ -92,7 +92,7 @@ jobs:
             os: ubuntu-latest
             compiler: gcc
             cxx-compiler: g++
-            cmake-args: -DWITH_AVX2=OFF -DCMAKE_Rust_FLAGS="-Coverflow-checks=on -Zub-checks=yes"
+            cmake-args: -DWITH_AVX2=OFF -DWITH_SANITIZER=Undefined
             codecov: ubuntu_gcc_no_avx2
 
           - name: Ubuntu GCC No SSE2 UBSAN
@@ -485,7 +485,7 @@ jobs:
         target: ${{ matrix.rust-target }}
         host: ${{ matrix.rust-host }}
         build-std: ${{ matrix.build-std }}
-        unstable: ${{ contains(matrix.cmake-args, 'WITH_SANITIZER') || contains(matrix.cmake-args, '-Zub-checks') }}
+        unstable: ${{ contains(matrix.cmake-args, 'WITH_SANITIZER') }}
 
     - name: Setup Visual Studio environment
       if: matrix.msvc-arch
