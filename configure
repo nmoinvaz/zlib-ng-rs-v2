@@ -373,7 +373,7 @@ echo >> configure.log
 
 # set architecture alignment requirements
 if test $unalignedok -eq 0; then
-  LDSHARED="$LDSHARED --features no_unaligned"
+  CARGOFLAGS="$CARGOFLAGS --features no_unaligned"
   echo "Unaligned reads manually disabled." | tee -a configure.log
 fi
 
