@@ -22,17 +22,23 @@ unsafe fn chunkmemset_1(from: *mut u8, chunk: &mut chunk_t) {
 
 #[inline(always)]
 unsafe fn chunkmemset_2(from: *mut u8, chunk: &mut chunk_t) {
-    *chunk = _mm_set1_epi16((from as *const i16).read_unaligned());
+    let mut tmp: i16 = 0;
+    zmemcpy_2!(&raw mut tmp, from);
+    *chunk = _mm_set1_epi16(tmp);
 }
 
 #[inline(always)]
 unsafe fn chunkmemset_4(from: *mut u8, chunk: &mut chunk_t) {
-    *chunk = _mm_set1_epi32((from as *const i32).read_unaligned());
+    let mut tmp: i32 = 0;
+    zmemcpy_4!(&raw mut tmp, from);
+    *chunk = _mm_set1_epi32(tmp);
 }
 
 #[inline(always)]
 unsafe fn chunkmemset_8(from: *mut u8, chunk: &mut chunk_t) {
-    *chunk = _mm_set1_epi64x((from as *const i64).read_unaligned());
+    let mut tmp: i64 = 0;
+    zmemcpy_8!(&raw mut tmp, from);
+    *chunk = _mm_set1_epi64x(tmp);
 }
 
 #[inline(always)]
