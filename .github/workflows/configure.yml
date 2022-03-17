@@ -30,6 +30,22 @@ jobs:
             compiler: gcc
             configure-args: --warn --zlib-compat --without-optimizations --without-new-strategies
 
+          - name: Ubuntu GCC ASAN
+            os: ubuntu-latest
+            compiler: gcc
+            configure-args: --warn --with-sanitizer=address
+
+          - name: Ubuntu GCC MSAN
+            os: ubuntu-latest
+            build-std: -Zsanitizer=memory
+            compiler: gcc
+            configure-args: --warn --with-sanitizer=memory
+
+          - name: Ubuntu GCC No Unaligned UBSAN
+            os: ubuntu-latest
+            compiler: gcc
+            configure-args: --warn --without-unaligned --with-sanitizer=undefined
+
           - name: Ubuntu GCC ARM SF
             os: ubuntu-latest
             rust-target: arm-unknown-linux-gnueabi
@@ -231,6 +247,7 @@ jobs:
         target: ${{ matrix.rust-target }}
         host: ${{ matrix.rust-host }}
         build-std: ${{ matrix.build-std }}
+        unstable: ${{ contains(matrix.configure-args, 'with-sanitizer') }}
 
     - name: Generate project files
       run: |
@@ -255,6 +272,9 @@ jobs:
         make test
       env:
         QEMU_RUN: ${{ matrix.qemu-run }}
+        ASAN_OPTIONS: abort_on_error=1
+        MSAN_OPTIONS: abort_on_error=1
+        UBSAN_OPTIONS: print_stacktrace=1:abort_on_error=1
 
     - name: Upload build errors
       uses: actions/upload-artifact@v4
