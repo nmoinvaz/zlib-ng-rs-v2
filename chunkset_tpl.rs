@@ -162,7 +162,11 @@ macro_rules! chunkset_tpl {
                 }
                 return out;
             }
-            $CHUNKMEMSET(out, dist, len)
+            if len != 0 {
+                return $CHUNKMEMSET(out, dist, len);
+            }
+
+            out
         }
     };
 }
