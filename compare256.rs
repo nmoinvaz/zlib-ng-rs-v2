@@ -87,25 +87,25 @@ unsafe fn compare256_unaligned_16_static(mut src0: *const u8, mut src1: *const u
     let mut len: u32 = 0;
 
     loop {
-        if (src0 as *const u16).read_unaligned() != (src1 as *const u16).read_unaligned() {
+        if zmemcmp_2!(src0, src1) != 0 {
             return len + (*src0 == *src1) as u32;
         }
         src0 = src0.add(2);
         src1 = src1.add(2);
         len += 2;
-        if (src0 as *const u16).read_unaligned() != (src1 as *const u16).read_unaligned() {
+        if zmemcmp_2!(src0, src1) != 0 {
             return len + (*src0 == *src1) as u32;
         }
         src0 = src0.add(2);
         src1 = src1.add(2);
         len += 2;
-        if (src0 as *const u16).read_unaligned() != (src1 as *const u16).read_unaligned() {
+        if zmemcmp_2!(src0, src1) != 0 {
             return len + (*src0 == *src1) as u32;
         }
         src0 = src0.add(2);
         src1 = src1.add(2);
         len += 2;
-        if (src0 as *const u16).read_unaligned() != (src1 as *const u16).read_unaligned() {
+        if zmemcmp_2!(src0, src1) != 0 {
             return len + (*src0 == *src1) as u32;
         }
         src0 = src0.add(2);
