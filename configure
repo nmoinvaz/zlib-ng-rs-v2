@@ -1026,7 +1026,7 @@ i386 | i486 | i586 | i686 | x86_64)
     check_sse41_intrinsics
 
     if test $HAVE_SSE41_INTRIN -eq 1; then
-      CARGOFLAGS="$CARGOFLAGS --features x86_sse41_adler32"
+      CARGOFLAGS="$CARGOFLAGS --features x86_sse41"
     fi
 
     check_sse42_intrinsics

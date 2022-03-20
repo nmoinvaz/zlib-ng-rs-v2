@@ -22,8 +22,6 @@ pub use crate::adler32::adler32_c;
 pub use crate::adler32_neon::adler32_neon;
 #[cfg(feature = "ppc_vmx_adler32")]
 pub use crate::adler32_vmx::adler32_vmx;
-#[cfg(feature = "x86_sse41_adler32")]
-pub use crate::adler32_sse41::adler32_sse41;
 #[cfg(feature = "x86_ssse3_adler32")]
 pub use crate::adler32_ssse3::adler32_ssse3;
 #[cfg(feature = "x86_avx2_adler32")]
