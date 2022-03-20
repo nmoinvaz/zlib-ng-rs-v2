@@ -193,10 +193,6 @@ unsafe fn adler32_stub(adler: u32, buf: *const c_uchar, len: usize) -> u32 {
     if x86_cpu_has_ssse3 != 0 {
         table.adler32 = adler32_ssse3;
     }
-    #[cfg(feature = "x86_sse41_adler32")]
-    if x86_cpu_has_sse41 != 0 {
-        table.adler32 = adler32_sse41;
-    }
     #[cfg(feature = "x86_avx2_adler32")]
     if x86_cpu_has_avx2 != 0 {
         table.adler32 = adler32_avx2;

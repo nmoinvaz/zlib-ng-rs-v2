@@ -9,9 +9,7 @@
 use crate::adler32_p::*;
 #[cfg(feature = "x86_avx2_adler32")]
 use crate::cpu_features::adler32_avx2;
-#[cfg(feature = "x86_sse41_adler32")]
-use crate::cpu_features::adler32_sse41;
-#[cfg(not(any(feature = "x86_avx2_adler32", feature = "x86_sse41_adler32")))]
+#[cfg(not(feature = "x86_avx2_adler32"))]
 use crate::zbuild::*;
 #[cfg(target_arch = "x86")]
 use core::arch::x86::*;
@@ -49,11 +47,6 @@ pub unsafe fn adler32_avx512(mut adler: u32, mut buf: *const c_uchar, mut len: u
 
     /* For impossibly tiny sizes, use the smaller width versions. We still need
      * to check for compile time support for these but they are likely there */
-    #[cfg(feature = "x86_sse41_adler32")]
-    if len < 32 {
-        return adler32_sse41(adler, buf, len);
-    }
-
     #[cfg(feature = "x86_avx2_adler32")]
     if len < 64 {
         return adler32_avx2(adler, buf, len);
@@ -65,7 +58,7 @@ pub unsafe fn adler32_avx512(mut adler: u32, mut buf: *const c_uchar, mut len: u
 
     /* Only capture these corner cases if we didn't compile with SSE41 and AVX2 support
      * This should make for shorter compiled code */
-    #[cfg(not(any(feature = "x86_avx2_adler32", feature = "x86_sse41_adler32")))]
+    #[cfg(not(feature = "x86_avx2_adler32"))]
     {
         /* in case user likes doing a byte at a time, keep it fast */
         if UNLIKELY(len == 1) {
