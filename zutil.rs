@@ -233,7 +233,7 @@ pub unsafe extern "C" fn zng_cfree(opaque: *mut c_void, ptr: *mut c_void) {
 pub unsafe fn zng_calloc_aligned(zalloc: zng_calloc_func, opaque: *mut c_void, items: c_uint, size: c_uint, align: c_uint) -> *mut c_void {
     let mut return_ptr: usize;
     let original_ptr: usize;
-    let (alloc_size, align_diff): (i32, i32);
+    let (alloc_size, align_diff): (u32, u32);
     let ptr: *mut c_void;
 
     /* If no custom calloc function used then call zlib-ng's aligned calloc */
@@ -242,14 +242,14 @@ pub unsafe fn zng_calloc_aligned(zalloc: zng_calloc_func, opaque: *mut c_void, i
     }
 
     /* Allocate enough memory for proper alignment and to store the original memory pointer */
-    alloc_size = (size_of::<*mut c_void>() as c_uint + (items * size) + align) as i32;
+    alloc_size = (size_of::<*mut c_void>() as c_uint + (items * size) + align) as u32;
     ptr = zalloc(opaque, 1, alloc_size as c_uint);
     if ptr.is_null() {
         return null_mut();
     }
 
     /* Calculate return pointer address with space enough to store original pointer */
-    align_diff = (align as usize - (ptr as usize % align as usize)) as i32;
+    align_diff = (align as usize - (ptr as usize % align as usize)) as u32;
     return_ptr = ptr as usize + align_diff as usize;
     if (align_diff as usize) < size_of::<*mut c_void>() {
         return_ptr += align as usize;
