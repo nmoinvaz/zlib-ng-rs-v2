@@ -369,8 +369,6 @@ TEST_ADLER32!(vmx, adler32_vmx, power_cpu_has_altivec);
 
 #[cfg(feature = "x86_ssse3_adler32")]
 TEST_ADLER32!(ssse3, adler32_ssse3, x86_cpu_has_ssse3);
-#[cfg(feature = "x86_sse41_adler32")]
-TEST_ADLER32!(sse41, adler32_sse41, x86_cpu_has_sse41);
 #[cfg(feature = "x86_avx2_adler32")]
 TEST_ADLER32!(avx2, adler32_avx2, x86_cpu_has_avx2);
 #[cfg(feature = "x86_avx512_adler32")]
