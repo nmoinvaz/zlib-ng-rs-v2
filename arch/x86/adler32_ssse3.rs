@@ -12,7 +12,7 @@ use crate::zbuild::*;
 use core::arch::x86::*;
 #[cfg(target_arch = "x86_64")]
 use core::arch::x86_64::*;
-use core::ffi::{c_int, c_uchar};
+use core::ffi::c_uchar;
 
 #[inline]
 #[target_feature(enable = "ssse3")]
@@ -69,10 +69,10 @@ pub unsafe fn adler32_ssse3(mut adler: u32, mut buf: *const c_uchar, mut len: us
      * additions worthwhile or if it's worth it to just eat the cost of an unaligned
      * load. This is a pretty simple test, just test if 16 - the remainder + len is
      * < 16 */
-    let mut max_iters: c_int = NMAX as c_int;
-    let rem: c_int = (buf as usize & 15) as c_int;
-    let align_offset: c_int = 16 - rem;
-    let mut k: c_int = 0;
+    let mut max_iters: u32 = NMAX;
+    let rem: u32 = (buf as usize & 15) as u32;
+    let align_offset: u32 = 16 - rem;
+    let mut k: u32 = 0;
     let mut unaligned_jmp: bool = false;
     if rem != 0 {
         if len < (16 + align_offset) as usize {
@@ -110,7 +110,7 @@ pub unsafe fn adler32_ssse3(mut adler: u32, mut buf: *const c_uchar, mut len: us
             let mut vs2_0: __m128i = _mm_setzero_si128();
             vs1_0 = vs1;
 
-            k = if len < max_iters as usize { len as c_int } else { max_iters };
+            k = if len < max_iters as usize { len as u32 } else { max_iters };
             k -= k % 16;
             len -= k as usize;
 
@@ -174,7 +174,7 @@ pub unsafe fn adler32_ssse3(mut adler: u32, mut buf: *const c_uchar, mut len: us
          * 0 and 2. This saves us some contention on the shuffle port(s) */
         adler = partial_hsum(vs1) % BASE;
         sum2 = hsum(vs2) % BASE;
-        max_iters = NMAX as c_int;
+        max_iters = NMAX;
     }
 
     /* Process tail (len < 16).  */
