@@ -64,10 +64,9 @@ pub fn register(list: &mut Vec<Benchmark>) {
         if UNALIGNED64_OK {
             BENCHMARK_COMPARE256!(list, unaligned_64, compare256_unaligned_64, 1);
         }
+        #[cfg(all(feature = "x86_sse2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
+        BENCHMARK_COMPARE256!(list, unaligned_sse2, compare256_unaligned_sse2, x86_cpu_has_sse2);
+        #[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
+        BENCHMARK_COMPARE256!(list, unaligned_avx2, compare256_unaligned_avx2, x86_cpu_has_avx2);
     }
-
-    #[cfg(feature = "x86_sse2")]
-    BENCHMARK_COMPARE256!(list, unaligned_sse2, compare256_unaligned_sse2, x86_cpu_has_sse2);
-    #[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
-    BENCHMARK_COMPARE256!(list, unaligned_avx2, compare256_unaligned_avx2, x86_cpu_has_avx2);
 }
