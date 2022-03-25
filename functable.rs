@@ -165,7 +165,7 @@ unsafe fn longest_match_slow_stub(s: *mut deflate_state, cur_match: Pos) -> u32 
         }
         #[cfg(all(feature = "x86_sse2", any(feature = "have_builtin_ctz", all(feature = "x86_features", target_env = "msvc"))))]
         if x86_cpu_has_sse2 != 0 {
-            table.longest_match = longest_match_slow_unaligned_sse2;
+            table.longest_match_slow = longest_match_slow_unaligned_sse2;
         }
         #[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", all(feature = "x86_features", target_env = "msvc"))))]
         if x86_cpu_has_avx2 != 0 {
