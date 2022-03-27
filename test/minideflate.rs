@@ -296,6 +296,8 @@ fn main() {
             keep = true;
         } else if arg == b"-f" {
             strategy = Z_FILTERED;
+        } else if arg == b"-F" {
+            strategy = Z_FIXED;
         } else if arg == b"-h" {
             strategy = Z_HUFFMAN_ONLY;
         } else if arg == b"-R" {
