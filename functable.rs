@@ -135,16 +135,16 @@ unsafe fn longest_match_stub(s: *mut deflate_state, cur_match: Pos) -> u32 {
         if UNALIGNED64_OK {
             table.longest_match = longest_match_unaligned_64;
         }
-        #[cfg(all(feature = "x86_sse2", any(feature = "have_builtin_ctz", all(feature = "x86_features", target_env = "msvc"))))]
-        if x86_cpu_has_sse2 != 0 {
-            table.longest_match = longest_match_unaligned_sse2;
-        }
-        #[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", all(feature = "x86_features", target_env = "msvc"))))]
-        if x86_cpu_has_avx2 != 0 {
-            table.longest_match = longest_match_unaligned_avx2;
-        }
     } else {
         table.longest_match = longest_match_c;
+    }
+    #[cfg(all(feature = "x86_sse2", any(feature = "have_builtin_ctz", all(feature = "x86_features", target_env = "msvc"))))]
+    if x86_cpu_has_sse2 != 0 {
+        table.longest_match = longest_match_sse2;
+    }
+    #[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", all(feature = "x86_features", target_env = "msvc"))))]
+    if x86_cpu_has_avx2 != 0 {
+        table.longest_match = longest_match_avx2;
     }
 
     functable.set(table);
@@ -164,16 +164,16 @@ unsafe fn longest_match_slow_stub(s: *mut deflate_state, cur_match: Pos) -> u32 
         if UNALIGNED64_OK {
             table.longest_match_slow = longest_match_slow_unaligned_64;
         }
-        #[cfg(all(feature = "x86_sse2", any(feature = "have_builtin_ctz", all(feature = "x86_features", target_env = "msvc"))))]
-        if x86_cpu_has_sse2 != 0 {
-            table.longest_match_slow = longest_match_slow_unaligned_sse2;
-        }
-        #[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", all(feature = "x86_features", target_env = "msvc"))))]
-        if x86_cpu_has_avx2 != 0 {
-            table.longest_match_slow = longest_match_slow_unaligned_avx2;
-        }
     } else {
         table.longest_match_slow = longest_match_slow_c;
+    }
+    #[cfg(all(feature = "x86_sse2", any(feature = "have_builtin_ctz", all(feature = "x86_features", target_env = "msvc"))))]
+    if x86_cpu_has_sse2 != 0 {
+        table.longest_match_slow = longest_match_slow_sse2;
+    }
+    #[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", all(feature = "x86_features", target_env = "msvc"))))]
+    if x86_cpu_has_avx2 != 0 {
+        table.longest_match_slow = longest_match_slow_avx2;
     }
 
     functable.set(table);
@@ -438,16 +438,16 @@ unsafe fn compare256_stub(src0: *const u8, src1: *const u8) -> u32 {
         if UNALIGNED64_OK {
             table.compare256 = compare256_unaligned_64;
         }
-        #[cfg(all(feature = "x86_sse2", any(feature = "have_builtin_ctz", all(feature = "x86_features", target_env = "msvc"))))]
-        if x86_cpu_has_sse2 != 0 {
-            table.compare256 = compare256_unaligned_sse2;
-        }
-        #[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", all(feature = "x86_features", target_env = "msvc"))))]
-        if x86_cpu_has_avx2 != 0 {
-            table.compare256 = compare256_unaligned_avx2;
-        }
     } else {
         table.compare256 = compare256_c;
+    }
+    #[cfg(all(feature = "x86_sse2", any(feature = "have_builtin_ctz", all(feature = "x86_features", target_env = "msvc"))))]
+    if x86_cpu_has_sse2 != 0 {
+        table.compare256 = compare256_sse2;
+    }
+    #[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", all(feature = "x86_features", target_env = "msvc"))))]
+    if x86_cpu_has_avx2 != 0 {
+        table.compare256 = compare256_avx2;
     }
 
     functable.set(table);
