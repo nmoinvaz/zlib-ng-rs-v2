@@ -239,17 +239,17 @@ pub unsafe fn chunkcopy_safe(mut out: *mut u8, mut from: *mut u8, mut len: usize
      * initial bulk memcpy of the nonoverlapping region. Then, we can leverage the size of this to determine the safest
      * atomic memcpy size we can pick such that we have non-overlapping regions. This effectively becomes a safe look
      * behind or lookahead distance */
-    let non_olap_size: i32 = (from as usize).abs_diff(out as usize) as i32;
+    let non_olap_size: usize = (from as usize).abs_diff(out as usize);
 
-    copy_nonoverlapping(from, out, non_olap_size as usize);
-    out = out.add(non_olap_size as usize);
-    from = from.add(non_olap_size as usize);
-    len -= non_olap_size as usize;
+    copy_nonoverlapping(from, out, non_olap_size);
+    out = out.add(non_olap_size);
+    from = from.add(non_olap_size);
+    len -= non_olap_size;
 
     /* So this doesn't give use a worst case scenario of function calls in a loop,
      * we want to instead break this down into copy blocks of fixed lengths */
     while len != 0 {
-        tocopy = MIN!(non_olap_size as usize, len);
+        tocopy = MIN!(non_olap_size, len);
         len -= tocopy;
 
         while tocopy >= 32 {
