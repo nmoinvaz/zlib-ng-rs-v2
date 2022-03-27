@@ -69,9 +69,9 @@ pub use crate::compare256::compare256_unaligned_32;
 #[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64")))]
 pub use crate::compare256::compare256_unaligned_64;
 #[cfg(all(feature = "x86_sse2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
-pub use crate::compare256_sse2::compare256_unaligned_sse2;
+pub use crate::compare256_sse2::compare256_sse2;
 #[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
-pub use crate::compare256_avx2::compare256_unaligned_avx2;
+pub use crate::compare256_avx2::compare256_avx2;
 
 /* insert_string */
 pub use crate::insert_string::insert_string_c;
@@ -88,9 +88,9 @@ pub use crate::compare256::longest_match_unaligned_32;
 #[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64")))]
 pub use crate::compare256::longest_match_unaligned_64;
 #[cfg(all(feature = "x86_sse2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
-pub use crate::compare256_sse2::longest_match_unaligned_sse2;
+pub use crate::compare256_sse2::longest_match_sse2;
 #[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
-pub use crate::compare256_avx2::longest_match_unaligned_avx2;
+pub use crate::compare256_avx2::longest_match_avx2;
 
 /* longest_match_slow */
 pub use crate::compare256::longest_match_slow_c;
@@ -100,9 +100,9 @@ pub use crate::compare256::longest_match_slow_unaligned_32;
 #[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64")))]
 pub use crate::compare256::longest_match_slow_unaligned_64;
 #[cfg(all(feature = "x86_sse2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
-pub use crate::compare256_sse2::longest_match_slow_unaligned_sse2;
+pub use crate::compare256_sse2::longest_match_slow_sse2;
 #[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
-pub use crate::compare256_avx2::longest_match_slow_unaligned_avx2;
+pub use crate::compare256_avx2::longest_match_slow_avx2;
 
 /* quick_insert_string */
 pub use crate::insert_string::quick_insert_string_c;

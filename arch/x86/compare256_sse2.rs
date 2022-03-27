@@ -15,7 +15,7 @@ use core::ffi::{c_int, c_uchar, c_uint};
 
 #[inline]
 #[target_feature(enable = "sse2")]
-unsafe fn compare256_unaligned_sse2_static(mut src0: *const u8, mut src1: *const u8) -> u32 {
+unsafe fn compare256_sse2_static(mut src0: *const u8, mut src1: *const u8) -> u32 {
     let mut len: u32 = 0;
     let align_offset: c_int = (src0 as usize & 15) as c_int;
     let end0: *const u8 = src0.add(256);
@@ -85,9 +85,9 @@ unsafe fn compare256_unaligned_sse2_static(mut src0: *const u8, mut src1: *const
 }
 
 #[target_feature(enable = "sse2")]
-pub unsafe fn compare256_unaligned_sse2(src0: *const u8, src1: *const u8) -> u32 {
-    compare256_unaligned_sse2_static(src0, src1)
+pub unsafe fn compare256_sse2(src0: *const u8, src1: *const u8) -> u32 {
+    compare256_sse2_static(src0, src1)
 }
 
-match_tpl!(#[target_feature(enable = "sse2")] longest_match_unaligned_sse2, compare256_unaligned_sse2_static, false);
-match_tpl!(#[target_feature(enable = "sse2")] longest_match_slow_unaligned_sse2, compare256_unaligned_sse2_static, true);
+match_tpl!(#[target_feature(enable = "sse2")] longest_match_sse2, compare256_sse2_static, false);
+match_tpl!(#[target_feature(enable = "sse2")] longest_match_slow_sse2, compare256_sse2_static, true);
