@@ -153,38 +153,11 @@ SRCS = $(addprefix $(SRCDIR)/, \
 
 all: static shared
 
-static: example$(EXE) minigzip$(EXE) fuzzers makefixed$(EXE) maketrees$(EXE) makecrct$(EXE)
+static: example$(EXE) minigzip$(EXE) makefixed$(EXE) maketrees$(EXE) makecrct$(EXE)
 
 shared: $(SHAREDTARGET)
 
 check: test
-
-# This variable is set by configure.
-WITH_FUZZERS=
-
-# By default, use our own standalone_fuzz_target_runner.
-# This runner does no fuzzing, but simply executes the inputs
-# provided via parameters.
-# Run e.g. "make all LIB_FUZZING_ENGINE=/path/to/libFuzzer.a"
-# to link the fuzzer(s) against a real fuzzing engine.
-ifeq (,$(LIB_FUZZING_ENGINE))
-  FUZZFLAGS = --features with_fuzzers,with_gzfileop
-else
-  # OSS-Fuzz will define its own value for LIB_FUZZING_ENGINE.
-  WITH_FUZZERS=1
-  FUZZFLAGS = --features with_fuzzers,with_gzfileop,lib_fuzzing_engine
-  FUZZLDFLAGS = -Clink-arg=$(LIB_FUZZING_ENGINE)
-endif
-
-ifeq (1,$(WITH_FUZZERS))
-fuzzers: fuzzer_checksum$(EXE) fuzzer_compress$(EXE) fuzzer_example_small$(EXE) fuzzer_example_large$(EXE) fuzzer_example_flush$(EXE) fuzzer_example_dict$(EXE) fuzzer_minigzip$(EXE)
-else
-fuzzers:
-endif
-
-fuzzer_%$(EXE): $(SRCDIR)/test/fuzz/fuzzer_%.rs $(SRCDIR)/test/fuzz/standalone_fuzz_target_runner.rs $(STATICLIB)
-	$(CARGO) rustc $(CARGOFLAGS) $(FUZZFLAGS) --bin fuzzer_$* -- $(FUZZLDFLAGS)
-	cp $(TARGET)/$@ $@
 
 test: all
 	$(MAKE) -C test
@@ -314,7 +287,7 @@ clean:
 	@if [ -f test/Makefile ]; then $(MAKE) -C test clean; fi
 	$(CARGO) clean --manifest-path $(SRCDIR)/Cargo.toml --target-dir target
 	rm -f *~ \
-	   example$(EXE) minigzip$(EXE) fuzzer_*$(EXE) \
+	   example$(EXE) minigzip$(EXE) \
 	   infcover makefixed$(EXE) maketrees$(EXE) makecrct$(EXE) \
 	   $(STATICLIB) $(IMPORTLIB) dllname.def $(SHAREDLIB) $(SHAREDLIBV) $(SHAREDLIBM) \
 	   foo.gz so_locations \
