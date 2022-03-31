@@ -63,7 +63,6 @@ STRIP=
 shared_ext='.so'
 shared=1
 with_sanitizer=""
-with_fuzzers=0
 gzfileops=1
 unalignedok=1
 compat=0
@@ -118,7 +117,6 @@ case "$1" in
       echo '    [--force-sse2]              Assume SSE2 instructions are always available (disabled by default on x86, enabled on x86_64)' | tee -a configure.log
       echo '    [--force-tzcnt]             Assume TZCNT instructions are always available (disabled by default)' | tee -a configure.log
       echo '    [--with-sanitizer]          Build with sanitizer (memory, address, undefined)' | tee -a configure.log
-      echo '    [--with-fuzzers]            Build test/fuzz (disabled by default)' | tee -a configure.log
       echo '    [--native]                  Compiles with full instruction set supported on this host' | tee -a configure.log
         exit 0;;
     -p*=* | --prefix=*) prefix=$(echo $1 | sed 's/.*=//'); shift;;
@@ -139,7 +137,6 @@ case "$1" in
     --without-unaligned) unalignedok=0; shift;;
     --without-gzfileops) gzfileops=0; shift;;
     --with-sanitizer=*) with_sanitizer=$(echo $1 | sed 's/.*=//'); shift ;;
-    --with-fuzzers) with_fuzzers=1; shift ;;
     --cover) cover=1; shift;;
     -3* | --32) echo "ignored option: --32" | tee -a configure.log; shift;;
     -6* | --64) echo "ignored option: --64" | tee -a configure.log; shift;;
@@ -1352,7 +1349,6 @@ sed < $SRCDIR/Makefile.in "
 /^CARGO *=/s#=.*#=$CARGO#
 /^CARGOFLAGS *=/s#=.*#=$CARGOFLAGS#
 /^RUSTFLAGS *=/s#=.*#=$RUSTFLAGS#
-/^WITH_FUZZERS *=/s#=.*#=$with_fuzzers#
 /^TARGET *=/s#=.*#=$TARGET#
 /^LDSHARED *=/s#=.*#=$LDSHARED#
 /^LDSHAREDFLAGS *=/s#=.*#=$LDSHAREDFLAGS#
@@ -1396,7 +1392,6 @@ sed < $SRCDIR/test/Makefile.in "
 /^SRCDIR *=/s#=.*#=$SRCDIR/test#
 /^SRCTOP *=/s#=.*#=$SRCDIR#
 /^QEMU_RUN *=/s#=.*#=$QEMU_RUN#
-/^WITH_FUZZERS *=/s#=.*#=$with_fuzzers#
 " > test/Makefile
 
 sed < $SRCDIR/zlib.pc.in "
