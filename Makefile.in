@@ -64,6 +64,7 @@ endif
 SRCS = $(addprefix $(SRCDIR)/, \
 	lib.rs \
 	adler32.rs \
+	adler32_fold.rs \
 	adler32_p.rs \
 	arch/power/adler32_power8.rs \
 	arch/power/adler32_vmx.rs \
