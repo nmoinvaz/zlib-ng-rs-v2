@@ -7,6 +7,7 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
+use crate::adler32_fold::*;
 use crate::cpu_features::*;
 use crate::crc32_fold::*;
 use crate::deflate::*;
@@ -17,6 +18,10 @@ use std::cell::Cell;
 #[derive(Clone, Copy)]
 pub struct functable_s {
     pub adler32: unsafe fn(adler: u32, buf: *const c_uchar, len: usize) -> u32,
+    pub adler32_fold_reset: unsafe fn(adler: *mut adler32_fold, init_adler: u32),
+    pub adler32_fold_copy: unsafe fn(adler: *mut adler32_fold, dst: *mut u8, src: *const u8, len: usize),
+    pub adler32_fold: unsafe fn(adler: *mut adler32_fold, src: *const u8, len: usize),
+    pub adler32_fold_final: unsafe fn(adler: *mut adler32_fold) -> u32,
     pub crc32: unsafe fn(crc: u32, buf: *const c_uchar, len: u64) -> u32,
     pub crc32_fold_reset: unsafe fn(crc: *mut crc32_fold) -> u32,
     pub crc32_fold_copy: unsafe fn(crc: *mut crc32_fold, dst: *mut u8, src: *const u8, len: usize),
@@ -233,6 +238,34 @@ unsafe fn adler32_stub(adler: u32, buf: *const c_uchar, len: usize) -> u32 {
 
     functable.set(table);
     (table.adler32)(adler, buf, len)
+}
+
+unsafe fn adler32_fold_reset_stub(adler: *mut adler32_fold, init_adler: u32) {
+    let mut table: functable_s = functable.get();
+    table.adler32_fold_reset = adler32_fold_reset_c;
+    functable.set(table);
+    (table.adler32_fold_reset)(adler, init_adler);
+}
+
+unsafe fn adler32_fold_copy_stub(adler: *mut adler32_fold, dst: *mut u8, src: *const u8, len: usize) {
+    let mut table: functable_s = functable.get();
+    table.adler32_fold_copy = adler32_fold_copy_c;
+    functable.set(table);
+    (table.adler32_fold_copy)(adler, dst, src, len);
+}
+
+unsafe fn adler32_fold_stub(adler: *mut adler32_fold, src: *const u8, len: usize) {
+    let mut table: functable_s = functable.get();
+    table.adler32_fold = adler32_fold_c;
+    functable.set(table);
+    (table.adler32_fold)(adler, src, len);
+}
+
+unsafe fn adler32_fold_final_stub(adler: *mut adler32_fold) -> u32 {
+    let mut table: functable_s = functable.get();
+    table.adler32_fold_final = adler32_fold_final_c;
+    functable.set(table);
+    (table.adler32_fold_final)(adler)
 }
 
 unsafe fn crc32_fold_reset_stub(crc: *mut crc32_fold) -> u32 {
@@ -485,6 +518,10 @@ unsafe fn compare256_stub(src0: *const u8, src1: *const u8) -> u32 {
 /* functable init */
 const functable_init: functable_s = functable_s {
     adler32: adler32_stub,
+    adler32_fold_reset: adler32_fold_reset_stub,
+    adler32_fold_copy: adler32_fold_copy_stub,
+    adler32_fold: adler32_fold_stub,
+    adler32_fold_final: adler32_fold_final_stub,
     crc32: crc32_stub,
     crc32_fold_reset: crc32_fold_reset_stub,
     crc32_fold_copy: crc32_fold_copy_stub,
