@@ -629,6 +629,7 @@ set(ZLIB_PRIVATE_HDRS
 )
 set(ZLIB_SRCS
     adler32.rs
+    adler32_fold.rs
     chunkset.rs
     compare256.rs
     compress.rs

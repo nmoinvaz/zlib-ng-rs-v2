@@ -24,6 +24,7 @@ mod adler32_avx512_p;
 #[cfg(feature = "x86_avx512vnni_adler32")]
 #[path = "arch/x86/adler32_avx512_vnni.rs"]
 mod adler32_avx512_vnni;
+pub mod adler32_fold;
 #[cfg(feature = "arm_neon_adler32")]
 #[path = "arch/arm/adler32_neon.rs"]
 mod adler32_neon;
