@@ -1,9 +1,34 @@
 cmake_minimum_required(VERSION 4.4)
 
-file(GLOB TEST_SRCS
-    LIST_DIRECTORIES false
-    RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
-    ${CMAKE_CURRENT_SOURCE_DIR}/test_*.cc)
+set(TEST_SRCS
+    test_adler32.rs
+    test_aligned_alloc.rs
+    test_compare256.rs
+    test_compress.rs
+    test_crc32.rs
+    test_cve-2003-0107.rs
+    test_deflate_bound.rs
+    test_deflate_copy.rs
+    test_deflate_dict.rs
+    test_deflate_hash_head_0.rs
+    test_deflate_header.rs
+    test_deflate_params.rs
+    test_deflate_pending.rs
+    test_deflate_prime.rs
+    test_deflate_quick_bi_valid.rs
+    test_deflate_quick_block_open.rs
+    test_deflate_tune.rs
+    test_dict.rs
+    test_inflate_adler32.rs
+    test_inflate_sync.rs
+    test_large_buffers.rs
+    test_small_buffers.rs
+    test_version.rs
+    )
+
+if(WITH_GZFILEOP)
+    list(APPEND TEST_SRCS test_gzio.rs)
+endif()
 
 add_test_executable(gtest_zlib test_main.rs)
 list(TRANSFORM TEST_SRCS PREPEND ${CMAKE_CURRENT_SOURCE_DIR}/)
