@@ -34,7 +34,6 @@ mandir=${mandir-'${prefix}/share/man'}
 STRIP=
 shared_ext='.so'
 shared=1
-with_sanitizer=""
 gzfileops=1
 unalignedok=1
 compat=0
@@ -88,7 +87,6 @@ case "$1" in
       echo '    [--with-reduced-mem]        Reduced memory usage for special cases (reduces performance)' | tee -a configure.log
       echo '    [--force-sse2]              Assume SSE2 instructions are always available (disabled by default on x86, enabled on x86_64)' | tee -a configure.log
       echo '    [--force-tzcnt]             Assume TZCNT instructions are always available (disabled by default)' | tee -a configure.log
-      echo '    [--with-sanitizer]          Build with sanitizer (memory, address, undefined)' | tee -a configure.log
       echo '    [--native]                  Compiles with full instruction set supported on this host' | tee -a configure.log
         exit 0;;
     -p*=* | --prefix=*) prefix=$(echo $1 | sed 's/.*=//'); shift;;
@@ -108,7 +106,6 @@ case "$1" in
     --zlib-compat) compat=1; shift;;
     --without-unaligned) unalignedok=0; shift;;
     --without-gzfileops) gzfileops=0; shift;;
-    --with-sanitizer=*) with_sanitizer=$(echo $1 | sed 's/.*=//'); shift ;;
     --cover) cover=1; shift;;
     -3* | --32) echo "ignored option: --32" | tee -a configure.log; shift;;
     -6* | --64) echo "ignored option: --64" | tee -a configure.log; shift;;
@@ -456,65 +453,6 @@ echo "Checking for __builtin_ctz ... Yes." | tee -a configure.log
 CARGOFLAGS="$CARGOFLAGS --features have_builtin_ctz"
 echo "Checking for __builtin_ctzll ... Yes." | tee -a configure.log
 CARGOFLAGS="$CARGOFLAGS --features have_builtin_ctzll"
-
-cat > ztest$$.rs <<EOF
-fn main() {}
-EOF
-if test "$with_sanitizer" = "address"; then
-    echo -n "Checking for address sanitizer... " | tee -a configure.log
-    sanitizers=""
-    for san in address; do
-        if try ${RUSTC-rustc} --edition 2024 -Zsanitizer=$san -o ztest$$ ztest$$.rs ; then
-            if test -n "$sanitizers"; then
-                sanitizers="$sanitizers,$san"
-            else
-                sanitizers="$san"
-            fi
-        fi
-    done
-
-    if test -n "$sanitizers"; then
-        echo "-Zsanitizer=$sanitizers" | tee -a configure.log
-        RUSTFLAGS="$RUSTFLAGS -Zsanitizer=$sanitizers"
-    else
-        echo No | tee -a configure.log
-    fi
-
-    echo -n "Checking for leak sanitizer... " | tee -a configure.log
-    if try ${RUSTC-rustc} --edition 2024 -Zsanitizer=leak -o ztest$$ ztest$$.rs ; then
-        echo "-Zsanitizer=leak" | tee -a configure.log
-        RUSTFLAGS="$RUSTFLAGS -Zsanitizer=leak"
-    else
-        echo No | tee -a configure.log
-    fi
-
-    echo >> configure.log
-fi
-
-if test "$with_sanitizer" = "memory"; then
-    echo -n "Checking for memory sanitizer... " | tee -a configure.log
-    if try ${RUSTC-rustc} --edition 2024 -Zsanitizer=memory -o ztest$$ ztest$$.rs ; then
-        echo "-Zsanitizer=memory" | tee -a configure.log
-        RUSTFLAGS="$RUSTFLAGS -Zsanitizer=memory"
-    else
-        echo No | tee -a configure.log
-    fi
-
-    echo >> configure.log
-fi
-
-if test "$with_sanitizer" = "undefined"; then
-    echo -n "Checking for undefined behavior sanitizer... " | tee -a configure.log
-    # rustc has checks for some of these instead of a sanitizer
-    if try ${RUSTC-rustc} --edition 2024 -Coverflow-checks=on -Cdebug-assertions=on -o ztest$$ ztest$$.rs ; then
-        echo "-Coverflow-checks=on -Cdebug-assertions=on" | tee -a configure.log
-        RUSTFLAGS="$RUSTFLAGS -Coverflow-checks=on -Cdebug-assertions=on"
-    else
-        echo No | tee -a configure.log
-    fi
-
-    echo >> configure.log
-fi
 
 check_avx2_intrinsics() {
   # Check whether compiler supports AVX2 intrinsics
