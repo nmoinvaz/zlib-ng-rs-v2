@@ -155,6 +155,9 @@ pub struct inflate_state {
 
 #[inline]
 unsafe fn inf_chksum_cpy(strm: *mut z_stream, dst: *mut u8, src: *const u8, copy: u32) {
+    if copy == 0 {
+        return;
+    }
     let state: *mut inflate_state = (*strm).state as *mut inflate_state;
     if cfg!(not(feature = "no_gzip")) && (*state).flags != 0 {
         (functable.get().crc32_fold_copy)(&mut (*state).crc_fold, dst, src, copy as usize);
