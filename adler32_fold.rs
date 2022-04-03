@@ -15,7 +15,9 @@ use core::ptr::copy_nonoverlapping;
 pub struct adler32_fold {
     pub adler: [u8; 64], // First half of component sums
     pub sum2: [u8; 64], // Second half of component sums
-    pub nsums: u32, // The number of scalar sums performed
+    pub leftover: [u8; 16], // A buffer for sub 16 sized carry over, sized for full loads and alignment
+    pub nsums: u32, // The number of scalar sums leftover
+    pub bytes_leftover: u32, // The number of leftover bytes from the previous sum
 }
 
 /* a field of this type aligns the field after it to 64 bytes */
