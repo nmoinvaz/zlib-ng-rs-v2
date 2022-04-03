@@ -40,6 +40,22 @@ pub unsafe fn adler32_len_1(mut adler: u32, buf: *const c_uchar, mut sum2: u32) 
 }
 
 #[inline]
+pub unsafe fn adler32_copy_len_16(mut adler: u32, mut buf: *const c_uchar, mut dst: *mut u8, mut len: usize, mut sum2: u32) -> u32 {
+    while len != 0 {
+        len -= 1;
+        *dst = *buf;
+        buf = buf.add(1);
+        adler += *dst as u32;
+        dst = dst.add(1);
+        sum2 += adler;
+    }
+    adler %= BASE;
+    sum2 %= BASE; /* only added so many BASE's */
+    /* return recombined sums */
+    adler | (sum2 << 16)
+}
+
+#[inline]
 pub unsafe fn adler32_len_16(mut adler: u32, mut buf: *const c_uchar, mut len: usize, mut sum2: u32) -> u32 {
     while len != 0 {
         len -= 1;
