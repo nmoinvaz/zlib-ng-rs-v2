@@ -96,20 +96,20 @@ unsafe fn crc32_combine_gen_(op: *mut u32, mut len2: z_off64_t) {
 
 /* ========================================================================= */
 #[cfg(feature = "zlib_compat")]
-#[unsafe(no_mangle)]
+#[unsafe(export_name = SYMBOL!("crc32_combine_gen"))]
 pub unsafe extern "C" fn crc32_combine_gen(op: *mut u32, len2: z_off_t) {
     crc32_combine_gen_(op, len2 as z_off64_t);
 }
 
-#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
-#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_crc32_combine_gen"))]
+#[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("crc32_combine_gen64")))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_crc32_combine_gen")))]
 pub unsafe extern "C" fn crc32_combine_gen64(op: *mut u32, len2: z_off64_t) {
     crc32_combine_gen_(op, len2);
 }
 
 /* ========================================================================= */
-#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
-#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_crc32_combine_op"))]
+#[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("crc32_combine_op")))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_crc32_combine_op")))]
 pub unsafe extern "C" fn crc32_combine_op(crc1: u32, crc2: u32, op: *const u32) -> u32 {
     gf2_matrix_times(op, crc1) ^ crc2
 }
