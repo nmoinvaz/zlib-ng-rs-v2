@@ -940,7 +940,7 @@ i386 | i486 | i586 | i686 | x86_64)
     check_sse42_intrinsics
 
     if test $HAVE_SSE42CRC_INTRIN -eq 1 || test $HAVE_SSE42CRC_INLINE_ASM -eq 1; then
-      CARGOFLAGS="$CARGOFLAGS --features x86_sse42_crc_hash"
+      CARGOFLAGS="$CARGOFLAGS --features x86_sse42_crc_hash,x86_sse42_adler32"
 
       if test $HAVE_SSE42CRC_INTRIN -eq 1; then
         CARGOFLAGS="$CARGOFLAGS --features x86_sse42_crc_intrin"
