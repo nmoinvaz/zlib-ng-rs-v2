@@ -1206,6 +1206,8 @@ pub unsafe extern "C" fn deflateBound(strm: *mut z_stream, sourceLen: c_ulong) -
 
     #[cfg(not(feature = "no_quick_strategy"))]
     return sourceLen                                      /* The source size itself */
+        .wrapping_add((sourceLen == 0) as c_ulong)        /* Always at least one byte for any input */
+        .wrapping_add((sourceLen < 9) as c_ulong)         /* One extra byte for lengths less than 9 */
         .wrapping_add(DEFLATE_QUICK_OVERHEAD!(sourceLen)) /* Source encoding overhead, padded to next full byte */
         .wrapping_add(DEFLATE_BLOCK_OVERHEAD as c_ulong ) /* Deflate block overhead bytes */
         .wrapping_add(wraplen);                            /* none, zlib or gzip wrapper */
