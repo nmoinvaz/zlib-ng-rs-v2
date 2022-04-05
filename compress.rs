@@ -104,6 +104,8 @@ pub unsafe extern "C" fn compressBound(sourceLen: z_size_t) -> z_size_t {
 
     #[cfg(not(feature = "no_quick_strategy"))]
     return sourceLen                                      /* The source size itself */
+        .wrapping_add((sourceLen == 0) as z_size_t)       /* Always at least one byte for any input */
+        .wrapping_add((sourceLen < 9) as z_size_t)        /* One extra byte for lengths less than 9 */
         .wrapping_add(DEFLATE_QUICK_OVERHEAD!(sourceLen)) /* Source encoding overhead, padded to next full byte */
         .wrapping_add(DEFLATE_BLOCK_OVERHEAD as z_size_t) /* Deflate block overhead bytes */
         .wrapping_add(ZLIB_WRAPLEN as z_size_t);           /* zlib wrapper */
