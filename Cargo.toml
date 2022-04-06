@@ -43,6 +43,11 @@ path = "test/switchlevels.rs"
 test = false
 
 [[bin]]
+name = "gh1235"
+path = "test/gh1235.rs"
+test = false
+
+[[bin]]
 name = "fuzzer_checksum"
 path = "test/fuzz/fuzzer_checksum.rs"
 test = false
