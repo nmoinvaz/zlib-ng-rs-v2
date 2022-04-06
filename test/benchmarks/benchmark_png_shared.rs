@@ -179,7 +179,7 @@ pub unsafe fn decode_png(dat: *mut png_parse_dat, out_bytes: png_bytepp, in_size
     let (mut bit_depth, mut color_type): (c_int, c_int) = (0, -1);
     png_get_IHDR(png, info, width, height, &mut bit_depth, &mut color_type, null_mut(), null_mut(), null_mut());
 
-    let im_size: usize = (width.wrapping_mul(*height).wrapping_mul(bit_depth as u32) / 8) as usize;
+    let im_size: usize = (width.wrapping_mul(*height).wrapping_mul(bit_depth as u32) / 8).wrapping_mul(3) as usize;
     if color_type != PNG_COLOR_TYPE_RGB {
         eprintln!("expected an 8 bpp RGB image");
         abort();
@@ -191,10 +191,10 @@ pub unsafe fn decode_png(dat: *mut png_parse_dat, out_bytes: png_bytepp, in_size
 
     let mut out_rows: Vec<png_bytep> = vec![null_mut(); *height as usize];
     for i in 0..*height as usize {
-        out_rows[i] = (*out_bytes).wrapping_add(*width as usize * i);
+        out_rows[i] = (*out_bytes).wrapping_add(*width as usize * i * 3);
     }
 
-    png_read_rows(png, out_rows.as_mut_ptr(), null_mut(), IMHEIGHT as u32);
+    png_read_rows(png, out_rows.as_mut_ptr(), null_mut(), *height);
     png_destroy_read_struct(&mut png, &mut info, null_mut());
 
     im_size as i32
