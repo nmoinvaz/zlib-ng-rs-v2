@@ -120,8 +120,8 @@ macro_rules! adler32_avx2_tpl {
                      * conversion from 64 bit integer to 32 bit (needed for the inexpensive modulus with a constant).
                      * This casting to 32 bit is cheap through GPRs (just register aliasing). See above for exactly
                      * what the compiler is doing to avoid integer divisions. */
-                    adler0 = partial_hsum(vs1) % BASE;
-                    adler1 = hsum(vs2) % BASE;
+                    adler0 = partial_hsum256(vs1) % BASE;
+                    adler1 = hsum256(vs2) % BASE;
                 }
 
                 adler = adler0 | (adler1 << 16);
