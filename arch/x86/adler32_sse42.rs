@@ -1,4 +1,4 @@
-/* adler32_sse4.rs -- compute the Adler-32 checksum of a data stream
+/* adler32_sse42.rs -- compute the Adler-32 checksum of a data stream
  * Copyright (C) 1995-2011 Mark Adler
  * Authors:
  *   Adam Stylinski <kungfujesus06@gmail.com>

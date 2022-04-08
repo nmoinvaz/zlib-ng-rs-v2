@@ -240,7 +240,7 @@ unsafe fn adler32_stub(adler: u32, buf: *const c_uchar, len: usize) -> u32 {
 unsafe fn adler32_fold_copy_stub(adler: u32, dst: *mut u8, src: *const u8, len: usize) -> u32 {
     let mut table: functable_s = functable.get();
     table.adler32_fold_copy = adler32_fold_copy_c;
-    #[cfg(all(feature = "x86_sse42_adler32", not(feature = "x86_avx512vnni_adler32")))]
+    #[cfg(feature = "x86_sse42_adler32")]
     if x86_cpu_has_sse42 != 0 {
         table.adler32_fold_copy = adler32_fold_copy_sse42;
     }
@@ -251,6 +251,10 @@ unsafe fn adler32_fold_copy_stub(adler: u32, dst: *mut u8, src: *const u8, len: 
     #[cfg(feature = "x86_avx512_adler32")]
     if x86_cpu_has_avx512 != 0 {
         table.adler32_fold_copy = adler32_fold_copy_avx512;
+    }
+    #[cfg(feature = "x86_avx512vnni_adler32")]
+    if x86_cpu_has_avx512vnni != 0 {
+        table.adler32_fold_copy = adler32_fold_copy_avx512_vnni;
     }
     functable.set(table);
     (table.adler32_fold_copy)(adler, dst, src, len)
