@@ -833,7 +833,6 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
             }
             DICTID => {
                 NEEDBITS!(32);
-                //(*state).check = ZSWAP32!(hold) as c_ulong;
                 (*state).check = ZSWAP32!(hold) as c_ulong;
                 (*strm).adler = (*state).check as _;
                 INITBITS!();
