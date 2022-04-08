@@ -11,7 +11,7 @@ use core::arch::x86_64::*;
 /* 32 bit horizontal sum, adapted from Agner Fog's vector library. */
 #[inline]
 #[target_feature(enable = "avx2")]
-pub fn hsum(x: __m256i) -> u32 {
+pub fn hsum256(x: __m256i) -> u32 {
     let sum1: __m128i = _mm_add_epi32(_mm256_extracti128_si256(x, 1),
                                       _mm256_castsi256_si128(x));
     let sum2: __m128i = _mm_add_epi32(sum1, _mm_unpackhi_epi64(sum1, sum1));
@@ -21,7 +21,7 @@ pub fn hsum(x: __m256i) -> u32 {
 
 #[inline]
 #[target_feature(enable = "avx2")]
-pub fn partial_hsum(x: __m256i) -> u32 {
+pub fn partial_hsum256(x: __m256i) -> u32 {
     /* We need a permutation vector to extract every other integer. The
      * rest are going to be zeros */
     let perm_vec: __m256i = _mm256_setr_epi32(0, 2, 4, 6, 1, 1, 1, 1);

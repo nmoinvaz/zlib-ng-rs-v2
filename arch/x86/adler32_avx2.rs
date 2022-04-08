@@ -15,16 +15,3 @@ use core::arch::x86_64::*;
 
 adler32_avx2_tpl!(adler32_avx2, adler32_len_16, sub32);
 adler32_avx2_tpl!(adler32_fold_copy_avx2, adler32_copy_len_16, copy_sub32, dst);
-
-/*
-#[target_feature(enable = "avx2")]
-pub unsafe fn adler32_avx2(adler: u32, buf: *const c_uchar, len: usize) -> u32 {
-    if buf.is_null() {
-        return 1;
-    }
-    if len == 0 {
-        return adler;
-    }
-    adler32_fold_avx2(adler, buf, len)
-}
-*/
