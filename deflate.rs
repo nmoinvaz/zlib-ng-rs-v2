@@ -952,7 +952,6 @@ pub unsafe extern "C" fn deflateResetKeep(strm: *mut z_stream) -> i32 {
     };
 
     if cfg!(not(feature = "no_gzip")) && (*s).wrap == 2 {
-        /* Ensure that there's always a reset, regardless of "wrap" */
         (*strm).adler = (functable.get().crc32_fold_reset)(&mut (*s).crc_fold) as _;
     } else {
         (*strm).adler = ADLER32_INITIAL_VALUE as _;
