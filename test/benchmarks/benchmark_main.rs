@@ -25,6 +25,7 @@ macro_rules! BENCHMARK_F {
 }
 
 mod benchmark_adler32;
+mod benchmark_adler32_copy;
 mod benchmark_compare256;
 mod benchmark_crc32;
 #[cfg(feature = "with_benchmark_apps")]
@@ -121,6 +122,7 @@ fn main() {
 
     let mut list: Vec<Benchmark> = Vec::new();
     benchmark_adler32::register(&mut list);
+    benchmark_adler32_copy::register(&mut list);
     benchmark_compare256::register(&mut list);
     benchmark_crc32::register(&mut list);
     #[cfg(feature = "with_benchmark_apps")]
