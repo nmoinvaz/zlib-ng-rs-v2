@@ -9,15 +9,15 @@ macro_rules! copy_sub32 {
 }
 #[cfg(feature = "x86_sse42_adler32")]
 macro_rules! sub32 {
-    ($a:expr, $b:expr, $c:expr, $adler0:expr, $adler1:expr) => { crate::cpu_features::adler32_fold_sse42($a, $b, $c) };
+    ($a:expr, $b:expr, $c:expr, $adler0:expr, $adler1:expr) => { crate::cpu_features::adler32_ssse3($a, $b, $c) };
 }
 #[cfg(not(feature = "x86_sse42_adler32"))]
 macro_rules! copy_sub32 {
-    ($a:expr, $b:expr, $c:expr, $d:expr, $adler0:expr, $adler1:expr) => { (*$a).nsums = adler32_copy_len_16($adler0, $c, $b, $d, $adler1) };
+    ($a:expr, $b:expr, $c:expr, $d:expr, $adler0:expr, $adler1:expr) => { adler32_copy_len_16($adler0, $c, $b, $d, $adler1) };
 }
 #[cfg(not(feature = "x86_sse42_adler32"))]
 macro_rules! sub32 {
-    ($a:expr, $b:expr, $c:expr, $adler0:expr, $adler1:expr) => { (*$a).nsums = adler32_len_16($adler0, $b, $c, $adler1) };
+    ($a:expr, $b:expr, $c:expr, $adler0:expr, $adler1:expr) => { adler32_len_16($adler0, $b, $c, $adler1) };
 }
 pub(crate) use {copy_sub32, sub32};
 
@@ -25,18 +25,22 @@ pub(crate) use {copy_sub32, sub32};
 macro_rules! adler32_avx2_tpl {
     ($ADLER32:ident, $len_16:ident, $sub32:ident $(, $dst:ident)?) => {
         #[target_feature(enable = "avx2")]
-        pub unsafe fn $ADLER32(adler: *mut adler32_fold, $(mut $dst: *mut u8,)? mut src: *const u8, mut len: usize) {
+        pub unsafe fn $ADLER32(mut adler: u32, $(mut $dst: *mut u8,)? mut src: *const u8, mut len: usize) -> u32 {
+            if src.is_null() {
+                return 1;
+            }
+            if len == 0 {
+                return adler;
+            }
             let (mut adler0, mut adler1): (u32, u32);
-            adler1 = ((*adler).nsums >> 16) & 0xffff;
-            adler0 = (*adler).nsums & 0xffff;
+            adler1 = (adler >> 16) & 0xffff;
+            adler0 = adler & 0xffff;
 
             loop {
                 if len < 16 {
-                    (*adler).nsums = $len_16(adler0, src, $($dst,)? len, adler1);
-                    return;
+                    return $len_16(adler0, src, $($dst,)? len, adler1);
                 } else if len < 32 {
-                    $sub32!(adler, $($dst,)? src, len, adler0, adler1);
-                    return;
+                    return $sub32!(adler, $($dst,)? src, len, adler0, adler1);
                 }
 
                 let (mut vs1, mut vs2): (__m256i, __m256i);
@@ -52,7 +56,7 @@ macro_rules! adler32_avx2_tpl {
                     let mut vs1_0: __m256i = vs1;
                     let mut vs3: __m256i = _mm256_setzero_si256();
 
-                    let mut k: usize = if len < NMAX as usize { len } else { NMAX as usize };
+                    let mut k: usize = MIN!(len, NMAX as usize);
                     k -= k % 32;
                     len -= k;
 
@@ -120,10 +124,10 @@ macro_rules! adler32_avx2_tpl {
                     adler1 = hsum(vs2) % BASE;
                 }
 
-                (*adler).nsums = adler0 | (adler1 << 16);
+                adler = adler0 | (adler1 << 16);
 
                 if len == 0 {
-                    return;
+                    return adler;
                 }
             }
         }
