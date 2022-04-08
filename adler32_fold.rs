@@ -2,10 +2,6 @@
  * Copyright (C) 2022 Adam Stylinski
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
-/* crc32_fold.rs -- adler32 folding interface
- * Copyright (C) 2022 Adam Stylinski
- * For conditions of distribution and use, see copyright notice in zlib.rs
- */
 
 use crate::functable::functable;
 use core::ptr::copy_nonoverlapping;

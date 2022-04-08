@@ -8,16 +8,16 @@ macro_rules! adler32_avx512_tpl {
     ($ADLER32:ident $(, $dst:ident)?) => {
         #[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl")]
         pub unsafe fn $ADLER32(mut adler: u32, $(mut $dst: *mut u8,)? mut src: *const u8, mut len: usize) -> u32 {
-            let (mut adler0, mut adler1): (u32, u32);
-            adler1 = (adler >> 16) & 0xffff;
-            adler0 = adler & 0xffff;
-
             if src.is_null() {
                 return 1;
             }
             if len == 0 {
                 return adler;
             }
+
+            let (mut adler0, mut adler1): (u32, u32);
+            adler1 = (adler >> 16) & 0xffff;
+            adler0 = adler & 0xffff;
 
             loop {
                 if len < 64 {

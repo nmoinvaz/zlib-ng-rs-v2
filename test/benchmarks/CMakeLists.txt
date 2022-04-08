@@ -2,6 +2,7 @@ cmake_minimum_required(VERSION 4.4)
 
 set(PROGRAM_SRCS
     benchmark_adler32.rs
+    benchmark_adler32_copy.rs
     benchmark_compare256.rs
     benchmark_crc32.rs
     benchmark_slidehash.rs
