@@ -380,7 +380,7 @@ fn main() {
 
     if i != argv.len() {
         drop(fin);
-        if !keep {
+        if !copyout && !keep {
             let _ = remove_file(&argv[i]);
         }
     }
