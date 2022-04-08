@@ -9,7 +9,6 @@
  */
 
 use crate::cpu_features::cpu_check_features;
-use crate::adler32_fold::{adler32_fold, align64};
 use crate::crc32_fold::{align16, crc32_fold};
 use crate::deflate_fast::deflate_fast;
 use crate::deflate_huff::deflate_huff;
@@ -221,8 +220,6 @@ pub struct deflate_state {
 
     pub nice_match: c_int, /* Stop searching when current match exceeds this */
 
-    pub adler_align: align64,
-    pub adler_fold: adler32_fold,
     pub crc_align: align16,
     pub crc_fold: crc32_fold,
 
@@ -955,11 +952,10 @@ pub unsafe extern "C" fn deflateResetKeep(strm: *mut z_stream) -> i32 {
     };
 
     if cfg!(not(feature = "no_gzip")) && (*s).wrap == 2 {
+        /* Ensure that there's always a reset, regardless of "wrap" */
         (*strm).adler = (functable.get().crc32_fold_reset)(&mut (*s).crc_fold) as _;
     } else {
-        //(*strm).adler = ADLER32_INITIAL_VALUE as _;
         (*strm).adler = ADLER32_INITIAL_VALUE as _;
-        (functable.get().adler32_fold_reset)(&mut (*s).adler_fold, ADLER32_INITIAL_VALUE);
     }
     (*s).last_flush = -2;
 
@@ -1344,7 +1340,6 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: i32) -> i32 {
             put_uint32_msb(s, (*strm).adler as u32);
         }
         (*strm).adler = ADLER32_INITIAL_VALUE as _;
-        (functable.get().adler32_fold_reset)(&mut (*s).adler_fold, ADLER32_INITIAL_VALUE);
         (*s).status = BUSY_STATE;
 
         /* Compression must start with an empty pending buffer */
@@ -1573,11 +1568,8 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: i32) -> i32 {
 
         put_uint32(s, (*strm).adler as u32);
         put_uint32(s, (*strm).total_in as u32);
-    } else {
-        (*strm).adler = (functable.get().adler32_fold_final)(&mut (*s).adler_fold) as _;
-        if (*s).wrap == 1 {
-            put_uint32_msb(s, (*strm).adler as u32);
-        }
+    } else if (*s).wrap == 1 {
+        put_uint32_msb(s, (*strm).adler as u32);
     }
     flush_pending(strm);
     /* If avail_out is zero, the application will call deflate again
@@ -1694,10 +1686,9 @@ pub unsafe fn read_buf(strm: *mut z_stream, buf: *mut c_uchar, size: c_uint) -> 
     } else if cfg!(not(feature = "no_gzip")) && (*state).wrap == 2 {
         (functable.get().crc32_fold_copy)(&mut (*state).crc_fold, buf, (*strm).next_in, len as usize);
     } else if (*state).wrap == 1 {
-        (functable.get().adler32_fold_copy)(&mut (*state).adler_fold, buf, (*strm).next_in, len as usize);
+        (*strm).adler = (functable.get().adler32_fold_copy)((*strm).adler as u32, buf, (*strm).next_in, len as usize) as _;
     } else {
         copy_nonoverlapping((*strm).next_in, buf, len as usize);
-        //(*strm).adler = (functable.get().adler32)((*strm).adler as u32, buf, len as usize) as _;
     }
     (*strm).next_in = (*strm).next_in.add(len as usize);
     (*strm).total_in = ((*strm).total_in as u64 + len as u64) as _;

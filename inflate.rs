@@ -8,7 +8,6 @@
    subject to change. Applications should only use zlib.rs.
  */
 
-use crate::adler32_fold::{adler32_fold, align64};
 use crate::cpu_features::cpu_check_features;
 #[cfg(not(feature = "no_gzip"))]
 use crate::crc32::crc32;
@@ -115,8 +114,6 @@ pub struct inflate_state {
     pub wnext: u32,             /* window write index */
     pub window: *mut c_uchar,   /* allocated sliding window, if needed */
 
-    pub adler_align: align64,
-    pub adler_fold: adler32_fold,
     pub crc_align: align16,
     pub crc_fold: crc32_fold,
 
@@ -162,10 +159,8 @@ unsafe fn inf_chksum_cpy(strm: *mut z_stream, dst: *mut u8, src: *const u8, copy
     if cfg!(not(feature = "no_gzip")) && (*state).flags != 0 {
         (functable.get().crc32_fold_copy)(&mut (*state).crc_fold, dst, src, copy as usize);
     } else {
-        /*(*state).check = (functable.get().adler32)((*state).check as u32, src, copy as usize) as c_ulong;
+        (*state).check = (functable.get().adler32_fold_copy)((*state).check as u32, dst, src, copy as usize) as c_ulong;
         (*strm).adler = (*state).check as _;
-        copy_nonoverlapping(src, dst, copy as usize);*/
-        (functable.get().adler32_fold_copy)(&mut (*state).adler_fold, dst, src, copy as usize);
     }
 }
 
@@ -175,9 +170,8 @@ unsafe fn inf_chksum(strm: *mut z_stream, src: *const u8, len: u32) {
     if cfg!(not(feature = "no_gzip")) && (*state).flags != 0 {
         (functable.get().crc32_fold)(&mut (*state).crc_fold, src, len as usize, 0);
     } else {
-        //(*state).check = (functable.get().adler32)((*state).check as u32, src, len as usize) as c_ulong;
-        //(*strm).adler = (*state).check as _;
-        (functable.get().adler32_fold)(&mut (*state).adler_fold, src, len as usize);
+        (*state).check = (functable.get().adler32)((*state).check as u32, src, len as usize) as c_ulong;
+        (*strm).adler = (*state).check as _;
     }
 }
 
@@ -646,7 +640,6 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                 (*state).dmax = 1 << len;
                 (*state).flags = 0; /* indicate zlib header */
                 Tracev!("inflate:   zlib header ok\n");
-                (functable.get().adler32_fold_reset)(&mut (*state).adler_fold, ADLER32_INITIAL_VALUE);
                 (*state).check = ADLER32_INITIAL_VALUE as c_ulong;
                 (*strm).adler = (*state).check as _;
                 (*state).mode = if hold & 0x200 != 0 { DICTID } else { TYPE };
@@ -843,7 +836,6 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                 //(*state).check = ZSWAP32!(hold) as c_ulong;
                 (*state).check = ZSWAP32!(hold) as c_ulong;
                 (*strm).adler = (*state).check as _;
-                (functable.get().adler32_fold_reset)(&mut (*state).adler_fold, (*strm).adler as u32);
                 INITBITS!();
                 (*state).mode = DICT;
             }
@@ -855,7 +847,6 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                 }
                 (*state).check = ADLER32_INITIAL_VALUE as c_ulong;
                 (*strm).adler = (*state).check as _;
-                (functable.get().adler32_fold_reset)(&mut (*state).adler_fold, ADLER32_INITIAL_VALUE);
                 (*state).mode = TYPE;
             }
 
@@ -1286,9 +1277,6 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                         #[cfg(not(feature = "no_gzip"))]
                         if (*state).flags != 0 {
                             (*state).check = (functable.get().crc32_fold_final)(&mut (*state).crc_fold) as c_ulong;
-                            (*strm).adler = (*state).check as _;
-                        } else {
-                            (*state).check = (functable.get().adler32_fold_final)(&mut (*state).adler_fold) as c_ulong;
                             (*strm).adler = (*state).check as _;
                         }
                     }
