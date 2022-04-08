@@ -27,6 +27,9 @@ mod adler32_avx512;
 #[cfg(any(feature = "x86_avx512_adler32", feature = "x86_avx512vnni_adler32"))]
 #[path = "arch/x86/adler32_avx512_p.rs"]
 mod adler32_avx512_p;
+#[cfg(feature = "x86_avx512_adler32")]
+#[path = "arch/x86/adler32_avx512_tpl.rs"]
+mod adler32_avx512_tpl;
 #[cfg(feature = "x86_avx512vnni_adler32")]
 #[path = "arch/x86/adler32_avx512_vnni.rs"]
 mod adler32_avx512_vnni;
@@ -40,9 +43,6 @@ mod adler32_power8;
 #[cfg(feature = "x86_sse42_adler32")]
 #[path = "arch/x86/adler32_sse42.rs"]
 mod adler32_sse42;
-#[cfg(feature = "x86_sse42_adler32")]
-#[path = "arch/x86/adler32_sse42_tpl.rs"]
-mod adler32_sse42_tpl;
 #[cfg(feature = "x86_ssse3_adler32")]
 #[path = "arch/x86/adler32_ssse3.rs"]
 mod adler32_ssse3;
