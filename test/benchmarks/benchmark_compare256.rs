@@ -36,7 +36,7 @@ impl Fixture for compare256 {
 
 impl compare256 {
     unsafe fn bench(&mut self, state: &mut State, compare256: compare256_func) {
-        let match_len: i32 = state.range() as i32;
+        let match_len: i32 = state.range() as i32 - 1;
         let mut len: u32 = 0;
 
         *self.str2.add(match_len as usize) = 0;
