@@ -12,7 +12,7 @@ SRCTOP=
 QEMU_RUN=
 QEMU_VER:=$(shell command -v $(QEMU_RUN) --version 2> /dev/null)
 
-all: oldtests cvetests ghtests
+all: oldtests ghtests
 
 oldtests: #set by ../configure
 check_cross_dep:
@@ -33,11 +33,6 @@ teststatic: check_cross_dep
 	  echo '		*** zlib test FAILED ***'; exit 1; \
 	fi; \
 	rm -f $$TMPST $$HELLOST
-
-cvetests: testCVEinputs
-
-testCVEinputs: check_cross_dep
-	@EXE=$(EXE) QEMU_RUN="${QEMU_RUN}" $(SRCDIR)/testCVEinputs.sh
 
 .PHONY: ghtests
 ghtests: testGH-361 testGH-364 testGH-751 testGH-1235
