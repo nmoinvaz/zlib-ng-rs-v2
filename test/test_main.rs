@@ -6,6 +6,7 @@ mod test_adler32;
 mod test_aligned_alloc;
 mod test_compare256;
 mod test_compress;
+mod test_compress_bound;
 mod test_crc32;
 #[path = "test_cve-2003-0107.rs"]
 mod test_cve_2003_0107;
