@@ -2,7 +2,7 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-use crate::chunkset_tpl::chunkset_tpl;
+use crate::chunkset_tpl::*;
 use crate::zbuild::*;
 use core::ffi::{c_uchar, c_uint};
 use core::ptr::copy_nonoverlapping;
@@ -33,5 +33,8 @@ unsafe fn storechunk(out: *mut u8, chunk: &mut chunk_t) {
     zmemcpy_8!(out, chunk as *const chunk_t);
 }
 
-chunkset_tpl!(chunksize_c, chunkcopy_c, chunkunroll_c, chunkmemset_c, chunkmemset_safe_c,
+chunkcopy_tpl!(chunkcopy_c);
+chunkunroll_tpl!(chunkunroll_c);
+get_chunk_mag_tpl!();
+chunkset_tpl!(chunksize_c, chunkcopy_c, chunkmemset_c, chunkmemset_safe_c,
               [4 => chunkmemset_4, 8 => chunkmemset_8]);
