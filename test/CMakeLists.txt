@@ -5,6 +5,7 @@ set(TEST_SRCS
     test_aligned_alloc.rs
     test_compare256.rs
     test_compress.rs
+    test_compress_bound.rs
     test_crc32.rs
     test_cve-2003-0107.rs
     test_deflate_bound.rs
