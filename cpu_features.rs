@@ -41,6 +41,8 @@ pub use crate::crc32_fold_pclmulqdq::{crc32_fold_copy_pclmulqdq, crc32_fold_fina
 pub use crate::chunkset::*;
 #[cfg(feature = "x86_sse2_chunkset")]
 pub use crate::chunkset_sse2::*;
+#[cfg(all(feature = "x86_sse41", feature = "x86_sse2"))]
+pub use crate::chunkset_sse41::{chunkmemset_safe_sse41, chunkmemset_sse41};
 #[cfg(feature = "x86_avx_chunkset")]
 pub use crate::chunkset_avx::*;
 #[cfg(feature = "arm_neon_chunkset")]
