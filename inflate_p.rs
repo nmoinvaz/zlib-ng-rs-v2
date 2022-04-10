@@ -239,7 +239,7 @@ pub unsafe fn chunkcopy_safe(mut out: *mut u8, mut from: *mut u8, mut len: usize
      * we have to get a bit clever. First if the overlap is such that src falls between dst and dst+len, we can do the
      * initial bulk memcpy of the nonoverlapping region. Then, we can leverage the size of this to determine the safest
      * atomic memcpy size we can pick such that we have non-overlapping regions. This effectively becomes a safe look
-     * behind or lookahead distance */
+     * behind or lookahead distance. */
     let non_olap_size: usize = (from as usize).abs_diff(out as usize);
 
     copy_nonoverlapping(from, out, non_olap_size);
