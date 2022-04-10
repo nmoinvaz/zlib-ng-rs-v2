@@ -2,7 +2,7 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-use crate::chunkset_tpl::chunkset_tpl;
+use crate::chunkset_tpl::*;
 use crate::zbuild::*;
 use core::ffi::{c_uchar, c_uint};
 use core::mem::transmute;
@@ -44,5 +44,8 @@ unsafe fn storechunk(out: *mut u8, chunk: &mut chunk_t) {
     *(out as *mut chunk_t) = *chunk;
 }
 
-chunkset_tpl!(chunksize_power8, chunkcopy_power8, chunkunroll_power8, chunkmemset_power8, chunkmemset_safe_power8,
+chunkcopy_tpl!(chunkcopy_power8);
+chunkunroll_tpl!(chunkunroll_power8);
+get_chunk_mag_tpl!();
+chunkset_tpl!(chunksize_power8, chunkcopy_power8, chunkmemset_power8, chunkmemset_safe_power8,
               [2 => chunkmemset_2, 4 => chunkmemset_4, 8 => chunkmemset_8]);

@@ -371,6 +371,10 @@ unsafe fn chunkmemset_stub(out: *mut u8, dist: c_uint, len: c_uint) -> *mut u8 {
     if cfg!(any(target_arch = "x86_64", feature = "x86_nocheck_sse2")) || x86_cpu_has_sse2 != 0 {
         table.chunkmemset = chunkmemset_sse2;
     }
+    #[cfg(all(feature = "x86_sse41", feature = "x86_sse2"))]
+    if x86_cpu_has_sse41 != 0 {
+        table.chunkmemset = chunkmemset_sse41;
+    }
     #[cfg(feature = "x86_avx_chunkset")]
     if x86_cpu_has_avx2 != 0 {
         table.chunkmemset = chunkmemset_avx;
@@ -396,6 +400,10 @@ unsafe fn chunkmemset_safe_stub(out: *mut u8, dist: c_uint, len: c_uint, left: c
     #[cfg(feature = "x86_sse2_chunkset")]
     if cfg!(any(target_arch = "x86_64", feature = "x86_nocheck_sse2")) || x86_cpu_has_sse2 != 0 {
         table.chunkmemset_safe = chunkmemset_safe_sse2;
+    }
+    #[cfg(all(feature = "x86_sse41", feature = "x86_sse2"))]
+    if x86_cpu_has_sse41 != 0 {
+        table.chunkmemset_safe = chunkmemset_safe_sse41;
     }
     #[cfg(feature = "x86_avx_chunkset")]
     if x86_cpu_has_avx2 != 0 {
