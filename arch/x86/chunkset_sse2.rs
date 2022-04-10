@@ -2,7 +2,7 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-use crate::chunkset_tpl::chunkset_tpl;
+use crate::chunkset_tpl::*;
 use crate::zbuild::*;
 #[cfg(target_arch = "x86")]
 use core::arch::x86::*;
@@ -46,5 +46,8 @@ unsafe fn storechunk(out: *mut u8, chunk: &mut chunk_t) {
     _mm_storeu_si128(out as *mut __m128i, *chunk);
 }
 
-chunkset_tpl!(#[target_feature(enable = "sse2")] chunksize_sse2, chunkcopy_sse2, chunkunroll_sse2, chunkmemset_sse2, chunkmemset_safe_sse2,
+chunkcopy_tpl!(#[target_feature(enable = "sse2")] chunkcopy_sse2);
+chunkunroll_tpl!(#[target_feature(enable = "sse2")] chunkunroll_sse2);
+get_chunk_mag_tpl!();
+chunkset_tpl!(#[target_feature(enable = "sse2")] chunksize_sse2, chunkcopy_sse2, chunkmemset_sse2, chunkmemset_safe_sse2,
               [2 => chunkmemset_2, 4 => chunkmemset_4, 8 => chunkmemset_8]);

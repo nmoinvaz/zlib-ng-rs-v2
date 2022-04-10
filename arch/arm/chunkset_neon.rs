@@ -2,7 +2,7 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-use crate::chunkset_tpl::chunkset_tpl;
+use crate::chunkset_tpl::*;
 use crate::zbuild::*;
 #[cfg(target_arch = "aarch64")]
 use core::arch::aarch64::*;
@@ -97,5 +97,8 @@ unsafe fn storechunk(out: *mut u8, chunk: &mut chunk_t) {
     vst1q_u8(out, *chunk);
 }
 
-chunkset_tpl!(chunksize_neon, chunkcopy_neon, chunkunroll_neon, chunkmemset_neon, chunkmemset_safe_neon,
+chunkcopy_tpl!(chunkcopy_neon);
+chunkunroll_tpl!(chunkunroll_neon);
+get_chunk_mag_tpl!();
+chunkset_tpl!(chunksize_neon, chunkcopy_neon, chunkmemset_neon, chunkmemset_safe_neon,
               [2 => chunkmemset_2, 4 => chunkmemset_4, 8 => chunkmemset_8]);
