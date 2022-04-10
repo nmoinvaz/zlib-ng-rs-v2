@@ -74,11 +74,13 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	arch/x86/adler32_avx512_vnni.rs \
 	arch/x86/adler32_ssse3.rs \
 	arch/arm/arm_features.rs \
+	arch/x86/chunk_permute_table.rs \
 	chunkset.rs \
 	arch/x86/chunkset_avx.rs \
 	arch/arm/chunkset_neon.rs \
 	arch/power/chunkset_power8.rs \
 	arch/x86/chunkset_sse2.rs \
+	arch/x86/chunkset_sse41.rs \
 	chunkset_tpl.rs \
 	compare256.rs \
 	arch/x86/compare256_avx2.rs \
