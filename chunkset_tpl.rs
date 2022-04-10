@@ -2,15 +2,8 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-macro_rules! chunkset_tpl {
-    ($(#[$target:meta])* $CHUNKSIZE:ident, $CHUNKCOPY:ident, $CHUNKUNROLL:ident, $CHUNKMEMSET:ident, $CHUNKMEMSET_SAFE:ident,
-     [$($dist:literal => $chunkmemset:ident),*]) => {
-        /* Returns the chunk size */
-        $(#[$target])*
-        pub unsafe fn $CHUNKSIZE() -> u32 {
-            size_of::<chunk_t>() as u32
-        }
-
+macro_rules! chunkcopy_tpl {
+    ($(#[$target:meta])* $CHUNKCOPY:ident) => {
         /* Behave like memcpy, but assume that it's OK to overwrite at least
            chunk_t bytes of output even if the length is shorter than this,
            that the length is non-zero, and that `from` lags `out` by at least
@@ -40,7 +33,12 @@ macro_rules! chunkset_tpl {
             }
             out
         }
+    };
+}
+pub(crate) use chunkcopy_tpl;
 
+macro_rules! chunkunroll_tpl {
+    ($(#[$target:meta])* $CHUNKUNROLL:ident) => {
         /* Perform short copies until distance can be rewritten as being at least
            sizeof chunk_t.
 
@@ -62,6 +60,45 @@ macro_rules! chunkset_tpl {
             }
             out
         }
+    };
+}
+pub(crate) use chunkunroll_tpl;
+
+macro_rules! get_chunk_mag_tpl {
+    () => {
+        /* Loads a magazine to feed into memory of the pattern */
+        #[inline]
+        unsafe fn GET_CHUNK_MAG(buf: *mut u8, chunk_rem: &mut u32, dist: u32) -> chunk_t {
+            /* This code takes string of length dist from "from" and repeats
+             * it for as many times as can fit in a chunk_t (vector register) */
+            let mut cpy_dist: u32;
+            let mut bytes_remaining: u32 = size_of::<chunk_t>() as u32;
+            let mut chunk_load: chunk_t = core::mem::zeroed();
+            let mut cur_chunk: *mut u8 = &raw mut chunk_load as *mut u8;
+            while bytes_remaining != 0 {
+                cpy_dist = MIN!(dist, bytes_remaining);
+                copy_nonoverlapping(buf, cur_chunk, cpy_dist as usize);
+                bytes_remaining -= cpy_dist;
+                cur_chunk = cur_chunk.add(cpy_dist as usize);
+                /* This allows us to bypass an expensive integer division since we're effectively
+                 * counting in this loop, anyway */
+                *chunk_rem = cpy_dist;
+            }
+
+            chunk_load
+        }
+    };
+}
+pub(crate) use get_chunk_mag_tpl;
+
+macro_rules! chunkset_tpl {
+    ($(#[$target:meta])* $CHUNKSIZE:ident, $CHUNKCOPY:ident, $CHUNKMEMSET:ident, $CHUNKMEMSET_SAFE:ident,
+     [$($dist:literal => $chunkmemset:ident),*]) => {
+        /* Returns the chunk size */
+        $(#[$target])*
+        pub unsafe fn $CHUNKSIZE() -> u32 {
+            size_of::<chunk_t>() as u32
+        }
 
         /* Copy DIST bytes from OUT - DIST into OUT + DIST * k, for 0 <= k < LEN/DIST.
            Return OUT + LEN. */
@@ -70,6 +107,11 @@ macro_rules! chunkset_tpl {
             /* Debug performance related issues when len < sizeof(uint64_t):
                Assert!(len >= size_of::<u64>() as c_uint, c"chunkmemset should be called on larger chunks"); */
             Assert!(dist > 0, c"chunkmemset cannot have a distance 0");
+            /* Only AVX2 */
+            #[cfg(all(feature = "x86_sse41", feature = "x86_sse2"))]
+            if CHUNK_SIZE == 32 && len <= 16 {
+                return crate::cpu_features::chunkmemset_sse41(out, dist, len);
+            }
 
             let from: *mut u8 = out.wrapping_sub(dist as usize);
 
@@ -87,24 +129,7 @@ macro_rules! chunkset_tpl {
             match dist {
                 $($dist => $chunkmemset(from, &mut chunk_load),)*
                 _ if dist as usize == size_of::<chunk_t>() => loadchunk(from, &mut chunk_load),
-                _ => {
-                    /* This code takes string of length dist from "from" and repeats
-                     * it for as many times as can fit in a chunk_t (vector register) */
-                    let mut cpy_dist: u32;
-                    let mut bytes_remaining: u32 = size_of::<chunk_t>() as u32;
-                    let mut cur_chunk: *mut u8 = &raw mut chunk_load as *mut u8;
-                    while bytes_remaining != 0 {
-                        cpy_dist = MIN!(dist, bytes_remaining);
-                        copy_nonoverlapping(from, cur_chunk, cpy_dist as usize);
-                        bytes_remaining -= cpy_dist;
-                        cur_chunk = cur_chunk.add(cpy_dist as usize);
-                        /* This allows us to bypass an expensive integer division since we're effectively
-                         * counting in this loop, anyway. However, we may have to derive a similarly
-                         * sensible solution for if we use a permutation table that allows us to construct
-                         * this vector in one load and one permute instruction */
-                        chunk_mod = cpy_dist;
-                    }
-                }
+                _ => chunk_load = GET_CHUNK_MAG(from, &mut chunk_mod, dist),
             }
 
             /* If we're lucky enough and dist happens to be an even modulus of our vector length,
