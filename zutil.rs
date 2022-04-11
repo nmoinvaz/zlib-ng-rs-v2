@@ -87,7 +87,7 @@ pub const OS_CODE: c_int = 19;
 #[cfg(not(any(windows, target_vendor = "apple")))]
 pub const OS_CODE: c_int = 3; /* assume Unix */
 
-         /* functions */
+         /* memory allocation functions */
 
 pub unsafe fn errno() -> *mut c_int {
     unsafe extern "C" {
@@ -105,12 +105,12 @@ pub type zng_cfree_func = unsafe extern "C" fn(opaque: *mut c_void, ptr: *mut c_
 
 macro_rules! ZALLOC {
     ($strm:expr, $items:expr, $size:expr) => {
-        $crate::zutil::zng_calloc_aligned((*$strm).zalloc.unwrap(), (*$strm).opaque, $items as core::ffi::c_uint, $size as core::ffi::c_uint, 64)
+        $crate::zutil::zng_alloc_aligned((*$strm).zalloc.unwrap(), (*$strm).opaque, $items as core::ffi::c_uint, $size as core::ffi::c_uint, 64)
     };
 }
 macro_rules! ZFREE {
     ($strm:expr, $addr:expr) => {
-        $crate::zutil::zng_cfree_aligned((*$strm).zfree.unwrap(), (*$strm).opaque, $addr as *mut core::ffi::c_void)
+        $crate::zutil::zng_free_aligned((*$strm).zfree.unwrap(), (*$strm).opaque, $addr as *mut core::ffi::c_void)
     };
 }
 macro_rules! TRY_FREE {
@@ -230,7 +230,7 @@ pub unsafe extern "C" fn zng_cfree(opaque: *mut c_void, ptr: *mut c_void) {
 
 /* Since we support custom memory allocators, some which might not align memory as we expect,
  * we have to ask for extra memory and return an aligned pointer. */
-pub unsafe fn zng_calloc_aligned(zalloc: zng_calloc_func, opaque: *mut c_void, items: c_uint, size: c_uint, align: c_uint) -> *mut c_void {
+pub unsafe fn zng_alloc_aligned(zalloc: zng_calloc_func, opaque: *mut c_void, items: c_uint, size: c_uint, align: c_uint) -> *mut c_void {
     let mut return_ptr: usize;
     let original_ptr: usize;
     let (alloc_size, align_diff): (u32, u32);
@@ -263,7 +263,7 @@ pub unsafe fn zng_calloc_aligned(zalloc: zng_calloc_func, opaque: *mut c_void, i
     ptr.with_addr(return_ptr)
 }
 
-pub unsafe fn zng_cfree_aligned(zfree: zng_cfree_func, opaque: *mut c_void, ptr: *mut c_void) {
+pub unsafe fn zng_free_aligned(zfree: zng_cfree_func, opaque: *mut c_void, ptr: *mut c_void) {
     /* If no custom cfree function used then call zlib-ng's aligned cfree */
     if fn_addr_eq(zfree, zng_cfree as zng_cfree_func) {
         zng_cfree(opaque, ptr);
