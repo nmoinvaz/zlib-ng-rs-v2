@@ -20,7 +20,7 @@ use crate::inftrees::{codetype::*, *};
 use crate::zbuild::z_size_t;
 use crate::zutil::*;
 use core::ffi::{c_char, c_int, c_long, c_uchar, c_uint, c_ulong};
-use core::ptr::{copy_nonoverlapping, null, null_mut, write_bytes};
+use core::ptr::{copy_nonoverlapping, null, null_mut};
 use inflate_mode::*;
 
 /* define the no_gzip feature when compiling if you want to disable gzip header and trailer decoding by inflate().
@@ -372,7 +372,6 @@ pub unsafe fn inflate_ensure_window(state: *mut inflate_state) -> c_int {
         if (*state).window.is_null() {
             return Z_MEM_ERROR;
         }
-        write_bytes((*state).window.add(wsize as usize), 0, (*state).chunksize as usize);
     }
 
     /* if window not in use yet, initialize */
