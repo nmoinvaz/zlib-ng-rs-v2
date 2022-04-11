@@ -1,4 +1,4 @@
-/* test_aligned_alloc.rs - Test zng_calloc_aligned and zng_cfree_aligned */
+/* test_aligned_alloc.rs - Test zng_alloc_aligned and zng_free_aligned */
 
 use std::ffi::{c_uint, c_void};
 use std::ptr::null_mut;
@@ -38,9 +38,9 @@ unsafe extern "C" fn zng_cfree_unaligned(opaque: *mut c_void, ptr: *mut c_void) 
 #[test]
 fn zalloc_aligned_64() {
     unsafe {
-        let return_ptr = zng_calloc_aligned(zng_calloc_unaligned, null_mut(), 1, 100, 64);
+        let return_ptr = zng_alloc_aligned(zng_calloc_unaligned, null_mut(), 1, 100, 64);
         assert!(!return_ptr.is_null());
         assert_eq!(return_ptr as isize % 64, 0);
-        zng_cfree_aligned(zng_cfree_unaligned, null_mut(), return_ptr);
+        zng_free_aligned(zng_cfree_unaligned, null_mut(), return_ptr);
     }
 }
