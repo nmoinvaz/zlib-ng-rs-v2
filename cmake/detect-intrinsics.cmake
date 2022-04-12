@@ -66,6 +66,10 @@ macro(check_power8_intrinsics)
     check_target_feature(power8-vector HAVE_POWER8_INTRIN)
 endmacro()
 
+macro(check_s390_intrinsics)
+    check_target_feature(vector HAVE_S390_INTRIN)
+endmacro()
+
 macro(check_sse2_intrinsics)
     # Check whether compiler supports SSE2 instrinics
     check_target_feature(sse2 HAVE_SSE2_INTRIN)
