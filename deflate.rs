@@ -515,14 +515,14 @@ pub static deflate_copyright: [u8; 71] = *b" deflate 1.2.11.f Copyright 1995-201
 #[macro_use]
 mod hooks {
     /* Memory management for the deflate state. Useful for allocating arch-specific extension blocks. */
-    macro_rules! ZALLOC_STATE {
-        ($strm:expr, $items:expr, $size:expr) => { ZALLOC!($strm, $items, $size) };
+    macro_rules! ZALLOC_DEFLATE_STATE {
+        ($strm:expr) => { ZALLOC!($strm, 1, size_of::<deflate_state>()) as *mut deflate_state };
     }
     macro_rules! ZFREE_STATE {
         ($strm:expr, $addr:expr) => { ZFREE!($strm, $addr) };
     }
-    macro_rules! ZCOPY_STATE {
-        ($dst:expr, $src:expr, $size:expr) => { copy_nonoverlapping($src as *const c_uchar, $dst as *mut c_uchar, $size) };
+    macro_rules! ZCOPY_DEFLATE_STATE {
+        ($dst:expr, $src:expr) => { copy_nonoverlapping($src as *const c_uchar, $dst as *mut c_uchar, size_of::<deflate_state>()) };
     }
     /* Memory management for the window. Useful for allocation the aligned window. */
     macro_rules! ZALLOC_WINDOW {
@@ -721,7 +721,7 @@ pub unsafe extern "C" fn deflateInit2_(
         windowBits = 9; /* until 256-byte window bug fixed */
     }
 
-    s = ZALLOC_STATE!(strm, 1, size_of::<deflate_state>()) as *mut deflate_state;
+    s = ZALLOC_DEFLATE_STATE!(strm);
     if s.is_null() {
         return Z_MEM_ERROR;
     }
@@ -1626,12 +1626,12 @@ pub unsafe extern "C" fn deflateCopy(dest: *mut z_stream, source: *mut z_stream)
 
     copy_nonoverlapping(source as *const c_uchar, dest as *mut c_uchar, size_of::<z_stream>());
 
-    ds = ZALLOC_STATE!(dest, 1, size_of::<deflate_state>()) as *mut deflate_state;
+    ds = ZALLOC_DEFLATE_STATE!(dest);
     if ds.is_null() {
         return Z_MEM_ERROR;
     }
     (*dest).state = ds as *mut internal_state;
-    ZCOPY_STATE!(ds, ss, size_of::<deflate_state>());
+    ZCOPY_DEFLATE_STATE!(ds, ss);
     (*ds).strm = dest;
 
     let window_padding: u32 = if cfg!(feature = "x86_pclmulqdq_crc") { 8 } else { 0 };
