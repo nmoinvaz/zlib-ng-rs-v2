@@ -29,8 +29,18 @@ pub enum dfltcc_inflate_action {
     DFLTCC_INFLATE_SOFTWARE,
 }
 
+macro_rules! ZALLOC_INFLATE_STATE {
+    ($strm:expr) => { dfltcc_alloc_inflate_state($strm) };
+}
+pub(crate) use ZALLOC_INFLATE_STATE;
+
+macro_rules! ZCOPY_INFLATE_STATE {
+    ($dst:expr, $src:expr) => { dfltcc_copy_inflate_state($dst, $src) };
+}
+pub(crate) use ZCOPY_INFLATE_STATE;
+
 macro_rules! INFLATE_RESET_KEEP_HOOK {
-    ($strm:expr) => { dfltcc_reset($strm, size_of::<inflate_state>() as c_uint) };
+    ($strm:expr) => { dfltcc_reset_inflate_state($strm) };
 }
 pub(crate) use INFLATE_RESET_KEEP_HOOK;
 
@@ -86,6 +96,21 @@ macro_rules! INFLATE_SYNC_POINT_HOOK {
     };
 }
 pub(crate) use INFLATE_SYNC_POINT_HOOK;
+
+pub unsafe fn dfltcc_alloc_inflate_state(strm: *mut z_stream) -> *mut inflate_state {
+    dfltcc_alloc_state(strm, size_of::<inflate_state>() as c_uint, size_of::<dfltcc_state>() as c_uint) as *mut inflate_state
+}
+
+pub unsafe fn dfltcc_reset_inflate_state(strm: *mut z_stream) {
+    let state = (*strm).state as *mut inflate_state;
+    let dfltcc_state = GET_DFLTCC_STATE!(state);
+
+    dfltcc_reset_state(dfltcc_state);
+}
+
+pub unsafe fn dfltcc_copy_inflate_state(dst: *mut inflate_state, src: *const inflate_state) {
+    dfltcc_copy_state(dst as *mut c_void, src as *const c_void, size_of::<inflate_state>() as c_uint, size_of::<dfltcc_state>() as c_uint);
+}
 
 pub unsafe fn dfltcc_can_inflate(strm: *mut z_stream) -> bool {
     let state = (*strm).state as *mut inflate_state;

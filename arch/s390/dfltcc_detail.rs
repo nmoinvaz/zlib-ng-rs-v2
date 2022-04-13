@@ -1,6 +1,8 @@
+use crate::zutil::*;
 use core::arch::asm;
-use core::ffi::{c_char, c_int, c_uchar, c_void};
-use core::ptr::{null, null_mut};
+use core::ffi::{c_char, c_int, c_uchar, c_uint, c_void};
+use core::mem::zeroed;
+use core::ptr::{copy, copy_nonoverlapping, null, null_mut};
 use std::io::Write;
 
 /*
@@ -98,6 +100,20 @@ pub unsafe fn clear_bit(bits: *mut u8, n: c_int) {
     *bits.add((n / 8) as usize) &= !(1 << (7 - (n % 8)));
 }
 
+#[inline]
+pub unsafe fn is_dfltcc_enabled() -> bool {
+    let mut facilities = [0u64; (DFLTCC_FACILITY / 64) as usize + 1];
+
+    /* STFLE is supported since z9-109 and only in z/Architecture mode. When
+     * compiling with -m31, gcc defaults to ESA mode, however, since the kernel
+     * is 64-bit, it's always z/Architecture mode at runtime.
+     */
+    asm!("stfle 0({facilities})",
+         facilities = in(reg_addr) facilities.as_mut_ptr(),
+         inout("r0") facilities.len() - 1 => _);
+    is_bit_set(facilities.as_ptr() as *const u8, DFLTCC_FACILITY)
+}
+
 pub const DFLTCC_FMT0: c_int = 0;
 
 /*
@@ -184,10 +200,6 @@ pub unsafe fn oesc_msg(buf: *mut [u8; 64], oesc: u32) -> *const c_char {
 pub struct dfltcc_state {
     pub param: dfltcc_param_v0,        /* Parameter block. */
     pub af: dfltcc_qaf_param,          /* Available functions. */
-    pub level_mask: u16,               /* Levels on which to use DFLTCC */
-    pub block_size: u32,               /* New block each X bytes */
-    pub block_threshold: usize,        /* New block after total_in > X */
-    pub dht_threshold: u32,            /* New block only if avail_in >= X */
     pub msg: [u8; 64],                 /* Buffer for strm->msg */
 }
 
@@ -204,3 +216,29 @@ macro_rules! GET_DFLTCC_STATE {
     };
 }
 pub(crate) use GET_DFLTCC_STATE;
+
+#[inline]
+pub unsafe fn dfltcc_alloc_state(strm: *mut z_stream, size: c_uint, extension_size: c_uint) -> *mut c_void {
+    ZALLOC!(strm, 1, ALIGN_UP!(size, 8) + extension_size as usize)
+}
+
+#[inline]
+pub unsafe fn dfltcc_reset_state(dfltcc_state: *mut dfltcc_state) {
+    /* Initialize available functions */
+    if is_dfltcc_enabled() {
+        dfltcc(DFLTCC_QAF, &raw mut (*dfltcc_state).param as *mut c_void, null_mut(), null_mut(), null_mut(), null_mut(), null_mut());
+        copy(&raw const (*dfltcc_state).param as *const dfltcc_qaf_param, &raw mut (*dfltcc_state).af, 1);
+    } else {
+        (*dfltcc_state).af = zeroed();
+    }
+
+    /* Initialize parameter block */
+    (*dfltcc_state).param = zeroed();
+    (*dfltcc_state).param.set_nt(1);
+    (*dfltcc_state).param.ribm = DFLTCC_RIBM;
+}
+
+#[inline]
+pub unsafe fn dfltcc_copy_state(dst: *mut c_void, src: *const c_void, size: c_uint, extension_size: c_uint) {
+    copy_nonoverlapping(src as *const u8, dst as *mut u8, ALIGN_UP!(size, 8) + extension_size as usize);
+}

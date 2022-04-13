@@ -53,7 +53,7 @@ pub unsafe extern "C" fn inflateBackInit_(
     if (*strm).zfree.is_none() {
         (*strm).zfree = Some(zng_cfree);
     }
-    state = ZALLOC_STATE!(strm, 1, size_of::<inflate_state>()) as *mut inflate_state;
+    state = ZALLOC_INFLATE_STATE!(strm);
     if state.is_null() {
         return Z_MEM_ERROR;
     }
