@@ -304,7 +304,7 @@ pub unsafe extern "C" fn inflateInit2_(
     if (*strm).zfree.is_none() {
         (*strm).zfree = Some(zng_cfree);
     }
-    state = ZALLOC_STATE!(strm, 1, size_of::<inflate_state>()) as *mut inflate_state;
+    state = ZALLOC_INFLATE_STATE!(strm);
     if state.is_null() {
         return Z_MEM_ERROR;
     }
@@ -1585,7 +1585,7 @@ pub unsafe extern "C" fn inflateCopy(dest: *mut z_stream, source: *mut z_stream)
     state = (*source).state as *mut inflate_state;
 
     /* allocate space */
-    copy = ZALLOC_STATE!(source, 1, size_of::<inflate_state>()) as *mut inflate_state;
+    copy = ZALLOC_INFLATE_STATE!(source);
     if copy.is_null() {
         return Z_MEM_ERROR;
     }
@@ -1601,7 +1601,7 @@ pub unsafe extern "C" fn inflateCopy(dest: *mut z_stream, source: *mut z_stream)
 
     /* copy state */
     copy_nonoverlapping(source as *const c_uchar, dest as *mut c_uchar, size_of::<z_stream>());
-    ZCOPY_STATE!(copy, state, size_of::<inflate_state>());
+    ZCOPY_INFLATE_STATE!(copy, state);
     (*copy).strm = dest;
     let codes = &raw const (*state).codes as usize;
     let copied = &raw mut (*copy).codes as *mut u8;
