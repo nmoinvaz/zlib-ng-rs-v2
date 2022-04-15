@@ -266,7 +266,7 @@ unsafe fn crc32_fold_reset_stub(crc: *mut crc32_fold) -> u32 {
     cpu_check_features();
     #[cfg(feature = "x86_pclmulqdq_crc")]
     if x86_cpu_has_pclmulqdq != 0 {
-        table.crc32_fold_reset = crc32_fold_reset_pclmulqdq;
+        table.crc32_fold_reset = crc32_fold_pclmulqdq_reset;
     }
     functable.set(table);
     (table.crc32_fold_reset)(crc)
@@ -278,7 +278,7 @@ unsafe fn crc32_fold_copy_stub(crc: *mut crc32_fold, dst: *mut u8, src: *const u
     cpu_check_features();
     #[cfg(feature = "x86_pclmulqdq_crc")]
     if x86_cpu_has_pclmulqdq != 0 {
-        table.crc32_fold_copy = crc32_fold_copy_pclmulqdq;
+        table.crc32_fold_copy = crc32_fold_pclmulqdq_copy;
     }
     functable.set(table);
     (table.crc32_fold_copy)(crc, dst, src, len);
@@ -302,7 +302,7 @@ unsafe fn crc32_fold_final_stub(crc: *mut crc32_fold) -> u32 {
     cpu_check_features();
     #[cfg(feature = "x86_pclmulqdq_crc")]
     if x86_cpu_has_pclmulqdq != 0 {
-        table.crc32_fold_final = crc32_fold_final_pclmulqdq;
+        table.crc32_fold_final = crc32_fold_pclmulqdq_final;
     }
     functable.set(table);
     (table.crc32_fold_final)(crc)
