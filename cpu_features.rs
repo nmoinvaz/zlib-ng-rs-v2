@@ -45,7 +45,7 @@ pub use crate::adler32_avx512_vnni::adler32_fold_copy_avx512_vnni;
 
 /* CRC32 folding */
 #[cfg(feature = "x86_pclmulqdq_crc")]
-pub use crate::crc32_fold_pclmulqdq::{crc32_fold_copy_pclmulqdq, crc32_fold_final_pclmulqdq, crc32_fold_pclmulqdq, crc32_fold_reset_pclmulqdq, crc32_pclmulqdq};
+pub use crate::crc32_fold_pclmulqdq::{crc32_fold_pclmulqdq, crc32_fold_pclmulqdq_copy, crc32_fold_pclmulqdq_final, crc32_fold_pclmulqdq_reset, crc32_pclmulqdq};
 
 /* memory chunking */
 pub use crate::chunkset::*;
