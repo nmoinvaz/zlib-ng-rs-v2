@@ -6,8 +6,8 @@ use crate::functable::functable;
 use crate::zutil::*;
 use core::ptr::copy_nonoverlapping;
 
-pub const CRC32_FOLD_BUFFER_SIZE: usize = 16 * 5;
-/* size_of::<__m128i>() * (4 folds & 1 partial fold) */
+pub const CRC32_FOLD_BUFFER_SIZE: usize = 16 * 4;
+/* size_of::<__m128i>() * (4 folds) */
 
 #[repr(C)]
 #[derive(Clone, Copy)]
