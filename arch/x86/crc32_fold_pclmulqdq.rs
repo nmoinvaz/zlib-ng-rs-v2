@@ -19,8 +19,9 @@
 
 use crate::cpu_features::crc32_braid;
 use crate::crc32_fold::crc32_fold;
+use crate::crc32_fold_pclmulqdq_tpl::crc32_fold_pclmulqdq_tpl;
 #[cfg(feature = "x86_vpclmulqdq_crc")]
-use crate::crc32_fold_vpclmulqdq::{fold_16_vpclmulqdq, fold_16_vpclmulqdq_nocp};
+use crate::crc32_fold_vpclmulqdq::{fold_16_vpclmulqdq, fold_16_vpclmulqdq_copy};
 #[cfg(feature = "x86_vpclmulqdq_crc")]
 use crate::x86_features::{x86_cpu_has_avx512, x86_cpu_has_vpclmulqdq};
 #[cfg(target_arch = "x86")]
@@ -308,156 +309,12 @@ unsafe fn crc32_fold_save(fold: *mut __m128i, fold0: __m128i, fold1: __m128i, fo
     _mm_storeu_si128(fold.add(3), fold3);
 }
 
-#[inline]
 #[target_feature(enable = "pclmulqdq,sse4.2")]
-unsafe fn crc32_fold_save_partial(fold: *mut __m128i, foldp: __m128i) {
-    _mm_store_si128(fold.add(4), foldp);
-}
-
-#[target_feature(enable = "pclmulqdq,sse4.2")]
-pub unsafe fn crc32_fold_reset_pclmulqdq(crc: *mut crc32_fold) -> u32 {
+pub unsafe fn crc32_fold_pclmulqdq_reset(crc: *mut crc32_fold) -> u32 {
     let xmm_crc0: __m128i = _mm_cvtsi32_si128(0x9db42487_u32 as i32);
     let xmm_zero: __m128i = _mm_setzero_si128();
     crc32_fold_save(&raw mut (*crc).fold as *mut __m128i, xmm_crc0, xmm_zero, xmm_zero, xmm_zero);
     0
-}
-
-#[target_feature(enable = "pclmulqdq,sse4.2")]
-pub unsafe fn crc32_fold_copy_pclmulqdq(crc: *mut crc32_fold, mut dst: *mut u8, mut src: *const u8, mut len: usize) {
-    let algn_diff: usize;
-    let (mut xmm_t0, mut xmm_t1, mut xmm_t2, mut xmm_t3) = (_mm_setzero_si128(), _mm_setzero_si128(), _mm_setzero_si128(), _mm_setzero_si128());
-    let (mut xmm_crc0, mut xmm_crc1, mut xmm_crc2, mut xmm_crc3) = (_mm_setzero_si128(), _mm_setzero_si128(), _mm_setzero_si128(), _mm_setzero_si128());
-    let mut xmm_crc_part: __m128i;
-    let mut partial_buf = aligned16([0 as c_uchar; 16]);
-
-    crc32_fold_load(&raw const (*crc).fold as *const __m128i, &mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3);
-
-    'done: {
-        'partial: {
-            if len < 16 {
-                if len == 0 {
-                    return;
-                }
-
-                copy_nonoverlapping(src, &raw mut partial_buf.0 as *mut c_uchar, len);
-                xmm_crc_part = _mm_load_si128(&raw const partial_buf.0 as *const __m128i);
-                copy_nonoverlapping(&raw const partial_buf.0 as *const c_uchar, dst, len);
-                break 'partial;
-            }
-
-            algn_diff = (16 - (src as usize & 0xF)) & 0xF;
-            if algn_diff != 0 {
-                xmm_crc_part = _mm_loadu_si128(src as *const __m128i);
-                _mm_storeu_si128(dst as *mut __m128i, xmm_crc_part);
-
-                dst = dst.add(algn_diff);
-                src = src.add(algn_diff);
-                len -= algn_diff;
-
-                partial_fold(algn_diff, &mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3, &mut xmm_crc_part);
-            } else {
-                xmm_crc_part = _mm_setzero_si128();
-            }
-
-            #[cfg(feature = "x86_vpclmulqdq_crc")]
-            if x86_cpu_has_vpclmulqdq != 0 && x86_cpu_has_avx512 != 0 && len >= 256 {
-                let n: usize = fold_16_vpclmulqdq(&mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3, dst, src, len);
-
-                len -= n;
-                src = src.add(n);
-                dst = dst.add(n);
-            }
-
-            while len >= 64 {
-                crc32_fold_load(src as *const __m128i, &mut xmm_t0, &mut xmm_t1, &mut xmm_t2, &mut xmm_t3);
-
-                fold_4(&mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3);
-
-                crc32_fold_save(dst as *mut __m128i, xmm_t0, xmm_t1, xmm_t2, xmm_t3);
-
-                xmm_crc0 = _mm_xor_si128(xmm_crc0, xmm_t0);
-                xmm_crc1 = _mm_xor_si128(xmm_crc1, xmm_t1);
-                xmm_crc2 = _mm_xor_si128(xmm_crc2, xmm_t2);
-                xmm_crc3 = _mm_xor_si128(xmm_crc3, xmm_t3);
-
-                src = src.add(64);
-                dst = dst.add(64);
-                len -= 64;
-            }
-
-            /*
-             * len = num bytes left - 64
-             */
-            if len >= 48 {
-                xmm_t0 = _mm_load_si128(src as *const __m128i);
-                xmm_t1 = _mm_load_si128((src as *const __m128i).add(1));
-                xmm_t2 = _mm_load_si128((src as *const __m128i).add(2));
-
-                fold_3(&mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3);
-
-                _mm_storeu_si128(dst as *mut __m128i, xmm_t0);
-                _mm_storeu_si128((dst as *mut __m128i).add(1), xmm_t1);
-                _mm_storeu_si128((dst as *mut __m128i).add(2), xmm_t2);
-
-                xmm_crc1 = _mm_xor_si128(xmm_crc1, xmm_t0);
-                xmm_crc2 = _mm_xor_si128(xmm_crc2, xmm_t1);
-                xmm_crc3 = _mm_xor_si128(xmm_crc3, xmm_t2);
-                len -= 48;
-                if len == 0 {
-                    break 'done;
-                }
-
-                dst = dst.add(48);
-                copy_nonoverlapping((src as *const __m128i).add(3) as *const c_uchar, &raw mut xmm_crc_part as *mut c_uchar, len);
-            } else if len >= 32 {
-                xmm_t0 = _mm_load_si128(src as *const __m128i);
-                xmm_t1 = _mm_load_si128((src as *const __m128i).add(1));
-
-                fold_2(&mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3);
-
-                _mm_storeu_si128(dst as *mut __m128i, xmm_t0);
-                _mm_storeu_si128((dst as *mut __m128i).add(1), xmm_t1);
-
-                xmm_crc2 = _mm_xor_si128(xmm_crc2, xmm_t0);
-                xmm_crc3 = _mm_xor_si128(xmm_crc3, xmm_t1);
-
-                len -= 32;
-                if len == 0 {
-                    break 'done;
-                }
-
-                dst = dst.add(32);
-                copy_nonoverlapping((src as *const __m128i).add(2) as *const c_uchar, &raw mut xmm_crc_part as *mut c_uchar, len);
-            } else if len >= 16 {
-                xmm_t0 = _mm_load_si128(src as *const __m128i);
-
-                fold_1(&mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3);
-
-                _mm_storeu_si128(dst as *mut __m128i, xmm_t0);
-
-                xmm_crc3 = _mm_xor_si128(xmm_crc3, xmm_t0);
-
-                len -= 16;
-                if len == 0 {
-                    break 'done;
-                }
-
-                dst = dst.add(16);
-                copy_nonoverlapping((src as *const __m128i).add(1) as *const c_uchar, &raw mut xmm_crc_part as *mut c_uchar, len);
-            } else {
-                if len == 0 {
-                    break 'done;
-                }
-                copy_nonoverlapping(src, &raw mut xmm_crc_part as *mut c_uchar, len);
-            }
-
-            _mm_storeu_si128(&raw mut partial_buf.0 as *mut __m128i, xmm_crc_part);
-            copy_nonoverlapping(&raw const partial_buf.0 as *const c_uchar, dst, len);
-        }
-        partial_fold(len, &mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3, &mut xmm_crc_part);
-    }
-    crc32_fold_save(&raw mut (*crc).fold as *mut __m128i, xmm_crc0, xmm_crc1, xmm_crc2, xmm_crc3);
-    crc32_fold_save_partial(&raw mut (*crc).fold as *mut __m128i, xmm_crc_part);
 }
 
 macro_rules! ONCE {
@@ -472,125 +329,8 @@ macro_rules! XOR_INITIAL {
     ($where:ident, $xmm_initial:ident, $first:ident) => { ONCE!($first, $where = _mm_xor_si128($where, $xmm_initial)) };
 }
 
-#[target_feature(enable = "pclmulqdq,sse4.2")]
-pub unsafe fn crc32_fold_pclmulqdq(crc: *mut crc32_fold, mut src: *const u8, mut len: usize, init_crc: u32) {
-    let algn_diff: usize;
-    let (mut xmm_t0, mut xmm_t1, mut xmm_t2, mut xmm_t3) = (_mm_setzero_si128(), _mm_setzero_si128(), _mm_setzero_si128(), _mm_setzero_si128());
-    let (mut xmm_crc0, mut xmm_crc1, mut xmm_crc2, mut xmm_crc3) = (_mm_setzero_si128(), _mm_setzero_si128(), _mm_setzero_si128(), _mm_setzero_si128());
-    let mut xmm_crc_part: __m128i;
-    let xmm_initial: __m128i = _mm_cvtsi32_si128(init_crc as i32);
-    xmm_crc_part = _mm_setzero_si128();
-    let mut first: i32 = (init_crc != 0) as i32;
-
-    /* Technically the CRC functions don't even call this for input < 64, but a bare minimum of 31
-     * bytes of input is needed for the aligning load that occurs.  If there's an initial CRC, to
-     * carry it forward through the folded CRC there must be 16 - src % 16 + 16 bytes available, which
-     * by definition can be up to 15 bytes + one full vector load. */
-    debug_assert!(len >= 31 || first == 0);
-    crc32_fold_load(&raw const (*crc).fold as *const __m128i, &mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3);
-
-    'partial_nocpy: {
-        if len < 16 {
-            break 'partial_nocpy;
-        }
-
-        algn_diff = (16 - (src as usize & 0xF)) & 0xF;
-        if algn_diff != 0 {
-            if algn_diff >= 4 || init_crc == 0 {
-                xmm_crc_part = _mm_loadu_si128(src as *const __m128i);
-
-                src = src.add(algn_diff);
-                len -= algn_diff;
-
-                XOR_INITIAL!(xmm_crc_part, xmm_initial, first);
-                partial_fold(algn_diff, &mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3, &mut xmm_crc_part);
-            } else {
-                xmm_t0 = _mm_loadu_si128(src as *const __m128i);
-                xmm_crc_part = _mm_loadu_si128((src as *const __m128i).add(1));
-                XOR_INITIAL!(xmm_t0, xmm_initial, first);
-                fold_1(&mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3);
-                xmm_crc3 = _mm_xor_si128(xmm_crc3, xmm_t0);
-                partial_fold(algn_diff, &mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3, &mut xmm_crc_part);
-
-                src = src.add(algn_diff + 16);
-                len -= algn_diff + 16;
-            }
-
-            xmm_crc_part = _mm_setzero_si128();
-        }
-
-        #[cfg(feature = "x86_vpclmulqdq_crc")]
-        if x86_cpu_has_vpclmulqdq != 0 && x86_cpu_has_avx512 != 0 && len >= 256 {
-            let n: usize = fold_16_vpclmulqdq_nocp(&mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3, src, len,
-                xmm_initial, first);
-            first = 0;
-
-            len -= n;
-            src = src.add(n);
-        }
-
-        while len >= 64 {
-            crc32_fold_load(src as *const __m128i, &mut xmm_t0, &mut xmm_t1, &mut xmm_t2, &mut xmm_t3);
-            XOR_INITIAL!(xmm_t0, xmm_initial, first);
-            fold_4(&mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3);
-
-            xmm_crc0 = _mm_xor_si128(xmm_crc0, xmm_t0);
-            xmm_crc1 = _mm_xor_si128(xmm_crc1, xmm_t1);
-            xmm_crc2 = _mm_xor_si128(xmm_crc2, xmm_t2);
-            xmm_crc3 = _mm_xor_si128(xmm_crc3, xmm_t3);
-
-            src = src.add(64);
-            len -= 64;
-        }
-
-        /*
-         * len = num bytes left - 64
-         */
-        if len >= 48 {
-            xmm_t0 = _mm_load_si128(src as *const __m128i);
-            xmm_t1 = _mm_load_si128((src as *const __m128i).add(1));
-            xmm_t2 = _mm_load_si128((src as *const __m128i).add(2));
-            XOR_INITIAL!(xmm_t0, xmm_initial, first);
-
-            fold_3(&mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3);
-
-            xmm_crc1 = _mm_xor_si128(xmm_crc1, xmm_t0);
-            xmm_crc2 = _mm_xor_si128(xmm_crc2, xmm_t1);
-            xmm_crc3 = _mm_xor_si128(xmm_crc3, xmm_t2);
-            len -= 48;
-            src = src.add(48);
-        } else if len >= 32 {
-            xmm_t0 = _mm_load_si128(src as *const __m128i);
-            xmm_t1 = _mm_load_si128((src as *const __m128i).add(1));
-            XOR_INITIAL!(xmm_t0, xmm_initial, first);
-
-            fold_2(&mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3);
-
-            xmm_crc2 = _mm_xor_si128(xmm_crc2, xmm_t0);
-            xmm_crc3 = _mm_xor_si128(xmm_crc3, xmm_t1);
-
-            len -= 32;
-            src = src.add(32);
-        } else if len >= 16 {
-            xmm_t0 = _mm_load_si128(src as *const __m128i);
-            XOR_INITIAL!(xmm_t0, xmm_initial, first);
-
-            fold_1(&mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3);
-
-            xmm_crc3 = _mm_xor_si128(xmm_crc3, xmm_t0);
-
-            len -= 16;
-            src = src.add(16);
-        }
-    }
-
-    if len != 0 {
-        copy_nonoverlapping(src, &raw mut xmm_crc_part as *mut u8, len);
-        partial_fold(len, &mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3, &mut xmm_crc_part);
-    }
-
-    crc32_fold_save(&raw mut (*crc).fold as *mut __m128i, xmm_crc0, xmm_crc1, xmm_crc2, xmm_crc3);
-}
+crc32_fold_pclmulqdq_tpl!(crc32_fold_pclmulqdq, (), (init_crc, xmm_initial, first));
+crc32_fold_pclmulqdq_tpl!(crc32_fold_pclmulqdq_copy, (dst, partial_buf), ());
 
 static crc_k: aligned16<[c_uint; 12]> = aligned16([
     0xccaa009e, 0x00000000, /* rk1 */
@@ -610,7 +350,7 @@ static crc_mask2: aligned16<[c_uint; 4]> = aligned16([
 ]);
 
 #[target_feature(enable = "pclmulqdq,sse4.2")]
-pub unsafe fn crc32_fold_final_pclmulqdq(crc: *mut crc32_fold) -> u32 {
+pub unsafe fn crc32_fold_pclmulqdq_final(crc: *mut crc32_fold) -> u32 {
     let xmm_mask: __m128i = _mm_load_si128(&raw const crc_mask.0 as *const __m128i);
     let xmm_mask2: __m128i = _mm_load_si128(&raw const crc_mask2.0 as *const __m128i);
     let (mut xmm_crc0, mut xmm_crc1, mut xmm_crc2, mut xmm_crc3) = (_mm_setzero_si128(), _mm_setzero_si128(), _mm_setzero_si128(), _mm_setzero_si128());
@@ -689,7 +429,7 @@ pub unsafe fn crc32_pclmulqdq(crc32: u32, buf: *const c_uchar, len: u64) -> u32 
     #[repr(C, align(16))]
     struct aligned(crc32_fold);
     let mut crc_state: aligned = core::mem::zeroed();
-    crc32_fold_reset_pclmulqdq(&mut crc_state.0);
+    crc32_fold_pclmulqdq_reset(&mut crc_state.0);
     crc32_fold_pclmulqdq(&mut crc_state.0, buf, len as usize, crc32);
-    crc32_fold_final_pclmulqdq(&mut crc_state.0)
+    crc32_fold_pclmulqdq_final(&mut crc_state.0)
 }
