@@ -150,6 +150,10 @@ unsafe fn longest_match_stub(s: *mut deflate_state, cur_match: Pos) -> u32 {
     if crate::arm_features::arm_cpu_has_neon != 0 {
         table.longest_match = longest_match_neon;
     }
+    #[cfg(feature = "power9")]
+    if crate::power_features::power_cpu_has_arch_3_00 != 0 {
+        table.longest_match = longest_match_power9;
+    }
 
     functable.set(table);
     (table.longest_match)(s, cur_match)
@@ -182,6 +186,10 @@ unsafe fn longest_match_slow_stub(s: *mut deflate_state, cur_match: Pos) -> u32 
     #[cfg(all(feature = "arm_neon", feature = "have_builtin_ctzll"))]
     if crate::arm_features::arm_cpu_has_neon != 0 {
         table.longest_match_slow = longest_match_slow_neon;
+    }
+    #[cfg(feature = "power9")]
+    if crate::power_features::power_cpu_has_arch_3_00 != 0 {
+        table.longest_match_slow = longest_match_slow_power9;
     }
 
     functable.set(table);
@@ -456,6 +464,10 @@ unsafe fn compare256_stub(src0: *const u8, src1: *const u8) -> u32 {
     #[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", all(feature = "x86_features", target_env = "msvc"))))]
     if x86_cpu_has_avx2 != 0 {
         table.compare256 = compare256_avx2;
+    }
+    #[cfg(feature = "power9")]
+    if crate::power_features::power_cpu_has_arch_3_00 != 0 {
+        table.compare256 = compare256_power9;
     }
 
     functable.set(table);
