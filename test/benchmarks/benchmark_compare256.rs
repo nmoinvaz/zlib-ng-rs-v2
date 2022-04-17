@@ -71,4 +71,6 @@ pub fn register(list: &mut Vec<Benchmark>) {
     BENCHMARK_COMPARE256!(list, avx2, compare256_avx2, x86_cpu_has_avx2);
     #[cfg(all(feature = "arm_neon", feature = "have_builtin_ctzll"))]
     BENCHMARK_COMPARE256!(list, neon, compare256_neon, arm_cpu_has_neon);
+    #[cfg(feature = "power9")]
+    BENCHMARK_COMPARE256!(list, power9, compare256_power9, power_cpu_has_arch_3_00);
 }

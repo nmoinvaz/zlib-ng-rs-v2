@@ -18,9 +18,11 @@ const AT_HWCAP: c_ulong = 16;
 const AT_HWCAP2: c_ulong = 26;
 const PPC_FEATURE_HAS_ALTIVEC: c_ulong = 0x10000000;
 const PPC_FEATURE2_ARCH_2_07: c_ulong = 0x80000000;
+const PPC_FEATURE2_ARCH_3_00: c_ulong = 0x00800000;
 
 pub static mut power_cpu_has_altivec: c_int = 0;
 pub static mut power_cpu_has_arch_2_07: c_int = 0;
+pub static mut power_cpu_has_arch_3_00: c_int = 0;
 
 pub unsafe fn power_check_features() {
     #[cfg(feature = "ppc_features")]
@@ -40,6 +42,9 @@ pub unsafe fn power_check_features() {
 
         if hwcap2 & PPC_FEATURE2_ARCH_2_07 != 0 {
             power_cpu_has_arch_2_07 = 1;
+        }
+        if hwcap2 & PPC_FEATURE2_ARCH_3_00 != 0 {
+            power_cpu_has_arch_3_00 = 1;
         }
     }
 }
