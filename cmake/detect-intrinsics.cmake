@@ -70,6 +70,11 @@ macro(check_s390_intrinsics)
     check_target_feature(vector HAVE_S390_INTRIN)
 endmacro()
 
+macro(check_power9_intrinsics)
+    # Check if we have what we need for POWER9 optimizations
+    check_target_feature(power9-vector HAVE_POWER9_INTRIN)
+endmacro()
+
 macro(check_sse2_intrinsics)
     # Check whether compiler supports SSE2 instrinics
     check_target_feature(sse2 HAVE_SSE2_INTRIN)

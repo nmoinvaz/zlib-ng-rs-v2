@@ -60,6 +60,9 @@ mod compare256_avx2;
 #[cfg(all(feature = "arm_neon", feature = "have_builtin_ctzll"))]
 #[path = "arch/arm/compare256_neon.rs"]
 mod compare256_neon;
+#[cfg(feature = "power9")]
+#[path = "arch/power/compare256_power9.rs"]
+mod compare256_power9;
 #[cfg(all(feature = "x86_sse2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
 #[path = "arch/x86/compare256_sse2.rs"]
 mod compare256_sse2;
