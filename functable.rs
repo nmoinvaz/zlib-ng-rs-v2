@@ -146,6 +146,10 @@ unsafe fn longest_match_stub(s: *mut deflate_state, cur_match: Pos) -> u32 {
     if x86_cpu_has_avx2 != 0 {
         table.longest_match = longest_match_avx2;
     }
+    #[cfg(all(feature = "arm_neon", feature = "have_builtin_ctzll"))]
+    if crate::arm_features::arm_cpu_has_neon != 0 {
+        table.longest_match = longest_match_neon;
+    }
 
     functable.set(table);
     (table.longest_match)(s, cur_match)
@@ -174,6 +178,10 @@ unsafe fn longest_match_slow_stub(s: *mut deflate_state, cur_match: Pos) -> u32 
     #[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", all(feature = "x86_features", target_env = "msvc"))))]
     if x86_cpu_has_avx2 != 0 {
         table.longest_match_slow = longest_match_slow_avx2;
+    }
+    #[cfg(all(feature = "arm_neon", feature = "have_builtin_ctzll"))]
+    if crate::arm_features::arm_cpu_has_neon != 0 {
+        table.longest_match_slow = longest_match_slow_neon;
     }
 
     functable.set(table);
