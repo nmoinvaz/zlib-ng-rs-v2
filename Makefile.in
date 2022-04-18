@@ -82,6 +82,7 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	chunkset_tpl.rs \
 	compare256.rs \
 	arch/x86/compare256_avx2.rs \
+	arch/arm/compare256_neon.rs \
 	arch/x86/compare256_sse2.rs \
 	compress.rs \
 	cpu_features.rs \
