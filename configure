@@ -1058,7 +1058,7 @@ EOF
         if test $NEON_HAS_LD4 -eq 1; then
           CARGOFLAGS="$CARGOFLAGS --features arm_neon_hasld4"
         fi
-        CARGOFLAGS="$CARGOFLAGS --features arm_neon_adler32,arm_neon_chunkset,arm_neon_slidehash"
+        CARGOFLAGS="$CARGOFLAGS --features arm_neon,arm_neon_adler32,arm_neon_chunkset,arm_neon_slidehash"
       fi
     fi;;
   armv8-a | armv8-a+simd)
@@ -1074,7 +1074,7 @@ EOF
         if test $NEON_HAS_LD4 -eq 1; then
           CARGOFLAGS="$CARGOFLAGS --features arm_neon_hasld4"
         fi
-        CARGOFLAGS="$CARGOFLAGS --features arm_neon_adler32,arm_neon_chunkset,arm_neon_slidehash"
+        CARGOFLAGS="$CARGOFLAGS --features arm_neon,arm_neon_adler32,arm_neon_chunkset,arm_neon_slidehash"
       fi
     fi;;
   armv8-a+crc | armv8-a+crc+simd | armv8.[1234]-a | armv8.[1234]-a+simd)
@@ -1095,7 +1095,7 @@ EOF
         if test $NEON_HAS_LD4 -eq 1; then
           CARGOFLAGS="$CARGOFLAGS --features arm_neon_hasld4"
         fi
-        CARGOFLAGS="$CARGOFLAGS --features arm_neon_adler32,arm_neon_chunkset,arm_neon_slidehash"
+        CARGOFLAGS="$CARGOFLAGS --features arm_neon,arm_neon_adler32,arm_neon_chunkset,arm_neon_slidehash"
       fi
     fi;;
   esac;;
@@ -1140,7 +1140,7 @@ EOF
     fi
 
     if test $buildneon -eq 1; then
-      CARGOFLAGS="$CARGOFLAGS --features arm_neon_adler32,arm_neon_chunkset,arm_neon_slidehash"
+      CARGOFLAGS="$CARGOFLAGS --features arm_neon,arm_neon_adler32,arm_neon_chunkset,arm_neon_slidehash"
     fi
   fi;;
 

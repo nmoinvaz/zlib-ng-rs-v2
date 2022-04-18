@@ -69,3 +69,5 @@ TEST_COMPARE256!(unaligned_64, compare256_unaligned_64, (UNALIGNED_OK && UNALIGN
 TEST_COMPARE256!(sse2, compare256_sse2, x86_cpu_has_sse2);
 #[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
 TEST_COMPARE256!(avx2, compare256_avx2, x86_cpu_has_avx2);
+#[cfg(all(feature = "arm_neon", feature = "have_builtin_ctzll"))]
+TEST_COMPARE256!(neon, compare256_neon, arm_cpu_has_neon);
