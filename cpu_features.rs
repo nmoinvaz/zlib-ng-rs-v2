@@ -72,6 +72,8 @@ pub use crate::compare256::compare256_unaligned_64;
 pub use crate::compare256_sse2::compare256_sse2;
 #[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
 pub use crate::compare256_avx2::compare256_avx2;
+#[cfg(all(feature = "arm_neon", feature = "have_builtin_ctzll"))]
+pub use crate::compare256_neon::compare256_neon;
 
 /* insert_string */
 pub use crate::insert_string::insert_string_c;
@@ -91,6 +93,8 @@ pub use crate::compare256::longest_match_unaligned_64;
 pub use crate::compare256_sse2::longest_match_sse2;
 #[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
 pub use crate::compare256_avx2::longest_match_avx2;
+#[cfg(all(feature = "arm_neon", feature = "have_builtin_ctzll"))]
+pub use crate::compare256_neon::longest_match_neon;
 
 /* longest_match_slow */
 pub use crate::compare256::longest_match_slow_c;
@@ -103,6 +107,8 @@ pub use crate::compare256::longest_match_slow_unaligned_64;
 pub use crate::compare256_sse2::longest_match_slow_sse2;
 #[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
 pub use crate::compare256_avx2::longest_match_slow_avx2;
+#[cfg(all(feature = "arm_neon", feature = "have_builtin_ctzll"))]
+pub use crate::compare256_neon::longest_match_slow_neon;
 
 /* quick_insert_string */
 pub use crate::insert_string::quick_insert_string_c;

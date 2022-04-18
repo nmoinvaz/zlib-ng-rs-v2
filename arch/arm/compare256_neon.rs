@@ -1,0 +1,86 @@
+/* compare256_neon.rs - NEON version of compare256
+ * Copyright (C) 2022 Nathan Moinvaziri
+ * For conditions of distribution and use, see copyright notice in zlib.rs
+ */
+
+use crate::deflate::*;
+use crate::fallback_builtins::ctzll;
+use crate::match_tpl::*;
+use crate::zutil::*;
+#[cfg(target_arch = "aarch64")]
+use core::arch::aarch64::*;
+use core::ffi::{c_uchar, c_uint};
+#[cfg(target_arch = "arm")]
+use neon::*;
+
+/* The intrinsics of core::arch::arm are not stable yet, so these leave the vectors to the compiler. */
+#[cfg(target_arch = "arm")]
+mod neon {
+    use core::mem::transmute;
+
+    pub type uint8x16_t = [u8; 16];
+    pub type uint64x2_t = [u64; 2];
+
+    #[inline(always)]
+    pub unsafe fn vld1q_u8(ptr: *const u8) -> uint8x16_t {
+        *(ptr as *const uint8x16_t)
+    }
+
+    #[inline(always)]
+    pub fn veorq_u8(a: uint8x16_t, b: uint8x16_t) -> uint8x16_t {
+        core::array::from_fn(|i| a[i] ^ b[i])
+    }
+
+    #[inline(always)]
+    pub fn vreinterpretq_u64_u8(a: uint8x16_t) -> uint64x2_t {
+        unsafe { transmute(a) }
+    }
+
+    #[inline(always)]
+    pub fn vgetq_lane_u64<const LANE: usize>(v: uint64x2_t) -> u64 {
+        v[LANE]
+    }
+}
+
+#[inline]
+unsafe fn compare256_neon_static(mut src0: *const u8, mut src1: *const u8) -> u32 {
+    let mut len: u32 = 0;
+
+    loop {
+        let (a, b, cmp): (uint8x16_t, uint8x16_t, uint8x16_t);
+        let mut lane: u64;
+
+        a = vld1q_u8(src0);
+        b = vld1q_u8(src1);
+
+        cmp = veorq_u8(a, b);
+
+        lane = vgetq_lane_u64::<0>(vreinterpretq_u64_u8(cmp));
+        if lane != 0 {
+            let match_byte: u32 = ctzll(lane) as u32 / 8;
+            return len + match_byte;
+        }
+        len += 8;
+        lane = vgetq_lane_u64::<1>(vreinterpretq_u64_u8(cmp));
+        if lane != 0 {
+            let match_byte: u32 = ctzll(lane) as u32 / 8;
+            return len + match_byte;
+        }
+        len += 8;
+
+        src0 = src0.add(16);
+        src1 = src1.add(16);
+        if len >= 256 {
+            break;
+        }
+    }
+
+    256
+}
+
+pub unsafe fn compare256_neon(src0: *const u8, src1: *const u8) -> u32 {
+    compare256_neon_static(src0, src1)
+}
+
+match_tpl!(longest_match_neon, compare256_neon_static, false);
+match_tpl!(longest_match_slow_neon, compare256_neon_static, true);
