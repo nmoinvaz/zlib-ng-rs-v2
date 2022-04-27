@@ -67,6 +67,7 @@ fn dictionary_basic() {
                 assert_eq!(d_stream.adler, dict_adler);
                 err = inflateSetDictionary(&mut d_stream, dictionary.as_ptr(),
                     dictionary.len() as c_uint);
+                assert_eq!(d_stream.adler, dict_adler);
             }
             assert_eq!(err, Z_OK);
         }
