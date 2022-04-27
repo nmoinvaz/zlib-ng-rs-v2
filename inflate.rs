@@ -398,7 +398,7 @@ pub unsafe fn inflate_ensure_window(state: *mut inflate_state) -> c_int {
    output will fall in the output data, making match copies simpler and faster.
    The advantage may be dependent on the size of the processor's data caches.
  */
-unsafe fn updatewindow(strm: *mut z_stream, end: *const u8, mut copy: u32) -> i32 {
+unsafe fn updatewindow(strm: *mut z_stream, end: *const u8, mut len: u32, cksum: i32) -> i32 {
     let state: *mut inflate_state;
     let mut dist: u32;
 
@@ -408,16 +408,16 @@ unsafe fn updatewindow(strm: *mut z_stream, end: *const u8, mut copy: u32) -> i3
         return 1;
     }
 
-    /* copy state->wsize or less output bytes into the circular window */
-    if copy >= (*state).wsize {
+    /* len state->wsize or less output bytes into the circular window */
+    if len >= (*state).wsize {
         /* Only do this if the caller specifies to checksum bytes AND the platform requires
          * it (s/390 being the primary exception to this. Also, for now, do the adler checksums
          * if not a gzip based header. The inline adler checksums will come in the near future,
          * possibly the next commit */
-        if INFLATE_NEED_CHECKSUM!(strm) && (*state).wrap & 4 != 0 {
+        if INFLATE_NEED_CHECKSUM!(strm) && cksum != 0 {
             /* We have to split the checksum over non-copied and copied bytes */
-            if copy > (*state).wsize {
-                inf_chksum(strm, end.sub(copy as usize), copy - (*state).wsize);
+            if len > (*state).wsize {
+                inf_chksum(strm, end.sub(len as usize), len - (*state).wsize);
             }
             inf_chksum_cpy(strm, (*state).window, end.sub((*state).wsize as usize), (*state).wsize);
         } else {
@@ -430,21 +430,21 @@ unsafe fn updatewindow(strm: *mut z_stream, end: *const u8, mut copy: u32) -> i3
         dist = (*state).wsize - (*state).wnext;
         /* Only do this if the caller specifies to checksum bytes AND the platform requires
          * We need to maintain the correct order here for the checksum */
-        dist = MIN!(dist, copy);
-        if INFLATE_NEED_CHECKSUM!(strm) && (*state).wrap & 4 != 0 {
-            inf_chksum_cpy(strm, (*state).window.add((*state).wnext as usize), end.wrapping_sub(copy as usize), dist);
+        dist = MIN!(dist, len);
+        if INFLATE_NEED_CHECKSUM!(strm) && cksum != 0 {
+            inf_chksum_cpy(strm, (*state).window.add((*state).wnext as usize), end.wrapping_sub(len as usize), dist);
         } else {
-            copy_nonoverlapping(end.wrapping_sub(copy as usize), (*state).window.add((*state).wnext as usize), dist as usize);
+            copy_nonoverlapping(end.wrapping_sub(len as usize), (*state).window.add((*state).wnext as usize), dist as usize);
         }
-        copy -= dist;
-        if copy != 0 {
-            if INFLATE_NEED_CHECKSUM!(strm) && (*state).wrap & 4 != 0 {
-                inf_chksum_cpy(strm, (*state).window, end.sub(copy as usize), copy);
+        len -= dist;
+        if len != 0 {
+            if INFLATE_NEED_CHECKSUM!(strm) && cksum != 0 {
+                inf_chksum_cpy(strm, (*state).window, end.sub(len as usize), len);
             } else {
-                copy_nonoverlapping(end.sub(copy as usize), (*state).window, copy as usize);
+                copy_nonoverlapping(end.sub(len as usize), (*state).window, len as usize);
             }
 
-            (*state).wnext = copy;
+            (*state).wnext = len;
             (*state).whave = (*state).wsize;
         } else {
             (*state).wnext += dist;
@@ -1343,7 +1343,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
     if INFLATE_NEED_UPDATEWINDOW!(strm) &&
         ((*state).wsize != 0 || (out != (*strm).avail_out && (*state).mode < BAD &&
             ((*state).mode < CHECK || flush != Z_FINISH))) {
-        if updatewindow(strm, (*strm).next_out, out - (*strm).avail_out) != 0 {
+        if updatewindow(strm, (*strm).next_out, out - (*strm).avail_out, (*state).wrap & 4) != 0 {
             (*state).mode = MEM;
             return Z_MEM_ERROR;
         }
@@ -1428,7 +1428,7 @@ pub unsafe extern "C" fn inflateSetDictionary(strm: *mut z_stream, dictionary: *
 
     /* copy dictionary to window using updatewindow(), which will amend the
        existing dictionary if appropriate */
-    ret = updatewindow(strm, dictionary.wrapping_add(dictLength as usize), dictLength);
+    ret = updatewindow(strm, dictionary.wrapping_add(dictLength as usize), dictLength, 0);
     if ret != 0 {
         (*state).mode = MEM;
         return Z_MEM_ERROR;
