@@ -16,11 +16,6 @@ type chunk_t = __m128i;
 const CHUNK_SIZE: usize = 16;
 
 #[inline(always)]
-unsafe fn chunkmemset_1(from: *mut u8, chunk: &mut chunk_t) {
-    *chunk = _mm_set1_epi8(*(from as *const i8));
-}
-
-#[inline(always)]
 unsafe fn chunkmemset_2(from: *mut u8, chunk: &mut chunk_t) {
     let mut tmp: i16 = 0;
     zmemcpy_2!(&raw mut tmp, from);
