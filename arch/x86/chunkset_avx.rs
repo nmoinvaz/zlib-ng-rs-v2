@@ -17,12 +17,6 @@ const CHUNK_SIZE: usize = 32;
 
 #[inline]
 #[target_feature(enable = "avx2")]
-unsafe fn chunkmemset_1(from: *mut u8, chunk: &mut chunk_t) {
-    *chunk = _mm256_set1_epi8(*(from as *const i8));
-}
-
-#[inline]
-#[target_feature(enable = "avx2")]
 unsafe fn chunkmemset_2(from: *mut u8, chunk: &mut chunk_t) {
     let mut tmp: i16 = 0;
     zmemcpy_2!(&raw mut tmp, from);
