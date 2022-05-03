@@ -22,11 +22,6 @@ mod neon {
     pub type uint64x2_t = [u64; 2];
 
     #[inline(always)]
-    pub unsafe fn vld1q_dup_u8(ptr: *const u8) -> uint8x16_t {
-        [*ptr; 16]
-    }
-
-    #[inline(always)]
     pub fn vdupq_n_u16(value: u16) -> uint16x8_t {
         [value; 8]
     }
@@ -70,11 +65,6 @@ mod neon {
 type chunk_t = uint8x16_t;
 
 const CHUNK_SIZE: usize = 16;
-
-#[inline(always)]
-unsafe fn chunkmemset_1(from: *mut u8, chunk: &mut chunk_t) {
-    *chunk = vld1q_dup_u8(from);
-}
 
 #[inline(always)]
 unsafe fn chunkmemset_2(from: *mut u8, chunk: &mut chunk_t) {
