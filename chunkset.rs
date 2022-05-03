@@ -5,16 +5,11 @@
 use crate::chunkset_tpl::chunkset_tpl;
 use crate::zbuild::*;
 use core::ffi::{c_uchar, c_uint};
-use core::ptr::{copy_nonoverlapping, write_bytes};
+use core::ptr::copy_nonoverlapping;
 
 type chunk_t = u64;
 
 const CHUNK_SIZE: usize = 8;
-
-#[inline(always)]
-unsafe fn chunkmemset_1(from: *mut u8, chunk: &mut chunk_t) {
-    write_bytes(chunk as *mut chunk_t as *mut u8, *from, size_of::<chunk_t>());
-}
 
 #[inline(always)]
 unsafe fn chunkmemset_4(from: *mut u8, chunk: &mut chunk_t) {
