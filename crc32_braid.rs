@@ -125,10 +125,10 @@ unsafe fn crc_word(mut data: z_word_t) -> z_word_t {
 
 /* ========================================================================= */
 pub unsafe fn crc32_braid(crc: u32, mut buf: *const c_uchar, mut len: u64) -> u32 {
-    let mut c: u32 = crc;
+    let mut c: u32;
 
     /* Pre-condition the CRC */
-    c ^= 0xffffffff;
+    c = !crc & 0xffffffff;
 
     /* If provided enough bytes, do a braided CRC calculation. */
     if len >= (N * W + W - 1) as u64 {
