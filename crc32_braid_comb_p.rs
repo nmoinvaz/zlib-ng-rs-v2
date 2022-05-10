@@ -25,7 +25,8 @@ pub fn multmodp(a: u32, mut b: u32) -> u32 {
 }
 
 /*
-  Return x^(n+k) modulo p(x). Requires that x2n_table[] has been initialized.
+  Return x^(n * 2^k) modulo p(x). Requires that x2n_table[] has been
+  initialized.
  */
 pub fn x2nmodp(mut n: z_off64_t, mut k: c_uint, x2n_table: &[u32; 32]) -> u32 {
     let mut p: u32;
