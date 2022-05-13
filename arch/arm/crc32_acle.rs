@@ -41,7 +41,7 @@ pub unsafe fn crc32_acle(crc: u32, mut buf: *const u8, mut len: u64) -> u32 {
         len -= 1;
     }
 
-    if len > size_of::<u16>() as u64 && (buf as usize & size_of::<u16>()) != 0 {
+    if len >= size_of::<u16>() as u64 && (buf as usize & size_of::<u16>()) != 0 {
         buf2 = buf as *const u16;
         c = __crc32h(c, *buf2);
         buf2 = buf2.add(1);
@@ -55,7 +55,7 @@ pub unsafe fn crc32_acle(crc: u32, mut buf: *const u8, mut len: u64) -> u32 {
     {
         let mut buf8: *const u64;
 
-        if len > size_of::<u32>() as u64 && (buf as usize & size_of::<u32>()) != 0 {
+        if len >= size_of::<u32>() as u64 && (buf as usize & size_of::<u32>()) != 0 {
             c = __crc32w(c, *buf4);
             buf4 = buf4.add(1);
             len -= size_of::<u32>() as u64;
