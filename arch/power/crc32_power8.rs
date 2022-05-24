@@ -26,7 +26,7 @@
  */
 
 use crate::crc32_constants::*;
-use crate::crc32_tbl::crc_table;
+use crate::crc32_braid_tbl::crc_table;
 use crate::power_builtins::*;
 use core::arch::asm;
 use core::ffi::{c_uchar, c_uint, c_ulong};
@@ -38,7 +38,7 @@ const VMX_ALIGN_MASK: c_ulong = VMX_ALIGN - 1;
 unsafe fn crc32_align(mut crc: c_uint, mut p: *const c_uchar, mut len: c_ulong) -> c_uint {
     while len != 0 {
         len -= 1;
-        crc = crc_table[0][((crc ^ *p as c_uint) & 0xff) as usize] ^ (crc >> 8);
+        crc = crc_table[((crc ^ *p as c_uint) & 0xff) as usize] ^ (crc >> 8);
         p = p.add(1);
     }
     crc
