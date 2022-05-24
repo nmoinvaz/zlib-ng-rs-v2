@@ -451,7 +451,7 @@ unsafe fn crc32_stub(crc: u32, buf: *const c_uchar, len: u64) -> u32 {
     let mut table: functable_s = functable.get();
     Assert!(size_of::<u64>() >= size_of::<usize>(), c"crc32_z takes size_t but internally we have a uint64_t len");
 
-    table.crc32 = crc32_byfour;
+    table.crc32 = crc32_braid;
     cpu_check_features();
     #[cfg(feature = "arm_acle_crc_hash")]
     if crate::arm_features::arm_cpu_has_crc32 != 0 {

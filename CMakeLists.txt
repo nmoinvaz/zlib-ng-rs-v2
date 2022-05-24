@@ -614,9 +614,9 @@ set(ZLIB_PUBLIC_HDRS
 set(ZLIB_PRIVATE_HDRS
     adler32_p.rs
     chunkset_tpl.rs
-    crc32_p.rs
-    crc32_tbl.rs
-    crc32_comb_tbl.rs
+    crc32_braid_p.rs
+    crc32_braid_comb_p.rs
+    crc32_braid_tbl.rs
     deflate_p.rs
     inffixed_tbl.rs
     inflate_p.rs
@@ -633,8 +633,8 @@ set(ZLIB_SRCS
     compare256.rs
     compress.rs
     cpu_features.rs
-    crc32.rs
-    crc32_comb.rs
+    crc32_braid.rs
+    crc32_braid_comb.rs
     crc32_fold.rs
     deflate.rs
     deflate_fast.rs
@@ -846,20 +846,11 @@ if(ZLIB_ENABLE_TESTS)
     target_link_libraries(makecrct zlibcrate)
 
     set(MAKECRCT_COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:makecrct>)
-    add_test(NAME makecrct-crc32
+    add_test(NAME makecrct
         COMMAND ${CMAKE_COMMAND}
         "-DCOMMAND=${MAKECRCT_COMMAND}"
-        -DOUTPUT=${CMAKE_CURRENT_BINARY_DIR}/Testing/Temporary/crc32_tbl._h
-        -DCOMPARE=${CMAKE_CURRENT_SOURCE_DIR}/crc32_tbl.rs
-        -DIGNORE_LINE_ENDINGS=ON
-        -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/run-and-compare.cmake)
-
-    set(MAKECRCT_COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:makecrct> -c)
-    add_test(NAME makecrct-crc32-combine
-        COMMAND ${CMAKE_COMMAND}
-        "-DCOMMAND=${MAKECRCT_COMMAND}"
-        -DOUTPUT=${CMAKE_CURRENT_BINARY_DIR}/Testing/Temporary/crc32_comb_tbl._h
-        -DCOMPARE=${CMAKE_CURRENT_SOURCE_DIR}/crc32_comb_tbl.rs
+        -DOUTPUT=${CMAKE_CURRENT_BINARY_DIR}/Testing/Temporary/crc32_braid_tbl._h
+        -DCOMPARE=${CMAKE_CURRENT_SOURCE_DIR}/crc32_braid_tbl.rs
         -DIGNORE_LINE_ENDINGS=ON
         -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/run-and-compare.cmake)
 
