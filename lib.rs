@@ -91,13 +91,14 @@ mod compare256_sse2;
 mod compress;
 #[doc(hidden)]
 pub mod cpu_features;
-mod crc32;
-mod crc32_comb;
-mod crc32_comb_tbl;
-pub mod crc32_fold;
+mod crc32_braid;
+mod crc32_braid_comb;
 #[doc(hidden)]
-pub mod crc32_p;
-mod crc32_tbl;
+pub mod crc32_braid_comb_p;
+#[doc(hidden)]
+pub mod crc32_braid_p;
+mod crc32_braid_tbl;
+pub mod crc32_fold;
 #[cfg(feature = "arm_acle_crc_hash")]
 #[path = "arch/arm/crc32_acle.rs"]
 mod crc32_acle;

@@ -95,12 +95,12 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	arch/x86/compare256_sse2.rs \
 	compress.rs \
 	cpu_features.rs \
-	crc32.rs \
-	crc32_comb.rs \
-	crc32_comb_tbl.rs \
+	crc32_braid.rs \
+	crc32_braid_comb.rs \
+	crc32_braid_comb_p.rs \
+	crc32_braid_p.rs \
+	crc32_braid_tbl.rs \
 	crc32_fold.rs \
-	crc32_p.rs \
-	crc32_tbl.rs \
 	arch/arm/crc32_acle.rs \
 	arch/power/crc32_constants.rs \
 	arch/power/crc32_power8.rs \
