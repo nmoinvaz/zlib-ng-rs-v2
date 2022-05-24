@@ -47,12 +47,12 @@ macro_rules! ZSWAP16 {
         (($q) as u16).swap_bytes()
     };
 }
-#[macro_export]
 macro_rules! ZSWAP32 {
     ($q:expr) => {
         (($q) as u32).swap_bytes()
     };
 }
+#[macro_export]
 macro_rules! ZSWAP64 {
     ($q:expr) => {
         (($q) as u64).swap_bytes()
