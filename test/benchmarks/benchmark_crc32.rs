@@ -54,7 +54,7 @@ macro_rules! BENCHMARK_CRC32 {
 }
 
 pub fn register(list: &mut Vec<Benchmark>) {
-    BENCHMARK_CRC32!(list, byfour, crc32_byfour, 1);
+    BENCHMARK_CRC32!(list, braid, crc32_braid, 1);
 
     #[cfg(feature = "arm_acle_crc_hash")]
     BENCHMARK_CRC32!(list, acle, crc32_acle, arm_cpu_has_crc32);
