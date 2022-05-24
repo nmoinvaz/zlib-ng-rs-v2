@@ -63,7 +63,7 @@ pub use crate::chunkset_power8::*;
 /* CRC32 */
 pub type crc32_func = unsafe fn(crc32: u32, buf: *const c_uchar, len: u64) -> u32;
 
-pub use crate::crc32::crc32_byfour;
+pub use crate::crc32_braid::crc32_braid;
 #[cfg(feature = "arm_acle_crc_hash")]
 pub use crate::crc32_acle::crc32_acle;
 #[cfg(feature = "power8_vsx_crc32")]

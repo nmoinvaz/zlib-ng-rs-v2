@@ -10,7 +10,7 @@
 
 use crate::cpu_features::cpu_check_features;
 #[cfg(not(feature = "no_gzip"))]
-use crate::crc32::crc32;
+use crate::crc32_braid::crc32;
 use crate::crc32_fold::{align16, crc32_fold};
 use crate::functable::*;
 use crate::inffast::*;
