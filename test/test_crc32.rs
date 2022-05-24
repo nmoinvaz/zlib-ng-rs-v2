@@ -201,7 +201,7 @@ macro_rules! TEST_CRC32 {
     };
 }
 
-TEST_CRC32!(byfour, crc32_byfour, 1);
+TEST_CRC32!(braid, crc32_braid, 1);
 
 #[cfg(feature = "arm_acle_crc_hash")]
 TEST_CRC32!(acle, crc32_acle, arm_cpu_has_crc32);
