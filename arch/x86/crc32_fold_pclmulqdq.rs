@@ -17,7 +17,7 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-use crate::cpu_features::crc32_byfour;
+use crate::cpu_features::crc32_braid;
 use crate::crc32_fold::crc32_fold;
 #[cfg(feature = "x86_vpclmulqdq_crc")]
 use crate::crc32_fold_vpclmulqdq::{fold_16_vpclmulqdq, fold_16_vpclmulqdq_nocp};
@@ -680,10 +680,10 @@ pub unsafe fn crc32_fold_final_pclmulqdq(crc: *mut crc32_fold) -> u32 {
 
 #[target_feature(enable = "pclmulqdq,sse4.2")]
 pub unsafe fn crc32_pclmulqdq(crc32: u32, buf: *const c_uchar, len: u64) -> u32 {
-    /* For lens < 64, crc32_byfour method is faster. The CRC32 instruction for
+    /* For lens < 64, crc32_braid method is faster. The CRC32 instruction for
      * these short lengths might also prove to be effective */
     if len < 64 {
-        return crc32_byfour(crc32, buf, len);
+        return crc32_braid(crc32, buf, len);
     }
 
     #[repr(C, align(16))]
