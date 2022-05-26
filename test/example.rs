@@ -1031,7 +1031,7 @@ fn main() {
             exit(1);
 
         } else if CStr::from_ptr(zVersion()) != z::PREFIX2!(VERSION) {
-            eprintln!("warning: different zlib version");
+            eprintln!("warning: different zlib version linked: {}", CStr::from_ptr(zVersion()).to_string_lossy());
         }
 
         println!("zlib-ng version {} = 0x{:08x}, compile flags = 0x{:x}",
