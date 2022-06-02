@@ -55,8 +55,8 @@ mod adler32_vmx;
 #[cfg(feature = "arm_features")]
 #[path = "arch/arm/arm_features.rs"]
 mod arm_features;
-#[cfg(any(feature = "x86_avx_chunkset", all(feature = "x86_sse41", feature = "x86_sse2")))]
-#[path = "arch/x86/chunk_permute_table.rs"]
+#[cfg(any(feature = "arm_neon_chunkset", feature = "x86_avx_chunkset", all(feature = "x86_sse41", feature = "x86_sse2")))]
+#[path = "arch/generic/chunk_permute_table.rs"]
 mod chunk_permute_table;
 mod chunkset;
 #[cfg(feature = "x86_avx_chunkset")]
