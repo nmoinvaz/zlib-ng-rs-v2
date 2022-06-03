@@ -11,6 +11,8 @@ mod test_crc32;
 #[path = "test_cve-2003-0107.rs"]
 mod test_cve_2003_0107;
 mod test_deflate_bound;
+#[cfg(not(target_os = "emscripten"))] /* no threads */
+mod test_deflate_concurrency;
 mod test_deflate_copy;
 mod test_deflate_dict;
 mod test_deflate_hash_head_0;
