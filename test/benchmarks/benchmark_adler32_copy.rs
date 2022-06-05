@@ -13,7 +13,7 @@ use z::zutil_p::*;
 const MAX_RANDOM_INTS: usize = 1024 * 1024;
 const MAX_RANDOM_INTS_SIZE: usize = MAX_RANDOM_INTS * size_of::<u32>();
 
-type adler32_cpy_func = unsafe fn(adler: u32, dst: *mut c_uchar, buf: *const c_uchar, len: u64) -> u32;
+type adler32_cpy_func = unsafe fn(adler: u32, dst: *mut c_uchar, buf: *const u8, len: u64) -> u32;
 
 unsafe extern "C" {
     fn rand() -> c_int;
@@ -68,7 +68,7 @@ macro_rules! BENCHMARK_ADLER32_COPY {
 
 macro_rules! BENCHMARK_ADLER32_BASELINE_COPY {
     ($list:expr, $name:ident, $fptr:expr, $support_flag:expr) => {{
-        unsafe fn copy(init_sum: u32, dst: *mut c_uchar, buf: *const c_uchar, len: u64) -> u32 {
+        unsafe fn copy(init_sum: u32, dst: *mut c_uchar, buf: *const u8, len: u64) -> u32 {
             copy_nonoverlapping(buf, dst, len as usize);
             $fptr(init_sum, buf, len)
         }
