@@ -122,7 +122,7 @@ unsafe fn vec_sum_chunks(
     buf
 }
 
-pub unsafe fn adler32_power8(adler: u32, mut buf: *const c_uchar, mut len: u64) -> u32 {
+pub unsafe fn adler32_power8(adler: u32, mut buf: *const u8, mut len: u64) -> u32 {
     let mut s1: u32 = adler & 0xffff;
     let mut s2: u32 = (adler >> 16) & 0xffff;
 
