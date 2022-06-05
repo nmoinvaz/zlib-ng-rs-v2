@@ -53,7 +53,7 @@ unsafe fn load_le2be(buf: *const c_uchar) -> uv2di {
 }
 
 #[target_feature(enable = "vector")]
-unsafe fn crc32_le_vgfm_16(crc: u32, mut buf: *const c_uchar, mut len: usize) -> u32 {
+unsafe fn crc32_le_vgfm_16(crc: u32, mut buf: *const c_uchar, mut len: u64) -> u32 {
     /*
      * The CRC-32 constant block contains reduction constants to fold and
      * process particular chunks of the input data stream in parallel.
@@ -236,7 +236,7 @@ pub unsafe fn s390_crc32_vx(mut crc: u32, mut buf: *const c_uchar, mut len: u64)
     aligned = len & !VX_ALIGN_MASK;
     remaining = len & VX_ALIGN_MASK;
 
-    crc = crc32_le_vgfm_16(crc ^ 0xffffffff, buf, aligned as usize) ^ 0xffffffff;
+    crc = crc32_le_vgfm_16(crc ^ 0xffffffff, buf, aligned) ^ 0xffffffff;
 
     if remaining != 0 {
         crc = crc32_braid(crc, buf.add(aligned as usize), remaining);
