@@ -234,7 +234,7 @@ static pshufb_shf_table: aligned32<[c_uint; 60]> = aligned32([
 
 #[target_feature(enable = "pclmulqdq,sse4.2")]
 unsafe fn partial_fold(
-    len: usize,
+    len: u64,
     xmm_crc0: &mut __m128i,
     xmm_crc1: &mut __m128i,
     xmm_crc2: &mut __m128i,
@@ -256,7 +256,7 @@ unsafe fn partial_fold(
     let psa0_1: __m128;
     let mut ps_res: __m128;
 
-    xmm_shl = _mm_load_si128((&raw const pshufb_shf_table.0 as *const __m128i).add(len - 1));
+    xmm_shl = _mm_load_si128((&raw const pshufb_shf_table.0 as *const __m128i).add(len as usize - 1));
     xmm_shr = xmm_shl;
     xmm_shr = _mm_xor_si128(xmm_shr, xmm_mask3);
 
@@ -430,6 +430,6 @@ pub unsafe fn crc32_pclmulqdq(crc32: u32, buf: *const c_uchar, len: u64) -> u32 
     struct aligned(crc32_fold);
     let mut crc_state: aligned = core::mem::zeroed();
     crc32_fold_pclmulqdq_reset(&mut crc_state.0);
-    crc32_fold_pclmulqdq(&mut crc_state.0, buf, len as usize, crc32);
+    crc32_fold_pclmulqdq(&mut crc_state.0, buf, len, crc32);
     crc32_fold_pclmulqdq_final(&mut crc_state.0)
 }
