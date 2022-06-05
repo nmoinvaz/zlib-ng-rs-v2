@@ -13,10 +13,9 @@ use crate::zbuild::*;
 use core::arch::x86::*;
 #[cfg(target_arch = "x86_64")]
 use core::arch::x86_64::*;
-use core::ffi::c_uchar;
 
 #[target_feature(enable = "ssse3")]
-pub unsafe fn adler32_ssse3(mut adler: u32, mut buf: *const c_uchar, mut len: u64) -> u32 {
+pub unsafe fn adler32_ssse3(mut adler: u32, mut buf: *const u8, mut len: u64) -> u32 {
     let mut sum2: u32;
 
      /* split Adler-32 into component sums */
