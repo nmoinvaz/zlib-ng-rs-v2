@@ -11,7 +11,7 @@ use core::ffi::{c_uchar, c_uint};
 use core::ffi::c_ulong;
 
 /* ========================================================================= */
-pub unsafe fn adler32_c(mut adler: u32, mut buf: *const c_uchar, mut len: u64) -> u32 {
+pub unsafe fn adler32_c(mut adler: u32, mut buf: *const u8, mut len: u64) -> u32 {
     let mut sum2: u32;
     let mut n: c_uint;
 
