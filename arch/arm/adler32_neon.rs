@@ -11,13 +11,13 @@ use crate::adler32_p::*;
 use crate::fallback_builtins::{vld1q_u16_x4, vld1q_u8_x4};
 #[cfg(target_arch = "aarch64")]
 use core::arch::aarch64::*;
-use core::ffi::{c_int, c_uchar, c_uint};
+use core::ffi::{c_int, c_uint};
 
 #[repr(C, align(16))]
 struct aligned16<T>(T);
 
 #[cfg(target_arch = "aarch64")]
-unsafe fn NEON_accum32(s: &mut [u32; 2], mut buf: *const c_uchar, len: u64) {
+unsafe fn NEON_accum32(s: &mut [u32; 2], mut buf: *const u8, len: u64) {
     static taps: aligned16<[u16; 64]> = aligned16([
         64, 63, 62, 61, 60, 59, 58, 57,
         56, 55, 54, 53, 52, 51, 50, 49,
@@ -143,7 +143,7 @@ unsafe fn NEON_accum32(s: &mut [u32; 2], mut buf: *const c_uchar, len: u64) {
 
 /* The intrinsics of core::arch::arm are not stable yet, so this leaves the vectors to the compiler. */
 #[cfg(target_arch = "arm")]
-unsafe fn NEON_accum32(s: &mut [u32; 2], mut buf: *const c_uchar, len: u64) {
+unsafe fn NEON_accum32(s: &mut [u32; 2], mut buf: *const u8, len: u64) {
     static taps: aligned16<[u16; 64]> = aligned16([
         64, 63, 62, 61, 60, 59, 58, 57,
         56, 55, 54, 53, 52, 51, 50, 49,
@@ -209,14 +209,14 @@ unsafe fn NEON_accum32(s: &mut [u32; 2], mut buf: *const c_uchar, len: u64) {
     s[1] = s2acc + s3acc;
 }
 
-unsafe fn NEON_handle_tail(pair: &mut [u32; 2], buf: *const c_uchar, len: u64) {
+unsafe fn NEON_handle_tail(pair: &mut [u32; 2], buf: *const u8, len: u64) {
     for i in 0..len {
         pair[0] = pair[0].wrapping_add(*buf.add(i as usize) as u32);
         pair[1] = pair[1].wrapping_add(pair[0]);
     }
 }
 
-pub unsafe fn adler32_neon(mut adler: u32, buf: *const c_uchar, len: u64) -> u32 {
+pub unsafe fn adler32_neon(mut adler: u32, buf: *const u8, len: u64) -> u32 {
     /* split Adler-32 into component sums */
     let sum2: u32 = (adler >> 16) & 0xffff;
     adler &= 0xffff;

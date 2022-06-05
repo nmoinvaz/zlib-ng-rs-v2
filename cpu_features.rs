@@ -12,10 +12,10 @@ pub use crate::power_features::*;
 pub use crate::s390_features::*;
 #[cfg(feature = "x86_features")]
 pub use crate::x86_features::*;
-use core::ffi::{c_int, c_uchar};
+use core::ffi::c_int;
 
 /* adler32 */
-pub type adler32_func = unsafe fn(adler: u32, buf: *const c_uchar, len: u64) -> u32;
+pub type adler32_func = unsafe fn(adler: u32, buf: *const u8, len: u64) -> u32;
 
 pub use crate::adler32::adler32_c;
 #[cfg(feature = "arm_neon_adler32")]
@@ -61,7 +61,7 @@ pub use crate::chunkset_neon::*;
 pub use crate::chunkset_power8::*;
 
 /* CRC32 */
-pub type crc32_func = unsafe fn(crc32: u32, buf: *const c_uchar, len: u64) -> u32;
+pub type crc32_func = unsafe fn(crc32: u32, buf: *const u8, len: u64) -> u32;
 
 pub use crate::crc32_braid::crc32_braid;
 #[cfg(feature = "arm_acle_crc_hash")]

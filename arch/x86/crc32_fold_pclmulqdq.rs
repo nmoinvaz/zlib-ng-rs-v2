@@ -419,7 +419,7 @@ pub unsafe fn crc32_fold_pclmulqdq_final(crc: *mut crc32_fold) -> u32 {
 }
 
 #[target_feature(enable = "pclmulqdq,sse4.2")]
-pub unsafe fn crc32_pclmulqdq(crc32: u32, buf: *const c_uchar, len: u64) -> u32 {
+pub unsafe fn crc32_pclmulqdq(crc32: u32, buf: *const u8, len: u64) -> u32 {
     /* For lens < 64, crc32_braid method is faster. The CRC32 instruction for
      * these short lengths might also prove to be effective */
     if len < 64 {

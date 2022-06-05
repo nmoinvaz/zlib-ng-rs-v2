@@ -8,20 +8,20 @@
 use crate::adler32_p::*;
 use crate::zbuild::*;
 use core::arch::asm;
-use core::ffi::{c_int, c_uchar, c_uint};
+use core::ffi::{c_int, c_uint};
 
 #[repr(align(16))]
 struct aligned16<T>(T);
 
 #[inline]
-unsafe fn vmx_handle_head_or_tail(pair: &mut [u32; 16], buf: *const c_uchar, len: u64) {
+unsafe fn vmx_handle_head_or_tail(pair: &mut [u32; 16], buf: *const u8, len: u64) {
     for i in 0..len {
         pair[0] += *buf.add(i as usize) as u32;
         pair[1] += pair[0];
     }
 }
 
-unsafe fn vmx_accum32(s: &mut aligned16<[u32; 16]>, mut buf: *const c_uchar, len: u64) {
+unsafe fn vmx_accum32(s: &mut aligned16<[u32; 16]>, mut buf: *const u8, len: u64) {
     /* Different taps for the separable components of sums */
     static t0: aligned16<[u8; 16]> = aligned16([64, 63, 62, 61, 60, 59, 58, 57, 56, 55, 54, 53, 52, 51, 50, 49]);
     static t1: aligned16<[u8; 16]> = aligned16([48, 47, 46, 45, 44, 43, 42, 41, 40, 39, 38, 37, 36, 35, 34, 33]);
@@ -157,7 +157,7 @@ unsafe fn vmx_accum32(s: &mut aligned16<[u32; 16]>, mut buf: *const c_uchar, len
     );
 }
 
-pub unsafe fn adler32_vmx(mut adler: u32, buf: *const c_uchar, len: u64) -> u32 {
+pub unsafe fn adler32_vmx(mut adler: u32, buf: *const u8, len: u64) -> u32 {
     let sum2: u32;
     let mut pair: aligned16<[u32; 16]> = aligned16([0; 16]);
     let mut n: c_int = NMAX as c_int;
