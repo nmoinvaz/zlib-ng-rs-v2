@@ -53,7 +53,7 @@ unsafe fn load_le2be(buf: *const c_uchar) -> uv2di {
 }
 
 #[target_feature(enable = "vector")]
-unsafe fn crc32_le_vgfm_16(crc: u32, mut buf: *const c_uchar, mut len: u64) -> u32 {
+unsafe fn crc32_le_vgfm_16(crc: u32, mut buf: *const u8, mut len: u64) -> u32 {
     /*
      * The CRC-32 constant block contains reduction constants to fold and
      * process particular chunks of the input data stream in parallel.
