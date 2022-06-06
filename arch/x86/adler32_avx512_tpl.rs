@@ -7,7 +7,7 @@
 macro_rules! adler32_avx512_tpl {
     ($ADLER32:ident $(, $dst:ident)?) => {
         #[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl")]
-        pub unsafe fn $ADLER32(mut adler: u32, $(mut $dst: *mut u8,)? mut src: *const u8, mut len: usize) -> u32 {
+        pub unsafe fn $ADLER32(mut adler: u32, $(mut $dst: *mut u8,)? mut src: *const u8, mut len: u64) -> u32 {
             if src.is_null() {
                 return 1;
             }
@@ -44,7 +44,7 @@ macro_rules! adler32_avx512_tpl {
                                                      56, 57, 58, 59, 60, 61, 62, 63, 64);
                 let dot3v: __m512i = _mm512_set1_epi16(1);
                 let zero: __m512i = _mm512_setzero_si512();
-                let mut k: usize;
+                let mut k: u64;
 
                 while len >= 64 {
                     let mut vs1: __m512i = _mm512_zextsi128_si512(_mm_cvtsi32_si128(adler0 as i32));
@@ -52,7 +52,7 @@ macro_rules! adler32_avx512_tpl {
                     vs1_0 = vs1;
                     vs3 = _mm512_setzero_si512();
 
-                    k = MIN!(len, NMAX as usize);
+                    k = MIN!(len, NMAX as u64);
                     k -= k % 64;
                     len -= k;
 
