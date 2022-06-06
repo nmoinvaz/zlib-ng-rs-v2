@@ -222,17 +222,17 @@ pub(crate) use SET_BAD;
 
 /* Behave like chunkcopy, but avoid writing beyond of legal output. */
 #[inline]
-pub unsafe fn chunkcopy_safe(mut out: *mut u8, mut from: *mut u8, mut len: usize, safe: *mut u8) -> *mut u8 {
-    let safelen: u32 = (safe as isize).wrapping_sub(out as isize).wrapping_add(1) as u32;
-    len = MIN!(len, safelen as usize);
-    let olap_src: bool = from >= out && from < out.wrapping_add(len);
-    let olap_dst: bool = out >= from && out < from.wrapping_add(len);
-    let mut tocopy: usize;
+pub unsafe fn chunkcopy_safe(mut out: *mut u8, mut from: *mut u8, mut len: u64, safe: *mut u8) -> *mut u8 {
+    let safelen: u64 = (safe as isize).wrapping_sub(out as isize).wrapping_add(1) as u64;
+    len = MIN!(len, safelen);
+    let olap_src: bool = from >= out && from < out.wrapping_add(len as usize);
+    let olap_dst: bool = out >= from && out < from.wrapping_add(len as usize);
+    let mut tocopy: u64;
 
     /* For all cases without overlap, memcpy is ideal */
     if !(olap_src || olap_dst) {
-        copy_nonoverlapping(from, out, len);
-        return out.wrapping_add(len);
+        copy_nonoverlapping(from, out, len as usize);
+        return out.wrapping_add(len as usize);
     }
 
     /* We are emulating a self-modifying copy loop here. To do this in a way that doesn't produce undefined behavior,
@@ -240,11 +240,11 @@ pub unsafe fn chunkcopy_safe(mut out: *mut u8, mut from: *mut u8, mut len: usize
      * initial bulk memcpy of the nonoverlapping region. Then, we can leverage the size of this to determine the safest
      * atomic memcpy size we can pick such that we have non-overlapping regions. This effectively becomes a safe look
      * behind or lookahead distance. */
-    let non_olap_size: usize = (from as usize).abs_diff(out as usize);
+    let non_olap_size: u64 = (from as usize).abs_diff(out as usize) as u64;
 
-    copy_nonoverlapping(from, out, non_olap_size);
-    out = out.add(non_olap_size);
-    from = from.add(non_olap_size);
+    copy_nonoverlapping(from, out, non_olap_size as usize);
+    out = out.add(non_olap_size as usize);
+    from = from.add(non_olap_size as usize);
     len -= non_olap_size;
 
     /* So this doesn't give use a worst case scenario of function calls in a loop,
