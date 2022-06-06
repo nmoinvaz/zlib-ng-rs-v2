@@ -1254,7 +1254,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                     copy = MIN!(copy, (*state).length);
                     copy = MIN!(copy, left);
 
-                    put = chunkcopy_safe(put, from, copy as usize, put.add(left as usize));
+                    put = chunkcopy_safe(put, from, copy as u64, put.add(left as usize));
                 } else {
                     copy = MIN!((*state).length, left);
 
