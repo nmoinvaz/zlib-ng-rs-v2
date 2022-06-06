@@ -25,7 +25,7 @@ pub(crate) use {copy_sub32, sub32};
 macro_rules! adler32_avx2_tpl {
     ($ADLER32:ident, $len_16:ident, $sub32:ident $(, $dst:ident)?) => {
         #[target_feature(enable = "avx2")]
-        pub unsafe fn $ADLER32(mut adler: u32, $(mut $dst: *mut u8,)? mut src: *const u8, mut len: usize) -> u32 {
+        pub unsafe fn $ADLER32(mut adler: u32, $(mut $dst: *mut u8,)? mut src: *const u8, mut len: u64) -> u32 {
             if src.is_null() {
                 return 1;
             }
@@ -56,7 +56,7 @@ macro_rules! adler32_avx2_tpl {
                     let mut vs1_0: __m256i = vs1;
                     let mut vs3: __m256i = _mm256_setzero_si256();
 
-                    let mut k: usize = MIN!(len, NMAX as usize);
+                    let mut k: u64 = MIN!(len, NMAX as u64);
                     k -= k % 32;
                     len -= k;
 
