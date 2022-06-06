@@ -336,7 +336,7 @@ const tests: &[adler32_test] = &[
 ];
 
 unsafe fn hash(param: &adler32_test, adler32: adler32_func) {
-    let adler: u32 = adler32(param.adler, param.buf, param.len as usize);
+    let adler: u32 = adler32(param.adler, param.buf, param.len as u64);
     assert_eq!(adler, param.expect);
 }
 
