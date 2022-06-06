@@ -880,7 +880,7 @@ pub unsafe extern "C" fn deflateSetDictionary(
 
     /* when using zlib wrappers, compute Adler-32 for provided dictionary */
     if wrap == 1 {
-        (*strm).adler = (functable.get().adler32)((*strm).adler as u32, dictionary, dictLength as usize) as _;
+        (*strm).adler = (functable.get().adler32)((*strm).adler as u32, dictionary, dictLength as u64) as _;
     }
     DEFLATE_SET_DICTIONARY_HOOK!(strm, dictionary, dictLength); /* hook for IBM Z DFLTCC */
     (*s).wrap = 0;                  /* avoid computing Adler-32 in read_buf */
@@ -1710,7 +1710,7 @@ pub unsafe fn read_buf(strm: *mut z_stream, buf: *mut c_uchar, size: c_uint) -> 
     } else if cfg!(not(feature = "no_gzip")) && (*state).wrap == 2 {
         (functable.get().crc32_fold_copy)(&mut (*state).crc_fold, buf, (*strm).next_in, len as u64);
     } else if (*state).wrap == 1 {
-        (*strm).adler = (functable.get().adler32_fold_copy)((*strm).adler as u32, buf, (*strm).next_in, len as usize) as _;
+        (*strm).adler = (functable.get().adler32_fold_copy)((*strm).adler as u32, buf, (*strm).next_in, len as u64) as _;
     } else {
         copy_nonoverlapping((*strm).next_in, buf, len as usize);
     }

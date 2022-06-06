@@ -40,7 +40,7 @@ pub unsafe fn adler32_len_1(mut adler: u32, buf: *const c_uchar, mut sum2: u32) 
 }
 
 #[inline]
-pub unsafe fn adler32_len_16(mut adler: u32, mut buf: *const c_uchar, mut len: usize, mut sum2: u32) -> u32 {
+pub unsafe fn adler32_len_16(mut adler: u32, mut buf: *const c_uchar, mut len: u64, mut sum2: u32) -> u32 {
     while len != 0 {
         len -= 1;
         adler += *buf as u32;
@@ -54,7 +54,7 @@ pub unsafe fn adler32_len_16(mut adler: u32, mut buf: *const c_uchar, mut len: u
 }
 
 #[inline]
-pub unsafe fn adler32_copy_len_16(mut adler: u32, mut buf: *const c_uchar, mut dst: *mut u8, mut len: usize, mut sum2: u32) -> u32 {
+pub unsafe fn adler32_copy_len_16(mut adler: u32, mut buf: *const c_uchar, mut dst: *mut u8, mut len: u64, mut sum2: u32) -> u32 {
     while len != 0 {
         len -= 1;
         *dst = *buf;
@@ -70,7 +70,7 @@ pub unsafe fn adler32_copy_len_16(mut adler: u32, mut buf: *const c_uchar, mut d
 }
 
 #[inline]
-pub unsafe fn adler32_len_64(mut adler: u32, mut buf: *const c_uchar, mut len: usize, mut sum2: u32) -> u32 {
+pub unsafe fn adler32_len_64(mut adler: u32, mut buf: *const c_uchar, mut len: u64, mut sum2: u32) -> u32 {
     #[cfg(feature = "unroll_more")]
     while len >= 16 {
         len -= 16;
