@@ -97,13 +97,13 @@ pub(crate) use INFLATE_SYNC_POINT_HOOK;
 #[cfg(not(feature = "no_gzip"))]
 macro_rules! UPDATE {
     ($state:expr, $check:expr, $buf:expr, $len:expr) => {
-        if (*$state).flags != 0 { crc32($check as _, $buf, $len) as c_ulong } else { (functable.get().adler32)($check as u32, $buf, $len as usize) as c_ulong }
+        if (*$state).flags != 0 { crc32($check as _, $buf, $len) as c_ulong } else { (functable.get().adler32)($check as u32, $buf, $len as u64) as c_ulong }
     };
 }
 #[cfg(feature = "no_gzip")]
 macro_rules! UPDATE {
     ($state:expr, $check:expr, $buf:expr, $len:expr) => {
-        (functable.get().adler32)($check as u32, $buf, $len as usize) as c_ulong
+        (functable.get().adler32)($check as u32, $buf, $len as u64) as c_ulong
     };
 }
 #[allow(unused_imports)]
