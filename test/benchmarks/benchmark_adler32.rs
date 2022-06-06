@@ -46,7 +46,7 @@ impl Fixture for adler32 {
 impl adler32 {
     unsafe fn bench(&mut self, state: &mut State, adler32: adler32_func) {
         let mut hash: u32 = 0;
-        let len = state.range() as usize;
+        let len = state.range() as u64;
 
         state.iterate(|| hash = adler32(hash, self.random_ints as *const c_uchar, len));
 

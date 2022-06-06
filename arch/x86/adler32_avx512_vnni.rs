@@ -21,7 +21,7 @@ use core::arch::x86_64::*;
 use core::ffi::c_ulong;
 
 #[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,avx512vnni")]
-pub unsafe fn adler32_avx512_vnni(mut adler: u32, mut src: *const u8, mut len: usize) -> u32 {
+pub unsafe fn adler32_avx512_vnni(mut adler: u32, mut src: *const u8, mut len: u64) -> u32 {
     if src.is_null() {
         return 1;
     }
@@ -59,7 +59,7 @@ pub unsafe fn adler32_avx512_vnni(mut adler: u32, mut src: *const u8, mut len: u
         while len >= 64 {
             vs1 = _mm512_zextsi128_si512(_mm_cvtsi32_si128(adler0 as i32));
             vs2 = _mm512_zextsi128_si512(_mm_cvtsi32_si128(adler1 as i32));
-            let mut k: usize = MIN!(len, NMAX as usize);
+            let mut k: u64 = MIN!(len, NMAX as u64);
             k -= k % 64;
             len -= k;
             let mut vs1_0: __m512i = vs1;
@@ -126,7 +126,7 @@ pub unsafe fn adler32_avx512_vnni(mut adler: u32, mut src: *const u8, mut len: u
 }
 
 #[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,avx512vnni")]
-pub unsafe fn adler32_fold_copy_avx512_vnni(mut adler: u32, mut dst: *mut u8, mut src: *const u8, mut len: usize) -> u32 {
+pub unsafe fn adler32_fold_copy_avx512_vnni(mut adler: u32, mut dst: *mut u8, mut src: *const u8, mut len: u64) -> u32 {
     if src.is_null() {
         return 1;
     }
@@ -160,7 +160,7 @@ pub unsafe fn adler32_fold_copy_avx512_vnni(mut adler: u32, mut dst: *mut u8, mu
         while len >= 32 {
             vs1 = _mm256_zextsi128_si256(_mm_cvtsi32_si128(adler0 as i32));
             vs2 = _mm256_zextsi128_si256(_mm_cvtsi32_si128(adler1 as i32));
-            let mut k: usize = MIN!(len, NMAX as usize);
+            let mut k: u64 = MIN!(len, NMAX as u64);
             k -= k % 32;
             len -= k;
             let mut vs1_0: __m256i = vs1;
