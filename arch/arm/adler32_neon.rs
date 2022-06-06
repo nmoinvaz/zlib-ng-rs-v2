@@ -17,7 +17,7 @@ use core::ffi::{c_int, c_uchar, c_uint};
 struct aligned16<T>(T);
 
 #[cfg(target_arch = "aarch64")]
-unsafe fn NEON_accum32(s: &mut [u32; 2], mut buf: *const c_uchar, len: usize) {
+unsafe fn NEON_accum32(s: &mut [u32; 2], mut buf: *const c_uchar, len: u64) {
     static taps: aligned16<[u16; 64]> = aligned16([
         64, 63, 62, 61, 60, 59, 58, 57,
         56, 55, 54, 53, 52, 51, 50, 49,
@@ -143,7 +143,7 @@ unsafe fn NEON_accum32(s: &mut [u32; 2], mut buf: *const c_uchar, len: usize) {
 
 /* The intrinsics of core::arch::arm are not stable yet, so this leaves the vectors to the compiler. */
 #[cfg(target_arch = "arm")]
-unsafe fn NEON_accum32(s: &mut [u32; 2], mut buf: *const c_uchar, len: usize) {
+unsafe fn NEON_accum32(s: &mut [u32; 2], mut buf: *const c_uchar, len: u64) {
     static taps: aligned16<[u16; 64]> = aligned16([
         64, 63, 62, 61, 60, 59, 58, 57,
         56, 55, 54, 53, 52, 51, 50, 49,
@@ -209,14 +209,14 @@ unsafe fn NEON_accum32(s: &mut [u32; 2], mut buf: *const c_uchar, len: usize) {
     s[1] = s2acc + s3acc;
 }
 
-unsafe fn NEON_handle_tail(pair: &mut [u32; 2], buf: *const c_uchar, len: usize) {
+unsafe fn NEON_handle_tail(pair: &mut [u32; 2], buf: *const c_uchar, len: u64) {
     for i in 0..len {
-        pair[0] = pair[0].wrapping_add(*buf.add(i) as u32);
+        pair[0] = pair[0].wrapping_add(*buf.add(i as usize) as u32);
         pair[1] = pair[1].wrapping_add(pair[0]);
     }
 }
 
-pub unsafe fn adler32_neon(mut adler: u32, buf: *const c_uchar, len: usize) -> u32 {
+pub unsafe fn adler32_neon(mut adler: u32, buf: *const c_uchar, len: u64) -> u32 {
     /* split Adler-32 into component sums */
     let sum2: u32 = (adler >> 16) & 0xffff;
     adler &= 0xffff;
@@ -253,8 +253,8 @@ pub unsafe fn adler32_neon(mut adler: u32, buf: *const c_uchar, len: usize) -> u
     let align_offset: c_uint = (buf as usize & 15) as c_uint;
     let mut align_adj: c_uint = if align_offset != 0 { 16 - align_offset } else { 0 };
 
-    if align_offset != 0 && len >= (16 + align_adj) as usize {
-        NEON_handle_tail(&mut pair, buf, align_adj as usize);
+    if align_offset != 0 && len >= (16 + align_adj) as u64 {
+        NEON_handle_tail(&mut pair, buf, align_adj as u64);
         n -= align_adj as c_int;
         done += align_adj;
     } else {
@@ -263,15 +263,15 @@ pub unsafe fn adler32_neon(mut adler: u32, buf: *const c_uchar, len: usize) -> u
         align_adj = 0;
     }
 
-    while (done as usize) < len {
-        let remaining: c_int = (len - done as usize) as c_int;
+    while (done as u64) < len {
+        let remaining: c_int = (len - done as u64) as c_int;
         n = MIN!(remaining, if done == align_adj { n } else { NMAX as c_int });
 
         if n < 16 {
             break;
         }
 
-        NEON_accum32(&mut pair, buf.add(done as usize), n as usize >> 4);
+        NEON_accum32(&mut pair, buf.add(done as usize), n as u64 >> 4);
         pair[0] %= BASE;
         pair[1] %= BASE;
 
@@ -280,8 +280,8 @@ pub unsafe fn adler32_neon(mut adler: u32, buf: *const c_uchar, len: usize) -> u
     }
 
     /* Handle the tail elements. */
-    if (done as usize) < len {
-        NEON_handle_tail(&mut pair, buf.add(done as usize), len - done as usize);
+    if (done as u64) < len {
+        NEON_handle_tail(&mut pair, buf.add(done as usize), len - done as u64);
         pair[0] %= BASE;
         pair[1] %= BASE;
     }

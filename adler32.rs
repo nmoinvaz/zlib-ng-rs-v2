@@ -11,7 +11,7 @@ use core::ffi::{c_uchar, c_uint};
 use core::ffi::c_ulong;
 
 /* ========================================================================= */
-pub unsafe fn adler32_c(mut adler: u32, mut buf: *const c_uchar, mut len: usize) -> u32 {
+pub unsafe fn adler32_c(mut adler: u32, mut buf: *const c_uchar, mut len: u64) -> u32 {
     let mut sum2: u32;
     let mut n: c_uint;
 
@@ -35,8 +35,8 @@ pub unsafe fn adler32_c(mut adler: u32, mut buf: *const c_uchar, mut len: usize)
     }
 
     /* do length NMAX blocks -- requires just one modulo operation */
-    while len >= NMAX as usize {
-        len -= NMAX as usize;
+    while len >= NMAX as u64 {
+        len -= NMAX as u64;
         #[cfg(feature = "unroll_more")]
         {
             n = NMAX / 16; /* NMAX is divisible by 16 */
@@ -72,24 +72,24 @@ pub unsafe fn adler32_c(mut adler: u32, mut buf: *const c_uchar, mut len: usize)
 #[cfg(feature = "zlib_compat")]
 #[unsafe(export_name = SYMBOL!("adler32_z"))]
 pub unsafe extern "C" fn adler32_z(adler: c_ulong, buf: *const c_uchar, len: usize) -> c_ulong {
-    (functable.get().adler32)(adler as u32, buf, len) as c_ulong
+    (functable.get().adler32)(adler as u32, buf, len as u64) as c_ulong
 }
 #[cfg(not(feature = "zlib_compat"))]
 #[unsafe(export_name = SYMBOL!("zng_adler32_z"))]
 pub unsafe extern "C" fn adler32_z(adler: u32, buf: *const c_uchar, len: usize) -> u32 {
-    (functable.get().adler32)(adler, buf, len)
+    (functable.get().adler32)(adler, buf, len as u64)
 }
 
 /* ========================================================================= */
 #[cfg(feature = "zlib_compat")]
 #[unsafe(export_name = SYMBOL!("adler32"))]
 pub unsafe extern "C" fn adler32(adler: c_ulong, buf: *const c_uchar, len: c_uint) -> c_ulong {
-    (functable.get().adler32)(adler as u32, buf, len as usize) as c_ulong
+    (functable.get().adler32)(adler as u32, buf, len as u64) as c_ulong
 }
 #[cfg(not(feature = "zlib_compat"))]
 #[unsafe(export_name = SYMBOL!("zng_adler32"))]
 pub unsafe extern "C" fn adler32(adler: u32, buf: *const c_uchar, len: u32) -> u32 {
-    (functable.get().adler32)(adler, buf, len as usize)
+    (functable.get().adler32)(adler, buf, len as u64)
 }
 
 /* ========================================================================= */
