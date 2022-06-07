@@ -451,7 +451,7 @@ macro_rules! sent_bits_align {
 pub(crate) use {cmpr_bits_add, cmpr_bits_align, sent_bits_add, sent_bits_align};
 
 /* deflate.rs -- compress data using the deflation algorithm
- * Copyright (C) 1995-2016 Jean-loup Gailly and Mark Adler
+ * Copyright (C) 1995-2022 Jean-loup Gailly and Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -500,7 +500,7 @@ pub(crate) use {cmpr_bits_add, cmpr_bits_align, sent_bits_add, sent_bits_align};
  */
 
 #[used]
-pub static deflate_copyright: [u8; 71] = *b" deflate 1.2.11.f Copyright 1995-2016 Jean-loup Gailly and Mark Adler \0";
+pub static deflate_copyright: [u8; 71] = *b" deflate 1.2.12.f Copyright 1995-2022 Jean-loup Gailly and Mark Adler \0";
 /*
   If you use the zlib library in a product, an acknowledgment is welcome
   in the documentation of your product. If for some reason you cannot
