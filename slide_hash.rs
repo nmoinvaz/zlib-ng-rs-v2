@@ -5,6 +5,7 @@
  */
 
 use crate::deflate::*;
+#[cfg(feature = "not_tweak_compiler")]
 use core::ffi::c_uint;
 
 /* ===========================================================================
@@ -52,8 +53,8 @@ unsafe fn slide_hash_c_chain(table: *mut Pos, entries: u32, wsize: u16) {
 }
 
 pub unsafe fn slide_hash_c(s: *mut deflate_state) {
-    let wsize: c_uint = (*s).w_size;
+    let wsize: u16 = (*s).w_size as u16;
 
-    slide_hash_c_chain((*s).head, HASH_SIZE, wsize as u16);
-    slide_hash_c_chain((*s).prev, wsize, wsize as u16);
+    slide_hash_c_chain((*s).head, HASH_SIZE, wsize);
+    slide_hash_c_chain((*s).prev, wsize as u32, wsize);
 }
