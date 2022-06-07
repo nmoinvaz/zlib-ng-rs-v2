@@ -63,19 +63,6 @@ pub unsafe fn crc32_acle(crc: u32, mut buf: *const u8, mut len: u64) -> u32 {
 
         buf8 = buf4 as *const u64;
 
-        #[cfg(feature = "unroll_more")]
-        while len >= size_of::<u32>() as u64 * size_of::<u64>() as u64 {
-            c = __crc32d(c, buf8.read_unaligned());
-            buf8 = buf8.add(1);
-            c = __crc32d(c, buf8.read_unaligned());
-            buf8 = buf8.add(1);
-            c = __crc32d(c, buf8.read_unaligned());
-            buf8 = buf8.add(1);
-            c = __crc32d(c, buf8.read_unaligned());
-            buf8 = buf8.add(1);
-            len -= size_of::<u32>() as u64 * size_of::<u64>() as u64;
-        }
-
         while len >= size_of::<u64>() as u64 {
             c = __crc32d(c, buf8.read_unaligned());
             buf8 = buf8.add(1);
@@ -102,27 +89,6 @@ pub unsafe fn crc32_acle(crc: u32, mut buf: *const u8, mut len: u64) -> u32 {
     }
     #[cfg(not(target_arch = "aarch64"))]
     {
-        #[cfg(feature = "unroll_more")]
-        while len >= size_of::<u64>() as u64 * size_of::<u32>() as u64 {
-            c = __crc32w(c, *buf4);
-            buf4 = buf4.add(1);
-            c = __crc32w(c, *buf4);
-            buf4 = buf4.add(1);
-            c = __crc32w(c, *buf4);
-            buf4 = buf4.add(1);
-            c = __crc32w(c, *buf4);
-            buf4 = buf4.add(1);
-            c = __crc32w(c, *buf4);
-            buf4 = buf4.add(1);
-            c = __crc32w(c, *buf4);
-            buf4 = buf4.add(1);
-            c = __crc32w(c, *buf4);
-            buf4 = buf4.add(1);
-            c = __crc32w(c, *buf4);
-            buf4 = buf4.add(1);
-            len -= size_of::<u64>() as u64 * size_of::<u32>() as u64;
-        }
-
         while len >= size_of::<u32>() as u64 {
             c = __crc32w(c, *buf4);
             buf4 = buf4.add(1);
