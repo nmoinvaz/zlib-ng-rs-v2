@@ -1,5 +1,5 @@
 /* inflate.rs -- internal inflate state definition
- * Copyright (C) 1995-2016 Mark Adler
+ * Copyright (C) 1995-2019 Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -146,7 +146,7 @@ pub struct inflate_state {
 }
 
 /* inflate.rs -- zlib decompression
- * Copyright (C) 1995-2016 Mark Adler
+ * Copyright (C) 1995-2022 Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
