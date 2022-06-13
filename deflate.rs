@@ -688,7 +688,10 @@ pub unsafe extern "C" fn deflateInit2(
 
     if windowBits < 0 { /* suppress zlib wrapper */
         wrap = 0;
-        windowBits = windowBits.wrapping_neg();
+        if windowBits < -15 {
+            return Z_STREAM_ERROR;
+        }
+        windowBits = -windowBits;
     } else if cfg!(not(feature = "no_gzip")) && windowBits > 15 {
         wrap = 2; /* write gzip wrapper instead */
         windowBits -= 16;
