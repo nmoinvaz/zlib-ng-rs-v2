@@ -254,7 +254,10 @@ pub unsafe extern "C" fn inflateReset2(strm: *mut z_stream, mut windowBits: i32)
     /* extract wrap request from windowBits parameter */
     if windowBits < 0 {
         wrap = 0;
-        windowBits = windowBits.wrapping_neg();
+        if windowBits < -15 {
+            return Z_STREAM_ERROR;
+        }
+        windowBits = -windowBits;
     } else {
         wrap = (windowBits >> 4) + 5;
         #[cfg(not(feature = "no_gzip"))]
