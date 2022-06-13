@@ -838,11 +838,12 @@ unsafe fn deflateStateCheck(strm: *mut z_stream) -> bool {
     }
     s = (*strm).state as *mut deflate_state;
     if s.is_null() || (*s).strm != strm || ((*s).status != INIT_STATE &&
-                                            !(cfg!(not(feature = "no_gzip")) && (*s).status == GZIP_STATE) &&
-                                            (*s).status != EXTRA_STATE &&
-                                            (*s).status != NAME_STATE &&
-                                            (*s).status != COMMENT_STATE &&
-                                            (*s).status != HCRC_STATE &&
+                                            !(cfg!(not(feature = "no_gzip")) &&
+                                              ((*s).status == GZIP_STATE ||
+                                               (*s).status == EXTRA_STATE ||
+                                               (*s).status == NAME_STATE ||
+                                               (*s).status == COMMENT_STATE ||
+                                               (*s).status == HCRC_STATE)) &&
                                             (*s).status != BUSY_STATE &&
                                             (*s).status != FINISH_STATE) {
         return true;
