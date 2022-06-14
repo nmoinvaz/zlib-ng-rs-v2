@@ -15,69 +15,6 @@ pub const DFLTCC_DHT_MIN_SAMPLE_SIZE: u32 = 4096;
 pub const DFLTCC_RIBM: u8 = 0;
 
 /*
-   Rust wrapper for the DEFLATE CONVERSION CALL instruction.
- */
-pub type dfltcc_cc = c_int;
-pub const DFLTCC_CC_OK: dfltcc_cc = 0;
-pub const DFLTCC_CC_OP1_TOO_SHORT: dfltcc_cc = 1;
-pub const DFLTCC_CC_OP2_TOO_SHORT: dfltcc_cc = 2;
-pub const DFLTCC_CC_OP2_CORRUPT: dfltcc_cc = 2;
-pub const DFLTCC_CC_AGAIN: dfltcc_cc = 3;
-
-pub const DFLTCC_QAF: c_int = 0;
-pub const DFLTCC_GDHT: c_int = 1;
-pub const DFLTCC_CMPR: c_int = 2;
-pub const DFLTCC_XPND: c_int = 4;
-pub const HBT_CIRCULAR: c_int = 1 << 7;
-pub const HB_BITS: u32 = 15;
-pub const HB_SIZE: usize = 1 << HB_BITS;
-pub const DFLTCC_FACILITY: c_int = 151;
-
-#[inline]
-pub unsafe fn dfltcc(
-    r#fn: c_int,
-    param: *mut c_void,
-    op1: *mut *mut c_uchar,
-    len1: *mut usize,
-    op2: *mut *const c_uchar,
-    len2: *mut usize,
-    hist: *mut c_void,
-) -> dfltcc_cc {
-    let mut t2: *mut c_uchar = if !op1.is_null() { *op1 } else { null_mut() };
-    let mut t3: usize = if !len1.is_null() { *len1 } else { 0 };
-    let mut t4: *const c_uchar = if !op2.is_null() { *op2 } else { null() };
-    let mut t5: usize = if !len2.is_null() { *len2 } else { 0 };
-    let cc: c_int;
-
-    asm!(
-        ".insn rrf,0xb9390000,%r2,%r4,{hist},0",
-        "ipm {cc}",
-        inout("r2") t2,
-        inout("r3") t3,
-        inout("r4") t4,
-        inout("r5") t5,
-        cc = out(reg) cc,
-        in("r0") r#fn,
-        in("r1") param,
-        hist = in(reg_addr) hist,
-    );
-
-    if !op1.is_null() {
-        *op1 = t2;
-    }
-    if !len1.is_null() {
-        *len1 = t3;
-    }
-    if !op2.is_null() {
-        *op2 = t4;
-    }
-    if !len2.is_null() {
-        *len2 = t5;
-    }
-    (cc >> 28) & 3
-}
-
-/*
    Parameter Block for Query Available Functions.
  */
 #[repr(C)]
@@ -88,7 +25,8 @@ pub struct dfltcc_qaf_param {
     pub reserved2: [u8; 6],
 }
 
-const _: () = assert!(size_of::<dfltcc_qaf_param>() == 32);
+pub const DFLTCC_SIZEOF_QAF: usize = 32;
+const _: () = assert!(size_of::<dfltcc_qaf_param>() == DFLTCC_SIZEOF_QAF);
 
 #[inline]
 pub unsafe fn is_bit_set(bits: *const u8, n: c_int) -> bool {
@@ -99,6 +37,8 @@ pub unsafe fn is_bit_set(bits: *const u8, n: c_int) -> bool {
 pub unsafe fn clear_bit(bits: *mut u8, n: c_int) {
     *bits.add((n / 8) as usize) &= !(1 << (7 - (n % 8)));
 }
+
+pub const DFLTCC_FACILITY: c_int = 151;
 
 #[inline]
 pub unsafe fn is_dfltcc_enabled() -> bool {
@@ -158,12 +98,16 @@ pub struct dfltcc_param_v0 {
     pub word416: u32,                  /* eobs, eobl */
     pub word448: u16,                  /* cdhtl */
     pub reserved464: [u8; 6],
-    pub cdht: [u8; 288],
-    pub reserved: [u8; 32],
-    pub csb: [u8; 1152],
+    pub cdht: [u8; 288],               /* Compressed-Dynamic-Huffman Table */
+    pub reserved: [u8; 24],
+    pub ribm2: [u8; 8],                /* Reserved for IBM use */
+    pub csb: [u8; 1152],               /* Continuation-State Buffer */
 }
 
-const _: () = assert!(size_of::<dfltcc_param_v0>() == 1536);
+pub const DFLTCC_SIZEOF_GDHT_V0: usize = 384;
+pub const DFLTCC_SIZEOF_CMPR_XPND_V0: usize = 1536;
+const _: () = assert!(core::mem::offset_of!(dfltcc_param_v0, csb) == DFLTCC_SIZEOF_GDHT_V0);
+const _: () = assert!(size_of::<dfltcc_param_v0>() == DFLTCC_SIZEOF_CMPR_XPND_V0);
 
 impl dfltcc_param_v0 {
     bit_field!(u32, word32, 0, 1, cf, set_cf);         /* Continuation Flag */
@@ -191,6 +135,68 @@ pub unsafe fn oesc_msg(buf: *mut [u8; 64], oesc: u32) -> *const c_char {
         write!(&mut (&mut *buf)[..], "Operation-Ending-Supplemental Code is 0x{:02X}\0", oesc).unwrap();
         buf as *const c_char
     }
+}
+
+/*
+   Rust wrapper for the DEFLATE CONVERSION CALL instruction.
+ */
+pub type dfltcc_cc = c_int;
+pub const DFLTCC_CC_OK: dfltcc_cc = 0;
+pub const DFLTCC_CC_OP1_TOO_SHORT: dfltcc_cc = 1;
+pub const DFLTCC_CC_OP2_TOO_SHORT: dfltcc_cc = 2;
+pub const DFLTCC_CC_OP2_CORRUPT: dfltcc_cc = 2;
+pub const DFLTCC_CC_AGAIN: dfltcc_cc = 3;
+
+pub const DFLTCC_QAF: c_int = 0;
+pub const DFLTCC_GDHT: c_int = 1;
+pub const DFLTCC_CMPR: c_int = 2;
+pub const DFLTCC_XPND: c_int = 4;
+pub const HBT_CIRCULAR: c_int = 1 << 7;
+pub const HB_BITS: u32 = 15;
+pub const HB_SIZE: usize = 1 << HB_BITS;
+
+#[inline]
+pub unsafe fn dfltcc(
+    r#fn: c_int,
+    param: *mut c_void,
+    op1: *mut *mut c_uchar,
+    len1: *mut usize,
+    op2: *mut *const c_uchar,
+    len2: *mut usize,
+    hist: *mut c_void,
+) -> dfltcc_cc {
+    let mut t2: *mut c_uchar = if !op1.is_null() { *op1 } else { null_mut() };
+    let mut t3: usize = if !len1.is_null() { *len1 } else { 0 };
+    let mut t4: *const c_uchar = if !op2.is_null() { *op2 } else { null() };
+    let mut t5: usize = if !len2.is_null() { *len2 } else { 0 };
+    let cc: c_int;
+
+    asm!(
+        ".insn rrf,0xb9390000,%r2,%r4,{hist},0",
+        "ipm {cc}",
+        inout("r2") t2,
+        inout("r3") t3,
+        inout("r4") t4,
+        inout("r5") t5,
+        cc = out(reg) cc,
+        in("r0") r#fn,
+        in("r1") param,
+        hist = in(reg_addr) hist,
+    );
+
+    if !op1.is_null() {
+        *op1 = t2;
+    }
+    if !len1.is_null() {
+        *len1 = t3;
+    }
+    if !op2.is_null() {
+        *op2 = t4;
+    }
+    if !len2.is_null() {
+        *len2 = t5;
+    }
+    (cc >> 28) & 3
 }
 
 /*
