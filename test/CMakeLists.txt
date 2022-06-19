@@ -35,6 +35,16 @@ add_test_executable(gtest_zlib test_main.rs)
 list(TRANSFORM TEST_SRCS PREPEND ${CMAKE_CURRENT_SOURCE_DIR}/)
 set_target_properties(gtest_zlib PROPERTIES LINK_DEPENDS "${TEST_SRCS}")
 
+if(ZLIB_DUAL_LINK AND NOT ZLIB_COMPAT)
+    if(ZLIB_FOUND)
+        message(STATUS "Added dual linking tests against zlib")
+        message(STATUS "  Zlib include dir: ${ZLIB_INCLUDE_DIR}")
+        message(STATUS "  Zlib libraries: ${ZLIB_LIBRARIES}")
+    else()
+        message(WARNING "Zlib not found, skipping dual linking tests")
+    endif()
+endif()
+
 target_link_libraries(gtest_zlib zlibcrate)
 
 if(ZLIB_ENABLE_TESTS)
