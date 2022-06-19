@@ -189,6 +189,7 @@ x86_ssse3_adler32 = []
 x86_vpclmulqdq_crc = []
 zlib_compat = []
 zlib_debug = []
+zlib_dual_link = []
 zlib_symbol_prefix = []
 
 [profile.dev]
