@@ -7,6 +7,8 @@ mod test_aligned_alloc;
 mod test_compare256;
 mod test_compress;
 mod test_compress_bound;
+#[cfg(all(feature = "zlib_dual_link", not(feature = "zlib_compat")))]
+mod test_compress_dual;
 mod test_crc32;
 #[path = "test_cve-2003-0107.rs"]
 mod test_cve_2003_0107;
