@@ -225,6 +225,7 @@ pub unsafe fn zlib_version() -> *const c_char {
 
                         /* basic functions */
 
+#[cfg(not(feature = "zlib_compat"))]
 pub use crate::zutil::zlibng_version;
 #[cfg(feature = "zlib_compat")]
 pub use crate::zutil::zlibVersion;
