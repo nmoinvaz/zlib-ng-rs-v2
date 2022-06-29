@@ -110,21 +110,21 @@ static perm_idx_lut: [lut_rem_pair; 13] = [
 #[inline(always)]
 unsafe fn chunkmemset_2(from: *mut u8, chunk: &mut chunk_t) {
     let mut tmp: u16 = 0;
-    zmemcpy_2!(&raw mut tmp, from);
+    copy_nonoverlapping(from, &raw mut tmp as *mut u8, size_of_val(&tmp));
     *chunk = vreinterpretq_u8_u16(vdupq_n_u16(tmp));
 }
 
 #[inline(always)]
 unsafe fn chunkmemset_4(from: *mut u8, chunk: &mut chunk_t) {
     let mut tmp: u32 = 0;
-    zmemcpy_4!(&raw mut tmp, from);
+    copy_nonoverlapping(from, &raw mut tmp as *mut u8, size_of_val(&tmp));
     *chunk = vreinterpretq_u8_u32(vdupq_n_u32(tmp));
 }
 
 #[inline(always)]
 unsafe fn chunkmemset_8(from: *mut u8, chunk: &mut chunk_t) {
     let mut tmp: u64 = 0;
-    zmemcpy_8!(&raw mut tmp, from);
+    copy_nonoverlapping(from, &raw mut tmp as *mut u8, size_of_val(&tmp));
     *chunk = vreinterpretq_u8_u64(vdupq_n_u64(tmp));
 }
 

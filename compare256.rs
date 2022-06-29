@@ -11,6 +11,8 @@ use crate::fallback_builtins::ctzll;
 use crate::match_tpl::*;
 use crate::zutil::*;
 use core::ffi::{c_uchar, c_uint};
+#[cfg(any(feature = "have_builtin_ctz", feature = "have_builtin_ctzll", target_env = "msvc"))]
+use core::ptr::copy_nonoverlapping;
 
 /* ALIGNED, byte comparison */
 #[inline]
@@ -135,8 +137,8 @@ unsafe fn compare256_unaligned_32_static(mut src0: *const u8, mut src1: *const u
     loop {
         let (mut sv, mut mv): (u32, u32) = (0, 0);
 
-        zmemcpy_4!(&raw mut sv, src0);
-        zmemcpy_4!(&raw mut mv, src1);
+        copy_nonoverlapping(src0, &raw mut sv as *mut u8, size_of_val(&sv));
+        copy_nonoverlapping(src1, &raw mut mv as *mut u8, size_of_val(&mv));
 
         let diff: u32 = sv ^ mv;
 
@@ -175,8 +177,8 @@ unsafe fn compare256_unaligned_64_static(mut src0: *const u8, mut src1: *const u
     loop {
         let (mut sv, mut mv): (u64, u64) = (0, 0);
 
-        zmemcpy_8!(&raw mut sv, src0);
-        zmemcpy_8!(&raw mut mv, src1);
+        copy_nonoverlapping(src0, &raw mut sv as *mut u8, size_of_val(&sv));
+        copy_nonoverlapping(src1, &raw mut mv as *mut u8, size_of_val(&mv));
 
         let diff: u64 = sv ^ mv;
 
