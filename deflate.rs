@@ -332,7 +332,7 @@ pub(crate) use put_byte;
 pub unsafe fn put_short(s: *mut deflate_state, w: u16) {
     #[cfg(target_endian = "big")]
     let w: u16 = ZSWAP16!(w);
-    zmemcpy_2!((*s).pending_buf.add((*s).pending as usize), &raw const w);
+    copy_nonoverlapping(&raw const w as *const u8, (*s).pending_buf.add((*s).pending as usize), size_of_val(&w));
     (*s).pending += 2;
 }
 
@@ -344,7 +344,7 @@ pub unsafe fn put_short(s: *mut deflate_state, w: u16) {
 pub unsafe fn put_short_msb(s: *mut deflate_state, w: u16) {
     #[cfg(target_endian = "little")]
     let w: u16 = ZSWAP16!(w);
-    zmemcpy_2!((*s).pending_buf.add((*s).pending as usize), &raw const w);
+    copy_nonoverlapping(&raw const w as *const u8, (*s).pending_buf.add((*s).pending as usize), size_of_val(&w));
     (*s).pending += 2;
 }
 
@@ -356,7 +356,7 @@ pub unsafe fn put_short_msb(s: *mut deflate_state, w: u16) {
 pub unsafe fn put_uint32(s: *mut deflate_state, dw: u32) {
     #[cfg(target_endian = "big")]
     let dw: u32 = ZSWAP32!(dw);
-    zmemcpy_4!((*s).pending_buf.add((*s).pending as usize), &raw const dw);
+    copy_nonoverlapping(&raw const dw as *const u8, (*s).pending_buf.add((*s).pending as usize), size_of_val(&dw));
     (*s).pending += 4;
 }
 
@@ -368,7 +368,7 @@ pub unsafe fn put_uint32(s: *mut deflate_state, dw: u32) {
 pub unsafe fn put_uint32_msb(s: *mut deflate_state, dw: u32) {
     #[cfg(target_endian = "little")]
     let dw: u32 = ZSWAP32!(dw);
-    zmemcpy_4!((*s).pending_buf.add((*s).pending as usize), &raw const dw);
+    copy_nonoverlapping(&raw const dw as *const u8, (*s).pending_buf.add((*s).pending as usize), size_of_val(&dw));
     (*s).pending += 4;
 }
 
@@ -380,7 +380,7 @@ pub unsafe fn put_uint32_msb(s: *mut deflate_state, dw: u32) {
 pub unsafe fn put_uint64(s: *mut deflate_state, lld: u64) {
     #[cfg(target_endian = "big")]
     let lld: u64 = ZSWAP64!(lld);
-    zmemcpy_8!((*s).pending_buf.add((*s).pending as usize), &raw const lld);
+    copy_nonoverlapping(&raw const lld as *const u8, (*s).pending_buf.add((*s).pending as usize), size_of_val(&lld));
     (*s).pending += 8;
 }
 

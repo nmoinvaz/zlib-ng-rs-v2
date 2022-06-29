@@ -54,7 +54,7 @@ static perm_idx_lut: [lut_rem_pair; 29] = [
 #[target_feature(enable = "avx2")]
 unsafe fn chunkmemset_2(from: *mut u8, chunk: &mut chunk_t) {
     let mut tmp: i16 = 0;
-    zmemcpy_2!(&raw mut tmp, from);
+    copy_nonoverlapping(from, &raw mut tmp as *mut u8, size_of_val(&tmp));
     *chunk = _mm256_set1_epi16(tmp);
 }
 
@@ -62,7 +62,7 @@ unsafe fn chunkmemset_2(from: *mut u8, chunk: &mut chunk_t) {
 #[target_feature(enable = "avx2")]
 unsafe fn chunkmemset_4(from: *mut u8, chunk: &mut chunk_t) {
     let mut tmp: i32 = 0;
-    zmemcpy_4!(&raw mut tmp, from);
+    copy_nonoverlapping(from, &raw mut tmp as *mut u8, size_of_val(&tmp));
     *chunk = _mm256_set1_epi32(tmp);
 }
 
@@ -70,7 +70,7 @@ unsafe fn chunkmemset_4(from: *mut u8, chunk: &mut chunk_t) {
 #[target_feature(enable = "avx2")]
 unsafe fn chunkmemset_8(from: *mut u8, chunk: &mut chunk_t) {
     let mut tmp: i64 = 0;
-    zmemcpy_8!(&raw mut tmp, from);
+    copy_nonoverlapping(from, &raw mut tmp as *mut u8, size_of_val(&tmp));
     *chunk = _mm256_set1_epi64x(tmp);
 }
 
