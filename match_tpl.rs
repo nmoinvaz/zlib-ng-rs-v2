@@ -79,11 +79,11 @@ macro_rules! match_tpl {
             }
 
             if UNALIGNED_OK && UNALIGNED64_OK {
-                zmemcpy_8!(scan_start.as_mut_ptr(), scan);
-                zmemcpy_8!(scan_end.as_mut_ptr(), scan.add(offset as usize));
+                core::ptr::copy_nonoverlapping(scan, scan_start.as_mut_ptr(), size_of::<u64>());
+                core::ptr::copy_nonoverlapping(scan.add(offset as usize), scan_end.as_mut_ptr(), size_of::<u64>());
             } else if UNALIGNED_OK {
-                zmemcpy_4!(scan_start.as_mut_ptr(), scan);
-                zmemcpy_4!(scan_end.as_mut_ptr(), scan.add(offset as usize));
+                core::ptr::copy_nonoverlapping(scan, scan_start.as_mut_ptr(), size_of::<u32>());
+                core::ptr::copy_nonoverlapping(scan.add(offset as usize), scan_end.as_mut_ptr(), size_of::<u32>());
             } else {
                 scan_end[0] = *scan.add(offset as usize);
                 scan_end[1] = *scan.add(offset as usize + 1);
@@ -207,9 +207,9 @@ macro_rules! match_tpl {
                     }
 
                     if UNALIGNED_OK && UNALIGNED64_OK {
-                        zmemcpy_8!(scan_end.as_mut_ptr(), scan.add(offset as usize));
+                        core::ptr::copy_nonoverlapping(scan.add(offset as usize), scan_end.as_mut_ptr(), size_of::<u64>());
                     } else if UNALIGNED_OK {
-                        zmemcpy_4!(scan_end.as_mut_ptr(), scan.add(offset as usize));
+                        core::ptr::copy_nonoverlapping(scan.add(offset as usize), scan_end.as_mut_ptr(), size_of::<u32>());
                     } else {
                         scan_end[0] = *scan.add(offset as usize);
                         scan_end[1] = *scan.add(offset as usize + 1);
