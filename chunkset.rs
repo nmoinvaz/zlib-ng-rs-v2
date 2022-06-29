@@ -14,23 +14,23 @@ const CHUNK_SIZE: usize = 8;
 #[inline(always)]
 unsafe fn chunkmemset_4(from: *mut u8, chunk: &mut chunk_t) {
     let dest: *mut u8 = chunk as *mut chunk_t as *mut u8;
-    zmemcpy_4!(dest, from);
-    zmemcpy_4!(dest.add(4), from);
+    copy_nonoverlapping(from, dest, size_of::<u32>());
+    copy_nonoverlapping(from, dest.add(4), size_of::<u32>());
 }
 
 #[inline(always)]
 unsafe fn chunkmemset_8(from: *mut u8, chunk: &mut chunk_t) {
-    zmemcpy_8!(chunk, from);
+    copy_nonoverlapping(from, chunk as *mut chunk_t as *mut u8, size_of::<u64>());
 }
 
 #[inline(always)]
 unsafe fn loadchunk(s: *const u8, chunk: &mut chunk_t) {
-    zmemcpy_8!(chunk, s);
+    copy_nonoverlapping(s, chunk as *mut chunk_t as *mut u8, size_of::<u64>());
 }
 
 #[inline(always)]
 unsafe fn storechunk(out: *mut u8, chunk: &mut chunk_t) {
-    zmemcpy_8!(out, chunk as *const chunk_t);
+    copy_nonoverlapping(chunk as *const chunk_t as *const u8, out, size_of::<u64>());
 }
 
 chunkcopy_tpl!(chunkcopy_c);
