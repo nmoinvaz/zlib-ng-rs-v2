@@ -26,7 +26,7 @@ pub const HASH_CALC_MASK: u32 = HASH_MASK;
 #[cfg(target_endian = "little")]
 macro_rules! HASH_CALC_READ {
     ($val:ident, $strstart:expr) => {
-        zmemcpy_4!(&raw mut $val, $strstart)
+        core::ptr::copy_nonoverlapping($strstart, &raw mut $val as *mut u8, size_of_val(&$val))
     };
 }
 #[cfg(not(target_endian = "little"))]
