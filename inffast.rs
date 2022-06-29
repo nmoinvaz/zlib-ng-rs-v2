@@ -19,6 +19,7 @@ use crate::inflate_p::*;
 use crate::inftrees::*;
 use crate::zutil::*;
 use core::ffi::{c_uchar, c_uint, c_ulong};
+use core::ptr::copy_nonoverlapping;
 use inflate_mode::*;
 
 pub const INFLATE_FAST_MIN_HAVE: c_uint = 8;
@@ -28,7 +29,7 @@ pub const INFLATE_FAST_MIN_LEFT: c_uint = 258;
 #[inline(always)]
 unsafe fn load_64_bits(r#in: *const c_uchar, bits: c_uint) -> u64 {
     let mut chunk: u64 = 0;
-    zmemcpy_8!(&raw mut chunk, r#in);
+    copy_nonoverlapping(r#in, &raw mut chunk as *mut u8, size_of_val(&chunk));
 
     if cfg!(target_endian = "little") {
         chunk << bits
