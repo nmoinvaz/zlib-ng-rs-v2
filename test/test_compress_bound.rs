@@ -11,7 +11,7 @@ unsafe extern "C" {
 
 const MAX_LENGTH: usize = 32;
 
-unsafe fn estimate(level: z_size_t) {
+unsafe fn estimate(level: i32) {
     let mut estimate_len: z_size_t;
     let uncompressed: *mut u8;
     let mut dest: [u8; 128] = [0; 128];
@@ -31,7 +31,7 @@ unsafe fn estimate(level: z_size_t) {
         /* calculate actual output length */
         estimate_len = compressBound(i);
 
-        err = compress2(dest.as_mut_ptr(), &mut dest_len, uncompressed, i, level as c_int);
+        err = compress2(dest.as_mut_ptr(), &mut dest_len, uncompressed, i, level);
         assert_eq!(err, Z_OK);
         assert!(estimate_len >= dest_len,
             "level: {}\nlength: {}", level, i);
