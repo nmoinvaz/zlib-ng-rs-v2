@@ -268,21 +268,21 @@ pub unsafe fn chunkcopy_safe(mut out: *mut u8, mut from: *mut u8, mut len: u64, 
         }
 
         if tocopy >= 8 {
-            zmemcpy_8!(out, from);
+            copy_nonoverlapping(from, out, 8);
             out = out.add(8);
             from = from.add(8);
             tocopy -= 8;
         }
 
         if tocopy >= 4 {
-            zmemcpy_4!(out, from);
+            copy_nonoverlapping(from, out, 4);
             out = out.add(4);
             from = from.add(4);
             tocopy -= 4;
         }
 
         if tocopy >= 2 {
-            zmemcpy_2!(out, from);
+            copy_nonoverlapping(from, out, 2);
             out = out.add(2);
             from = from.add(2);
             tocopy -= 2;
