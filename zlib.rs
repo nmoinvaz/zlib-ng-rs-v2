@@ -45,7 +45,7 @@ pub const ZLIB_VERNUM: c_int = 0x12cf;
 pub const ZLIB_VER_MAJOR: c_int = 1;
 pub const ZLIB_VER_MINOR: c_int = 2;
 pub const ZLIB_VER_REVISION: c_int = 12;
-pub const ZLIB_VER_SUBREVISION: c_int = 0;
+pub const ZLIB_VER_SUBREVISION: c_int = 15;    /* 15=fork (0xf) */
 
 /*
     The 'zlib' compression library provides in-memory compression and
