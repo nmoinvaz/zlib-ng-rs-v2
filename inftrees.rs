@@ -78,7 +78,7 @@ const MAXBITS: usize = 15;
 
 #[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("inflate_copyright")))]
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_inflate_copyright")))]
-pub static inflate_copyright: [u8; 50] = *b" inflate 1.2.12.f Copyright 1995-2022 Mark Adler \0";
+pub static inflate_copyright: [u8; 48] = *b" inflate 1.2.12 Copyright 1995-2022 Mark Adler \0";
 /*
   If you use the zlib library in a product, an acknowledgment is welcome
   in the documentation of your product. If for some reason you cannot
