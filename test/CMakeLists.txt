@@ -1,5 +1,79 @@
 cmake_minimum_required(VERSION 4.4)
 
+macro(configure_test_executable target)
+    set_target_properties(${target} PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
+    if(NOT WITH_GZFILEOP)
+        target_link_options(${target} PRIVATE "--cfg=feature=\"with_gzfileop\"")
+    endif()
+endmacro()
+
+add_executable(example example.rs)
+configure_test_executable(example)
+target_link_libraries(example zlibcrate)
+add_test(NAME example COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:example>)
+
+add_executable(minigzip minigzip.rs)
+configure_test_executable(minigzip)
+target_link_libraries(minigzip zlibcrate)
+set(MINIGZIP_COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:minigzip>)
+
+add_executable(minideflate minideflate.rs)
+configure_test_executable(minideflate)
+target_link_libraries(minideflate zlibcrate)
+set(MINIDEFLATE_COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:minideflate>)
+
+if(INSTALL_UTILS)
+    install(TARGETS minigzip minideflate
+        RUNTIME DESTINATION "${BIN_INSTALL_DIR}"
+        ARCHIVE DESTINATION "${LIB_INSTALL_DIR}"
+        LIBRARY DESTINATION "${LIB_INSTALL_DIR}")
+endif()
+
+add_executable(switchlevels switchlevels.rs)
+configure_test_executable(switchlevels)
+target_link_libraries(switchlevels zlibcrate)
+set(SWITCHLEVELS_COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:switchlevels>)
+
+add_executable(infcover infcover.rs)
+configure_test_executable(infcover)
+target_link_libraries(infcover zlibcrate)
+add_test(NAME infcover COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:infcover>)
+
+add_executable(makefixed ${PROJECT_SOURCE_DIR}/tools/makefixed.rs)
+target_link_libraries(makefixed zlibcrate)
+configure_test_executable(makefixed)
+set(MAKEFIXED_COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:makefixed>)
+
+add_executable(maketrees ${PROJECT_SOURCE_DIR}/tools/maketrees.rs)
+target_link_libraries(maketrees zlibcrate)
+configure_test_executable(maketrees)
+set(MAKETREES_COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:maketrees>)
+
+add_executable(makecrct ${PROJECT_SOURCE_DIR}/tools/makecrct.rs)
+target_link_libraries(makecrct zlibcrate)
+configure_test_executable(makecrct)
+set(MAKECRCT_COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:makecrct>)
+
+# Runs tests targeting CVEs
+include(cmake/test-cves.cmake)
+
+# Run tests with data files
+include(cmake/test-data.cmake)
+
+# Run tests targeting GitHub issues
+include(cmake/test-issues.cmake)
+
+# Run tests targeting tools
+include(cmake/test-tools.cmake)
+
+if(WITH_FUZZERS)
+    add_subdirectory(fuzz)
+endif()
+
+if(WITH_BENCHMARKS)
+    add_subdirectory(benchmarks)
+endif()
+
 set(TEST_SRCS
     test_adler32.rs
     test_aligned_alloc.rs
@@ -34,6 +108,7 @@ endif()
 add_test_executable(gtest_zlib test_main.rs)
 list(TRANSFORM TEST_SRCS PREPEND ${CMAKE_CURRENT_SOURCE_DIR}/)
 set_target_properties(gtest_zlib PROPERTIES LINK_DEPENDS "${TEST_SRCS}")
+configure_test_executable(gtest_zlib)
 
 if(ZLIB_DUAL_LINK AND NOT ZLIB_COMPAT)
     if(ZLIB_FOUND)
@@ -47,7 +122,5 @@ endif()
 
 target_link_libraries(gtest_zlib zlibcrate)
 
-if(ZLIB_ENABLE_TESTS)
-    add_test(NAME gtest_zlib
-        COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:gtest_zlib>)
-endif()
+add_test(NAME gtest_zlib
+    COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:gtest_zlib>)
