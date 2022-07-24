@@ -37,6 +37,13 @@ unsafe extern "C" {
     fn sysctlbyname(name: *const c_char, oldp: *mut c_void, oldlenp: *mut usize, newp: *mut c_void, newlen: usize) -> c_int;
 }
 
+#[cfg(windows)]
+unsafe extern "system" {
+    fn IsProcessorFeaturePresent(ProcessorFeature: u32) -> c_int;
+}
+#[cfg(windows)]
+const PF_ARM_V8_CRC32_INSTRUCTIONS_AVAILABLE: u32 = 31;
+
 unsafe fn arm_has_crc32() -> c_int {
     #[cfg(all(any(target_os = "linux", target_os = "android"), feature = "arm_auxv_has_crc32", target_arch = "aarch64"))]
     return (getauxval(AT_HWCAP) & HWCAP_CRC32 != 0) as c_int;
@@ -56,7 +63,9 @@ unsafe fn arm_has_crc32() -> c_int {
         return (sysctlbyname(c"hw.optional.armv8_crc32".as_ptr(), &raw mut hascrc32 as *mut c_void, &mut size, null_mut(), 0) == 0 &&
             hascrc32 == 1) as c_int;
     }
-    #[cfg(not(any(all(any(target_os = "linux", target_os = "android"), feature = "arm_auxv_has_crc32"), all(target_os = "freebsd", target_arch = "aarch64"), target_vendor = "apple")))]
+    #[cfg(windows)]
+    return IsProcessorFeaturePresent(PF_ARM_V8_CRC32_INSTRUCTIONS_AVAILABLE);
+    #[cfg(not(any(all(any(target_os = "linux", target_os = "android"), feature = "arm_auxv_has_crc32"), all(target_os = "freebsd", target_arch = "aarch64"), target_vendor = "apple", windows)))]
     return cfg!(feature = "arm_nocheck_acle") as c_int;
 }
 
