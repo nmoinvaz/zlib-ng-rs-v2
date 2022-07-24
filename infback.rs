@@ -527,13 +527,8 @@ pub unsafe extern "C" fn inflateBack(
             }
 
             DONE => {
-                /* inflate stream terminated properly -- write leftover output */
+                /* inflate stream terminated properly */
                 ret = Z_STREAM_END;
-                if left < (*state).wsize {
-                    if out.unwrap()(out_desc, (*state).window, (*state).wsize - left) != 0 {
-                        ret = Z_BUF_ERROR;
-                    }
-                }
                 break 'inf_leave;
             }
 
@@ -549,7 +544,12 @@ pub unsafe extern "C" fn inflateBack(
         }
     }
 
-    /* Return unused input */
+    /* Write leftover output and return unused input */
+    if left < (*state).wsize {
+        if out.unwrap()(out_desc, (*state).window, (*state).wsize - left) != 0 && ret == Z_STREAM_END {
+            ret = Z_BUF_ERROR;
+        }
+    }
     (*strm).next_in = next;
     (*strm).avail_in = have;
     ret
