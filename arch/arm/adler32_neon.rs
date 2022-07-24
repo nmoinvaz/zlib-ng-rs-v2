@@ -48,7 +48,7 @@ unsafe fn NEON_accum32(s: &mut [u32; 2], mut buf: *const u8, len: u64) {
     s2_4 = vdupq_n_u16(0);
     (s2_5, s2_6, s2_7) = (s2_4, s2_4, s2_4);
 
-    let num_iter: c_int = (len >> 2) as c_int;
+    let num_iter: u64 = len >> 2;
     let mut rem: c_int = (len & 3) as c_int;
 
     for _ in 0..num_iter {
@@ -162,7 +162,7 @@ unsafe fn NEON_accum32(s: &mut [u32; 2], mut buf: *const u8, len: u64) {
 
     let mut s2: [u16; 64] = [0; 64];
 
-    let num_iter: c_int = (len >> 2) as c_int;
+    let num_iter: u64 = len >> 2;
     let mut rem: c_int = (len & 3) as c_int;
 
     for _ in 0..num_iter {
