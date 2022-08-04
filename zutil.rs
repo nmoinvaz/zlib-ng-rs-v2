@@ -147,7 +147,7 @@ pub static z_errmsg: [&CStr; 10] = [ /* indexed by 2-zlib_error */
     c"",
 ];
 
-#[unsafe(no_mangle)]
+#[unsafe(export_name = SYMBOL!("zlibng_string"))]
 pub static zlibng_string: [u8; 38] = *b" zlib-ng 2.1.0.devel forked from zlib\0";
 
 #[cfg(feature = "zlib_compat")]
@@ -156,8 +156,7 @@ pub unsafe extern "C" fn zlibVersion() -> *const c_char {
     ZLIB_VERSION.as_ptr()
 }
 
-#[cfg_attr(feature = "zlib_compat", unsafe(no_mangle))]
-#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zlibng_version")))]
+#[unsafe(export_name = SYMBOL!("zlibng_version"))]
 pub unsafe extern "C" fn zlibng_version() -> *const c_char {
     ZLIBNG_VERSION.as_ptr()
 }
