@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 4.4)
 
 macro(configure_test_executable target)
-    set_target_properties(${target} PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
+    set_target_properties(${target} PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR})
     if(NOT WITH_GZFILEOP)
         target_link_options(${target} PRIVATE "--cfg=feature=\"with_gzfileop\"")
     endif()
