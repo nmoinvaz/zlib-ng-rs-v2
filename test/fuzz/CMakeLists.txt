@@ -19,7 +19,7 @@ foreach(FUZZER ${FUZZERS})
     target_link_libraries(${FUZZER} zlibcrate)
 
     if(ZLIB_ENABLE_TESTS)
-        file(GLOB FUZZER_TEST_FILES ${CMAKE_SOURCE_DIR}/*)
+        file(GLOB FUZZER_TEST_FILES ${PROJECT_SOURCE_DIR}/*)
         set(FUZZER_COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:${FUZZER}> ${FUZZER_TEST_FILES})
         add_test(NAME ${FUZZER} COMMAND ${FUZZER_COMMAND})
     endif()
