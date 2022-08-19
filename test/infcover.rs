@@ -705,6 +705,10 @@ unsafe fn cover_fast() {
         Z_STREAM_END);
 }
 
+unsafe fn cover_cve_2022_37434() {
+    inf("1f 8b 08 04 61 62 63 64 61 62 52 51 1f 8b 08 04 61 62 63 64 61 62 52 51 1f 8b 08 04 61 62 63 64 61 62 52 51 1f 8b 08 04 61 62 63 64 61 62 52 51", "wtf", 13, 47, 12, Z_OK);
+}
+
 fn main() {
     unsafe {
         eprintln!("{}", CStr::from_ptr(zVersion()).to_string_lossy());
@@ -714,5 +718,6 @@ fn main() {
         cover_inflate();
         cover_trees();
         cover_fast();
+        cover_cve_2022_37434();
     }
 }
