@@ -743,7 +743,9 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                         if !(*state).head.is_null() && !(*(*state).head).extra.is_null() {
                             let extra_max = (*(*state).head).extra_max;
                             len = (*(*state).head).extra_len - (*state).length;
-                            copy_nonoverlapping(next, (*(*state).head).extra.add(len as usize), (if len + copy > extra_max { extra_max.wrapping_sub(len) } else { copy }) as usize);
+                            if len < extra_max {
+                                copy_nonoverlapping(next, (*(*state).head).extra.add(len as usize), (if len + copy > extra_max { extra_max - len } else { copy }) as usize);
+                            }
                         }
                         if (*state).flags & 0x0200 != 0 && (*state).wrap & 4 != 0 {
                             (*state).check = crc32((*state).check as _, next, copy) as c_ulong;
