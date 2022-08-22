@@ -37,7 +37,6 @@ jobs:
             configure-args: --warn
             chost: arm-linux-gnueabi
             packages: qemu-user gcc-arm-linux-gnueabi libc-dev-armel-cross
-            qemu-run: qemu-arm
 
           - name: Ubuntu GCC ARM SF Compat No Opt
             os: ubuntu-latest
@@ -46,7 +45,6 @@ jobs:
             configure-args: --warn --zlib-compat --without-optimizations --without-new-strategies
             chost: arm-linux-gnueabi
             packages: qemu-user gcc-arm-linux-gnueabi libc-dev-armel-cross
-            qemu-run: qemu-arm
 
           - name: Ubuntu GCC ARM HF
             os: ubuntu-latest
@@ -55,7 +53,6 @@ jobs:
             configure-args: --warn
             chost: arm-linux-gnueabihf
             packages: qemu-user gcc-arm-linux-gnueabihf libc-dev-armel-cross
-            qemu-run: qemu-arm
 
           - name: Ubuntu GCC ARM HF No ACLE
             os: ubuntu-latest
@@ -64,7 +61,6 @@ jobs:
             configure-args: --warn --without-acle
             chost: arm-linux-gnueabihf
             packages: qemu-user gcc-arm-linux-gnueabihf libc-dev-armel-cross
-            qemu-run: qemu-arm
 
           - name: Ubuntu GCC ARM HF No NEON
             os: ubuntu-latest
@@ -73,7 +69,6 @@ jobs:
             configure-args: --warn --without-neon
             chost: arm-linux-gnueabihf
             packages: qemu-user gcc-arm-linux-gnueabihf libc-dev-armel-cross
-            qemu-run: qemu-arm
 
           - name: Ubuntu GCC ARM HF Compat No Opt
             os: ubuntu-latest
@@ -82,7 +77,6 @@ jobs:
             configure-args: --warn --zlib-compat --without-optimizations --without-new-strategies
             chost: arm-linux-gnueabihf
             packages: qemu-user gcc-arm-linux-gnueabihf libc-dev-armel-cross
-            qemu-run: qemu-arm
 
           - name: Ubuntu GCC AARCH64
             os: ubuntu-latest
@@ -91,7 +85,6 @@ jobs:
             configure-args: --warn
             chost: aarch64-linux-gnu
             packages: qemu-user gcc-aarch64-linux-gnu libc-dev-arm64-cross
-            qemu-run: qemu-aarch64
 
           - name: Ubuntu GCC AARCH64 No ACLE
             os: ubuntu-latest
@@ -100,7 +93,6 @@ jobs:
             configure-args: --warn --without-acle
             chost: aarch64-linux-gnu
             packages: qemu-user gcc-aarch64-linux-gnu libc-dev-arm64-cross
-            qemu-run: qemu-aarch64
 
           - name: Ubuntu GCC AARCH64 No NEON
             os: ubuntu-latest
@@ -109,7 +101,6 @@ jobs:
             configure-args: --warn --without-neon
             chost: aarch64-linux-gnu
             packages: qemu-user gcc-aarch64-linux-gnu libc-dev-arm64-cross
-            qemu-run: qemu-aarch64
 
           - name: Ubuntu GCC AARCH64 Compat No Opt
             os: ubuntu-latest
@@ -118,7 +109,6 @@ jobs:
             configure-args: --warn --zlib-compat --without-optimizations --without-new-strategies
             chost: aarch64-linux-gnu
             packages: qemu-user gcc-aarch64-linux-gnu libc-dev-arm64-cross
-            qemu-run: qemu-aarch64
 
           - name: Ubuntu GCC PPC
             os: ubuntu-latest
@@ -127,7 +117,6 @@ jobs:
             configure-args: --warn --static
             chost: powerpc-linux-gnu
             packages: qemu-user gcc-powerpc-linux-gnu libc-dev-powerpc-cross
-            qemu-run: qemu-ppc
             cflags: -static
             ldflags: -static
 
@@ -138,7 +127,6 @@ jobs:
             configure-args: --warn --without-power8
             chost: powerpc-linux-gnu
             packages: qemu-user gcc-powerpc-linux-gnu libc-dev-powerpc-cross
-            qemu-run: qemu-ppc
 
           - name: Ubuntu GCC PPC64
             os: ubuntu-latest
@@ -147,7 +135,6 @@ jobs:
             configure-args: --warn --static
             chost: powerpc64-linux-gnu
             packages: qemu-user gcc-powerpc64-linux-gnu libc-dev-ppc64-cross
-            qemu-run: qemu-ppc64
             cflags: -static
             ldflags: -static
 
@@ -158,7 +145,6 @@ jobs:
             configure-args: --warn
             chost: powerpc64le-linux-gnu
             packages: qemu-user gcc-powerpc64le-linux-gnu libc-dev-ppc64el-cross
-            qemu-run: qemu-ppc64le
 
           - name: Ubuntu GCC S390X
             os: ubuntu-latest
@@ -167,7 +153,6 @@ jobs:
             configure-args: --warn --static
             chost: s390x-linux-gnu
             packages: qemu-user gcc-s390x-linux-gnu libc-dev-s390x-cross
-            qemu-run: qemu-s390x
             cflags: -static
             ldflags: -static
 
@@ -178,7 +163,6 @@ jobs:
             configure-args: --warn --static --without-crc32-vx
             chost: s390x-linux-gnu
             packages: qemu-user gcc-s390x-linux-gnu libc-dev-s390x-cross
-            qemu-run: qemu-s390x
             cflags: -static
             ldflags: -static
 
@@ -189,7 +173,6 @@ jobs:
             configure-args: --warn --static --with-dfltcc-deflate --with-dfltcc-inflate
             chost: s390x-linux-gnu
             packages: qemu-user gcc-s390x-linux-gnu libc-dev-s390x-cross
-            qemu-run: qemu-s390x
 
           - name: Ubuntu GCC S390X DFLTCC Compat
             os: ubuntu-latest
@@ -198,7 +181,6 @@ jobs:
             configure-args: --warn --zlib-compat --static --with-dfltcc-deflate --with-dfltcc-inflate
             chost: s390x-linux-gnu
             packages: qemu-user gcc-s390x-linux-gnu libc-dev-s390x-cross
-            qemu-run: qemu-s390x
 
           - name: macOS GCC Symbol Prefix
             os: macos-15-intel
@@ -251,8 +233,6 @@ jobs:
     - name: Run test cases
       run: make test
       working-directory: ${{ matrix.build-dir }}
-      env:
-        QEMU_RUN: ${{ matrix.qemu-run }}
 
     - name: Upload build errors
       uses: actions/upload-artifact@v4
