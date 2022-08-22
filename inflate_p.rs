@@ -240,8 +240,8 @@ macro_rules! SET_BAD {
 }
 pub(crate) use SET_BAD;
 
-pub const INFLATE_FAST_MIN_HAVE: u32 = 8;
-pub const INFLATE_FAST_MIN_LEFT: u32 = 258;
+pub const INFLATE_FAST_MIN_HAVE: u32 = 15;
+pub const INFLATE_FAST_MIN_LEFT: u32 = 260;
 
 /* Load 64 bits from IN and place the bytes at offset BITS in the result. */
 #[inline(always)]
