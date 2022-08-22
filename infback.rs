@@ -363,11 +363,11 @@ pub unsafe extern "C" fn inflateBack(
                 }
 
                 /* build code tables -- note: do not change the lenbits or distbits
-                   values here (9 and 6) without reading the comments in inftrees.rs
+                   values here (10 and 9) without reading the comments in inftrees.rs
                    concerning the ENOUGH constants, which depend on those values */
                 (*state).next = &raw mut (*state).codes as *mut code;
                 (*state).lencode = (*state).next;
-                (*state).lenbits = 9;
+                (*state).lenbits = 10;
                 ret = zng_inflate_table(LENS, &raw mut (*state).lens as *mut u16, (*state).nlen, &raw mut (*state).next,
                                     &raw mut (*state).lenbits, &raw mut (*state).work as *mut u16);
                 if ret != 0 {
@@ -375,7 +375,7 @@ pub unsafe extern "C" fn inflateBack(
                     continue;
                 }
                 (*state).distcode = (*state).next;
-                (*state).distbits = 6;
+                (*state).distbits = 9;
                 ret = zng_inflate_table(DISTS, (&raw mut (*state).lens as *mut u16).add((*state).nlen as usize), (*state).ndist,
                                     &raw mut (*state).next, &raw mut (*state).distbits, &raw mut (*state).work as *mut u16);
                 if ret != 0 {
