@@ -143,16 +143,11 @@ macro_rules! inffast_tpl {
                window is overwritten then future matches with far distances will fail to copy correctly. */
             extra_safe = wsize != 0 && out >= window && out.wrapping_add(INFLATE_FAST_MIN_LEFT as usize) <= window.wrapping_add(wsize as usize);
 
-            /* This is extremely latency sensitive, so empty inline assembly blocks are
-               used to prevent the compiler from reassociating. */
             macro_rules! REFILL {
                 () => {
                     hold |= load_64_bits(r#in, bits);
                     r#in = r#in.add(7);
-                    core::arch::asm!("/* {0} */", inout(reg) r#in, options(nomem, nostack, preserves_flags));
-                    let mut tmp: usize = ((bits >> 3) & 7) as usize;
-                    core::arch::asm!("/* {0} */", inout(reg) tmp, options(nomem, nostack, preserves_flags));
-                    r#in = r#in.sub(tmp);
+                    r#in = r#in.sub(((bits >> 3) & 7) as usize);
                     bits |= 56;
                 };
             }
@@ -162,6 +157,18 @@ macro_rules! inffast_tpl {
             'decode: loop {
                 REFILL!();
                 here = lcode.add((hold & lmask as u64) as usize);
+                if (*here).op == 0 {
+                    *out = (*here).val as c_uchar;
+                    out = out.add(1);
+                    DROPBITS!((*here).bits);
+                    here = lcode.add((hold & lmask as u64) as usize);
+                    if (*here).op == 0 {
+                        *out = (*here).val as c_uchar;
+                        out = out.add(1);
+                        DROPBITS!((*here).bits);
+                        here = lcode.add((hold & lmask as u64) as usize);
+                    }
+                }
                 'dolen: loop {
                     DROPBITS!((*here).bits);
                     op = (*here).op as c_uint;
@@ -177,6 +184,9 @@ macro_rules! inffast_tpl {
                         DROPBITS!(op);
                         Tracevv!("inflate:         length {}\n", len);
                         here = dcode.add((hold & dmask as u64) as usize);
+                        if bits < (MAX_BITS + MAX_DIST_EXTRA_BITS) as c_uint {
+                            REFILL!();
+                        }
                         'dodist: loop {
                             DROPBITS!((*here).bits);
                             op = (*here).op as c_uint;
