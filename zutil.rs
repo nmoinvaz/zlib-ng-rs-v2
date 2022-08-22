@@ -40,6 +40,8 @@ pub const DEF_WBITS: c_int = MAX_WBITS;
 
 pub const MAX_BITS: usize = 15;
 /* all codes must not exceed MAX_BITS bits */
+pub const MAX_DIST_EXTRA_BITS: usize = 13;
+/* maximum number of extra distance bits */
 
 pub const DEF_MEM_LEVEL: c_int = if MAX_MEM_LEVEL >= 8 { 8 } else { MAX_MEM_LEVEL };
 /* default memLevel */
