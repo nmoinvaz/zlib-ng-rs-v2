@@ -1318,6 +1318,12 @@ sed < $SRCDIR/Makefile.in "
 /^uninstall-libs: */s#:.*#: $UNINSTALLTARGETS#
 " > Makefile
 
+# Emscripten does not support large amounts of data via stdin/out
+# https://github.com/emscripten-core/emscripten/issues/16755#issuecomment-1102732849
+if test "$ARCH" != "wasm32"; then
+    TEST="${TEST} ghtests"
+fi
+
 # Generate Makefile in test dir
 mkdir -p test
 if test $QEMU_ARCH; then QEMU_RUN="qemu-$QEMU_ARCH -L /usr/${CHOST}/"; fi
@@ -1326,7 +1332,7 @@ sed < $SRCDIR/test/Makefile.in "
 /^CARGOFLAGS *=/s#=.*#=$CARGOFLAGS#
 /^TARGET *=/s#=.*#=$TARGET#
 /^EXE *=/s#=.*#=$EXE#
-/^oldtests: */s#:.*#: $TEST#
+/^alltests: */s#:.*#: $TEST#
 /^SRCDIR *=/s#=.*#=$SRCDIR/test#
 /^SRCTOP *=/s#=.*#=$SRCDIR#
 /^QEMU_RUN *=/s#=.*#=$QEMU_RUN#
