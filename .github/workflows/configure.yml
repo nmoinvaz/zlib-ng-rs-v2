@@ -202,17 +202,17 @@ jobs:
 
           - name: macOS GCC Symbol Prefix
             os: macos-15-intel
-            compiler: gcc
+            compiler: gcc-14
             configure-args: --sprefix=zTest_
 
           - name: macOS GCC Symbol Prefix & Compat
             os: macos-15-intel
-            compiler: gcc
+            compiler: gcc-14
             configure-args: --zlib-compat --sprefix=zTest_
 
           - name: macOS GCC
             os: macos-15-intel
-            compiler: gcc
+            compiler: gcc-14
             configure-args: --warn
 
     steps:
