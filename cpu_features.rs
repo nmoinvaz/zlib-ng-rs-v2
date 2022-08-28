@@ -48,17 +48,17 @@ pub use crate::adler32_avx512_vnni::adler32_fold_copy_avx512_vnni;
 pub use crate::crc32_fold_pclmulqdq::{crc32_fold_pclmulqdq, crc32_fold_pclmulqdq_copy, crc32_fold_pclmulqdq_final, crc32_fold_pclmulqdq_reset, crc32_pclmulqdq};
 
 /* memory chunking */
-pub use crate::chunkset::*;
+pub use crate::chunkset::{chunkmemset_safe_c, chunksize_c, inflate_fast_c};
 #[cfg(feature = "x86_sse2_chunkset")]
-pub use crate::chunkset_sse2::*;
+pub use crate::chunkset_sse2::{chunkmemset_safe_sse2, chunksize_sse2, inflate_fast_sse2};
 #[cfg(all(feature = "x86_sse41", feature = "x86_sse2"))]
-pub use crate::chunkset_sse41::{chunkmemset_safe_sse41, chunkmemset_sse41, inflate_fast_sse41};
+pub use crate::chunkset_sse41::{chunkmemset_safe_sse41, inflate_fast_sse41};
 #[cfg(feature = "x86_avx_chunkset")]
-pub use crate::chunkset_avx::*;
+pub use crate::chunkset_avx::{chunkmemset_safe_avx, chunksize_avx, inflate_fast_avx};
 #[cfg(feature = "arm_neon_chunkset")]
-pub use crate::chunkset_neon::*;
+pub use crate::chunkset_neon::{chunkmemset_safe_neon, chunksize_neon, inflate_fast_neon};
 #[cfg(feature = "power8_vsx_chunkset")]
-pub use crate::chunkset_power8::*;
+pub use crate::chunkset_power8::{chunkmemset_safe_power8, chunksize_power8, inflate_fast_power8};
 
 /* CRC32 */
 pub type crc32_func = unsafe fn(crc32: u32, buf: *const u8, len: usize) -> u32;
