@@ -26,9 +26,6 @@ pub struct functable_s {
     pub crc32_fold_final: unsafe fn(crc: *mut crc32_fold) -> u32,
     pub compare256: unsafe fn(src0: *const u8, src1: *const u8) -> u32,
     pub chunksize: unsafe fn() -> u32,
-    pub chunkcopy: unsafe fn(out: *mut u8, from: *const u8, len: c_uint) -> *mut u8,
-    pub chunkunroll: unsafe fn(out: *mut u8, dist: &mut c_uint, len: &mut c_uint) -> *mut u8,
-    pub chunkmemset: unsafe fn(out: *mut u8, dist: c_uint, len: c_uint) -> *mut u8,
     pub chunkmemset_safe: unsafe fn(out: *mut u8, dist: c_uint, len: c_uint, left: c_uint) -> *mut u8,
     pub inflate_fast: unsafe fn(strm: *mut c_void, start: u32),
     pub insert_string: unsafe fn(s: *mut deflate_state, str: u32, count: u32),
@@ -259,67 +256,6 @@ unsafe fn init_functable() {
         ft.chunksize = chunksize_power8;
     }
 
-    // chunkcopy_stub:
-    ft.chunkcopy = chunkcopy_c;
-    #[cfg(feature = "x86_sse2_chunkset")]
-    if cfg!(any(target_arch = "x86_64", feature = "x86_nocheck_sse2")) || x86_cpu_has_sse2 != 0 {
-        ft.chunkcopy = chunkcopy_sse2;
-    }
-    #[cfg(feature = "x86_avx_chunkset")]
-    if x86_cpu_has_avx2 != 0 {
-        ft.chunkcopy = chunkcopy_avx;
-    }
-    #[cfg(feature = "arm_neon_chunkset")]
-    if crate::arm_features::arm_cpu_has_neon != 0 {
-        ft.chunkcopy = chunkcopy_neon;
-    }
-    #[cfg(feature = "power8_vsx_chunkset")]
-    if crate::power_features::power_cpu_has_arch_2_07 != 0 {
-        ft.chunkcopy = chunkcopy_power8;
-    }
-
-    // chunkunroll_stub:
-    ft.chunkunroll = chunkunroll_c;
-    #[cfg(feature = "x86_sse2_chunkset")]
-    if cfg!(any(target_arch = "x86_64", feature = "x86_nocheck_sse2")) || x86_cpu_has_sse2 != 0 {
-        ft.chunkunroll = chunkunroll_sse2;
-    }
-    #[cfg(feature = "x86_avx_chunkset")]
-    if x86_cpu_has_avx2 != 0 {
-        ft.chunkunroll = chunkunroll_avx;
-    }
-    #[cfg(feature = "arm_neon_chunkset")]
-    if crate::arm_features::arm_cpu_has_neon != 0 {
-        ft.chunkunroll = chunkunroll_neon;
-    }
-    #[cfg(feature = "power8_vsx_chunkset")]
-    if crate::power_features::power_cpu_has_arch_2_07 != 0 {
-        ft.chunkunroll = chunkunroll_power8;
-    }
-
-    // chunkmemset_stub:
-    ft.chunkmemset = chunkmemset_c;
-    #[cfg(feature = "x86_sse2_chunkset")]
-    if cfg!(any(target_arch = "x86_64", feature = "x86_nocheck_sse2")) || x86_cpu_has_sse2 != 0 {
-        ft.chunkmemset = chunkmemset_sse2;
-    }
-    #[cfg(all(feature = "x86_sse41", feature = "x86_sse2"))]
-    if x86_cpu_has_sse41 != 0 {
-        ft.chunkmemset = chunkmemset_sse41;
-    }
-    #[cfg(feature = "x86_avx_chunkset")]
-    if x86_cpu_has_avx2 != 0 {
-        ft.chunkmemset = chunkmemset_avx;
-    }
-    #[cfg(feature = "arm_neon_chunkset")]
-    if crate::arm_features::arm_cpu_has_neon != 0 {
-        ft.chunkmemset = chunkmemset_neon;
-    }
-    #[cfg(feature = "power8_vsx_chunkset")]
-    if crate::power_features::power_cpu_has_arch_2_07 != 0 {
-        ft.chunkmemset = chunkmemset_power8;
-    }
-
     // chunkmemset_safe_stub:
     ft.chunkmemset_safe = chunkmemset_safe_c;
     #[cfg(feature = "x86_sse2_chunkset")]
@@ -341,6 +277,30 @@ unsafe fn init_functable() {
     #[cfg(feature = "power8_vsx_chunkset")]
     if crate::power_features::power_cpu_has_arch_2_07 != 0 {
         ft.chunkmemset_safe = chunkmemset_safe_power8;
+    }
+
+    // inflate_fast_stub:
+    ft.inflate_fast = inflate_fast_c;
+
+    #[cfg(feature = "x86_sse2_chunkset")]
+    if cfg!(any(target_arch = "x86_64", feature = "x86_nocheck_sse2")) || x86_cpu_has_sse2 != 0 {
+        ft.inflate_fast = inflate_fast_sse2;
+    }
+    #[cfg(all(feature = "x86_sse41", feature = "x86_sse2"))]
+    if x86_cpu_has_sse41 != 0 {
+        ft.inflate_fast = inflate_fast_sse41;
+    }
+    #[cfg(feature = "x86_avx_chunkset")]
+    if x86_cpu_has_avx2 != 0 {
+        ft.inflate_fast = inflate_fast_avx;
+    }
+    #[cfg(feature = "arm_neon_chunkset")]
+    if crate::arm_features::arm_cpu_has_neon != 0 {
+        ft.inflate_fast = inflate_fast_neon;
+    }
+    #[cfg(feature = "power8_vsx_chunkset")]
+    if crate::power_features::power_cpu_has_arch_2_07 != 0 {
+        ft.inflate_fast = inflate_fast_power8;
     }
 
     // crc32_stub:
@@ -458,24 +418,14 @@ unsafe fn chunksize_stub() -> u32 {
     (functable.get().chunksize)()
 }
 
-unsafe fn chunkcopy_stub(out: *mut u8, from: *const u8, len: c_uint) -> *mut u8 {
-    init_functable();
-    (functable.get().chunkcopy)(out, from, len)
-}
-
-unsafe fn chunkunroll_stub(out: *mut u8, dist: &mut c_uint, len: &mut c_uint) -> *mut u8 {
-    init_functable();
-    (functable.get().chunkunroll)(out, dist, len)
-}
-
-unsafe fn chunkmemset_stub(out: *mut u8, dist: c_uint, len: c_uint) -> *mut u8 {
-    init_functable();
-    (functable.get().chunkmemset)(out, dist, len)
-}
-
 unsafe fn chunkmemset_safe_stub(out: *mut u8, dist: c_uint, len: c_uint, left: c_uint) -> *mut u8 {
     init_functable();
     (functable.get().chunkmemset_safe)(out, dist, len, left)
+}
+
+unsafe fn inflate_fast_stub(strm: *mut c_void, start: u32) {
+    init_functable();
+    (functable.get().inflate_fast)(strm, start)
 }
 
 unsafe fn crc32_stub(crc: u32, buf: *const u8, len: usize) -> u32 {
@@ -486,35 +436,6 @@ unsafe fn crc32_stub(crc: u32, buf: *const u8, len: usize) -> u32 {
 unsafe fn compare256_stub(src0: *const u8, src1: *const u8) -> u32 {
     init_functable();
     (functable.get().compare256)(src0, src1)
-}
-
-unsafe fn inflate_fast_stub(strm: *mut c_void, start: u32) {
-    let mut ft: functable_s = functable.get();
-    ft.inflate_fast = inflate_fast_c;
-
-    #[cfg(feature = "x86_sse2_chunkset")]
-    if cfg!(any(target_arch = "x86_64", feature = "x86_nocheck_sse2")) || x86_cpu_has_sse2 != 0 {
-        ft.inflate_fast = inflate_fast_sse2;
-    }
-    #[cfg(all(feature = "x86_sse41", feature = "x86_sse2"))]
-    if x86_cpu_has_sse41 != 0 {
-        ft.inflate_fast = inflate_fast_sse41;
-    }
-    #[cfg(feature = "x86_avx_chunkset")]
-    if x86_cpu_has_avx2 != 0 {
-        ft.inflate_fast = inflate_fast_avx;
-    }
-    #[cfg(feature = "arm_neon_chunkset")]
-    if crate::arm_features::arm_cpu_has_neon != 0 {
-        ft.inflate_fast = inflate_fast_neon;
-    }
-    #[cfg(feature = "power8_vsx_chunkset")]
-    if crate::power_features::power_cpu_has_arch_2_07 != 0 {
-        ft.inflate_fast = inflate_fast_power8;
-    }
-
-    functable.set(ft);
-    (ft.inflate_fast)(strm, start)
 }
 
 /* functable init */
@@ -528,9 +449,6 @@ const functable_init: functable_s = functable_s {
     crc32_fold_final: crc32_fold_final_stub,
     compare256: compare256_stub,
     chunksize: chunksize_stub,
-    chunkcopy: chunkcopy_stub,
-    chunkunroll: chunkunroll_stub,
-    chunkmemset: chunkmemset_stub,
     chunkmemset_safe: chunkmemset_safe_stub,
     inflate_fast: inflate_fast_stub,
     insert_string: insert_string_stub,
