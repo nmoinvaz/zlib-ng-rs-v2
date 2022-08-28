@@ -110,7 +110,7 @@ macro_rules! chunkset_tpl {
             /* Only AVX2 */
             #[cfg(all(feature = "x86_sse41", feature = "x86_sse2"))]
             if CHUNK_SIZE == 32 && len <= 16 {
-                return crate::cpu_features::chunkmemset_sse41(out, dist, len);
+                return crate::chunkset_sse41::chunkmemset_sse41(out, dist, len);
             }
 
             let from: *mut u8 = out.wrapping_sub(dist as usize);
