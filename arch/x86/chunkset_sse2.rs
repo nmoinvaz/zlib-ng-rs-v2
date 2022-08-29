@@ -3,12 +3,16 @@
  */
 
 use crate::chunkset_tpl::*;
-use crate::zbuild::*;
+use crate::inffast_tpl::*;
+use crate::inflate::{inflate_mode::*, *};
+use crate::inflate_p::*;
+use crate::inftrees::*;
+use crate::zutil::*;
 #[cfg(target_arch = "x86")]
 use core::arch::x86::*;
 #[cfg(target_arch = "x86_64")]
 use core::arch::x86_64::*;
-use core::ffi::{c_uchar, c_uint};
+use core::ffi::{c_uchar, c_uint, c_void};
 use core::ptr::copy_nonoverlapping;
 
 type chunk_t = __m128i;
@@ -51,3 +55,4 @@ chunkunroll_tpl!(#[target_feature(enable = "sse2")] chunkunroll_sse2);
 get_chunk_mag_tpl!();
 chunkset_tpl!(#[target_feature(enable = "sse2")] chunksize_sse2, chunkcopy_sse2, chunkmemset_sse2, chunkmemset_safe_sse2,
               [2 => chunkmemset_2, 4 => chunkmemset_4, 8 => chunkmemset_8]);
+inffast_tpl!($, #[target_feature(enable = "sse2")] inflate_fast_sse2, chunkcopy_sse2, chunkunroll_sse2, chunkmemset_sse2, chunkmemset_safe_sse2);

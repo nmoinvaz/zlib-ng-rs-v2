@@ -52,7 +52,7 @@ pub use crate::chunkset::*;
 #[cfg(feature = "x86_sse2_chunkset")]
 pub use crate::chunkset_sse2::*;
 #[cfg(all(feature = "x86_sse41", feature = "x86_sse2"))]
-pub use crate::chunkset_sse41::{chunkmemset_safe_sse41, chunkmemset_sse41};
+pub use crate::chunkset_sse41::{chunkmemset_safe_sse41, chunkmemset_sse41, inflate_fast_sse41};
 #[cfg(feature = "x86_avx_chunkset")]
 pub use crate::chunkset_avx::*;
 #[cfg(feature = "arm_neon_chunkset")]
