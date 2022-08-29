@@ -12,7 +12,7 @@ use crate::cpu_features::*;
 use crate::crc32_fold::*;
 use crate::deflate::*;
 use crate::zbuild::*;
-use core::ffi::c_uint;
+use core::ffi::{c_uint, c_void};
 use std::cell::Cell;
 
 #[derive(Clone, Copy)]
@@ -30,6 +30,7 @@ pub struct functable_s {
     pub chunkunroll: unsafe fn(out: *mut u8, dist: &mut c_uint, len: &mut c_uint) -> *mut u8,
     pub chunkmemset: unsafe fn(out: *mut u8, dist: c_uint, len: c_uint) -> *mut u8,
     pub chunkmemset_safe: unsafe fn(out: *mut u8, dist: c_uint, len: c_uint, left: c_uint) -> *mut u8,
+    pub inflate_fast: unsafe fn(strm: *mut c_void, start: u32),
     pub insert_string: unsafe fn(s: *mut deflate_state, str: u32, count: u32),
     pub longest_match: unsafe fn(s: *mut deflate_state, cur_match: Pos) -> u32,
     pub longest_match_slow: unsafe fn(s: *mut deflate_state, cur_match: Pos) -> u32,
@@ -487,6 +488,35 @@ unsafe fn compare256_stub(src0: *const u8, src1: *const u8) -> u32 {
     (functable.get().compare256)(src0, src1)
 }
 
+unsafe fn inflate_fast_stub(strm: *mut c_void, start: u32) {
+    let mut ft: functable_s = functable.get();
+    ft.inflate_fast = inflate_fast_c;
+
+    #[cfg(feature = "x86_sse2_chunkset")]
+    if cfg!(any(target_arch = "x86_64", feature = "x86_nocheck_sse2")) || x86_cpu_has_sse2 != 0 {
+        ft.inflate_fast = inflate_fast_sse2;
+    }
+    #[cfg(all(feature = "x86_sse41", feature = "x86_sse2"))]
+    if x86_cpu_has_sse41 != 0 {
+        ft.inflate_fast = inflate_fast_sse41;
+    }
+    #[cfg(feature = "x86_avx_chunkset")]
+    if x86_cpu_has_avx2 != 0 {
+        ft.inflate_fast = inflate_fast_avx;
+    }
+    #[cfg(feature = "arm_neon_chunkset")]
+    if crate::arm_features::arm_cpu_has_neon != 0 {
+        ft.inflate_fast = inflate_fast_neon;
+    }
+    #[cfg(feature = "power8_vsx_chunkset")]
+    if crate::power_features::power_cpu_has_arch_2_07 != 0 {
+        ft.inflate_fast = inflate_fast_power8;
+    }
+
+    functable.set(ft);
+    (ft.inflate_fast)(strm, start)
+}
+
 /* functable init */
 const functable_init: functable_s = functable_s {
     adler32: adler32_stub,
@@ -502,6 +532,7 @@ const functable_init: functable_s = functable_s {
     chunkunroll: chunkunroll_stub,
     chunkmemset: chunkmemset_stub,
     chunkmemset_safe: chunkmemset_safe_stub,
+    inflate_fast: inflate_fast_stub,
     insert_string: insert_string_stub,
     longest_match: longest_match_stub,
     longest_match_slow: longest_match_slow_stub,

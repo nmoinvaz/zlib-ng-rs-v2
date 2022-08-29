@@ -11,12 +11,11 @@
  */
 
 use crate::functable::*;
-use crate::inffast::*;
 use crate::inflate::{inflate_mode::*, *};
 use crate::inflate_p::*;
 use crate::inftrees::{codetype::*, *};
 use crate::zutil::*;
-use core::ffi::{c_char, c_int, c_uchar, c_uint, c_ulong, c_void};
+use core::ffi::{c_char, c_int, c_uchar, c_uint, c_void};
 use core::ptr::{copy_nonoverlapping, null, null_mut};
 
 /*
@@ -394,7 +393,7 @@ pub unsafe extern "C" fn inflateBack(
                     if (*state).whave < (*state).wsize {
                         (*state).whave = (*state).wsize - left;
                     }
-                    zng_inflate_fast(strm, (*state).wsize as c_ulong);
+                    (functable.get().inflate_fast)(strm as *mut c_void, (*state).wsize);
                     LOAD!();
                     continue;
                 }
