@@ -13,13 +13,12 @@ use crate::cpu_features::cpu_check_features;
 use crate::crc32_braid::crc32;
 use crate::crc32_fold::{align16, crc32_fold};
 use crate::functable::*;
-use crate::inffast::*;
 use crate::inffixed_tbl::*;
 use crate::inflate_p::*;
 use crate::inftrees::{codetype::*, *};
 use crate::zbuild::z_size_t;
 use crate::zutil::*;
-use core::ffi::{c_char, c_int, c_long, c_uchar, c_uint, c_ulong};
+use core::ffi::{c_char, c_int, c_long, c_uchar, c_uint, c_ulong, c_void};
 use core::ptr::{copy_nonoverlapping, null, null_mut};
 use inflate_mode::*;
 
@@ -1091,7 +1090,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                 /* use inflate_fast() if we have enough input and output */
                 if have >= INFLATE_FAST_MIN_HAVE && left >= INFLATE_FAST_MIN_LEFT {
                     RESTORE!();
-                    zng_inflate_fast(strm, out as c_ulong);
+                    (functable.get().inflate_fast)(strm as *mut c_void, out);
                     LOAD!();
                     if (*state).mode == TYPE {
                         (*state).back = -1;
