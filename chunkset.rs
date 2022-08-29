@@ -3,8 +3,12 @@
  */
 
 use crate::chunkset_tpl::*;
-use crate::zbuild::*;
-use core::ffi::{c_uchar, c_uint};
+use crate::inffast_tpl::*;
+use crate::inflate::{inflate_mode::*, *};
+use crate::inflate_p::*;
+use crate::inftrees::*;
+use crate::zutil::*;
+use core::ffi::{c_uchar, c_uint, c_void};
 use core::ptr::copy_nonoverlapping;
 
 type chunk_t = u64;
@@ -38,3 +42,4 @@ chunkunroll_tpl!(chunkunroll_c);
 get_chunk_mag_tpl!();
 chunkset_tpl!(chunksize_c, chunkcopy_c, chunkmemset_c, chunkmemset_safe_c,
               [4 => chunkmemset_4, 8 => chunkmemset_8]);
+inffast_tpl!($, inflate_fast_c, chunkcopy_c, chunkunroll_c, chunkmemset_c, chunkmemset_safe_c);

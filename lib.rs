@@ -158,7 +158,7 @@ mod gzread;
 #[cfg(feature = "with_gzfileop")]
 mod gzwrite;
 mod infback;
-mod inffast;
+mod inffast_tpl;
 mod inffixed_tbl;
 #[doc(hidden)]
 pub mod inflate;
