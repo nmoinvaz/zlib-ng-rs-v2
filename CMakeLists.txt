@@ -629,6 +629,7 @@ set(ZLIB_PRIVATE_HDRS
     crc32_braid_comb_p.rs
     crc32_braid_tbl.rs
     deflate_p.rs
+    inffast_tpl.rs
     inffixed_tbl.rs
     inflate_p.rs
     insert_string_tpl.rs
@@ -657,7 +658,6 @@ set(ZLIB_SRCS
     deflate_stored.rs
     functable.rs
     infback.rs
-    inffast.rs
     inflate.rs
     inftrees.rs
     insert_string.rs
