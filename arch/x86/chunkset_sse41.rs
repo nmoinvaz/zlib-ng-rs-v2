@@ -6,14 +6,18 @@
  * code size by sharing the chunkcopy functions, which will certainly compile
  * to identical machine code */
 use crate::chunk_permute_table::*;
-use crate::chunkset_sse2::chunkcopy_sse2;
+use crate::chunkset_sse2::{chunkcopy_sse2, chunkunroll_sse2};
 use crate::chunkset_tpl::chunkset_tpl;
-use crate::zbuild::*;
+use crate::inffast_tpl::*;
+use crate::inflate::{inflate_mode::*, *};
+use crate::inflate_p::*;
+use crate::inftrees::*;
+use crate::zutil::*;
 #[cfg(target_arch = "x86")]
 use core::arch::x86::*;
 #[cfg(target_arch = "x86_64")]
 use core::arch::x86_64::*;
-use core::ffi::c_uint;
+use core::ffi::{c_uchar, c_uint, c_void};
 use core::ptr::copy_nonoverlapping;
 
 type chunk_t = __m128i;
@@ -88,3 +92,4 @@ unsafe fn GET_CHUNK_MAG(buf: *mut u8, chunk_rem: &mut u32, dist: u32) -> chunk_t
 
 chunkset_tpl!(#[target_feature(enable = "sse4.1")] chunksize_sse41, chunkcopy_sse2, chunkmemset_sse41, chunkmemset_safe_sse41,
               [2 => chunkmemset_2, 4 => chunkmemset_4, 8 => chunkmemset_8]);
+inffast_tpl!($, #[target_feature(enable = "sse4.1")] inflate_fast_sse41, chunkcopy_sse2, chunkunroll_sse2, chunkmemset_sse41, chunkmemset_safe_sse41);
