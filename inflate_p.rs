@@ -240,6 +240,22 @@ macro_rules! SET_BAD {
 }
 pub(crate) use SET_BAD;
 
+pub const INFLATE_FAST_MIN_HAVE: u32 = 8;
+pub const INFLATE_FAST_MIN_LEFT: u32 = 258;
+
+/* Load 64 bits from IN and place the bytes at offset BITS in the result. */
+#[inline(always)]
+pub unsafe fn load_64_bits(r#in: *const u8, bits: u32) -> u64 {
+    let mut chunk: u64 = 0;
+    copy_nonoverlapping(r#in, &raw mut chunk as *mut u8, size_of_val(&chunk));
+
+    if cfg!(target_endian = "little") {
+        chunk << bits
+    } else {
+        ZSWAP64!(chunk) << bits
+    }
+}
+
 /* Behave like chunkcopy, but avoid writing beyond of legal output. */
 #[inline]
 pub unsafe fn chunkcopy_safe(mut out: *mut u8, mut from: *mut u8, mut len: u64, safe: *mut u8) -> *mut u8 {
