@@ -4,12 +4,16 @@
 
 use crate::chunk_permute_table::*;
 use crate::chunkset_tpl::*;
-use crate::zbuild::*;
+use crate::inffast_tpl::*;
+use crate::inflate::{inflate_mode::*, *};
+use crate::inflate_p::*;
+use crate::inftrees::*;
+use crate::zutil::*;
 #[cfg(target_arch = "x86")]
 use core::arch::x86::*;
 #[cfg(target_arch = "x86_64")]
 use core::arch::x86_64::*;
-use core::ffi::{c_uchar, c_uint};
+use core::ffi::{c_uchar, c_uint, c_void};
 use core::ptr::copy_nonoverlapping;
 
 type chunk_t = __m256i;
@@ -132,3 +136,4 @@ chunkcopy_tpl!(#[target_feature(enable = "avx2")] chunkcopy_avx);
 chunkunroll_tpl!(#[target_feature(enable = "avx2")] chunkunroll_avx);
 chunkset_tpl!(#[target_feature(enable = "avx2")] chunksize_avx, chunkcopy_avx, chunkmemset_avx, chunkmemset_safe_avx,
               [2 => chunkmemset_2, 4 => chunkmemset_4, 8 => chunkmemset_8]);
+inffast_tpl!($, #[target_feature(enable = "avx2")] inflate_fast_avx, chunkcopy_avx, chunkunroll_avx, chunkmemset_avx, chunkmemset_safe_avx);
