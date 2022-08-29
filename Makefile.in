@@ -131,7 +131,7 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	gzread.rs \
 	gzwrite.rs \
 	infback.rs \
-	inffast.rs \
+	inffast_tpl.rs \
 	inffixed_tbl.rs \
 	inflate.rs \
 	inflate_p.rs \
