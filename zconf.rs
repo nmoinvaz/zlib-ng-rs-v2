@@ -47,7 +47,7 @@ pub type voidpf = *mut c_void;
 pub type voidp = *mut c_void;
 
 #[cfg(feature = "zlib_compat")]
-pub type z_crc_t = u32;
+pub type z_crc_t = c_uint;
 
 #[cfg(any(feature = "zlib_compat", feature = "with_gzfileop"))]
 pub const SEEK_SET: c_int = 0; /* Seek from beginning of file.  */
