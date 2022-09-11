@@ -110,10 +110,18 @@ list(TRANSFORM TEST_SRCS PREPEND ${CMAKE_CURRENT_SOURCE_DIR}/)
 set_target_properties(gtest_zlib PROPERTIES LINK_DEPENDS "${TEST_SRCS}")
 configure_test_executable(gtest_zlib)
 
-if(NOT ZLIB_COMPAT AND DEFINED ZLIB_INCLUDE_DIR AND DEFINED ZLIB_LIBRARIES)
+if(NOT ZLIB_COMPAT AND DEFINED ZLIB_LIBRARIES AND DEFINED ZLIB_INCLUDE_DIR)
+    if(NOT IS_ABSOLUTE ${ZLIB_LIBRARIES})
+        get_filename_component(ZLIB_ABSOLUTE_PATH
+            "${CMAKE_CURRENT_SOURCE_DIR}/${ZLIB_LIBRARIES}"
+            ABSOLUTE)
+    else()
+        set(ZLIB_ABSOLUTE_PATH ${ZLIB_LIBRARIES})
+    endif()
+
     message(STATUS "Added dual linking tests against zlib")
     message(STATUS "  Zlib include dir: ${ZLIB_INCLUDE_DIR}")
-    message(STATUS "  Zlib libraries: ${ZLIB_LIBRARIES}")
+    message(STATUS "  Zlib libraries: ${ZLIB_ABSOLUTE_PATH}")
 endif()
 
 target_link_libraries(gtest_zlib zlibcrate)
