@@ -644,7 +644,7 @@ check_vpclmulqdq_intrinsics() {
 use std::arch::x86::*;
 #[cfg(target_arch = "x86_64")]
 use std::arch::x86_64::*;
-#[target_feature(enable = "vpclmulqdq")]
+#[target_feature(enable = "avx512f,vpclmulqdq")]
 fn clmul() {
     let a = _mm512_setzero_si512();
     let b = _mm512_setzero_si512();
