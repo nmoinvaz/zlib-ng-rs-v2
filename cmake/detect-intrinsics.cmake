@@ -47,7 +47,7 @@ endmacro()
 macro(check_vpclmulqdq_intrinsics)
     # Check whether compiler supports VPCLMULQDQ intrinsics
     if(NOT (APPLE AND "${ARCH}" MATCHES "i386"))
-        check_target_feature(vpclmulqdq HAVE_VPCLMULQDQ_INTRIN NEEDS avx512f)
+        check_target_feature(vpclmulqdq,avx512f HAVE_VPCLMULQDQ_INTRIN)
     else()
         set(HAVE_VPCLMULQDQ_INTRIN OFF)
     endif()
