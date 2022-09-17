@@ -31,6 +31,8 @@ fn inflate_adler32() {
         err = inflate(&mut strm, Z_NO_FLUSH);
         assert_eq!(err, Z_STREAM_END);
 
+        assert_eq!(strm.adler, 0x6b931030);
+
         err = inflateEnd(&mut strm);
         assert_eq!(err, Z_OK);
 
