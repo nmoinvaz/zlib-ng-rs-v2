@@ -202,6 +202,7 @@ pub unsafe fn dfltcc_inflate(strm: *mut z_stream, flush: c_int, ret: *mut c_int)
     (*state).whave = (*param).hl as c_uint;
     (*state).wnext = ((*param).ho() as c_uint + (*param).hl as c_uint) & ((1 << HB_BITS) - 1);
     (*state).check = (if (*state).flags != 0 { ZSWAP32!((*param).cv) } else { (*param).cv }) as _;
+    (*strm).adler = (*state).check as _;
     if cc == DFLTCC_CC_OP2_CORRUPT && (*param).oesc() != 0 {
         /* Report an error if stream is corrupted */
         (*state).mode = BAD;
