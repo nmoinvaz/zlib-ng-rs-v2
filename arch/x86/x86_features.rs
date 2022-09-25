@@ -32,6 +32,7 @@ pub static mut x86_cpu_has_tzcnt: c_int = 0;
 pub static mut x86_cpu_has_os_save_ymm: c_int = 0;
 pub static mut x86_cpu_has_os_save_zmm: c_int = 0;
 
+#[inline]
 unsafe fn xgetbv(xcr: c_uint) -> u64 {
     let (eax, edx): (u32, u32);
     asm!("xgetbv", in("ecx") xcr, out("eax") eax, out("edx") edx, options(nomem, nostack, preserves_flags));
