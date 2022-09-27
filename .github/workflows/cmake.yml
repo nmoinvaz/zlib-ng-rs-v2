@@ -425,7 +425,7 @@ jobs:
             msvc-arch: amd64_arm
             msvc-sdk: 10.0.22621.0
             compiler: cl
-            cmake-args: -G Ninja -DCMAKE_Rust_COMPILER_TARGET=thumbv7a-pc-windows-msvc -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_SYSTEM_PROCESSOR=ARM -DZLIB_ENABLE_TESTS=OFF
+            cmake-args: -G Ninja -DCMAKE_Rust_COMPILER_TARGET=thumbv7a-pc-windows-msvc -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_SYSTEM_PROCESSOR=ARM -DZLIB_ENABLE_TESTS=OFF -DZLIBNG_ENABLE_TESTS=OFF
 
           - name: Windows MSVC ARM64 No Test
             os: windows-latest
