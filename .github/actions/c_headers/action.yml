@@ -18,5 +18,5 @@ runs:
         cd "$RUNNER_TEMP"
         git clone -q --filter=blob:none --no-checkout https://github.com/zlib-ng/zlib-ng c-source
         git -C c-source checkout -q "$commit"
-        cmake -S c-source -B c-headers ${{ inputs.cmake-args }} -DZLIB_COMPAT=ON -DZLIB_ENABLE_TESTS=OFF
+        cmake -S c-source -B c-headers ${{ inputs.cmake-args }} -DZLIB_COMPAT=ON -DZLIB_ENABLE_TESTS=OFF -DZLIBNG_ENABLE_TESTS=OFF
         echo "path=$RUNNER_TEMP/c-headers" >> $GITHUB_OUTPUT
