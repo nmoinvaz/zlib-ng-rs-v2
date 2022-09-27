@@ -7,6 +7,10 @@ macro(configure_test_executable target)
     endif()
 endmacro()
 
+if(ZLIBNG_ENABLE_TESTS)
+    add_feature(zlibng_enable_tests)
+endif()
+
 add_executable(example example.rs)
 configure_test_executable(example)
 target_link_libraries(example zlibcrate)
@@ -37,7 +41,10 @@ set(SWITCHLEVELS_COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:switchle
 add_executable(infcover infcover.rs)
 configure_test_executable(infcover)
 target_link_libraries(infcover zlibcrate)
-add_test(NAME infcover COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:infcover>)
+# infcover references zng_inflate_table() and struct inflate_state, which are internal to zlib-ng.
+if(ZLIBNG_ENABLE_TESTS)
+    add_test(NAME infcover COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:infcover>)
+endif()
 
 add_executable(makefixed ${PROJECT_SOURCE_DIR}/tools/makefixed.rs)
 target_link_libraries(makefixed zlibcrate)
@@ -75,12 +82,8 @@ if(WITH_BENCHMARKS)
 endif()
 
 set(TEST_SRCS
-    test_adler32.rs
-    test_aligned_alloc.rs
-    test_compare256.rs
     test_compress.rs
     test_compress_bound.rs
-    test_crc32.rs
     test_cve-2003-0107.rs
     test_deflate_bound.rs
     test_deflate_copy.rs
@@ -95,14 +98,24 @@ set(TEST_SRCS
     test_deflate_tune.rs
     test_dict.rs
     test_inflate_adler32.rs
-    test_inflate_sync.rs
     test_large_buffers.rs
     test_small_buffers.rs
-    test_version.rs
     )
 
 if(WITH_GZFILEOP)
     list(APPEND TEST_SRCS test_gzio.rs)
+endif()
+
+if(ZLIBNG_ENABLE_TESTS)
+    list(APPEND TEST_SRCS
+         test_adler32.rs             # adler32_neon(), etc
+         test_aligned_alloc.rs       # zng_alloc_aligned()
+         test_compare256.rs          # compare256_neon(), etc
+         test_crc32.rs               # crc32_acle(), etc
+         test_inflate_sync.rs        # expects a certain compressed block layout
+         test_main.rs                # cpu_check_features()
+         test_version.rs             # expects a fixed version string
+         )
 endif()
 
 add_test_executable(gtest_zlib test_main.rs)
@@ -124,6 +137,7 @@ if(NOT ZLIB_COMPAT AND DEFINED ZLIB_LIBRARIES AND DEFINED ZLIB_INCLUDE_DIR)
     message(STATUS "  Zlib libraries: ${ZLIB_ABSOLUTE_PATH}")
 endif()
 
+# Link statically in order to test internal zlib-ng functions.
 target_link_libraries(gtest_zlib zlibcrate)
 
 add_test(NAME gtest_zlib
