@@ -2,13 +2,17 @@
 
 #![allow(non_upper_case_globals, non_camel_case_types, unused_unsafe)]
 
+#[cfg(feature = "zlibng_enable_tests")] /* adler32_neon(), etc */
 mod test_adler32;
+#[cfg(feature = "zlibng_enable_tests")] /* zng_alloc_aligned() */
 mod test_aligned_alloc;
+#[cfg(feature = "zlibng_enable_tests")] /* compare256_neon(), etc */
 mod test_compare256;
 mod test_compress;
 mod test_compress_bound;
 #[cfg(all(feature = "zlib_dual_link", not(feature = "zlib_compat")))]
 mod test_compress_dual;
+#[cfg(feature = "zlibng_enable_tests")] /* crc32_acle(), etc */
 mod test_crc32;
 #[path = "test_cve-2003-0107.rs"]
 mod test_cve_2003_0107;
@@ -27,8 +31,11 @@ mod test_deflate_tune;
 mod test_dict;
 mod test_gzio;
 mod test_inflate_adler32;
+#[cfg(feature = "zlibng_enable_tests")] /* expects a certain compressed block layout */
 mod test_inflate_sync;
 mod test_large_buffers;
 mod test_shared;
+mod test_shared_ng;
 mod test_small_buffers;
+#[cfg(feature = "zlibng_enable_tests")] /* expects a fixed version string */
 mod test_version;
