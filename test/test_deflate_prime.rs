@@ -1,6 +1,6 @@
 /* test_deflate_prime.rs - Test deflatePrime() wrapping gzip around deflate stream */
 
-use crate::test_shared::*;
+use crate::test_shared_ng::*;
 use std::ffi::{CStr, c_int};
 use std::mem::zeroed;
 use z::zbuild::z_size_t;
@@ -31,7 +31,7 @@ fn deflate_prime() {
         err = deflatePrime(&mut c_stream, 5, 0x0);
         assert_eq!(err, Z_OK);
         /* Gzip modified time */
-        err = deflatePrime(&mut c_stream, 32, 0x0);
+        err = deflate_prime_32(&mut c_stream, 0x0);
         assert_eq!(err, Z_OK);
         /* Gzip extra flags */
         err = deflatePrime(&mut c_stream, 8, 0x0);
@@ -50,10 +50,10 @@ fn deflate_prime() {
 
         /* Gzip uncompressed data crc32 */
         crc = crc32(0, hello as *const u8, hello_len as _) as u32;
-        err = deflatePrime(&mut c_stream, 32, crc as c_int);
+        err = deflate_prime_32(&mut c_stream, crc);
         assert_eq!(err, Z_OK);
         /* Gzip uncompressed data length */
-        err = deflatePrime(&mut c_stream, 32, hello_len as _);
+        err = deflate_prime_32(&mut c_stream, hello_len as u32);
         assert_eq!(err, Z_OK);
 
         err = deflateEnd(&mut c_stream);

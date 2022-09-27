@@ -191,6 +191,7 @@ zlib_compat = []
 zlib_debug = []
 zlib_dual_link = []
 zlib_symbol_prefix = []
+zlibng_enable_tests = []
 
 [profile.dev]
 panic = "abort"
