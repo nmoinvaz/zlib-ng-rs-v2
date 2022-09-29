@@ -175,6 +175,9 @@ mod insert_string_acle;
 mod insert_string_sse42;
 mod insert_string_tpl;
 mod match_tpl;
+#[cfg(any(feature = "arm_neon", feature = "arm_neon_adler32", feature = "arm_neon_chunkset", feature = "arm_neon_slidehash"))]
+#[path = "arch/arm/neon_intrins.rs"]
+mod neon_intrins;
 #[cfg(any(feature = "ppc_features", feature = "power_features"))]
 #[path = "arch/power/power_features.rs"]
 mod power_features;
