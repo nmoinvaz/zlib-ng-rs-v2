@@ -9,12 +9,8 @@
  */
 
 use crate::deflate::*;
-#[cfg(all(target_arch = "aarch64", not(feature = "arm_neon_hasld4")))]
-use crate::fallback_builtins::{vld1q_u16_x4, vst1q_u16_x4};
 #[cfg(target_arch = "aarch64")]
-use crate::fallback_builtins::vqsubq_u16_x4_x1;
-#[cfg(target_arch = "aarch64")]
-use core::arch::aarch64::*;
+use crate::neon_intrins::*;
 use core::ffi::c_uint;
 
 /* SIMD version of hash_chain rebase */
