@@ -198,6 +198,7 @@ elseif(WITH_SANITIZER STREQUAL "Undefined")
 endif()
 
 add_feature(have_builtin_ctz)
+
 add_feature(have_builtin_ctzll)
 
 add_debug_feature(zlib_debug)
