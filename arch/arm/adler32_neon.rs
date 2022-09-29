@@ -7,10 +7,8 @@
  */
 
 use crate::adler32_p::*;
-#[cfg(all(target_arch = "aarch64", feature = "arm_neon_slidehash", not(feature = "arm_neon_hasld4")))]
-use crate::fallback_builtins::{vld1q_u16_x4, vld1q_u8_x4};
 #[cfg(target_arch = "aarch64")]
-use core::arch::aarch64::*;
+use crate::neon_intrins::*;
 use core::ffi::{c_int, c_uint};
 
 #[repr(C, align(16))]
