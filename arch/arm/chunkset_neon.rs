@@ -4,9 +4,9 @@
 
 use crate::chunk_permute_table::*;
 use crate::chunkset_tpl::*;
-use crate::zbuild::*;
 #[cfg(target_arch = "aarch64")]
-use core::arch::aarch64::*;
+use crate::neon_intrins::*;
+use crate::zbuild::*;
 use core::ffi::{c_uchar, c_uint};
 use core::ptr::copy_nonoverlapping;
 #[cfg(target_arch = "arm")]
