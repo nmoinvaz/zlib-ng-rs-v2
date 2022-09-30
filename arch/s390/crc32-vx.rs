@@ -53,7 +53,7 @@ unsafe fn load_le2be(buf: *const c_uchar) -> uv2di {
 }
 
 #[target_feature(enable = "vector")]
-unsafe fn crc32_le_vgfm_16(crc: u32, mut buf: *const u8, mut len: u64) -> u32 {
+unsafe fn crc32_le_vgfm_16(crc: u32, mut buf: *const u8, mut len: usize) -> u32 {
     /*
      * The CRC-32 constant block contains reduction constants to fold and
      * process particular chunks of the input data stream in parallel.
@@ -214,24 +214,24 @@ unsafe fn crc32_le_vgfm_16(crc: u32, mut buf: *const u8, mut len: u64) -> u32 {
     (v2 >> 32) as u32
 }
 
-const VX_MIN_LEN: u64 = 64;
-const VX_ALIGNMENT: u64 = 16;
-const VX_ALIGN_MASK: u64 = VX_ALIGNMENT - 1;
+const VX_MIN_LEN: usize = 64;
+const VX_ALIGNMENT: usize = 16;
+const VX_ALIGN_MASK: usize = VX_ALIGNMENT - 1;
 
-pub unsafe fn s390_crc32_vx(mut crc: u32, mut buf: *const c_uchar, mut len: u64) -> u32 {
-    let prealign: u64;
-    let aligned: u64;
-    let remaining: u64;
+pub unsafe fn s390_crc32_vx(mut crc: u32, mut buf: *const c_uchar, mut len: usize) -> u32 {
+    let prealign: usize;
+    let aligned: usize;
+    let remaining: usize;
 
     if len < VX_MIN_LEN + VX_ALIGN_MASK {
         return crc32_braid(crc, buf, len);
     }
 
-    if buf as u64 & VX_ALIGN_MASK != 0 {
-        prealign = VX_ALIGNMENT - (buf as u64 & VX_ALIGN_MASK);
+    if buf as usize & VX_ALIGN_MASK != 0 {
+        prealign = VX_ALIGNMENT - (buf as usize & VX_ALIGN_MASK);
         len -= prealign;
         crc = crc32_braid(crc, buf, prealign);
-        buf = buf.add(prealign as usize);
+        buf = buf.add(prealign);
     }
     aligned = len & !VX_ALIGN_MASK;
     remaining = len & VX_ALIGN_MASK;
@@ -239,7 +239,7 @@ pub unsafe fn s390_crc32_vx(mut crc: u32, mut buf: *const c_uchar, mut len: u64)
     crc = crc32_le_vgfm_16(crc ^ 0xffffffff, buf, aligned) ^ 0xffffffff;
 
     if remaining != 0 {
-        crc = crc32_braid(crc, buf.add(aligned as usize), remaining);
+        crc = crc32_braid(crc, buf.add(aligned), remaining);
     }
 
     crc
