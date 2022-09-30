@@ -234,7 +234,7 @@ static pshufb_shf_table: aligned32<[c_uint; 60]> = aligned32([
 
 #[target_feature(enable = "pclmulqdq,sse4.2")]
 unsafe fn partial_fold(
-    len: u64,
+    len: usize,
     xmm_crc0: &mut __m128i,
     xmm_crc1: &mut __m128i,
     xmm_crc2: &mut __m128i,
@@ -256,7 +256,7 @@ unsafe fn partial_fold(
     let psa0_1: __m128;
     let mut ps_res: __m128;
 
-    xmm_shl = _mm_load_si128((&raw const pshufb_shf_table.0 as *const __m128i).add(len as usize - 1));
+    xmm_shl = _mm_load_si128((&raw const pshufb_shf_table.0 as *const __m128i).add(len - 1));
     xmm_shr = xmm_shl;
     xmm_shr = _mm_xor_si128(xmm_shr, xmm_mask3);
 
@@ -420,7 +420,7 @@ pub unsafe fn crc32_fold_pclmulqdq_final(crc: *mut crc32_fold) -> u32 {
 }
 
 #[target_feature(enable = "pclmulqdq,sse4.2")]
-pub unsafe fn crc32_pclmulqdq(crc32: u32, buf: *const u8, len: u64) -> u32 {
+pub unsafe fn crc32_pclmulqdq(crc32: u32, buf: *const u8, len: usize) -> u32 {
     /* For lens < 64, crc32_braid method is faster. The CRC32 instruction for
      * these short lengths might also prove to be effective */
     if len < 64 {

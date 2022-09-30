@@ -19,10 +19,10 @@ use std::cell::Cell;
 pub struct functable_s {
     pub adler32: unsafe fn(adler: u32, buf: *const u8, len: u64) -> u32,
     pub adler32_fold_copy: unsafe fn(adler: u32, dst: *mut u8, src: *const u8, len: u64) -> u32,
-    pub crc32: unsafe fn(crc: u32, buf: *const u8, len: u64) -> u32,
+    pub crc32: unsafe fn(crc: u32, buf: *const u8, len: usize) -> u32,
     pub crc32_fold_reset: unsafe fn(crc: *mut crc32_fold) -> u32,
-    pub crc32_fold_copy: unsafe fn(crc: *mut crc32_fold, dst: *mut u8, src: *const u8, len: u64),
-    pub crc32_fold: unsafe fn(crc: *mut crc32_fold, src: *const u8, len: u64, init_crc: u32),
+    pub crc32_fold_copy: unsafe fn(crc: *mut crc32_fold, dst: *mut u8, src: *const u8, len: usize),
+    pub crc32_fold: unsafe fn(crc: *mut crc32_fold, src: *const u8, len: usize, init_crc: u32),
     pub crc32_fold_final: unsafe fn(crc: *mut crc32_fold) -> u32,
     pub compare256: unsafe fn(src0: *const u8, src1: *const u8) -> u32,
     pub chunksize: unsafe fn() -> u32,
@@ -272,7 +272,7 @@ unsafe fn crc32_fold_reset_stub(crc: *mut crc32_fold) -> u32 {
     (table.crc32_fold_reset)(crc)
 }
 
-unsafe fn crc32_fold_copy_stub(crc: *mut crc32_fold, dst: *mut u8, src: *const u8, len: u64) {
+unsafe fn crc32_fold_copy_stub(crc: *mut crc32_fold, dst: *mut u8, src: *const u8, len: usize) {
     let mut table: functable_s = functable.get();
     table.crc32_fold_copy = crc32_fold_copy_c;
     cpu_check_features();
@@ -284,7 +284,7 @@ unsafe fn crc32_fold_copy_stub(crc: *mut crc32_fold, dst: *mut u8, src: *const u
     (table.crc32_fold_copy)(crc, dst, src, len);
 }
 
-unsafe fn crc32_fold_stub(crc: *mut crc32_fold, src: *const u8, len: u64, init_crc: u32) {
+unsafe fn crc32_fold_stub(crc: *mut crc32_fold, src: *const u8, len: usize, init_crc: u32) {
     let mut table: functable_s = functable.get();
     table.crc32_fold = crc32_fold_c;
     cpu_check_features();
@@ -447,10 +447,8 @@ unsafe fn chunkmemset_safe_stub(out: *mut u8, dist: c_uint, len: c_uint, left: c
     (table.chunkmemset_safe)(out, dist, len, left)
 }
 
-unsafe fn crc32_stub(crc: u32, buf: *const u8, len: u64) -> u32 {
+unsafe fn crc32_stub(crc: u32, buf: *const u8, len: usize) -> u32 {
     let mut table: functable_s = functable.get();
-    Assert!(size_of::<u64>() >= size_of::<usize>(), c"crc32_z takes size_t but internally we have a uint64_t len");
-
     table.crc32 = crc32_braid;
     cpu_check_features();
     #[cfg(feature = "arm_acle_crc_hash")]
