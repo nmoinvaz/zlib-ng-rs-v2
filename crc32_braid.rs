@@ -29,7 +29,7 @@ pub unsafe extern "C" fn crc32_z(crc: c_ulong, buf: *const c_uchar, len: usize) 
         return 0;
     }
 
-    (functable.get().crc32)(crc as u32, buf, len as u64) as c_ulong
+    (functable.get().crc32)(crc as u32, buf, len) as c_ulong
 }
 #[cfg(not(feature = "zlib_compat"))]
 #[unsafe(export_name = SYMBOL!("zng_crc32_z"))]
@@ -38,7 +38,7 @@ pub unsafe extern "C" fn crc32_z(crc: u32, buf: *const c_uchar, len: usize) -> u
         return 0;
     }
 
-    (functable.get().crc32)(crc, buf, len as u64)
+    (functable.get().crc32)(crc, buf, len)
 }
 
 #[cfg(feature = "zlib_compat")]
@@ -124,15 +124,15 @@ unsafe fn crc_word(mut data: z_word_t) -> z_word_t {
 }
 
 /* ========================================================================= */
-pub unsafe fn crc32_braid(crc: u32, mut buf: *const u8, mut len: u64) -> u32 {
+pub unsafe fn crc32_braid(crc: u32, mut buf: *const u8, mut len: usize) -> u32 {
     let mut c: u32;
 
     /* Pre-condition the CRC */
     c = !crc & 0xffffffff;
 
     /* If provided enough bytes, do a braided CRC calculation. */
-    if len >= (N * W + W - 1) as u64 {
-        let mut blks: u64;
+    if len >= N * W + W - 1 {
+        let mut blks: usize;
         let mut words: *const z_word_t;
 
         /* Compute the CRC up to a z_word_t boundary. */
@@ -142,8 +142,8 @@ pub unsafe fn crc32_braid(crc: u32, mut buf: *const u8, mut len: u64) -> u32 {
         }
 
         /* Compute the CRC on as many N z_word_t blocks as are available. */
-        blks = len / (N * W) as u64;
-        len -= blks * (N * W) as u64;
+        blks = len / (N * W);
+        len -= blks * (N * W);
         words = buf as *const z_word_t;
 
         let mut crc: [z_word_t; N];
