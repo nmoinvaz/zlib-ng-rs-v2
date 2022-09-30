@@ -8,15 +8,15 @@ macro_rules! crc32_fold_vpclmulqdq_tpl {
     ($NAME:ident, ($($dst:ident)?), ($($init_crc:ident, $zmm_initial:ident, $first:ident)?)) => {
         #[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,vpclmulqdq")]
         pub unsafe fn $NAME(xmm_crc0: &mut __m128i, xmm_crc1: &mut __m128i,
-            xmm_crc2: &mut __m128i, xmm_crc3: &mut __m128i, $(mut $dst: *mut u8,)? mut src: *const u8, mut len: u64
-            $(, $init_crc: __m128i, mut $first: i32)?) -> u64 {
+            xmm_crc2: &mut __m128i, xmm_crc3: &mut __m128i, $(mut $dst: *mut u8,)? mut src: *const u8, mut len: usize
+            $(, $init_crc: __m128i, mut $first: i32)?) -> usize {
             $(
             let $zmm_initial: __m512i = _mm512_zextsi128_si512($init_crc);
             )?
             let (mut zmm_t0, mut zmm_t1, mut zmm_t2, mut zmm_t3): (__m512i, __m512i, __m512i, __m512i);
             let (mut zmm_crc0, mut zmm_crc1, mut zmm_crc2, mut zmm_crc3): (__m512i, __m512i, __m512i, __m512i);
             let (mut z0, mut z1, mut z2, mut z3): (__m512i, __m512i, __m512i, __m512i);
-            let len_tmp: u64 = len;
+            let len_tmp: usize = len;
             let zmm_fold4: __m512i = _mm512_set4_epi32(
                 0x00000001, 0x54442bd4, 0x00000001, 0xc6e41596_u32 as i32);
             let zmm_fold16: __m512i = _mm512_set4_epi32(
