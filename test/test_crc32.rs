@@ -175,7 +175,7 @@ unsafe fn hash(param: &crc32_test, crc32: crc32_func) {
     let mut crc: u32 = 0;
     if !param.buf.is_null() {
         if param.len != 0 {
-            crc = crc32(param.crc as u32, param.buf, param.len as u64);
+            crc = crc32(param.crc as u32, param.buf, param.len as usize);
         } else {
             crc = param.crc as u32;
         }
