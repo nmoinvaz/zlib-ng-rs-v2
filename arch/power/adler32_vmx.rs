@@ -14,14 +14,14 @@ use core::ffi::{c_int, c_uint};
 struct aligned16<T>(T);
 
 #[inline]
-unsafe fn vmx_handle_head_or_tail(pair: &mut [u32; 16], buf: *const u8, len: u64) {
+unsafe fn vmx_handle_head_or_tail(pair: &mut [u32; 16], buf: *const u8, len: usize) {
     for i in 0..len {
         pair[0] += *buf.add(i as usize) as u32;
         pair[1] += pair[0];
     }
 }
 
-unsafe fn vmx_accum32(s: &mut aligned16<[u32; 16]>, mut buf: *const u8, len: u64) {
+unsafe fn vmx_accum32(s: &mut aligned16<[u32; 16]>, mut buf: *const u8, len: usize) {
     /* Different taps for the separable components of sums */
     static t0: aligned16<[u8; 16]> = aligned16([64, 63, 62, 61, 60, 59, 58, 57, 56, 55, 54, 53, 52, 51, 50, 49]);
     static t1: aligned16<[u8; 16]> = aligned16([48, 47, 46, 45, 44, 43, 42, 41, 40, 39, 38, 37, 36, 35, 34, 33]);
@@ -35,8 +35,8 @@ unsafe fn vmx_accum32(s: &mut aligned16<[u32; 16]>, mut buf: *const u8, len: u64
     #[cfg(target_endian = "little")]
     let s2acc: aligned16<[u32; 4]> = aligned16([0, s.0[0], s.0[1], 0]);
 
-    let num_iter: u64 = len / 4;
-    let rem: u64 = len & 3;
+    let num_iter: usize = len / 4;
+    let rem: usize = len & 3;
 
     asm!(
         "lvx 0, 0, {t0}",
@@ -124,8 +124,8 @@ unsafe fn vmx_accum32(s: &mut aligned16<[u32; 16]>, mut buf: *const u8, len: u64
         adacc = in(reg) &raw const adacc,
         s2acc = in(reg) &raw const s2acc,
         s = in(reg) &raw mut s.0,
-        num_iter = in(reg) num_iter as usize,
-        rem = in(reg) rem as usize,
+        num_iter = in(reg) num_iter,
+        rem = in(reg) rem,
         c4 = in(reg_nonzero) 4usize,
         c16 = in(reg_nonzero) 16usize,
         c32 = in(reg_nonzero) 32usize,
@@ -157,7 +157,7 @@ unsafe fn vmx_accum32(s: &mut aligned16<[u32; 16]>, mut buf: *const u8, len: u64
     );
 }
 
-pub unsafe fn adler32_vmx(mut adler: u32, buf: *const u8, len: u64) -> u32 {
+pub unsafe fn adler32_vmx(mut adler: u32, buf: *const u8, len: usize) -> u32 {
     let sum2: u32;
     let mut pair: aligned16<[u32; 16]> = aligned16([0; 16]);
     let mut n: c_int = NMAX as c_int;
@@ -191,10 +191,10 @@ pub unsafe fn adler32_vmx(mut adler: u32, buf: *const u8, len: u64) -> u32 {
     let mut al: c_uint = 0;
     if buf as usize & 0xf != 0 {
         al = 16 - (buf as usize & 0xf) as c_uint;
-        if al as u64 > len {
+        if al as usize > len {
             al = len as c_uint;
         }
-        vmx_handle_head_or_tail(&mut pair.0, buf, al as u64);
+        vmx_handle_head_or_tail(&mut pair.0, buf, al as usize);
 
         done += al;
         /* Rather than rebasing, we can reduce the max sums for the
@@ -202,15 +202,15 @@ pub unsafe fn adler32_vmx(mut adler: u32, buf: *const u8, len: u64) -> u32 {
         n -= al as c_int;
     }
     i = al;
-    while (i as u64) < len {
-        let remaining: c_int = (len - i as u64) as c_int;
+    while (i as usize) < len {
+        let remaining: c_int = (len - i as usize) as c_int;
         n = MIN!(remaining, if i == al { n } else { NMAX as c_int });
 
         if n < 16 {
             break;
         }
 
-        vmx_accum32(&mut pair, buf.add(i as usize), n as u64 / 16);
+        vmx_accum32(&mut pair, buf.add(i as usize), n as usize / 16);
         pair.0[0] %= BASE;
         pair.0[1] %= BASE;
 
@@ -219,8 +219,8 @@ pub unsafe fn adler32_vmx(mut adler: u32, buf: *const u8, len: u64) -> u32 {
     }
 
     /* Handle the tail elements. */
-    if (done as u64) < len {
-        vmx_handle_head_or_tail(&mut pair.0, buf.add(done as usize), len - done as u64);
+    if (done as usize) < len {
+        vmx_handle_head_or_tail(&mut pair.0, buf.add(done as usize), len - done as usize);
         pair.0[0] %= BASE;
         pair.0[1] %= BASE;
     }
