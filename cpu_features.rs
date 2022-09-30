@@ -15,7 +15,7 @@ pub use crate::x86_features::*;
 use core::ffi::c_int;
 
 /* adler32 */
-pub type adler32_func = unsafe fn(adler: u32, buf: *const u8, len: u64) -> u32;
+pub type adler32_func = unsafe fn(adler: u32, buf: *const u8, len: usize) -> u32;
 
 pub use crate::adler32::adler32_c;
 #[cfg(feature = "arm_neon_adler32")]
