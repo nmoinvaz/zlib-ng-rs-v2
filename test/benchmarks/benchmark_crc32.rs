@@ -39,7 +39,7 @@ impl Fixture for crc32 {
 impl crc32 {
     unsafe fn bench(&mut self, state: &mut State, crc32: crc32_func) {
         let mut hash: u32 = 0;
-        let len = state.range() as u64;
+        let len = state.range() as usize;
 
         state.iterate(|| hash = crc32(hash, self.random_ints as *const c_uchar, len));
 

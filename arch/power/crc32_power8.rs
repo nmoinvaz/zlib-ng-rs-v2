@@ -44,7 +44,7 @@ unsafe fn crc32_align(mut crc: c_uint, mut p: *const c_uchar, mut len: c_ulong) 
     crc
 }
 
-pub unsafe fn crc32_power8(mut crc: u32, mut p: *const c_uchar, _len: u64) -> u32 {
+pub unsafe fn crc32_power8(mut crc: u32, mut p: *const c_uchar, _len: usize) -> u32 {
     let prealign: c_uint;
     let tail: c_uint;
 
