@@ -159,7 +159,7 @@ unsafe fn inf_chksum_cpy(strm: *mut z_stream, dst: *mut u8, src: *const u8, copy
     if cfg!(not(feature = "no_gzip")) && (*state).flags != 0 {
         (functable.get().crc32_fold_copy)(&mut (*state).crc_fold, dst, src, copy as usize);
     } else {
-        (*state).check = (functable.get().adler32_fold_copy)((*state).check as u32, dst, src, copy as u64) as c_ulong;
+        (*state).check = (functable.get().adler32_fold_copy)((*state).check as u32, dst, src, copy as usize) as c_ulong;
         (*strm).adler = (*state).check as _;
     }
 }
@@ -170,7 +170,7 @@ unsafe fn inf_chksum(strm: *mut z_stream, src: *const u8, len: u32) {
     if cfg!(not(feature = "no_gzip")) && (*state).flags != 0 {
         (functable.get().crc32_fold)(&mut (*state).crc_fold, src, len as usize, 0);
     } else {
-        (*state).check = (functable.get().adler32)((*state).check as u32, src, len as u64) as c_ulong;
+        (*state).check = (functable.get().adler32)((*state).check as u32, src, len as usize) as c_ulong;
         (*strm).adler = (*state).check as _;
     }
 }
@@ -1445,7 +1445,7 @@ pub unsafe extern "C" fn inflateSetDictionary(strm: *mut z_stream, dictionary: *
 
     /* check for correct dictionary identifier */
     if (*state).mode == DICT {
-        dictid = (functable.get().adler32)(ADLER32_INITIAL_VALUE, dictionary, dictLength as u64) as c_ulong;
+        dictid = (functable.get().adler32)(ADLER32_INITIAL_VALUE, dictionary, dictLength as usize) as c_ulong;
         if dictid != (*state).check {
             return Z_DATA_ERROR;
         }

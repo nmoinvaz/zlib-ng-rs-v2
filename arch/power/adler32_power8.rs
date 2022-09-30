@@ -122,7 +122,7 @@ unsafe fn vec_sum_chunks(
     buf
 }
 
-pub unsafe fn adler32_power8(adler: u32, mut buf: *const u8, mut len: u64) -> u32 {
+pub unsafe fn adler32_power8(adler: u32, mut buf: *const u8, mut len: usize) -> u32 {
     let mut s1: u32 = adler & 0xffff;
     let mut s2: u32 = (adler >> 16) & 0xffff;
 
@@ -155,8 +155,8 @@ pub unsafe fn adler32_power8(adler: u32, mut buf: *const u8, mut len: u64) -> u3
     vs2[0] = s2;
 
     /* Do length bigger than NMAX in blocks of NMAX size.  */
-    while len >= NMAX as u64 {
-        len -= NMAX as u64;
+    while len >= NMAX as usize {
+        len -= NMAX as usize;
         n = NMAX as c_int / 16;
         buf = vec_sum_chunks(buf, n, &mut vs1, &mut vs2, &mut vs1_save, &mut vsum1, &mut vsum2);
         /* Once each block of NMAX size.  */
