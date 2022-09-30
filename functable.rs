@@ -17,8 +17,8 @@ use std::cell::Cell;
 
 #[derive(Clone, Copy)]
 pub struct functable_s {
-    pub adler32: unsafe fn(adler: u32, buf: *const u8, len: u64) -> u32,
-    pub adler32_fold_copy: unsafe fn(adler: u32, dst: *mut u8, src: *const u8, len: u64) -> u32,
+    pub adler32: unsafe fn(adler: u32, buf: *const u8, len: usize) -> u32,
+    pub adler32_fold_copy: unsafe fn(adler: u32, dst: *mut u8, src: *const u8, len: usize) -> u32,
     pub crc32: unsafe fn(crc: u32, buf: *const u8, len: usize) -> u32,
     pub crc32_fold_reset: unsafe fn(crc: *mut crc32_fold) -> u32,
     pub crc32_fold_copy: unsafe fn(crc: *mut crc32_fold, dst: *mut u8, src: *const u8, len: usize),
@@ -198,7 +198,7 @@ unsafe fn longest_match_slow_stub(s: *mut deflate_state, cur_match: Pos) -> u32 
     (table.longest_match_slow)(s, cur_match)
 }
 
-unsafe fn adler32_stub(adler: u32, buf: *const u8, len: u64) -> u32 {
+unsafe fn adler32_stub(adler: u32, buf: *const u8, len: usize) -> u32 {
     let mut table: functable_s = functable.get();
     // Initialize default
     table.adler32 = adler32_c;
@@ -237,7 +237,7 @@ unsafe fn adler32_stub(adler: u32, buf: *const u8, len: u64) -> u32 {
     (table.adler32)(adler, buf, len)
 }
 
-unsafe fn adler32_fold_copy_stub(adler: u32, dst: *mut u8, src: *const u8, len: u64) -> u32 {
+unsafe fn adler32_fold_copy_stub(adler: u32, dst: *mut u8, src: *const u8, len: usize) -> u32 {
     let mut table: functable_s = functable.get();
     table.adler32_fold_copy = adler32_fold_copy_c;
     #[cfg(feature = "x86_sse42_adler32")]

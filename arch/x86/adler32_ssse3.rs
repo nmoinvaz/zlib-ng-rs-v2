@@ -15,7 +15,7 @@ use core::arch::x86::*;
 use core::arch::x86_64::*;
 
 #[target_feature(enable = "ssse3")]
-pub unsafe fn adler32_ssse3(mut adler: u32, mut buf: *const u8, mut len: u64) -> u32 {
+pub unsafe fn adler32_ssse3(mut adler: u32, mut buf: *const u8, mut len: usize) -> u32 {
     let mut sum2: u32;
 
      /* split Adler-32 into component sums */
@@ -51,10 +51,10 @@ pub unsafe fn adler32_ssse3(mut adler: u32, mut buf: *const u8, mut len: u64) ->
      * additions worthwhile or if it's worth it to just eat the cost of an unaligned
      * load. This is a pretty simple test, just test if 16 - the remainder + len is
      * < 16 */
-    let mut max_iters: u64 = NMAX as u64;
-    let rem: u64 = buf as u64 & 15;
-    let align_offset: u64 = 16 - rem;
-    let mut k: u64 = 0;
+    let mut max_iters: usize = NMAX as usize;
+    let rem: usize = buf as usize & 15;
+    let align_offset: usize = 16 - rem;
+    let mut k: usize = 0;
     let mut unaligned_jmp: bool = false;
     if rem != 0 {
         if len < 16 + align_offset {
@@ -156,7 +156,7 @@ pub unsafe fn adler32_ssse3(mut adler: u32, mut buf: *const u8, mut len: u64) ->
          * 0 and 2. This saves us some contention on the shuffle port(s) */
         adler = partial_hsum(vs1) % BASE;
         sum2 = hsum(vs2) % BASE;
-        max_iters = NMAX as u64;
+        max_iters = NMAX as usize;
     }
 
     /* Process tail (len < 16).  */
