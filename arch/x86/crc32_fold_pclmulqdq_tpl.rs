@@ -21,7 +21,7 @@
 macro_rules! crc32_fold_pclmulqdq_tpl {
     ($NAME:ident, ($($dst:ident, $partial_buf:ident)?), ($($init_crc:ident, $xmm_initial:ident, $first:ident)?)) => {
         #[target_feature(enable = "pclmulqdq,sse4.2")]
-        pub unsafe fn $NAME(crc: *mut crc32_fold, $(mut $dst: *mut u8,)? mut src: *const u8, mut len: u64 $(, $init_crc: u32)?) {
+        pub unsafe fn $NAME(crc: *mut crc32_fold, $(mut $dst: *mut u8,)? mut src: *const u8, mut len: usize $(, $init_crc: u32)?) {
             let algn_diff: usize;
             let (mut xmm_t0, mut xmm_t1, mut xmm_t2, mut xmm_t3): (__m128i, __m128i, __m128i, __m128i);
             let (mut xmm_crc0, mut xmm_crc1, mut xmm_crc2, mut xmm_crc3) = (_mm_setzero_si128(), _mm_setzero_si128(), _mm_setzero_si128(), _mm_setzero_si128());
@@ -48,9 +48,9 @@ macro_rules! crc32_fold_pclmulqdq_tpl {
                         return;
                     }
 
-                    copy_nonoverlapping(src, &raw mut $partial_buf.0 as *mut c_uchar, len as usize);
+                    copy_nonoverlapping(src, &raw mut $partial_buf.0 as *mut c_uchar, len);
                     xmm_crc_part = _mm_load_si128(&raw const $partial_buf.0 as *const __m128i);
-                    copy_nonoverlapping(&raw const $partial_buf.0 as *const c_uchar, $dst, len as usize);
+                    copy_nonoverlapping(&raw const $partial_buf.0 as *const c_uchar, $dst, len);
                     )?
                     break 'partial;
                 }
@@ -75,18 +75,18 @@ macro_rules! crc32_fold_pclmulqdq_tpl {
                     }
                     )?
 
-                    partial_fold(algn_diff as u64, &mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3, &mut xmm_crc_part);
+                    partial_fold(algn_diff, &mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3, &mut xmm_crc_part);
 
                     src = src.add(algn_diff);
-                    len -= algn_diff as u64;
+                    len -= algn_diff;
                 }
 
                 #[cfg(feature = "x86_vpclmulqdq_crc")]
                 if x86_cpu_has_vpclmulqdq != 0 && x86_cpu_has_avx512 != 0 && len >= 256 {
-                    let n: u64;
+                    let n: usize;
                     $(
                     n = fold_16_vpclmulqdq_copy(&mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3, $dst, src, len);
-                    $dst = $dst.add(n as usize);
+                    $dst = $dst.add(n);
                     )?
                     $(
                     n = fold_16_vpclmulqdq(&mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3, src, len,
@@ -94,7 +94,7 @@ macro_rules! crc32_fold_pclmulqdq_tpl {
                     $first = 0;
                     )?
                     len -= n;
-                    src = src.add(n as usize);
+                    src = src.add(n);
                 }
 
                 while len >= 64 {
@@ -183,10 +183,10 @@ macro_rules! crc32_fold_pclmulqdq_tpl {
             }
 
             if len != 0 {
-                copy_nonoverlapping(src, &raw mut xmm_crc_part as *mut u8, len as usize);
+                copy_nonoverlapping(src, &raw mut xmm_crc_part as *mut u8, len);
                 $(
                 _mm_storeu_si128(&raw mut $partial_buf.0 as *mut __m128i, xmm_crc_part);
-                copy_nonoverlapping(&raw const $partial_buf.0 as *const c_uchar, $dst, len as usize);
+                copy_nonoverlapping(&raw const $partial_buf.0 as *const c_uchar, $dst, len);
                 )?
                 partial_fold(len, &mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3, &mut xmm_crc_part);
             }
