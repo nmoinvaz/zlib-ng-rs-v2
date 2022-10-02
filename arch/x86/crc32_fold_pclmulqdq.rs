@@ -302,18 +302,19 @@ unsafe fn crc32_fold_load(fold: *const __m128i, fold0: &mut __m128i, fold1: &mut
 
 #[inline]
 #[target_feature(enable = "pclmulqdq,sse4.2")]
-unsafe fn crc32_fold_save(fold: *mut __m128i, fold0: __m128i, fold1: __m128i, fold2: __m128i, fold3: __m128i) {
-    _mm_storeu_si128(fold, fold0);
-    _mm_storeu_si128(fold.add(1), fold1);
-    _mm_storeu_si128(fold.add(2), fold2);
-    _mm_storeu_si128(fold.add(3), fold3);
+unsafe fn crc32_fold_save(fold: *mut __m128i, fold0: &__m128i, fold1: &__m128i,
+                          fold2: &__m128i, fold3: &__m128i) {
+    _mm_storeu_si128(fold, *fold0);
+    _mm_storeu_si128(fold.add(1), *fold1);
+    _mm_storeu_si128(fold.add(2), *fold2);
+    _mm_storeu_si128(fold.add(3), *fold3);
 }
 
 #[target_feature(enable = "pclmulqdq,sse4.2")]
 pub unsafe fn crc32_fold_pclmulqdq_reset(crc: *mut crc32_fold) -> u32 {
     let xmm_crc0: __m128i = _mm_cvtsi32_si128(0x9db42487_u32 as i32);
     let xmm_zero: __m128i = _mm_setzero_si128();
-    crc32_fold_save(&raw mut (*crc).fold as *mut __m128i, xmm_crc0, xmm_zero, xmm_zero, xmm_zero);
+    crc32_fold_save(&raw mut (*crc).fold as *mut __m128i, &xmm_crc0, &xmm_zero, &xmm_zero, &xmm_zero);
     0
 }
 
