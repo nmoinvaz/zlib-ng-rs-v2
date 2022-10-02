@@ -191,7 +191,7 @@ macro_rules! crc32_fold_pclmulqdq_tpl {
                 partial_fold(len, &mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3, &mut xmm_crc_part);
             }
 
-            crc32_fold_save(&raw mut (*crc).fold as *mut __m128i, xmm_crc0, xmm_crc1, xmm_crc2, xmm_crc3);
+            crc32_fold_save(&raw mut (*crc).fold as *mut __m128i, &xmm_crc0, &xmm_crc1, &xmm_crc2, &xmm_crc3);
         }
     };
 }
