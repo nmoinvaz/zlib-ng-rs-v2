@@ -822,7 +822,7 @@ pub unsafe fn zng_tr_flush_block(
             (*s).sym_next / 3
         );
 
-        if static_lenb <= opt_lenb {
+        if static_lenb <= opt_lenb || (*s).strategy == Z_FIXED {
             opt_lenb = static_lenb;
         }
 
@@ -842,7 +842,7 @@ pub unsafe fn zng_tr_flush_block(
          */
         zng_tr_stored_block(s, buf, stored_len, last);
 
-    } else if (*s).strategy == Z_FIXED || static_lenb == opt_lenb {
+    } else if static_lenb == opt_lenb {
         zng_tr_emit_tree(s, STATIC_TREES, last);
         compress_block(s, &raw const static_ltree as *mut ct_data, &raw const static_dtree as *mut ct_data);
         cmpr_bits_add!(s, (*s).static_len);
