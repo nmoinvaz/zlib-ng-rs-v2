@@ -26,14 +26,8 @@ pub unsafe fn crc32_fold_reset_c(crc: *mut crc32_fold) -> u32 {
     (*crc).value
 }
 
-pub unsafe fn crc32_fold_copy_c(crc: *mut crc32_fold, mut dst: *mut u8, mut src: *const u8, mut len: u64) {
+pub unsafe fn crc32_fold_copy_c(crc: *mut crc32_fold, dst: *mut u8, src: *const u8, len: u64) {
     (*crc).value = (functable.get().crc32)((*crc).value, src, len);
-    while len > usize::MAX as u64 {
-        copy_nonoverlapping(src, dst, usize::MAX);
-        dst = dst.wrapping_add(usize::MAX);
-        src = src.wrapping_add(usize::MAX);
-        len -= usize::MAX as u64;
-    }
     if len != 0 {
         copy_nonoverlapping(src, dst, len as usize);
     }
