@@ -153,11 +153,9 @@ unsafe fn gz_look(state: *mut gz_state) -> c_int {
        the output buffer is larger than the input buffer, which also assures
        space for gzungetc() */
     (*state).x.next = (*state).out;
-    if (*strm).avail_in != 0 {
-        copy_nonoverlapping((*strm).next_in, (*state).x.next, (*strm).avail_in as usize);
-        (*state).x.have = (*strm).avail_in;
-        (*strm).avail_in = 0;
-    }
+    copy_nonoverlapping((*strm).next_in, (*state).x.next, (*strm).avail_in as usize);
+    (*state).x.have = (*strm).avail_in;
+    (*strm).avail_in = 0;
     (*state).how = COPY;
     (*state).direct = 1;
     0
