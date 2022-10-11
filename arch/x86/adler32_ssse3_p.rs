@@ -11,7 +11,7 @@ use core::arch::x86_64::*;
 #[inline]
 #[target_feature(enable = "ssse3")]
 pub fn partial_hsum(x: __m128i) -> u32 {
-    let second_int: __m128i = _mm_bsrli_si128(x, 8);
+    let second_int: __m128i = _mm_srli_si128(x, 8);
     let sum: __m128i = _mm_add_epi32(x, second_int);
     _mm_cvtsi128_si32(sum) as u32
 }
