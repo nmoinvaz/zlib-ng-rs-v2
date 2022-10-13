@@ -33,7 +33,14 @@ pub unsafe fn zng_alloc(size: usize) -> *mut c_void {
         }
         malloc(size) /* MacOS always aligns to 16 bytes */
     }
-    #[cfg(not(any(feature = "have_posix_memalign", windows, target_vendor = "apple")))]
+    #[cfg(all(feature = "have_aligned_alloc", not(any(feature = "have_posix_memalign", windows, target_vendor = "apple"))))]
+    {
+        unsafe extern "C" {
+            fn aligned_alloc(align: usize, size: usize) -> *mut c_void;
+        }
+        aligned_alloc(64, size)
+    }
+    #[cfg(not(any(feature = "have_posix_memalign", windows, target_vendor = "apple", feature = "have_aligned_alloc")))]
     {
         unsafe extern "C" {
             fn memalign(align: usize, size: usize) -> *mut c_void;
