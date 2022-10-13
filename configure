@@ -431,6 +431,29 @@ fi
 echo >> configure.log
 
 cat > ztest$$.rs <<EOF
+use std::ffi::c_void;
+unsafe extern "C" {
+    fn aligned_alloc(align: usize, size: usize) -> *mut c_void;
+    fn free(ptr: *mut c_void);
+}
+fn main() {
+    unsafe {
+        let ptr = aligned_alloc(64, 10);
+        if !ptr.is_null() {
+            free(ptr);
+        }
+    }
+}
+EOF
+if try ${RUSTC-rustc} ztest$$.rs; then
+  echo "Checking for aligned_alloc... Yes." | tee -a configure.log
+  CARGOFLAGS="$CARGOFLAGS --features have_aligned_alloc"
+else
+  echo "Checking for aligned_alloc... No." | tee -a configure.log
+fi
+echo >> configure.log
+
+cat > ztest$$.rs <<EOF
 use std::ffi::{c_char, c_int};
 unsafe extern "C" {
     fn strerror(errnum: c_int) -> *mut c_char;
