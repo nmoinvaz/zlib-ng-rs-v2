@@ -34,6 +34,12 @@ macro_rules! ZALLOC_WINDOW {
 #[cfg(not(feature = "s390_dfltcc_inflate"))]
 pub(crate) use ZALLOC_WINDOW;
 #[cfg(not(feature = "s390_dfltcc_inflate"))]
+macro_rules! ZCOPY_WINDOW {
+    ($dest:expr, $src:expr, $n:expr) => { copy_nonoverlapping($src, $dest, $n) };
+}
+#[cfg(not(feature = "s390_dfltcc_inflate"))]
+pub(crate) use ZCOPY_WINDOW;
+#[cfg(not(feature = "s390_dfltcc_inflate"))]
 macro_rules! ZFREE_WINDOW {
     ($strm:expr, $addr:expr) => { ZFREE!($strm, $addr) };
 }
@@ -88,6 +94,20 @@ macro_rules! INFLATE_SYNC_POINT_HOOK {
 }
 #[cfg(not(feature = "s390_dfltcc_inflate"))]
 pub(crate) use INFLATE_SYNC_POINT_HOOK;
+/* Invoked at the beginning of inflateSetDictionary(). Useful for checking arch-specific window data. */
+#[cfg(not(feature = "s390_dfltcc_inflate"))]
+macro_rules! INFLATE_SET_DICTIONARY_HOOK {
+    ($strm:expr, $dict:expr, $dict_len:expr) => {};
+}
+#[cfg(not(feature = "s390_dfltcc_inflate"))]
+pub(crate) use INFLATE_SET_DICTIONARY_HOOK;
+/* Invoked at the beginning of inflateGetDictionary(). Useful for adjusting arch-specific window data. */
+#[cfg(not(feature = "s390_dfltcc_inflate"))]
+macro_rules! INFLATE_GET_DICTIONARY_HOOK {
+    ($strm:expr, $dict:expr, $dict_len:expr) => {};
+}
+#[cfg(not(feature = "s390_dfltcc_inflate"))]
+pub(crate) use INFLATE_GET_DICTIONARY_HOOK;
 
 /*
  *   Macros shared by inflate() and inflateBack()

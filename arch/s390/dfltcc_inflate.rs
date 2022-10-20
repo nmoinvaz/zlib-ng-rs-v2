@@ -18,7 +18,7 @@ use crate::dfltcc_detail::*;
 use crate::inflate::inflate_mode::*;
 use crate::inflate::*;
 use crate::zutil::*;
-use core::ffi::{c_int, c_uint, c_void};
+use core::ffi::{c_int, c_uchar, c_uint, c_void};
 use core::mem::zeroed;
 use dfltcc_inflate_action::*;
 
@@ -97,6 +97,24 @@ macro_rules! INFLATE_SYNC_POINT_HOOK {
 }
 pub(crate) use INFLATE_SYNC_POINT_HOOK;
 
+macro_rules! INFLATE_SET_DICTIONARY_HOOK {
+    ($strm:expr, $dict:expr, $dict_len:expr) => {
+        if dfltcc_can_inflate($strm) {
+            return dfltcc_inflate_set_dictionary($strm, $dict, $dict_len);
+        }
+    };
+}
+pub(crate) use INFLATE_SET_DICTIONARY_HOOK;
+
+macro_rules! INFLATE_GET_DICTIONARY_HOOK {
+    ($strm:expr, $dict:expr, $dict_len:expr) => {
+        if dfltcc_can_inflate($strm) {
+            return dfltcc_inflate_get_dictionary($strm, $dict, $dict_len);
+        }
+    };
+}
+pub(crate) use INFLATE_GET_DICTIONARY_HOOK;
+
 pub unsafe fn dfltcc_alloc_inflate_state(strm: *mut z_stream) -> *mut inflate_state {
     dfltcc_alloc_state(strm, size_of::<inflate_state>() as c_uint, size_of::<dfltcc_state>() as c_uint) as *mut inflate_state
 }
@@ -115,11 +133,6 @@ pub unsafe fn dfltcc_copy_inflate_state(dst: *mut inflate_state, src: *const inf
 pub unsafe fn dfltcc_can_inflate(strm: *mut z_stream) -> bool {
     let state = (*strm).state as *mut inflate_state;
     let dfltcc_state = GET_DFLTCC_STATE!(state);
-
-    /* Unsupported compression settings */
-    if (*state).wbits != HB_BITS {
-        return false;
-    }
 
     /* Unsupported hardware */
     is_bit_set(&raw const (*dfltcc_state).af.fns as *const u8, DFLTCC_XPND) &&
@@ -180,8 +193,6 @@ pub unsafe fn dfltcc_inflate(strm: *mut z_stream, flush: c_int, ret: *mut c_int)
     /* Translate stream to parameter block */
     (*param).set_cvt(if (*state).flags != 0 { CVT_CRC32 } else { CVT_ADLER32 });
     (*param).set_sbb((*state).bits);
-    (*param).hl = (*state).whave as u16; /* Software and hardware history formats match */
-    (*param).set_ho(((*state).wnext.wrapping_sub((*state).whave) & ((1 << HB_BITS) - 1)) as u16);
     if (*param).hl != 0 {
         (*param).set_nt(0); /* Honor history for the first block */
     }
@@ -199,8 +210,6 @@ pub unsafe fn dfltcc_inflate(strm: *mut z_stream, flush: c_int, ret: *mut c_int)
     (*strm).msg = oesc_msg(&raw mut (*dfltcc_state).msg, (*param).oesc());
     (*state).last = (cc == DFLTCC_CC_OK) as c_int;
     (*state).bits = (*param).sbb();
-    (*state).whave = (*param).hl as c_uint;
-    (*state).wnext = ((*param).ho() as c_uint + (*param).hl as c_uint) & ((1 << HB_BITS) - 1);
     (*state).check = (if (*state).flags != 0 { ZSWAP32!((*param).cv) } else { (*param).cv }) as _;
     (*strm).adler = (*state).check as _;
     if cc == DFLTCC_CC_OP2_CORRUPT && (*param).oesc() != 0 {
@@ -224,9 +233,34 @@ pub unsafe fn dfltcc_was_inflate_used(strm: *mut z_stream) -> bool {
     (*param).nt() == 0
 }
 
+/*
+   Rotates a circular buffer.
+   The implementation is based on https://cplusplus.com/reference/algorithm/rotate/
+ */
+unsafe fn rotate(mut start: *mut c_uchar, mut pivot: *mut c_uchar, end: *mut c_uchar) {
+    let mut p: *mut c_uchar = pivot;
+    let mut tmp: c_uchar;
+
+    while p != start {
+        tmp = *start;
+        *start = *p;
+        *p = tmp;
+
+        start = start.add(1);
+        p = p.add(1);
+
+        if p == end {
+            p = pivot;
+        } else if start == pivot {
+            pivot = p;
+        }
+    }
+}
+
 pub unsafe fn dfltcc_inflate_disable(strm: *mut z_stream) -> bool {
     let state = (*strm).state as *mut inflate_state;
     let dfltcc_state = GET_DFLTCC_STATE!(state);
+    let param = &raw mut (*dfltcc_state).param;
 
     if !dfltcc_can_inflate(strm) {
         return false;
@@ -240,5 +274,43 @@ pub unsafe fn dfltcc_inflate_disable(strm: *mut z_stream) -> bool {
     }
     /* DFLTCC was not used yet - decompress in software */
     (*dfltcc_state).af = zeroed();
+    /* Convert the window from the hardware to the software format */
+    rotate((*state).window, (*state).window.wrapping_add((*param).ho() as usize), (*state).window.wrapping_add(HB_SIZE));
+    (*state).wnext = MIN!((*param).hl as u32, (*state).wsize);
+    (*state).whave = (*state).wnext;
     false
+}
+
+/*
+   Preloading history.
+*/
+pub unsafe fn dfltcc_inflate_set_dictionary(strm: *mut z_stream,
+                                            dictionary: *const c_uchar, dict_length: c_uint) -> c_int {
+    let state = (*strm).state as *mut inflate_state;
+    let dfltcc_state = GET_DFLTCC_STATE!(state);
+    let param = &raw mut (*dfltcc_state).param;
+
+    if inflate_ensure_window(state) != 0 {
+        (*state).mode = MEM;
+        return Z_MEM_ERROR;
+    }
+
+    append_history(param, (*state).window, dictionary, dict_length);
+    (*state).havedict = 1;
+    Z_OK
+}
+
+pub unsafe fn dfltcc_inflate_get_dictionary(strm: *mut z_stream,
+                                            dictionary: *mut c_uchar, dict_length: *mut c_uint) -> c_int {
+    let state = (*strm).state as *mut inflate_state;
+    let dfltcc_state = GET_DFLTCC_STATE!(state);
+    let param = &raw mut (*dfltcc_state).param;
+
+    if !dictionary.is_null() && !(*state).window.is_null() {
+        get_history(param, (*state).window, dictionary);
+    }
+    if !dict_length.is_null() {
+        *dict_length = (*param).hl as c_uint;
+    }
+    Z_OK
 }
