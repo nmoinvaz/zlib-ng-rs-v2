@@ -248,3 +248,48 @@ pub unsafe fn dfltcc_reset_state(dfltcc_state: *mut dfltcc_state) {
 pub unsafe fn dfltcc_copy_state(dst: *mut c_void, src: *const c_void, size: c_uint, extension_size: c_uint) {
     copy_nonoverlapping(src as *const u8, dst as *mut u8, ALIGN_UP!(size, 8) + extension_size as usize);
 }
+
+#[inline]
+pub unsafe fn append_history(param: *mut dfltcc_param_v0, history: *mut c_uchar, mut buf: *const c_uchar, mut count: c_uint) {
+    let offset: usize;
+    let mut n: usize;
+
+    /* Do not use more than 32K */
+    if count as usize > HB_SIZE {
+        buf = buf.add(count as usize - HB_SIZE);
+        count = HB_SIZE as c_uint;
+    }
+    offset = ((*param).ho() as usize + (*param).hl as usize) % HB_SIZE;
+    if offset + count as usize <= HB_SIZE {
+        /* Circular history buffer does not wrap - copy one chunk */
+        copy_nonoverlapping(buf, history.add(offset), count as usize);
+    } else {
+        /* Circular history buffer wraps - copy two chunks */
+        n = HB_SIZE - offset;
+        copy_nonoverlapping(buf, history.add(offset), n);
+        copy_nonoverlapping(buf.add(n), history, count as usize - n);
+    }
+    n = (*param).hl as usize + count as usize;
+    if n <= HB_SIZE {
+        /* All history fits into buffer - no need to discard anything */
+        (*param).hl = n as u16;
+    } else {
+        /* History does not fit into buffer - discard extra bytes */
+        (*param).set_ho((((*param).ho() as usize + (n - HB_SIZE)) % HB_SIZE) as u16);
+        (*param).hl = HB_SIZE as u16;
+    }
+}
+
+#[inline]
+pub unsafe fn get_history(param: *mut dfltcc_param_v0, history: *const c_uchar, buf: *mut c_uchar) {
+    let (ho, hl) = ((*param).ho() as usize, (*param).hl as usize);
+
+    if ho + hl <= HB_SIZE {
+        /* Circular history buffer does not wrap - copy one chunk */
+        copy_nonoverlapping(history.add(ho), buf, hl);
+    } else {
+        /* Circular history buffer wraps - copy two chunks */
+        copy_nonoverlapping(history.add(ho), buf, HB_SIZE - ho);
+        copy_nonoverlapping(history, buf.add(HB_SIZE - ho), ho + hl - HB_SIZE);
+    }
+}
