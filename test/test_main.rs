@@ -37,5 +37,6 @@ mod test_large_buffers;
 mod test_shared;
 mod test_shared_ng;
 mod test_small_buffers;
+mod test_small_window;
 #[cfg(feature = "zlibng_enable_tests")] /* expects a fixed version string */
 mod test_version;
