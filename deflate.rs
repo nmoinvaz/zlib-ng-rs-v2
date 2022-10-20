@@ -906,7 +906,7 @@ pub unsafe extern "C" fn deflateSetDictionary(
     while (*s).lookahead >= STD_MIN_MATCH {
         str = (*s).strstart;
         n = (*s).lookahead - (STD_MIN_MATCH - 1);
-        (functable.get().insert_string)(s, str, n);
+        ((*s).insert_string)(s, str, n);
         (*s).strstart = str + n;
         (*s).lookahead = STD_MIN_MATCH - 1;
         fill_window(s);
