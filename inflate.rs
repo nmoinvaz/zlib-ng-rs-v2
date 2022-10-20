@@ -1414,6 +1414,8 @@ pub unsafe extern "C" fn inflateGetDictionary(strm: *mut z_stream, dictionary: *
     }
     state = (*strm).state as *mut inflate_state;
 
+    INFLATE_GET_DICTIONARY_HOOK!(strm, dictionary, dictLength); /* hook for IBM Z DFLTCC */
+
     /* copy dictionary */
     if (*state).whave != 0 && !dictionary.is_null() {
         copy_nonoverlapping((*state).window.add((*state).wnext as usize), dictionary, (*state).whave.wrapping_sub((*state).wnext) as usize);
@@ -1448,6 +1450,8 @@ pub unsafe extern "C" fn inflateSetDictionary(strm: *mut z_stream, dictionary: *
             return Z_DATA_ERROR;
         }
     }
+
+    INFLATE_SET_DICTIONARY_HOOK!(strm, dictionary, dictLength); /* hook for IBM Z DFLTCC */
 
     /* copy dictionary to window using updatewindow(), which will amend the
        existing dictionary if appropriate */
@@ -1599,7 +1603,7 @@ pub unsafe extern "C" fn inflateCopy(dest: *mut z_stream, source: *mut z_stream)
     let state: *mut inflate_state;
     let copy: *mut inflate_state;
     let mut window: *mut c_uchar;
-    let mut wsize: c_uint;
+    let wsize: c_uint;
 
     /* check input */
     if inflateStateCheck(source) || dest.is_null() {
@@ -1635,8 +1639,7 @@ pub unsafe extern "C" fn inflateCopy(dest: *mut z_stream, source: *mut z_stream)
     }
     (*copy).next = copied.wrapping_add(((*state).next as usize).wrapping_sub(codes)) as *mut code;
     if !window.is_null() {
-        wsize = 1 << (*state).wbits;
-        copy_nonoverlapping((*state).window, window, wsize as usize);
+        ZCOPY_WINDOW!(window, (*state).window, (1u32 << (*state).wbits) as usize);
     }
     (*copy).window = window;
     (*dest).state = copy as *mut internal_state;
