@@ -3,7 +3,7 @@
 use crate::dfltcc_detail::*;
 use crate::zutil::*;
 use core::ffi::{c_uchar, c_uint, c_void};
-use core::ptr::null_mut;
+use core::ptr::{copy_nonoverlapping, null_mut};
 
 macro_rules! ZFREE_STATE {
     ($strm:expr, $addr:expr) => { ZFREE!($strm, $addr) };
@@ -14,6 +14,11 @@ macro_rules! ZALLOC_WINDOW {
     ($strm:expr, $items:expr, $size:expr) => { dfltcc_alloc_window($strm, $items as c_uint, $size as c_uint) };
 }
 pub(crate) use ZALLOC_WINDOW;
+
+macro_rules! ZCOPY_WINDOW {
+    ($dest:expr, $src:expr, $n:expr) => { dfltcc_copy_window($dest as *mut core::ffi::c_void, $src as *const core::ffi::c_void, $n as usize) };
+}
+pub(crate) use ZCOPY_WINDOW;
 
 macro_rules! ZFREE_WINDOW {
     ($strm:expr, $addr:expr) => { dfltcc_free_window($strm, $addr as *mut core::ffi::c_void) };
@@ -69,15 +74,19 @@ pub unsafe fn dfltcc_alloc_window(strm: *mut z_stream, items: c_uint, size: c_ui
     let w: *mut c_void;
 
     /* To simplify freeing, we store the pointer to the allocated buffer right
-     * before the window.
+     * before the window. Note that DFLTCC always uses HB_SIZE bytes.
      */
-    p = ZALLOC!(strm, size_of::<*mut c_void>() + (items * size) as usize + PAGE_ALIGN, size_of::<c_uchar>());
+    p = ZALLOC!(strm, size_of::<*mut c_void>() + MAX!((items * size) as usize, HB_SIZE) + PAGE_ALIGN, size_of::<c_uchar>());
     if p.is_null() {
         return null_mut();
     }
     w = ALIGN_UP!(p as usize + size_of::<*mut c_void>(), PAGE_ALIGN) as *mut c_void;
     *(w as *mut *mut c_void).sub(1) = p;
     w
+}
+
+pub unsafe fn dfltcc_copy_window(dest: *mut c_void, src: *const c_void, n: usize) {
+    copy_nonoverlapping(src as *const u8, dest as *mut u8, MAX!(n, HB_SIZE));
 }
 
 pub unsafe fn dfltcc_free_window(strm: *mut z_stream, w: *mut c_void) {
