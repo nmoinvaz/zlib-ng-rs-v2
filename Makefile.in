@@ -306,14 +306,13 @@ clean:
 	   foo.gz so_locations \
 	   maketree
 	rm -f *.profraw *.profdata
-	rm -f *.pc
 	rm -f *._h
 	rm -rf btmp1 btmp2 pkgtmp1 pkgtmp2
 
 maintainer-clean: distclean
 distclean: clean
 	@if [ -f test/Makefile ]; then $(MAKE) -C test distclean; fi
-	rm -f $(PKGFILE) configure.log
+	rm -f $(PKGFILE) configure.log *.pc
 	-@rm -f .DS_Store
 # Reset Makefile if building inside source tree
 	@if [ -f Makefile.in ]; then \
