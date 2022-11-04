@@ -728,7 +728,7 @@ if(NOT DEFINED BUILD_SHARED_LIBS OR BUILD_SHARED_LIBS)
         set_target_properties(zlib PROPERTIES SOVERSION 2)
     endif()
 
-    if(UNIX AND NOT APPLE AND NOT CYGWIN)
+    if(UNIX AND NOT APPLE AND NOT CYGWIN AND NOT EMSCRIPTEN)
         set(MAP ${CMAKE_CURRENT_SOURCE_DIR}/zlib${SUFFIX}.map)
         set(CC ${CMAKE_C_COMPILER})
         configure_file(${CMAKE_CURRENT_SOURCE_DIR}/tools/ldshared.in ${CMAKE_CURRENT_BINARY_DIR}/ldshared-gcc @ONLY)
