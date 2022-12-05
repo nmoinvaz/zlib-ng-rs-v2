@@ -307,7 +307,7 @@ jobs:
             os: ubuntu-latest
             compiler: clang-20
             cxx-compiler: clang++-20
-            packages: llvm-20-tools
+            packages: clang-20 llvm-20-tools
             codecov: ubuntu_clang
 
           - name: Ubuntu Clang Inflate Strict
@@ -315,7 +315,7 @@ jobs:
             compiler: clang-20
             cxx-compiler: clang++-20
             cmake-args: -DWITH_INFLATE_STRICT=ON
-            packages: llvm-20-tools
+            packages: clang-20 llvm-20-tools
             codecov: ubuntu_clang_inflate_strict
 
           - name: Ubuntu Clang Inflate Allow Invalid Dist
@@ -323,7 +323,7 @@ jobs:
             compiler: clang-20
             cxx-compiler: clang++-20
             cmake-args: -DWITH_INFLATE_ALLOW_INVALID_DIST=ON
-            packages: llvm-20-tools
+            packages: clang-20 llvm-20-tools
             codecov: ubuntu_clang_inflate_allow_invalid_dist
 
           - name: Ubuntu Clang Reduced Memory
@@ -331,7 +331,7 @@ jobs:
             compiler: clang-20
             cxx-compiler: clang++-20
             cmake-args: -DWITH_REDUCED_MEM=ON
-            packages: llvm-20-tools
+            packages: clang-20 llvm-20-tools
             codecov: ubuntu_clang_reduced_mem
 
           - name: Ubuntu Clang Memory Map
@@ -339,14 +339,14 @@ jobs:
             cmake-args: -DCMAKE_Rust_FLAGS='--cfg feature=\"use_mmap\"'
             compiler: clang-20
             cxx-compiler: clang++-20
-            packages: llvm-20-tools
+            packages: clang-20 llvm-20-tools
             codecov: ubuntu_clang_mmap
 
           - name: Ubuntu Clang Debug
             os: ubuntu-latest
             compiler: clang-20
             cxx-compiler: clang++-20
-            packages: llvm-20-tools
+            packages: clang-20 llvm-20-tools
             codecov: ubuntu_clang_debug
             build-config: Debug
 
@@ -356,7 +356,7 @@ jobs:
             compiler: clang-20
             cxx-compiler: clang++-20
             cmake-args: -GNinja -DWITH_SANITIZER=Memory
-            packages:  ninja-build llvm-20-tools
+            packages:  ninja-build clang-20 llvm-20-tools
 
           - name: Ubuntu Emscripten WASM32
             os: ubuntu-latest
