@@ -7,7 +7,7 @@ mod standalone_fuzz_target_runner;
 use std::ffi::{c_int, c_uchar, c_uint};
 use std::process::exit;
 use std::ptr::null_mut;
-use z::zbuild::z_size_t;
+use z::zbuild::{z_size_t, z_uintmax_t};
 use z::zlib::*;
 
 macro_rules! CHECK_ERR {
@@ -97,7 +97,7 @@ unsafe fn test_sync(compr: &mut [c_uchar], uncompr: &mut [c_uchar]) {
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn LLVMFuzzerTestOneInput(d: *const u8, size: usize) -> c_int {
-    let mut comprLen: z_size_t = 100 + 2 * compressBound(size as z_size_t);
+    let mut comprLen: z_size_t = 100 + 2 * compressBound(size as z_uintmax_t) as z_size_t;
     let uncomprLen: z_size_t = size as z_size_t;
 
     /* Discard inputs larger than 1Mb. */

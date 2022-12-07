@@ -16,7 +16,7 @@ use crate::functable::*;
 use crate::inffixed_tbl::*;
 use crate::inflate_p::*;
 use crate::inftrees::{codetype::*, *};
-use crate::zbuild::z_size_t;
+use crate::zbuild::z_uintmax_t;
 use crate::zutil::*;
 use core::ffi::{c_char, c_int, c_long, c_uchar, c_uint, c_ulong};
 use core::ptr::{copy_nonoverlapping, null, null_mut};
@@ -1568,8 +1568,8 @@ pub unsafe extern "C" fn inflateSync(strm: *mut z_stream) -> i32 {
     r#in = (*strm).total_in as usize;
     out = (*strm).total_out as usize;
     inflateReset(strm);
-    (*strm).total_in = r#in as z_size_t;
-    (*strm).total_out = out as z_size_t;
+    (*strm).total_in = r#in as z_uintmax_t; /* Can't use z_size_t here as it will overflow on 64-bit Windows */
+    (*strm).total_out = out as z_uintmax_t;
     (*state).flags = flags;
     (*state).mode = TYPE;
     Z_OK
