@@ -2,7 +2,7 @@
 
 use crate::test_shared::*;
 use std::ffi::{CStr, c_char, c_int};
-use z::zbuild::z_size_t;
+use z::zbuild::z_uintmax_t;
 use z::zlib::*;
 
 unsafe extern "C" {
@@ -13,7 +13,7 @@ unsafe extern "C" {
 fn compress_basic() {
     unsafe {
         let (mut compr, mut uncompr): ([u8; 128], [u8; 128]) = ([0; 128], [0; 128]);
-        let (mut compr_len, mut uncompr_len): (z_size_t, z_size_t) = (size_of_val(&compr) as _, size_of_val(&uncompr) as _);
+        let (mut compr_len, mut uncompr_len): (z_uintmax_t, z_uintmax_t) = (size_of_val(&compr) as _, size_of_val(&uncompr) as _);
         let mut err: c_int;
 
         err = compress(compr.as_mut_ptr(), &mut compr_len, hello as *const u8, hello_len as _);
