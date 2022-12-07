@@ -6,7 +6,7 @@ mod standalone_fuzz_target_runner;
 
 use std::ffi::{c_int, c_uchar, c_uint};
 use std::slice::from_raw_parts;
-use z::zbuild::z_size_t;
+use z::zbuild::{z_size_t, z_uintmax_t};
 use z::zlib::*;
 
 static mut data: *const u8 = std::ptr::null();
@@ -15,8 +15,8 @@ static mut dataLen: usize = 0;
 unsafe fn check_compress_level(compr: &mut [u8], uncompr: &mut [u8], level: c_int) {
     let mut comprLen: z_size_t = compr.len() as z_size_t;
     let mut uncomprLen: z_size_t = uncompr.len() as z_size_t;
-    compress2(compr.as_mut_ptr(), &mut comprLen, data, dataLen as z_size_t, level);
-    uncompress(uncompr.as_mut_ptr(), &mut uncomprLen, compr.as_ptr(), comprLen);
+    compress2(compr.as_mut_ptr(), &raw mut comprLen as *mut z_uintmax_t, data, dataLen as z_uintmax_t, level);
+    uncompress(uncompr.as_mut_ptr(), &raw mut uncomprLen as *mut z_uintmax_t, compr.as_ptr(), comprLen as z_uintmax_t);
 
     /* Make sure compress + uncompress gives back the input data. */
     assert!(dataLen == uncomprLen as usize);
@@ -50,13 +50,13 @@ unsafe fn check_decompress(compr: &mut [u8]) {
     copy[2..].copy_from_slice(from_raw_parts(data, dataLen));
     write_zlib_header(&mut copy);
 
-    uncompress(compr.as_mut_ptr(), &mut comprLen, copy.as_ptr(), copyLen as z_size_t);
+    uncompress(compr.as_mut_ptr(), &raw mut comprLen as *mut z_uintmax_t, copy.as_ptr(), copyLen as z_uintmax_t);
 }
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn LLVMFuzzerTestOneInput(d: *const u8, size: usize) -> c_int {
     /* compressBound does not provide enough space for low compression levels. */
-    let comprLen: z_size_t = 100 + 2 * compressBound(size as z_size_t);
+    let comprLen: z_size_t = 100 + 2 * compressBound(size as z_uintmax_t) as z_size_t;
     let uncomprLen: z_size_t = size as z_size_t;
 
     /* Discard inputs larger than 1Mb. */
