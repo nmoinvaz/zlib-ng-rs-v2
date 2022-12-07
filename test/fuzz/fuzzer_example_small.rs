@@ -8,7 +8,7 @@ use std::ffi::{c_int, c_uchar};
 use std::process::exit;
 use std::ptr::null_mut;
 use std::slice::from_raw_parts;
-use z::zbuild::z_size_t;
+use z::zbuild::z_uintmax_t;
 use z::zlib::*;
 
 macro_rules! CHECK_ERR {
@@ -102,7 +102,7 @@ unsafe fn test_inflate(compr: &mut [c_uchar], uncompr: &mut [c_uchar]) {
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn LLVMFuzzerTestOneInput(d: *const u8, size: usize) -> c_int {
-    let comprLen: usize = compressBound(size as z_size_t) as usize;
+    let comprLen: usize = compressBound(size as z_uintmax_t) as usize;
     let uncomprLen: usize = size;
 
     /* Discard inputs larger than 1Mb. */
