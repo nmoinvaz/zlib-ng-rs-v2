@@ -33,9 +33,9 @@ macro_rules! DEFLATE_BOUND_COMPLEN {
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_compress2")))]
 pub unsafe extern "C" fn compress2(
     dest: *mut c_uchar,
-    destLen: *mut z_size_t,
+    destLen: *mut z_uintmax_t,
     source: *const c_uchar,
-    mut sourceLen: z_size_t,
+    mut sourceLen: z_uintmax_t,
     level: c_int,
 ) -> c_int {
     let mut stream: z_stream = core::mem::zeroed();
@@ -43,7 +43,7 @@ pub unsafe extern "C" fn compress2(
     let max: c_uint = c_uint::MAX;
     let mut left: z_size_t;
 
-    left = *destLen;
+    left = *destLen as z_size_t;
     *destLen = 0;
 
     stream.zalloc = None;
@@ -66,8 +66,8 @@ pub unsafe extern "C" fn compress2(
             left -= stream.avail_out as z_size_t;
         }
         if stream.avail_in == 0 {
-            stream.avail_in = if sourceLen > max as z_size_t { max } else { sourceLen as c_uint };
-            sourceLen -= stream.avail_in as z_size_t;
+            stream.avail_in = if sourceLen > max as z_uintmax_t { max } else { sourceLen as c_uint };
+            sourceLen -= stream.avail_in as z_uintmax_t;
         }
         err = deflate(&mut stream, if sourceLen != 0 { Z_NO_FLUSH } else { Z_FINISH });
         if err != Z_OK {
@@ -75,7 +75,7 @@ pub unsafe extern "C" fn compress2(
         }
     }
 
-    *destLen = stream.total_out as z_size_t;
+    *destLen = stream.total_out;
     deflateEnd(&mut stream);
     if err == Z_STREAM_END { Z_OK } else { err }
 }
@@ -84,7 +84,7 @@ pub unsafe extern "C" fn compress2(
  */
 #[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("compress")))]
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_compress")))]
-pub unsafe extern "C" fn compress(dest: *mut c_uchar, destLen: *mut z_size_t, source: *const c_uchar, sourceLen: z_size_t) -> c_int {
+pub unsafe extern "C" fn compress(dest: *mut c_uchar, destLen: *mut z_uintmax_t, source: *const c_uchar, sourceLen: z_uintmax_t) -> c_int {
     compress2(dest, destLen, source, sourceLen, Z_DEFAULT_COMPRESSION)
 }
 
@@ -94,21 +94,21 @@ pub unsafe extern "C" fn compress(dest: *mut c_uchar, destLen: *mut z_size_t, so
  */
 #[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("compressBound")))]
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_compressBound")))]
-pub unsafe extern "C" fn compressBound(sourceLen: z_size_t) -> z_size_t {
-    let complen: z_size_t = DEFLATE_BOUND_COMPLEN!(sourceLen);
+pub unsafe extern "C" fn compressBound(sourceLen: z_uintmax_t) -> z_uintmax_t {
+    let complen: z_uintmax_t = DEFLATE_BOUND_COMPLEN!(sourceLen);
 
     if complen > 0 {
         /* Architecture-specific code provided an upper bound. */
-        return complen.wrapping_add(ZLIB_WRAPLEN as z_size_t);
+        return complen.wrapping_add(ZLIB_WRAPLEN as z_uintmax_t);
     }
 
     #[cfg(not(feature = "no_quick_strategy"))]
-    return sourceLen                                      /* The source size itself */
-        .wrapping_add((sourceLen == 0) as z_size_t)       /* Always at least one byte for any input */
-        .wrapping_add((sourceLen < 9) as z_size_t)        /* One extra byte for lengths less than 9 */
-        .wrapping_add(DEFLATE_QUICK_OVERHEAD!(sourceLen)) /* Source encoding overhead, padded to next full byte */
-        .wrapping_add(DEFLATE_BLOCK_OVERHEAD as z_size_t) /* Deflate block overhead bytes */
-        .wrapping_add(ZLIB_WRAPLEN as z_size_t);           /* zlib wrapper */
+    return sourceLen                                         /* The source size itself */
+        .wrapping_add((sourceLen == 0) as z_uintmax_t)       /* Always at least one byte for any input */
+        .wrapping_add((sourceLen < 9) as z_uintmax_t)        /* One extra byte for lengths less than 9 */
+        .wrapping_add(DEFLATE_QUICK_OVERHEAD!(sourceLen))    /* Source encoding overhead, padded to next full byte */
+        .wrapping_add(DEFLATE_BLOCK_OVERHEAD as z_uintmax_t) /* Deflate block overhead bytes */
+        .wrapping_add(ZLIB_WRAPLEN as z_uintmax_t);           /* zlib wrapper */
     #[cfg(feature = "no_quick_strategy")]
-    return sourceLen.wrapping_add(sourceLen >> 4).wrapping_add(7).wrapping_add(ZLIB_WRAPLEN as z_size_t);
+    return sourceLen.wrapping_add(sourceLen >> 4).wrapping_add(7).wrapping_add(ZLIB_WRAPLEN as z_uintmax_t);
 }
