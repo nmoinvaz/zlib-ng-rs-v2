@@ -62,12 +62,12 @@ macro_rules! CHECK_ERR {
  * Test compress() and uncompress()
  */
 unsafe fn test_compress(compr: &mut [c_uchar], uncompr: &mut [c_uchar]) {
-    let mut comprLen: z_size_t = compr.len() as z_size_t;
-    let mut uncomprLen: z_size_t = uncompr.len() as z_size_t;
+    let mut comprLen: z_uintmax_t = compr.len() as z_uintmax_t;
+    let mut uncomprLen: z_uintmax_t = uncompr.len() as z_uintmax_t;
     let mut err: c_int;
-    let len: usize = strlen(hello) as usize + 1;
+    let len: c_uint = strlen(hello) as c_uint + 1;
 
-    err = compress(compr.as_mut_ptr(), &mut comprLen, hello as *const c_uchar, len as z_size_t);
+    err = compress(compr.as_mut_ptr(), &mut comprLen, hello as *const c_uchar, len as z_uintmax_t);
     CHECK_ERR!(err, "compress");
 
     strcpy(uncompr, c"garbage");
@@ -458,7 +458,7 @@ unsafe fn test_large_inflate(compr: &mut [c_uchar], uncompr: &mut [c_uchar]) {
 /* ===========================================================================
  * Test deflate() with full flush
  */
-unsafe fn test_flush(compr: &mut [c_uchar], comprLen: &mut z_size_t) {
+unsafe fn test_flush(compr: &mut [c_uchar], comprLen: &mut z_uintmax_t) {
     let mut c_stream: z_stream = std::mem::zeroed(); /* compression stream */
     let mut err: c_int;
     let len: c_int = strlen(hello) as c_int + 1;
@@ -487,7 +487,7 @@ unsafe fn test_flush(compr: &mut [c_uchar], comprLen: &mut z_size_t) {
     err = deflateEnd(&mut c_stream);
     CHECK_ERR!(err, "deflateEnd");
 
-    *comprLen = c_stream.total_out as z_size_t;
+    *comprLen = c_stream.total_out as z_uintmax_t;
 }
 
 /* ===========================================================================
@@ -1016,8 +1016,8 @@ fn main() {
     let argv: Vec<CString> = std::env::args_os()
         .map(|arg| CString::new(arg.into_encoded_bytes()).unwrap())
         .collect();
-    let mut comprLen: z_size_t = 10000 * size_of::<c_int>() as z_size_t; /* don't overflow on MSDOS */
-    let uncomprLen: z_size_t = comprLen;
+    let mut comprLen: z_uintmax_t = 10000 * size_of::<c_int>() as z_uintmax_t; /* don't overflow on MSDOS */
+    let uncomprLen: z_uintmax_t = comprLen;
     static myVersion: &CStr = z::PREFIX2!(VERSION);
     let mut compr: Vec<c_uchar> = vec![0; comprLen as usize];
     let mut uncompr: Vec<c_uchar> = vec![0; uncomprLen as usize];
