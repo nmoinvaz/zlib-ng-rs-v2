@@ -1,5 +1,7 @@
 * text=auto
+*.abi text eol=lf
 *.rs text
+*.sh text eol=lf
 crc32_braid_tbl.rs hooks-max-size=1000000
 Makefile text
 configure text eol=lf
