@@ -1161,7 +1161,6 @@ pub unsafe extern "C" fn deflateTune(
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_deflateBound")))]
 pub unsafe extern "C" fn deflateBound(strm: *mut z_stream, sourceLen: c_ulong) -> c_ulong {
     let s: *mut deflate_state;
-    #[allow(unused_mut)]
     let mut complen: c_ulong;
     #[cfg_attr(feature = "no_gzip", allow(unused_mut))]
     let mut wraplen: c_ulong;
@@ -1226,6 +1225,12 @@ pub unsafe extern "C" fn deflateBound(strm: *mut z_stream, sourceLen: c_ulong) -
     /* if not default parameters, return conservative bound */
     if DEFLATE_NEED_CONSERVATIVE_BOUND!(strm) || /* hook for IBM Z DFLTCC */
         (*s).w_bits != 15 || HASH_BITS < 15 {
+        if (*s).level == 0 {
+            /* upper bound for stored blocks with length 127 (memLevel == 1) --
+               ~4% overhead plus a small constant */
+            complen = sourceLen.wrapping_add(sourceLen >> 5).wrapping_add(sourceLen >> 7).wrapping_add(sourceLen >> 11).wrapping_add(7);
+        }
+
         return complen.wrapping_add(wraplen);
     }
 
