@@ -191,12 +191,14 @@ pub unsafe fn dfltcc_inflate(strm: *mut z_stream, flush: c_int, ret: *mut c_int)
     }
 
     /* Translate stream to parameter block */
-    (*param).set_cvt(if (*state).flags != 0 { CVT_CRC32 } else { CVT_ADLER32 });
+    (*param).set_cvt(if (*state).wrap & 4 != 0 && (*state).flags != 0 { CVT_CRC32 } else { CVT_ADLER32 });
     (*param).set_sbb((*state).bits);
     if (*param).hl != 0 {
         (*param).set_nt(0); /* Honor history for the first block */
     }
-    (*param).cv = if (*state).flags != 0 { ZSWAP32!((*state).check) } else { (*state).check as u32 };
+    if (*state).wrap & 4 != 0 {
+        (*param).cv = if (*state).flags != 0 { ZSWAP32!((*state).check) } else { (*state).check as u32 };
+    }
 
     /* Inflate */
     loop {
@@ -210,8 +212,10 @@ pub unsafe fn dfltcc_inflate(strm: *mut z_stream, flush: c_int, ret: *mut c_int)
     (*strm).msg = oesc_msg(&raw mut (*dfltcc_state).msg, (*param).oesc());
     (*state).last = (cc == DFLTCC_CC_OK) as c_int;
     (*state).bits = (*param).sbb();
-    (*state).check = (if (*state).flags != 0 { ZSWAP32!((*param).cv) } else { (*param).cv }) as _;
-    (*strm).adler = (*state).check as _;
+    if (*state).wrap & 4 != 0 {
+        (*state).check = (if (*state).flags != 0 { ZSWAP32!((*param).cv) } else { (*param).cv }) as _;
+        (*strm).adler = (*state).check as _;
+    }
     if cc == DFLTCC_CC_OP2_CORRUPT && (*param).oesc() != 0 {
         /* Report an error if stream is corrupted */
         (*state).mode = BAD;
