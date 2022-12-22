@@ -34,6 +34,7 @@ mod test_inflate_adler32;
 #[cfg(feature = "zlibng_enable_tests")] /* expects a certain compressed block layout */
 mod test_inflate_sync;
 mod test_large_buffers;
+mod test_raw;
 mod test_shared;
 mod test_shared_ng;
 mod test_small_buffers;
