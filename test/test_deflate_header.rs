@@ -60,6 +60,9 @@ fn deflate_header() {
             assert_eq!(err, Z_OK);
         }
 
+        /* Check CRC32. */
+        assert_eq!(c_stream.adler, 0xb56c3f9d);
+
         err = deflateEnd(&mut c_stream);
         assert_eq!(err, Z_OK);
 
