@@ -103,6 +103,7 @@ set(TEST_SRCS
     test_dict.rs
     test_inflate_adler32.rs
     test_large_buffers.rs
+    test_raw.rs
     test_small_buffers.rs
     test_small_window.rs
     )
