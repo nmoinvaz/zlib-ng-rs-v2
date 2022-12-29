@@ -1257,6 +1257,7 @@ s390x)
   test $cross -eq 1 && QEMU_ARCH=$ARCH;;
 esac
 
+echo "Uname: $uname"
 echo "ARCH: $ARCH"
 echo "Using arch directory: $ARCHDIR"
 
