@@ -5,6 +5,7 @@
  *
 */
 
+use crate::zbuild::UNLIKELY;
 #[cfg(any(target_arch = "aarch64", target_arch = "arm64ec"))]
 pub use core::arch::aarch64::*;
 #[cfg(target_arch = "arm")]
@@ -28,32 +29,42 @@ crc32!(__crc32b, "crc32b", u8);
 crc32!(__crc32h, "crc32h", u16);
 #[cfg(target_arch = "arm")]
 crc32!(__crc32w, "crc32w", u32);
+#[cfg(target_arch = "arm")]
+#[inline(always)]
+unsafe fn __crc32d(crc: u32, data: u64) -> u32 {
+    __crc32w(__crc32w(crc, data as u32), (data >> 32) as u32)
+}
 
 pub unsafe fn crc32_acle(crc: u32, mut buf: *const u8, mut len: usize) -> u32 {
     let mut c: u32;
     let mut buf2: *const u16;
     let mut buf4: *const u32;
+    let mut buf8: *const u64;
 
     c = !crc;
-    if len != 0 && (buf as isize & 1) != 0 {
+
+    if UNLIKELY(len == 1) {
         c = __crc32b(c, *buf);
-        buf = buf.add(1);
-        len -= 1;
+        c = !c;
+        return c;
     }
 
-    if len >= size_of::<u16>() && (buf as usize & size_of::<u16>()) != 0 {
-        buf2 = buf as *const u16;
-        c = __crc32h(c, *buf2);
-        buf2 = buf2.add(1);
-        len -= size_of::<u16>();
-        buf4 = buf2 as *const u32;
-    } else {
-        buf4 = buf as *const u32;
-    }
+    if buf as usize & (size_of::<u64>() - 1) != 0 {
+        if len != 0 && (buf as usize & 1) != 0 {
+            c = __crc32b(c, *buf);
+            buf = buf.add(1);
+            len -= 1;
+        }
 
-    #[cfg(any(target_arch = "aarch64", target_arch = "arm64ec"))]
-    {
-        let mut buf8: *const u64;
+        if len >= size_of::<u16>() && (buf as usize & size_of::<u16>()) != 0 {
+            buf2 = buf as *const u16;
+            c = __crc32h(c, *buf2);
+            buf2 = buf2.add(1);
+            len -= size_of::<u16>();
+            buf4 = buf2 as *const u32;
+        } else {
+            buf4 = buf as *const u32;
+        }
 
         if len >= size_of::<u32>() && (buf as usize & size_of::<u32>()) != 0 {
             c = __crc32w(c, *buf4);
@@ -61,61 +72,34 @@ pub unsafe fn crc32_acle(crc: u32, mut buf: *const u8, mut len: usize) -> u32 {
             len -= size_of::<u32>();
         }
 
-        if len == 0 {
-            c = !c;
-            return c;
-        }
-
         buf8 = buf4 as *const u64;
-
-        while len >= size_of::<u64>() {
-            c = __crc32d(c, buf8.read_unaligned());
-            buf8 = buf8.add(1);
-            len -= size_of::<u64>();
-        }
-
-        if len >= size_of::<u32>() {
-            buf4 = buf8 as *const u32;
-            c = __crc32w(c, *buf4);
-            buf4 = buf4.add(1);
-            len -= size_of::<u32>();
-            buf2 = buf4 as *const u16;
-        } else {
-            buf2 = buf8 as *const u16;
-        }
-
-        if len >= size_of::<u16>() {
-            c = __crc32h(c, *buf2);
-            buf2 = buf2.add(1);
-            len -= size_of::<u16>();
-        }
-
-        buf = buf2 as *const c_uchar;
-    }
-    #[cfg(not(any(target_arch = "aarch64", target_arch = "arm64ec")))]
-    {
-        if len == 0 {
-            c = !c;
-            return c;
-        }
-
-        while len >= size_of::<u32>() {
-            c = __crc32w(c, *buf4);
-            buf4 = buf4.add(1);
-            len -= size_of::<u32>();
-        }
-
-        if len >= size_of::<u16>() {
-            buf2 = buf4 as *const u16;
-            c = __crc32h(c, *buf2);
-            buf2 = buf2.add(1);
-            len -= size_of::<u16>();
-            buf = buf2 as *const c_uchar;
-        } else {
-            buf = buf4 as *const c_uchar;
-        }
+    } else {
+        buf8 = buf as *const u64;
     }
 
+    while len >= size_of::<u64>() {
+        c = __crc32d(c, buf8.read_unaligned());
+        buf8 = buf8.add(1);
+        len -= size_of::<u64>();
+    }
+
+    if len >= size_of::<u32>() {
+        buf4 = buf8 as *const u32;
+        c = __crc32w(c, *buf4);
+        buf4 = buf4.add(1);
+        len -= size_of::<u32>();
+        buf2 = buf4 as *const u16;
+    } else {
+        buf2 = buf8 as *const u16;
+    }
+
+    if len >= size_of::<u16>() {
+        c = __crc32h(c, *buf2);
+        buf2 = buf2.add(1);
+        len -= size_of::<u16>();
+    }
+
+    buf = buf2 as *const c_uchar;
     if len != 0 {
         c = __crc32b(c, *buf);
     }
