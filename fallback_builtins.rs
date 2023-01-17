@@ -1,15 +1,11 @@
 #[cfg(all(target_env = "msvc", feature = "x86_features", any(target_arch = "x86", target_arch = "x86_64")))]
 use crate::x86_features::x86_cpu_has_tzcnt;
-#[cfg(target_env = "msvc")]
-use core::ffi::c_ulong;
-#[cfg(all(target_env = "msvc", target_arch = "x86_64"))]
-use core::ffi::c_ulonglong;
 
 /* This is not a general purpose replacement for __builtin_ctz. The function expects that value is != 0
  */
 #[cfg(target_env = "msvc")]
 #[inline(always)]
-pub unsafe fn ctz(value: u32) -> c_ulong {
+pub unsafe fn ctz(value: u32) -> u32 {
     #[cfg(all(feature = "x86_features", any(target_arch = "x86", target_arch = "x86_64")))]
     {
         #[cfg(target_arch = "x86")]
@@ -20,7 +16,7 @@ pub unsafe fn ctz(value: u32) -> c_ulong {
             return _tzcnt_u32(value);
         }
     }
-    value.trailing_zeros() as c_ulong
+    value.trailing_zeros()
 }
 #[cfg(not(target_env = "msvc"))]
 #[inline(always)]
@@ -32,12 +28,12 @@ pub unsafe fn ctz(value: u32) -> u32 {
  */
 #[cfg(all(target_env = "msvc", target_arch = "x86_64"))]
 #[inline(always)]
-pub unsafe fn ctzll(value: u64) -> c_ulonglong {
+pub unsafe fn ctzll(value: u64) -> u32 {
     #[cfg(feature = "x86_features")]
     if cfg!(feature = "x86_nocheck_tzcnt") || x86_cpu_has_tzcnt != 0 {
-        return core::arch::x86_64::_tzcnt_u64(value);
+        return core::arch::x86_64::_tzcnt_u64(value) as u32;
     }
-    value.trailing_zeros() as c_ulonglong
+    value.trailing_zeros()
 }
 #[cfg(not(target_env = "msvc"))]
 #[inline(always)]
