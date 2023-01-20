@@ -103,3 +103,4 @@ macro(check_vgfma_intrinsics)
     # Check whether compiler supports "VECTOR GALOIS FIELD MULTIPLY SUM AND ACCUMULATE" intrinsic
     check_target_feature(vector HAVE_VGFMA_INTRIN)
 endmacro()
+
