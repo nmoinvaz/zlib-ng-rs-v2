@@ -76,7 +76,7 @@ macro(check_power9_intrinsics)
 endmacro()
 
 macro(check_sse2_intrinsics)
-    # Check whether compiler supports SSE2 instrinics
+    # Check whether compiler supports SSE2 intrinsics
     check_target_feature(sse2 HAVE_SSE2_INTRIN)
 endmacro()
 
@@ -95,7 +95,7 @@ macro(check_sse42_intrinsics)
     check_target_feature(sse4.2 HAVE_SSE42CRC_INLINE_ASM)
     # Check whether compiler supports SSE4 CRC intrinsics
     check_target_feature(sse4.2 HAVE_SSE42CRC_INTRIN)
-    # Check whether compiler supports SSE4.2 compare string instrinics
+    # Check whether compiler supports SSE4.2 compare string intrinsics
     check_target_feature(sse4.2 HAVE_SSE42CMPSTR_INTRIN)
 endmacro()
 
