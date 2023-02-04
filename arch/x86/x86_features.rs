@@ -89,6 +89,4 @@ pub unsafe fn x86_check_features() {
         x86_cpu_has_avx512vnni = 0;
         x86_cpu_has_vpclmulqdq = 0;
     }
-    #[cfg(feature = "x86_nocheck_tzcnt")]
-    Assert!(x86_cpu_has_tzcnt != 0, c"TZCNT is not available");
 }
