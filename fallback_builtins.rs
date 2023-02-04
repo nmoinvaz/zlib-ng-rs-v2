@@ -1,39 +1,14 @@
-#[cfg(all(target_env = "msvc", feature = "x86_features", any(target_arch = "x86", target_arch = "x86_64")))]
-use crate::x86_features::x86_cpu_has_tzcnt;
-
-/* core::arch has this only for code compiled with BMI1 */
-#[cfg(all(target_env = "msvc", feature = "x86_features", any(target_arch = "x86", target_arch = "x86_64")))]
-#[inline(always)]
-unsafe fn _tzcnt_u32(value: u32) -> u32 {
-    let count: u32;
-    core::arch::asm!("tzcnt {0:e}, {1:e}", out(reg) count, in(reg) value, options(pure, nomem, nostack));
-    count
-}
-
-#[cfg(all(target_env = "msvc", feature = "x86_features", target_arch = "x86_64"))]
-#[inline(always)]
-unsafe fn _tzcnt_u64(value: u64) -> u64 {
-    let count: u64;
-    core::arch::asm!("tzcnt {0}, {1}", out(reg) count, in(reg) value, options(pure, nomem, nostack));
-    count
-}
-
 /* This is not a general purpose replacement for __builtin_ctz. The function expects that value is != 0
  */
 #[cfg(target_env = "msvc")]
 #[inline(always)]
-pub unsafe fn ctz(value: u32) -> u32 {
-    #[cfg(all(feature = "x86_features", any(target_arch = "x86", target_arch = "x86_64")))]
-    {
-        if cfg!(feature = "x86_nocheck_tzcnt") || x86_cpu_has_tzcnt != 0 {
-            return _tzcnt_u32(value);
-        }
-    }
+pub fn ctz(value: u32) -> u32 {
+    Assert!(value != 0, c"Invalid input value: 0");
     value.trailing_zeros()
 }
 #[cfg(not(target_env = "msvc"))]
 #[inline(always)]
-pub unsafe fn ctz(value: u32) -> u32 {
+pub fn ctz(value: u32) -> u32 {
     value.trailing_zeros()
 }
 
@@ -41,15 +16,12 @@ pub unsafe fn ctz(value: u32) -> u32 {
  */
 #[cfg(all(target_env = "msvc", target_arch = "x86_64"))]
 #[inline(always)]
-pub unsafe fn ctzll(value: u64) -> u32 {
-    #[cfg(feature = "x86_features")]
-    if cfg!(feature = "x86_nocheck_tzcnt") || x86_cpu_has_tzcnt != 0 {
-        return _tzcnt_u64(value) as u32;
-    }
+pub fn ctzll(value: u64) -> u32 {
+    Assert!(value != 0, c"Invalid input value: 0");
     value.trailing_zeros()
 }
 #[cfg(not(target_env = "msvc"))]
 #[inline(always)]
-pub unsafe fn ctzll(value: u64) -> u32 {
+pub fn ctzll(value: u64) -> u32 {
     value.trailing_zeros()
 }
