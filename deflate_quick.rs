@@ -24,6 +24,7 @@ use crate::functable::*;
 use crate::trees_emit::*;
 use crate::trees_tbl::*;
 use crate::zutil::*;
+use crate::zutil_p::*;
 use core::ffi::{c_int, c_uint};
 
 macro_rules! QUICK_START_BLOCK {
@@ -104,7 +105,7 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
                     let str_start: *const u8 = (*s).window.add((*s).strstart as usize);
                     let match_start: *const u8 = (*s).window.add(hash_head as usize);
 
-                    if zmemcmp_2!(str_start, match_start) == 0 {
+                    if zng_memcmp_2(str_start, match_start) == 0 {
                         match_len = (functable.get().compare256)(str_start.add(2), match_start.add(2)) + 2;
 
                         if match_len >= WANT_MIN_MATCH {

@@ -5,6 +5,7 @@
 #[cfg(feature = "have_posix_memalign")]
 use core::ffi::c_int;
 use core::ffi::c_void;
+use core::ptr::copy_nonoverlapping;
 #[cfg(feature = "have_posix_memalign")]
 use core::ptr::null_mut;
 
@@ -57,4 +58,39 @@ pub unsafe fn zng_free(ptr: *mut c_void) {
         fn free(ptr: *mut c_void);
     }
     free(ptr);
+}
+
+/* Use memcpy instead of memcmp to avoid older compilers not converting memcmp calls to
+   unaligned comparisons when unaligned access is supported. */
+#[inline]
+pub unsafe fn zng_memcmp_2(src0: *const u8, src1: *const u8) -> i32 {
+    let mut src0_cmp: u16 = 0;
+    let mut src1_cmp: u16 = 0;
+
+    copy_nonoverlapping(src0, &raw mut src0_cmp as *mut u8, size_of_val(&src0_cmp));
+    copy_nonoverlapping(src1, &raw mut src1_cmp as *mut u8, size_of_val(&src1_cmp));
+
+    (src0_cmp != src1_cmp) as i32
+}
+
+#[inline]
+pub unsafe fn zng_memcmp_4(src0: *const u8, src1: *const u8) -> i32 {
+    let mut src0_cmp: u32 = 0;
+    let mut src1_cmp: u32 = 0;
+
+    copy_nonoverlapping(src0, &raw mut src0_cmp as *mut u8, size_of_val(&src0_cmp));
+    copy_nonoverlapping(src1, &raw mut src1_cmp as *mut u8, size_of_val(&src1_cmp));
+
+    (src0_cmp != src1_cmp) as i32
+}
+
+#[inline]
+pub unsafe fn zng_memcmp_8(src0: *const u8, src1: *const u8) -> i32 {
+    let mut src0_cmp: u64 = 0;
+    let mut src1_cmp: u64 = 0;
+
+    copy_nonoverlapping(src0, &raw mut src0_cmp as *mut u8, size_of_val(&src0_cmp));
+    copy_nonoverlapping(src1, &raw mut src1_cmp as *mut u8, size_of_val(&src1_cmp));
+
+    (src0_cmp != src1_cmp) as i32
 }
