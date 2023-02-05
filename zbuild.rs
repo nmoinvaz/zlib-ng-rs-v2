@@ -155,16 +155,3 @@ pub const UNALIGNED_OK: bool = !cfg!(feature = "no_unaligned") && cfg!(any(targe
     all(target_arch = "powerpc64", target_endian = "little")));
 pub const UNALIGNED64_OK: bool = !cfg!(feature = "no_unaligned") && cfg!(any(target_arch = "x86_64", target_arch = "aarch64", all(target_arch = "powerpc64", target_endian = "little")));
 
-/* Force compiler to emit unaligned memory comparisons if unaligned access is supported
-   on the architecture, otherwise don't assume unaligned access is supported. Older
-   compilers don't optimize memcmp calls for all integer types to unaligned access instructions
-   when it is supported on the architecture resulting in significant performance impact. */
-macro_rules! zmemcmp_2 {
-    ($str1:expr, $str2:expr) => { (($str1 as *const u16).read_unaligned() != ($str2 as *const u16).read_unaligned()) as core::ffi::c_int };
-}
-macro_rules! zmemcmp_4 {
-    ($str1:expr, $str2:expr) => { (($str1 as *const u32).read_unaligned() != ($str2 as *const u32).read_unaligned()) as core::ffi::c_int };
-}
-macro_rules! zmemcmp_8 {
-    ($str1:expr, $str2:expr) => { (($str1 as *const u64).read_unaligned() != ($str2 as *const u64).read_unaligned()) as core::ffi::c_int };
-}
