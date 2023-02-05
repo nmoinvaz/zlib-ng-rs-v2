@@ -150,24 +150,24 @@ macro_rules! match_tpl {
                 if UNALIGNED_OK {
                     if (best_len as usize) < size_of::<u32>() {
                         loop {
-                            if zmemcmp_2!(mbase_end.wrapping_add(cur_match as usize), scan_end.as_ptr()) == 0 &&
-                                zmemcmp_2!(mbase_start.wrapping_add(cur_match as usize), scan_start.as_ptr()) == 0 {
+                            if zng_memcmp_2(mbase_end.wrapping_add(cur_match as usize), scan_end.as_ptr()) == 0 &&
+                                zng_memcmp_2(mbase_start.wrapping_add(cur_match as usize), scan_start.as_ptr()) == 0 {
                                 break;
                             }
                             GOTO_NEXT_CHAIN!();
                         }
                     } else if UNALIGNED64_OK && best_len as usize >= size_of::<u64>() {
                         loop {
-                            if zmemcmp_8!(mbase_end.wrapping_add(cur_match as usize), scan_end.as_ptr()) == 0 &&
-                                zmemcmp_8!(mbase_start.wrapping_add(cur_match as usize), scan_start.as_ptr()) == 0 {
+                            if zng_memcmp_8(mbase_end.wrapping_add(cur_match as usize), scan_end.as_ptr()) == 0 &&
+                                zng_memcmp_8(mbase_start.wrapping_add(cur_match as usize), scan_start.as_ptr()) == 0 {
                                 break;
                             }
                             GOTO_NEXT_CHAIN!();
                         }
                     } else {
                         loop {
-                            if zmemcmp_4!(mbase_end.wrapping_add(cur_match as usize), scan_end.as_ptr()) == 0 &&
-                                zmemcmp_4!(mbase_start.wrapping_add(cur_match as usize), scan_start.as_ptr()) == 0 {
+                            if zng_memcmp_4(mbase_end.wrapping_add(cur_match as usize), scan_end.as_ptr()) == 0 &&
+                                zng_memcmp_4(mbase_start.wrapping_add(cur_match as usize), scan_start.as_ptr()) == 0 {
                                 break;
                             }
                             GOTO_NEXT_CHAIN!();
