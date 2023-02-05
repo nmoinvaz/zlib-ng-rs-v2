@@ -9,6 +9,7 @@ use crate::match_tpl::*;
 #[cfg(target_arch = "aarch64")]
 use crate::neon_intrins::*;
 use crate::zutil::*;
+use crate::zutil_p::*;
 use core::ffi::{c_uchar, c_uint};
 #[cfg(target_arch = "arm")]
 use neon::*;
