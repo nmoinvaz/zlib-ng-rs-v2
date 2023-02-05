@@ -4,12 +4,28 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
+use crate::compare256_rle::*;
 use crate::deflate::block_state::*;
 use crate::deflate::*;
 use crate::deflate_p::*;
 use crate::trees::*;
 use crate::zutil::*;
-use core::ffi::{c_int, c_uchar, c_uint};
+use core::ffi::{c_int, c_uchar};
+
+#[inline]
+unsafe fn compare256_rle(src0: *const u8, src1: *const u8) -> u32 {
+    if UNALIGNED_OK {
+        #[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64")))]
+        if UNALIGNED64_OK {
+            return compare256_rle_unaligned_64(src0, src1);
+        }
+        #[cfg(any(feature = "have_builtin_ctz", target_env = "msvc"))]
+        return compare256_rle_unaligned_32(src0, src1);
+        #[cfg(not(any(feature = "have_builtin_ctz", target_env = "msvc")))]
+        return compare256_rle_unaligned_16(src0, src1);
+    }
+    compare256_rle_c(src0, src1)
+}
 
 /* ===========================================================================
  * For Z_RLE, simply look for runs of bytes, generate matches only of distance
@@ -18,9 +34,7 @@ use core::ffi::{c_int, c_uchar, c_uint};
  */
 pub unsafe fn deflate_rle(s: *mut deflate_state, flush: c_int) -> block_state {
     let mut bflush: c_int = 0;  /* set if current block must be flushed */
-    let mut prev: c_uint;       /* byte at distance one to match */
-    let mut scan: *mut c_uchar;   /* scan goes up to strend for length of run */
-    let mut strend: *mut c_uchar;
+    let mut scan: *mut c_uchar; /* scan goes up to strend for length of run */
     let mut match_len: u32 = 0;
 
     loop {
@@ -41,25 +55,12 @@ pub unsafe fn deflate_rle(s: *mut deflate_state, flush: c_int) -> block_state {
         /* See how many times the previous byte repeats */
         if (*s).lookahead >= STD_MIN_MATCH && (*s).strstart > 0 {
             scan = (*s).window.add((*s).strstart as usize - 1);
-            prev = *scan as c_uint;
-            macro_rules! next_equal {
-                () => {{
-                    scan = scan.add(1);
-                    prev == *scan as c_uint
-                }};
-            }
-            if next_equal!() && next_equal!() && next_equal!() {
-                strend = (*s).window.add((*s).strstart as usize).add(STD_MAX_MATCH as usize);
-                while next_equal!() && next_equal!() &&
-                    next_equal!() && next_equal!() &&
-                    next_equal!() && next_equal!() &&
-                    next_equal!() && next_equal!() &&
-                    scan < strend {}
-                match_len = STD_MAX_MATCH - strend.offset_from(scan) as c_uint;
+            if *scan == *scan.add(1) && *scan.add(1) == *scan.add(2) {
+                match_len = compare256_rle(scan, scan.add(3)) + 2;
                 match_len = MIN!(match_len, (*s).lookahead);
                 match_len = MIN!(match_len, STD_MAX_MATCH);
             }
-            Assert!(scan <= (*s).window.add((*s).window_size as usize).sub(1), c"wild scan");
+            Assert!(scan.add(match_len as usize) <= (*s).window.add((*s).window_size as usize).sub(1), c"wild scan");
         }
 
         /* Emit match if have run of STD_MIN_MATCH or longer, else emit literal */
