@@ -6,6 +6,7 @@
 use crate::deflate::*;
 use crate::match_tpl::*;
 use crate::zutil::*;
+use crate::zutil_p::*;
 use core::arch::asm;
 use core::ffi::{c_uchar, c_uint};
 
