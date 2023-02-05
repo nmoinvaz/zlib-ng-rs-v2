@@ -623,6 +623,7 @@ set(ZLIB_PUBLIC_HDRS
 set(ZLIB_PRIVATE_HDRS
     adler32_p.rs
     chunkset_tpl.rs
+    compare256_rle.rs
     crc32_braid_p.rs
     crc32_braid_comb_p.rs
     crc32_braid_tbl.rs
