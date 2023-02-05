@@ -28,7 +28,6 @@ pub static mut x86_cpu_has_sse41: c_int = 0;
 pub static mut x86_cpu_has_sse42: c_int = 0;
 pub static mut x86_cpu_has_pclmulqdq: c_int = 0;
 pub static mut x86_cpu_has_vpclmulqdq: c_int = 0;
-pub static mut x86_cpu_has_tzcnt: c_int = 0;
 pub static mut x86_cpu_has_os_save_ymm: c_int = 0;
 pub static mut x86_cpu_has_os_save_zmm: c_int = 0;
 
@@ -64,7 +63,6 @@ pub unsafe fn x86_check_features() {
 
         // check BMI1 bit
         // Reference: https://software.intel.com/sites/default/files/article/405250/how-to-detect-new-instruction-support-in-the-4th-generation-intel-core-processor-family.pdf
-        x86_cpu_has_tzcnt = (ebx & 0x8) as c_int;
         x86_cpu_has_vpclmulqdq = (ecx & 0x400) as c_int;
 
         // check AVX2 bit if the OS supports saving YMM registers
@@ -83,7 +81,6 @@ pub unsafe fn x86_check_features() {
             x86_cpu_has_avx512vnni = 0;
         }
     } else {
-        x86_cpu_has_tzcnt = 0;
         x86_cpu_has_avx2 = 0;
         x86_cpu_has_avx512 = 0;
         x86_cpu_has_avx512vnni = 0;
