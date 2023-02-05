@@ -7,6 +7,7 @@ use crate::deflate::*;
 use crate::fallback_builtins::ctz;
 use crate::match_tpl::*;
 use crate::zutil::*;
+use crate::zutil_p::*;
 #[cfg(target_arch = "x86")]
 use core::arch::x86::*;
 #[cfg(target_arch = "x86_64")]

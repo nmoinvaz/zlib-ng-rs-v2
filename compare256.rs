@@ -10,6 +10,7 @@ use crate::fallback_builtins::ctz;
 use crate::fallback_builtins::ctzll;
 use crate::match_tpl::*;
 use crate::zutil::*;
+use crate::zutil_p::*;
 use core::ffi::{c_uchar, c_uint};
 #[cfg(any(feature = "have_builtin_ctz", feature = "have_builtin_ctzll", target_env = "msvc"))]
 use core::ptr::copy_nonoverlapping;
@@ -89,25 +90,25 @@ unsafe fn compare256_unaligned_16_static(mut src0: *const u8, mut src1: *const u
     let mut len: u32 = 0;
 
     loop {
-        if zmemcmp_2!(src0, src1) != 0 {
+        if zng_memcmp_2(src0, src1) != 0 {
             return len + (*src0 == *src1) as u32;
         }
         src0 = src0.add(2);
         src1 = src1.add(2);
         len += 2;
-        if zmemcmp_2!(src0, src1) != 0 {
+        if zng_memcmp_2(src0, src1) != 0 {
             return len + (*src0 == *src1) as u32;
         }
         src0 = src0.add(2);
         src1 = src1.add(2);
         len += 2;
-        if zmemcmp_2!(src0, src1) != 0 {
+        if zng_memcmp_2(src0, src1) != 0 {
             return len + (*src0 == *src1) as u32;
         }
         src0 = src0.add(2);
         src1 = src1.add(2);
         len += 2;
-        if zmemcmp_2!(src0, src1) != 0 {
+        if zng_memcmp_2(src0, src1) != 0 {
             return len + (*src0 == *src1) as u32;
         }
         src0 = src0.add(2);
