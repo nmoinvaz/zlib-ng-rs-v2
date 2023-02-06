@@ -168,6 +168,7 @@ unsafe fn init_functable() {
     // ARM - NEON
     #[cfg(all(feature = "arm_neon", feature = "have_builtin_ctzll"))]
     if crate::arm_features::arm_cpu_has_neon != 0 {
+        ft.compare256 = compare256_neon;
         ft.longest_match = longest_match_neon;
         ft.longest_match_slow = longest_match_slow_neon;
     }
