@@ -203,11 +203,11 @@ macro_rules! TEST_CRC32 {
 
 TEST_CRC32!(braid, crc32_braid, 1);
 
-#[cfg(feature = "arm_acle_crc_hash")]
+#[cfg(feature = "arm_acle")]
 TEST_CRC32!(acle, crc32_acle, arm_cpu_has_crc32);
-#[cfg(all(feature = "power8_vsx_crc32", not(feature = "arm_acle_crc_hash")))]
+#[cfg(all(feature = "power8_vsx_crc32", not(feature = "arm_acle")))]
 TEST_CRC32!(power8, crc32_power8, power_cpu_has_arch_2_07);
-#[cfg(all(feature = "s390_crc32_vx", not(any(feature = "arm_acle_crc_hash", feature = "power8_vsx_crc32"))))]
+#[cfg(all(feature = "s390_crc32_vx", not(any(feature = "arm_acle", feature = "power8_vsx_crc32"))))]
 TEST_CRC32!(vx, s390_crc32_vx, s390_cpu_has_vx);
-#[cfg(all(feature = "x86_pclmulqdq_crc", not(any(feature = "arm_acle_crc_hash", feature = "power8_vsx_crc32", feature = "s390_crc32_vx"))))]
+#[cfg(all(feature = "x86_pclmulqdq_crc", not(any(feature = "arm_acle", feature = "power8_vsx_crc32", feature = "s390_crc32_vx"))))]
 TEST_CRC32!(pclmulqdq, crc32_pclmulqdq, x86_cpu_has_pclmulqdq);
