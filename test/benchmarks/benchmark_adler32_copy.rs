@@ -79,34 +79,34 @@ macro_rules! BENCHMARK_ADLER32_BASELINE_COPY {
 pub fn register(list: &mut Vec<Benchmark>) {
     BENCHMARK_ADLER32_BASELINE_COPY!(list, c, adler32_c, 1);
 
-    #[cfg(feature = "arm_neon_adler32")]
+    #[cfg(feature = "arm_neon")]
     /* If we inline this copy for neon, the function would go here */
     //BENCHMARK_ADLER32_COPY!(list, neon, adler32_neon, arm_cpu_has_neon);
     BENCHMARK_ADLER32_BASELINE_COPY!(list, neon_copy_baseline, adler32_neon, arm_cpu_has_neon);
 
-    #[cfg(feature = "ppc_vmx_adler32")]
+    #[cfg(feature = "ppc_vmx")]
     //BENCHMARK_ADLER32_COPY!(list, vmx_inline_copy, adler32_fold_copy_vmx, power_cpu_has_altivec);
     BENCHMARK_ADLER32_BASELINE_COPY!(list, vmx_copy_baseline, adler32_vmx, power_cpu_has_altivec);
-    #[cfg(feature = "power8_vsx_adler32")]
+    #[cfg(feature = "power8_vsx")]
     //BENCHMARK_ADLER32_COPY!(list, power8_inline_copy, adler32_fold_copy_power8, power_cpu_has_arch_2_07);
     BENCHMARK_ADLER32_BASELINE_COPY!(list, power8, adler32_power8, power_cpu_has_arch_2_07);
 
-    #[cfg(feature = "x86_sse42_adler32")]
+    #[cfg(feature = "x86_sse42")]
     {
         BENCHMARK_ADLER32_BASELINE_COPY!(list, sse42_baseline, adler32_ssse3, x86_cpu_has_ssse3);
         BENCHMARK_ADLER32_COPY!(list, sse42, adler32_fold_copy_sse42, x86_cpu_has_sse42);
     }
-    #[cfg(feature = "x86_avx2_adler32")]
+    #[cfg(feature = "x86_avx2")]
     {
         BENCHMARK_ADLER32_BASELINE_COPY!(list, avx2_baseline, adler32_avx2, x86_cpu_has_avx2);
         BENCHMARK_ADLER32_COPY!(list, avx2, adler32_fold_copy_avx2, x86_cpu_has_avx2);
     }
-    #[cfg(feature = "x86_avx512_adler32")]
+    #[cfg(feature = "x86_avx512")]
     {
         BENCHMARK_ADLER32_BASELINE_COPY!(list, avx512_baseline, adler32_avx512, x86_cpu_has_avx512);
         BENCHMARK_ADLER32_COPY!(list, avx512, adler32_fold_copy_avx512, x86_cpu_has_avx512);
     }
-    #[cfg(feature = "x86_avx512vnni_adler32")]
+    #[cfg(feature = "x86_avx512vnni")]
     {
         BENCHMARK_ADLER32_BASELINE_COPY!(list, avx512_vnni_baseline, adler32_avx512_vnni, x86_cpu_has_avx512vnni);
         BENCHMARK_ADLER32_COPY!(list, avx512_vnni, adler32_fold_copy_avx512_vnni, x86_cpu_has_avx512vnni);
