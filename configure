@@ -998,13 +998,13 @@ i386 | i486 | i586 | i686 | x86_64)
     check_avx2_intrinsics
 
     if test $HAVE_AVX2_INTRIN -eq 1; then
-      CARGOFLAGS="$CARGOFLAGS --features x86_avx2,x86_avx2_adler32,x86_avx_chunkset"
+      CARGOFLAGS="$CARGOFLAGS --features x86_avx2"
     fi
 
     check_avx512_intrinsics
 
     if test $HAVE_AVX512_INTRIN -eq 1; then
-      CARGOFLAGS="$CARGOFLAGS --features x86_avx512,x86_avx512_adler32"
+      CARGOFLAGS="$CARGOFLAGS --features x86_avx512"
 
       check_mask_intrinsics
 
@@ -1016,7 +1016,7 @@ i386 | i486 | i586 | i686 | x86_64)
     check_avx512vnni_intrinsics
 
     if test $HAVE_AVX512VNNI_INTRIN -eq 1; then
-      CARGOFLAGS="$CARGOFLAGS --features x86_avx512vnni,x86_avx512vnni_adler32"
+      CARGOFLAGS="$CARGOFLAGS --features x86_avx512vnni"
     fi
 
     check_sse41_intrinsics
@@ -1028,7 +1028,7 @@ i386 | i486 | i586 | i686 | x86_64)
     check_sse42_intrinsics
 
     if test $HAVE_SSE42CRC_INTRIN -eq 1 || test $HAVE_SSE42CRC_INLINE_ASM -eq 1; then
-      CARGOFLAGS="$CARGOFLAGS --features x86_sse42_crc_hash,x86_sse42_adler32"
+      CARGOFLAGS="$CARGOFLAGS --features x86_sse42"
 
       if test $HAVE_SSE42CRC_INTRIN -eq 1; then
         CARGOFLAGS="$CARGOFLAGS --features x86_sse42_crc_intrin"
@@ -1038,7 +1038,7 @@ i386 | i486 | i586 | i686 | x86_64)
     check_sse2_intrinsics
 
     if test $HAVE_SSE2_INTRIN -eq 1; then
-      CARGOFLAGS="$CARGOFLAGS --features x86_sse2,x86_sse2_chunkset"
+      CARGOFLAGS="$CARGOFLAGS --features x86_sse2"
 
       if test $forcesse2 -eq 1; then
         CARGOFLAGS="$CARGOFLAGS --features x86_nocheck_sse2"
@@ -1048,7 +1048,7 @@ i386 | i486 | i586 | i686 | x86_64)
     check_ssse3_intrinsics
 
     if test $HAVE_SSSE3_INTRIN -eq 1; then
-      CARGOFLAGS="$CARGOFLAGS --features x86_ssse3,x86_ssse3_adler32"
+      CARGOFLAGS="$CARGOFLAGS --features x86_ssse3"
     fi
 
     check_pclmulqdq_intrinsics
@@ -1149,7 +1149,7 @@ EOF
         if test $NEON_HAS_LD4 -eq 1; then
           CARGOFLAGS="$CARGOFLAGS --features arm_neon_hasld4"
         fi
-        CARGOFLAGS="$CARGOFLAGS --features arm_neon,arm_neon_adler32,arm_neon_chunkset,arm_neon_slidehash"
+        CARGOFLAGS="$CARGOFLAGS --features arm_neon"
       fi
     fi;;
   armv8-a | armv8-a+simd)
@@ -1165,7 +1165,7 @@ EOF
         if test $NEON_HAS_LD4 -eq 1; then
           CARGOFLAGS="$CARGOFLAGS --features arm_neon_hasld4"
         fi
-        CARGOFLAGS="$CARGOFLAGS --features arm_neon,arm_neon_adler32,arm_neon_chunkset,arm_neon_slidehash"
+        CARGOFLAGS="$CARGOFLAGS --features arm_neon"
       fi
     fi;;
   armv8-a+crc | armv8-a+crc+simd | armv8.[1234]-a | armv8.[1234]-a+simd)
@@ -1179,14 +1179,14 @@ EOF
 
     if test $without_optimizations -eq 0; then
       if test $ACLE_AVAILABLE -eq 1; then
-        CARGOFLAGS="$CARGOFLAGS --features arm_acle_crc_hash"
+        CARGOFLAGS="$CARGOFLAGS --features arm_acle"
       fi
 
       if test $buildneon -eq 1; then
         if test $NEON_HAS_LD4 -eq 1; then
           CARGOFLAGS="$CARGOFLAGS --features arm_neon_hasld4"
         fi
-        CARGOFLAGS="$CARGOFLAGS --features arm_neon,arm_neon_adler32,arm_neon_chunkset,arm_neon_slidehash"
+        CARGOFLAGS="$CARGOFLAGS --features arm_neon"
       fi
     fi;;
   esac;;
@@ -1227,11 +1227,11 @@ EOF
       if test $native -eq 0 && test $cover -eq 0; then
         RUSTFLAGS="$RUSTFLAGS -Ctarget-feature=+crc"
       fi
-      CARGOFLAGS="$CARGOFLAGS --features arm_acle_crc_hash"
+      CARGOFLAGS="$CARGOFLAGS --features arm_acle"
     fi
 
     if test $buildneon -eq 1; then
-      CARGOFLAGS="$CARGOFLAGS --features arm_neon,arm_neon_adler32,arm_neon_chunkset,arm_neon_slidehash"
+      CARGOFLAGS="$CARGOFLAGS --features arm_neon"
     fi
   fi;;
 
@@ -1256,10 +1256,10 @@ powerpc*)
       CARGOFLAGS="$CARGOFLAGS --features ppc_features"
     fi
     if test $HAVE_VMX -eq 1 && test $HAVE_ALTIVEC_INTRIN -eq 1; then
-      CARGOFLAGS="$CARGOFLAGS --features ppc_vmx_adler32,ppc_vmx_slidehash"
+      CARGOFLAGS="$CARGOFLAGS --features ppc_vmx"
     fi
     if test $HAVE_POWER8_INTRIN -eq 1; then
-      CARGOFLAGS="$CARGOFLAGS --features power8,power_features,power8_vsx_adler32,power8_vsx_chunkset,power8_vsx_slidehash"
+      CARGOFLAGS="$CARGOFLAGS --features power8_vsx,power_features"
       case "${ARCH}" in
       powerpc64*)
         CARGOFLAGS="$CARGOFLAGS --features power8_vsx_crc32";;

@@ -10,9 +10,9 @@
 use crate::adler32_avx2_p::*;
 use crate::adler32_avx512_p::*;
 use crate::adler32_p::*;
-#[cfg(feature = "x86_avx2_adler32")]
+#[cfg(feature = "x86_avx2")]
 use crate::cpu_features::adler32_avx2;
-#[cfg(feature = "x86_ssse3_adler32")]
+#[cfg(feature = "x86_ssse3")]
 use crate::cpu_features::adler32_ssse3;
 #[cfg(target_arch = "x86")]
 use core::arch::x86::*;
@@ -35,16 +35,16 @@ pub unsafe fn adler32_avx512_vnni(mut adler: u32, mut src: *const u8, mut len: u
 
     loop {
         if len < 32 {
-            #[cfg(feature = "x86_ssse3_adler32")]
+            #[cfg(feature = "x86_ssse3")]
             return adler32_ssse3(adler, src, len);
-            #[cfg(not(feature = "x86_ssse3_adler32"))]
+            #[cfg(not(feature = "x86_ssse3"))]
             return adler32_len_16(adler0, src, len, adler1);
         }
 
         if len < 64 {
-            #[cfg(feature = "x86_avx2_adler32")]
+            #[cfg(feature = "x86_avx2")]
             return adler32_avx2(adler, src, len);
-            #[cfg(not(feature = "x86_avx2_adler32"))]
+            #[cfg(not(feature = "x86_avx2"))]
             return adler32_len_16(adler0, src, len, adler1);
         }
 
@@ -145,9 +145,9 @@ pub unsafe fn adler32_fold_copy_avx512_vnni(mut adler: u32, mut dst: *mut u8, mu
             let copy_vec: __m256i = _mm256_maskz_loadu_epi8(storemask, src as *const i8);
             _mm256_mask_storeu_epi8(dst as *mut i8, storemask, copy_vec);
 
-            #[cfg(feature = "x86_ssse3_adler32")]
+            #[cfg(feature = "x86_ssse3")]
             return adler32_ssse3(adler, src, len);
-            #[cfg(not(feature = "x86_ssse3_adler32"))]
+            #[cfg(not(feature = "x86_ssse3"))]
             return adler32_len_16(adler0, src, len, adler1);
         }
 
