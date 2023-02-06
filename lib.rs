@@ -12,63 +12,63 @@ pub mod zutil;
 #[macro_use]
 mod adler32_p;
 mod adler32;
-#[cfg(feature = "x86_avx2_adler32")]
+#[cfg(feature = "x86_avx2")]
 #[path = "arch/x86/adler32_avx2.rs"]
 mod adler32_avx2;
-#[cfg(any(feature = "x86_avx2_adler32", feature = "x86_avx512vnni_adler32"))]
+#[cfg(any(feature = "x86_avx2", feature = "x86_avx512vnni"))]
 #[path = "arch/x86/adler32_avx2_p.rs"]
 mod adler32_avx2_p;
-#[cfg(feature = "x86_avx2_adler32")]
+#[cfg(feature = "x86_avx2")]
 #[path = "arch/x86/adler32_avx2_tpl.rs"]
 mod adler32_avx2_tpl;
-#[cfg(feature = "x86_avx512_adler32")]
+#[cfg(feature = "x86_avx512")]
 #[path = "arch/x86/adler32_avx512.rs"]
 mod adler32_avx512;
-#[cfg(any(feature = "x86_avx512_adler32", feature = "x86_avx512vnni_adler32"))]
+#[cfg(any(feature = "x86_avx512", feature = "x86_avx512vnni"))]
 #[path = "arch/x86/adler32_avx512_p.rs"]
 mod adler32_avx512_p;
-#[cfg(feature = "x86_avx512_adler32")]
+#[cfg(feature = "x86_avx512")]
 #[path = "arch/x86/adler32_avx512_tpl.rs"]
 mod adler32_avx512_tpl;
-#[cfg(feature = "x86_avx512vnni_adler32")]
+#[cfg(feature = "x86_avx512vnni")]
 #[path = "arch/x86/adler32_avx512_vnni.rs"]
 mod adler32_avx512_vnni;
 pub mod adler32_fold;
-#[cfg(feature = "arm_neon_adler32")]
+#[cfg(feature = "arm_neon")]
 #[path = "arch/arm/adler32_neon.rs"]
 mod adler32_neon;
-#[cfg(feature = "power8_vsx_adler32")]
+#[cfg(feature = "power8_vsx")]
 #[path = "arch/power/adler32_power8.rs"]
 mod adler32_power8;
-#[cfg(feature = "x86_sse42_adler32")]
+#[cfg(feature = "x86_sse42")]
 #[path = "arch/x86/adler32_sse42.rs"]
 mod adler32_sse42;
-#[cfg(feature = "x86_ssse3_adler32")]
+#[cfg(feature = "x86_ssse3")]
 #[path = "arch/x86/adler32_ssse3.rs"]
 mod adler32_ssse3;
-#[cfg(feature = "x86_ssse3_adler32")]
+#[cfg(feature = "x86_ssse3")]
 #[path = "arch/x86/adler32_ssse3_p.rs"]
 mod adler32_ssse3_p;
-#[cfg(feature = "ppc_vmx_adler32")]
+#[cfg(feature = "ppc_vmx")]
 #[path = "arch/power/adler32_vmx.rs"]
 mod adler32_vmx;
 #[cfg(feature = "arm_features")]
 #[path = "arch/arm/arm_features.rs"]
 mod arm_features;
-#[cfg(any(feature = "arm_neon_chunkset", feature = "x86_avx_chunkset", all(feature = "x86_sse41", feature = "x86_sse2")))]
+#[cfg(any(feature = "arm_neon", feature = "x86_avx2", all(feature = "x86_sse41", feature = "x86_sse2")))]
 #[path = "arch/generic/chunk_permute_table.rs"]
 mod chunk_permute_table;
 mod chunkset;
-#[cfg(feature = "x86_avx_chunkset")]
+#[cfg(feature = "x86_avx2")]
 #[path = "arch/x86/chunkset_avx.rs"]
 mod chunkset_avx;
-#[cfg(feature = "arm_neon_chunkset")]
+#[cfg(feature = "arm_neon")]
 #[path = "arch/arm/chunkset_neon.rs"]
 mod chunkset_neon;
-#[cfg(feature = "power8_vsx_chunkset")]
+#[cfg(feature = "power8_vsx")]
 #[path = "arch/power/chunkset_power8.rs"]
 mod chunkset_power8;
-#[cfg(feature = "x86_sse2_chunkset")]
+#[cfg(feature = "x86_sse2")]
 #[path = "arch/x86/chunkset_sse2.rs"]
 mod chunkset_sse2;
 #[cfg(all(feature = "x86_sse41", feature = "x86_sse2"))]
@@ -99,7 +99,7 @@ pub mod crc32_braid_comb_p;
 pub mod crc32_braid_p;
 mod crc32_braid_tbl;
 pub mod crc32_fold;
-#[cfg(feature = "arm_acle_crc_hash")]
+#[cfg(feature = "arm_acle")]
 #[path = "arch/arm/crc32_acle.rs"]
 mod crc32_acle;
 #[cfg(feature = "power8_vsx_crc32")]
@@ -167,15 +167,15 @@ mod inflate_p;
 pub mod inftrees;
 mod insert_string;
 mod insert_string_roll;
-#[cfg(feature = "arm_acle_crc_hash")]
+#[cfg(feature = "arm_acle")]
 #[path = "arch/arm/insert_string_acle.rs"]
 mod insert_string_acle;
-#[cfg(feature = "x86_sse42_crc_hash")]
+#[cfg(feature = "x86_sse42")]
 #[path = "arch/x86/insert_string_sse42.rs"]
 mod insert_string_sse42;
 mod insert_string_tpl;
 mod match_tpl;
-#[cfg(any(feature = "arm_neon", feature = "arm_neon_adler32", feature = "arm_neon_chunkset", feature = "arm_neon_slidehash"))]
+#[cfg(feature = "arm_neon")]
 #[path = "arch/arm/neon_intrins.rs"]
 mod neon_intrins;
 #[cfg(any(feature = "ppc_features", feature = "power_features"))]
@@ -191,19 +191,19 @@ mod slide_hash;
 #[cfg(feature = "x86_avx2")]
 #[path = "arch/x86/slide_hash_avx2.rs"]
 mod slide_hash_avx2;
-#[cfg(all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon", feature = "arm_neon_slidehash"))]
+#[cfg(feature = "arm_neon")]
 #[path = "arch/arm/slide_hash_neon.rs"]
 mod slide_hash_neon;
-#[cfg(feature = "power8_vsx_slidehash")]
+#[cfg(feature = "power8_vsx")]
 #[path = "arch/power/slide_hash_power8.rs"]
 mod slide_hash_power8;
 #[cfg(feature = "x86_sse2")]
 #[path = "arch/x86/slide_hash_sse2.rs"]
 mod slide_hash_sse2;
-#[cfg(feature = "ppc_vmx_slidehash")]
+#[cfg(feature = "ppc_vmx")]
 #[path = "arch/power/slide_hash_vmx.rs"]
 mod slide_hash_vmx;
-#[cfg(any(feature = "ppc_vmx_slidehash", feature = "power8_vsx_slidehash"))]
+#[cfg(any(feature = "ppc_vmx", feature = "power8_vsx"))]
 #[path = "arch/power/slide_ppc_tpl.rs"]
 mod slide_ppc_tpl;
 #[doc(hidden)]

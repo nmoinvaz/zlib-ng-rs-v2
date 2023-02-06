@@ -360,18 +360,18 @@ macro_rules! TEST_ADLER32 {
 
 TEST_ADLER32!(c, adler32_c, 1);
 
-#[cfg(feature = "arm_neon_adler32")]
+#[cfg(feature = "arm_neon")]
 TEST_ADLER32!(neon, adler32_neon, arm_cpu_has_neon);
-#[cfg(all(feature = "power8_vsx_adler32", not(feature = "arm_neon_adler32")))]
+#[cfg(all(feature = "power8_vsx", not(feature = "arm_neon")))]
 TEST_ADLER32!(power8, adler32_power8, power_cpu_has_arch_2_07);
-#[cfg(all(feature = "ppc_vmx_adler32", not(any(feature = "arm_neon_adler32", feature = "power8_vsx_adler32"))))]
+#[cfg(all(feature = "ppc_vmx", not(any(feature = "arm_neon", feature = "power8_vsx"))))]
 TEST_ADLER32!(vmx, adler32_vmx, power_cpu_has_altivec);
 
-#[cfg(feature = "x86_ssse3_adler32")]
+#[cfg(feature = "x86_ssse3")]
 TEST_ADLER32!(ssse3, adler32_ssse3, x86_cpu_has_ssse3);
-#[cfg(feature = "x86_avx2_adler32")]
+#[cfg(feature = "x86_avx2")]
 TEST_ADLER32!(avx2, adler32_avx2, x86_cpu_has_avx2);
-#[cfg(feature = "x86_avx512_adler32")]
+#[cfg(feature = "x86_avx512")]
 TEST_ADLER32!(avx512, adler32_avx512, x86_cpu_has_avx512);
-#[cfg(feature = "x86_avx512vnni_adler32")]
+#[cfg(feature = "x86_avx512vnni")]
 TEST_ADLER32!(avx512_vnni, adler32_avx512_vnni, x86_cpu_has_avx512vnni);
