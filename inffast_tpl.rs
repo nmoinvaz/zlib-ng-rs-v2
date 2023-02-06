@@ -46,8 +46,7 @@ macro_rules! inffast_tpl {
               output space.
          */
         $(#[$target])*
-        pub unsafe fn $INFLATE_FAST(strm: *mut c_void, start: u32) {
-            let strm: *mut z_stream = strm as *mut z_stream;
+        pub unsafe fn $INFLATE_FAST(strm: *mut z_stream, start: u32) {
             /* start: inflate()'s starting value for strm->avail_out */
             let state: *mut inflate_state;
             let mut r#in: *const c_uchar; /* local strm->next_in */
