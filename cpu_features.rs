@@ -18,29 +18,29 @@ use core::ffi::c_int;
 pub type adler32_func = unsafe fn(adler: u32, buf: *const u8, len: usize) -> u32;
 
 pub use crate::adler32::adler32_c;
-#[cfg(feature = "arm_neon_adler32")]
+#[cfg(feature = "arm_neon")]
 pub use crate::adler32_neon::adler32_neon;
-#[cfg(feature = "ppc_vmx_adler32")]
+#[cfg(feature = "ppc_vmx")]
 pub use crate::adler32_vmx::adler32_vmx;
-#[cfg(feature = "x86_ssse3_adler32")]
+#[cfg(feature = "x86_ssse3")]
 pub use crate::adler32_ssse3::adler32_ssse3;
-#[cfg(feature = "x86_avx2_adler32")]
+#[cfg(feature = "x86_avx2")]
 pub use crate::adler32_avx2::adler32_avx2;
-#[cfg(feature = "x86_avx512_adler32")]
+#[cfg(feature = "x86_avx512")]
 pub use crate::adler32_avx512::adler32_avx512;
-#[cfg(feature = "x86_avx512vnni_adler32")]
+#[cfg(feature = "x86_avx512vnni")]
 pub use crate::adler32_avx512_vnni::adler32_avx512_vnni;
-#[cfg(feature = "power8_vsx_adler32")]
+#[cfg(feature = "power8_vsx")]
 pub use crate::adler32_power8::adler32_power8;
 
 /* adler32 folding */
-#[cfg(feature = "x86_sse42_adler32")]
+#[cfg(feature = "x86_sse42")]
 pub use crate::adler32_sse42::adler32_fold_copy_sse42;
-#[cfg(feature = "x86_avx2_adler32")]
+#[cfg(feature = "x86_avx2")]
 pub use crate::adler32_avx2::adler32_fold_copy_avx2;
-#[cfg(feature = "x86_avx512_adler32")]
+#[cfg(feature = "x86_avx512")]
 pub use crate::adler32_avx512::adler32_fold_copy_avx512;
-#[cfg(feature = "x86_avx512vnni_adler32")]
+#[cfg(feature = "x86_avx512vnni")]
 pub use crate::adler32_avx512_vnni::adler32_fold_copy_avx512_vnni;
 
 /* CRC32 folding */
@@ -49,22 +49,22 @@ pub use crate::crc32_fold_pclmulqdq::{crc32_fold_pclmulqdq, crc32_fold_pclmulqdq
 
 /* memory chunking */
 pub use crate::chunkset::{chunkmemset_safe_c, chunksize_c, inflate_fast_c};
-#[cfg(feature = "x86_sse2_chunkset")]
+#[cfg(feature = "x86_sse2")]
 pub use crate::chunkset_sse2::{chunkmemset_safe_sse2, chunksize_sse2, inflate_fast_sse2};
 #[cfg(all(feature = "x86_sse41", feature = "x86_sse2"))]
 pub use crate::chunkset_sse41::{chunkmemset_safe_sse41, inflate_fast_sse41};
-#[cfg(feature = "x86_avx_chunkset")]
+#[cfg(feature = "x86_avx2")]
 pub use crate::chunkset_avx::{chunkmemset_safe_avx, chunksize_avx, inflate_fast_avx};
-#[cfg(feature = "arm_neon_chunkset")]
+#[cfg(feature = "arm_neon")]
 pub use crate::chunkset_neon::{chunkmemset_safe_neon, chunksize_neon, inflate_fast_neon};
-#[cfg(feature = "power8_vsx_chunkset")]
+#[cfg(feature = "power8_vsx")]
 pub use crate::chunkset_power8::{chunkmemset_safe_power8, chunksize_power8, inflate_fast_power8};
 
 /* CRC32 */
 pub type crc32_func = unsafe fn(crc32: u32, buf: *const u8, len: usize) -> u32;
 
 pub use crate::crc32_braid::crc32_braid;
-#[cfg(feature = "arm_acle_crc_hash")]
+#[cfg(feature = "arm_acle")]
 pub use crate::crc32_acle::crc32_acle;
 #[cfg(feature = "power8_vsx_crc32")]
 pub use crate::crc32_power8::crc32_power8;
@@ -91,9 +91,9 @@ pub use crate::compare256_power9::compare256_power9;
 
 /* insert_string */
 pub use crate::insert_string::insert_string_c;
-#[cfg(feature = "arm_acle_crc_hash")]
+#[cfg(feature = "arm_acle")]
 pub use crate::insert_string_acle::insert_string_acle;
-#[cfg(feature = "x86_sse42_crc_hash")]
+#[cfg(feature = "x86_sse42")]
 pub use crate::insert_string_sse42::insert_string_sse4;
 
 /* longest_match */
@@ -130,9 +130,9 @@ pub use crate::compare256_power9::longest_match_slow_power9;
 
 /* quick_insert_string */
 pub use crate::insert_string::quick_insert_string_c;
-#[cfg(feature = "arm_acle_crc_hash")]
+#[cfg(feature = "arm_acle")]
 pub use crate::insert_string_acle::quick_insert_string_acle;
-#[cfg(feature = "x86_sse42_crc_hash")]
+#[cfg(feature = "x86_sse42")]
 pub use crate::insert_string_sse42::quick_insert_string_sse4;
 
 /* slide_hash */
@@ -141,20 +141,20 @@ pub type slide_hash_func = unsafe fn(s: *mut deflate_state);
 pub use crate::slide_hash::slide_hash_c;
 #[cfg(feature = "x86_sse2")]
 pub use crate::slide_hash_sse2::slide_hash_sse2;
-#[cfg(all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon", feature = "arm_neon_slidehash"))]
+#[cfg(feature = "arm_neon")]
 pub use crate::slide_hash_neon::slide_hash_neon;
-#[cfg(feature = "ppc_vmx_slidehash")]
+#[cfg(feature = "ppc_vmx")]
 pub use crate::slide_hash_vmx::slide_hash_vmx;
-#[cfg(feature = "power8_vsx_slidehash")]
+#[cfg(feature = "power8_vsx")]
 pub use crate::slide_hash_power8::slide_hash_power8;
 #[cfg(feature = "x86_avx2")]
 pub use crate::slide_hash_avx2::slide_hash_avx2;
 
 /* update_hash */
 pub use crate::insert_string::update_hash_c;
-#[cfg(feature = "arm_acle_crc_hash")]
+#[cfg(feature = "arm_acle")]
 pub use crate::insert_string_acle::update_hash_acle;
-#[cfg(feature = "x86_sse42_crc_hash")]
+#[cfg(feature = "x86_sse42")]
 pub use crate::insert_string_sse42::update_hash_sse4;
 
 pub unsafe fn cpu_check_features() {

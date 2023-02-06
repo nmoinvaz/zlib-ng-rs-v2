@@ -9,9 +9,9 @@
 use crate::adler32_avx512_p::*;
 use crate::adler32_avx512_tpl::adler32_avx512_tpl;
 use crate::adler32_p::*;
-#[cfg(feature = "x86_avx2_adler32")]
+#[cfg(feature = "x86_avx2")]
 use crate::cpu_features::adler32_avx2;
-#[cfg(all(feature = "x86_ssse3_adler32", not(feature = "x86_avx2_adler32")))]
+#[cfg(all(feature = "x86_ssse3", not(feature = "x86_avx2")))]
 use crate::cpu_features::adler32_ssse3;
 #[cfg(target_arch = "x86")]
 use core::arch::x86::*;
