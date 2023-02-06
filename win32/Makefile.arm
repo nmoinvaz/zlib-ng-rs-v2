@@ -50,14 +50,14 @@ FEATURES = $(FEATURES) with_gzfileop
 !endif
 
 !if "$(WITH_ACLE)" != ""
-FEATURES = $(FEATURES) arm_acle_crc_hash
+FEATURES = $(FEATURES) arm_acle
 !endif
 !if "$(WITH_VFPV3)" != ""
 NEON_ARCH = +neon,+vfp3
 !endif
 !if "$(WITH_NEON)" != ""
 CARGOFLAGS = $(CARGOFLAGS) --config "build.rustflags=['-Ctarget-feature=$(NEON_ARCH)']"
-FEATURES = $(FEATURES) arm_neon arm_neon_adler32 arm_neon_chunkset arm_neon_slidehash arm_nocheck_neon
+FEATURES = $(FEATURES) arm_neon arm_nocheck_neon
 !endif
 
 !if "$(SYMBOL_PREFIX)" != ""
