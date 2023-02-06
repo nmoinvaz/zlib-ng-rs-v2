@@ -393,7 +393,7 @@ pub unsafe extern "C" fn inflateBack(
                     if (*state).whave < (*state).wsize {
                         (*state).whave = (*state).wsize - left;
                     }
-                    (functable.get().inflate_fast)(strm as *mut c_void, (*state).wsize);
+                    (functable.get().inflate_fast)(strm, (*state).wsize);
                     LOAD!();
                     continue;
                 }

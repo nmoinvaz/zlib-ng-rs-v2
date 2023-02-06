@@ -12,7 +12,8 @@ use crate::cpu_features::*;
 use crate::crc32_fold::*;
 use crate::deflate::*;
 use crate::zbuild::*;
-use core::ffi::{c_uint, c_void};
+use crate::zlib::z_stream;
+use core::ffi::c_uint;
 use std::cell::Cell;
 
 #[derive(Clone, Copy)]
@@ -27,7 +28,7 @@ pub struct functable_s {
     pub compare256: unsafe fn(src0: *const u8, src1: *const u8) -> u32,
     pub chunksize: unsafe fn() -> u32,
     pub chunkmemset_safe: unsafe fn(out: *mut u8, dist: c_uint, len: c_uint, left: c_uint) -> *mut u8,
-    pub inflate_fast: unsafe fn(strm: *mut c_void, start: u32),
+    pub inflate_fast: unsafe fn(strm: *mut z_stream, start: u32),
     pub insert_string: unsafe fn(s: *mut deflate_state, str: u32, count: u32),
     pub longest_match: unsafe fn(s: *mut deflate_state, cur_match: Pos) -> u32,
     pub longest_match_slow: unsafe fn(s: *mut deflate_state, cur_match: Pos) -> u32,
@@ -423,7 +424,7 @@ unsafe fn chunkmemset_safe_stub(out: *mut u8, dist: c_uint, len: c_uint, left: c
     (functable.get().chunkmemset_safe)(out, dist, len, left)
 }
 
-unsafe fn inflate_fast_stub(strm: *mut c_void, start: u32) {
+unsafe fn inflate_fast_stub(strm: *mut z_stream, start: u32) {
     init_functable();
     (functable.get().inflate_fast)(strm, start)
 }
