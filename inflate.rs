@@ -18,7 +18,7 @@ use crate::inflate_p::*;
 use crate::inftrees::{codetype::*, *};
 use crate::zbuild::z_size_t;
 use crate::zutil::*;
-use core::ffi::{c_char, c_int, c_long, c_uchar, c_uint, c_ulong, c_void};
+use core::ffi::{c_char, c_int, c_long, c_uchar, c_uint, c_ulong};
 use core::ptr::{copy_nonoverlapping, null, null_mut};
 use inflate_mode::*;
 
@@ -1090,7 +1090,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                 /* use inflate_fast() if we have enough input and output */
                 if have >= INFLATE_FAST_MIN_HAVE && left >= INFLATE_FAST_MIN_LEFT {
                     RESTORE!();
-                    (functable.get().inflate_fast)(strm as *mut c_void, out);
+                    (functable.get().inflate_fast)(strm, out);
                     LOAD!();
                     if (*state).mode == TYPE {
                         (*state).back = -1;
