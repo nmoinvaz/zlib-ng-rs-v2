@@ -42,312 +42,195 @@ unsafe fn init_functable() {
 
     cpu_check_features();
 
-    // update_hash_stub:
+    // Generic code
     ft.update_hash = update_hash_c;
-    #[cfg(feature = "x86_sse42_crc_hash")]
-    if x86_cpu_has_sse42 != 0 {
-        ft.update_hash = update_hash_sse4;
-    }
-    #[cfg(feature = "arm_acle_crc_hash")]
-    if crate::arm_features::arm_cpu_has_crc32 != 0 {
-        ft.update_hash = update_hash_acle;
-    }
-
-    // insert_string_stub:
     ft.insert_string = insert_string_c;
-    #[cfg(feature = "x86_sse42_crc_hash")]
-    if x86_cpu_has_sse42 != 0 {
-        ft.insert_string = insert_string_sse4;
-    }
-    #[cfg(feature = "arm_acle_crc_hash")]
-    if crate::arm_features::arm_cpu_has_crc32 != 0 {
-        ft.insert_string = insert_string_acle;
-    }
-
-    // quick_insert_string_stub:
     ft.quick_insert_string = quick_insert_string_c;
-    #[cfg(feature = "x86_sse42_crc_hash")]
-    if x86_cpu_has_sse42 != 0 {
-        ft.quick_insert_string = quick_insert_string_sse4;
-    }
-    #[cfg(feature = "arm_acle_crc_hash")]
-    if crate::arm_features::arm_cpu_has_crc32 != 0 {
-        ft.quick_insert_string = quick_insert_string_acle;
+    ft.slide_hash = slide_hash_c;
+    ft.adler32 = adler32_c;
+    ft.chunksize = chunksize_c;
+    ft.chunkmemset_safe = chunkmemset_safe_c;
+    ft.inflate_fast = inflate_fast_c;
+    ft.adler32_fold_copy = adler32_fold_copy_c;
+    ft.crc32_fold = crc32_fold_c;
+    ft.crc32_fold_reset = crc32_fold_reset_c;
+    ft.crc32_fold_copy = crc32_fold_copy_c;
+    ft.crc32_fold_final = crc32_fold_final_c;
+    ft.crc32 = crc32_braid;
+
+    if UNALIGNED_OK {
+        ft.longest_match = longest_match_unaligned_16;
+        ft.longest_match_slow = longest_match_slow_unaligned_16;
+        ft.compare256 = compare256_unaligned_16;
+        #[cfg(any(feature = "have_builtin_ctz", all(feature = "x86_features", target_env = "msvc")))]
+        {
+            ft.longest_match = longest_match_unaligned_32;
+            ft.longest_match_slow = longest_match_slow_unaligned_32;
+            ft.compare256 = compare256_unaligned_32;
+        }
+        #[cfg(any(feature = "have_builtin_ctzll", all(feature = "x86_features", target_env = "msvc", target_arch = "x86_64")))]
+        if UNALIGNED64_OK {
+            ft.longest_match = longest_match_unaligned_64;
+            ft.longest_match_slow = longest_match_slow_unaligned_64;
+            ft.compare256 = compare256_unaligned_64;
+        }
+    } else {
+        ft.longest_match = longest_match_c;
+        ft.longest_match_slow = longest_match_slow_c;
+        ft.compare256 = compare256_c;
     }
 
-    // slide_hash_stub:
-    ft.slide_hash = slide_hash_c;
+    // Select arch-optimized functions
+
+    // X86 - SSE2
     #[cfg(feature = "x86_sse2")]
     if cfg!(any(target_arch = "x86_64", feature = "x86_nocheck_sse2")) || x86_cpu_has_sse2 != 0 {
         ft.slide_hash = slide_hash_sse2;
     }
-    #[cfg(all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon", feature = "arm_neon_slidehash"))]
-    if cfg!(feature = "arm_nocheck_neon") || crate::arm_features::arm_cpu_has_neon != 0 {
-        ft.slide_hash = slide_hash_neon;
+    #[cfg(all(feature = "x86_sse2", any(feature = "have_builtin_ctz", all(feature = "x86_features", target_env = "msvc"))))]
+    if x86_cpu_has_sse2 != 0 {
+        ft.longest_match = longest_match_sse2;
+        ft.longest_match_slow = longest_match_slow_sse2;
+        ft.compare256 = compare256_sse2;
+    }
+    #[cfg(feature = "x86_sse2_chunkset")]
+    if cfg!(any(target_arch = "x86_64", feature = "x86_nocheck_sse2")) || x86_cpu_has_sse2 != 0 {
+        ft.chunksize = chunksize_sse2;
+        ft.chunkmemset_safe = chunkmemset_safe_sse2;
+        ft.inflate_fast = inflate_fast_sse2;
+    }
+    // X86 - SSSE3
+    #[cfg(feature = "x86_ssse3_adler32")]
+    if x86_cpu_has_ssse3 != 0 {
+        ft.adler32 = adler32_ssse3;
+    }
+    // X86 - SSE4
+    #[cfg(all(feature = "x86_sse41", feature = "x86_sse2"))]
+    if x86_cpu_has_sse41 != 0 {
+        ft.chunkmemset_safe = chunkmemset_safe_sse41;
+        ft.inflate_fast = inflate_fast_sse41;
+    }
+    #[cfg(feature = "x86_sse42_adler32")]
+    if x86_cpu_has_sse42 != 0 {
+        ft.adler32_fold_copy = adler32_fold_copy_sse42;
+    }
+    #[cfg(feature = "x86_sse42_crc_hash")]
+    if x86_cpu_has_sse42 != 0 {
+        ft.update_hash = update_hash_sse4;
+        ft.insert_string = insert_string_sse4;
+        ft.quick_insert_string = quick_insert_string_sse4;
+    }
+    // X86 - PCLMUL
+    #[cfg(feature = "x86_pclmulqdq_crc")]
+    if x86_cpu_has_pclmulqdq != 0 {
+        ft.crc32 = crc32_pclmulqdq;
+        ft.crc32_fold = crc32_fold_pclmulqdq;
+        ft.crc32_fold_reset = crc32_fold_pclmulqdq_reset;
+        ft.crc32_fold_copy = crc32_fold_pclmulqdq_copy;
+        ft.crc32_fold_final = crc32_fold_pclmulqdq_final;
+    }
+    // X86 - AVX
+    #[cfg(feature = "x86_avx_chunkset")]
+    if x86_cpu_has_avx2 != 0 {
+        ft.chunksize = chunksize_avx;
+        ft.chunkmemset_safe = chunkmemset_safe_avx;
+        ft.inflate_fast = inflate_fast_avx;
     }
     #[cfg(feature = "x86_avx2")]
     if x86_cpu_has_avx2 != 0 {
         ft.slide_hash = slide_hash_avx2;
     }
-    #[cfg(feature = "ppc_vmx_slidehash")]
-    if crate::power_features::power_cpu_has_altivec != 0 {
-        ft.slide_hash = slide_hash_vmx;
-    }
-    #[cfg(feature = "power8_vsx_slidehash")]
-    if crate::power_features::power_cpu_has_arch_2_07 != 0 {
-        ft.slide_hash = slide_hash_power8;
-    }
-
-    // longest_match_stub:
-    if UNALIGNED_OK {
-        ft.longest_match = longest_match_unaligned_16;
-        #[cfg(any(feature = "have_builtin_ctz", all(feature = "x86_features", target_env = "msvc")))]
-        {
-            ft.longest_match = longest_match_unaligned_32;
-        }
-        #[cfg(any(feature = "have_builtin_ctzll", all(feature = "x86_features", target_env = "msvc", target_arch = "x86_64")))]
-        if UNALIGNED64_OK {
-            ft.longest_match = longest_match_unaligned_64;
-        }
-    } else {
-        ft.longest_match = longest_match_c;
-    }
-    #[cfg(all(feature = "x86_sse2", any(feature = "have_builtin_ctz", all(feature = "x86_features", target_env = "msvc"))))]
-    if x86_cpu_has_sse2 != 0 {
-        ft.longest_match = longest_match_sse2;
-    }
     #[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", all(feature = "x86_features", target_env = "msvc"))))]
     if x86_cpu_has_avx2 != 0 {
         ft.longest_match = longest_match_avx2;
-    }
-    #[cfg(all(feature = "arm_neon", feature = "have_builtin_ctzll"))]
-    if crate::arm_features::arm_cpu_has_neon != 0 {
-        ft.longest_match = longest_match_neon;
-    }
-    #[cfg(feature = "power9")]
-    if crate::power_features::power_cpu_has_arch_3_00 != 0 {
-        ft.longest_match = longest_match_power9;
-    }
-
-    // longest_match_slow_stub:
-    if UNALIGNED_OK {
-        ft.longest_match_slow = longest_match_slow_unaligned_16;
-        #[cfg(any(feature = "have_builtin_ctz", all(feature = "x86_features", target_env = "msvc")))]
-        {
-            ft.longest_match_slow = longest_match_slow_unaligned_32;
-        }
-        #[cfg(any(feature = "have_builtin_ctzll", all(feature = "x86_features", target_env = "msvc", target_arch = "x86_64")))]
-        if UNALIGNED64_OK {
-            ft.longest_match_slow = longest_match_slow_unaligned_64;
-        }
-    } else {
-        ft.longest_match_slow = longest_match_slow_c;
-    }
-    #[cfg(all(feature = "x86_sse2", any(feature = "have_builtin_ctz", all(feature = "x86_features", target_env = "msvc"))))]
-    if x86_cpu_has_sse2 != 0 {
-        ft.longest_match_slow = longest_match_slow_sse2;
-    }
-    #[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", all(feature = "x86_features", target_env = "msvc"))))]
-    if x86_cpu_has_avx2 != 0 {
         ft.longest_match_slow = longest_match_slow_avx2;
-    }
-    #[cfg(all(feature = "arm_neon", feature = "have_builtin_ctzll"))]
-    if crate::arm_features::arm_cpu_has_neon != 0 {
-        ft.longest_match_slow = longest_match_slow_neon;
-    }
-    #[cfg(feature = "power9")]
-    if crate::power_features::power_cpu_has_arch_3_00 != 0 {
-        ft.longest_match_slow = longest_match_slow_power9;
-    }
-
-    // adler32_stub:
-    ft.adler32 = adler32_c;
-    #[cfg(feature = "arm_neon_adler32")]
-    if cfg!(feature = "arm_nocheck_neon") || crate::arm_features::arm_cpu_has_neon != 0 {
-        ft.adler32 = adler32_neon;
-    }
-    #[cfg(feature = "x86_ssse3_adler32")]
-    if x86_cpu_has_ssse3 != 0 {
-        ft.adler32 = adler32_ssse3;
+        ft.compare256 = compare256_avx2;
     }
     #[cfg(feature = "x86_avx2_adler32")]
     if x86_cpu_has_avx2 != 0 {
         ft.adler32 = adler32_avx2;
+        ft.adler32_fold_copy = adler32_fold_copy_avx2;
     }
     #[cfg(feature = "x86_avx512_adler32")]
     if x86_cpu_has_avx512 != 0 {
         ft.adler32 = adler32_avx512;
+        ft.adler32_fold_copy = adler32_fold_copy_avx512;
     }
     #[cfg(feature = "x86_avx512vnni_adler32")]
     if x86_cpu_has_avx512vnni != 0 {
         ft.adler32 = adler32_avx512_vnni;
+        ft.adler32_fold_copy = adler32_fold_copy_avx512_vnni;
+    }
+
+    // ARM - NEON
+    #[cfg(all(feature = "arm_neon", feature = "have_builtin_ctzll"))]
+    if crate::arm_features::arm_cpu_has_neon != 0 {
+        ft.longest_match = longest_match_neon;
+        ft.longest_match_slow = longest_match_slow_neon;
+    }
+    #[cfg(feature = "arm_neon_adler32")]
+    if cfg!(feature = "arm_nocheck_neon") || crate::arm_features::arm_cpu_has_neon != 0 {
+        ft.adler32 = adler32_neon;
+    }
+    #[cfg(all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon", feature = "arm_neon_slidehash"))]
+    if cfg!(feature = "arm_nocheck_neon") || crate::arm_features::arm_cpu_has_neon != 0 {
+        ft.slide_hash = slide_hash_neon;
+    }
+    #[cfg(feature = "arm_neon_chunkset")]
+    if crate::arm_features::arm_cpu_has_neon != 0 {
+        ft.chunksize = chunksize_neon;
+        ft.chunkmemset_safe = chunkmemset_safe_neon;
+        ft.inflate_fast = inflate_fast_neon;
+    }
+    // ARM - ACLE
+    #[cfg(feature = "arm_acle_crc_hash")]
+    if crate::arm_features::arm_cpu_has_crc32 != 0 {
+        ft.crc32 = crc32_acle;
+        ft.update_hash = update_hash_acle;
+        ft.insert_string = insert_string_acle;
+        ft.quick_insert_string = quick_insert_string_acle;
+    }
+
+    // Power - VMX
+    #[cfg(feature = "ppc_vmx_slidehash")]
+    if crate::power_features::power_cpu_has_altivec != 0 {
+        ft.slide_hash = slide_hash_vmx;
     }
     #[cfg(feature = "ppc_vmx_adler32")]
     if crate::power_features::power_cpu_has_altivec != 0 {
         ft.adler32 = adler32_vmx;
     }
+    // Power8 - VSX
+    #[cfg(feature = "power8_vsx_slidehash")]
+    if crate::power_features::power_cpu_has_arch_2_07 != 0 {
+        ft.slide_hash = slide_hash_power8;
+    }
     #[cfg(feature = "power8_vsx_adler32")]
     if crate::power_features::power_cpu_has_arch_2_07 != 0 {
         ft.adler32 = adler32_power8;
-    }
-
-    // adler32_fold_copy_stub:
-    ft.adler32_fold_copy = adler32_fold_copy_c;
-    #[cfg(feature = "x86_sse42_adler32")]
-    if x86_cpu_has_sse42 != 0 {
-        ft.adler32_fold_copy = adler32_fold_copy_sse42;
-    }
-    #[cfg(feature = "x86_avx2_adler32")]
-    if x86_cpu_has_avx2 != 0 {
-        ft.adler32_fold_copy = adler32_fold_copy_avx2;
-    }
-    #[cfg(feature = "x86_avx512_adler32")]
-    if x86_cpu_has_avx512 != 0 {
-        ft.adler32_fold_copy = adler32_fold_copy_avx512;
-    }
-    #[cfg(feature = "x86_avx512vnni_adler32")]
-    if x86_cpu_has_avx512vnni != 0 {
-        ft.adler32_fold_copy = adler32_fold_copy_avx512_vnni;
-    }
-
-    // crc32_fold_reset_stub:
-    ft.crc32_fold_reset = crc32_fold_reset_c;
-    #[cfg(feature = "x86_pclmulqdq_crc")]
-    if x86_cpu_has_pclmulqdq != 0 {
-        ft.crc32_fold_reset = crc32_fold_pclmulqdq_reset;
-    }
-
-    // crc32_fold_copy_stub:
-    ft.crc32_fold_copy = crc32_fold_copy_c;
-    #[cfg(feature = "x86_pclmulqdq_crc")]
-    if x86_cpu_has_pclmulqdq != 0 {
-        ft.crc32_fold_copy = crc32_fold_pclmulqdq_copy;
-    }
-
-    // crc32_fold_stub:
-    ft.crc32_fold = crc32_fold_c;
-    #[cfg(feature = "x86_pclmulqdq_crc")]
-    if x86_cpu_has_pclmulqdq != 0 {
-        ft.crc32_fold = crc32_fold_pclmulqdq;
-    }
-
-    // crc32_fold_final_stub:
-    ft.crc32_fold_final = crc32_fold_final_c;
-    #[cfg(feature = "x86_pclmulqdq_crc")]
-    if x86_cpu_has_pclmulqdq != 0 {
-        ft.crc32_fold_final = crc32_fold_pclmulqdq_final;
-    }
-
-    //chunksize_stub:
-    ft.chunksize = chunksize_c;
-    #[cfg(feature = "x86_sse2_chunkset")]
-    if cfg!(any(target_arch = "x86_64", feature = "x86_nocheck_sse2")) || x86_cpu_has_sse2 != 0 {
-        ft.chunksize = chunksize_sse2;
-    }
-    #[cfg(feature = "x86_avx_chunkset")]
-    if x86_cpu_has_avx2 != 0 {
-        ft.chunksize = chunksize_avx;
-    }
-    #[cfg(feature = "arm_neon_chunkset")]
-    if crate::arm_features::arm_cpu_has_neon != 0 {
-        ft.chunksize = chunksize_neon;
-    }
-    #[cfg(feature = "power8_vsx_chunkset")]
-    if crate::power_features::power_cpu_has_arch_2_07 != 0 {
-        ft.chunksize = chunksize_power8;
-    }
-
-    // chunkmemset_safe_stub:
-    ft.chunkmemset_safe = chunkmemset_safe_c;
-    #[cfg(feature = "x86_sse2_chunkset")]
-    if cfg!(any(target_arch = "x86_64", feature = "x86_nocheck_sse2")) || x86_cpu_has_sse2 != 0 {
-        ft.chunkmemset_safe = chunkmemset_safe_sse2;
-    }
-    #[cfg(all(feature = "x86_sse41", feature = "x86_sse2"))]
-    if x86_cpu_has_sse41 != 0 {
-        ft.chunkmemset_safe = chunkmemset_safe_sse41;
-    }
-    #[cfg(feature = "x86_avx_chunkset")]
-    if x86_cpu_has_avx2 != 0 {
-        ft.chunkmemset_safe = chunkmemset_safe_avx;
-    }
-    #[cfg(feature = "arm_neon_chunkset")]
-    if crate::arm_features::arm_cpu_has_neon != 0 {
-        ft.chunkmemset_safe = chunkmemset_safe_neon;
-    }
-    #[cfg(feature = "power8_vsx_chunkset")]
-    if crate::power_features::power_cpu_has_arch_2_07 != 0 {
-        ft.chunkmemset_safe = chunkmemset_safe_power8;
-    }
-
-    // inflate_fast_stub:
-    ft.inflate_fast = inflate_fast_c;
-
-    #[cfg(feature = "x86_sse2_chunkset")]
-    if cfg!(any(target_arch = "x86_64", feature = "x86_nocheck_sse2")) || x86_cpu_has_sse2 != 0 {
-        ft.inflate_fast = inflate_fast_sse2;
-    }
-    #[cfg(all(feature = "x86_sse41", feature = "x86_sse2"))]
-    if x86_cpu_has_sse41 != 0 {
-        ft.inflate_fast = inflate_fast_sse41;
-    }
-    #[cfg(feature = "x86_avx_chunkset")]
-    if x86_cpu_has_avx2 != 0 {
-        ft.inflate_fast = inflate_fast_avx;
-    }
-    #[cfg(feature = "arm_neon_chunkset")]
-    if crate::arm_features::arm_cpu_has_neon != 0 {
-        ft.inflate_fast = inflate_fast_neon;
-    }
-    #[cfg(feature = "power8_vsx_chunkset")]
-    if crate::power_features::power_cpu_has_arch_2_07 != 0 {
-        ft.inflate_fast = inflate_fast_power8;
-    }
-
-    // crc32_stub:
-    ft.crc32 = crc32_braid;
-    #[cfg(feature = "arm_acle_crc_hash")]
-    if crate::arm_features::arm_cpu_has_crc32 != 0 {
-        ft.crc32 = crc32_acle;
     }
     #[cfg(feature = "power8_vsx_crc32")]
     if crate::power_features::power_cpu_has_arch_2_07 != 0 {
         ft.crc32 = crc32_power8;
     }
+    #[cfg(feature = "power8_vsx_chunkset")]
+    if crate::power_features::power_cpu_has_arch_2_07 != 0 {
+        ft.chunksize = chunksize_power8;
+        ft.chunkmemset_safe = chunkmemset_safe_power8;
+        ft.inflate_fast = inflate_fast_power8;
+    }
+    // Power9
+    #[cfg(feature = "power9")]
+    if crate::power_features::power_cpu_has_arch_3_00 != 0 {
+        ft.longest_match = longest_match_power9;
+        ft.longest_match_slow = longest_match_slow_power9;
+        ft.compare256 = compare256_power9;
+    }
+
+    // S390
     #[cfg(feature = "s390_crc32_vx")]
     if crate::s390_features::s390_cpu_has_vx != 0 {
         ft.crc32 = s390_crc32_vx;
-    }
-    #[cfg(all(feature = "x86_pclmulqdq_crc", not(any(feature = "arm_acle_crc_hash", feature = "power8_vsx_crc32", feature = "s390_crc32_vx"))))]
-    if x86_cpu_has_pclmulqdq != 0 {
-        ft.crc32 = crc32_pclmulqdq;
-    }
-
-    // compare256_stub:
-    if UNALIGNED_OK {
-        ft.compare256 = compare256_unaligned_16;
-        #[cfg(any(feature = "have_builtin_ctz", all(feature = "x86_features", target_env = "msvc")))]
-        {
-            ft.compare256 = compare256_unaligned_32;
-        }
-        #[cfg(any(feature = "have_builtin_ctzll", all(feature = "x86_features", target_env = "msvc", target_arch = "x86_64")))]
-        if UNALIGNED64_OK {
-            ft.compare256 = compare256_unaligned_64;
-        }
-    } else {
-        ft.compare256 = compare256_c;
-    }
-    #[cfg(all(feature = "x86_sse2", any(feature = "have_builtin_ctz", all(feature = "x86_features", target_env = "msvc"))))]
-    if x86_cpu_has_sse2 != 0 {
-        ft.compare256 = compare256_sse2;
-    }
-    #[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", all(feature = "x86_features", target_env = "msvc"))))]
-    if x86_cpu_has_avx2 != 0 {
-        ft.compare256 = compare256_avx2;
-    }
-    #[cfg(feature = "power9")]
-    if crate::power_features::power_cpu_has_arch_3_00 != 0 {
-        ft.compare256 = compare256_power9;
     }
 
     functable.set(ft);
