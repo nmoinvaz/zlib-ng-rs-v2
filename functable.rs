@@ -83,21 +83,24 @@ unsafe fn init_functable() {
     // Select arch-optimized functions
 
     // X86 - SSE2
-    #[cfg(feature = "x86_sse2")]
+    #[cfg(any(feature = "x86_sse2", feature = "x86_sse2_chunkset"))]
     if cfg!(any(target_arch = "x86_64", feature = "x86_nocheck_sse2")) || x86_cpu_has_sse2 != 0 {
-        ft.slide_hash = slide_hash_sse2;
-    }
-    #[cfg(all(feature = "x86_sse2", any(feature = "have_builtin_ctz", all(feature = "x86_features", target_env = "msvc"))))]
-    if x86_cpu_has_sse2 != 0 {
-        ft.longest_match = longest_match_sse2;
-        ft.longest_match_slow = longest_match_slow_sse2;
-        ft.compare256 = compare256_sse2;
-    }
-    #[cfg(feature = "x86_sse2_chunkset")]
-    if cfg!(any(target_arch = "x86_64", feature = "x86_nocheck_sse2")) || x86_cpu_has_sse2 != 0 {
-        ft.chunksize = chunksize_sse2;
-        ft.chunkmemset_safe = chunkmemset_safe_sse2;
-        ft.inflate_fast = inflate_fast_sse2;
+        #[cfg(feature = "x86_sse2")]
+        {
+            ft.slide_hash = slide_hash_sse2;
+            #[cfg(any(feature = "have_builtin_ctz", all(feature = "x86_features", target_env = "msvc")))]
+            {
+                ft.longest_match = longest_match_sse2;
+                ft.longest_match_slow = longest_match_slow_sse2;
+                ft.compare256 = compare256_sse2;
+            }
+        }
+        #[cfg(feature = "x86_sse2_chunkset")]
+        {
+            ft.chunksize = chunksize_sse2;
+            ft.chunkmemset_safe = chunkmemset_safe_sse2;
+            ft.inflate_fast = inflate_fast_sse2;
+        }
     }
     // X86 - SSSE3
     #[cfg(feature = "x86_ssse3_adler32")]
@@ -139,12 +142,12 @@ unsafe fn init_functable() {
     #[cfg(feature = "x86_avx2")]
     if x86_cpu_has_avx2 != 0 {
         ft.slide_hash = slide_hash_avx2;
-    }
-    #[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", all(feature = "x86_features", target_env = "msvc"))))]
-    if x86_cpu_has_avx2 != 0 {
-        ft.longest_match = longest_match_avx2;
-        ft.longest_match_slow = longest_match_slow_avx2;
-        ft.compare256 = compare256_avx2;
+        #[cfg(any(feature = "have_builtin_ctz", all(feature = "x86_features", target_env = "msvc")))]
+        {
+            ft.longest_match = longest_match_avx2;
+            ft.longest_match_slow = longest_match_slow_avx2;
+            ft.compare256 = compare256_avx2;
+        }
     }
     #[cfg(feature = "x86_avx2_adler32")]
     if x86_cpu_has_avx2 != 0 {
