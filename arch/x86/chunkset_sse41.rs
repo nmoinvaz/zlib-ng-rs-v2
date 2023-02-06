@@ -17,7 +17,7 @@ use crate::zutil::*;
 use core::arch::x86::*;
 #[cfg(target_arch = "x86_64")]
 use core::arch::x86_64::*;
-use core::ffi::{c_uchar, c_uint, c_void};
+use core::ffi::{c_uchar, c_uint};
 use core::ptr::copy_nonoverlapping;
 
 type chunk_t = __m128i;
