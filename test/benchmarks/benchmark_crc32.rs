@@ -56,13 +56,13 @@ macro_rules! BENCHMARK_CRC32 {
 pub fn register(list: &mut Vec<Benchmark>) {
     BENCHMARK_CRC32!(list, braid, crc32_braid, 1);
 
-    #[cfg(feature = "arm_acle_crc_hash")]
+    #[cfg(feature = "arm_acle")]
     BENCHMARK_CRC32!(list, acle, crc32_acle, arm_cpu_has_crc32);
-    #[cfg(all(feature = "power8_vsx_crc32", not(feature = "arm_acle_crc_hash")))]
+    #[cfg(all(feature = "power8_vsx", not(feature = "arm_acle")))]
     BENCHMARK_CRC32!(list, power8, crc32_power8, power_cpu_has_arch_2_07);
-    #[cfg(all(feature = "s390_crc32_vx", not(any(feature = "arm_acle_crc_hash", feature = "power8_vsx_crc32"))))]
+    #[cfg(all(feature = "s390_crc32_vx", not(any(feature = "arm_acle", feature = "power8_vsx"))))]
     BENCHMARK_CRC32!(list, vx, s390_crc32_vx, s390_cpu_has_vx);
     /* CRC32 fold does a memory copy while hashing */
-    #[cfg(all(feature = "x86_pclmulqdq_crc", not(any(feature = "arm_acle_crc_hash", feature = "power8_vsx_crc32", feature = "s390_crc32_vx"))))]
+    #[cfg(all(feature = "x86_pclmulqdq_crc", not(any(feature = "arm_acle", feature = "power8_vsx", feature = "s390_crc32_vx"))))]
     BENCHMARK_CRC32!(list, pclmulqdq, crc32_pclmulqdq, x86_cpu_has_pclmulqdq);
 }
