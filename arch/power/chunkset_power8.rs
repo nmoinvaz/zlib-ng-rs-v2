@@ -8,7 +8,7 @@ use crate::inflate::{inflate_mode::*, *};
 use crate::inflate_p::*;
 use crate::inftrees::*;
 use crate::zutil::*;
-use core::ffi::{c_uchar, c_uint, c_void};
+use core::ffi::{c_uchar, c_uint};
 use core::mem::transmute;
 use core::ptr::copy_nonoverlapping;
 
