@@ -3,19 +3,19 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-#[cfg(feature = "x86_sse42_adler32")]
+#[cfg(feature = "x86_sse42")]
 macro_rules! copy_sub32 {
     ($a:expr, $b:expr, $c:expr, $d:expr, $adler0:expr, $adler1:expr) => { crate::cpu_features::adler32_fold_copy_sse42($a, $b, $c, $d) };
 }
-#[cfg(feature = "x86_sse42_adler32")]
+#[cfg(feature = "x86_sse42")]
 macro_rules! sub32 {
     ($a:expr, $b:expr, $c:expr, $adler0:expr, $adler1:expr) => { crate::cpu_features::adler32_ssse3($a, $b, $c) };
 }
-#[cfg(not(feature = "x86_sse42_adler32"))]
+#[cfg(not(feature = "x86_sse42"))]
 macro_rules! copy_sub32 {
     ($a:expr, $b:expr, $c:expr, $d:expr, $adler0:expr, $adler1:expr) => { adler32_copy_len_16($adler0, $c, $b, $d, $adler1) };
 }
-#[cfg(not(feature = "x86_sse42_adler32"))]
+#[cfg(not(feature = "x86_sse42"))]
 macro_rules! sub32 {
     ($a:expr, $b:expr, $c:expr, $adler0:expr, $adler1:expr) => { adler32_len_16($adler0, $b, $c, $adler1) };
 }
