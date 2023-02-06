@@ -10,6 +10,3 @@
 [suppress_variable]
   name = zlibng_string
 
-# The references export these internal functions
-[suppress_function]
-  symbol_name_regexp = ^(adler32_(neon|power8|vmx)|crc32_(acle|pclmulqdq))$
