@@ -675,11 +675,11 @@ pub unsafe extern "C" fn deflateInit2(
 
     (*strm).msg = core::ptr::null();
     if (*strm).zalloc.is_none() {
-        (*strm).zalloc = Some(zng_calloc);
+        (*strm).zalloc = Some(zcalloc);
         (*strm).opaque = core::ptr::null_mut();
     }
     if (*strm).zfree.is_none() {
-        (*strm).zfree = Some(zng_cfree);
+        (*strm).zfree = Some(zcfree);
     }
 
     if level == Z_DEFAULT_COMPRESSION {
