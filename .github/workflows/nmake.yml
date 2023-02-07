@@ -72,7 +72,7 @@ jobs:
         build-std: ${{ matrix.build-std }}
 
     - name: Setup development environment
-      uses: ilammy/msvc-dev-cmd@v1.10.0
+      uses: ilammy/msvc-dev-cmd@v1.12.1
       with:
         arch: ${{ matrix.arch }}
         sdk: ${{ matrix.sdk }}
