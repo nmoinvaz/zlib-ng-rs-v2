@@ -37,11 +37,11 @@ pub unsafe extern "C" fn inflateBackInit(strm: *mut z_stream, windowBits: i32, w
     }
     (*strm).msg = null(); /* in case we return an error */
     if (*strm).zalloc.is_none() {
-        (*strm).zalloc = Some(zng_calloc);
+        (*strm).zalloc = Some(zcalloc);
         (*strm).opaque = null_mut();
     }
     if (*strm).zfree.is_none() {
-        (*strm).zfree = Some(zng_cfree);
+        (*strm).zfree = Some(zcfree);
     }
     state = ZALLOC_INFLATE_STATE!(strm);
     if state.is_null() {
