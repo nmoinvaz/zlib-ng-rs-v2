@@ -147,8 +147,8 @@ pub static z_errmsg: [&CStr; 10] = [ /* indexed by 2-zlib_error */
     c"",
 ];
 
-#[cfg_attr(feature = "zlib_compat", unsafe(export_name = "z_vstring"))]
-#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = "zng_vstring"))]
+#[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("z_vstring")))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_vstring")))]
 pub static vstring: [u8; 38] = *b" zlib-ng 2.1.0.devel forked from zlib\0";
 
 #[cfg(feature = "zlib_compat")]
