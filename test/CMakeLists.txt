@@ -144,7 +144,6 @@ if(WITH_GTEST)
         message(STATUS "  Zlib libraries: ${ZLIB_ABSOLUTE_PATH}")
     endif()
 
-    # Link statically in order to test internal zlib-ng functions.
     target_link_libraries(gtest_zlib zlibcrate)
 
     add_test(NAME gtest_zlib
