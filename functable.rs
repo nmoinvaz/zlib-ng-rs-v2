@@ -20,14 +20,14 @@ use std::cell::Cell;
 pub struct functable_s {
     pub adler32: unsafe fn(adler: u32, buf: *const u8, len: usize) -> u32,
     pub adler32_fold_copy: unsafe fn(adler: u32, dst: *mut u8, src: *const u8, len: usize) -> u32,
-    pub crc32: unsafe fn(crc: u32, buf: *const u8, len: usize) -> u32,
-    pub crc32_fold_reset: unsafe fn(crc: *mut crc32_fold) -> u32,
-    pub crc32_fold_copy: unsafe fn(crc: *mut crc32_fold, dst: *mut u8, src: *const u8, len: usize),
-    pub crc32_fold: unsafe fn(crc: *mut crc32_fold, src: *const u8, len: usize, init_crc: u32),
-    pub crc32_fold_final: unsafe fn(crc: *mut crc32_fold) -> u32,
-    pub compare256: unsafe fn(src0: *const u8, src1: *const u8) -> u32,
-    pub chunksize: unsafe fn() -> u32,
     pub chunkmemset_safe: unsafe fn(out: *mut u8, dist: c_uint, len: c_uint, left: c_uint) -> *mut u8,
+    pub chunksize: unsafe fn() -> u32,
+    pub compare256: unsafe fn(src0: *const u8, src1: *const u8) -> u32,
+    pub crc32: unsafe fn(crc: u32, buf: *const u8, len: usize) -> u32,
+    pub crc32_fold: unsafe fn(crc: *mut crc32_fold, src: *const u8, len: usize, init_crc: u32),
+    pub crc32_fold_copy: unsafe fn(crc: *mut crc32_fold, dst: *mut u8, src: *const u8, len: usize),
+    pub crc32_fold_final: unsafe fn(crc: *mut crc32_fold) -> u32,
+    pub crc32_fold_reset: unsafe fn(crc: *mut crc32_fold) -> u32,
     pub inflate_fast: unsafe fn(strm: *mut z_stream, start: u32),
     pub insert_string: unsafe fn(s: *mut deflate_state, str: u32, count: u32),
     pub longest_match: unsafe fn(s: *mut deflate_state, cur_match: Pos) -> u32,
@@ -43,20 +43,20 @@ unsafe fn init_functable() {
     cpu_check_features();
 
     // Generic code
-    ft.update_hash = update_hash_c;
+    ft.adler32 = adler32_c;
+    ft.adler32_fold_copy = adler32_fold_copy_c;
+    ft.chunkmemset_safe = chunkmemset_safe_c;
+    ft.chunksize = chunksize_c;
+    ft.crc32 = crc32_braid;
+    ft.crc32_fold = crc32_fold_c;
+    ft.crc32_fold_copy = crc32_fold_copy_c;
+    ft.crc32_fold_final = crc32_fold_final_c;
+    ft.crc32_fold_reset = crc32_fold_reset_c;
+    ft.inflate_fast = inflate_fast_c;
     ft.insert_string = insert_string_c;
     ft.quick_insert_string = quick_insert_string_c;
     ft.slide_hash = slide_hash_c;
-    ft.adler32 = adler32_c;
-    ft.chunksize = chunksize_c;
-    ft.chunkmemset_safe = chunkmemset_safe_c;
-    ft.inflate_fast = inflate_fast_c;
-    ft.adler32_fold_copy = adler32_fold_copy_c;
-    ft.crc32_fold = crc32_fold_c;
-    ft.crc32_fold_reset = crc32_fold_reset_c;
-    ft.crc32_fold_copy = crc32_fold_copy_c;
-    ft.crc32_fold_final = crc32_fold_final_c;
-    ft.crc32 = crc32_braid;
+    ft.update_hash = update_hash_c;
 
     if UNALIGNED_OK {
         ft.longest_match = longest_match_unaligned_16;
@@ -85,15 +85,15 @@ unsafe fn init_functable() {
     // X86 - SSE2
     #[cfg(feature = "x86_sse2")]
     if cfg!(any(target_arch = "x86_64", feature = "x86_nocheck_sse2")) || x86_cpu_has_sse2 != 0 {
-        ft.slide_hash = slide_hash_sse2;
-        ft.chunksize = chunksize_sse2;
         ft.chunkmemset_safe = chunkmemset_safe_sse2;
+        ft.chunksize = chunksize_sse2;
         ft.inflate_fast = inflate_fast_sse2;
+        ft.slide_hash = slide_hash_sse2;
         #[cfg(any(feature = "have_builtin_ctz", all(feature = "x86_features", target_env = "msvc")))]
         {
+            ft.compare256 = compare256_sse2;
             ft.longest_match = longest_match_sse2;
             ft.longest_match_slow = longest_match_slow_sse2;
-            ft.compare256 = compare256_sse2;
         }
     }
     // X86 - SSSE3
@@ -110,33 +110,33 @@ unsafe fn init_functable() {
     #[cfg(feature = "x86_sse42")]
     if x86_cpu_has_sse42 != 0 {
         ft.adler32_fold_copy = adler32_fold_copy_sse42;
-        ft.update_hash = update_hash_sse4;
         ft.insert_string = insert_string_sse4;
         ft.quick_insert_string = quick_insert_string_sse4;
+        ft.update_hash = update_hash_sse4;
     }
     // X86 - PCLMUL
     #[cfg(feature = "x86_pclmulqdq_crc")]
     if x86_cpu_has_pclmulqdq != 0 {
         ft.crc32 = crc32_pclmulqdq;
         ft.crc32_fold = crc32_fold_pclmulqdq;
-        ft.crc32_fold_reset = crc32_fold_pclmulqdq_reset;
         ft.crc32_fold_copy = crc32_fold_pclmulqdq_copy;
         ft.crc32_fold_final = crc32_fold_pclmulqdq_final;
+        ft.crc32_fold_reset = crc32_fold_pclmulqdq_reset;
     }
     // X86 - AVX
     #[cfg(feature = "x86_avx2")]
     if x86_cpu_has_avx2 != 0 {
-        ft.chunksize = chunksize_avx;
-        ft.chunkmemset_safe = chunkmemset_safe_avx;
-        ft.inflate_fast = inflate_fast_avx;
-        ft.slide_hash = slide_hash_avx2;
         ft.adler32 = adler32_avx2;
         ft.adler32_fold_copy = adler32_fold_copy_avx2;
+        ft.chunkmemset_safe = chunkmemset_safe_avx;
+        ft.chunksize = chunksize_avx;
+        ft.inflate_fast = inflate_fast_avx;
+        ft.slide_hash = slide_hash_avx2;
         #[cfg(any(feature = "have_builtin_ctz", all(feature = "x86_features", target_env = "msvc")))]
         {
+            ft.compare256 = compare256_avx2;
             ft.longest_match = longest_match_avx2;
             ft.longest_match_slow = longest_match_slow_avx2;
-            ft.compare256 = compare256_avx2;
         }
     }
     #[cfg(feature = "x86_avx512")]
@@ -154,10 +154,10 @@ unsafe fn init_functable() {
     #[cfg(feature = "arm_neon")]
     if cfg!(feature = "arm_nocheck_neon") || crate::arm_features::arm_cpu_has_neon != 0 {
         ft.adler32 = adler32_neon;
-        ft.slide_hash = slide_hash_neon;
-        ft.chunksize = chunksize_neon;
         ft.chunkmemset_safe = chunkmemset_safe_neon;
+        ft.chunksize = chunksize_neon;
         ft.inflate_fast = inflate_fast_neon;
+        ft.slide_hash = slide_hash_neon;
         #[cfg(feature = "have_builtin_ctzll")]
         {
             ft.compare256 = compare256_neon;
@@ -169,9 +169,9 @@ unsafe fn init_functable() {
     #[cfg(feature = "arm_acle")]
     if crate::arm_features::arm_cpu_has_crc32 != 0 {
         ft.crc32 = crc32_acle;
-        ft.update_hash = update_hash_acle;
         ft.insert_string = insert_string_acle;
         ft.quick_insert_string = quick_insert_string_acle;
+        ft.update_hash = update_hash_acle;
     }
 
     // Power - VMX
@@ -196,9 +196,9 @@ unsafe fn init_functable() {
     // Power9
     #[cfg(feature = "power9")]
     if crate::power_features::power_cpu_has_arch_3_00 != 0 {
+        ft.compare256 = compare256_power9;
         ft.longest_match = longest_match_power9;
         ft.longest_match_slow = longest_match_slow_power9;
-        ft.compare256 = compare256_power9;
     }
 
     // S390
@@ -211,24 +211,64 @@ unsafe fn init_functable() {
 }
 
 /* stub functions */
-unsafe fn update_hash_stub(s: *mut deflate_state, h: u32, val: u32) -> u32 {
+unsafe fn adler32_stub(adler: u32, buf: *const u8, len: usize) -> u32 {
     init_functable();
-    (functable.get().update_hash)(s, h, val)
+    (functable.get().adler32)(adler, buf, len)
+}
+
+unsafe fn adler32_fold_copy_stub(adler: u32, dst: *mut u8, src: *const u8, len: usize) -> u32 {
+    init_functable();
+    (functable.get().adler32_fold_copy)(adler, dst, src, len)
+}
+
+unsafe fn chunkmemset_safe_stub(out: *mut u8, dist: c_uint, len: c_uint, left: c_uint) -> *mut u8 {
+    init_functable();
+    (functable.get().chunkmemset_safe)(out, dist, len, left)
+}
+
+unsafe fn chunksize_stub() -> u32 {
+    init_functable();
+    (functable.get().chunksize)()
+}
+
+unsafe fn compare256_stub(src0: *const u8, src1: *const u8) -> u32 {
+    init_functable();
+    (functable.get().compare256)(src0, src1)
+}
+
+unsafe fn crc32_stub(crc: u32, buf: *const u8, len: usize) -> u32 {
+    init_functable();
+    (functable.get().crc32)(crc, buf, len)
+}
+
+unsafe fn crc32_fold_stub(crc: *mut crc32_fold, src: *const u8, len: usize, init_crc: u32) {
+    init_functable();
+    (functable.get().crc32_fold)(crc, src, len, init_crc);
+}
+
+unsafe fn crc32_fold_copy_stub(crc: *mut crc32_fold, dst: *mut u8, src: *const u8, len: usize) {
+    init_functable();
+    (functable.get().crc32_fold_copy)(crc, dst, src, len);
+}
+
+unsafe fn crc32_fold_final_stub(crc: *mut crc32_fold) -> u32 {
+    init_functable();
+    (functable.get().crc32_fold_final)(crc)
+}
+
+unsafe fn crc32_fold_reset_stub(crc: *mut crc32_fold) -> u32 {
+    init_functable();
+    (functable.get().crc32_fold_reset)(crc)
+}
+
+unsafe fn inflate_fast_stub(strm: *mut z_stream, start: u32) {
+    init_functable();
+    (functable.get().inflate_fast)(strm, start)
 }
 
 unsafe fn insert_string_stub(s: *mut deflate_state, str: u32, count: u32) {
     init_functable();
     (functable.get().insert_string)(s, str, count);
-}
-
-unsafe fn quick_insert_string_stub(s: *mut deflate_state, str: u32) -> Pos {
-    init_functable();
-    (functable.get().quick_insert_string)(s, str)
-}
-
-unsafe fn slide_hash_stub(s: *mut deflate_state) {
-    init_functable();
-    (functable.get().slide_hash)(s)
 }
 
 unsafe fn longest_match_stub(s: *mut deflate_state, cur_match: Pos) -> u32 {
@@ -241,73 +281,33 @@ unsafe fn longest_match_slow_stub(s: *mut deflate_state, cur_match: Pos) -> u32 
     (functable.get().longest_match_slow)(s, cur_match)
 }
 
-unsafe fn adler32_stub(adler: u32, buf: *const u8, len: usize) -> u32 {
+unsafe fn quick_insert_string_stub(s: *mut deflate_state, str: u32) -> Pos {
     init_functable();
-    (functable.get().adler32)(adler, buf, len)
+    (functable.get().quick_insert_string)(s, str)
 }
 
-unsafe fn adler32_fold_copy_stub(adler: u32, dst: *mut u8, src: *const u8, len: usize) -> u32 {
+unsafe fn slide_hash_stub(s: *mut deflate_state) {
     init_functable();
-    (functable.get().adler32_fold_copy)(adler, dst, src, len)
+    (functable.get().slide_hash)(s)
 }
 
-unsafe fn crc32_fold_reset_stub(crc: *mut crc32_fold) -> u32 {
+unsafe fn update_hash_stub(s: *mut deflate_state, h: u32, val: u32) -> u32 {
     init_functable();
-    (functable.get().crc32_fold_reset)(crc)
-}
-
-unsafe fn crc32_fold_copy_stub(crc: *mut crc32_fold, dst: *mut u8, src: *const u8, len: usize) {
-    init_functable();
-    (functable.get().crc32_fold_copy)(crc, dst, src, len);
-}
-
-unsafe fn crc32_fold_stub(crc: *mut crc32_fold, src: *const u8, len: usize, init_crc: u32) {
-    init_functable();
-    (functable.get().crc32_fold)(crc, src, len, init_crc);
-}
-
-unsafe fn crc32_fold_final_stub(crc: *mut crc32_fold) -> u32 {
-    init_functable();
-    (functable.get().crc32_fold_final)(crc)
-}
-
-unsafe fn chunksize_stub() -> u32 {
-    init_functable();
-    (functable.get().chunksize)()
-}
-
-unsafe fn chunkmemset_safe_stub(out: *mut u8, dist: c_uint, len: c_uint, left: c_uint) -> *mut u8 {
-    init_functable();
-    (functable.get().chunkmemset_safe)(out, dist, len, left)
-}
-
-unsafe fn inflate_fast_stub(strm: *mut z_stream, start: u32) {
-    init_functable();
-    (functable.get().inflate_fast)(strm, start)
-}
-
-unsafe fn crc32_stub(crc: u32, buf: *const u8, len: usize) -> u32 {
-    init_functable();
-    (functable.get().crc32)(crc, buf, len)
-}
-
-unsafe fn compare256_stub(src0: *const u8, src1: *const u8) -> u32 {
-    init_functable();
-    (functable.get().compare256)(src0, src1)
+    (functable.get().update_hash)(s, h, val)
 }
 
 /* functable init */
 const functable_init: functable_s = functable_s {
     adler32: adler32_stub,
     adler32_fold_copy: adler32_fold_copy_stub,
-    crc32: crc32_stub,
-    crc32_fold_reset: crc32_fold_reset_stub,
-    crc32_fold_copy: crc32_fold_copy_stub,
-    crc32_fold: crc32_fold_stub,
-    crc32_fold_final: crc32_fold_final_stub,
-    compare256: compare256_stub,
-    chunksize: chunksize_stub,
     chunkmemset_safe: chunkmemset_safe_stub,
+    chunksize: chunksize_stub,
+    compare256: compare256_stub,
+    crc32: crc32_stub,
+    crc32_fold: crc32_fold_stub,
+    crc32_fold_copy: crc32_fold_copy_stub,
+    crc32_fold_final: crc32_fold_final_stub,
+    crc32_fold_reset: crc32_fold_reset_stub,
     inflate_fast: inflate_fast_stub,
     insert_string: insert_string_stub,
     longest_match: longest_match_stub,
