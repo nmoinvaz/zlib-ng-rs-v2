@@ -22,7 +22,6 @@ jobs:
             compiler: gcc
             cxx-compiler: g++
             cmake-args: -DWITH_SANITIZER=Address
-            asan-options: detect_leaks=0
             codecov: ubuntu_gcc
 
           - name: Ubuntu GCC Benchmark
@@ -126,7 +125,6 @@ jobs:
             compiler: gcc
             cxx-compiler: g++
             cmake-args: -DZLIB_COMPAT=ON -DWITH_NEW_STRATEGIES=OFF -DWITH_OPTIM=OFF -DWITH_SANITIZER=Address
-            asan-options: detect_leaks=0
             codecov: ubuntu_gcc_compat_no_opt
             cflags: -DNOT_TWEAK_COMPILER
 
