@@ -54,9 +54,14 @@ fn perror(s: &str, err: std::io::Error) -> ! {
     exit(1);
 }
 
-unsafe fn gzerror_string(file: gzFile) -> String {
+/* ===========================================================================
+ * Display last error message of gzFile, close it and exit
+ */
+unsafe fn gz_fatal(file: gzFile) -> ! {
     let mut err: c_int = 0;
-    CStr::from_ptr(gzerror(file, &mut err)).to_string_lossy().into_owned()
+    eprintln!("{}: {}", prog.get().unwrap(), CStr::from_ptr(gzerror(file, &mut err)).to_string_lossy());
+    gzclose(file);
+    exit(1);
 }
 
 fn c_string(s: &OsStr) -> CString {
@@ -94,7 +99,7 @@ unsafe fn gz_compress(mut r#in: impl Input, out: gzFile) {
         }
 
         if gzwrite(out, buf.as_mut_ptr() as voidp, len as c_uint) != len as c_int {
-            error(&gzerror_string(out));
+            gz_fatal(out);
         }
     }
     drop(buf);
@@ -141,7 +146,7 @@ unsafe fn gz_compress_mmap(r#in: &impl Input, out: gzFile) -> c_int {
     len = gzwrite(out, buf, buf_len as c_uint);
 
     if len != buf_len as c_int {
-        error(&gzerror_string(out));
+        gz_fatal(out);
     }
 
     munmap(buf, buf_len);
@@ -162,7 +167,7 @@ unsafe fn gz_uncompress(r#in: gzFile, mut out: impl Write) {
         len = gzread(r#in, buf.as_mut_ptr() as voidp, buf.len() as c_uint);
         if len < 0 {
             drop(buf);
-            error(&gzerror_string(r#in));
+            gz_fatal(r#in);
         }
         if len == 0 {
             break;
