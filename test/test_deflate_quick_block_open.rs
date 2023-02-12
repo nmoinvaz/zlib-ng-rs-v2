@@ -10,7 +10,7 @@ fn deflate_quick_block_open() {
         let mut strm: z_stream = zeroed();
         let mut err: c_int;
 
-        err = deflateInit2(&mut strm, 1, Z_DEFLATED, -15, 1, Z_FILTERED);
+        err = deflateInit2(&mut strm, 1, Z_DEFLATED, -MAX_WBITS, 1, Z_FILTERED);
         assert_eq!(err, Z_OK);
 
         let next_in: [u8; 495] =
@@ -67,7 +67,7 @@ fn deflate_quick_block_open() {
         assert_eq!(err, Z_OK);
 
         strm = zeroed();
-        err = inflateInit2(&mut strm, -15);
+        err = inflateInit2(&mut strm, -MAX_WBITS);
         assert_eq!(err, Z_OK);
 
         strm.next_in = next_out.as_ptr();

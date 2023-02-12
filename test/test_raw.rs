@@ -35,7 +35,7 @@ fn raw_basic() {
         assert_eq!(err, Z_OK);
 
         stream = zeroed();
-        err = inflateInit2(&mut stream, -15);
+        err = inflateInit2(&mut stream, -MAX_WBITS);
         assert_eq!(err, Z_OK);
 
         stream.adler = 0x87654321;
