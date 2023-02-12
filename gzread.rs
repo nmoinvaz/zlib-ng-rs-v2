@@ -106,7 +106,7 @@ unsafe fn gz_look(state: *mut gz_state) -> c_int {
         (*state).strm.opaque = null_mut();
         (*state).strm.avail_in = 0;
         (*state).strm.next_in = null();
-        if inflateInit2(&raw mut (*state).strm, 15 + 16) != Z_OK { /* gunzip */
+        if inflateInit2(&raw mut (*state).strm, MAX_WBITS + 16) != Z_OK { /* gunzip */
             zng_free((*state).out as *mut c_void);
             zng_free((*state).r#in as *mut c_void);
             (*state).size = 0;

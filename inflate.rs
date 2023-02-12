@@ -253,7 +253,7 @@ pub unsafe extern "C" fn inflateReset2(strm: *mut z_stream, mut windowBits: i32)
     /* extract wrap request from windowBits parameter */
     if windowBits < 0 {
         wrap = 0;
-        if windowBits < -15 {
+        if windowBits < -MAX_WBITS {
             return Z_STREAM_ERROR;
         }
         windowBits = -windowBits;
@@ -261,12 +261,12 @@ pub unsafe extern "C" fn inflateReset2(strm: *mut z_stream, mut windowBits: i32)
         wrap = (windowBits >> 4) + 5;
         #[cfg(not(feature = "no_gzip"))]
         if windowBits < 48 {
-            windowBits &= 15;
+            windowBits &= MAX_WBITS;
         }
     }
 
     /* set number of window bits, free window if different */
-    if windowBits != 0 && (windowBits < 8 || windowBits > 15) {
+    if windowBits != 0 && (windowBits < MIN_WBITS || windowBits > MAX_WBITS) {
         return Z_STREAM_ERROR;
     }
     if !(*state).window.is_null() && (*state).wbits != windowBits as c_uint {
@@ -625,7 +625,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                 {
                     if (*state).wrap & 2 != 0 && hold == 0x8b1f { /* gzip header */
                         if (*state).wbits == 0 {
-                            (*state).wbits = 15;
+                            (*state).wbits = MAX_WBITS as c_uint;
                         }
                         (*state).check = CRC32_INITIAL_VALUE as c_ulong;
                         CRC2!(hbuf, (*state).check, hold);
@@ -651,7 +651,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                 if (*state).wbits == 0 {
                     (*state).wbits = len;
                 }
-                if len > 15 || len > (*state).wbits {
+                if len > MAX_WBITS as c_uint || len > (*state).wbits {
                     SET_BAD!(state, strm, c"invalid window size");
                     continue;
                 }
@@ -1147,7 +1147,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                 }
 
                 /* length code */
-                (*state).extra = here.op as c_uint & 15;
+                (*state).extra = here.op as c_uint & MAX_BITS as c_uint;
                 (*state).mode = LENEXT;
             }
 
@@ -1193,7 +1193,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                     continue;
                 }
                 (*state).offset = here.val as c_uint;
-                (*state).extra = here.op as c_uint & 15;
+                (*state).extra = here.op as c_uint & MAX_BITS as c_uint;
                 (*state).mode = DISTEXT;
             }
 
