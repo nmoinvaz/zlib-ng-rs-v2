@@ -32,7 +32,7 @@ pub unsafe extern "C" fn inflateBackInit(strm: *mut z_stream, windowBits: i32, w
     let state: *mut inflate_state;
 
     if strm.is_null() || window.is_null() ||
-        windowBits < 8 || windowBits > 15 {
+        windowBits < MIN_WBITS || windowBits > MAX_WBITS {
         return Z_STREAM_ERROR;
     }
     (*strm).msg = null(); /* in case we return an error */
@@ -447,7 +447,7 @@ pub unsafe extern "C" fn inflateBack(
                 }
 
                 /* length code -- get extra bits, if any */
-                (*state).extra = here.op as c_uint & 15;
+                (*state).extra = here.op as c_uint & MAX_BITS as c_uint;
                 if (*state).extra != 0 {
                     NEEDBITS!((*state).extra);
                     (*state).length += BITS!((*state).extra);
@@ -481,7 +481,7 @@ pub unsafe extern "C" fn inflateBack(
                     continue;
                 }
                 (*state).offset = here.val as c_uint;
-                (*state).extra = here.op as c_uint & 15;
+                (*state).extra = here.op as c_uint & MAX_BITS as c_uint;
 
                 /* get distance extra bits, if any */
                 if (*state).extra != 0 {

@@ -146,7 +146,7 @@ macro_rules! inffast_tpl {
             /* decode literals and length/distances until end-of-block or not enough
                input data or output space */
             'decode: loop {
-                if bits < 15 {
+                if bits < MAX_BITS as c_uint {
                     hold |= load_64_bits(r#in, bits);
                     r#in = r#in.add(6);
                     bits += 48;
@@ -171,7 +171,7 @@ macro_rules! inffast_tpl {
                         len += BITS!(op) as c_uint;
                         DROPBITS!(op);
                         Tracevv!("inflate:         length {}\n", len);
-                        if bits < 15 {
+                        if bits < MAX_BITS as c_uint {
                             hold |= load_64_bits(r#in, bits);
                             r#in = r#in.add(6);
                             bits += 48;
@@ -182,7 +182,7 @@ macro_rules! inffast_tpl {
                             op = (*here).op as c_uint;
                             if op & 16 != 0 { /* distance base */
                                 dist = (*here).val as c_uint;
-                                op &= 15; /* number of extra bits */
+                                op &= MAX_BITS as c_uint; /* number of extra bits */
                                 if bits < op {
                                     hold |= load_64_bits(r#in, bits);
                                     r#in = r#in.add(6);
