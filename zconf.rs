@@ -13,6 +13,7 @@ pub const MAX_MEM_LEVEL: c_int = 9;
  * created by gzip. (Files created by minigzip can still be extracted by
  * gzip.)
  */
+pub const MIN_WBITS: c_int = 8; /* 256 LZ77 window */
 pub const MAX_WBITS: c_int = 15; /* 32K LZ77 window */
 
 /* The memory requirements for deflate are (in bytes):
