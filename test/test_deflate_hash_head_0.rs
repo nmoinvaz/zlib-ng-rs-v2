@@ -53,7 +53,7 @@ fn deflate_hash_head_0() {
         assert_eq!(err, Z_OK);
 
         strm = zeroed();
-        err = inflateInit2(&mut strm, -15);
+        err = inflateInit2(&mut strm, -MAX_WBITS);
         assert_eq!(err, Z_OK);
 
         strm.next_in = next_out.as_ptr();

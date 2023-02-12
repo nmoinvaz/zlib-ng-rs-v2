@@ -8,7 +8,7 @@
    subject to change. Applications should only use zlib.rs.
  */
 
-use crate::zutil::{LIKELY, UNLIKELY};
+use crate::zutil::{LIKELY, MAX_BITS, UNLIKELY};
 use core::ffi::{c_int, c_uchar, c_uint};
 use codetype::*;
 
@@ -74,8 +74,6 @@ pub enum codetype {
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-const MAXBITS: usize = 15;
-
 #[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("inflate_copyright")))]
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_inflate_copyright")))]
 pub static inflate_copyright: [u8; 48] = *b" inflate 1.2.13 Copyright 1995-2022 Mark Adler \0";
@@ -125,8 +123,8 @@ pub unsafe fn zng_inflate_table(
     let base: *const u16;  /* base value table to use */
     let extra: *const u16; /* extra bits table to use */
     let r#match: c_uint;          /* use base and extra for symbol >= match */
-    let mut count: [u16; MAXBITS + 1] = [0; MAXBITS + 1]; /* number of codes of each length */
-    let mut offs: [u16; MAXBITS + 1] = [0; MAXBITS + 1];  /* offsets in table for each length */
+    let mut count: [u16; MAX_BITS + 1] = [0; MAX_BITS + 1]; /* number of codes of each length */
+    let mut offs: [u16; MAX_BITS + 1] = [0; MAX_BITS + 1];  /* offsets in table for each length */
     static lbase: [u16; 31] = [ /* Length codes 257..285 base */
         3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31,
         35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258, 0, 0];
@@ -174,7 +172,7 @@ pub unsafe fn zng_inflate_table(
      */
 
     /* accumulate lengths for codes (assumes lens[] all in 0..MAXBITS) */
-    for len in 0..=MAXBITS {
+    for len in 0..=MAX_BITS {
         count[len] = 0;
     }
     for sym in 0..codes {
@@ -183,7 +181,7 @@ pub unsafe fn zng_inflate_table(
 
     /* bound code lengths, force root to be within code lengths */
     root = *bits;
-    max = MAXBITS as c_uint;
+    max = MAX_BITS as c_uint;
     while max >= 1 {
         if count[max as usize] != 0 {
             break;
@@ -213,7 +211,7 @@ pub unsafe fn zng_inflate_table(
 
     /* check for an over-subscribed or incomplete set of lengths */
     left = 1;
-    for len in 1..=MAXBITS {
+    for len in 1..=MAX_BITS {
         left <<= 1;
         left -= count[len] as c_int;
         if left < 0 {
@@ -226,7 +224,7 @@ pub unsafe fn zng_inflate_table(
 
     /* generate offsets into symbol table for each length for sorting */
     offs[1] = 0;
-    for len in 1..MAXBITS {
+    for len in 1..MAX_BITS {
         offs[len + 1] = offs[len] + count[len];
     }
 
