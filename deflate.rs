@@ -58,9 +58,6 @@ pub const BL_CODES: usize = 19;
 pub const HEAP_SIZE: usize = 2 * L_CODES + 1;
 /* maximum heap size */
 
-pub const MAX_BITS: usize = 15;
-/* All codes must not exceed MAX_BITS bits */
-
 pub const BIT_BUF_SIZE: u32 = 64;
 /* size of bit buffer in bi_buf */
 
@@ -688,16 +685,16 @@ pub unsafe extern "C" fn deflateInit2(
 
     if windowBits < 0 { /* suppress zlib wrapper */
         wrap = 0;
-        if windowBits < -15 {
+        if windowBits < -MAX_WBITS {
             return Z_STREAM_ERROR;
         }
         windowBits = -windowBits;
-    } else if cfg!(not(feature = "no_gzip")) && windowBits > 15 {
+    } else if cfg!(not(feature = "no_gzip")) && windowBits > MAX_WBITS {
         wrap = 2; /* write gzip wrapper instead */
         windowBits -= 16;
     }
     if memLevel < 1 || memLevel > MAX_MEM_LEVEL || method != Z_DEFLATED ||
-        windowBits < 8 || windowBits > 15 || level < 0 || level > 9 ||
+        windowBits < MIN_WBITS || windowBits > MAX_WBITS || level < 0 || level > 9 ||
         strategy < 0 || strategy > Z_FIXED || (windowBits == 8 && wrap != 1) {
         return Z_STREAM_ERROR;
     }
@@ -1224,7 +1221,7 @@ pub unsafe extern "C" fn deflateBound(strm: *mut z_stream, sourceLen: c_ulong) -
 
     /* if not default parameters, return conservative bound */
     if DEFLATE_NEED_CONSERVATIVE_BOUND!(strm) || /* hook for IBM Z DFLTCC */
-        (*s).w_bits != 15 || HASH_BITS < 15 {
+        (*s).w_bits != MAX_WBITS as c_uint || HASH_BITS < 15 {
         if (*s).level == 0 {
             /* upper bound for stored blocks with length 127 (memLevel == 1) --
                ~4% overhead plus a small constant */

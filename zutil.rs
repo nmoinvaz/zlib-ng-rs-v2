@@ -38,6 +38,9 @@ macro_rules! ERR_RETURN {
 pub const DEF_WBITS: c_int = MAX_WBITS;
 /* default windowBits for decompression. MAX_WBITS is for compression only */
 
+pub const MAX_BITS: usize = 15;
+/* all codes must not exceed MAX_BITS bits */
+
 pub const DEF_MEM_LEVEL: c_int = if MAX_MEM_LEVEL >= 8 { 8 } else { MAX_MEM_LEVEL };
 /* default memLevel */
 
