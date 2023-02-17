@@ -7,7 +7,7 @@
 macro_rules! crc32_fold_vpclmulqdq_tpl {
     ($NAME:ident, ($($dst:ident)?), ($($init_crc:ident, $zmm_initial:ident, $first:ident)?)) => {
         #[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,vpclmulqdq")]
-        pub unsafe fn $NAME(xmm_crc0: &mut __m128i, xmm_crc1: &mut __m128i,
+        unsafe fn $NAME(xmm_crc0: &mut __m128i, xmm_crc1: &mut __m128i,
             xmm_crc2: &mut __m128i, xmm_crc3: &mut __m128i, $(mut $dst: *mut u8,)? mut src: *const u8, mut len: usize
             $(, $init_crc: __m128i, mut $first: i32)?) -> usize {
             $(
@@ -26,7 +26,7 @@ macro_rules! crc32_fold_vpclmulqdq_tpl {
             zmm_crc0 = _mm512_setzero_si512();
             zmm_t0 = _mm512_loadu_si512(src as *const __m512i);
             $(
-            XOR_INITIAL!(zmm_t0, $zmm_initial, $first);
+            XOR_INITIAL512!(zmm_t0, $zmm_initial, $first);
             )?
             zmm_crc1 = _mm512_loadu_si512((src as *const __m512i).add(1));
             zmm_crc2 = _mm512_loadu_si512((src as *const __m512i).add(2));
