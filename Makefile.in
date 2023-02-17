@@ -106,10 +106,11 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	arch/power/crc32_constants.rs \
 	arch/power/crc32_power8.rs \
 	arch/s390/crc32-vx.rs \
-	arch/x86/crc32_fold_pclmulqdq.rs \
 	arch/x86/crc32_fold_pclmulqdq_tpl.rs \
-	arch/x86/crc32_fold_vpclmulqdq.rs \
 	arch/x86/crc32_fold_vpclmulqdq_tpl.rs \
+	arch/x86/crc32_pclmulqdq.rs \
+	arch/x86/crc32_pclmulqdq_tpl.rs \
+	arch/x86/crc32_vpclmulqdq.rs \
 	deflate.rs \
 	deflate_fast.rs \
 	deflate_huff.rs \

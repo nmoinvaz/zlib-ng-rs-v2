@@ -19,8 +19,8 @@
 
 /* The function that copies names the destination, the other one the initial value. */
 macro_rules! crc32_fold_pclmulqdq_tpl {
-    ($NAME:ident, ($($dst:ident, $partial_buf:ident)?), ($($init_crc:ident, $xmm_initial:ident, $first:ident)?)) => {
-        #[target_feature(enable = "pclmulqdq,sse4.2")]
+    ($X86_VPCLMULQDQ:meta, [$(#[$target:meta])*] $NAME:ident, ($($dst:ident, $partial_buf:ident)?), ($($init_crc:ident, $xmm_initial:ident, $first:ident)?)) => {
+        $(#[$target])*
         pub unsafe fn $NAME(crc: *mut crc32_fold, $(mut $dst: *mut u8,)? mut src: *const u8, mut len: usize $(, $init_crc: u32)?) {
             let algn_diff: usize;
             let (mut xmm_t0, mut xmm_t1, mut xmm_t2, mut xmm_t3): (__m128i, __m128i, __m128i, __m128i);
@@ -63,7 +63,7 @@ macro_rules! crc32_fold_pclmulqdq_tpl {
                     $dst = $dst.add(algn_diff);
                     )?
                     $(
-                    XOR_INITIAL!(xmm_crc_part, $xmm_initial, $first);
+                    XOR_INITIAL128!(xmm_crc_part, $xmm_initial, $first);
 
                     if algn_diff < 4 && $init_crc != 0 {
                         xmm_t0 = xmm_crc_part;
@@ -81,8 +81,8 @@ macro_rules! crc32_fold_pclmulqdq_tpl {
                     len -= algn_diff;
                 }
 
-                #[cfg(feature = "x86_vpclmulqdq_crc")]
-                if x86_cpu_has_vpclmulqdq != 0 && x86_cpu_has_avx512 != 0 && len >= 256 {
+                #[$X86_VPCLMULQDQ]
+                if len >= 256 {
                     let n: usize;
                     $(
                     n = fold_16_vpclmulqdq_copy(&mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3, $dst, src, len);
@@ -114,7 +114,7 @@ macro_rules! crc32_fold_pclmulqdq_tpl {
                     $dst = $dst.add(64);
                     )?
                     $(
-                    XOR_INITIAL!(xmm_t0, $xmm_initial, $first);
+                    XOR_INITIAL128!(xmm_t0, $xmm_initial, $first);
                     )?
 
                     xmm_crc0 = _mm_xor_si128(xmm_crc0, xmm_t0);
@@ -140,7 +140,7 @@ macro_rules! crc32_fold_pclmulqdq_tpl {
                     $dst = $dst.add(48);
                     )?
                     $(
-                    XOR_INITIAL!(xmm_t0, $xmm_initial, $first);
+                    XOR_INITIAL128!(xmm_t0, $xmm_initial, $first);
                     )?
                     fold_3(&mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3);
 
@@ -159,7 +159,7 @@ macro_rules! crc32_fold_pclmulqdq_tpl {
                     $dst = $dst.add(32);
                     )?
                     $(
-                    XOR_INITIAL!(xmm_t0, $xmm_initial, $first);
+                    XOR_INITIAL128!(xmm_t0, $xmm_initial, $first);
                     )?
                     fold_2(&mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3);
 
@@ -174,7 +174,7 @@ macro_rules! crc32_fold_pclmulqdq_tpl {
                     $dst = $dst.add(16);
                     )?
                     $(
-                    XOR_INITIAL!(xmm_t0, $xmm_initial, $first);
+                    XOR_INITIAL128!(xmm_t0, $xmm_initial, $first);
                     )?
                     fold_1(&mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3);
 

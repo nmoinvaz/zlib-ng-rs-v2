@@ -149,6 +149,15 @@ unsafe fn init_functable() {
         ft.adler32 = adler32_avx512_vnni;
         ft.adler32_fold_copy = adler32_fold_copy_avx512_vnni;
     }
+    // X86 - VPCLMULQDQ
+    #[cfg(all(feature = "x86_pclmulqdq_crc", feature = "x86_vpclmulqdq_crc"))]
+    if x86_cpu_has_pclmulqdq != 0 && x86_cpu_has_avx512 != 0 && x86_cpu_has_vpclmulqdq != 0 {
+        ft.crc32 = crc32_vpclmulqdq;
+        ft.crc32_fold = crc32_fold_vpclmulqdq;
+        ft.crc32_fold_copy = crc32_fold_vpclmulqdq_copy;
+        ft.crc32_fold_final = crc32_fold_vpclmulqdq_final;
+        ft.crc32_fold_reset = crc32_fold_vpclmulqdq_reset;
+    }
 
     // ARM - NEON
     #[cfg(feature = "arm_neon")]
