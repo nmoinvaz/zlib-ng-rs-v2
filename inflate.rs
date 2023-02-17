@@ -353,6 +353,9 @@ pub unsafe extern "C" fn inflatePrime(strm: *mut z_stream, bits: i32, mut value:
     if inflateStateCheck(strm) {
         return Z_STREAM_ERROR;
     }
+    if bits == 0 {
+        return Z_OK;
+    }
     INFLATE_PRIME_HOOK!(strm, bits, value); /* hook for IBM Z DFLTCC */
     state = (*strm).state as *mut inflate_state;
     if bits < 0 {
