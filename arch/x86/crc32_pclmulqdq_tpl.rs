@@ -279,7 +279,7 @@ macro_rules! crc32_pclmulqdq_tpl {
             let psa0_1: __m128;
             let mut ps_res: __m128;
 
-            xmm_shl = _mm_load_si128((&raw const pshufb_shf_table.0 as *const __m128i).add(len - 1));
+            xmm_shl = _mm_load_si128((&raw const pshufb_shf_table.0 as *const c_uint).add(4 * (len - 1)) as *const __m128i);
             xmm_shr = xmm_shl;
             xmm_shr = _mm_xor_si128(xmm_shr, xmm_mask3);
 
@@ -400,7 +400,7 @@ macro_rules! crc32_pclmulqdq_tpl {
             /*
              * k5
              */
-            crc_fold = _mm_load_si128((&raw const crc_k.0 as *const __m128i).add(1));
+            crc_fold = _mm_load_si128((&raw const crc_k.0 as *const c_uint).add(4) as *const __m128i);
 
             xmm_crc0 = xmm_crc3;
             xmm_crc3 = _mm_clmulepi64_si128::<0x00>(xmm_crc3, crc_fold);
@@ -418,7 +418,7 @@ macro_rules! crc32_pclmulqdq_tpl {
              */
             xmm_crc1 = xmm_crc3;
             xmm_crc2 = xmm_crc3;
-            crc_fold = _mm_load_si128((&raw const crc_k.0 as *const __m128i).add(2));
+            crc_fold = _mm_load_si128((&raw const crc_k.0 as *const c_uint).add(8) as *const __m128i);
 
             xmm_crc3 = _mm_clmulepi64_si128::<0x00>(xmm_crc3, crc_fold);
             xmm_crc3 = _mm_xor_si128(xmm_crc3, xmm_crc2);
