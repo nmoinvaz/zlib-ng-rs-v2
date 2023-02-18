@@ -39,8 +39,9 @@ pub struct functable_s {
 
 unsafe fn init_functable() {
     let mut ft: functable_s = functable.get();
+    let mut cf: cpu_features = core::mem::zeroed();
 
-    cpu_check_features();
+    cpu_check_features(&mut cf);
 
     // Generic code
     ft.adler32 = adler32_c;
@@ -84,7 +85,7 @@ unsafe fn init_functable() {
 
     // X86 - SSE2
     #[cfg(feature = "x86_sse2")]
-    if cfg!(any(target_arch = "x86_64", feature = "x86_nocheck_sse2")) || x86_cpu_has_sse2 != 0 {
+    if cfg!(any(target_arch = "x86_64", feature = "x86_nocheck_sse2")) || cf.x86.has_sse2 != 0 {
         ft.chunkmemset_safe = chunkmemset_safe_sse2;
         ft.chunksize = chunksize_sse2;
         ft.inflate_fast = inflate_fast_sse2;
@@ -98,17 +99,17 @@ unsafe fn init_functable() {
     }
     // X86 - SSSE3
     #[cfg(feature = "x86_ssse3")]
-    if x86_cpu_has_ssse3 != 0 {
+    if cf.x86.has_ssse3 != 0 {
         ft.adler32 = adler32_ssse3;
     }
     // X86 - SSE4
     #[cfg(all(feature = "x86_sse41", feature = "x86_sse2"))]
-    if x86_cpu_has_sse41 != 0 {
+    if cf.x86.has_sse41 != 0 {
         ft.chunkmemset_safe = chunkmemset_safe_sse41;
         ft.inflate_fast = inflate_fast_sse41;
     }
     #[cfg(feature = "x86_sse42")]
-    if x86_cpu_has_sse42 != 0 {
+    if cf.x86.has_sse42 != 0 {
         ft.adler32_fold_copy = adler32_fold_copy_sse42;
         ft.insert_string = insert_string_sse4;
         ft.quick_insert_string = quick_insert_string_sse4;
@@ -116,7 +117,7 @@ unsafe fn init_functable() {
     }
     // X86 - PCLMUL
     #[cfg(feature = "x86_pclmulqdq_crc")]
-    if x86_cpu_has_pclmulqdq != 0 {
+    if cf.x86.has_pclmulqdq != 0 {
         ft.crc32 = crc32_pclmulqdq;
         ft.crc32_fold = crc32_fold_pclmulqdq;
         ft.crc32_fold_copy = crc32_fold_pclmulqdq_copy;
@@ -125,7 +126,7 @@ unsafe fn init_functable() {
     }
     // X86 - AVX
     #[cfg(feature = "x86_avx2")]
-    if x86_cpu_has_avx2 != 0 {
+    if cf.x86.has_avx2 != 0 {
         ft.adler32 = adler32_avx2;
         ft.adler32_fold_copy = adler32_fold_copy_avx2;
         ft.chunkmemset_safe = chunkmemset_safe_avx;
@@ -140,18 +141,18 @@ unsafe fn init_functable() {
         }
     }
     #[cfg(feature = "x86_avx512")]
-    if x86_cpu_has_avx512 != 0 {
+    if cf.x86.has_avx512 != 0 {
         ft.adler32 = adler32_avx512;
         ft.adler32_fold_copy = adler32_fold_copy_avx512;
     }
     #[cfg(feature = "x86_avx512vnni")]
-    if x86_cpu_has_avx512vnni != 0 {
+    if cf.x86.has_avx512vnni != 0 {
         ft.adler32 = adler32_avx512_vnni;
         ft.adler32_fold_copy = adler32_fold_copy_avx512_vnni;
     }
     // X86 - VPCLMULQDQ
     #[cfg(all(feature = "x86_pclmulqdq_crc", feature = "x86_vpclmulqdq_crc"))]
-    if x86_cpu_has_pclmulqdq != 0 && x86_cpu_has_avx512 != 0 && x86_cpu_has_vpclmulqdq != 0 {
+    if cf.x86.has_pclmulqdq != 0 && cf.x86.has_avx512 != 0 && cf.x86.has_vpclmulqdq != 0 {
         ft.crc32 = crc32_vpclmulqdq;
         ft.crc32_fold = crc32_fold_vpclmulqdq;
         ft.crc32_fold_copy = crc32_fold_vpclmulqdq_copy;
@@ -161,7 +162,7 @@ unsafe fn init_functable() {
 
     // ARM - NEON
     #[cfg(feature = "arm_neon")]
-    if cfg!(feature = "arm_nocheck_neon") || crate::arm_features::arm_cpu_has_neon != 0 {
+    if cfg!(feature = "arm_nocheck_neon") || cf.arm.has_neon != 0 {
         ft.adler32 = adler32_neon;
         ft.chunkmemset_safe = chunkmemset_safe_neon;
         ft.chunksize = chunksize_neon;
@@ -176,7 +177,7 @@ unsafe fn init_functable() {
     }
     // ARM - ACLE
     #[cfg(feature = "arm_acle")]
-    if crate::arm_features::arm_cpu_has_crc32 != 0 {
+    if cf.arm.has_crc32 != 0 {
         ft.crc32 = crc32_acle;
         ft.insert_string = insert_string_acle;
         ft.quick_insert_string = quick_insert_string_acle;
@@ -185,13 +186,13 @@ unsafe fn init_functable() {
 
     // Power - VMX
     #[cfg(feature = "ppc_vmx")]
-    if crate::power_features::power_cpu_has_altivec != 0 {
+    if cf.power.has_altivec != 0 {
         ft.adler32 = adler32_vmx;
         ft.slide_hash = slide_hash_vmx;
     }
     // Power8 - VSX
     #[cfg(feature = "power8_vsx")]
-    if crate::power_features::power_cpu_has_arch_2_07 != 0 {
+    if cf.power.has_arch_2_07 != 0 {
         ft.adler32 = adler32_power8;
         ft.chunkmemset_safe = chunkmemset_safe_power8;
         ft.chunksize = chunksize_power8;
@@ -199,12 +200,12 @@ unsafe fn init_functable() {
         ft.slide_hash = slide_hash_power8;
     }
     #[cfg(feature = "power8_vsx_crc32")]
-    if crate::power_features::power_cpu_has_arch_2_07 != 0 {
+    if cf.power.has_arch_2_07 != 0 {
         ft.crc32 = crc32_power8;
     }
     // Power9
     #[cfg(feature = "power9")]
-    if crate::power_features::power_cpu_has_arch_3_00 != 0 {
+    if cf.power.has_arch_3_00 != 0 {
         ft.compare256 = compare256_power9;
         ft.longest_match = longest_match_power9;
         ft.longest_match_slow = longest_match_slow_power9;
@@ -212,8 +213,8 @@ unsafe fn init_functable() {
 
     // S390
     #[cfg(feature = "s390_crc32_vx")]
-    if crate::s390_features::s390_cpu_has_vx != 0 {
-        ft.crc32 = s390_crc32_vx;
+    if cf.s390.has_vx != 0 {
+        ft.crc32 = crc32_s390_vx;
     }
 
     functable.set(ft);
