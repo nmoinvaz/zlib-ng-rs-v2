@@ -31,11 +31,13 @@ const PPC_FEATURE_HAS_ALTIVEC: c_ulong = 0x10000000;
 const PPC_FEATURE2_ARCH_2_07: c_ulong = 0x80000000;
 const PPC_FEATURE2_ARCH_3_00: c_ulong = 0x00800000;
 
-pub static mut power_cpu_has_altivec: c_int = 0;
-pub static mut power_cpu_has_arch_2_07: c_int = 0;
-pub static mut power_cpu_has_arch_3_00: c_int = 0;
+pub struct power_cpu_features {
+    pub has_altivec: c_int,
+    pub has_arch_2_07: c_int,
+    pub has_arch_3_00: c_int,
+}
 
-pub unsafe fn power_check_features() {
+pub unsafe fn power_check_features(features: *mut power_cpu_features) {
     #[cfg(feature = "ppc_features")]
     {
         #[cfg(target_os = "freebsd")]
@@ -46,7 +48,7 @@ pub unsafe fn power_check_features() {
         let hwcap: c_ulong = getauxval(AT_HWCAP);
 
         if hwcap & PPC_FEATURE_HAS_ALTIVEC != 0 {
-            power_cpu_has_altivec = 1;
+            (*features).has_altivec = 1;
         }
     }
 
@@ -60,10 +62,10 @@ pub unsafe fn power_check_features() {
         let hwcap2: c_ulong = getauxval(AT_HWCAP2);
 
         if hwcap2 & PPC_FEATURE2_ARCH_2_07 != 0 {
-            power_cpu_has_arch_2_07 = 1;
+            (*features).has_arch_2_07 = 1;
         }
         if hwcap2 & PPC_FEATURE2_ARCH_3_00 != 0 {
-            power_cpu_has_arch_3_00 = 1;
+            (*features).has_arch_3_00 = 1;
         }
     }
 }

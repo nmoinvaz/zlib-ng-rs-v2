@@ -5,9 +5,9 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
+use crate::test_cpu_features::*;
 use std::ffi::c_ulong;
 use std::ptr::null;
-use z::cpu_features::*;
 
 struct crc32_test {
     crc: c_ulong,
@@ -188,8 +188,6 @@ macro_rules! TEST_CRC32 {
         #[test]
         fn $name() {
             unsafe {
-                cpu_check_features();
-
                 if $support_flag == 0 {
                     return;
                 }
@@ -204,12 +202,12 @@ macro_rules! TEST_CRC32 {
 TEST_CRC32!(braid, crc32_braid, 1);
 
 #[cfg(feature = "arm_acle")]
-TEST_CRC32!(acle, crc32_acle, arm_cpu_has_crc32);
+TEST_CRC32!(acle, crc32_acle, test_cpu_features.arm.has_crc32);
 #[cfg(all(feature = "power8_vsx_crc32", not(feature = "arm_acle")))]
-TEST_CRC32!(power8, crc32_power8, power_cpu_has_arch_2_07);
+TEST_CRC32!(power8, crc32_power8, test_cpu_features.power.has_arch_2_07);
 #[cfg(all(feature = "s390_crc32_vx", not(any(feature = "arm_acle", feature = "power8_vsx_crc32"))))]
-TEST_CRC32!(vx, s390_crc32_vx, s390_cpu_has_vx);
+TEST_CRC32!(vx, crc32_s390_vx, test_cpu_features.s390.has_vx);
 #[cfg(all(feature = "x86_pclmulqdq_crc", not(any(feature = "arm_acle", feature = "power8_vsx_crc32", feature = "s390_crc32_vx"))))]
-TEST_CRC32!(pclmulqdq, crc32_pclmulqdq, x86_cpu_has_pclmulqdq);
+TEST_CRC32!(pclmulqdq, crc32_pclmulqdq, test_cpu_features.x86.has_pclmulqdq);
 #[cfg(all(feature = "x86_pclmulqdq_crc", feature = "x86_vpclmulqdq_crc", not(any(feature = "arm_acle", feature = "power8_vsx_crc32", feature = "s390_crc32_vx"))))]
-TEST_CRC32!(vpclmulqdq, crc32_vpclmulqdq, (x86_cpu_has_pclmulqdq != 0 && x86_cpu_has_avx512 != 0 && x86_cpu_has_vpclmulqdq != 0) as i32);
+TEST_CRC32!(vpclmulqdq, crc32_vpclmulqdq, (test_cpu_features.x86.has_pclmulqdq != 0 && test_cpu_features.x86.has_avx512 != 0 && test_cpu_features.x86.has_vpclmulqdq != 0) as i32);

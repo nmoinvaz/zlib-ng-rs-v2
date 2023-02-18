@@ -3,9 +3,9 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
+use crate::test_cpu_features::*;
 use crate::{Benchmark, Fixture, State, range};
 use std::hint::black_box;
-use z::cpu_features::*;
 use z::zbuild::*;
 use z::zutil_p::*;
 
@@ -66,11 +66,11 @@ pub fn register(list: &mut Vec<Benchmark>) {
         }
     }
     #[cfg(all(feature = "x86_sse2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
-    BENCHMARK_COMPARE256!(list, sse2, compare256_sse2, x86_cpu_has_sse2);
+    BENCHMARK_COMPARE256!(list, sse2, compare256_sse2, test_cpu_features.x86.has_sse2);
     #[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
-    BENCHMARK_COMPARE256!(list, avx2, compare256_avx2, x86_cpu_has_avx2);
+    BENCHMARK_COMPARE256!(list, avx2, compare256_avx2, test_cpu_features.x86.has_avx2);
     #[cfg(all(feature = "arm_neon", feature = "have_builtin_ctzll"))]
-    BENCHMARK_COMPARE256!(list, neon, compare256_neon, arm_cpu_has_neon);
+    BENCHMARK_COMPARE256!(list, neon, compare256_neon, test_cpu_features.arm.has_neon);
     #[cfg(feature = "power9")]
-    BENCHMARK_COMPARE256!(list, power9, compare256_power9, power_cpu_has_arch_3_00);
+    BENCHMARK_COMPARE256!(list, power9, compare256_power9, test_cpu_features.power.has_arch_3_00);
 }

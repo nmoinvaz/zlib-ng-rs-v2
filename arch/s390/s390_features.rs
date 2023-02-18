@@ -6,8 +6,10 @@ unsafe extern "C" {
 const AT_HWCAP: c_ulong = 16;
 const HWCAP_S390_VX: c_ulong = 2048;
 
-pub static mut s390_cpu_has_vx: c_int = 0;
+pub struct s390_cpu_features {
+    pub has_vx: c_int,
+}
 
-pub unsafe fn s390_check_features() {
-    s390_cpu_has_vx = (getauxval(AT_HWCAP) & HWCAP_S390_VX) as c_int;
+pub unsafe fn s390_check_features(features: *mut s390_cpu_features) {
+    (*features).has_vx = (getauxval(AT_HWCAP) & HWCAP_S390_VX) as c_int;
 }
