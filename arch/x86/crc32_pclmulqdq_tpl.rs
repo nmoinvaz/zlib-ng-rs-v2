@@ -38,7 +38,7 @@ pub(crate) use XOR_INITIAL512;
 
 /* The first argument says whether the module also folds with VPCLMULQDQ. */
 macro_rules! crc32_pclmulqdq_tpl {
-    ($X86_VPCLMULQDQ:meta, [$(#[$target:meta])*], $CRC32_FOLD_COPY_NAME:ident, $CRC32_FOLD_NAME:ident, $CRC32_FOLD_RESET_NAME:ident, $CRC32_FOLD_FINAL_NAME:ident, $CRC32_NAME:ident) => {
+    ($X86_VPCLMULQDQ:meta, [$(#[$target:meta])*], $CRC32_FOLD_COPY:ident, $CRC32_FOLD:ident, $CRC32_FOLD_RESET:ident, $CRC32_FOLD_FINAL:ident, $CRC32:ident) => {
         use crate::cpu_features::crc32_braid;
         use crate::crc32_fold::crc32_fold;
         use crate::crc32_fold_pclmulqdq_tpl::crc32_fold_pclmulqdq_tpl;
@@ -334,7 +334,7 @@ macro_rules! crc32_pclmulqdq_tpl {
         }
 
         $(#[$target])*
-        pub unsafe fn $CRC32_FOLD_RESET_NAME(crc: *mut crc32_fold) -> u32 {
+        pub unsafe fn $CRC32_FOLD_RESET(crc: *mut crc32_fold) -> u32 {
             let xmm_crc0: __m128i = _mm_cvtsi32_si128(0x9db42487_u32 as i32);
             let xmm_zero: __m128i = _mm_setzero_si128();
             crc32_fold_save(&raw mut (*crc).fold as *mut __m128i, &xmm_crc0, &xmm_zero, &xmm_zero, &xmm_zero);
@@ -343,10 +343,10 @@ macro_rules! crc32_pclmulqdq_tpl {
 
         #[$X86_VPCLMULQDQ]
         crc32_fold_vpclmulqdq_tpl!(fold_16_vpclmulqdq, (), (init_crc, zmm_initial, first));
-        crc32_fold_pclmulqdq_tpl!($X86_VPCLMULQDQ, [$(#[$target])*] $CRC32_FOLD_NAME, (), (init_crc, xmm_initial, first));
+        crc32_fold_pclmulqdq_tpl!($X86_VPCLMULQDQ, [$(#[$target])*] $CRC32_FOLD, (), (init_crc, xmm_initial, first));
         #[$X86_VPCLMULQDQ]
         crc32_fold_vpclmulqdq_tpl!(fold_16_vpclmulqdq_copy, (dst), ());
-        crc32_fold_pclmulqdq_tpl!($X86_VPCLMULQDQ, [$(#[$target])*] $CRC32_FOLD_COPY_NAME, (dst, partial_buf), ());
+        crc32_fold_pclmulqdq_tpl!($X86_VPCLMULQDQ, [$(#[$target])*] $CRC32_FOLD_COPY, (dst, partial_buf), ());
 
         static crc_k: aligned16<[c_uint; 12]> = aligned16([
             0xccaa009e, 0x00000000, /* rk1 */
@@ -366,7 +366,7 @@ macro_rules! crc32_pclmulqdq_tpl {
         ]);
 
         $(#[$target])*
-        pub unsafe fn $CRC32_FOLD_FINAL_NAME(crc: *mut crc32_fold) -> u32 {
+        pub unsafe fn $CRC32_FOLD_FINAL(crc: *mut crc32_fold) -> u32 {
             let xmm_mask: __m128i = _mm_load_si128(&raw const crc_mask.0 as *const __m128i);
             let xmm_mask2: __m128i = _mm_load_si128(&raw const crc_mask2.0 as *const __m128i);
             let (mut xmm_crc0, mut xmm_crc1, mut xmm_crc2, mut xmm_crc3) = (_mm_setzero_si128(), _mm_setzero_si128(), _mm_setzero_si128(), _mm_setzero_si128());
@@ -435,7 +435,7 @@ macro_rules! crc32_pclmulqdq_tpl {
         }
 
         $(#[$target])*
-        pub unsafe fn $CRC32_NAME(crc32: u32, buf: *const u8, len: usize) -> u32 {
+        pub unsafe fn $CRC32(crc32: u32, buf: *const u8, len: usize) -> u32 {
             /* For lens < 64, crc32_braid method is faster. The CRC32 instruction for
              * these short lengths might also prove to be effective */
             if len < 64 {
@@ -445,9 +445,9 @@ macro_rules! crc32_pclmulqdq_tpl {
             #[repr(C, align(16))]
             struct aligned(crc32_fold);
             let mut crc_state: aligned = core::mem::zeroed();
-            $CRC32_FOLD_RESET_NAME(&mut crc_state.0);
-            $CRC32_FOLD_NAME(&mut crc_state.0, buf, len, crc32);
-            $CRC32_FOLD_FINAL_NAME(&mut crc_state.0)
+            $CRC32_FOLD_RESET(&mut crc_state.0);
+            $CRC32_FOLD(&mut crc_state.0, buf, len, crc32);
+            $CRC32_FOLD_FINAL(&mut crc_state.0)
         }
     };
 }
