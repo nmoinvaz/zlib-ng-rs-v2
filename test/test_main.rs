@@ -12,6 +12,8 @@ mod test_compress;
 mod test_compress_bound;
 #[cfg(all(feature = "zlib_dual_link", not(feature = "zlib_compat")))]
 mod test_compress_dual;
+#[cfg(feature = "zlibng_enable_tests")]
+mod test_cpu_features;
 #[cfg(feature = "zlibng_enable_tests")] /* crc32_acle(), etc */
 mod test_crc32;
 #[path = "test_cve-2003-0107.rs"]
