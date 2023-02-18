@@ -8,7 +8,6 @@
    subject to change. Applications should only use zlib.rs.
  */
 
-use crate::cpu_features::cpu_check_features;
 use crate::crc32_fold::{align16, crc32_fold};
 use crate::deflate_fast::deflate_fast;
 use crate::deflate_huff::deflate_huff;
@@ -663,8 +662,6 @@ pub unsafe extern "C" fn deflateInit2(
     let window_padding: u32 = if cfg!(feature = "x86_pclmulqdq_crc") { 8 } else { 0 };
     let s: *mut deflate_state;
     let mut wrap: c_int = 1;
-
-    cpu_check_features();
 
     if strm.is_null() {
         return Z_STREAM_ERROR;

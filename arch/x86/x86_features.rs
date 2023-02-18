@@ -19,17 +19,19 @@ use core::arch::x86::{CpuidResult, __cpuid, __cpuid_count};
 use core::arch::x86_64::{CpuidResult, __cpuid, __cpuid_count};
 use core::ffi::{c_int, c_uint};
 
-pub static mut x86_cpu_has_avx2: c_int = 0;
-pub static mut x86_cpu_has_avx512: c_int = 0;
-pub static mut x86_cpu_has_avx512vnni: c_int = 0;
-pub static mut x86_cpu_has_sse2: c_int = 0;
-pub static mut x86_cpu_has_ssse3: c_int = 0;
-pub static mut x86_cpu_has_sse41: c_int = 0;
-pub static mut x86_cpu_has_sse42: c_int = 0;
-pub static mut x86_cpu_has_pclmulqdq: c_int = 0;
-pub static mut x86_cpu_has_vpclmulqdq: c_int = 0;
-pub static mut x86_cpu_has_os_save_ymm: c_int = 0;
-pub static mut x86_cpu_has_os_save_zmm: c_int = 0;
+pub struct x86_cpu_features {
+    pub has_avx2: c_int,
+    pub has_avx512: c_int,
+    pub has_avx512vnni: c_int,
+    pub has_sse2: c_int,
+    pub has_ssse3: c_int,
+    pub has_sse41: c_int,
+    pub has_sse42: c_int,
+    pub has_pclmulqdq: c_int,
+    pub has_vpclmulqdq: c_int,
+    pub has_os_save_ymm: c_int,
+    pub has_os_save_zmm: c_int,
+}
 
 #[inline]
 unsafe fn xgetbv(xcr: c_uint) -> u64 {
@@ -38,24 +40,24 @@ unsafe fn xgetbv(xcr: c_uint) -> u64 {
     (edx as u64) << 32 | eax as u64
 }
 
-pub unsafe fn x86_check_features() {
+pub unsafe fn x86_check_features(features: *mut x86_cpu_features) {
     let CpuidResult { eax: maxbasic, .. } = __cpuid(0);
     let CpuidResult { ecx, edx, .. } = __cpuid(1);
 
-    x86_cpu_has_sse2 = (edx & 0x4000000) as c_int;
-    x86_cpu_has_ssse3 = (ecx & 0x200) as c_int;
-    x86_cpu_has_sse41 = (ecx & 0x80000) as c_int;
-    x86_cpu_has_sse42 = (ecx & 0x100000) as c_int;
-    x86_cpu_has_pclmulqdq = (ecx & 0x2) as c_int;
+    (*features).has_sse2 = (edx & 0x4000000) as c_int;
+    (*features).has_ssse3 = (ecx & 0x200) as c_int;
+    (*features).has_sse41 = (ecx & 0x80000) as c_int;
+    (*features).has_sse42 = (ecx & 0x100000) as c_int;
+    (*features).has_pclmulqdq = (ecx & 0x2) as c_int;
 
     if ecx & 0x08000000 != 0 {
         let xfeature: u64 = xgetbv(0);
 
-        x86_cpu_has_os_save_ymm = ((xfeature & 0x06) == 0x06) as c_int;
-        x86_cpu_has_os_save_zmm = ((xfeature & 0xe6) == 0xe6) as c_int;
+        (*features).has_os_save_ymm = ((xfeature & 0x06) == 0x06) as c_int;
+        (*features).has_os_save_zmm = ((xfeature & 0xe6) == 0xe6) as c_int;
     } else {
-        x86_cpu_has_os_save_ymm = 0;
-        x86_cpu_has_os_save_zmm = 0;
+        (*features).has_os_save_ymm = 0;
+        (*features).has_os_save_zmm = 0;
     }
 
     if maxbasic >= 7 {
@@ -63,27 +65,27 @@ pub unsafe fn x86_check_features() {
 
         // check BMI1 bit
         // Reference: https://software.intel.com/sites/default/files/article/405250/how-to-detect-new-instruction-support-in-the-4th-generation-intel-core-processor-family.pdf
-        x86_cpu_has_vpclmulqdq = (ecx & 0x400) as c_int;
+        (*features).has_vpclmulqdq = (ecx & 0x400) as c_int;
 
         // check AVX2 bit if the OS supports saving YMM registers
-        if x86_cpu_has_os_save_ymm != 0 {
-            x86_cpu_has_avx2 = (ebx & 0x20) as c_int;
+        if (*features).has_os_save_ymm != 0 {
+            (*features).has_avx2 = (ebx & 0x20) as c_int;
         } else {
-            x86_cpu_has_avx2 = 0;
+            (*features).has_avx2 = 0;
         }
 
         // check AVX512 bits if the OS supports saving ZMM registers
-        if x86_cpu_has_os_save_zmm != 0 {
-            x86_cpu_has_avx512 = (ebx & 0x00010000) as c_int;
-            x86_cpu_has_avx512vnni = (ecx & 0x800) as c_int;
+        if (*features).has_os_save_zmm != 0 {
+            (*features).has_avx512 = (ebx & 0x00010000) as c_int;
+            (*features).has_avx512vnni = (ecx & 0x800) as c_int;
         } else {
-            x86_cpu_has_avx512 = 0;
-            x86_cpu_has_avx512vnni = 0;
+            (*features).has_avx512 = 0;
+            (*features).has_avx512vnni = 0;
         }
     } else {
-        x86_cpu_has_avx2 = 0;
-        x86_cpu_has_avx512 = 0;
-        x86_cpu_has_avx512vnni = 0;
-        x86_cpu_has_vpclmulqdq = 0;
+        (*features).has_avx2 = 0;
+        (*features).has_avx512 = 0;
+        (*features).has_avx512vnni = 0;
+        (*features).has_vpclmulqdq = 0;
     }
 }

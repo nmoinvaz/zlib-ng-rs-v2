@@ -3,10 +3,10 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
+use crate::test_cpu_features::*;
 use crate::{Benchmark, Fixture, State, range};
 use std::ffi::{c_int, c_uchar};
 use std::hint::black_box;
-use z::cpu_features::*;
 use z::zutil_p::*;
 
 const MAX_RANDOM_INTS: usize = 1024 * 1024;
@@ -64,19 +64,19 @@ pub fn register(list: &mut Vec<Benchmark>) {
     BENCHMARK_ADLER32!(list, c, adler32_c, 1);
 
     #[cfg(feature = "arm_neon")]
-    BENCHMARK_ADLER32!(list, neon, adler32_neon, arm_cpu_has_neon);
+    BENCHMARK_ADLER32!(list, neon, adler32_neon, test_cpu_features.arm.has_neon);
 
     #[cfg(feature = "ppc_vmx")]
-    BENCHMARK_ADLER32!(list, vmx, adler32_vmx, power_cpu_has_altivec);
+    BENCHMARK_ADLER32!(list, vmx, adler32_vmx, test_cpu_features.power.has_altivec);
     #[cfg(feature = "power8_vsx")]
-    BENCHMARK_ADLER32!(list, power8, adler32_power8, power_cpu_has_arch_2_07);
+    BENCHMARK_ADLER32!(list, power8, adler32_power8, test_cpu_features.power.has_arch_2_07);
 
     #[cfg(feature = "x86_ssse3")]
-    BENCHMARK_ADLER32!(list, ssse3, adler32_ssse3, x86_cpu_has_ssse3);
+    BENCHMARK_ADLER32!(list, ssse3, adler32_ssse3, test_cpu_features.x86.has_ssse3);
     #[cfg(feature = "x86_avx2")]
-    BENCHMARK_ADLER32!(list, avx2, adler32_avx2, x86_cpu_has_avx2);
+    BENCHMARK_ADLER32!(list, avx2, adler32_avx2, test_cpu_features.x86.has_avx2);
     #[cfg(feature = "x86_avx512")]
-    BENCHMARK_ADLER32!(list, avx512, adler32_avx512, x86_cpu_has_avx512);
+    BENCHMARK_ADLER32!(list, avx512, adler32_avx512, test_cpu_features.x86.has_avx512);
     #[cfg(feature = "x86_avx512vnni")]
-    BENCHMARK_ADLER32!(list, avx512_vnni, adler32_avx512_vnni, x86_cpu_has_avx512vnni);
+    BENCHMARK_ADLER32!(list, avx512_vnni, adler32_avx512_vnni, test_cpu_features.x86.has_avx512vnni);
 }
