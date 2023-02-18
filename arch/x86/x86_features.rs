@@ -55,9 +55,6 @@ pub unsafe fn x86_check_features(features: *mut x86_cpu_features) {
 
         (*features).has_os_save_ymm = ((xfeature & 0x06) == 0x06) as c_int;
         (*features).has_os_save_zmm = ((xfeature & 0xe6) == 0xe6) as c_int;
-    } else {
-        (*features).has_os_save_ymm = 0;
-        (*features).has_os_save_zmm = 0;
     }
 
     if maxbasic >= 7 {
@@ -70,22 +67,12 @@ pub unsafe fn x86_check_features(features: *mut x86_cpu_features) {
         // check AVX2 bit if the OS supports saving YMM registers
         if (*features).has_os_save_ymm != 0 {
             (*features).has_avx2 = (ebx & 0x20) as c_int;
-        } else {
-            (*features).has_avx2 = 0;
         }
 
         // check AVX512 bits if the OS supports saving ZMM registers
         if (*features).has_os_save_zmm != 0 {
             (*features).has_avx512 = (ebx & 0x00010000) as c_int;
             (*features).has_avx512vnni = (ecx & 0x800) as c_int;
-        } else {
-            (*features).has_avx512 = 0;
-            (*features).has_avx512vnni = 0;
         }
-    } else {
-        (*features).has_avx2 = 0;
-        (*features).has_avx512 = 0;
-        (*features).has_avx512vnni = 0;
-        (*features).has_vpclmulqdq = 0;
     }
 }
