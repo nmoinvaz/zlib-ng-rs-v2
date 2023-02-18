@@ -35,10 +35,10 @@ mod benchmark_png_encode;
 #[cfg(feature = "with_benchmark_apps")]
 mod benchmark_png_shared;
 mod benchmark_slidehash;
+#[path = "../test_cpu_features.rs"]
+mod test_cpu_features;
 
 use std::time::{Duration, Instant};
-#[cfg(not(feature = "build_alt"))]
-use z::cpu_features::*;
 
 const MIN_TIME: Duration = Duration::from_millis(500);
 
@@ -106,7 +106,7 @@ pub fn range(mult: i64, lo: i64, hi: i64) -> Vec<i64> {
 
 fn main() {
     #[cfg(not(feature = "build_alt"))]
-    unsafe { cpu_check_features() };
+    std::sync::LazyLock::force(&test_cpu_features::test_cpu_features);
 
     /* --benchmark_filter=<text> runs only the benchmarks that have the text in their name,
      * --benchmark_repetitions=<n> runs each benchmark n times */
