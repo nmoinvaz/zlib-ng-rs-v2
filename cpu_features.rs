@@ -12,7 +12,18 @@ pub use crate::power_features::*;
 pub use crate::s390_features::*;
 #[cfg(feature = "x86_features")]
 pub use crate::x86_features::*;
-use core::ffi::c_int;
+use core::ptr::write_bytes;
+
+pub struct cpu_features {
+    #[cfg(feature = "x86_features")]
+    pub x86: x86_cpu_features,
+    #[cfg(feature = "arm_features")]
+    pub arm: arm_cpu_features,
+    #[cfg(any(feature = "ppc_features", feature = "power_features"))]
+    pub power: power_cpu_features,
+    #[cfg(feature = "s390_features")]
+    pub s390: s390_cpu_features,
+}
 
 /* adler32 */
 pub type adler32_func = unsafe fn(adler: u32, buf: *const u8, len: usize) -> u32;
@@ -71,7 +82,7 @@ pub use crate::crc32_acle::crc32_acle;
 #[cfg(feature = "power8_vsx_crc32")]
 pub use crate::crc32_power8::crc32_power8;
 #[cfg(feature = "s390_crc32_vx")]
-pub use crate::crc32_vx::s390_crc32_vx;
+pub use crate::crc32_vx::crc32_s390_vx;
 
 /* compare256 */
 pub type compare256_func = unsafe fn(src0: *const u8, src1: *const u8) -> u32;
@@ -159,18 +170,14 @@ pub use crate::insert_string_acle::update_hash_acle;
 #[cfg(feature = "x86_sse42")]
 pub use crate::insert_string_sse42::update_hash_sse4;
 
-pub unsafe fn cpu_check_features() {
-    static mut features_checked: c_int = 0;
-    if features_checked != 0 {
-        return;
-    }
+pub unsafe fn cpu_check_features(features: *mut cpu_features) {
+    write_bytes(features, 0, 1);
     #[cfg(feature = "x86_features")]
-    x86_check_features();
+    x86_check_features(&raw mut (*features).x86);
     #[cfg(feature = "arm_features")]
-    arm_check_features();
+    arm_check_features(&raw mut (*features).arm);
     #[cfg(any(feature = "ppc_features", feature = "power_features"))]
-    power_check_features();
+    power_check_features(&raw mut (*features).power);
     #[cfg(feature = "s390_features")]
-    s390_check_features();
-    features_checked = 1;
+    s390_check_features(&raw mut (*features).s390);
 }

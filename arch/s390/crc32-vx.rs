@@ -218,7 +218,7 @@ const VX_MIN_LEN: usize = 64;
 const VX_ALIGNMENT: usize = 16;
 const VX_ALIGN_MASK: usize = VX_ALIGNMENT - 1;
 
-pub unsafe fn s390_crc32_vx(mut crc: u32, mut buf: *const c_uchar, mut len: usize) -> u32 {
+pub unsafe fn crc32_s390_vx(mut crc: u32, mut buf: *const c_uchar, mut len: usize) -> u32 {
     let prealign: usize;
     let aligned: usize;
     let remaining: usize;
