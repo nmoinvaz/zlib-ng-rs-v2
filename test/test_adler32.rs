@@ -4,8 +4,8 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
+use crate::test_cpu_features::*;
 use std::ptr::null;
-use z::cpu_features::*;
 
 struct adler32_test {
     adler: u32,
@@ -345,8 +345,6 @@ macro_rules! TEST_ADLER32 {
         #[test]
         fn $name() {
             unsafe {
-                cpu_check_features();
-
                 if $support_flag == 0 {
                     return;
                 }
@@ -361,17 +359,17 @@ macro_rules! TEST_ADLER32 {
 TEST_ADLER32!(c, adler32_c, 1);
 
 #[cfg(feature = "arm_neon")]
-TEST_ADLER32!(neon, adler32_neon, arm_cpu_has_neon);
+TEST_ADLER32!(neon, adler32_neon, test_cpu_features.arm.has_neon);
 #[cfg(all(feature = "power8_vsx", not(feature = "arm_neon")))]
-TEST_ADLER32!(power8, adler32_power8, power_cpu_has_arch_2_07);
+TEST_ADLER32!(power8, adler32_power8, test_cpu_features.power.has_arch_2_07);
 #[cfg(all(feature = "ppc_vmx", not(any(feature = "arm_neon", feature = "power8_vsx"))))]
-TEST_ADLER32!(vmx, adler32_vmx, power_cpu_has_altivec);
+TEST_ADLER32!(vmx, adler32_vmx, test_cpu_features.power.has_altivec);
 
 #[cfg(feature = "x86_ssse3")]
-TEST_ADLER32!(ssse3, adler32_ssse3, x86_cpu_has_ssse3);
+TEST_ADLER32!(ssse3, adler32_ssse3, test_cpu_features.x86.has_ssse3);
 #[cfg(feature = "x86_avx2")]
-TEST_ADLER32!(avx2, adler32_avx2, x86_cpu_has_avx2);
+TEST_ADLER32!(avx2, adler32_avx2, test_cpu_features.x86.has_avx2);
 #[cfg(feature = "x86_avx512")]
-TEST_ADLER32!(avx512, adler32_avx512, x86_cpu_has_avx512);
+TEST_ADLER32!(avx512, adler32_avx512, test_cpu_features.x86.has_avx512);
 #[cfg(feature = "x86_avx512vnni")]
-TEST_ADLER32!(avx512_vnni, adler32_avx512_vnni, x86_cpu_has_avx512vnni);
+TEST_ADLER32!(avx512_vnni, adler32_avx512_vnni, test_cpu_features.x86.has_avx512vnni);

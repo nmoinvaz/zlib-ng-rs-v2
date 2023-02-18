@@ -8,7 +8,6 @@
    subject to change. Applications should only use zlib.rs.
  */
 
-use crate::cpu_features::cpu_check_features;
 #[cfg(not(feature = "no_gzip"))]
 use crate::crc32_braid::crc32;
 use crate::crc32_fold::{align16, crc32_fold};
@@ -285,8 +284,6 @@ pub unsafe extern "C" fn inflateReset2(strm: *mut z_stream, mut windowBits: i32)
 pub unsafe extern "C" fn inflateInit2(strm: *mut z_stream, windowBits: i32) -> i32 {
     let ret: i32;
     let state: *mut inflate_state;
-
-    cpu_check_features();
 
     if strm.is_null() {
         return Z_STREAM_ERROR;

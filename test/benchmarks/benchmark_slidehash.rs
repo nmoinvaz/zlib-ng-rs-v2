@@ -3,10 +3,10 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
+use crate::test_cpu_features::*;
 use crate::{Benchmark, Fixture, State, range};
 use std::ffi::{c_int, c_void};
 use std::hint::black_box;
-use z::cpu_features::*;
 use z::deflate::*;
 use z::zutil_p::*;
 
@@ -70,14 +70,14 @@ pub fn register(list: &mut Vec<Benchmark>) {
     BENCHMARK_SLIDEHASH!(list, c, slide_hash_c, 1);
 
     #[cfg(feature = "arm_neon")]
-    BENCHMARK_SLIDEHASH!(list, neon, slide_hash_neon, arm_cpu_has_neon);
+    BENCHMARK_SLIDEHASH!(list, neon, slide_hash_neon, test_cpu_features.arm.has_neon);
     #[cfg(feature = "power8_vsx")]
-    BENCHMARK_SLIDEHASH!(list, power8, slide_hash_power8, power_cpu_has_arch_2_07);
+    BENCHMARK_SLIDEHASH!(list, power8, slide_hash_power8, test_cpu_features.power.has_arch_2_07);
     #[cfg(feature = "ppc_vmx")]
-    BENCHMARK_SLIDEHASH!(list, vmx, slide_hash_vmx, power_cpu_has_altivec);
+    BENCHMARK_SLIDEHASH!(list, vmx, slide_hash_vmx, test_cpu_features.power.has_altivec);
 
     #[cfg(feature = "x86_sse2")]
-    BENCHMARK_SLIDEHASH!(list, sse2, slide_hash_sse2, x86_cpu_has_sse2);
+    BENCHMARK_SLIDEHASH!(list, sse2, slide_hash_sse2, test_cpu_features.x86.has_sse2);
     #[cfg(feature = "x86_avx2")]
-    BENCHMARK_SLIDEHASH!(list, avx2, slide_hash_avx2, x86_cpu_has_avx2);
+    BENCHMARK_SLIDEHASH!(list, avx2, slide_hash_avx2, test_cpu_features.x86.has_avx2);
 }
