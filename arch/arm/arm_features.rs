@@ -88,17 +88,19 @@ unsafe fn arm_has_neon() -> c_int {
     return cfg!(feature = "arm_nocheck_neon") as c_int;
 }
 
-pub static mut arm_cpu_has_neon: c_int = 0;
-pub static mut arm_cpu_has_crc32: c_int = 0;
+pub struct arm_cpu_features {
+    pub has_neon: c_int,
+    pub has_crc32: c_int,
+}
 
-pub unsafe fn arm_check_features() {
+pub unsafe fn arm_check_features(features: *mut arm_cpu_features) {
     #[cfg(target_arch = "aarch64")]
     {
-        arm_cpu_has_neon = 1; /* always available */
+        (*features).has_neon = 1; /* always available */
     }
     #[cfg(not(target_arch = "aarch64"))]
     {
-        arm_cpu_has_neon = arm_has_neon();
+        (*features).has_neon = arm_has_neon();
     }
-    arm_cpu_has_crc32 = arm_has_crc32();
+    (*features).has_crc32 = arm_has_crc32();
 }

@@ -3,8 +3,8 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
+use crate::test_cpu_features::*;
 use std::ptr::write_bytes;
-use z::cpu_features::*;
 use z::zbuild::*;
 use z::zutil_p::*;
 
@@ -47,8 +47,6 @@ macro_rules! TEST_COMPARE256 {
         #[test]
         fn $name() {
             unsafe {
-                cpu_check_features();
-
                 if $support_flag == 0 {
                     return;
                 }
@@ -66,10 +64,10 @@ TEST_COMPARE256!(unaligned_32, compare256_unaligned_32, UNALIGNED_OK as i32);
 #[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64")))]
 TEST_COMPARE256!(unaligned_64, compare256_unaligned_64, (UNALIGNED_OK && UNALIGNED64_OK) as i32);
 #[cfg(all(feature = "x86_sse2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
-TEST_COMPARE256!(sse2, compare256_sse2, x86_cpu_has_sse2);
+TEST_COMPARE256!(sse2, compare256_sse2, test_cpu_features.x86.has_sse2);
 #[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
-TEST_COMPARE256!(avx2, compare256_avx2, x86_cpu_has_avx2);
+TEST_COMPARE256!(avx2, compare256_avx2, test_cpu_features.x86.has_avx2);
 #[cfg(all(feature = "arm_neon", feature = "have_builtin_ctzll"))]
-TEST_COMPARE256!(neon, compare256_neon, arm_cpu_has_neon);
+TEST_COMPARE256!(neon, compare256_neon, test_cpu_features.arm.has_neon);
 #[cfg(feature = "power9")]
-TEST_COMPARE256!(power9, compare256_power9, power_cpu_has_arch_3_00);
+TEST_COMPARE256!(power9, compare256_power9, test_cpu_features.power.has_arch_3_00);

@@ -3,10 +3,10 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
+use crate::test_cpu_features::*;
 use crate::{Benchmark, Fixture, State, range};
 use std::ffi::{c_int, c_uchar};
 use std::hint::black_box;
-use z::cpu_features::*;
 use z::zutil_p::*;
 
 const MAX_RANDOM_INTS: usize = 1024 * 1024;
@@ -57,12 +57,12 @@ pub fn register(list: &mut Vec<Benchmark>) {
     BENCHMARK_CRC32!(list, braid, crc32_braid, 1);
 
     #[cfg(feature = "arm_acle")]
-    BENCHMARK_CRC32!(list, acle, crc32_acle, arm_cpu_has_crc32);
+    BENCHMARK_CRC32!(list, acle, crc32_acle, test_cpu_features.arm.has_crc32);
     #[cfg(all(feature = "power8_vsx", not(feature = "arm_acle")))]
-    BENCHMARK_CRC32!(list, power8, crc32_power8, power_cpu_has_arch_2_07);
+    BENCHMARK_CRC32!(list, power8, crc32_power8, test_cpu_features.power.has_arch_2_07);
     #[cfg(all(feature = "s390_crc32_vx", not(any(feature = "arm_acle", feature = "power8_vsx"))))]
-    BENCHMARK_CRC32!(list, vx, s390_crc32_vx, s390_cpu_has_vx);
+    BENCHMARK_CRC32!(list, vx, crc32_s390_vx, test_cpu_features.s390.has_vx);
     /* CRC32 fold does a memory copy while hashing */
     #[cfg(all(feature = "x86_pclmulqdq_crc", not(any(feature = "arm_acle", feature = "power8_vsx", feature = "s390_crc32_vx"))))]
-    BENCHMARK_CRC32!(list, pclmulqdq, crc32_pclmulqdq, x86_cpu_has_pclmulqdq);
+    BENCHMARK_CRC32!(list, pclmulqdq, crc32_pclmulqdq, test_cpu_features.x86.has_pclmulqdq);
 }
