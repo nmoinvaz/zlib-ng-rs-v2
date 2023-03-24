@@ -88,25 +88,6 @@ pub fn UNLIKELY(x: bool) -> bool {
     x
 }
 
-macro_rules! prefetch {
-    ($name:ident, $hint:ident, $prfm:literal) => {
-        #[inline(always)]
-        pub unsafe fn $name(addr: *const c_void) {
-            #[cfg(target_arch = "x86")]
-            core::arch::x86::_mm_prefetch(addr as *const i8, core::arch::x86::$hint);
-            #[cfg(target_arch = "x86_64")]
-            core::arch::x86_64::_mm_prefetch(addr as *const i8, core::arch::x86_64::$hint);
-            #[cfg(target_arch = "aarch64")]
-            core::arch::asm!(concat!("prfm ", $prfm, ", [{0}]"), in(reg) addr, options(nostack, preserves_flags));
-            #[cfg(not(any(target_arch = "x86", target_arch = "x86_64", target_arch = "aarch64")))]
-            let _ = addr;
-        }
-    };
-}
-prefetch!(PREFETCH_L1, _MM_HINT_T0, "pldl1keep");
-prefetch!(PREFETCH_L2, _MM_HINT_T1, "pldl2keep");
-prefetch!(PREFETCH_RW, _MM_HINT_ET1, "pstl2keep");
-
 /* Diagnostic functions */
 
 #[macro_export]
