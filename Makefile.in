@@ -86,7 +86,7 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	arch/arm/chunkset_neon.rs \
 	arch/power/chunkset_power8.rs \
 	arch/x86/chunkset_sse2.rs \
-	arch/x86/chunkset_sse41.rs \
+	arch/x86/chunkset_ssse3.rs \
 	chunkset_tpl.rs \
 	compare256.rs \
 	arch/x86/compare256_avx2.rs \

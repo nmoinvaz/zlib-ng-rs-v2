@@ -101,13 +101,13 @@ unsafe fn init_functable() {
     #[cfg(feature = "x86_ssse3")]
     if cf.x86.has_ssse3 != 0 {
         ft.adler32 = adler32_ssse3;
+        #[cfg(feature = "x86_sse2")]
+        {
+            ft.chunkmemset_safe = chunkmemset_safe_ssse3;
+            ft.inflate_fast = inflate_fast_ssse3;
+        }
     }
-    // X86 - SSE4
-    #[cfg(all(feature = "x86_sse41", feature = "x86_sse2"))]
-    if cf.x86.has_sse41 != 0 {
-        ft.chunkmemset_safe = chunkmemset_safe_sse41;
-        ft.inflate_fast = inflate_fast_sse41;
-    }
+    // X86 - SSE4.2
     #[cfg(feature = "x86_sse42")]
     if cf.x86.has_sse42 != 0 {
         ft.adler32_fold_copy = adler32_fold_copy_sse42;
