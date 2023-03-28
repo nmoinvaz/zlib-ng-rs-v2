@@ -111,9 +111,9 @@ unsafe fn init_functable() {
     #[cfg(feature = "x86_sse42")]
     if cf.x86.has_sse42 != 0 {
         ft.adler32_fold_copy = adler32_fold_copy_sse42;
-        ft.insert_string = insert_string_sse4;
-        ft.quick_insert_string = quick_insert_string_sse4;
-        ft.update_hash = update_hash_sse4;
+        ft.insert_string = insert_string_sse42;
+        ft.quick_insert_string = quick_insert_string_sse42;
+        ft.update_hash = update_hash_sse42;
     }
     // X86 - PCLMUL
     #[cfg(feature = "x86_pclmulqdq_crc")]

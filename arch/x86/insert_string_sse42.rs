@@ -37,4 +37,4 @@ macro_rules! HASH_CALC_VAR_INIT {
     };
 }
 
-insert_string_tpl!(#[target_feature(enable = "sse4.2")] update_hash_sse4, insert_string_sse4, quick_insert_string_sse4);
+insert_string_tpl!(#[target_feature(enable = "sse4.2")] update_hash_sse42, insert_string_sse42, quick_insert_string_sse42);
