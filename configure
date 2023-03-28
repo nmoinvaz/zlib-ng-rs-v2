@@ -789,32 +789,6 @@ EOF
   fi
 }
 
-check_sse41_intrinsics() {
-  # Check whether compiler supports SSE4.1 intrinsics
-  cat > ztest$$.rs <<EOF
-#[cfg(target_arch = "x86")]
-use std::arch::x86::*;
-#[cfg(target_arch = "x86_64")]
-use std::arch::x86_64::*;
-#[target_feature(enable = "sse4.1")]
-fn sad() {
-    let u = _mm_set1_epi8(1);
-    let v = _mm_set1_epi8(2);
-    let _w = _mm_sad_epu8(u, v);
-}
-fn main() {
-    unsafe { sad() };
-}
-EOF
-  if native_has sse4.1 && try ${RUSTC-rustc} ztest$$.rs; then
-    echo "Checking for SSE4.1 intrinsics ... Yes." | tee -a configure.log
-    HAVE_SSE41_INTRIN=1
-  else
-    echo "Checking for SSE4.1 intrinsics ... No." | tee -a configure.log
-    HAVE_SSE41_INTRIN=0
-  fi
-}
-
 check_sse42_intrinsics() {
   # Check whether compiler supports SSE4 CRC inline asm
   cat > ztest$$.rs <<EOF
@@ -978,12 +952,6 @@ i386 | i486 | i586 | i686 | x86_64)
 
     if test $HAVE_AVX512VNNI_INTRIN -eq 1; then
       CARGOFLAGS="$CARGOFLAGS --features x86_avx512vnni"
-    fi
-
-    check_sse41_intrinsics
-
-    if test $HAVE_SSE41_INTRIN -eq 1; then
-      CARGOFLAGS="$CARGOFLAGS --features x86_sse41"
     fi
 
     check_sse42_intrinsics
