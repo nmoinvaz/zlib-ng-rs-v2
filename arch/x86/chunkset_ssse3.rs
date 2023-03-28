@@ -1,8 +1,8 @@
-/* chunkset_sse41.rs -- SSE4 inline functions to copy small data chunks.
+/* chunkset_ssse3.rs -- SSSE3 inline functions to copy small data chunks.
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-/* This requires SSE2 support. While it's implicit with SSE4, we can minimize
+/* This requires SSE2 support. While it's implicit with SSSE3, we can minimize
  * code size by sharing the chunkcopy functions, which will certainly compile
  * to identical machine code */
 use crate::chunk_permute_table::*;
@@ -41,7 +41,7 @@ static perm_idx_lut: [lut_rem_pair; 13] = [
 ];
 
 #[inline]
-#[target_feature(enable = "sse4.1")]
+#[target_feature(enable = "ssse3")]
 unsafe fn chunkmemset_2(from: *mut u8, chunk: &mut chunk_t) {
     let mut tmp: i16 = 0;
     copy_nonoverlapping(from, &raw mut tmp as *mut u8, size_of_val(&tmp));
@@ -49,7 +49,7 @@ unsafe fn chunkmemset_2(from: *mut u8, chunk: &mut chunk_t) {
 }
 
 #[inline]
-#[target_feature(enable = "sse4.1")]
+#[target_feature(enable = "ssse3")]
 unsafe fn chunkmemset_4(from: *mut u8, chunk: &mut chunk_t) {
     let mut tmp: i32 = 0;
     copy_nonoverlapping(from, &raw mut tmp as *mut u8, size_of_val(&tmp));
@@ -57,7 +57,7 @@ unsafe fn chunkmemset_4(from: *mut u8, chunk: &mut chunk_t) {
 }
 
 #[inline]
-#[target_feature(enable = "sse4.1")]
+#[target_feature(enable = "ssse3")]
 unsafe fn chunkmemset_8(from: *mut u8, chunk: &mut chunk_t) {
     let mut tmp: i64 = 0;
     copy_nonoverlapping(from, &raw mut tmp as *mut u8, size_of_val(&tmp));
@@ -65,19 +65,19 @@ unsafe fn chunkmemset_8(from: *mut u8, chunk: &mut chunk_t) {
 }
 
 #[inline]
-#[target_feature(enable = "sse4.1")]
+#[target_feature(enable = "ssse3")]
 unsafe fn loadchunk(s: *const u8, chunk: &mut chunk_t) {
     *chunk = _mm_loadu_si128(s as *const __m128i);
 }
 
 #[inline]
-#[target_feature(enable = "sse4.1")]
+#[target_feature(enable = "ssse3")]
 unsafe fn storechunk(out: *mut u8, chunk: &mut chunk_t) {
     _mm_storeu_si128(out as *mut __m128i, *chunk);
 }
 
 #[inline]
-#[target_feature(enable = "sse4.1")]
+#[target_feature(enable = "ssse3")]
 unsafe fn GET_CHUNK_MAG(buf: *mut u8, chunk_rem: &mut u32, dist: u32) -> chunk_t {
     let lut_rem: lut_rem_pair = perm_idx_lut[(dist - 3) as usize];
     let (perm_vec, mut ret_vec): (__m128i, __m128i);
@@ -90,6 +90,6 @@ unsafe fn GET_CHUNK_MAG(buf: *mut u8, chunk_rem: &mut u32, dist: u32) -> chunk_t
     ret_vec
 }
 
-chunkset_tpl!(#[target_feature(enable = "sse4.1")] chunksize_sse41, chunkcopy_sse2, chunkmemset_sse41, chunkmemset_safe_sse41,
+chunkset_tpl!(#[target_feature(enable = "ssse3")] chunksize_ssse3, chunkcopy_sse2, chunkmemset_ssse3, chunkmemset_safe_ssse3,
               [2 => chunkmemset_2, 4 => chunkmemset_4, 8 => chunkmemset_8]);
-inffast_tpl!($, #[target_feature(enable = "sse4.1")] inflate_fast_sse41, chunkcopy_sse2, chunkunroll_sse2, chunkmemset_sse41, chunkmemset_safe_sse41);
+inffast_tpl!($, #[target_feature(enable = "ssse3")] inflate_fast_ssse3, chunkcopy_sse2, chunkunroll_sse2, chunkmemset_ssse3, chunkmemset_safe_ssse3);
