@@ -85,11 +85,6 @@ macro(check_ssse3_intrinsics)
     check_target_feature(ssse3 HAVE_SSSE3_INTRIN)
 endmacro()
 
-macro(check_sse41_intrinsics)
-    # Check whether compiler supports SSE4.1 intrinsics
-    check_target_feature(sse4.1 HAVE_SSE41_INTRIN)
-endmacro()
-
 macro(check_sse42_intrinsics)
     # Check whether compiler supports SSE4 CRC inline asm
     check_target_feature(sse4.2 HAVE_SSE42CRC_INLINE_ASM)

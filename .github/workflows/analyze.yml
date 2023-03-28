@@ -16,7 +16,7 @@ jobs:
 
     - name: Check default config
       run: |
-        cargo clippy --release --all-targets --features with_gzfileop,have_builtin_ctz,have_builtin_ctzll,x86_avx2,x86_avx512,x86_avx512vnni,x86_features,x86_pclmulqdq_crc,x86_sse2,x86_sse41,x86_sse42,x86_sse42_crc_intrin,x86_ssse3,x86_vpclmulqdq_crc -- \
+        cargo clippy --release --all-targets --features with_gzfileop,have_builtin_ctz,have_builtin_ctzll,x86_avx2,x86_avx512,x86_avx512vnni,x86_features,x86_pclmulqdq_crc,x86_sse2,x86_sse42,x86_sse42_crc_intrin,x86_ssse3,x86_vpclmulqdq_crc -- \
           -D clippy::correctness -D clippy::suspicious -A clippy::missing_transmute_annotations -A clippy::macro_metavars_in_unsafe -A clippy::absurd_extreme_comparisons \
           -A clippy::erasing_op
 
