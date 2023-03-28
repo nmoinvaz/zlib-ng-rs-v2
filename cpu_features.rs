@@ -107,7 +107,7 @@ pub use crate::insert_string::insert_string_c;
 #[cfg(feature = "arm_acle")]
 pub use crate::insert_string_acle::insert_string_acle;
 #[cfg(feature = "x86_sse42")]
-pub use crate::insert_string_sse42::insert_string_sse4;
+pub use crate::insert_string_sse42::insert_string_sse42;
 
 /* longest_match */
 pub use crate::compare256::longest_match_c;
@@ -146,7 +146,7 @@ pub use crate::insert_string::quick_insert_string_c;
 #[cfg(feature = "arm_acle")]
 pub use crate::insert_string_acle::quick_insert_string_acle;
 #[cfg(feature = "x86_sse42")]
-pub use crate::insert_string_sse42::quick_insert_string_sse4;
+pub use crate::insert_string_sse42::quick_insert_string_sse42;
 
 /* slide_hash */
 pub type slide_hash_func = unsafe fn(s: *mut deflate_state);
@@ -168,7 +168,7 @@ pub use crate::insert_string::update_hash_c;
 #[cfg(feature = "arm_acle")]
 pub use crate::insert_string_acle::update_hash_acle;
 #[cfg(feature = "x86_sse42")]
-pub use crate::insert_string_sse42::update_hash_sse4;
+pub use crate::insert_string_sse42::update_hash_sse42;
 
 pub unsafe fn cpu_check_features(features: *mut cpu_features) {
     write_bytes(features, 0, 1);
