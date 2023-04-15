@@ -67,7 +67,7 @@ pub use crate::chunkset_sse2::{chunkmemset_safe_sse2, chunksize_sse2, inflate_fa
 #[cfg(all(feature = "x86_ssse3", feature = "x86_sse2"))]
 pub use crate::chunkset_ssse3::{chunkmemset_safe_ssse3, inflate_fast_ssse3};
 #[cfg(feature = "x86_avx2")]
-pub use crate::chunkset_avx::{chunkmemset_safe_avx, chunksize_avx, inflate_fast_avx};
+pub use crate::chunkset_avx2::{chunkmemset_safe_avx2, chunksize_avx2, inflate_fast_avx2};
 #[cfg(feature = "arm_neon")]
 pub use crate::chunkset_neon::{chunkmemset_safe_neon, chunksize_neon, inflate_fast_neon};
 #[cfg(feature = "power8_vsx")]
