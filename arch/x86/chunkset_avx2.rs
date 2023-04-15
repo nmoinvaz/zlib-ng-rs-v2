@@ -1,4 +1,4 @@
-/* chunkset_avx.rs -- AVX inline functions to copy small data chunks.
+/* chunkset_avx2.rs -- AVX2 inline functions to copy small data chunks.
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -132,8 +132,8 @@ unsafe fn GET_CHUNK_MAG(buf: *mut u8, chunk_rem: &mut u32, dist: u32) -> chunk_t
     ret_vec
 }
 
-chunkcopy_tpl!(#[target_feature(enable = "avx2")] chunkcopy_avx);
-chunkunroll_tpl!(#[target_feature(enable = "avx2")] chunkunroll_avx);
-chunkset_tpl!(#[target_feature(enable = "avx2")] chunksize_avx, chunkcopy_avx, chunkmemset_avx, chunkmemset_safe_avx,
+chunkcopy_tpl!(#[target_feature(enable = "avx2")] chunkcopy_avx2);
+chunkunroll_tpl!(#[target_feature(enable = "avx2")] chunkunroll_avx2);
+chunkset_tpl!(#[target_feature(enable = "avx2")] chunksize_avx2, chunkcopy_avx2, chunkmemset_avx2, chunkmemset_safe_avx2,
               [2 => chunkmemset_2, 4 => chunkmemset_4, 8 => chunkmemset_8]);
-inffast_tpl!($, #[target_feature(enable = "avx2")] inflate_fast_avx, chunkcopy_avx, chunkunroll_avx, chunkmemset_avx, chunkmemset_safe_avx);
+inffast_tpl!($, #[target_feature(enable = "avx2")] inflate_fast_avx2, chunkcopy_avx2, chunkunroll_avx2, chunkmemset_avx2, chunkmemset_safe_avx2);
