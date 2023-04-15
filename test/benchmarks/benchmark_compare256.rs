@@ -56,7 +56,7 @@ macro_rules! BENCHMARK_COMPARE256 {
 pub fn register(list: &mut Vec<Benchmark>) {
     BENCHMARK_COMPARE256!(list, c, compare256_c, 1);
 
-    if UNALIGNED_OK {
+    if UNALIGNED_OK && cfg!(target_endian = "little") {
         BENCHMARK_COMPARE256!(list, unaligned_16, compare256_unaligned_16, 1);
         #[cfg(any(feature = "have_builtin_ctz", target_env = "msvc"))]
         BENCHMARK_COMPARE256!(list, unaligned_32, compare256_unaligned_32, 1);
