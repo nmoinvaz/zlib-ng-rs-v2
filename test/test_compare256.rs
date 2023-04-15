@@ -58,11 +58,11 @@ macro_rules! TEST_COMPARE256 {
 
 TEST_COMPARE256!(c, compare256_c, 1);
 
-TEST_COMPARE256!(unaligned_16, compare256_unaligned_16, UNALIGNED_OK as i32);
+TEST_COMPARE256!(unaligned_16, compare256_unaligned_16, (UNALIGNED_OK && cfg!(target_endian = "little")) as i32);
 #[cfg(any(feature = "have_builtin_ctz", target_env = "msvc"))]
-TEST_COMPARE256!(unaligned_32, compare256_unaligned_32, UNALIGNED_OK as i32);
+TEST_COMPARE256!(unaligned_32, compare256_unaligned_32, (UNALIGNED_OK && cfg!(target_endian = "little")) as i32);
 #[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64")))]
-TEST_COMPARE256!(unaligned_64, compare256_unaligned_64, (UNALIGNED_OK && UNALIGNED64_OK) as i32);
+TEST_COMPARE256!(unaligned_64, compare256_unaligned_64, (UNALIGNED_OK && cfg!(target_endian = "little") && UNALIGNED64_OK) as i32);
 #[cfg(all(feature = "x86_sse2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
 TEST_COMPARE256!(sse2, compare256_sse2, test_cpu_features.x86.has_sse2);
 #[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
