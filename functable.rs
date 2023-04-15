@@ -59,7 +59,7 @@ unsafe fn init_functable() {
     ft.slide_hash = slide_hash_c;
     ft.update_hash = update_hash_c;
 
-    if UNALIGNED_OK {
+    if UNALIGNED_OK && cfg!(target_endian = "little") {
         ft.longest_match = longest_match_unaligned_16;
         ft.longest_match_slow = longest_match_slow_unaligned_16;
         ft.compare256 = compare256_unaligned_16;
