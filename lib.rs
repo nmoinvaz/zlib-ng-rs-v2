@@ -60,8 +60,8 @@ mod arm_features;
 mod chunk_permute_table;
 mod chunkset;
 #[cfg(feature = "x86_avx2")]
-#[path = "arch/x86/chunkset_avx.rs"]
-mod chunkset_avx;
+#[path = "arch/x86/chunkset_avx2.rs"]
+mod chunkset_avx2;
 #[cfg(feature = "arm_neon")]
 #[path = "arch/arm/chunkset_neon.rs"]
 mod chunkset_neon;
