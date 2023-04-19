@@ -16,17 +16,20 @@ struct deflate_bound_test {
     level: i32,
     window_size: i32,
     mem_level: i32,
+    after_init: bool,
 }
 
 static tests: &[deflate_bound_test] = &[
-    deflate_bound_test { level: 0, window_size: MAX_WBITS + 16, mem_level: 1 },
-    deflate_bound_test { level: Z_BEST_SPEED, window_size: MAX_WBITS, mem_level: MAX_MEM_LEVEL },
-    deflate_bound_test { level: Z_BEST_COMPRESSION, window_size: MAX_WBITS, mem_level: MAX_MEM_LEVEL },
+    deflate_bound_test { level: 0, window_size: MAX_WBITS + 16, mem_level: 1, after_init: true },
+    deflate_bound_test { level: Z_BEST_SPEED, window_size: MAX_WBITS, mem_level: MAX_MEM_LEVEL, after_init: true },
+    deflate_bound_test { level: Z_BEST_COMPRESSION, window_size: MAX_WBITS, mem_level: MAX_MEM_LEVEL, after_init: true },
+    deflate_bound_test { level: Z_BEST_SPEED, window_size: MAX_WBITS, mem_level: MAX_MEM_LEVEL, after_init: false },
+    deflate_bound_test { level: Z_BEST_COMPRESSION, window_size: MAX_WBITS, mem_level: MAX_MEM_LEVEL, after_init: false },
 ];
 
 unsafe fn estimate(param: &deflate_bound_test) {
     let mut c_stream: z_stream;
-    let mut estimate_len: c_int;
+    let mut estimate_len: c_int = 0;
     let uncompressed: *mut u8;
     let mut out_buf: *mut u8 = null_mut();
     let mut err: c_int;
@@ -43,12 +46,18 @@ unsafe fn estimate(param: &deflate_bound_test) {
         c_stream.avail_out = 0;
         c_stream.next_out = out_buf;
 
+        if !param.after_init {
+            estimate_len = deflateBound(&mut c_stream, i as _) as c_int;
+        }
+
         err = deflateInit2(&mut c_stream, param.level, Z_DEFLATED,
             param.window_size, param.mem_level, Z_DEFAULT_STRATEGY);
         assert_eq!(err, Z_OK);
 
         /* calculate actual output length and update structure */
-        estimate_len = deflateBound(&mut c_stream, i as _) as c_int;
+        if param.after_init {
+            estimate_len = deflateBound(&mut c_stream, i as _) as c_int;
+        }
         out_buf = malloc(estimate_len as usize) as *mut u8;
 
         if !out_buf.is_null() {
@@ -59,8 +68,8 @@ unsafe fn estimate(param: &deflate_bound_test) {
             /* do the compression */
             err = deflate(&mut c_stream, Z_FINISH);
             assert_eq!(err, Z_STREAM_END,
-                "level: {}\nwindow_size: {}\nmem_level: {}\nlength: {}",
-                param.level, param.window_size, param.mem_level, i);
+                "level: {}\nwindow_size: {}\nmem_level: {}\nafter_init: {}\nlength: {}",
+                param.level, param.window_size, param.mem_level, param.after_init, i);
 
             free(out_buf as *mut c_void);
         }
