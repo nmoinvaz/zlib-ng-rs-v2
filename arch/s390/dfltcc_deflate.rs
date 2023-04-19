@@ -86,7 +86,7 @@ pub(crate) use DEFLATE_DONE;
 
 macro_rules! DEFLATE_BOUND_ADJUST_COMPLEN {
     ($strm:expr, $complen:expr, $source_len:expr) => {
-        if dfltcc_can_deflate($strm) {
+        if deflateStateCheck($strm) || dfltcc_can_deflate($strm) {
             $complen = DEFLATE_BOUND_COMPLEN!($source_len);
         }
     };
