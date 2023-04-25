@@ -57,6 +57,7 @@ pub unsafe fn deflate_rle(s: *mut deflate_state, flush: c_int) -> block_state {
                     scan < strend {}
                 match_len = STD_MAX_MATCH - strend.offset_from(scan) as c_uint;
                 match_len = MIN!(match_len, (*s).lookahead);
+                match_len = MIN!(match_len, STD_MAX_MATCH);
             }
             Assert!(scan <= (*s).window.add((*s).window_size as usize).sub(1), c"wild scan");
         }
