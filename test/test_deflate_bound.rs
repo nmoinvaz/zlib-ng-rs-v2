@@ -72,6 +72,7 @@ unsafe fn estimate(param: &deflate_bound_test) {
                 param.level, param.window_size, param.mem_level, param.after_init, i);
 
             free(out_buf as *mut c_void);
+            out_buf = null_mut();
         }
 
         err = deflateEnd(&mut c_stream);
