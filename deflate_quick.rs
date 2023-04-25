@@ -112,6 +112,9 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
                             if UNLIKELY(match_len > (*s).lookahead) {
                                 match_len = (*s).lookahead;
                             }
+                            if UNLIKELY(match_len > STD_MAX_MATCH) {
+                                match_len = STD_MAX_MATCH;
+                            }
 
                             check_match(s, (*s).strstart as Pos, hash_head, match_len as c_int);
 
