@@ -7,6 +7,7 @@ use std::fmt::LowerHex;
 use z::ZSWAP64;
 use z::crc32_braid_comb_p::*;
 use z::crc32_braid_p::{N, POLY};
+use z::zconf::z_off64_t;
 
 /*
     The crc32 table source file contains tables for both 32-bit and 64-bit
@@ -82,7 +83,7 @@ unsafe fn make_crc_table() {
 unsafe fn braid(ltl: &mut [[u32; 256]], big: &mut [[z_word_t; 256]], n: usize, w: usize) {
     let (mut p, mut q): (u32, u32);
     for k in 0..w {
-        p = x2nmodp(((n * w + 3 - k) << 3) as _, 0, &*(&raw const x2n_table));
+        p = x2nmodp((n as z_off64_t * w as z_off64_t + 3 - k as z_off64_t) << 3, 0, &*(&raw const x2n_table));
         ltl[k][0] = 0;
         big[w - 1 - k][0] = 0;
         for i in 1..256 {
