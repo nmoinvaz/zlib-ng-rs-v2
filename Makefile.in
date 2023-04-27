@@ -144,6 +144,7 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	arch/x86/insert_string_sse42.rs \
 	match_tpl.rs \
 	arch/power/power_features.rs \
+	arch/riscv/riscv_features.rs \
 	arch/s390/s390_features.rs \
 	slide_hash.rs \
 	arch/arm/slide_hash_neon.rs \
