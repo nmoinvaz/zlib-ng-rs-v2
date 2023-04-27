@@ -8,6 +8,8 @@ pub use crate::arm_features::*;
 use crate::deflate::deflate_state;
 #[cfg(any(feature = "ppc_features", feature = "power_features"))]
 pub use crate::power_features::*;
+#[cfg(feature = "riscv_features")]
+pub use crate::riscv_features::*;
 #[cfg(feature = "s390_features")]
 pub use crate::s390_features::*;
 #[cfg(feature = "x86_features")]
@@ -23,6 +25,8 @@ pub struct cpu_features {
     pub power: power_cpu_features,
     #[cfg(feature = "s390_features")]
     pub s390: s390_cpu_features,
+    #[cfg(feature = "riscv_features")]
+    pub riscv: riscv_cpu_features,
 }
 
 /* adler32 */
@@ -180,4 +184,6 @@ pub unsafe fn cpu_check_features(features: *mut cpu_features) {
     power_check_features(&raw mut (*features).power);
     #[cfg(feature = "s390_features")]
     s390_check_features(&raw mut (*features).s390);
+    #[cfg(feature = "riscv_features")]
+    riscv_check_features(&raw mut (*features).riscv);
 }

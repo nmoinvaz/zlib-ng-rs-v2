@@ -187,6 +187,9 @@ mod power_features;
 #[cfg(feature = "power8_vsx_crc32")]
 #[path = "arch/power/fallback_builtins.rs"]
 mod power_builtins;
+#[cfg(feature = "riscv_features")]
+#[path = "arch/riscv/riscv_features.rs"]
+mod riscv_features;
 #[cfg(feature = "s390_features")]
 #[path = "arch/s390/s390_features.rs"]
 mod s390_features;
