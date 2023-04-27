@@ -66,6 +66,11 @@ macro(check_power8_intrinsics)
     check_target_feature(power8-vector HAVE_POWER8_INTRIN)
 endmacro()
 
+macro(check_rvv_intrinsics)
+    # Check whether compiler supports RVV
+    check_target_feature(v HAVE_RVV_INTRIN)
+endmacro()
+
 macro(check_s390_intrinsics)
     check_target_feature(vector HAVE_S390_INTRIN)
 endmacro()
