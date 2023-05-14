@@ -5,6 +5,9 @@
 
 use core::ffi::{c_char, c_int, c_long, c_uchar, c_uint, c_ulong, c_void};
 
+#[cfg(feature = "zlib_compat")]
+pub type z_size_t = usize;
+
 /* Maximum value for memLevel in deflateInit2 */
 pub const MAX_MEM_LEVEL: c_int = 9;
 
