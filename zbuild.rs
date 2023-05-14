@@ -14,10 +14,8 @@ macro_rules! PREFIX2 {
 }
 #[cfg(feature = "zlib_compat")]
 pub use crate::zutil::zlibVersion as zVersion;
-#[cfg(all(feature = "zlib_compat", windows, target_pointer_width = "64"))]
-pub type z_size_t = u64;
-#[cfg(all(feature = "zlib_compat", not(all(windows, target_pointer_width = "64"))))]
-pub type z_size_t = core::ffi::c_ulong;
+#[cfg(feature = "zlib_compat")]
+pub use crate::zconf::z_size_t;
 #[cfg(not(feature = "zlib_compat"))]
 pub use crate::zutil::zlibng_version as zVersion;
 #[cfg(not(feature = "zlib_compat"))]
