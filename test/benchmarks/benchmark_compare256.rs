@@ -73,4 +73,6 @@ pub fn register(list: &mut Vec<Benchmark>) {
     BENCHMARK_COMPARE256!(list, neon, compare256_neon, test_cpu_features.arm.has_neon);
     #[cfg(feature = "power9")]
     BENCHMARK_COMPARE256!(list, power9, compare256_power9, test_cpu_features.power.has_arch_3_00);
+    #[cfg(feature = "riscv_rvv")]
+    BENCHMARK_COMPARE256!(list, rvv, compare256_rvv, test_cpu_features.riscv.has_rvv);
 }
