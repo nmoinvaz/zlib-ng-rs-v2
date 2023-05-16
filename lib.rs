@@ -86,6 +86,9 @@ mod compare256_neon;
 #[path = "arch/power/compare256_power9.rs"]
 mod compare256_power9;
 pub mod compare256_rle;
+#[cfg(feature = "riscv_rvv")]
+#[path = "arch/riscv/compare256_rvv.rs"]
+mod compare256_rvv;
 #[cfg(all(feature = "x86_sse2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
 #[path = "arch/x86/compare256_sse2.rs"]
 mod compare256_sse2;
