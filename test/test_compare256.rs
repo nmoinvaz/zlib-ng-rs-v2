@@ -71,3 +71,5 @@ TEST_COMPARE256!(avx2, compare256_avx2, test_cpu_features.x86.has_avx2);
 TEST_COMPARE256!(neon, compare256_neon, test_cpu_features.arm.has_neon);
 #[cfg(feature = "power9")]
 TEST_COMPARE256!(power9, compare256_power9, test_cpu_features.power.has_arch_3_00);
+#[cfg(feature = "riscv_rvv")]
+TEST_COMPARE256!(rvv, compare256_rvv, test_cpu_features.riscv.has_rvv);
