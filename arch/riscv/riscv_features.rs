@@ -14,5 +14,5 @@ pub struct riscv_cpu_features {
 
 /* TODO: detect risc-v cpu info at runtime when the kernel updates hwcap or hwprobe for risc-v */
 pub unsafe fn riscv_check_features(features: *mut riscv_cpu_features) {
-    (*features).has_rvv = cfg!(all(target_feature = "v", any(target_os = "linux", target_os = "android"))) as c_int;
+    (*features).has_rvv = cfg!(all(feature = "riscv_rvv", any(target_os = "linux", target_os = "android"))) as c_int;
 }
