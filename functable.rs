@@ -211,6 +211,14 @@ unsafe fn init_functable() {
         ft.longest_match_slow = longest_match_slow_power9;
     }
 
+    // RISCV - RVV
+    #[cfg(feature = "riscv_rvv")]
+    if cf.riscv.has_rvv != 0 {
+        ft.compare256 = compare256_rvv;
+        ft.longest_match = longest_match_rvv;
+        ft.longest_match_slow = longest_match_slow_rvv;
+    }
+
     // S390
     #[cfg(feature = "s390_crc32_vx")]
     if cf.s390.has_vx != 0 {
