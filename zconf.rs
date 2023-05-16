@@ -5,9 +5,6 @@
 
 use core::ffi::{c_char, c_int, c_long, c_uchar, c_uint, c_ulong, c_void};
 
-#[cfg(feature = "zlib_compat")]
-pub type z_size_t = usize;
-
 /* Maximum value for memLevel in deflateInit2 */
 pub const MAX_MEM_LEVEL: c_int = 9;
 
@@ -71,3 +68,6 @@ pub type z_off64_t = off64_t;
 pub type z_off64_t = i64;
 #[cfg(not(any(all(feature = "_largefile64_source", any(target_os = "linux", target_os = "android")), windows)))]
 pub type z_off64_t = z_off_t;
+
+#[cfg(feature = "zlib_compat")]
+pub type z_size_t = usize;
