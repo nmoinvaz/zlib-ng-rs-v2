@@ -154,7 +154,7 @@ pub static z_errmsg: [&CStr; 10] = [ /* indexed by 2-zlib_error */
 
 #[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("z_vstring")))]
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_vstring")))]
-pub static vstring: [u8; 21] = *b" zlib-ng 2.1.0.beta1\0";
+pub static vstring: [u8; 21] = *b" zlib-ng 2.1.1.beta2\0";
 
 #[cfg(feature = "zlib_compat")]
 #[unsafe(export_name = SYMBOL!("zlibVersion"))]
