@@ -988,9 +988,7 @@ pub unsafe extern "C" fn deflateResetKeep(strm: *mut z_stream) -> i32 {
 #[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("deflateReset")))]
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_deflateReset")))]
 pub unsafe extern "C" fn deflateReset(strm: *mut z_stream) -> i32 {
-    let ret: c_int;
-
-    ret = deflateResetKeep(strm);
+    let ret: c_int = deflateResetKeep(strm);
     if ret == Z_OK {
         lm_init((*strm).state as *mut deflate_state);
     }
@@ -1246,14 +1244,11 @@ pub unsafe extern "C" fn deflateBound(strm: *mut z_stream, sourceLen: c_ulong) -
  * strm->next_out buffer and copying into it. (See also read_buf()).
  */
 pub unsafe fn flush_pending(strm: *mut z_stream) {
-    let mut len: u32;
+    let len: u32;
     let s = (*strm).state as *mut deflate_state;
 
     zng_tr_flush_bits(s);
-    len = (*s).pending;
-    if len > (*strm).avail_out {
-        len = (*strm).avail_out;
-    }
+    len = MIN!((*s).pending, (*strm).avail_out);
     if len == 0 {
         return;
     }
@@ -1695,9 +1690,7 @@ pub unsafe extern "C" fn deflateCopy(dest: *mut z_stream, source: *mut z_stream)
  */
 pub unsafe fn read_buf(strm: *mut z_stream, buf: *mut c_uchar, size: c_uint) -> c_uint {
     let state = (*strm).state as *mut deflate_state;
-    let mut len: u32 = (*strm).avail_in;
-
-    len = MIN!(len, size);
+    let len: u32 = MIN!((*strm).avail_in, size);
     if len == 0 {
         return 0;
     }
@@ -1839,11 +1832,9 @@ pub unsafe fn fill_window(s: *mut deflate_state) {
             } else if str >= 1 {
                 ((*s).quick_insert_string)(s, str + 2 - STD_MIN_MATCH);
             }
-            let count: c_uint;
+            let mut count: c_uint = (*s).insert;
             if UNLIKELY((*s).lookahead == 1) {
-                count = (*s).insert - 1;
-            } else {
-                count = (*s).insert;
+                count -= 1;
             }
             if count > 0 {
                 ((*s).insert_string)(s, str, count);
@@ -1924,8 +1915,6 @@ pub unsafe extern "C" fn zng_deflateSetParams(strm: *mut z_stream, params: *mut 
     let mut version_error: bool = false;
     let mut buf_error: bool = false;
     let mut stream_error: bool = false;
-    let ret: c_int;
-    let val: c_int;
 
     /* Initialize the statuses. */
     for i in 0..count {
@@ -1968,8 +1957,8 @@ pub unsafe extern "C" fn zng_deflateSetParams(strm: *mut z_stream, params: *mut 
 
     /* Apply changes, remember if there were errors. */
     if !new_level.is_null() || !new_strategy.is_null() {
-        ret = deflateParams(strm, if new_level.is_null() { (*s).level } else { *((*new_level).buf as *mut c_int) },
-                            if new_strategy.is_null() { (*s).strategy } else { *((*new_strategy).buf as *mut c_int) });
+        let ret: c_int = deflateParams(strm, if new_level.is_null() { (*s).level } else { *((*new_level).buf as *mut c_int) },
+                                       if new_strategy.is_null() { (*s).strategy } else { *((*new_strategy).buf as *mut c_int) });
         if ret != Z_OK {
             if !new_level.is_null() {
                 (*new_level).status = Z_STREAM_ERROR;
@@ -1981,7 +1970,7 @@ pub unsafe extern "C" fn zng_deflateSetParams(strm: *mut z_stream, params: *mut 
         }
     }
     if !new_reproducible.is_null() {
-        val = *((*new_reproducible).buf as *mut c_int);
+        let val: c_int = *((*new_reproducible).buf as *mut c_int);
         if DEFLATE_CAN_SET_REPRODUCIBLE!(strm, val) {
             (*s).reproducible = val;
         } else {
