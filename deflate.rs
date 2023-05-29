@@ -63,14 +63,15 @@ pub const BIT_BUF_SIZE: u32 = 64;
 pub const END_BLOCK: usize = 256;
 /* end of block literal code */
 
-pub const INIT_STATE: c_int = 42;    /* zlib header -> BUSY_STATE */
-pub const GZIP_STATE: c_int = 57;    /* gzip header -> BUSY_STATE | EXTRA_STATE */
-pub const EXTRA_STATE: c_int = 69;   /* gzip extra block -> NAME_STATE */
-pub const NAME_STATE: c_int = 73;    /* gzip file name -> COMMENT_STATE */
-pub const COMMENT_STATE: c_int = 91; /* gzip comment -> HCRC_STATE */
-pub const HCRC_STATE: c_int = 103;   /* gzip header CRC -> BUSY_STATE */
-pub const BUSY_STATE: c_int = 113;   /* deflate -> FINISH_STATE */
-pub const FINISH_STATE: c_int = 666; /* stream complete */
+pub const INIT_STATE: c_int = 1;    /* zlib header -> BUSY_STATE */
+pub const GZIP_STATE: c_int = 4;    /* gzip header -> BUSY_STATE | EXTRA_STATE */
+pub const EXTRA_STATE: c_int = 5;   /* gzip extra block -> NAME_STATE */
+pub const NAME_STATE: c_int = 6;    /* gzip file name -> COMMENT_STATE */
+pub const COMMENT_STATE: c_int = 7; /* gzip comment -> HCRC_STATE */
+pub const HCRC_STATE: c_int = 8;    /* gzip header CRC -> BUSY_STATE */
+pub const BUSY_STATE: c_int = 2;    /* deflate -> FINISH_STATE */
+pub const FINISH_STATE: c_int = 3;  /* stream complete */
+pub const MAX_STATE: c_int = if cfg!(not(feature = "no_gzip")) { HCRC_STATE } else { FINISH_STATE };
 /* Stream status */
 
 pub const HASH_BITS: u32 = 16;            /* log2(HASH_SIZE) */
@@ -834,15 +835,7 @@ unsafe fn deflateStateCheck(strm: *mut z_stream) -> bool {
         return true;
     }
     s = (*strm).state as *mut deflate_state;
-    if s.is_null() || (*s).strm != strm || ((*s).status != INIT_STATE &&
-                                            !(cfg!(not(feature = "no_gzip")) &&
-                                              ((*s).status == GZIP_STATE ||
-                                               (*s).status == EXTRA_STATE ||
-                                               (*s).status == NAME_STATE ||
-                                               (*s).status == COMMENT_STATE ||
-                                               (*s).status == HCRC_STATE)) &&
-                                            (*s).status != BUSY_STATE &&
-                                            (*s).status != FINISH_STATE) {
+    if s.is_null() || (*s).strm != strm || ((*s).status < INIT_STATE || (*s).status > MAX_STATE) {
         return true;
     }
     false
