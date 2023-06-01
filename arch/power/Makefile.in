@@ -8,5 +8,5 @@ mostlyclean: clean
 clean:
 	rm -f *~
 
-distclean:
+distclean: clean
 	rm -f Makefile
