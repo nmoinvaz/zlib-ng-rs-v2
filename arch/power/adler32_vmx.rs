@@ -1,6 +1,6 @@
 /* adler32_vmx.rs -- compute the Adler-32 checksum of a data stream
  * Copyright (C) 1995-2011 Mark Adler
- * Copyright (C) 2017-2021 Mika T. Lindqvist <postmaster@raasu.org>
+ * Copyright (C) 2017-2023 Mika T. Lindqvist <postmaster@raasu.org>
  * Copyright (C) 2021 Adam Stylinski <kungfujesus06@gmail.com>
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
@@ -29,11 +29,7 @@ unsafe fn vmx_accum32(s: &mut aligned16<[u32; 16]>, mut buf: *const u8, len: usi
     static t3: aligned16<[u8; 16]> = aligned16([16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1]);
 
     let adacc: aligned16<[u32; 4]> = aligned16([s.0[0], 0, 0, 0]);
-    /* The pair moves by one element, which goes the other way on little endian. */
-    #[cfg(target_endian = "big")]
     let s2acc: aligned16<[u32; 4]> = aligned16([s.0[1], 0, 0, 0]);
-    #[cfg(target_endian = "little")]
-    let s2acc: aligned16<[u32; 4]> = aligned16([0, s.0[0], s.0[1], 0]);
 
     let num_iter: usize = len / 4;
     let rem: usize = len & 3;
