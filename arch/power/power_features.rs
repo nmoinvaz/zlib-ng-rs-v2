@@ -61,9 +61,11 @@ pub unsafe fn power_check_features(features: *mut power_cpu_features) {
         #[cfg(not(target_os = "freebsd"))]
         let hwcap2: c_ulong = getauxval(AT_HWCAP2);
 
+        #[cfg(feature = "power8_vsx")]
         if hwcap2 & PPC_FEATURE2_ARCH_2_07 != 0 {
             (*features).has_arch_2_07 = 1;
         }
+        #[cfg(feature = "power9")]
         if hwcap2 & PPC_FEATURE2_ARCH_3_00 != 0 {
             (*features).has_arch_3_00 = 1;
         }
