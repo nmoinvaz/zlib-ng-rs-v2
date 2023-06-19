@@ -170,6 +170,8 @@ pub use crate::slide_hash_neon::slide_hash_neon;
 pub use crate::slide_hash_vmx::slide_hash_vmx;
 #[cfg(feature = "power8_vsx")]
 pub use crate::slide_hash_power8::slide_hash_power8;
+#[cfg(feature = "riscv_rvv")]
+pub use crate::slide_hash_rvv::slide_hash_rvv;
 #[cfg(feature = "x86_avx2")]
 pub use crate::slide_hash_avx2::slide_hash_avx2;
 
