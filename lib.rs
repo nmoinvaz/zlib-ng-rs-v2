@@ -207,6 +207,9 @@ mod slide_hash_neon;
 #[cfg(feature = "power8_vsx")]
 #[path = "arch/power/slide_hash_power8.rs"]
 mod slide_hash_power8;
+#[cfg(feature = "riscv_rvv")]
+#[path = "arch/riscv/slide_hash_rvv.rs"]
+mod slide_hash_rvv;
 #[cfg(feature = "x86_sse2")]
 #[path = "arch/x86/slide_hash_sse2.rs"]
 mod slide_hash_sse2;
