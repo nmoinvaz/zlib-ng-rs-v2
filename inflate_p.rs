@@ -271,6 +271,11 @@ pub unsafe fn chunkcopy_safe(mut out: *mut u8, mut from: *mut u8, mut len: u64, 
         return out.wrapping_add(len as usize);
     }
 
+    /* Complete overlap: Source == destination */
+    if out == from {
+        return out.wrapping_add(len as usize);
+    }
+
     /* We are emulating a self-modifying copy loop here. To do this in a way that doesn't produce undefined behavior,
      * we have to get a bit clever. First if the overlap is such that src falls between dst and dst+len, we can do the
      * initial bulk memcpy of the nonoverlapping region. Then, we can leverage the size of this to determine the safest
