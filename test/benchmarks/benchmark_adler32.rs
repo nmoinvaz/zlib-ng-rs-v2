@@ -71,6 +71,9 @@ pub fn register(list: &mut Vec<Benchmark>) {
     #[cfg(feature = "power8_vsx")]
     BENCHMARK_ADLER32!(list, power8, adler32_power8, test_cpu_features.power.has_arch_2_07);
 
+    #[cfg(feature = "riscv_rvv")]
+    BENCHMARK_ADLER32!(list, rvv, adler32_rvv, test_cpu_features.riscv.has_rvv);
+
     #[cfg(feature = "x86_ssse3")]
     BENCHMARK_ADLER32!(list, ssse3, adler32_ssse3, test_cpu_features.x86.has_ssse3);
     #[cfg(feature = "x86_avx2")]
