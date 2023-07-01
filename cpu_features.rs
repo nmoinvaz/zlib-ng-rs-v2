@@ -37,6 +37,8 @@ pub use crate::adler32::adler32_c;
 pub use crate::adler32_neon::adler32_neon;
 #[cfg(feature = "ppc_vmx")]
 pub use crate::adler32_vmx::adler32_vmx;
+#[cfg(feature = "riscv_rvv")]
+pub use crate::adler32_rvv::adler32_rvv;
 #[cfg(feature = "x86_ssse3")]
 pub use crate::adler32_ssse3::adler32_ssse3;
 #[cfg(feature = "x86_avx2")]
