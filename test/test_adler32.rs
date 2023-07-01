@@ -364,6 +364,8 @@ TEST_ADLER32!(neon, adler32_neon, test_cpu_features.arm.has_neon);
 TEST_ADLER32!(power8, adler32_power8, test_cpu_features.power.has_arch_2_07);
 #[cfg(all(feature = "ppc_vmx", not(any(feature = "arm_neon", feature = "power8_vsx"))))]
 TEST_ADLER32!(vmx, adler32_vmx, test_cpu_features.power.has_altivec);
+#[cfg(all(feature = "riscv_rvv", not(any(feature = "arm_neon", feature = "power8_vsx", feature = "ppc_vmx"))))]
+TEST_ADLER32!(rvv, adler32_rvv, test_cpu_features.riscv.has_rvv);
 
 #[cfg(feature = "x86_ssse3")]
 TEST_ADLER32!(ssse3, adler32_ssse3, test_cpu_features.x86.has_ssse3);
