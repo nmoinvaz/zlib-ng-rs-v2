@@ -214,6 +214,7 @@ unsafe fn init_functable() {
     // RISCV - RVV
     #[cfg(feature = "riscv_rvv")]
     if cf.riscv.has_rvv != 0 {
+        ft.adler32 = adler32_rvv;
         ft.compare256 = compare256_rvv;
         ft.longest_match = longest_match_rvv;
         ft.longest_match_slow = longest_match_slow_rvv;
