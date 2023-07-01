@@ -40,6 +40,9 @@ mod adler32_neon;
 #[cfg(feature = "power8_vsx")]
 #[path = "arch/power/adler32_power8.rs"]
 mod adler32_power8;
+#[cfg(feature = "riscv_rvv")]
+#[path = "arch/riscv/adler32_rvv.rs"]
+mod adler32_rvv;
 #[cfg(feature = "x86_sse42")]
 #[path = "arch/x86/adler32_sse42.rs"]
 mod adler32_sse42;

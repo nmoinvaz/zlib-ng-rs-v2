@@ -91,6 +91,10 @@ pub fn register(list: &mut Vec<Benchmark>) {
     //BENCHMARK_ADLER32_COPY!(list, power8_inline_copy, adler32_fold_copy_power8, test_cpu_features.power.has_arch_2_07);
     BENCHMARK_ADLER32_BASELINE_COPY!(list, power8, adler32_power8, test_cpu_features.power.has_arch_2_07);
 
+    #[cfg(feature = "riscv_rvv")]
+    //BENCHMARK_ADLER32_COPY!(list, rvv, adler32_rvv, test_cpu_features.riscv.has_rvv);
+    BENCHMARK_ADLER32_BASELINE_COPY!(list, rvv, adler32_rvv, test_cpu_features.riscv.has_rvv);
+
     #[cfg(feature = "x86_sse42")]
     {
         BENCHMARK_ADLER32_BASELINE_COPY!(list, sse42_baseline, adler32_ssse3, test_cpu_features.x86.has_ssse3);
