@@ -45,6 +45,8 @@ pub unsafe fn adler32_rvv(mut adler: u32, mut buf: *const u8, len: usize) -> u32
      * move the data into the 32-bit accumulator at the last iteration.
      */
     let block_size: usize = (256 / vl) * vl;
+    let nmax_limit: usize = NMAX as usize / block_size;
+    let cnt: usize = 0;
     let (sum2_sum, adler_sum): (usize, usize);
 
     /* v4 is v_buf32_accu, v8 is v_adler32_prev_accu, v2 is v_buf16_accu and v1 is v_buf8 */
@@ -74,11 +76,16 @@ pub unsafe fn adler32_rvv(mut adler: u32, mut buf: *const u8, len: usize) -> u32
         "vsetvli zero, {vl}, e16, m2, ta, ma",
         "vwaddu.wv v4, v4, v2",
         "sub {left}, {left}, {block_size}",
-        "bgeu {left}, {block_size}, 2b",
-        "4:",
+        /* do modulo once each block of NMAX size */
+        "addi {cnt}, {cnt}, 1",
+        "bltu {cnt}, {nmax_limit}, 7f",
         "vsetvli zero, {vl}, e32, m4, ta, ma",
         "vremu.vx v8, v8, {base}",
-
+        "li {cnt}, 0",
+        "7:",
+        "bgeu {left}, {block_size}, 2b",
+        "4:",
+        /* the left len <= 256 now, we can use 16-bit accum safetly */
         "vsetvli zero, {vl}, e16, m2, ta, ma",
         "vmv.v.x v2, zero",
         "mv {res}, {left}",
@@ -97,6 +104,7 @@ pub unsafe fn adler32_rvv(mut adler: u32, mut buf: *const u8, len: usize) -> u32
         "divu {res}, {res}, {vl}",
         "vsetvli zero, {vl}, e32, m4, ta, ma",
         "vmacc.vx v8, {res}, v4",
+        "vremu.vx v8, v8, {base}",
         "vsetvli zero, {vl}, e16, m2, ta, ma",
         "vwaddu.wv v4, v4, v2",
 
@@ -121,6 +129,8 @@ pub unsafe fn adler32_rvv(mut adler: u32, mut buf: *const u8, len: usize) -> u32
         block_size = in(reg) block_size,
         steps = in(reg) block_size / vl,
         base = in(reg) BASE as usize,
+        nmax_limit = in(reg) nmax_limit,
+        cnt = inout(reg) cnt => _,
         left = inout(reg) left,
         buf = inout(reg) buf,
         subprob = out(reg) _,
