@@ -69,6 +69,8 @@ macro_rules! BENCHMARK_SLIDEHASH {
 pub fn register(list: &mut Vec<Benchmark>) {
     BENCHMARK_SLIDEHASH!(list, c, slide_hash_c, 1);
 
+    #[cfg(feature = "arm_simd")]
+    BENCHMARK_SLIDEHASH!(list, armv6, slide_hash_armv6, test_cpu_features.arm.has_simd);
     #[cfg(feature = "arm_neon")]
     BENCHMARK_SLIDEHASH!(list, neon, slide_hash_neon, test_cpu_features.arm.has_neon);
     #[cfg(feature = "power8_vsx")]
