@@ -6,6 +6,11 @@ macro(check_acle_compiler_flag)
     check_target_feature(crc HAVE_ACLE_FLAG)
 endmacro()
 
+macro(check_armv6_compiler_flag)
+    # Check whether compiler supports ARMv6 inline asm
+    check_target_feature(v6 HAVE_ARMV6_INLINE_ASM)
+endmacro()
+
 macro(check_avx512_intrinsics)
     # Check whether compiler supports AVX512 intrinsics
     check_target_feature(avx512f,avx512dq,avx512bw,avx512vl,bmi2 HAVE_AVX512_INTRIN)
