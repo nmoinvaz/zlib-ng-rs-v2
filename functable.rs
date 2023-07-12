@@ -160,6 +160,11 @@ unsafe fn init_functable() {
         ft.crc32_fold_reset = crc32_fold_vpclmulqdq_reset;
     }
 
+    // ARM - SIMD
+    #[cfg(feature = "arm_simd")]
+    if cfg!(feature = "arm_nocheck_simd") || cf.arm.has_simd != 0 {
+        ft.slide_hash = slide_hash_armv6;
+    }
     // ARM - NEON
     #[cfg(feature = "arm_neon")]
     if cfg!(feature = "arm_nocheck_neon") || cf.arm.has_neon != 0 {
