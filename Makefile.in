@@ -150,6 +150,8 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	arch/riscv/riscv_features.rs \
 	arch/s390/s390_features.rs \
 	slide_hash.rs \
+	arch/arm/acle_intrins.rs \
+	arch/arm/slide_hash_armv6.rs \
 	arch/arm/slide_hash_neon.rs \
 	arch/x86/slide_hash_avx2.rs \
 	arch/power/slide_hash_power8.rs \

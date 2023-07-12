@@ -166,6 +166,8 @@ pub type slide_hash_func = unsafe fn(s: *mut deflate_state);
 pub use crate::slide_hash::slide_hash_c;
 #[cfg(feature = "x86_sse2")]
 pub use crate::slide_hash_sse2::slide_hash_sse2;
+#[cfg(feature = "arm_simd")]
+pub use crate::slide_hash_armv6::slide_hash_armv6;
 #[cfg(feature = "arm_neon")]
 pub use crate::slide_hash_neon::slide_hash_neon;
 #[cfg(feature = "ppc_vmx")]

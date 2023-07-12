@@ -77,6 +77,7 @@ buildaltivec=1
 buildpower8=1
 buildpower9=1
 buildneon=1
+buildarmv6=1
 acleflag=
 neonflag=
 builddfltccdeflate=0
@@ -113,6 +114,7 @@ case "$1" in
       echo '    [--without-new-strategies]  Compiles without using new additional deflate strategies' | tee -a configure.log
       echo '    [--without-acle]            Compiles without ARM C Language Extensions' | tee -a configure.log
       echo '    [--without-neon]            Compiles without ARM Neon SIMD instruction set' | tee -a configure.log
+      echo '    [--without-armv6]           Compiles without ARMv6 SIMD instruction set' | tee -a configure.log
       echo '    [--without-altivec]         Compiles without PPC AltiVec support' | tee -a configure.log
       echo '    [--without-power8]          Compiles without Power8 instruction set' | tee -a configure.log
       echo '    [--with-dfltcc-deflate]     Use DEFLATE CONVERSION CALL instruction for compression on IBM Z' | tee -a configure.log
@@ -144,6 +146,7 @@ case "$1" in
     --without-vpclmulqdq) buildvpclmulqdq=0; shift;;
     --without-acle) buildacle=0; shift;;
     --without-neon) buildneon=0; shift;;
+    --without-armv6) buildarmv6=0; shift;;
     --without-altivec) buildaltivec=0; shift;;
     --without-power8) buildpower8=0; shift;;
     --without-power9) buildpower9=0; shift;;
@@ -640,6 +643,26 @@ EOF
   fi
 }
 
+check_armv6_intrinsics() {
+  # Check whether compiler supports ARMv6 inline asm
+  cat > ztest$$.rs <<EOF
+#[no_mangle]
+pub fn f(a: u32, b: u32) -> u32 {
+    let c: u32;
+    unsafe { std::arch::asm!("uqsub16 {}, {}, {}", out(reg) c, in(reg) a, in(reg) b) };
+    c
+}
+fn main() {}
+EOF
+  if try ${RUSTC-rustc} ztest$$.rs; then
+    echo "Checking for ARMv6 inline assembly ... Yes." | tee -a configure.log
+    HAVE_ARMV6_INLINE_ASM=1
+  else
+    echo "Checking for ARMv6 inline assembly ... No." | tee -a configure.log
+    HAVE_ARMV6_INLINE_ASM=0
+  fi
+}
+
 check_pclmulqdq_intrinsics() {
   # Check whether compiler supports PCLMULQDQ intrinsics
   cat > ztest$$.rs <<EOF
@@ -1046,6 +1069,14 @@ EOF
         if test $NEON_HAS_LD4 -eq 1; then
           CARGOFLAGS="$CARGOFLAGS --features arm_neon_hasld4"
         fi
+      fi
+    fi
+
+    if test $buildarmv6 -eq 1; then
+      check_armv6_intrinsics
+
+      if test $HAVE_ARMV6_INLINE_ASM -eq 1; then
+        CARGOFLAGS="$CARGOFLAGS --features arm_simd"
       fi
     fi
 
