@@ -7,6 +7,8 @@ use core::ffi::c_int;
 use core::ffi::c_ulong;
 #[cfg(target_vendor = "apple")]
 use core::ffi::{c_char, c_void};
+#[cfg(all(any(target_os = "linux", target_os = "android"), target_arch = "arm"))]
+use core::ffi::CStr;
 #[cfg(target_vendor = "apple")]
 use core::ptr::null_mut;
 
@@ -14,6 +16,8 @@ use core::ptr::null_mut;
 unsafe extern "C" {
     fn getauxval(r#type: c_ulong) -> c_ulong;
 }
+#[cfg(all(any(target_os = "linux", target_os = "android"), target_arch = "arm"))]
+const AT_PLATFORM: c_ulong = 15;
 #[cfg(any(target_os = "linux", target_os = "android"))]
 const AT_HWCAP: c_ulong = 16;
 #[cfg(any(target_os = "linux", target_os = "android"))]
@@ -88,7 +92,23 @@ unsafe fn arm_has_neon() -> c_int {
     return cfg!(feature = "arm_nocheck_neon") as c_int;
 }
 
+/* AArch64 does not have ARMv6 SIMD. */
+#[cfg(not(any(target_arch = "aarch64", target_arch = "arm64ec")))]
+#[inline]
+unsafe fn arm_has_simd() -> c_int {
+    #[cfg(any(target_os = "linux", target_os = "android"))]
+    {
+        let platform: &[u8] = CStr::from_ptr(getauxval(AT_PLATFORM) as *const _).to_bytes();
+        return (platform.starts_with(b"v6l") ||
+            platform.starts_with(b"v7l") ||
+            platform.starts_with(b"v8l")) as c_int;
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "android")))]
+    return cfg!(feature = "arm_nocheck_simd") as c_int;
+}
+
 pub struct arm_cpu_features {
+    pub has_simd: c_int,
     pub has_neon: c_int,
     pub has_crc32: c_int,
 }
@@ -96,10 +116,12 @@ pub struct arm_cpu_features {
 pub unsafe fn arm_check_features(features: *mut arm_cpu_features) {
     #[cfg(any(target_arch = "aarch64", target_arch = "arm64ec"))]
     {
+        (*features).has_simd = 0; /* never available */
         (*features).has_neon = 1; /* always available */
     }
     #[cfg(not(any(target_arch = "aarch64", target_arch = "arm64ec")))]
     {
+        (*features).has_simd = arm_has_simd();
         (*features).has_neon = arm_has_neon();
     }
     (*features).has_crc32 = arm_has_crc32();
