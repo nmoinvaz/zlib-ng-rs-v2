@@ -9,6 +9,9 @@ pub mod zbuild;
 #[macro_use]
 pub mod zutil;
 
+#[cfg(feature = "arm_simd")]
+#[path = "arch/arm/acle_intrins.rs"]
+mod acle_intrins;
 #[macro_use]
 mod adler32_p;
 mod adler32;
@@ -201,6 +204,9 @@ mod riscv_features;
 #[path = "arch/s390/s390_features.rs"]
 mod s390_features;
 mod slide_hash;
+#[cfg(feature = "arm_simd")]
+#[path = "arch/arm/slide_hash_armv6.rs"]
+mod slide_hash_armv6;
 #[cfg(feature = "x86_avx2")]
 #[path = "arch/x86/slide_hash_avx2.rs"]
 mod slide_hash_avx2;
