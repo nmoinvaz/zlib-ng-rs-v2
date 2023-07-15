@@ -5,7 +5,7 @@
  *
 */
 
-#[cfg(target_arch = "aarch64")]
+#[cfg(any(target_arch = "aarch64", target_arch = "arm64ec"))]
 pub use core::arch::aarch64::*;
 #[cfg(target_arch = "arm")]
 use core::arch::asm;
@@ -51,7 +51,7 @@ pub unsafe fn crc32_acle(crc: u32, mut buf: *const u8, mut len: usize) -> u32 {
         buf4 = buf as *const u32;
     }
 
-    #[cfg(target_arch = "aarch64")]
+    #[cfg(any(target_arch = "aarch64", target_arch = "arm64ec"))]
     {
         let mut buf8: *const u64;
 
@@ -92,7 +92,7 @@ pub unsafe fn crc32_acle(crc: u32, mut buf: *const u8, mut len: usize) -> u32 {
 
         buf = buf2 as *const c_uchar;
     }
-    #[cfg(not(target_arch = "aarch64"))]
+    #[cfg(not(any(target_arch = "aarch64", target_arch = "arm64ec")))]
     {
         if len == 0 {
             c = !c;
