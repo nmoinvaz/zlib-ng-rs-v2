@@ -9,12 +9,12 @@
  */
 
 use crate::deflate::*;
-#[cfg(target_arch = "aarch64")]
+#[cfg(any(target_arch = "aarch64", target_arch = "arm64ec"))]
 use crate::neon_intrins::*;
 use core::ffi::c_uint;
 
 /* SIMD version of hash_chain rebase */
-#[cfg(target_arch = "aarch64")]
+#[cfg(any(target_arch = "aarch64", target_arch = "arm64ec"))]
 #[inline(always)]
 unsafe fn slide_hash_chain(mut table: *mut Pos, entries: u32, wsize: u16) {
     let v: uint16x8_t;
