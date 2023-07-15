@@ -70,7 +70,7 @@ unsafe fn arm_has_crc32() -> c_int {
 }
 
 /* AArch64 has neon. */
-#[cfg(not(target_arch = "aarch64"))]
+#[cfg(not(any(target_arch = "aarch64", target_arch = "arm64ec")))]
 #[inline]
 unsafe fn arm_has_neon() -> c_int {
     #[cfg(all(any(target_os = "linux", target_os = "android"), feature = "arm_auxv_has_neon"))]
@@ -94,11 +94,11 @@ pub struct arm_cpu_features {
 }
 
 pub unsafe fn arm_check_features(features: *mut arm_cpu_features) {
-    #[cfg(target_arch = "aarch64")]
+    #[cfg(any(target_arch = "aarch64", target_arch = "arm64ec"))]
     {
         (*features).has_neon = 1; /* always available */
     }
-    #[cfg(not(target_arch = "aarch64"))]
+    #[cfg(not(any(target_arch = "aarch64", target_arch = "arm64ec")))]
     {
         (*features).has_neon = arm_has_neon();
     }

@@ -6,7 +6,7 @@
 use crate::deflate::*;
 use crate::fallback_builtins::ctzll;
 use crate::match_tpl::*;
-#[cfg(target_arch = "aarch64")]
+#[cfg(any(target_arch = "aarch64", target_arch = "arm64ec"))]
 use crate::neon_intrins::*;
 use crate::zutil::*;
 use crate::zutil_p::*;
