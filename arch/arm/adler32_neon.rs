@@ -7,14 +7,14 @@
  */
 
 use crate::adler32_p::*;
-#[cfg(target_arch = "aarch64")]
+#[cfg(any(target_arch = "aarch64", target_arch = "arm64ec"))]
 use crate::neon_intrins::*;
 use core::ffi::{c_int, c_uint};
 
 #[repr(C, align(16))]
 struct aligned16<T>(T);
 
-#[cfg(target_arch = "aarch64")]
+#[cfg(any(target_arch = "aarch64", target_arch = "arm64ec"))]
 unsafe fn NEON_accum32(s: &mut [u32; 2], mut buf: *const u8, len: usize) {
     static taps: aligned16<[u16; 64]> = aligned16([
         64, 63, 62, 61, 60, 59, 58, 57,
