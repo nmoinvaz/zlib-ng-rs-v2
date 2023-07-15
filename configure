@@ -611,7 +611,7 @@ check_neon_ld4_intrinsics() {
   cat > ztest$$.rs <<EOF
 #[cfg(target_arch = "arm")]
 use std::arch::arm::*;
-#[cfg(target_arch = "aarch64")]
+#[cfg(any(target_arch = "aarch64", target_arch = "arm64ec"))]
 use std::arch::aarch64::*;
 fn main() {
     let stack_var = [0i32; 16];
