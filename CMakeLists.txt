@@ -137,6 +137,7 @@ if(WITH_GZFILEOP)
     add_feature(with_gzfileop)
 endif()
 
+# Set native march/mcpu
 if(WITH_NATIVE_INSTRUCTIONS)
     set(NATIVEFLAG "-C target-cpu=native")
     string(APPEND CMAKE_Rust_FLAGS " ${NATIVEFLAG}")
