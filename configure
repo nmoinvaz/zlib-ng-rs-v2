@@ -892,18 +892,10 @@ EOF
   fi
 }
 
-case "$ARCH" in
-  i386 | i486 | i586 | i686 | x86_64)
-    # Enable deflate_medium at level 1
-    if test $without_new_strategies -eq 1; then
-      CARGOFLAGS="$CARGOFLAGS --features no_quick_strategy"
-    fi
-    # Enable deflate_medium at level 4-6
-    if test $without_new_strategies -eq 1; then
-      CARGOFLAGS="$CARGOFLAGS --features no_medium_strategy"
-    fi
-    ;;
-esac
+# Check whether to disable deflate_medium and deflate_quick
+if test $without_new_strategies -eq 1; then
+  CARGOFLAGS="$CARGOFLAGS --features no_quick_strategy,no_medium_strategy"
+fi
 
 ARCHDIR=arch/generic
 
