@@ -811,25 +811,7 @@ EOF
 }
 
 check_sse42_intrinsics() {
-  # Check whether compiler supports SSE4 CRC inline asm
-  cat > ztest$$.rs <<EOF
-use std::arch::asm;
-fn main() {
-    let val: u32 = 0;
-    let mut h: u32 = 0;
-    unsafe { asm!("crc32 {0:e}, {1:e}", inout(reg) h, in(reg) val) };
-    std::process::exit(h as i32);
-}
-EOF
-  if try ${RUSTC-rustc} ztest$$.rs; then
-    echo "Checking for SSE4.2 CRC inline assembly ... Yes." | tee -a configure.log
-    HAVE_SSE42CRC_INLINE_ASM=1
-  else
-    echo "Checking for SSE4.2 CRC inline assembly ... No." | tee -a configure.log
-    HAVE_SSE42CRC_INLINE_ASM=0
-  fi
-
-  # Check whether compiler supports SSE4.2 CRC intrinsics
+  # Check whether compiler supports SSE4.2 intrinsics
   cat > ztest$$.rs <<EOF
 #[cfg(target_arch = "x86")]
 use std::arch::x86::*;
@@ -837,18 +819,18 @@ use std::arch::x86::*;
 use std::arch::x86_64::*;
 #[target_feature(enable = "sse4.2")]
 fn crc() {
-    let _crc = _mm_crc32_u8(0, b'c');
+    let _crc = _mm_crc32_u32(0, b'c' as u32);
 }
 fn main() {
     unsafe { crc() };
 }
 EOF
   if native_has sse4.2 && try ${RUSTC-rustc} ztest$$.rs; then
-    echo "Checking for SSE4.2 CRC intrinsics ... Yes." | tee -a configure.log
-    HAVE_SSE42CRC_INTRIN=1
+    echo "Checking for SSE4.2 intrinsics ... Yes." | tee -a configure.log
+    HAVE_SSE42_INTRIN=1
   else
-    echo "Checking for SSE4.2 CRC intrinsics ... No." | tee -a configure.log
-    HAVE_SSE42CRC_INTRIN=0
+    echo "Checking for SSE4.2 intrinsics ... No." | tee -a configure.log
+    HAVE_SSE42_INTRIN=0
   fi
 }
 
@@ -945,12 +927,8 @@ i386 | i486 | i586 | i686 | x86_64)
 
     check_sse42_intrinsics
 
-    if test $HAVE_SSE42CRC_INTRIN -eq 1 || test $HAVE_SSE42CRC_INLINE_ASM -eq 1; then
+    if test $HAVE_SSE42_INTRIN -eq 1; then
       CARGOFLAGS="$CARGOFLAGS --features x86_sse42"
-
-      if test $HAVE_SSE42CRC_INTRIN -eq 1; then
-        CARGOFLAGS="$CARGOFLAGS --features x86_sse42_crc_intrin"
-      fi
     fi
 
     check_sse2_intrinsics
