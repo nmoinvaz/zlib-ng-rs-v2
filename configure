@@ -273,12 +273,7 @@ Darwin* | darwin*)
            SHAREDTARGET=$SHAREDLIBV
            SHAREDLIBM=${LIBNAME}.$VER1$shared_ext
            LDSHARED=${LDSHARED-"$CARGO rustc --crate-type cdylib"}
-           case ${libdir} in
-           /*)
-               LDSHAREDFLAGS="-Clink-arg=-Wl,-install_name,$libdir/$SHAREDLIBM,-compatibility_version,$VER1,-current_version,$VER3" ;;
-           *)
-               LDSHAREDFLAGS="-Clink-arg=-Wl,-install_name,@rpath/$libdir/$SHAREDLIBM,-compatibility_version,$VER1,-current_version,$VER3" ;;
-           esac;;
+           LDSHAREDFLAGS="-Clink-arg=-Wl,-install_name,@rpath/$SHAREDLIBM,-compatibility_version,$VER1,-current_version,$VER3";;
 *)             LDSHARED=${LDSHARED-"$CARGO rustc --crate-type cdylib"}
            LDSHAREDFLAGS="";;
 esac
