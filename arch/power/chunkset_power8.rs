@@ -7,6 +7,7 @@ use crate::inffast_tpl::*;
 use crate::inflate::{inflate_mode::*, *};
 use crate::inflate_p::*;
 use crate::inftrees::*;
+use crate::zmemory::*;
 use crate::zutil::*;
 use core::ffi::{c_uchar, c_uint};
 use core::mem::transmute;
@@ -19,23 +20,17 @@ const CHUNK_SIZE: usize = 16;
 
 #[inline(always)]
 unsafe fn chunkmemset_2(from: *mut u8, chunk: &mut chunk_t) {
-    let mut tmp: u16 = 0;
-    copy_nonoverlapping(from, &raw mut tmp as *mut u8, size_of_val(&tmp));
-    *chunk = transmute([tmp; 8]);
+    *chunk = transmute([zng_memread_2(from); 8]);
 }
 
 #[inline(always)]
 unsafe fn chunkmemset_4(from: *mut u8, chunk: &mut chunk_t) {
-    let mut tmp: u32 = 0;
-    copy_nonoverlapping(from, &raw mut tmp as *mut u8, size_of_val(&tmp));
-    *chunk = transmute([tmp; 4]);
+    *chunk = transmute([zng_memread_4(from); 4]);
 }
 
 #[inline(always)]
 unsafe fn chunkmemset_8(from: *mut u8, chunk: &mut chunk_t) {
-    let mut tmp: u64 = 0;
-    copy_nonoverlapping(from, &raw mut tmp as *mut u8, size_of_val(&tmp));
-    *chunk = transmute([tmp; 2]);
+    *chunk = transmute([zng_memread_8(from); 2]);
 }
 
 #[inline(always)]

@@ -7,6 +7,7 @@ use crate::inffast_tpl::*;
 use crate::inflate::{inflate_mode::*, *};
 use crate::inflate_p::*;
 use crate::inftrees::*;
+use crate::zmemory::*;
 use crate::zutil::*;
 use core::ffi::{c_uchar, c_uint};
 use core::ptr::copy_nonoverlapping;
@@ -17,24 +18,23 @@ const CHUNK_SIZE: usize = 8;
 
 #[inline(always)]
 unsafe fn chunkmemset_4(from: *mut u8, chunk: &mut chunk_t) {
-    let dest: *mut u8 = chunk as *mut chunk_t as *mut u8;
-    copy_nonoverlapping(from, dest, size_of::<u32>());
-    copy_nonoverlapping(from, dest.add(4), size_of::<u32>());
+    let tmp: u32 = zng_memread_4(from);
+    *chunk = tmp as chunk_t | ((tmp as chunk_t) << 32);
 }
 
 #[inline(always)]
 unsafe fn chunkmemset_8(from: *mut u8, chunk: &mut chunk_t) {
-    copy_nonoverlapping(from, chunk as *mut chunk_t as *mut u8, size_of::<u64>());
+    *chunk = zng_memread_8(from);
 }
 
 #[inline(always)]
 unsafe fn loadchunk(s: *const u8, chunk: &mut chunk_t) {
-    copy_nonoverlapping(s, chunk as *mut chunk_t as *mut u8, size_of::<u64>());
+    *chunk = zng_memread_8(s);
 }
 
 #[inline(always)]
 unsafe fn storechunk(out: *mut u8, chunk: &mut chunk_t) {
-    copy_nonoverlapping(chunk as *const chunk_t as *const u8, out, size_of::<u64>());
+    zng_memwrite_8(out, *chunk);
 }
 
 chunkcopy_tpl!(chunkcopy_c);
