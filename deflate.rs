@@ -25,6 +25,7 @@ use crate::dfltcc_deflate::*;
 pub use crate::insert_string::{insert_string, quick_insert_string, update_hash};
 pub use crate::insert_string_roll::{insert_string_roll, quick_insert_string_roll, update_hash_roll};
 use crate::trees::*;
+use crate::zmemory::*;
 use crate::zutil::*;
 use core::ffi::{c_char, c_int, c_uchar, c_uint, c_ulong, c_void};
 use core::ptr::{copy_nonoverlapping, null_mut, write_bytes};
@@ -360,7 +361,7 @@ pub(crate) use put_byte;
 pub unsafe fn put_short(s: *mut deflate_state, w: u16) {
     #[cfg(target_endian = "big")]
     let w: u16 = ZSWAP16!(w);
-    copy_nonoverlapping(&raw const w as *const u8, (*s).pending_buf.add((*s).pending as usize), size_of_val(&w));
+    zng_memwrite_2((*s).pending_buf.add((*s).pending as usize), w);
     (*s).pending += 2;
 }
 
@@ -372,7 +373,7 @@ pub unsafe fn put_short(s: *mut deflate_state, w: u16) {
 pub unsafe fn put_short_msb(s: *mut deflate_state, w: u16) {
     #[cfg(target_endian = "little")]
     let w: u16 = ZSWAP16!(w);
-    copy_nonoverlapping(&raw const w as *const u8, (*s).pending_buf.add((*s).pending as usize), size_of_val(&w));
+    zng_memwrite_2((*s).pending_buf.add((*s).pending as usize), w);
     (*s).pending += 2;
 }
 
@@ -384,7 +385,7 @@ pub unsafe fn put_short_msb(s: *mut deflate_state, w: u16) {
 pub unsafe fn put_uint32(s: *mut deflate_state, dw: u32) {
     #[cfg(target_endian = "big")]
     let dw: u32 = ZSWAP32!(dw);
-    copy_nonoverlapping(&raw const dw as *const u8, (*s).pending_buf.add((*s).pending as usize), size_of_val(&dw));
+    zng_memwrite_4((*s).pending_buf.add((*s).pending as usize), dw);
     (*s).pending += 4;
 }
 
@@ -396,7 +397,7 @@ pub unsafe fn put_uint32(s: *mut deflate_state, dw: u32) {
 pub unsafe fn put_uint32_msb(s: *mut deflate_state, dw: u32) {
     #[cfg(target_endian = "little")]
     let dw: u32 = ZSWAP32!(dw);
-    copy_nonoverlapping(&raw const dw as *const u8, (*s).pending_buf.add((*s).pending as usize), size_of_val(&dw));
+    zng_memwrite_4((*s).pending_buf.add((*s).pending as usize), dw);
     (*s).pending += 4;
 }
 
@@ -408,7 +409,7 @@ pub unsafe fn put_uint32_msb(s: *mut deflate_state, dw: u32) {
 pub unsafe fn put_uint64(s: *mut deflate_state, lld: u64) {
     #[cfg(target_endian = "big")]
     let lld: u64 = ZSWAP64!(lld);
-    copy_nonoverlapping(&raw const lld as *const u8, (*s).pending_buf.add((*s).pending as usize), size_of_val(&lld));
+    zng_memwrite_8((*s).pending_buf.add((*s).pending as usize), lld);
     (*s).pending += 8;
 }
 
