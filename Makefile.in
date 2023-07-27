@@ -173,6 +173,7 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	zbuild.rs \
 	zconf.rs \
 	zlib.rs \
+	zmemory.rs \
 	zlib_name_mangling.rs \
 	zutil.rs \
 	cpu_features.rs \
