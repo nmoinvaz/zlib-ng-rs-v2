@@ -10,6 +10,7 @@ use crate::inffast_tpl::*;
 use crate::inflate::{inflate_mode::*, *};
 use crate::inflate_p::*;
 use crate::inftrees::*;
+use crate::zmemory::*;
 use crate::zutil::*;
 use core::ffi::{c_uchar, c_uint};
 use core::ptr::copy_nonoverlapping;
@@ -111,23 +112,17 @@ static perm_idx_lut: [lut_rem_pair; 13] = [
 
 #[inline(always)]
 unsafe fn chunkmemset_2(from: *mut u8, chunk: &mut chunk_t) {
-    let mut tmp: u16 = 0;
-    copy_nonoverlapping(from, &raw mut tmp as *mut u8, size_of_val(&tmp));
-    *chunk = vreinterpretq_u8_u16(vdupq_n_u16(tmp));
+    *chunk = vreinterpretq_u8_u16(vdupq_n_u16(zng_memread_2(from)));
 }
 
 #[inline(always)]
 unsafe fn chunkmemset_4(from: *mut u8, chunk: &mut chunk_t) {
-    let mut tmp: u32 = 0;
-    copy_nonoverlapping(from, &raw mut tmp as *mut u8, size_of_val(&tmp));
-    *chunk = vreinterpretq_u8_u32(vdupq_n_u32(tmp));
+    *chunk = vreinterpretq_u8_u32(vdupq_n_u32(zng_memread_4(from)));
 }
 
 #[inline(always)]
 unsafe fn chunkmemset_8(from: *mut u8, chunk: &mut chunk_t) {
-    let mut tmp: u64 = 0;
-    copy_nonoverlapping(from, &raw mut tmp as *mut u8, size_of_val(&tmp));
-    *chunk = vreinterpretq_u8_u64(vdupq_n_u64(tmp));
+    *chunk = vreinterpretq_u8_u64(vdupq_n_u64(zng_memread_8(from)));
 }
 
 #[inline(always)]

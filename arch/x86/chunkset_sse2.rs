@@ -7,6 +7,7 @@ use crate::inffast_tpl::*;
 use crate::inflate::{inflate_mode::*, *};
 use crate::inflate_p::*;
 use crate::inftrees::*;
+use crate::zmemory::*;
 use crate::zutil::*;
 #[cfg(target_arch = "x86")]
 use core::arch::x86::*;
@@ -19,23 +20,17 @@ type chunk_t = __m128i;
 
 #[inline(always)]
 unsafe fn chunkmemset_2(from: *mut u8, chunk: &mut chunk_t) {
-    let mut tmp: i16 = 0;
-    copy_nonoverlapping(from, &raw mut tmp as *mut u8, size_of_val(&tmp));
-    *chunk = _mm_set1_epi16(tmp);
+    *chunk = _mm_set1_epi16(zng_memread_2(from) as i16);
 }
 
 #[inline(always)]
 unsafe fn chunkmemset_4(from: *mut u8, chunk: &mut chunk_t) {
-    let mut tmp: i32 = 0;
-    copy_nonoverlapping(from, &raw mut tmp as *mut u8, size_of_val(&tmp));
-    *chunk = _mm_set1_epi32(tmp);
+    *chunk = _mm_set1_epi32(zng_memread_4(from) as i32);
 }
 
 #[inline(always)]
 unsafe fn chunkmemset_8(from: *mut u8, chunk: &mut chunk_t) {
-    let mut tmp: i64 = 0;
-    copy_nonoverlapping(from, &raw mut tmp as *mut u8, size_of_val(&tmp));
-    *chunk = _mm_set1_epi64x(tmp);
+    *chunk = _mm_set1_epi64x(zng_memread_8(from) as i64);
 }
 
 #[inline(always)]
