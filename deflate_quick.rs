@@ -23,8 +23,8 @@ use crate::deflate_p::check_match;
 use crate::functable::*;
 use crate::trees_emit::*;
 use crate::trees_tbl::*;
+use crate::zmemory::*;
 use crate::zutil::*;
-use crate::zutil_p::*;
 use core::ffi::{c_int, c_uint};
 
 macro_rules! QUICK_START_BLOCK {
