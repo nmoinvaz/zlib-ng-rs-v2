@@ -25,7 +25,7 @@ pub const HASH_CALC_OFFSET: usize = 0;
 pub const HASH_CALC_MASK: u32 = HASH_MASK;
 macro_rules! HASH_CALC_READ {
     ($val:ident, $strstart:expr) => {
-        core::ptr::copy_nonoverlapping($strstart, &raw mut $val as *mut u8, size_of_val(&$val));
+        $val = $crate::zmemory::zng_memread_4($strstart);
         if cfg!(not(target_endian = "little")) {
             $val = ZSWAP32!($val);
         }

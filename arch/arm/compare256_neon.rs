@@ -8,8 +8,8 @@ use crate::fallback_builtins::ctzll;
 use crate::match_tpl::*;
 #[cfg(any(target_arch = "aarch64", target_arch = "arm64ec"))]
 use crate::neon_intrins::*;
+use crate::zmemory::*;
 use crate::zutil::*;
-use crate::zutil_p::*;
 use core::ffi::{c_uchar, c_uint};
 #[cfg(target_arch = "arm")]
 use neon::*;

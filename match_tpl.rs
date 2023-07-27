@@ -79,11 +79,11 @@ macro_rules! match_tpl {
             }
 
             if OPTIMAL_CMP >= 64 {
-                core::ptr::copy_nonoverlapping(scan, scan_start.as_mut_ptr(), size_of::<u64>());
-                core::ptr::copy_nonoverlapping(scan.add(offset as usize), scan_end.as_mut_ptr(), size_of::<u64>());
+                scan_start = zng_memread_8(scan).to_ne_bytes();
+                scan_end = zng_memread_8(scan.add(offset as usize)).to_ne_bytes();
             } else if OPTIMAL_CMP >= 32 {
-                core::ptr::copy_nonoverlapping(scan, scan_start.as_mut_ptr(), size_of::<u32>());
-                core::ptr::copy_nonoverlapping(scan.add(offset as usize), scan_end.as_mut_ptr(), size_of::<u32>());
+                zng_memwrite_4(scan_start.as_mut_ptr(), zng_memread_4(scan));
+                zng_memwrite_4(scan_end.as_mut_ptr(), zng_memread_4(scan.add(offset as usize)));
             } else {
                 scan_end[0] = *scan.add(offset as usize);
                 scan_end[1] = *scan.add(offset as usize + 1);
@@ -207,9 +207,9 @@ macro_rules! match_tpl {
                     }
 
                     if OPTIMAL_CMP >= 64 {
-                        core::ptr::copy_nonoverlapping(scan.add(offset as usize), scan_end.as_mut_ptr(), size_of::<u64>());
+                        scan_end = zng_memread_8(scan.add(offset as usize)).to_ne_bytes();
                     } else if OPTIMAL_CMP >= 32 {
-                        core::ptr::copy_nonoverlapping(scan.add(offset as usize), scan_end.as_mut_ptr(), size_of::<u32>());
+                        zng_memwrite_4(scan_end.as_mut_ptr(), zng_memread_4(scan.add(offset as usize)));
                     } else {
                         scan_end[0] = *scan.add(offset as usize);
                         scan_end[1] = *scan.add(offset as usize + 1);

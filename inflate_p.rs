@@ -2,6 +2,7 @@
  *
  */
 
+use crate::zmemory::*;
 use core::ptr::copy_nonoverlapping;
 
 /* Architecture-specific hooks. */
@@ -237,8 +238,7 @@ pub const INFLATE_FAST_MIN_LEFT: u32 = 260;
 /* Load 64 bits from IN and place the bytes at offset BITS in the result. */
 #[inline(always)]
 pub unsafe fn load_64_bits(r#in: *const u8, bits: u32) -> u64 {
-    let mut chunk: u64 = 0;
-    copy_nonoverlapping(r#in, &raw mut chunk as *mut u8, size_of_val(&chunk));
+    let chunk: u64 = zng_memread_8(r#in);
 
     if cfg!(target_endian = "little") {
         chunk << bits
@@ -275,7 +275,10 @@ pub unsafe fn chunkcopy_safe(mut out: *mut u8, mut from: *mut u8, mut len: u64, 
     let non_olap_size: u64 = (from as usize).abs_diff(out as usize) as u64;
 
     /* So this doesn't give use a worst case scenario of function calls in a loop,
-     * we want to instead break this down into copy blocks of fixed lengths */
+     * we want to instead break this down into copy blocks of fixed lengths
+     *
+     * TODO: The memcpy calls aren't inlined on architectures with strict memory alignment
+     */
     while len != 0 {
         tocopy = MIN!(non_olap_size, len);
         len -= tocopy;
