@@ -263,5 +263,6 @@ mod x86_features;
 mod x86_functions;
 pub mod zconf;
 pub mod zlib;
+pub mod zmemory;
 #[doc(hidden)]
 pub mod zutil_p;
