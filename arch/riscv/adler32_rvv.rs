@@ -85,7 +85,7 @@ pub unsafe fn adler32_rvv(mut adler: u32, mut buf: *const u8, len: usize) -> u32
         "7:",
         "bgeu {left}, {block_size}, 2b",
         "4:",
-        /* the left len <= 256 now, we can use 16-bit accum safetly */
+        /* the left len <= 256 now, we can use 16-bit accum safely */
         "vsetvli zero, {vl}, e16, m2, ta, ma",
         "vmv.v.x v2, zero",
         "mv {res}, {left}",
