@@ -124,7 +124,7 @@ unsafe fn gz_compress(mut r#in: impl Input, out: gzFile) {
 /* MMAP version, Miguel Albrecht <malbrech@eso.org> */
 
 /* Try compressing the input file at once using mmap. Return Z_OK if
- * if success, Z_ERRNO otherwise.
+ * success, Z_ERRNO otherwise.
  */
 #[cfg(feature = "use_mmap")]
 unsafe fn gz_compress_mmap(r#in: &impl Input, out: gzFile) -> c_int {
