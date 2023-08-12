@@ -47,7 +47,6 @@ buildneon=1
 builddfltccdeflate=0
 builddfltccinflate=0
 buildcrc32vx=1
-native=0
 forcesse2=0
 symbol_prefix=""
 without_optimizations=0
@@ -86,7 +85,6 @@ case "$1" in
       echo '    [--without-crc32-vx]        Build without vectorized CRC32 on IBM Z' | tee -a configure.log
       echo '    [--with-reduced-mem]        Reduced memory usage for special cases (reduces performance)' | tee -a configure.log
       echo '    [--force-sse2]              Assume SSE2 instructions are always available (disabled by default on x86, enabled on x86_64)' | tee -a configure.log
-      echo '    [--native]                  Compiles with full instruction set supported on this host' | tee -a configure.log
         exit 0;;
     -p*=* | --prefix=*) prefix=$(echo $1 | sed 's/.*=//'); shift;;
     -e*=* | --eprefix=*) exec_prefix=$(echo $1 | sed 's/.*=//'); shift;;
@@ -119,7 +117,6 @@ case "$1" in
     --without-crc32-vx) buildcrc32vx=0; shift ;;
     --with-reduced-mem) reducedmem=1; shift ;;
     --force-sse2) forcesse2=1; shift;;
-    -n | --native) native=1; shift;;
     -a*=* | --archs=*) echo "ignored option: --archs" | tee -a configure.log; shift;;
     --sysconfdir=*) echo "ignored option: --sysconfdir" | tee -a configure.log; shift;;
     --localstatedir=*) echo "ignored option: --localstatedir" | tee -a configure.log; shift;;
@@ -132,19 +129,6 @@ case "$1" in
 done
 
 CARGO=${CARGO-cargo}
-# RUSTFLAGS is set again for coverage
-if test $native -eq 1 && test $cover -eq 0; then
-  CARGO="env RUSTFLAGS=-Ctarget-cpu=native $CARGO"
-fi
-
-# With --native the processor has to have the features
-native_has() {
-  test $native -eq 0 && return
-  for feature in $*; do
-    ${RUSTC-rustc} -Ctarget-cpu=native --print cfg | grep "\"$feature\"" > /dev/null || return 1
-  done
-}
-
 CARGOFLAGS=${CARGOFLAGS-"--release"}
 cross=0
 case "$CARGOFLAGS" in
@@ -493,7 +477,7 @@ fn main() {
     unsafe { subs() };
 }
 EOF
-  if native_has avx2 && try ${RUSTC-rustc} ztest$$.rs; then
+  if try ${RUSTC-rustc} ztest$$.rs; then
     echo "Checking for AVX2 intrinsics ... Yes." | tee -a configure.log
     HAVE_AVX2_INTRIN=1
   else
@@ -522,7 +506,7 @@ fn main() {
     unsafe { sub() };
 }
 EOF
-  if native_has avx512f avx512dq avx512bw avx512vl && try ${RUSTC-rustc} ztest$$.rs; then
+  if try ${RUSTC-rustc} ztest$$.rs; then
     echo "Checking for AVX512 intrinsics ... Yes." | tee -a configure.log
     HAVE_AVX512_INTRIN=1
   else
@@ -552,7 +536,7 @@ fn main() {
     unsafe { dpbusd() };
 }
 EOF
-  if native_has avx512f avx512dq avx512bw avx512vl avx512vnni && try ${RUSTC-rustc} ztest$$.rs; then
+  if try ${RUSTC-rustc} ztest$$.rs; then
     echo "Checking for AVX512VNNI intrinsics ... Yes." | tee -a configure.log
     HAVE_AVX512VNNI_INTRIN=1
   else
@@ -577,7 +561,7 @@ fn main() {
     unsafe { knot() };
 }
 EOF
-  if native_has avx512f avx512dq avx512bw avx512vl && try ${RUSTC-rustc} ztest$$.rs; then
+  if try ${RUSTC-rustc} ztest$$.rs; then
     echo "Checking for AVX512 k-mask intrinsics ... Yes." | tee -a configure.log
     HAVE_MASK_INTRIN=1
   else
@@ -609,7 +593,7 @@ check_neon_compiler_flag() {
 }
 
 check_neon_ld4_intrinsics() {
-  if test $buildneon -eq 1 && test $native -eq 0; then
+  if test $buildneon -eq 1; then
     neonflag="-Ctarget-feature=+neon"
   fi
   cat > ztest$$.rs <<EOF
@@ -648,7 +632,7 @@ fn main() {
     unsafe { clmul() };
 }
 EOF
-  if native_has pclmulqdq && try ${RUSTC-rustc} ztest$$.rs; then
+  if try ${RUSTC-rustc} ztest$$.rs; then
     echo "Checking for PCLMULQDQ intrinsics ... Yes." | tee -a configure.log
     HAVE_PCLMULQDQ_INTRIN=1
   else
@@ -674,7 +658,7 @@ fn main() {
     unsafe { clmul() };
 }
 EOF
-  if native_has avx512f vpclmulqdq && try ${RUSTC-rustc} ztest$$.rs; then
+  if try ${RUSTC-rustc} ztest$$.rs; then
     echo "Checking for VPCLMULQDQ intrinsics ... Yes." | tee -a configure.log
     HAVE_VPCLMULQDQ_INTRIN=1
   else
@@ -820,7 +804,7 @@ fn main() {
     unsafe { crc() };
 }
 EOF
-  if native_has sse4.2 && try ${RUSTC-rustc} ztest$$.rs; then
+  if try ${RUSTC-rustc} ztest$$.rs; then
     echo "Checking for SSE4.2 intrinsics ... Yes." | tee -a configure.log
     HAVE_SSE42_INTRIN=1
   else
@@ -846,7 +830,7 @@ fn main() {
     unsafe { hadd() };
 }
 EOF
-  if native_has ssse3 && try ${RUSTC-rustc} ztest$$.rs; then
+  if try ${RUSTC-rustc} ztest$$.rs; then
     echo "Checking for SSSE3 intrinsics ... Yes." | tee -a configure.log
     HAVE_SSSE3_INTRIN=1
   else
@@ -1034,7 +1018,7 @@ EOF
       fi
 
       if test $buildneon -eq 1; then
-        if test $NEON_AVAILABLE -eq 1 && test $native -eq 0 && test $cover -eq 0; then
+        if test $NEON_AVAILABLE -eq 1 && test $cover -eq 0; then
           CARGO="env RUSTFLAGS=-Ctarget-feature=+neon $CARGO"
         fi
         if test $NEON_HAS_LD4 -eq 1; then
@@ -1050,7 +1034,7 @@ EOF
       fi
 
       if test $buildneon -eq 1; then
-        if test $NEON_AVAILABLE -eq 1 && test $native -eq 0 && test $cover -eq 0; then
+        if test $NEON_AVAILABLE -eq 1 && test $cover -eq 0; then
           CARGO="env RUSTFLAGS=-Ctarget-feature=+neon $CARGO"
         fi
         if test $NEON_HAS_LD4 -eq 1; then
@@ -1060,7 +1044,7 @@ EOF
       fi
     fi;;
   armv8-a+crc | armv8-a+crc+simd | armv8.[1234]-a | armv8.[1234]-a+simd)
-    if test $native -eq 0 && test $cover -eq 0; then
+    if test $cover -eq 0; then
       if test $without_optimizations -eq 0 && test $buildneon -eq 1 && test $NEON_AVAILABLE -eq 1; then
         CARGO="env RUSTFLAGS=-Ctarget-feature=+crc,+neon $CARGO"
       else
@@ -1115,7 +1099,7 @@ EOF
     fi
 
     if test $buildacle -eq 1; then
-      if test $native -eq 0 && test $cover -eq 0; then
+      if test $cover -eq 0; then
         CARGO="env RUSTFLAGS=-Ctarget-feature=+crc $CARGO"
       fi
       CARGOFLAGS="$CARGOFLAGS --features arm_acle"
