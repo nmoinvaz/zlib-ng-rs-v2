@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/sh
 # configure script for zlib.
 #
 # Normally configure builds both a static and a shared library.
@@ -205,7 +205,7 @@ if test -n "$symbol_prefix"; then
 fi
 TARGET=${TARGET-"target/release"}
 if test -z "$uname"; then
-  uname=$((uname -s || echo unknown) 2>/dev/null)
+  uname=$( (uname -s || echo unknown) 2>/dev/null)
 fi
 case "$uname" in
 Linux* | linux* | GNU | GNU/* | solaris*)
@@ -327,7 +327,7 @@ if test $unalignedok -eq 0; then
 fi
 
 if test $shared -eq 1; then
-  echo -n "Checking for shared library support... " | tee -a configure.log
+  printf "Checking for shared library support... " | tee -a configure.log
   if try $LDSHARED $CARGOFLAGS --quiet --lib -- $LDSHAREDFLAGS; then
     echo "Building shared library $SHAREDTARGET with $CARGO." | tee -a configure.log
   elif test -z "$old_cargo" -a -z "$old_cargoflags"; then
@@ -852,7 +852,7 @@ fn main() {
     unsafe { vgfmag(0, 0, 0) };
 }
 EOF
-  echo -n "Checking for VGFMA support... " | tee -a configure.log
+  printf "Checking for VGFMA support... " | tee -a configure.log
   if try ${RUSTC-rustc} ztest$$.rs; then
     HAVE_VGFMA_INTRIN=1
     echo "Yes." | tee -a configure.log
