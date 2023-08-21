@@ -286,13 +286,13 @@ SHAREDTARGET=${SHAREDTARGET-"${LIBNAME}$shared_ext.$VER"}
 
 show()
 {
-  case "$*" in
+  case "$@" in
     *ztest$$.rs*)
       echo "=== ztest$$.rs ===" >> configure.log
       cat ztest$$.rs >> configure.log
       echo "===" >> configure.log;;
   esac
-  echo $* >> configure.log
+  echo "$@" >> configure.log
 }
 
 cat > ztest$$.rs <<EOF
@@ -301,15 +301,15 @@ EOF
 if (${RUSTC-rustc} ztest$$.rs) 2>/dev/null; then
   try()
   {
-    show $*
-    test "$( ($*) 2>&1 | tee -a configure.log)" = ""
+    show "$@"
+    test "$( ("$@") 2>&1 | tee -a configure.log)" = ""
   }
   echo - using any output from compiler to indicate an error >> configure.log
 else
   try()
   {
-    show $*
-    ( $* ) >> configure.log 2>&1
+    show "$@"
+    ( "$@" ) >> configure.log 2>&1
     ret=$?
     if test $ret -ne 0; then
       echo "(exit code $ret)" >> configure.log
