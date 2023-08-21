@@ -501,6 +501,11 @@ pub unsafe extern "C" fn gzungetc(c: c_int, file: gzFile) -> c_int {
     }
     state = file as *mut gz_state;
 
+    /* in case this was just opened, set up the input buffer */
+    if (*state).mode == GZ_READ && (*state).how == LOOK && (*state).x.have == 0 {
+        let _ = gz_look(state);
+    }
+
     /* check that we're reading and that there's no (serious) error */
     if (*state).mode != GZ_READ ||
         ((*state).err != Z_OK && (*state).err != Z_BUF_ERROR) {
