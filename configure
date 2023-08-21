@@ -671,14 +671,12 @@ use std::arch::x86::*;
 #[cfg(target_arch = "x86_64")]
 use std::arch::x86_64::*;
 #[target_feature(enable = "avx512f,vpclmulqdq")]
-fn clmul() {
-    let a = _mm512_setzero_si512();
+#[no_mangle]
+pub fn f(a: __m512i) -> __m512i {
     let b = _mm512_setzero_si512();
-    let _c = _mm512_clmulepi64_epi128::<0x10>(a, b);
+    _mm512_clmulepi64_epi128::<0x10>(a, b)
 }
-fn main() {
-    unsafe { clmul() };
-}
+fn main() {}
 EOF
   if try ${RUSTC-rustc} ztest$$.rs; then
     echo "Checking for VPCLMULQDQ intrinsics ... Yes." | tee -a configure.log
