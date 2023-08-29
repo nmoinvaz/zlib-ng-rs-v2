@@ -26,7 +26,7 @@ endmacro()
 
 macro(check_neon_compiler_flag)
     # Check whether compiler supports NEON flag
-    check_target_feature(neon MFPU_NEON_AVAILABLE)
+    check_target_feature(neon NEON_AVAILABLE)
 endmacro()
 
 macro(check_neon_ld4_intrinsics)
