@@ -360,7 +360,7 @@ if(WITH_OPTIM)
         endif()
         if(WITH_NEON)
             check_neon_compiler_flag()
-            if(MFPU_NEON_AVAILABLE)
+            if(NEON_AVAILABLE)
                 add_feature(arm_neon)
                 string(APPEND CMAKE_Rust_FLAGS " -C target-feature=+neon")
                 set(NEON_SRCS ${ARCHDIR}/adler32_neon.rs ${ARCHDIR}/chunkset_neon.rs
