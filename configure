@@ -989,9 +989,7 @@ EOF
         fi
       fi
     fi
-  fi
 
-  if test $without_optimizations -eq 0; then
     if test $buildacle -eq 1; then
       check_acle_compiler_flag
 
