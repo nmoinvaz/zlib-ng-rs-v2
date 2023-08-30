@@ -976,23 +976,7 @@ arm* | aarch64)
     CARGOFLAGS="$CARGOFLAGS --features arm_features"
 
     if test $LINUX -eq 1; then
-      if test "$ARCH" != "aarch64"; then
-        cat > ztest$$.rs <<EOF
-use std::ffi::c_ulong;
-const HWCAP2_CRC32: c_ulong = 1 << 4;
-unsafe extern "C" {
-    fn getauxval(t: c_ulong) -> c_ulong;
-}
-fn main() {
-    std::process::exit((unsafe { getauxval(26) } & HWCAP2_CRC32 != 0) as i32);
-}
-EOF
-        if try ${RUSTC-rustc} ztest$$.rs; then
-          CARGOFLAGS="$CARGOFLAGS --features arm_auxv_has_crc32"
-        else
-          echo "HWCAP2_CRC32 not present in sys/auxv.h; cannot detect support at runtime." | tee -a configure.log
-        fi
-      else
+      if test "$ARCH" = "aarch64"; then
         cat > ztest$$.rs <<EOF
 use std::ffi::c_ulong;
 const HWCAP_CRC32: c_ulong = 1 << 7;
@@ -1008,9 +992,23 @@ EOF
         else
           echo "HWCAP_CRC32 not present in sys/auxv.h; cannot detect support at runtime." | tee -a configure.log
         fi
-      fi
+      else
+        cat > ztest$$.rs <<EOF
+use std::ffi::c_ulong;
+const HWCAP2_CRC32: c_ulong = 1 << 4;
+unsafe extern "C" {
+    fn getauxval(t: c_ulong) -> c_ulong;
+}
+fn main() {
+    std::process::exit((unsafe { getauxval(26) } & HWCAP2_CRC32 != 0) as i32);
+}
+EOF
+        if try ${RUSTC-rustc} ztest$$.rs; then
+          CARGOFLAGS="$CARGOFLAGS --features arm_auxv_has_crc32"
+        else
+          echo "HWCAP2_CRC32 not present in sys/auxv.h; cannot detect support at runtime." | tee -a configure.log
+        fi
 
-      if test "$ARCH" != "aarch64"; then
         cat > ztest$$.rs <<EOF
 use std::ffi::c_ulong;
 const HWCAP_ARM_NEON: c_ulong = 1 << 12;
