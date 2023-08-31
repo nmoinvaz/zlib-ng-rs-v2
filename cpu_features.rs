@@ -78,6 +78,8 @@ pub use crate::chunkset_avx2::{chunkmemset_safe_avx2, chunksize_avx2, inflate_fa
 pub use crate::chunkset_neon::{chunkmemset_safe_neon, chunksize_neon, inflate_fast_neon};
 #[cfg(feature = "power8_vsx")]
 pub use crate::chunkset_power8::{chunkmemset_safe_power8, chunksize_power8, inflate_fast_power8};
+#[cfg(feature = "riscv_rvv")]
+pub use crate::chunkset_rvv::{chunkmemset_safe_rvv, chunksize_rvv, inflate_fast_rvv};
 
 /* CRC32 */
 pub type crc32_func = unsafe fn(crc32: u32, buf: *const u8, len: usize) -> u32;
