@@ -74,6 +74,9 @@ mod chunkset_neon;
 #[cfg(feature = "power8_vsx")]
 #[path = "arch/power/chunkset_power8.rs"]
 mod chunkset_power8;
+#[cfg(feature = "riscv_rvv")]
+#[path = "arch/riscv/chunkset_rvv.rs"]
+mod chunkset_rvv;
 #[cfg(feature = "x86_sse2")]
 #[path = "arch/x86/chunkset_sse2.rs"]
 mod chunkset_sse2;
