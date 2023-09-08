@@ -77,6 +77,8 @@ buildaltivec=1
 buildpower8=1
 buildpower9=1
 buildneon=1
+acleflag=
+neonflag=
 builddfltccdeflate=0
 builddfltccinflate=0
 buildcrc32vx=1
@@ -177,9 +179,8 @@ case "$CARGOFLAGS" in
     arm*)
       if test $ARCH = armv8l; then
         ARCH=armv8-a
-      fi
-      if test $buildacle -eq 1; then
-        ARCH=armv8-a+crc
+      else
+        ARCH=arm
       fi;;
   esac;;
 esac
@@ -599,6 +600,7 @@ check_acle_compiler_flag() {
   if ${RUSTC-rustc} --print target-features 2>/dev/null | grep -q '^ *crc '; then
     ACLE_AVAILABLE=1
     echo "Check whether crc is available ... Yes." | tee -a configure.log
+    acleflag="+crc"
   else
     ACLE_AVAILABLE=0
     echo "Check whether crc is available ... No." | tee -a configure.log
@@ -610,6 +612,7 @@ check_neon_compiler_flag() {
   if ${RUSTC-rustc} --print target-features 2>/dev/null | grep -q '^ *neon '; then
     NEON_AVAILABLE=1
     echo "Check whether neon is available ... Yes." | tee -a configure.log
+    neonflag="+neon"
   else
     NEON_AVAILABLE=0
     echo "Check whether neon is available ... No." | tee -a configure.log
@@ -617,9 +620,6 @@ check_neon_compiler_flag() {
 }
 
 check_neon_ld4_intrinsics() {
-  if test $buildneon -eq 1; then
-    neonflag="-Ctarget-feature=+neon"
-  fi
   cat > ztest$$.rs <<EOF
 #[cfg(target_arch = "arm")]
 use std::arch::arm::*;
@@ -631,7 +631,7 @@ pub unsafe fn f(var: *const i32) -> int32x4x4_t {
 }
 fn main() {}
 EOF
-  if try ${RUSTC-rustc} $neonflag ztest$$.rs; then
+  if try ${RUSTC-rustc} -Ctarget-feature=$neonflag ztest$$.rs; then
     NEON_HAS_LD4=1
     echo "check whether compiler supports 4 wide register loads ... Yes." | tee -a configure.log
   else
@@ -962,15 +962,22 @@ i386 | i486 | i586 | i686 | x86_64)
   fi;;
 
 # ARM specific optimizations
-arm*)
-  test $cross -eq 1 && QEMU_ARCH=arm
+arm* | aarch64)
+  case "$ARCH" in
+  arm*)
+    test $cross -eq 1 && QEMU_ARCH=arm;;
+  aarch64)
+    test $cross -eq 1 && QEMU_ARCH=aarch64;;
+  esac
+
   ARCHDIR=arch/arm
 
   if test $without_optimizations -eq 0; then
     CARGOFLAGS="$CARGOFLAGS --features arm_features"
 
     if test $LINUX -eq 1; then
-      cat > ztest$$.rs <<EOF
+      if test "$ARCH" != "aarch64"; then
+        cat > ztest$$.rs <<EOF
 use std::ffi::c_ulong;
 const HWCAP2_CRC32: c_ulong = 1 << 4;
 unsafe extern "C" {
@@ -980,124 +987,13 @@ fn main() {
     std::process::exit((unsafe { getauxval(26) } & HWCAP2_CRC32 != 0) as i32);
 }
 EOF
-      if try ${RUSTC-rustc} ztest$$.rs; then
-        CARGOFLAGS="$CARGOFLAGS --features arm_auxv_has_crc32"
+        if try ${RUSTC-rustc} ztest$$.rs; then
+          CARGOFLAGS="$CARGOFLAGS --features arm_auxv_has_crc32"
+        else
+          echo "HWCAP2_CRC32 not present in sys/auxv.h; cannot detect support at runtime." | tee -a configure.log
+        fi
       else
-        echo "HWCAP2_CRC32 not present in sys/auxv.h; cannot detect support at runtime." | tee -a configure.log
-      fi
-
-      cat > ztest$$.rs <<EOF
-use std::ffi::c_ulong;
-const HWCAP_ARM_NEON: c_ulong = 1 << 12;
-unsafe extern "C" {
-    fn getauxval(t: c_ulong) -> c_ulong;
-}
-fn main() {
-    std::process::exit((unsafe { getauxval(16) } & HWCAP_ARM_NEON != 0) as i32);
-}
-EOF
-      if try ${RUSTC-rustc} ztest$$.rs; then
-        CARGOFLAGS="$CARGOFLAGS --features arm_auxv_has_neon"
-      else
-        echo "Neither HWCAP_ARM_NEON or HWCAP_NEON present in sys/auxv.h; cannot detect support at runtime." | tee -a configure.log
-      fi
-    fi
-  fi
-
-  if test $without_optimizations -eq 0; then
-    check_acle_compiler_flag
-    check_neon_compiler_flag
-    check_neon_ld4_intrinsics
-  fi
-
-  case "$ARCH" in
-  armv[345]*)
-    if test $without_optimizations -eq 0; then
-      if test $buildacle -eq 1; then
-        echo ACLE support not available
-      fi
-
-      if test $buildneon -eq 1; then
-        echo NEON support not available
-      fi
-    fi;;
-  armv6l | armv6hl)
-    if test $without_optimizations -eq 0; then
-      if test $buildacle -eq 1; then
-        echo ACLE support not available
-      fi
-
-      if test $buildneon -eq 1; then
-        echo NEON support not available
-      fi
-    fi;;
-  arm | armv7*)
-    if test $without_optimizations -eq 0; then
-      if test $buildacle -eq 1; then
-        echo ACLE support not available
-      fi
-
-      if test $buildneon -eq 1; then
-        if test $NEON_AVAILABLE -eq 1 && test $cover -eq 0; then
-          RUSTFLAGS="$RUSTFLAGS -Ctarget-feature=+neon"
-        fi
-        if test $NEON_HAS_LD4 -eq 1; then
-          CARGOFLAGS="$CARGOFLAGS --features arm_neon_hasld4"
-        fi
-        CARGOFLAGS="$CARGOFLAGS --features arm_neon"
-      fi
-    fi;;
-  armv8-a | armv8-a+simd)
-    if test $without_optimizations -eq 0; then
-      if test $buildacle -eq 1; then
-        echo ACLE support not available
-      fi
-
-      if test $buildneon -eq 1; then
-        if test $NEON_AVAILABLE -eq 1 && test $cover -eq 0; then
-          RUSTFLAGS="$RUSTFLAGS -Ctarget-feature=+neon"
-        fi
-        if test $NEON_HAS_LD4 -eq 1; then
-          CARGOFLAGS="$CARGOFLAGS --features arm_neon_hasld4"
-        fi
-        CARGOFLAGS="$CARGOFLAGS --features arm_neon"
-      fi
-    fi;;
-  armv8-a+crc | armv8-a+crc+simd | armv8.[1234]-a | armv8.[1234]-a+simd)
-    if test $cover -eq 0; then
-      if test $without_optimizations -eq 0 && test $buildneon -eq 1 && test $NEON_AVAILABLE -eq 1; then
-        RUSTFLAGS="$RUSTFLAGS -Ctarget-feature=+crc,+neon"
-      else
-        RUSTFLAGS="$RUSTFLAGS -Ctarget-feature=+crc"
-      fi
-    fi
-
-    if test $without_optimizations -eq 0; then
-      if test $ACLE_AVAILABLE -eq 1; then
-        CARGOFLAGS="$CARGOFLAGS --features arm_acle"
-      fi
-
-      if test $buildneon -eq 1; then
-        if test $NEON_HAS_LD4 -eq 1; then
-          CARGOFLAGS="$CARGOFLAGS --features arm_neon_hasld4"
-        fi
-        CARGOFLAGS="$CARGOFLAGS --features arm_neon"
-      fi
-    fi;;
-  esac;;
-
-# 64-bit ARM specific optimizations
-aarch64)
-  test $cross -eq 1 && QEMU_ARCH=aarch64
-  ARCHDIR=arch/arm
-
-  if test $without_optimizations -eq 0; then
-    check_neon_ld4_intrinsics
-
-    CARGOFLAGS="$CARGOFLAGS --features arm_features"
-
-    if test $LINUX -eq 1; then
-      cat > ztest$$.rs <<EOF
+        cat > ztest$$.rs <<EOF
 use std::ffi::c_ulong;
 const HWCAP_CRC32: c_ulong = 1 << 7;
 unsafe extern "C" {
@@ -1107,26 +1003,58 @@ fn main() {
     std::process::exit((unsafe { getauxval(16) } & HWCAP_CRC32 != 0) as i32);
 }
 EOF
-      if try ${RUSTC-rustc} ztest$$.rs; then
-        CARGOFLAGS="$CARGOFLAGS --features arm_auxv_has_crc32"
-      else
-        echo "HWCAP_CRC32 not present in sys/auxv.h; cannot detect support at runtime." | tee -a configure.log
+        if try ${RUSTC-rustc} ztest$$.rs; then
+          CARGOFLAGS="$CARGOFLAGS --features arm_auxv_has_crc32"
+        else
+          echo "HWCAP_CRC32 not present in sys/auxv.h; cannot detect support at runtime." | tee -a configure.log
+        fi
+      fi
+
+      if test "$ARCH" != "aarch64"; then
+        cat > ztest$$.rs <<EOF
+use std::ffi::c_ulong;
+const HWCAP_ARM_NEON: c_ulong = 1 << 12;
+unsafe extern "C" {
+    fn getauxval(t: c_ulong) -> c_ulong;
+}
+fn main() {
+    std::process::exit((unsafe { getauxval(16) } & HWCAP_ARM_NEON != 0) as i32);
+}
+EOF
+        if try ${RUSTC-rustc} ztest$$.rs; then
+          CARGOFLAGS="$CARGOFLAGS --features arm_auxv_has_neon"
+        else
+          echo "Neither HWCAP_ARM_NEON or HWCAP_NEON present in sys/auxv.h; cannot detect support at runtime." | tee -a configure.log
+        fi
       fi
     fi
+  fi
 
-    if test $NEON_HAS_LD4 -eq 1; then
-      CARGOFLAGS="$CARGOFLAGS --features arm_neon_hasld4"
-    fi
-
+  if test $without_optimizations -eq 0; then
     if test $buildacle -eq 1; then
-      if test $cover -eq 0; then
-        RUSTFLAGS="$RUSTFLAGS -Ctarget-feature=+crc"
+      check_acle_compiler_flag
+
+      if test $ACLE_AVAILABLE -eq 1; then
+        CARGOFLAGS="$CARGOFLAGS --features arm_acle"
       fi
-      CARGOFLAGS="$CARGOFLAGS --features arm_acle"
     fi
 
     if test $buildneon -eq 1; then
-      CARGOFLAGS="$CARGOFLAGS --features arm_neon"
+      check_neon_compiler_flag
+
+      if test $NEON_AVAILABLE -eq 1; then
+        CARGOFLAGS="$CARGOFLAGS --features arm_neon"
+
+        check_neon_ld4_intrinsics
+
+        if test $NEON_HAS_LD4 -eq 1; then
+          CARGOFLAGS="$CARGOFLAGS --features arm_neon_hasld4"
+        fi
+      fi
+    fi
+
+    if test $cover -eq 0 && test -n "$acleflag$neonflag"; then
+      RUSTFLAGS="$RUSTFLAGS -Ctarget-feature=$(echo $acleflag $neonflag | tr ' ' ',')"
     fi
   fi;;
 
