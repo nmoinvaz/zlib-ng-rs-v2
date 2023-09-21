@@ -37,7 +37,8 @@ pub const ZLIBNG_VERNUM: c_long = 0x020103F0; /* MMNNRRSM: major minor revision 
 pub const ZLIBNG_VER_MAJOR: c_int = 2;
 pub const ZLIBNG_VER_MINOR: c_int = 1;
 pub const ZLIBNG_VER_REVISION: c_int = 3;
-pub const ZLIBNG_VER_STATUS: c_int = 0xF; /* 0=devel, 1-E=beta, F=Release */
+pub const ZLIBNG_VER_STATUS: c_int = 0xF; /* 0=devel, 1-E=beta, F=Release (DEPRECATED) */
+pub const ZLIBNG_VER_STATUSH: c_int = 0xF; /* Hex values: 0=devel, 1-E=beta, F=Release */
 pub const ZLIBNG_VER_MODIFIED: c_int = 0; /* non-zero if modified externally from zlib-ng */
 
 pub const ZLIB_VERSION: &CStr = c"1.3.0.zlib-ng";
