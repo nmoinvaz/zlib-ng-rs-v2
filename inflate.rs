@@ -1601,8 +1601,6 @@ pub unsafe extern "C" fn inflateSyncPoint(strm: *mut z_stream) -> i32 {
 pub unsafe extern "C" fn inflateCopy(dest: *mut z_stream, source: *mut z_stream) -> i32 {
     let state: *mut inflate_state;
     let copy: *mut inflate_state;
-    let mut window: *mut c_uchar;
-    let wsize: c_uint;
 
     /* check input */
     if inflateStateCheck(source) || dest.is_null() {
@@ -1614,15 +1612,6 @@ pub unsafe extern "C" fn inflateCopy(dest: *mut z_stream, source: *mut z_stream)
     copy = ZALLOC_INFLATE_STATE!(source);
     if copy.is_null() {
         return Z_MEM_ERROR;
-    }
-    window = null_mut();
-    if !(*state).window.is_null() {
-        wsize = 1 << (*state).wbits;
-        window = ZALLOC_WINDOW!(source, wsize, size_of::<c_uchar>()) as *mut c_uchar;
-        if window.is_null() {
-            ZFREE_STATE!(source, copy);
-            return Z_MEM_ERROR;
-        }
     }
 
     /* copy state */
@@ -1637,10 +1626,17 @@ pub unsafe extern "C" fn inflateCopy(dest: *mut z_stream, source: *mut z_stream)
         (*copy).distcode = copied.wrapping_add(((*state).distcode as usize).wrapping_sub(codes)) as *const code;
     }
     (*copy).next = copied.wrapping_add(((*state).next as usize).wrapping_sub(codes)) as *mut code;
-    if !window.is_null() {
-        ZCOPY_WINDOW!(window, (*state).window, 1usize << (*state).wbits);
+
+    /* window */
+    if !(*state).window.is_null() {
+        (*copy).window = null_mut();
+        if inflate_ensure_window(copy) != 0 {
+            ZFREE_STATE!(source, copy);
+            return Z_MEM_ERROR;
+        }
+        ZCOPY_WINDOW!((*copy).window, (*state).window, (*state).wsize as usize);
     }
-    (*copy).window = window;
+
     (*dest).state = copy as *mut internal_state;
     Z_OK
 }
