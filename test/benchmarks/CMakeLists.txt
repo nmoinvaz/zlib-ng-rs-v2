@@ -14,8 +14,6 @@ set_target_properties(benchmark_zlib PROPERTIES LINK_DEPENDS "${PROGRAM_SRCS}")
 
 target_link_libraries(benchmark_zlib zlibcrate)
 
-if(ZLIB_ENABLE_TESTS)
-    add_test(NAME benchmark_zlib
-        COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:benchmark_zlib>)
-endif()
+add_test(NAME benchmark_zlib
+    COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:benchmark_zlib>)
 
