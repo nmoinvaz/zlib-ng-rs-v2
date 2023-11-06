@@ -6,25 +6,33 @@
 
 use crate::adler32_p::*;
 use core::arch::asm;
+use core::ptr::{copy_nonoverlapping, null_mut};
 
-pub unsafe fn adler32_rvv(mut adler: u32, mut buf: *const u8, len: usize) -> u32 {
+#[inline]
+unsafe fn adler32_rvv_impl<const COPY: bool>(mut adler: u32, mut dst: *mut u8, mut src: *const u8, len: usize) -> u32 {
     /* split Adler-32 into component sums */
     let mut sum2: u32 = (adler >> 16) & 0xffff;
     adler &= 0xffff;
 
     /* in case user likes doing a byte at a time, keep it fast */
     if len == 1 {
-        return adler32_len_1(adler, buf, sum2);
+        if COPY {
+            *dst = *src;
+        }
+        return adler32_len_1(adler, src, sum2);
     }
 
     /* initial Adler-32 value (deferred check for len == 1 speed) */
-    if buf.is_null() {
+    if src.is_null() {
         return 1;
     }
 
     /* in case short lengths are provided, keep it somewhat fast */
     if len < 16 {
-        return adler32_len_16(adler, buf, len, sum2);
+        if COPY {
+            copy_nonoverlapping(src, dst, len);
+        }
+        return adler32_len_16(adler, src, len, sum2);
     }
 
     let mut left: usize = len;
@@ -63,12 +71,16 @@ pub unsafe fn adler32_rvv(mut adler: u32, mut buf: *const u8, len: usize) -> u32
         "mv {subprob}, {block_size}",
         "3:",
         "vsetvli zero, {vl}, e8, m1, ta, ma",
-        "vle8.v v1, ({buf})",
+        "vle8.v v1, ({src})",
+        ".if {COPY}",
+        "vse8.v v1, ({dst})",
+        "add {dst}, {dst}, {vl}",
+        ".endif",
         "vsetvli zero, {vl}, e16, m2, ta, ma",
         "vwaddu.wv v8, v8, v2",
         "vsetvli zero, {vl}, e8, m1, ta, ma",
         "vwaddu.wv v2, v2, v1",
-        "add {buf}, {buf}, {vl}",
+        "add {src}, {src}, {vl}",
         "sub {subprob}, {subprob}, {vl}",
         "bnez {subprob}, 3b",
         "vsetvli zero, {vl}, e32, m4, ta, ma",
@@ -92,12 +104,16 @@ pub unsafe fn adler32_rvv(mut adler: u32, mut buf: *const u8, len: usize) -> u32
         "bltu {left}, {vl}, 6f",
         "5:",
         "vsetvli zero, {vl}, e8, m1, ta, ma",
-        "vle8.v v1, ({buf})",
+        "vle8.v v1, ({src})",
+        ".if {COPY}",
+        "vse8.v v1, ({dst})",
+        "add {dst}, {dst}, {vl}",
+        ".endif",
         "vsetvli zero, {vl}, e16, m2, ta, ma",
         "vwaddu.wv v8, v8, v2",
         "vsetvli zero, {vl}, e8, m1, ta, ma",
         "vwaddu.wv v2, v2, v1",
-        "add {buf}, {buf}, {vl}",
+        "add {src}, {src}, {vl}",
         "sub {left}, {left}, {vl}",
         "bgeu {left}, {vl}, 5b",
         "6:",
@@ -132,7 +148,9 @@ pub unsafe fn adler32_rvv(mut adler: u32, mut buf: *const u8, len: usize) -> u32
         nmax_limit = in(reg) nmax_limit,
         cnt = inout(reg) cnt => _,
         left = inout(reg) left,
-        buf = inout(reg) buf,
+        COPY = const COPY as usize,
+        dst = inout(reg) dst,
+        src = inout(reg) src,
         subprob = out(reg) _,
         res = out(reg) _,
         sum2_sum = lateout(reg) sum2_sum,
@@ -140,7 +158,7 @@ pub unsafe fn adler32_rvv(mut adler: u32, mut buf: *const u8, len: usize) -> u32
         out("v1") _, out("v2") _, out("v3") _, out("v4") _, out("v5") _, out("v6") _, out("v7") _,
         out("v8") _, out("v9") _, out("v10") _, out("v11") _, out("v12") _, out("v13") _, out("v14") _,
         out("v15") _, out("v16") _, out("v17") _, out("v18") _, out("v19") _,
-        options(readonly, nostack),
+        options(nostack),
     );
 
     sum2 = (sum2 as usize).wrapping_add((sum2_sum as u32 as usize).wrapping_add((adler as usize).wrapping_mul(len - left))) as u32;
@@ -149,8 +167,12 @@ pub unsafe fn adler32_rvv(mut adler: u32, mut buf: *const u8, len: usize) -> u32
 
     while left != 0 {
         left -= 1;
-        adler = adler.wrapping_add(*buf as u32);
-        buf = buf.add(1);
+        if COPY {
+            *dst = *src;
+            dst = dst.add(1);
+        }
+        adler = adler.wrapping_add(*src as u32);
+        src = src.add(1);
         sum2 = sum2.wrapping_add(adler);
     }
 
@@ -158,4 +180,12 @@ pub unsafe fn adler32_rvv(mut adler: u32, mut buf: *const u8, len: usize) -> u32
     adler %= BASE;
 
     adler | (sum2 << 16)
+}
+
+pub unsafe fn adler32_fold_copy_rvv(adler: u32, dst: *mut u8, src: *const u8, len: usize) -> u32 {
+    adler32_rvv_impl::<true>(adler, dst, src, len)
+}
+
+pub unsafe fn adler32_rvv(adler: u32, buf: *const u8, len: usize) -> u32 {
+    adler32_rvv_impl::<false>(adler, null_mut(), buf, len)
 }
