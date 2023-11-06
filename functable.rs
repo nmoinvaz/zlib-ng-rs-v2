@@ -220,6 +220,7 @@ unsafe fn init_functable() {
     #[cfg(feature = "riscv_rvv")]
     if cf.riscv.has_rvv != 0 {
         ft.adler32 = adler32_rvv;
+        ft.adler32_fold_copy = adler32_fold_copy_rvv;
         ft.chunkmemset_safe = chunkmemset_safe_rvv;
         ft.chunksize = chunksize_rvv;
         ft.compare256 = compare256_rvv;
