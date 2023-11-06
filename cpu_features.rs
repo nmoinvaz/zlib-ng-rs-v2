@@ -51,6 +51,8 @@ pub use crate::adler32_avx512_vnni::adler32_avx512_vnni;
 pub use crate::adler32_power8::adler32_power8;
 
 /* adler32 folding */
+#[cfg(feature = "riscv_rvv")]
+pub use crate::adler32_rvv::adler32_fold_copy_rvv;
 #[cfg(feature = "x86_sse42")]
 pub use crate::adler32_sse42::adler32_fold_copy_sse42;
 #[cfg(feature = "x86_avx2")]
