@@ -74,7 +74,6 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	arch/x86/adler32_avx2_p.rs \
 	arch/x86/adler32_avx512.rs \
 	arch/x86/adler32_avx512_p.rs \
-	arch/x86/adler32_avx512_tpl.rs \
 	arch/x86/adler32_avx512_vnni.rs \
 	arch/x86/adler32_sse42.rs \
 	arch/x86/adler32_ssse3.rs \
