@@ -27,9 +27,6 @@ mod adler32_avx512;
 #[cfg(any(feature = "x86_avx512", feature = "x86_avx512vnni"))]
 #[path = "arch/x86/adler32_avx512_p.rs"]
 mod adler32_avx512_p;
-#[cfg(feature = "x86_avx512")]
-#[path = "arch/x86/adler32_avx512_tpl.rs"]
-mod adler32_avx512_tpl;
 #[cfg(feature = "x86_avx512vnni")]
 #[path = "arch/x86/adler32_avx512_vnni.rs"]
 mod adler32_avx512_vnni;
