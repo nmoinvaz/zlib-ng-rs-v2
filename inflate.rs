@@ -1362,10 +1362,11 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
        Note: a memory error from inflate() is non-recoverable.
      */
     RESTORE!();
+    let check_bytes: u32 = out - (*strm).avail_out;
     if INFLATE_NEED_UPDATEWINDOW!(strm) &&
         ((*state).wsize != 0 || (out != (*strm).avail_out && (*state).mode < BAD &&
             ((*state).mode < CHECK || flush != Z_FINISH))) {
-        if updatewindow(strm, (*strm).next_out, out - (*strm).avail_out, (*state).wrap & 4) != 0 {
+        if updatewindow(strm, (*strm).next_out, check_bytes, (*state).wrap & 4) != 0 {
             (*state).mode = MEM;
             return Z_MEM_ERROR;
         }
@@ -1380,6 +1381,10 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
         (if (*state).mode == TYPE { 128 } else { 0 }) +
         (if (*state).mode == LEN_ || (*state).mode == COPY_ { 256 } else { 0 });
     if ((r#in == 0 && out == 0) || flush == Z_FINISH) && ret == Z_OK {
+        /* when no sliding window is used, hash the output bytes if no CHECK state */
+        if INFLATE_NEED_CHECKSUM!(strm) && (*state).wsize == 0 && flush == Z_FINISH {
+            inf_chksum(strm, put.wrapping_sub(check_bytes as usize), check_bytes);
+        }
         ret = Z_BUF_ERROR;
     }
     ret
