@@ -51,6 +51,8 @@ jobs:
             cxx-compiler: g++
             build-dir: ../build
             build-src-dir: ../${{ github.event.repository.name }}
+            # Build with readonly project directory require CMake 3.19+
+            readonly-project-dir: true
             codecov: ubuntu_gcc_osb
             cflags: -O3
 
@@ -60,6 +62,7 @@ jobs:
             cxx-compiler: g++
             build-dir: ../build
             build-src-dir: ../${{ github.event.repository.name }}/test/add-subdirectory-project
+            readonly-project-dir: true
 
           - name: Ubuntu GCC -O1 No Unaligned UBSAN
             os: ubuntu-latest
@@ -670,6 +673,11 @@ jobs:
       if: contains(matrix.packages, 'wine')
       run: wineboot --init
 
+    - name: Make source tree read-only
+      shell: bash
+      run: chmod -R a-w .
+      if: matrix.readonly-project-dir
+
     - name: Setup Rust
       uses: ./.github/actions/setup_rust
       with:
@@ -717,14 +725,19 @@ jobs:
         TSAN_OPTIONS: ${{ matrix.tsan-options || 'verbosity=0' }}:abort_on_error=1:halt_on_error=1
         LSAN_OPTIONS: ${{ matrix.lsan-options || 'verbosity=0' }}:abort_on_error=1:halt_on_error=1
         UBSAN_OPTIONS: ${{ matrix.ubsan-options || 'verbosity=0' }}:print_stacktrace=1:abort_on_error=1:halt_on_error=1
-        LLVM_PROFILE_FILE: ${{ github.workspace }}/coverage/%4m.profraw
+        LLVM_PROFILE_FILE: ${{ runner.temp }}/coverage/%4m.profraw
+
+    - name: Make source tree writable
+      shell: bash
+      run: chmod -R +w .
+      if: matrix.readonly-project-dir
 
     - name: Generate coverage report
       if: matrix.codecov
       shell: bash
       run: |
         tools="$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | sed -n 's/^host: //p')/bin"
-        "$tools/llvm-profdata" merge -sparse -o coverage.profdata coverage
+        "$tools/llvm-profdata" merge -sparse -o coverage.profdata "$RUNNER_TEMP/coverage"
         "$tools/llvm-cov" export -format=lcov -instr-profile coverage.profdata \
           -ignore-filename-regex '(_deps|benchmarks|library)/' \
           $(ls ${{ matrix.build-dir || '.' }}/{example,minigzip,minideflate,infcover,switchlevels,gtest_zlib,*.exe} 2> /dev/null | sed 's/^/-object /') > coverage.info
