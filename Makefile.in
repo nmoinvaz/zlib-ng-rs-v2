@@ -26,7 +26,7 @@ SUFFIX=-ng
 LDSHARED=$(CARGO) rustc --crate-type cdylib
 LDSHAREDFLAGS=
 
-VER=2.1.4
+VER=2.1.5
 VER1=2
 
 STATICLIB=$(LIBNAME1).a
