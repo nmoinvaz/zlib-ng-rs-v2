@@ -18,6 +18,7 @@ use std::cell::Cell;
 
 #[derive(Clone, Copy)]
 pub struct functable_s {
+    pub force_init: unsafe fn(),
     pub adler32: unsafe fn(adler: u32, buf: *const u8, len: usize) -> u32,
     pub adler32_fold_copy: unsafe fn(adler: u32, dst: *mut u8, src: *const u8, len: usize) -> u32,
     pub chunkmemset_safe: unsafe fn(out: *mut u8, dist: c_uint, len: c_uint, left: c_uint) -> *mut u8,
@@ -37,6 +38,10 @@ pub struct functable_s {
     pub update_hash: unsafe fn(s: *mut deflate_state, h: u32, val: u32) -> u32,
 }
 
+unsafe fn force_init_empty() {
+    // empty
+}
+
 unsafe fn init_functable() {
     let mut ft: functable_s = functable.get();
     let mut cf: cpu_features = core::mem::zeroed();
@@ -44,6 +49,7 @@ unsafe fn init_functable() {
     cpu_check_features(&mut cf);
 
     // Generic code
+    ft.force_init = force_init_empty;
     ft.adler32 = adler32_c;
     ft.adler32_fold_copy = adler32_fold_copy_c;
     ft.chunkmemset_safe = chunkmemset_safe_c;
@@ -240,6 +246,10 @@ unsafe fn init_functable() {
 }
 
 /* stub functions */
+unsafe fn force_init_stub() {
+    init_functable();
+}
+
 unsafe fn adler32_stub(adler: u32, buf: *const u8, len: usize) -> u32 {
     init_functable();
     (functable.get().adler32)(adler, buf, len)
@@ -327,6 +337,7 @@ unsafe fn update_hash_stub(s: *mut deflate_state, h: u32, val: u32) -> u32 {
 
 /* functable init */
 const functable_init: functable_s = functable_s {
+    force_init: force_init_stub,
     adler32: adler32_stub,
     adler32_fold_copy: adler32_fold_copy_stub,
     chunkmemset_safe: chunkmemset_safe_stub,
