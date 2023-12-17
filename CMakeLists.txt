@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 4.4)
 message(STATUS "Using CMake version ${CMAKE_VERSION}")
 
-# Parse the full version number from zlib.rs and include in ZLIB_FULL_VERSION
+# Parse the full version number from zlib.h.in and include in ZLIB_FULL_VERSION
 file(READ ${CMAKE_CURRENT_SOURCE_DIR}/zlib.rs _zlib_h_contents)
 string(REGEX REPLACE ".*const ZLIB_VERSION: &CStr = c\"([0-9]+.[0-9]+.[0-9]+).*\".*"
         "\\1" ZLIB_HEADER_VERSION ${_zlib_h_contents})
