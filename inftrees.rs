@@ -70,13 +70,13 @@ pub enum codetype {
 }
 
 /* inftrees.rs -- generate Huffman trees for efficient decoding
- * Copyright (C) 1995-2022 Mark Adler
+ * Copyright (C) 1995-2023 Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
 #[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("inflate_copyright")))]
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_inflate_copyright")))]
-pub static inflate_copyright: [u8; 48] = *b" inflate 1.2.13 Copyright 1995-2022 Mark Adler \0";
+pub static inflate_copyright: [u8; 47] = *b" inflate 1.3.0 Copyright 1995-2023 Mark Adler \0";
 /*
   If you use the zlib library in a product, an acknowledgment is welcome
   in the documentation of your product. If for some reason you cannot
