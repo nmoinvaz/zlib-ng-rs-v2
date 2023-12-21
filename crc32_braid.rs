@@ -29,7 +29,7 @@ pub unsafe extern "C" fn crc32_z(crc: c_ulong, buf: *const c_uchar, len: usize) 
         return 0;
     }
 
-    (functable.get().crc32)(crc as u32, buf, len) as c_ulong
+    (functable.crc32)(crc as u32, buf, len) as c_ulong
 }
 #[cfg(not(feature = "zlib_compat"))]
 #[unsafe(export_name = SYMBOL!("zng_crc32_z"))]
@@ -38,7 +38,7 @@ pub unsafe extern "C" fn crc32_z(crc: u32, buf: *const c_uchar, len: usize) -> u
         return 0;
     }
 
-    (functable.get().crc32)(crc, buf, len)
+    (functable.crc32)(crc, buf, len)
 }
 
 #[cfg(feature = "zlib_compat")]
