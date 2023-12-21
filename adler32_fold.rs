@@ -7,7 +7,7 @@ use crate::functable::functable;
 use core::ptr::copy_nonoverlapping;
 
 pub unsafe fn adler32_fold_copy_c(mut adler: u32, dst: *mut u8, src: *const u8, len: usize) -> u32 {
-    adler = (functable.get().adler32)(adler, src, len);
+    adler = (functable.adler32)(adler, src, len);
     copy_nonoverlapping(src, dst, len);
     adler
 }

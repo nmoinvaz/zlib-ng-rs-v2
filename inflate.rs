@@ -155,9 +155,9 @@ unsafe fn inf_chksum_cpy(strm: *mut z_stream, dst: *mut u8, src: *const u8, copy
     }
     let state: *mut inflate_state = (*strm).state as *mut inflate_state;
     if cfg!(not(feature = "no_gzip")) && (*state).flags != 0 {
-        (functable.get().crc32_fold_copy)(&mut (*state).crc_fold, dst, src, copy as usize);
+        (functable.crc32_fold_copy)(&mut (*state).crc_fold, dst, src, copy as usize);
     } else {
-        (*state).check = (functable.get().adler32_fold_copy)((*state).check as u32, dst, src, copy as usize) as c_ulong;
+        (*state).check = (functable.adler32_fold_copy)((*state).check as u32, dst, src, copy as usize) as c_ulong;
         (*strm).adler = (*state).check as _;
     }
 }
@@ -166,9 +166,9 @@ unsafe fn inf_chksum_cpy(strm: *mut z_stream, dst: *mut u8, src: *const u8, copy
 unsafe fn inf_chksum(strm: *mut z_stream, src: *const u8, len: u32) {
     let state: *mut inflate_state = (*strm).state as *mut inflate_state;
     if cfg!(not(feature = "no_gzip")) && (*state).flags != 0 {
-        (functable.get().crc32_fold)(&mut (*state).crc_fold, src, len as usize, 0);
+        (functable.crc32_fold)(&mut (*state).crc_fold, src, len as usize, 0);
     } else {
-        (*state).check = (functable.get().adler32)((*state).check as u32, src, len as usize) as c_ulong;
+        (*state).check = (functable.adler32)((*state).check as u32, src, len as usize) as c_ulong;
         (*strm).adler = (*state).check as _;
     }
 }
@@ -286,7 +286,7 @@ pub unsafe extern "C" fn inflateInit2(strm: *mut z_stream, windowBits: i32) -> i
     let state: *mut inflate_state;
 
     /* Initialize functable earlier. */
-    (functable.get().force_init)();
+    (functable.force_init)();
 
     if strm.is_null() {
         return Z_STREAM_ERROR;
@@ -308,7 +308,7 @@ pub unsafe extern "C" fn inflateInit2(strm: *mut z_stream, windowBits: i32) -> i
     (*state).strm = strm;
     (*state).window = null_mut();
     (*state).mode = HEAD; /* to pass state test in inflateReset2() */
-    (*state).chunksize = (functable.get().chunksize)();
+    (*state).chunksize = (functable.chunksize)();
     ret = inflateReset2(strm, windowBits);
     if ret != Z_OK {
         ZFREE_STATE!(strm, state);
@@ -849,7 +849,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                 }
                 /* compute crc32 checksum if not in raw mode */
                 if (*state).wrap & 4 != 0 && (*state).flags != 0 {
-                    (*state).check = (functable.get().crc32_fold_reset)(&mut (*state).crc_fold) as c_ulong;
+                    (*state).check = (functable.crc32_fold_reset)(&mut (*state).crc_fold) as c_ulong;
                     (*strm).adler = (*state).check as _;
                 }
                 (*state).mode = TYPE;
@@ -1093,7 +1093,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                 /* use inflate_fast() if we have enough input and output */
                 if have >= INFLATE_FAST_MIN_HAVE && left >= INFLATE_FAST_MIN_LEFT {
                     RESTORE!();
-                    (functable.get().inflate_fast)(strm, out);
+                    (functable.inflate_fast)(strm, out);
                     LOAD!();
                     if (*state).mode == TYPE {
                         (*state).back = -1;
@@ -1265,7 +1265,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                 } else {
                     copy = MIN!((*state).length, left);
 
-                    put = (functable.get().chunkmemset_safe)(put, (*state).offset, copy, left);
+                    put = (functable.chunkmemset_safe)(put, (*state).offset, copy, left);
                 }
                 left -= copy;
                 (*state).length -= copy;
@@ -1298,7 +1298,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                         }
                         #[cfg(not(feature = "no_gzip"))]
                         if (*state).flags != 0 {
-                            (*state).check = (functable.get().crc32_fold_final)(&mut (*state).crc_fold) as c_ulong;
+                            (*state).check = (functable.crc32_fold_final)(&mut (*state).crc_fold) as c_ulong;
                             (*strm).adler = (*state).check as _;
                         }
                     }
@@ -1452,7 +1452,7 @@ pub unsafe extern "C" fn inflateSetDictionary(strm: *mut z_stream, dictionary: *
 
     /* check for correct dictionary identifier */
     if (*state).mode == DICT {
-        dictid = (functable.get().adler32)(ADLER32_INITIAL_VALUE, dictionary, dictLength as usize) as c_ulong;
+        dictid = (functable.adler32)(ADLER32_INITIAL_VALUE, dictionary, dictLength as usize) as c_ulong;
         if dictid != (*state).check {
             return Z_DATA_ERROR;
         }

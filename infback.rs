@@ -56,7 +56,7 @@ pub unsafe extern "C" fn inflateBackInit(strm: *mut z_stream, windowBits: i32, w
     (*state).wnext = 0;
     (*state).whave = 0;
     (*state).sane = 1;
-    (*state).chunksize = (functable.get().chunksize)();
+    (*state).chunksize = (functable.chunksize)();
     Z_OK
 }
 
@@ -393,7 +393,7 @@ pub unsafe extern "C" fn inflateBack(
                     if (*state).whave < (*state).wsize {
                         (*state).whave = (*state).wsize - left;
                     }
-                    (functable.get().inflate_fast)(strm, (*state).wsize);
+                    (functable.inflate_fast)(strm, (*state).wsize);
                     LOAD!();
                     continue;
                 }
