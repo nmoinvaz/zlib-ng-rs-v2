@@ -991,7 +991,8 @@ arm* | aarch64)
   arm*)
     test $cross -eq 1 && QEMU_ARCH=arm;;
   aarch64)
-    test $cross -eq 1 && QEMU_ARCH=aarch64;;
+    test $cross -eq 1 && QEMU_ARCH=aarch64
+    buildarmv6=0;;
   esac
 
   ARCHDIR=arch/arm
