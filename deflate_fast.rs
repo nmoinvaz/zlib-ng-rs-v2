@@ -45,7 +45,7 @@ pub unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
          * dictionary, and set hash_head to the head of the hash chain:
          */
         if (*s).lookahead >= WANT_MIN_MATCH {
-            hash_head = (functable.get().quick_insert_string)(s, (*s).strstart);
+            hash_head = (functable.quick_insert_string)(s, (*s).strstart);
             dist = (*s).strstart as i64 - hash_head as i64;
 
             /* Find the longest match, discarding those <= prev_length.
@@ -56,7 +56,7 @@ pub unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
                  * of window index 0 (in particular we have to avoid a match
                  * of the string with itself at the start of the input file).
                  */
-                match_len = (functable.get().longest_match)(s, hash_head);
+                match_len = (functable.longest_match)(s, hash_head);
                 /* longest_match() sets match_start */
             }
         }
@@ -76,11 +76,11 @@ pub unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
                 match_len -= 1; /* string at strstart already in table */
                 (*s).strstart += 1;
 
-                (functable.get().insert_string)(s, (*s).strstart, match_len);
+                (functable.insert_string)(s, (*s).strstart, match_len);
                 (*s).strstart += match_len;
             } else {
                 (*s).strstart += match_len;
-                (functable.get().quick_insert_string)(s, (*s).strstart + 2 - STD_MIN_MATCH);
+                (functable.quick_insert_string)(s, (*s).strstart + 2 - STD_MIN_MATCH);
 
                 /* If lookahead < STD_MIN_MATCH, ins_h is garbage, but it does not
                  * matter since it will be recomputed at next deflate call.
