@@ -146,6 +146,11 @@ endif()
 if(WITH_NATIVE_INSTRUCTIONS)
     set(NATIVEFLAG "-C target-cpu=native")
     string(APPEND CMAKE_Rust_FLAGS " ${NATIVEFLAG}")
+    # Fall through
+    if(NOT NATIVEFLAG)
+        message(STATUS "Ignoring WITH_NATIVE_INSTRUCTIONS; not implemented yet on this configuration")
+        set(WITH_NATIVE_INSTRUCTIONS OFF)
+    endif()
 endif()
 
 # Set architecture alignment requirements
