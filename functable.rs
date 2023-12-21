@@ -14,7 +14,7 @@ use crate::deflate::*;
 use crate::zbuild::*;
 use crate::zlib::z_stream;
 use core::ffi::c_uint;
-use std::cell::Cell;
+use core::sync::atomic::{AtomicPtr, Ordering, fence};
 
 #[derive(Clone, Copy)]
 pub struct functable_s {
@@ -38,12 +38,23 @@ pub struct functable_s {
     pub update_hash: unsafe fn(s: *mut deflate_state, h: u32, val: u32) -> u32,
 }
 
+macro_rules! FUNCTABLE_ASSIGN {
+    ($VAR:ident, $FUNC_NAME:ident) => {
+        AtomicPtr::from_ptr(&raw mut functable.$FUNC_NAME as *mut *mut ()).store($VAR.$FUNC_NAME as *mut (), Ordering::SeqCst)
+    };
+}
+macro_rules! FUNCTABLE_BARRIER {
+    () => {
+        fence(Ordering::SeqCst)
+    };
+}
+
 unsafe fn force_init_empty() {
     // empty
 }
 
 unsafe fn init_functable() {
-    let mut ft: functable_s = functable.get();
+    let mut ft: functable_s = functable_init;
     let mut cf: cpu_features = core::mem::zeroed();
 
     cpu_check_features(&mut cf);
@@ -242,7 +253,28 @@ unsafe fn init_functable() {
         ft.crc32 = crc32_s390_vx;
     }
 
-    functable.set(ft);
+    // Assign function pointers individually for atomic operation
+    FUNCTABLE_ASSIGN!(ft, force_init);
+    FUNCTABLE_ASSIGN!(ft, adler32);
+    FUNCTABLE_ASSIGN!(ft, adler32_fold_copy);
+    FUNCTABLE_ASSIGN!(ft, chunkmemset_safe);
+    FUNCTABLE_ASSIGN!(ft, chunksize);
+    FUNCTABLE_ASSIGN!(ft, compare256);
+    FUNCTABLE_ASSIGN!(ft, crc32);
+    FUNCTABLE_ASSIGN!(ft, crc32_fold);
+    FUNCTABLE_ASSIGN!(ft, crc32_fold_copy);
+    FUNCTABLE_ASSIGN!(ft, crc32_fold_final);
+    FUNCTABLE_ASSIGN!(ft, crc32_fold_reset);
+    FUNCTABLE_ASSIGN!(ft, inflate_fast);
+    FUNCTABLE_ASSIGN!(ft, insert_string);
+    FUNCTABLE_ASSIGN!(ft, longest_match);
+    FUNCTABLE_ASSIGN!(ft, longest_match_slow);
+    FUNCTABLE_ASSIGN!(ft, quick_insert_string);
+    FUNCTABLE_ASSIGN!(ft, slide_hash);
+    FUNCTABLE_ASSIGN!(ft, update_hash);
+
+    // Memory barrier for weak memory order CPUs
+    FUNCTABLE_BARRIER!();
 }
 
 /* stub functions */
@@ -252,87 +284,87 @@ unsafe fn force_init_stub() {
 
 unsafe fn adler32_stub(adler: u32, buf: *const u8, len: usize) -> u32 {
     init_functable();
-    (functable.get().adler32)(adler, buf, len)
+    (functable.adler32)(adler, buf, len)
 }
 
 unsafe fn adler32_fold_copy_stub(adler: u32, dst: *mut u8, src: *const u8, len: usize) -> u32 {
     init_functable();
-    (functable.get().adler32_fold_copy)(adler, dst, src, len)
+    (functable.adler32_fold_copy)(adler, dst, src, len)
 }
 
 unsafe fn chunkmemset_safe_stub(out: *mut u8, dist: c_uint, len: c_uint, left: c_uint) -> *mut u8 {
     init_functable();
-    (functable.get().chunkmemset_safe)(out, dist, len, left)
+    (functable.chunkmemset_safe)(out, dist, len, left)
 }
 
 unsafe fn chunksize_stub() -> u32 {
     init_functable();
-    (functable.get().chunksize)()
+    (functable.chunksize)()
 }
 
 unsafe fn compare256_stub(src0: *const u8, src1: *const u8) -> u32 {
     init_functable();
-    (functable.get().compare256)(src0, src1)
+    (functable.compare256)(src0, src1)
 }
 
 unsafe fn crc32_stub(crc: u32, buf: *const u8, len: usize) -> u32 {
     init_functable();
-    (functable.get().crc32)(crc, buf, len)
+    (functable.crc32)(crc, buf, len)
 }
 
 unsafe fn crc32_fold_stub(crc: *mut crc32_fold, src: *const u8, len: usize, init_crc: u32) {
     init_functable();
-    (functable.get().crc32_fold)(crc, src, len, init_crc);
+    (functable.crc32_fold)(crc, src, len, init_crc);
 }
 
 unsafe fn crc32_fold_copy_stub(crc: *mut crc32_fold, dst: *mut u8, src: *const u8, len: usize) {
     init_functable();
-    (functable.get().crc32_fold_copy)(crc, dst, src, len);
+    (functable.crc32_fold_copy)(crc, dst, src, len);
 }
 
 unsafe fn crc32_fold_final_stub(crc: *mut crc32_fold) -> u32 {
     init_functable();
-    (functable.get().crc32_fold_final)(crc)
+    (functable.crc32_fold_final)(crc)
 }
 
 unsafe fn crc32_fold_reset_stub(crc: *mut crc32_fold) -> u32 {
     init_functable();
-    (functable.get().crc32_fold_reset)(crc)
+    (functable.crc32_fold_reset)(crc)
 }
 
 unsafe fn inflate_fast_stub(strm: *mut z_stream, start: u32) {
     init_functable();
-    (functable.get().inflate_fast)(strm, start)
+    (functable.inflate_fast)(strm, start)
 }
 
 unsafe fn insert_string_stub(s: *mut deflate_state, str: u32, count: u32) {
     init_functable();
-    (functable.get().insert_string)(s, str, count);
+    (functable.insert_string)(s, str, count);
 }
 
 unsafe fn longest_match_stub(s: *mut deflate_state, cur_match: Pos) -> u32 {
     init_functable();
-    (functable.get().longest_match)(s, cur_match)
+    (functable.longest_match)(s, cur_match)
 }
 
 unsafe fn longest_match_slow_stub(s: *mut deflate_state, cur_match: Pos) -> u32 {
     init_functable();
-    (functable.get().longest_match_slow)(s, cur_match)
+    (functable.longest_match_slow)(s, cur_match)
 }
 
 unsafe fn quick_insert_string_stub(s: *mut deflate_state, str: u32) -> Pos {
     init_functable();
-    (functable.get().quick_insert_string)(s, str)
+    (functable.quick_insert_string)(s, str)
 }
 
 unsafe fn slide_hash_stub(s: *mut deflate_state) {
     init_functable();
-    (functable.get().slide_hash)(s)
+    (functable.slide_hash)(s)
 }
 
 unsafe fn update_hash_stub(s: *mut deflate_state, h: u32, val: u32) -> u32 {
     init_functable();
-    (functable.get().update_hash)(s, h, val)
+    (functable.update_hash)(s, h, val)
 }
 
 /* functable init */
@@ -357,6 +389,4 @@ const functable_init: functable_s = functable_s {
     update_hash: update_hash_stub,
 };
 
-thread_local! {
-    pub static functable: Cell<functable_s> = const { Cell::new(functable_init) };
-}
+pub static mut functable: functable_s = functable_init;
