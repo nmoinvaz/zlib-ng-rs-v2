@@ -57,9 +57,9 @@ unsafe fn insert_match(s: *mut deflate_state, mut r#match: r#match) {
         if UNLIKELY(r#match.match_length > 0) {
             if r#match.strstart >= r#match.orgstart {
                 if r#match.strstart + r#match.match_length - 1 >= r#match.orgstart {
-                    (functable.get().insert_string)(s, r#match.strstart as u32, r#match.match_length as c_uint);
+                    (functable.insert_string)(s, r#match.strstart as u32, r#match.match_length as c_uint);
                 } else {
-                    (functable.get().insert_string)(s, r#match.strstart as u32, (r#match.orgstart - r#match.strstart + 1) as c_uint);
+                    (functable.insert_string)(s, r#match.strstart as u32, (r#match.orgstart - r#match.strstart + 1) as c_uint);
                 }
                 r#match.strstart += r#match.match_length;
                 r#match.match_length = 0;
@@ -78,12 +78,12 @@ unsafe fn insert_match(s: *mut deflate_state, mut r#match: r#match) {
 
         if LIKELY(r#match.strstart >= r#match.orgstart) {
             if LIKELY(r#match.strstart + r#match.match_length - 1 >= r#match.orgstart) {
-                (functable.get().insert_string)(s, r#match.strstart as u32, r#match.match_length as c_uint);
+                (functable.insert_string)(s, r#match.strstart as u32, r#match.match_length as c_uint);
             } else {
-                (functable.get().insert_string)(s, r#match.strstart as u32, (r#match.orgstart - r#match.strstart + 1) as c_uint);
+                (functable.insert_string)(s, r#match.strstart as u32, (r#match.orgstart - r#match.strstart + 1) as c_uint);
             }
         } else if r#match.orgstart < r#match.strstart + r#match.match_length {
-            (functable.get().insert_string)(s, r#match.orgstart as u32, (r#match.strstart + r#match.match_length - r#match.orgstart) as c_uint);
+            (functable.insert_string)(s, r#match.orgstart as u32, (r#match.strstart + r#match.match_length - r#match.orgstart) as c_uint);
         }
         r#match.strstart += r#match.match_length;
         r#match.match_length = 0;
@@ -92,7 +92,7 @@ unsafe fn insert_match(s: *mut deflate_state, mut r#match: r#match) {
         r#match.match_length = 0;
 
         if r#match.strstart as c_uint >= STD_MIN_MATCH - 2 {
-            (functable.get().quick_insert_string)(s, r#match.strstart as c_uint + 2 - STD_MIN_MATCH);
+            (functable.quick_insert_string)(s, r#match.strstart as c_uint + 2 - STD_MIN_MATCH);
         }
 
         /* If lookahead < WANT_MIN_MATCH, ins_h is garbage, but it does not
@@ -218,7 +218,7 @@ pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state
         } else {
             hash_head = 0;
             if (*s).lookahead >= WANT_MIN_MATCH {
-                hash_head = (functable.get().quick_insert_string)(s, (*s).strstart);
+                hash_head = (functable.quick_insert_string)(s, (*s).strstart);
             }
 
             current_match.strstart = (*s).strstart as u16;
@@ -234,7 +234,7 @@ pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state
                  * of window index 0 (in particular we have to avoid a match
                  * of the string with itself at the start of the input file).
                  */
-                current_match.match_length = (functable.get().longest_match)(s, hash_head) as u16;
+                current_match.match_length = (functable.longest_match)(s, hash_head) as u16;
                 current_match.match_start = (*s).match_start as u16;
                 if UNLIKELY((current_match.match_length as c_uint) < WANT_MIN_MATCH) {
                     current_match.match_length = 1;
@@ -256,7 +256,7 @@ pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state
         if LIKELY(!early_exit && (*s).lookahead > MIN_LOOKAHEAD &&
                   (current_match.strstart as c_uint + current_match.match_length as c_uint) < (*s).window_size - MIN_LOOKAHEAD) {
             (*s).strstart = current_match.strstart as c_uint + current_match.match_length as c_uint;
-            hash_head = (functable.get().quick_insert_string)(s, (*s).strstart);
+            hash_head = (functable.quick_insert_string)(s, (*s).strstart);
 
             next_match.strstart = (*s).strstart as u16;
             next_match.orgstart = next_match.strstart;
@@ -271,7 +271,7 @@ pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state
                  * of window index 0 (in particular we have to avoid a match
                  * of the string with itself at the start of the input file).
                  */
-                next_match.match_length = (functable.get().longest_match)(s, hash_head) as u16;
+                next_match.match_length = (functable.longest_match)(s, hash_head) as u16;
                 next_match.match_start = (*s).match_start as u16;
                 if UNLIKELY(next_match.match_start >= next_match.strstart) {
                     /* this can happen due to some restarts */
