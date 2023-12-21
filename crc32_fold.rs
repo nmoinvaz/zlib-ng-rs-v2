@@ -27,7 +27,7 @@ pub unsafe fn crc32_fold_reset_c(crc: *mut crc32_fold) -> u32 {
 }
 
 pub unsafe fn crc32_fold_copy_c(crc: *mut crc32_fold, dst: *mut u8, src: *const u8, len: usize) {
-    (*crc).value = (functable.get().crc32)((*crc).value, src, len);
+    (*crc).value = (functable.crc32)((*crc).value, src, len);
     copy_nonoverlapping(src, dst, len);
 }
 
@@ -37,7 +37,7 @@ pub unsafe fn crc32_fold_c(crc: *mut crc32_fold, src: *const u8, len: usize, ini
      * same arguments for the versions that _do_ do a folding CRC but we don't want a copy. The
      * init_crc is an unused argument in this context */
     Z_UNUSED!(init_crc);
-    (*crc).value = (functable.get().crc32)((*crc).value, src, len);
+    (*crc).value = (functable.crc32)((*crc).value, src, len);
 }
 
 pub unsafe fn crc32_fold_final_c(crc: *mut crc32_fold) -> u32 {
