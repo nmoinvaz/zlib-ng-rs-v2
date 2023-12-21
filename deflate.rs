@@ -665,7 +665,7 @@ pub unsafe extern "C" fn deflateInit2(
     let mut wrap: c_int = 1;
 
     /* Force initialization functable, because deflate captures function pointers from functable. */
-    (functable.get().force_init)();
+    (functable.force_init)();
 
     if strm.is_null() {
         return Z_STREAM_ERROR;
@@ -870,7 +870,7 @@ pub unsafe extern "C" fn deflateSetDictionary(
 
     /* when using zlib wrappers, compute Adler-32 for provided dictionary */
     if wrap == 1 {
-        (*strm).adler = (functable.get().adler32)((*strm).adler as u32, dictionary, dictLength as usize) as _;
+        (*strm).adler = (functable.adler32)((*strm).adler as u32, dictionary, dictLength as usize) as _;
     }
     DEFLATE_SET_DICTIONARY_HOOK!(strm, dictionary, dictLength); /* hook for IBM Z DFLTCC */
     (*s).wrap = 0;                  /* avoid computing Adler-32 in read_buf */
@@ -967,7 +967,7 @@ pub unsafe extern "C" fn deflateResetKeep(strm: *mut z_stream) -> i32 {
     };
 
     if cfg!(not(feature = "no_gzip")) && (*s).wrap == 2 {
-        (*strm).adler = (functable.get().crc32_fold_reset)(&mut (*s).crc_fold) as _;
+        (*strm).adler = (functable.crc32_fold_reset)(&mut (*s).crc_fold) as _;
     } else {
         (*strm).adler = ADLER32_INITIAL_VALUE as _;
     }
@@ -1092,7 +1092,7 @@ pub unsafe extern "C" fn deflateParams(strm: *mut z_stream, mut level: i32, stra
     if (*s).level != level {
         if (*s).level == 0 && (*s).matches != 0 {
             if (*s).matches == 1 {
-                (functable.get().slide_hash)(s);
+                (functable.slide_hash)(s);
             } else {
                 CLEAR_HASH!(s);
             }
@@ -1367,7 +1367,7 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: i32) -> i32 {
     {
         if (*s).status == GZIP_STATE {
             /* gzip header */
-            (functable.get().crc32_fold_reset)(&mut (*s).crc_fold);
+            (functable.crc32_fold_reset)(&mut (*s).crc_fold);
             put_byte!(s, 31);
             put_byte!(s, 139);
             put_byte!(s, 8);
@@ -1500,7 +1500,7 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: i32) -> i32 {
                     }
                 }
                 put_short(s, (*strm).adler as u16);
-                (functable.get().crc32_fold_reset)(&mut (*s).crc_fold);
+                (functable.crc32_fold_reset)(&mut (*s).crc_fold);
             }
             (*s).status = BUSY_STATE;
 
@@ -1578,7 +1578,7 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: i32) -> i32 {
 
     /* Write the trailer */
     if cfg!(not(feature = "no_gzip")) && (*s).wrap == 2 {
-        (*strm).adler = (functable.get().crc32_fold_final)(&mut (*s).crc_fold) as _;
+        (*strm).adler = (functable.crc32_fold_final)(&mut (*s).crc_fold) as _;
 
         put_uint32(s, (*strm).adler as u32);
         put_uint32(s, (*strm).total_in as u32);
@@ -1696,9 +1696,9 @@ pub unsafe fn read_buf(strm: *mut z_stream, buf: *mut c_uchar, size: c_uint) -> 
     if !DEFLATE_NEED_CHECKSUM!(strm) {
         copy_nonoverlapping((*strm).next_in, buf, len as usize);
     } else if cfg!(not(feature = "no_gzip")) && (*state).wrap == 2 {
-        (functable.get().crc32_fold_copy)(&mut (*state).crc_fold, buf, (*strm).next_in, len as usize);
+        (functable.crc32_fold_copy)(&mut (*state).crc_fold, buf, (*strm).next_in, len as usize);
     } else if (*state).wrap == 1 {
-        (*strm).adler = (functable.get().adler32_fold_copy)((*strm).adler as u32, buf, (*strm).next_in, len as usize) as _;
+        (*strm).adler = (functable.adler32_fold_copy)((*strm).adler as u32, buf, (*strm).next_in, len as usize) as _;
     } else {
         copy_nonoverlapping((*strm).next_in, buf, len as usize);
     }
@@ -1725,9 +1725,9 @@ unsafe fn lm_set_level(s: *mut deflate_state, level: c_int) {
         (*s).insert_string = insert_string_roll;
         (*s).quick_insert_string = quick_insert_string_roll;
     } else {
-        (*s).update_hash = functable.get().update_hash;
-        (*s).insert_string = functable.get().insert_string;
-        (*s).quick_insert_string = functable.get().quick_insert_string;
+        (*s).update_hash = functable.update_hash;
+        (*s).insert_string = functable.insert_string;
+        (*s).quick_insert_string = functable.quick_insert_string;
     }
 
     (*s).level = level;
@@ -1793,7 +1793,7 @@ pub unsafe fn fill_window(s: *mut deflate_state) {
             if (*s).insert > (*s).strstart {
                 (*s).insert = (*s).strstart;
             }
-            (functable.get().slide_hash)(s);
+            (functable.slide_hash)(s);
             more += wsize;
         }
         if (*(*s).strm).avail_in == 0 {
