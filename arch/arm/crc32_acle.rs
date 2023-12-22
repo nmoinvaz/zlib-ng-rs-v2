@@ -5,36 +5,11 @@
  *
 */
 
+use crate::acle_intrins::*;
 use crate::zbuild::UNLIKELY;
-#[cfg(any(target_arch = "aarch64", target_arch = "arm64ec"))]
-pub use core::arch::aarch64::*;
-#[cfg(target_arch = "arm")]
-use core::arch::asm;
 use core::ffi::c_uchar;
 
-/* The intrinsics of core::arch::arm are not stable yet. */
-#[cfg(target_arch = "arm")]
-macro_rules! crc32 {
-    ($name:ident, $insn:literal, $t:ty) => {
-        #[inline(always)]
-        pub unsafe fn $name(mut crc: u32, data: $t) -> u32 {
-            asm!(concat!($insn, " {0}, {0}, {1}"), inout(reg) crc, in(reg) data as u32, options(pure, nomem, nostack));
-            crc
-        }
-    };
-}
-#[cfg(target_arch = "arm")]
-crc32!(__crc32b, "crc32b", u8);
-#[cfg(target_arch = "arm")]
-crc32!(__crc32h, "crc32h", u16);
-#[cfg(target_arch = "arm")]
-crc32!(__crc32w, "crc32w", u32);
-#[cfg(target_arch = "arm")]
-#[inline(always)]
-unsafe fn __crc32d(crc: u32, data: u64) -> u32 {
-    __crc32w(__crc32w(crc, data as u32), (data >> 32) as u32)
-}
-
+#[cfg_attr(target_arch = "aarch64", target_feature(enable = "crc"))]
 pub unsafe fn crc32_acle(crc: u32, mut buf: *const u8, mut len: usize) -> u32 {
     let mut c: u32;
     let mut buf2: *const u16;
