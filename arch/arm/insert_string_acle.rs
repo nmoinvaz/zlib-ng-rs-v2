@@ -5,7 +5,7 @@
  *
  */
 
-use crate::crc32_acle::__crc32w;
+use crate::acle_intrins::*;
 use crate::deflate::*;
 use crate::insert_string_tpl::*;
 use crate::zutil::*;
@@ -27,4 +27,4 @@ macro_rules! HASH_CALC_VAR_INIT {
     };
 }
 
-insert_string_tpl!(update_hash_acle, insert_string_acle, quick_insert_string_acle);
+insert_string_tpl!(#[cfg_attr(target_arch = "aarch64", target_feature(enable = "crc"))] update_hash_acle, insert_string_acle, quick_insert_string_acle);
