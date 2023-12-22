@@ -9,7 +9,7 @@ pub mod zbuild;
 #[macro_use]
 pub mod zutil;
 
-#[cfg(feature = "arm_simd")]
+#[cfg(any(feature = "arm_acle", feature = "arm_simd"))]
 #[path = "arch/arm/acle_intrins.rs"]
 mod acle_intrins;
 #[macro_use]
