@@ -183,7 +183,7 @@ unsafe fn inflate_params(fin: &mut dyn Read, fout: &mut dyn Write, read_buf_size
         loop {
             err = inflate(&mut d_stream, flush);
 
-            /* Ignore Z_BUF_ERROR if we are finishing and read buffer size is 
+            /* Ignore Z_BUF_ERROR if we are finishing and read buffer size is
              * purposefully limited */
             if flush == Z_FINISH && err == Z_BUF_ERROR && read_buf_size != BUFSIZE {
                 err = Z_OK;
