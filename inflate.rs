@@ -1636,8 +1636,8 @@ pub unsafe extern "C" fn inflateCopy(dest: *mut z_stream, source: *mut z_stream)
     (*copy).next = copied.wrapping_add(((*state).next as usize).wrapping_sub(codes)) as *mut code;
 
     /* window */
+    (*copy).window = null_mut();
     if !(*state).window.is_null() {
-        (*copy).window = null_mut();
         if inflate_ensure_window(copy) != 0 {
             ZFREE_STATE!(source, copy);
             return Z_MEM_ERROR;
