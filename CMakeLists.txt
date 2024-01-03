@@ -650,6 +650,8 @@ set(ZLIB_PRIVATE_HDRS
 set(ZLIB_SRCS
     arch/generic/adler32_c.rs
     arch/generic/adler32_fold_c.rs
+    arch/generic/crc32_braid_c.rs
+    arch/generic/crc32_fold_c.rs
     adler32.rs
     chunkset.rs
     compare256.rs
@@ -657,7 +659,6 @@ set(ZLIB_SRCS
     cpu_features.rs
     crc32_braid.rs
     crc32_braid_comb.rs
-    crc32_fold.rs
     deflate.rs
     deflate_fast.rs
     deflate_huff.rs
