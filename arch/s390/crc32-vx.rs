@@ -12,7 +12,7 @@
  * relicensed under the zlib license.
  */
 
-use crate::crc32_braid::crc32_braid;
+use crate::crc32_braid_c::crc32_braid;
 use core::arch::asm;
 use core::ffi::c_uchar;
 
