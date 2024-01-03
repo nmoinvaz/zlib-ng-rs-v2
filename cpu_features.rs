@@ -86,7 +86,7 @@ pub use crate::chunkset_rvv::{chunkmemset_safe_rvv, chunksize_rvv, inflate_fast_
 /* CRC32 */
 pub type crc32_func = unsafe fn(crc32: u32, buf: *const u8, len: usize) -> u32;
 
-pub use crate::crc32_braid::crc32_braid;
+pub use crate::crc32_braid_c::crc32_braid;
 #[cfg(feature = "arm_acle")]
 pub use crate::crc32_acle::crc32_acle;
 #[cfg(feature = "power8_vsx_crc32")]

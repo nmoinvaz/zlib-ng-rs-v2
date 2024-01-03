@@ -40,7 +40,7 @@ pub(crate) use XOR_INITIAL512;
 macro_rules! crc32_pclmulqdq_tpl {
     ($X86_VPCLMULQDQ:meta, [$(#[$target:meta])*], $CRC32_FOLD_COPY:ident, $CRC32_FOLD:ident, $CRC32_FOLD_RESET:ident, $CRC32_FOLD_FINAL:ident, $CRC32:ident) => {
         use crate::cpu_features::crc32_braid;
-        use crate::crc32_fold::crc32_fold;
+        use crate::crc32::crc32_fold;
         use crate::crc32_fold_pclmulqdq_tpl::crc32_fold_pclmulqdq_tpl;
         #[$X86_VPCLMULQDQ]
         use crate::crc32_fold_vpclmulqdq_tpl::crc32_fold_vpclmulqdq_tpl;
