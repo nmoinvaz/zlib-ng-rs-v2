@@ -7,7 +7,7 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-use crate::adler32_fold::*;
+use crate::adler32_fold_c::*;
 use crate::cpu_features::*;
 use crate::crc32_fold::*;
 use crate::deflate::*;
