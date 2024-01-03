@@ -12,7 +12,10 @@ pub mod zutil;
 #[cfg(any(feature = "arm_acle", feature = "arm_simd"))]
 #[path = "arch/arm/acle_intrins.rs"]
 mod acle_intrins;
-#[macro_use]
+#[path = "arch/generic/adler32_c.rs"]
+mod adler32_c;
+#[path = "arch/generic/adler32_fold_c.rs"]
+pub mod adler32_fold_c;
 mod adler32_p;
 mod adler32;
 #[cfg(feature = "x86_avx2")]
@@ -30,7 +33,6 @@ mod adler32_avx512_p;
 #[cfg(feature = "x86_avx512vnni")]
 #[path = "arch/x86/adler32_avx512_vnni.rs"]
 mod adler32_avx512_vnni;
-pub mod adler32_fold;
 #[cfg(feature = "arm_neon")]
 #[path = "arch/arm/adler32_neon.rs"]
 mod adler32_neon;
