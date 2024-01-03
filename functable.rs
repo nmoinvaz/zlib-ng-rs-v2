@@ -9,7 +9,8 @@
 
 use crate::adler32_fold_c::*;
 use crate::cpu_features::*;
-use crate::crc32_fold::*;
+use crate::crc32::crc32_fold;
+use crate::crc32_fold_c::*;
 use crate::deflate::*;
 use crate::zbuild::*;
 use crate::zlib::z_stream;
