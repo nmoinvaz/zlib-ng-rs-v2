@@ -32,7 +32,7 @@ pub struct cpu_features {
 /* adler32 */
 pub type adler32_func = unsafe fn(adler: u32, buf: *const u8, len: usize) -> u32;
 
-pub use crate::adler32::adler32_c;
+pub use crate::adler32_c::adler32_c;
 #[cfg(feature = "arm_neon")]
 pub use crate::adler32_neon::adler32_neon;
 #[cfg(feature = "ppc_vmx")]
