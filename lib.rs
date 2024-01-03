@@ -100,20 +100,24 @@ mod compare256_sse2;
 mod compress;
 #[doc(hidden)]
 pub mod cpu_features;
+pub mod crc32;
 mod crc32_braid;
+#[path = "arch/generic/crc32_braid_c.rs"]
+mod crc32_braid_c;
 mod crc32_braid_comb;
 #[doc(hidden)]
 pub mod crc32_braid_comb_p;
 #[doc(hidden)]
 pub mod crc32_braid_p;
 mod crc32_braid_tbl;
-pub mod crc32_fold;
 #[cfg(feature = "arm_acle")]
 #[path = "arch/arm/crc32_acle.rs"]
 mod crc32_acle;
 #[cfg(feature = "power8_vsx_crc32")]
 #[path = "arch/power/crc32_constants.rs"]
 mod crc32_constants;
+#[path = "arch/generic/crc32_fold_c.rs"]
+pub mod crc32_fold_c;
 #[cfg(feature = "power8_vsx_crc32")]
 #[path = "arch/power/crc32_power8.rs"]
 mod crc32_power8;
