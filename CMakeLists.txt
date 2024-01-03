@@ -648,8 +648,9 @@ set(ZLIB_PRIVATE_HDRS
     zbuild.rs
 )
 set(ZLIB_SRCS
+    arch/generic/adler32_c.rs
+    arch/generic/adler32_fold_c.rs
     adler32.rs
-    adler32_fold.rs
     chunkset.rs
     compare256.rs
     compress.rs
