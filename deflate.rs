@@ -8,7 +8,7 @@
    subject to change. Applications should only use zlib.rs.
  */
 
-use crate::crc32_fold::{align16, crc32_fold};
+use crate::crc32::{align16, crc32_fold};
 use crate::deflate_fast::deflate_fast;
 use crate::deflate_huff::deflate_huff;
 #[cfg(not(feature = "no_medium_strategy"))]
