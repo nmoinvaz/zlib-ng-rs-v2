@@ -29,6 +29,8 @@ macro_rules! DO8 {
 macro_rules! DO16 {
     ($sum1:ident, $sum2:ident, $buf:ident) => { DO8!($sum1, $sum2, $buf, 0); DO8!($sum1, $sum2, $buf, 8); };
 }
+#[allow(unused_imports)]
+pub(crate) use {DO1, DO2, DO4, DO8, DO16};
 
 #[inline]
 pub unsafe fn adler32_len_1(mut adler: u32, buf: *const u8, mut sum2: u32) -> u32 {
