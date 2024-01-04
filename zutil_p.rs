@@ -2,17 +2,24 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-#[cfg(feature = "have_posix_memalign")]
+#[cfg(all(feature = "have_posix_memalign", not(feature = "have_aligned_alloc")))]
 use core::ffi::c_int;
 use core::ffi::c_void;
 use core::ptr::copy_nonoverlapping;
-#[cfg(feature = "have_posix_memalign")]
+#[cfg(all(feature = "have_posix_memalign", not(feature = "have_aligned_alloc")))]
 use core::ptr::null_mut;
 
 /* Function to allocate 16 or 64-byte aligned memory */
 #[inline]
 pub unsafe fn zng_alloc(size: usize) -> *mut c_void {
-    #[cfg(feature = "have_posix_memalign")]
+    #[cfg(feature = "have_aligned_alloc")]
+    {
+        unsafe extern "C" {
+            fn aligned_alloc(align: usize, size: usize) -> *mut c_void;
+        }
+        aligned_alloc(64, size) /* Defined in C11 */
+    }
+    #[cfg(all(feature = "have_posix_memalign", not(feature = "have_aligned_alloc")))]
     {
         unsafe extern "C" {
             fn posix_memalign(memptr: *mut *mut c_void, align: usize, size: usize) -> c_int;
@@ -20,28 +27,23 @@ pub unsafe fn zng_alloc(size: usize) -> *mut c_void {
         let mut ptr: *mut c_void = null_mut();
         if posix_memalign(&mut ptr, 64, size) != 0 { null_mut() } else { ptr }
     }
-    #[cfg(all(windows, not(feature = "have_posix_memalign")))]
+    #[cfg(all(windows, not(any(feature = "have_aligned_alloc", feature = "have_posix_memalign"))))]
     {
         unsafe extern "C" {
             fn _aligned_malloc(size: usize, align: usize) -> *mut c_void;
         }
         _aligned_malloc(size, 64)
     }
-    #[cfg(all(target_vendor = "apple", not(feature = "have_posix_memalign")))]
+    #[cfg(all(target_vendor = "apple", not(any(feature = "have_aligned_alloc", feature = "have_posix_memalign"))))]
     {
         unsafe extern "C" {
             fn malloc(size: usize) -> *mut c_void;
         }
-        malloc(size) /* MacOS always aligns to 16 bytes */
+        /* Fallback for when posix_memalign and aligned_alloc are not available.
+         * On macOS, it always aligns to 16 bytes. */
+        malloc(size)
     }
-    #[cfg(all(feature = "have_aligned_alloc", not(any(feature = "have_posix_memalign", windows, target_vendor = "apple"))))]
-    {
-        unsafe extern "C" {
-            fn aligned_alloc(align: usize, size: usize) -> *mut c_void;
-        }
-        aligned_alloc(64, size)
-    }
-    #[cfg(not(any(feature = "have_posix_memalign", windows, target_vendor = "apple", feature = "have_aligned_alloc")))]
+    #[cfg(not(any(feature = "have_aligned_alloc", feature = "have_posix_memalign", windows, target_vendor = "apple")))]
     {
         unsafe extern "C" {
             fn memalign(align: usize, size: usize) -> *mut c_void;
