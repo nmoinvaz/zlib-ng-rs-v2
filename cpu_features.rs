@@ -115,7 +115,7 @@ pub use crate::compare256_power9::compare256_power9;
 pub use crate::compare256_rvv::compare256_rvv;
 
 /* insert_string */
-pub use crate::insert_string::insert_string_c;
+pub use crate::insert_string_c::insert_string_c;
 #[cfg(feature = "arm_acle")]
 pub use crate::insert_string_acle::insert_string_acle;
 #[cfg(feature = "x86_sse42")]
@@ -158,7 +158,7 @@ pub use crate::compare256_power9::longest_match_slow_power9;
 pub use crate::compare256_rvv::longest_match_slow_rvv;
 
 /* quick_insert_string */
-pub use crate::insert_string::quick_insert_string_c;
+pub use crate::insert_string_c::quick_insert_string_c;
 #[cfg(feature = "arm_acle")]
 pub use crate::insert_string_acle::quick_insert_string_acle;
 #[cfg(feature = "x86_sse42")]
@@ -184,7 +184,7 @@ pub use crate::slide_hash_rvv::slide_hash_rvv;
 pub use crate::slide_hash_avx2::slide_hash_avx2;
 
 /* update_hash */
-pub use crate::insert_string::update_hash_c;
+pub use crate::insert_string_c::update_hash_c;
 #[cfg(feature = "arm_acle")]
 pub use crate::insert_string_acle::update_hash_acle;
 #[cfg(feature = "x86_sse42")]
