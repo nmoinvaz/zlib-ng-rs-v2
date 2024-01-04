@@ -651,10 +651,10 @@ set(ZLIB_PRIVATE_HDRS
 set(ZLIB_SRCS
     arch/generic/adler32_c.rs
     arch/generic/adler32_fold_c.rs
+    arch/generic/chunkset_c.rs
     arch/generic/crc32_braid_c.rs
     arch/generic/crc32_fold_c.rs
     adler32.rs
-    chunkset.rs
     compare256.rs
     compress.rs
     cpu_features.rs
