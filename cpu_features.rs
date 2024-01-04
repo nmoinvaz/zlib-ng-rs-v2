@@ -167,7 +167,7 @@ pub use crate::insert_string_sse42::quick_insert_string_sse42;
 /* slide_hash */
 pub type slide_hash_func = unsafe fn(s: *mut deflate_state);
 
-pub use crate::slide_hash::slide_hash_c;
+pub use crate::slide_hash_c::slide_hash_c;
 #[cfg(feature = "x86_sse2")]
 pub use crate::slide_hash_sse2::slide_hash_sse2;
 #[cfg(feature = "arm_simd")]

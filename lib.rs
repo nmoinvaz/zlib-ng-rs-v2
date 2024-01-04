@@ -208,13 +208,14 @@ mod riscv_features;
 #[cfg(feature = "s390_features")]
 #[path = "arch/s390/s390_features.rs"]
 mod s390_features;
-mod slide_hash;
 #[cfg(feature = "arm_simd")]
 #[path = "arch/arm/slide_hash_armv6.rs"]
 mod slide_hash_armv6;
 #[cfg(feature = "x86_avx2")]
 #[path = "arch/x86/slide_hash_avx2.rs"]
 mod slide_hash_avx2;
+#[path = "arch/generic/slide_hash_c.rs"]
+mod slide_hash_c;
 #[cfg(feature = "arm_neon")]
 #[path = "arch/arm/slide_hash_neon.rs"]
 mod slide_hash_neon;
