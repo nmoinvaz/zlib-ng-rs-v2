@@ -22,12 +22,12 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
     let mut bflush: c_int;       /* set if current block must be flushed */
     let mut dist: i64;
     let mut match_len: u32;
-    let longest_match: *const match_func;
+    let longest_match: match_func;
 
     if (*s).max_chain_length <= 1024 {
-        longest_match = &raw const functable.longest_match;
+        longest_match = functable.longest_match;
     } else {
-        longest_match = &raw const functable.longest_match_slow;
+        longest_match = functable.longest_match_slow;
     }
 
     /* Process the input block. */
@@ -66,7 +66,7 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
              * of window index 0 (in particular we have to avoid a match
              * of the string with itself at the start of the input file).
              */
-            match_len = (*longest_match)(s, hash_head);
+            match_len = longest_match(s, hash_head);
             /* longest_match() sets match_start */
 
             if match_len <= 5 && (*s).strategy == Z_FILTERED {
