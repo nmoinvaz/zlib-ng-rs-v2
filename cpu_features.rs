@@ -69,7 +69,7 @@ pub use crate::crc32_pclmulqdq::{crc32_fold_pclmulqdq, crc32_fold_pclmulqdq_copy
 pub use crate::crc32_vpclmulqdq::{crc32_fold_vpclmulqdq, crc32_fold_vpclmulqdq_copy, crc32_fold_vpclmulqdq_final, crc32_fold_vpclmulqdq_reset, crc32_vpclmulqdq};
 
 /* memory chunking */
-pub use crate::chunkset::{chunkmemset_safe_c, chunksize_c, inflate_fast_c};
+pub use crate::chunkset_c::{chunkmemset_safe_c, chunksize_c, inflate_fast_c};
 #[cfg(feature = "x86_sse2")]
 pub use crate::chunkset_sse2::{chunkmemset_safe_sse2, chunksize_sse2, inflate_fast_sse2};
 #[cfg(all(feature = "x86_ssse3", feature = "x86_sse2"))]
