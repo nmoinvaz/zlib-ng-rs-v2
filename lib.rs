@@ -81,10 +81,11 @@ mod chunkset_sse2;
 #[path = "arch/x86/chunkset_ssse3.rs"]
 mod chunkset_ssse3;
 mod chunkset_tpl;
-mod compare256;
 #[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
 #[path = "arch/x86/compare256_avx2.rs"]
 mod compare256_avx2;
+#[path = "arch/generic/compare256_c.rs"]
+mod compare256_c;
 #[cfg(all(feature = "arm_neon", feature = "have_builtin_ctzll"))]
 #[path = "arch/arm/compare256_neon.rs"]
 mod compare256_neon;
