@@ -182,7 +182,8 @@ pub mod inflate;
 mod inflate_p;
 #[doc(hidden)]
 pub mod inftrees;
-mod insert_string;
+#[path = "arch/generic/insert_string_c.rs"]
+mod insert_string_c;
 mod insert_string_roll;
 #[cfg(feature = "arm_acle")]
 #[path = "arch/arm/insert_string_acle.rs"]
