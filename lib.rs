@@ -60,10 +60,11 @@ mod arm_features;
 #[cfg(any(feature = "arm_neon", feature = "x86_avx2", all(feature = "x86_ssse3", feature = "x86_sse2")))]
 #[path = "arch/generic/chunk_permute_table.rs"]
 mod chunk_permute_table;
-mod chunkset;
 #[cfg(feature = "x86_avx2")]
 #[path = "arch/x86/chunkset_avx2.rs"]
 mod chunkset_avx2;
+#[path = "arch/generic/chunkset_c.rs"]
+mod chunkset_c;
 #[cfg(feature = "arm_neon")]
 #[path = "arch/arm/chunkset_neon.rs"]
 mod chunkset_neon;
