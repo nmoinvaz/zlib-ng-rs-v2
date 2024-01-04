@@ -652,12 +652,12 @@ set(ZLIB_SRCS
     arch/generic/adler32_c.rs
     arch/generic/adler32_fold_c.rs
     arch/generic/chunkset_c.rs
+    arch/generic/compare256_c.rs
     arch/generic/crc32_braid_c.rs
     arch/generic/crc32_fold_c.rs
     arch/generic/insert_string_c.rs
     arch/generic/slide_hash_c.rs
     adler32.rs
-    compare256.rs
     compress.rs
     cpu_features.rs
     crc32_braid.rs
