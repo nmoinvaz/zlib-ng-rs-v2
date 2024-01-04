@@ -654,6 +654,7 @@ set(ZLIB_SRCS
     arch/generic/chunkset_c.rs
     arch/generic/crc32_braid_c.rs
     arch/generic/crc32_fold_c.rs
+    arch/generic/insert_string_c.rs
     adler32.rs
     compare256.rs
     compress.rs
@@ -672,7 +673,6 @@ set(ZLIB_SRCS
     infback.rs
     inflate.rs
     inftrees.rs
-    insert_string.rs
     insert_string_roll.rs
     slide_hash.rs
     trees.rs
