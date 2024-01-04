@@ -97,12 +97,12 @@ pub use crate::crc32_vx::crc32_s390_vx;
 /* compare256 */
 pub type compare256_func = unsafe fn(src0: *const u8, src1: *const u8) -> u32;
 
-pub use crate::compare256::compare256_c;
-pub use crate::compare256::compare256_unaligned_16;
+pub use crate::compare256_c::compare256_c;
+pub use crate::compare256_c::compare256_unaligned_16;
 #[cfg(any(feature = "have_builtin_ctz", target_env = "msvc"))]
-pub use crate::compare256::compare256_unaligned_32;
+pub use crate::compare256_c::compare256_unaligned_32;
 #[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64")))]
-pub use crate::compare256::compare256_unaligned_64;
+pub use crate::compare256_c::compare256_unaligned_64;
 #[cfg(all(feature = "x86_sse2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
 pub use crate::compare256_sse2::compare256_sse2;
 #[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
@@ -122,12 +122,12 @@ pub use crate::insert_string_acle::insert_string_acle;
 pub use crate::insert_string_sse42::insert_string_sse42;
 
 /* longest_match */
-pub use crate::compare256::longest_match_c;
-pub use crate::compare256::longest_match_unaligned_16;
+pub use crate::compare256_c::longest_match_c;
+pub use crate::compare256_c::longest_match_unaligned_16;
 #[cfg(any(feature = "have_builtin_ctz", target_env = "msvc"))]
-pub use crate::compare256::longest_match_unaligned_32;
+pub use crate::compare256_c::longest_match_unaligned_32;
 #[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64")))]
-pub use crate::compare256::longest_match_unaligned_64;
+pub use crate::compare256_c::longest_match_unaligned_64;
 #[cfg(all(feature = "x86_sse2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
 pub use crate::compare256_sse2::longest_match_sse2;
 #[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
@@ -140,12 +140,12 @@ pub use crate::compare256_power9::longest_match_power9;
 pub use crate::compare256_rvv::longest_match_rvv;
 
 /* longest_match_slow */
-pub use crate::compare256::longest_match_slow_c;
-pub use crate::compare256::longest_match_slow_unaligned_16;
+pub use crate::compare256_c::longest_match_slow_c;
+pub use crate::compare256_c::longest_match_slow_unaligned_16;
 #[cfg(any(feature = "have_builtin_ctz", target_env = "msvc"))]
-pub use crate::compare256::longest_match_slow_unaligned_32;
+pub use crate::compare256_c::longest_match_slow_unaligned_32;
 #[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64")))]
-pub use crate::compare256::longest_match_slow_unaligned_64;
+pub use crate::compare256_c::longest_match_slow_unaligned_64;
 #[cfg(all(feature = "x86_sse2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
 pub use crate::compare256_sse2::longest_match_slow_sse2;
 #[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
