@@ -38,9 +38,9 @@ unsafe extern "C" fn zng_cfree_unaligned(opaque: *mut c_void, ptr: *mut c_void) 
 #[test]
 fn zalloc_aligned_64() {
     unsafe {
-        let return_ptr = zng_alloc_aligned(zng_calloc_unaligned, null_mut(), 1, 100, 64);
+        let return_ptr = zng_alloc_aligned(Some(zng_calloc_unaligned), null_mut(), 1, 100, 64);
         assert!(!return_ptr.is_null());
         assert_eq!(return_ptr as isize % 64, 0);
-        zng_free_aligned(zng_cfree_unaligned, null_mut(), return_ptr);
+        zng_free_aligned(Some(zng_cfree_unaligned), null_mut(), return_ptr);
     }
 }
