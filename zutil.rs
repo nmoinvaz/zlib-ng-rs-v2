@@ -118,12 +118,12 @@ pub type zng_cfree_func = unsafe extern "C" fn(opaque: *mut c_void, ptr: *mut c_
 
 macro_rules! ZALLOC {
     ($strm:expr, $items:expr, $size:expr) => {
-        $crate::zutil::zng_alloc_aligned((*$strm).zalloc.unwrap(), (*$strm).opaque, $items as core::ffi::c_uint, $size as core::ffi::c_uint, 64)
+        $crate::zutil::zng_alloc_aligned((*$strm).zalloc, (*$strm).opaque, $items as core::ffi::c_uint, $size as core::ffi::c_uint, 64)
     };
 }
 macro_rules! ZFREE {
     ($strm:expr, $addr:expr) => {
-        $crate::zutil::zng_free_aligned((*$strm).zfree.unwrap(), (*$strm).opaque, $addr as *mut core::ffi::c_void)
+        $crate::zutil::zng_free_aligned((*$strm).zfree, (*$strm).opaque, $addr as *mut core::ffi::c_void)
     };
 }
 macro_rules! TRY_FREE {
@@ -244,20 +244,20 @@ pub unsafe extern "C" fn zcfree(opaque: *mut c_void, ptr: *mut c_void) {
 
 /* Since we support custom memory allocators, some which might not align memory as we expect,
  * we have to ask for extra memory and return an aligned pointer. */
-pub unsafe fn zng_alloc_aligned(zalloc: zng_calloc_func, opaque: *mut c_void, items: c_uint, size: c_uint, align: c_uint) -> *mut c_void {
+pub unsafe fn zng_alloc_aligned(zalloc: Option<zng_calloc_func>, opaque: *mut c_void, items: c_uint, size: c_uint, align: c_uint) -> *mut c_void {
     let mut return_ptr: usize;
     let original_ptr: usize;
     let (alloc_size, align_diff): (u32, u32);
     let ptr: *mut c_void;
 
     /* If no custom calloc function used then call zlib-ng's aligned calloc */
-    if fn_addr_eq(zalloc, zcalloc as zng_calloc_func) {
+    if zalloc.is_none_or(|zalloc| fn_addr_eq(zalloc, zcalloc as zng_calloc_func)) {
         return zcalloc(opaque, items, size);
     }
 
     /* Allocate enough memory for proper alignment and to store the original memory pointer */
     alloc_size = (size_of::<*mut c_void>() as c_uint + (items * size) + align) as u32;
-    ptr = zalloc(opaque, 1, alloc_size as c_uint);
+    ptr = zalloc.unwrap()(opaque, 1, alloc_size as c_uint);
     if ptr.is_null() {
         return null_mut();
     }
@@ -277,9 +277,9 @@ pub unsafe fn zng_alloc_aligned(zalloc: zng_calloc_func, opaque: *mut c_void, it
     ptr.with_addr(return_ptr)
 }
 
-pub unsafe fn zng_free_aligned(zfree: zng_cfree_func, opaque: *mut c_void, ptr: *mut c_void) {
+pub unsafe fn zng_free_aligned(zfree: Option<zng_cfree_func>, opaque: *mut c_void, ptr: *mut c_void) {
     /* If no custom cfree function used then call zlib-ng's aligned cfree */
-    if fn_addr_eq(zfree, zcfree as zng_cfree_func) {
+    if zfree.is_none_or(|zfree| fn_addr_eq(zfree, zcfree as zng_cfree_func)) {
         zcfree(opaque, ptr);
         return;
     }
@@ -292,5 +292,5 @@ pub unsafe fn zng_free_aligned(zfree: zng_cfree_func, opaque: *mut c_void, ptr: 
     let free_ptr: *mut c_void = *(original_ptr as *mut *mut c_void);
 
     /* Free original memory allocation */
-    zfree(opaque, free_ptr);
+    zfree.unwrap()(opaque, free_ptr);
 }
