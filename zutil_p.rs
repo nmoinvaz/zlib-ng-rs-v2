@@ -11,12 +11,14 @@ use core::ptr::null_mut;
 
 /* Function to allocate 16 or 64-byte aligned memory */
 #[inline]
-pub unsafe fn zng_alloc(size: usize) -> *mut c_void {
+pub unsafe fn zng_alloc(#[allow(unused_mut)] mut size: usize) -> *mut c_void {
     #[cfg(feature = "have_aligned_alloc")]
     {
         unsafe extern "C" {
             fn aligned_alloc(align: usize, size: usize) -> *mut c_void;
         }
+        /* Size must be a multiple of alignment */
+        size = size.wrapping_add(64 - 1) & !(64 - 1);
         aligned_alloc(64, size) /* Defined in C11 */
     }
     #[cfg(all(feature = "have_posix_memalign", not(feature = "have_aligned_alloc")))]
