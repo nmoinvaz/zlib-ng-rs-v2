@@ -119,11 +119,8 @@ unsafe fn init_functable() {
     #[cfg(feature = "x86_ssse3")]
     if cf.x86.has_ssse3 != 0 {
         ft.adler32 = adler32_ssse3;
-        #[cfg(feature = "x86_sse2")]
-        {
-            ft.chunkmemset_safe = chunkmemset_safe_ssse3;
-            ft.inflate_fast = inflate_fast_ssse3;
-        }
+        ft.chunkmemset_safe = chunkmemset_safe_ssse3;
+        ft.inflate_fast = inflate_fast_ssse3;
     }
     // X86 - SSE4.2
     #[cfg(feature = "x86_sse42")]
