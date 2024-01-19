@@ -8,10 +8,7 @@
 
 use crate::adler32_avx512_p::*;
 use crate::adler32_p::*;
-#[cfg(feature = "x86_avx2")]
 use crate::cpu_features::adler32_avx2;
-#[cfg(all(feature = "x86_ssse3", not(feature = "x86_avx2")))]
-use crate::cpu_features::adler32_ssse3;
 #[cfg(target_arch = "x86")]
 use core::arch::x86::*;
 #[cfg(target_arch = "x86_64")]
@@ -40,12 +37,7 @@ unsafe fn adler32_fold_copy_impl<const COPY: bool>(mut adler: u32, mut dst: *mut
                 _mm512_mask_storeu_epi8(dst as *mut i8, storemask, copy_vec);
             }
 
-            #[cfg(feature = "x86_avx2")]
             return adler32_avx2(adler, src, len);
-            #[cfg(all(feature = "x86_ssse3", not(feature = "x86_avx2")))]
-            return adler32_ssse3(adler, src, len);
-            #[cfg(not(any(feature = "x86_avx2", feature = "x86_ssse3")))]
-            return adler32_len_16(adler0, src, len, adler1);
         }
 
         let (mut vbuf, mut vs1_0, mut vs3): (__m512i, __m512i, __m512i);

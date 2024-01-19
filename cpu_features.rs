@@ -72,7 +72,7 @@ pub use crate::crc32_vpclmulqdq::{crc32_fold_vpclmulqdq, crc32_fold_vpclmulqdq_c
 pub use crate::chunkset_c::{chunkmemset_safe_c, chunksize_c, inflate_fast_c};
 #[cfg(feature = "x86_sse2")]
 pub use crate::chunkset_sse2::{chunkmemset_safe_sse2, chunksize_sse2, inflate_fast_sse2};
-#[cfg(all(feature = "x86_ssse3", feature = "x86_sse2"))]
+#[cfg(feature = "x86_ssse3")]
 pub use crate::chunkset_ssse3::{chunkmemset_safe_ssse3, inflate_fast_ssse3};
 #[cfg(feature = "x86_avx2")]
 pub use crate::chunkset_avx2::{chunkmemset_safe_avx2, chunksize_avx2, inflate_fast_avx2};
