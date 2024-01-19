@@ -9,27 +9,11 @@
 
 use crate::adler32_avx2_p::*;
 use crate::adler32_p::*;
+use crate::cpu_features::{adler32_fold_copy_sse42, adler32_ssse3};
 #[cfg(target_arch = "x86")]
 use core::arch::x86::*;
 #[cfg(target_arch = "x86_64")]
 use core::arch::x86_64::*;
-
-#[cfg(feature = "x86_sse42")]
-macro_rules! copy_sub32 {
-    ($a:expr, $b:expr, $c:expr, $d:expr, $adler0:expr, $adler1:expr) => { crate::cpu_features::adler32_fold_copy_sse42($a, $b, $c, $d) };
-}
-#[cfg(feature = "x86_sse42")]
-macro_rules! sub32 {
-    ($a:expr, $b:expr, $c:expr, $adler0:expr, $adler1:expr) => { crate::cpu_features::adler32_ssse3($a, $b, $c) };
-}
-#[cfg(not(feature = "x86_sse42"))]
-macro_rules! copy_sub32 {
-    ($a:expr, $b:expr, $c:expr, $d:expr, $adler0:expr, $adler1:expr) => { adler32_copy_len_16($adler0, $c, $b, $d, $adler1) };
-}
-#[cfg(not(feature = "x86_sse42"))]
-macro_rules! sub32 {
-    ($a:expr, $b:expr, $c:expr, $adler0:expr, $adler1:expr) => { adler32_len_16($adler0, $b, $c, $adler1) };
-}
 
 #[inline]
 #[target_feature(enable = "avx2")]
@@ -53,9 +37,9 @@ unsafe fn adler32_fold_copy_impl<const COPY: bool>(mut adler: u32, mut dst: *mut
             }
         } else if len < 32 {
             if COPY {
-                return copy_sub32!(adler, dst, src, len, adler0, adler1);
+                return adler32_fold_copy_sse42(adler, dst, src, len);
             } else {
-                return sub32!(adler, src, len, adler0, adler1);
+                return adler32_ssse3(adler, src, len);
             }
         }
 
