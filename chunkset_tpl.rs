@@ -108,7 +108,7 @@ macro_rules! chunkset_tpl {
                Assert!(len >= size_of::<u64>() as c_uint, c"chunkmemset should be called on larger chunks"); */
             Assert!(dist > 0, c"chunkmemset cannot have a distance 0");
             /* Only AVX2 */
-            #[cfg(all(feature = "x86_ssse3", feature = "x86_sse2"))]
+            #[cfg(feature = "x86_ssse3")]
             if CHUNK_SIZE == 32 && len <= 16 {
                 return crate::chunkset_ssse3::chunkmemset_ssse3(out, dist, len);
             }
