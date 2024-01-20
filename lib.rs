@@ -129,7 +129,7 @@ mod crc32_vx;
 #[cfg(feature = "x86_pclmulqdq_crc")]
 #[path = "arch/x86/crc32_fold_pclmulqdq_tpl.rs"]
 mod crc32_fold_pclmulqdq_tpl;
-#[cfg(all(feature = "x86_pclmulqdq_crc", feature = "x86_vpclmulqdq_crc"))]
+#[cfg(feature = "x86_vpclmulqdq_crc")]
 #[path = "arch/x86/crc32_fold_vpclmulqdq_tpl.rs"]
 mod crc32_fold_vpclmulqdq_tpl;
 #[cfg(feature = "x86_pclmulqdq_crc")]
@@ -138,7 +138,7 @@ mod crc32_pclmulqdq;
 #[cfg(feature = "x86_pclmulqdq_crc")]
 #[path = "arch/x86/crc32_pclmulqdq_tpl.rs"]
 mod crc32_pclmulqdq_tpl;
-#[cfg(all(feature = "x86_pclmulqdq_crc", feature = "x86_vpclmulqdq_crc"))]
+#[cfg(feature = "x86_vpclmulqdq_crc")]
 #[path = "arch/x86/crc32_vpclmulqdq.rs"]
 mod crc32_vpclmulqdq;
 #[doc(hidden)]
