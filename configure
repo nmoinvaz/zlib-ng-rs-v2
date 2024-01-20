@@ -885,6 +885,34 @@ i386 | i486 | i586 | i686 | x86_64)
   if test $without_optimizations -eq 0; then
     CARGOFLAGS="$CARGOFLAGS --features x86_features"
 
+    check_sse2_intrinsics
+
+    if test $HAVE_SSE2_INTRIN -eq 1; then
+      CARGOFLAGS="$CARGOFLAGS --features x86_sse2"
+
+      if test $forcesse2 -eq 1; then
+        CARGOFLAGS="$CARGOFLAGS --features x86_nocheck_sse2"
+      fi
+    fi
+
+    check_ssse3_intrinsics
+
+    if test $HAVE_SSSE3_INTRIN -eq 1; then
+      CARGOFLAGS="$CARGOFLAGS --features x86_ssse3"
+    fi
+
+    check_sse42_intrinsics
+
+    if test $HAVE_SSE42_INTRIN -eq 1; then
+      CARGOFLAGS="$CARGOFLAGS --features x86_sse42"
+    fi
+
+    check_pclmulqdq_intrinsics
+
+    if test $HAVE_PCLMULQDQ_INTRIN -eq 1; then
+      CARGOFLAGS="$CARGOFLAGS --features x86_pclmulqdq_crc"
+    fi
+
     check_avx2_intrinsics
 
     if test $HAVE_AVX2_INTRIN -eq 1; then
@@ -909,39 +937,11 @@ i386 | i486 | i586 | i686 | x86_64)
       CARGOFLAGS="$CARGOFLAGS --features x86_avx512vnni"
     fi
 
-    check_sse42_intrinsics
+    if test $buildvpclmulqdq -eq 1 && test $HAVE_PCLMULQDQ_INTRIN -eq 1 && test $HAVE_AVX512_INTRIN -eq 1; then
+      check_vpclmulqdq_intrinsics
 
-    if test $HAVE_SSE42_INTRIN -eq 1; then
-      CARGOFLAGS="$CARGOFLAGS --features x86_sse42"
-    fi
-
-    check_sse2_intrinsics
-
-    if test $HAVE_SSE2_INTRIN -eq 1; then
-      CARGOFLAGS="$CARGOFLAGS --features x86_sse2"
-
-      if test $forcesse2 -eq 1; then
-        CARGOFLAGS="$CARGOFLAGS --features x86_nocheck_sse2"
-      fi
-    fi
-
-    check_ssse3_intrinsics
-
-    if test $HAVE_SSSE3_INTRIN -eq 1; then
-      CARGOFLAGS="$CARGOFLAGS --features x86_ssse3"
-    fi
-
-    check_pclmulqdq_intrinsics
-
-    if test $HAVE_PCLMULQDQ_INTRIN -eq 1; then
-      CARGOFLAGS="$CARGOFLAGS --features x86_pclmulqdq_crc"
-
-      if test $buildvpclmulqdq -eq 1; then
-        check_vpclmulqdq_intrinsics
-
-        if test $HAVE_VPCLMULQDQ_INTRIN -eq 1 && test $HAVE_AVX512_INTRIN -eq 1; then
-          CARGOFLAGS="$CARGOFLAGS --features x86_vpclmulqdq_crc"
-        fi
+      if test $HAVE_VPCLMULQDQ_INTRIN -eq 1; then
+        CARGOFLAGS="$CARGOFLAGS --features x86_vpclmulqdq_crc"
       fi
     fi
   fi;;
