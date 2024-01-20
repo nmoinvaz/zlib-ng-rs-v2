@@ -207,7 +207,7 @@ TEST_CRC32!(acle, crc32_acle, test_cpu_features.arm.has_crc32);
 TEST_CRC32!(power8, crc32_power8, test_cpu_features.power.has_arch_2_07);
 #[cfg(all(feature = "s390_crc32_vx", not(any(feature = "arm_acle", feature = "power8_vsx_crc32"))))]
 TEST_CRC32!(vx, crc32_s390_vx, test_cpu_features.s390.has_vx);
-#[cfg(all(feature = "x86_pclmulqdq_crc", not(any(feature = "arm_acle", feature = "power8_vsx_crc32", feature = "s390_crc32_vx"))))]
+#[cfg(all(feature = "x86_features", feature = "x86_pclmulqdq_crc", not(any(feature = "arm_acle", feature = "power8_vsx_crc32", feature = "s390_crc32_vx"))))]
 TEST_CRC32!(pclmulqdq, crc32_pclmulqdq, test_cpu_features.x86.has_pclmulqdq);
-#[cfg(all(feature = "x86_pclmulqdq_crc", feature = "x86_vpclmulqdq_crc", not(any(feature = "arm_acle", feature = "power8_vsx_crc32", feature = "s390_crc32_vx"))))]
+#[cfg(all(feature = "x86_features", feature = "x86_vpclmulqdq_crc", not(any(feature = "arm_acle", feature = "power8_vsx_crc32", feature = "s390_crc32_vx"))))]
 TEST_CRC32!(vpclmulqdq, crc32_vpclmulqdq, (test_cpu_features.x86.has_pclmulqdq != 0 && test_cpu_features.x86.has_avx512 != 0 && test_cpu_features.x86.has_vpclmulqdq != 0) as i32);
