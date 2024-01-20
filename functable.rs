@@ -166,7 +166,7 @@ unsafe fn init_functable() {
         ft.adler32_fold_copy = adler32_fold_copy_avx512_vnni;
     }
     // X86 - VPCLMULQDQ
-    #[cfg(all(feature = "x86_pclmulqdq_crc", feature = "x86_vpclmulqdq_crc"))]
+    #[cfg(feature = "x86_vpclmulqdq_crc")]
     if cf.x86.has_pclmulqdq != 0 && cf.x86.has_avx512 != 0 && cf.x86.has_vpclmulqdq != 0 {
         ft.crc32 = crc32_vpclmulqdq;
         ft.crc32_fold = crc32_fold_vpclmulqdq;
