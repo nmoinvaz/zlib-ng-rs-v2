@@ -1,5 +1,7 @@
 /* test_gzio.rs - Test read/write of .gz files */
 
+#![cfg_attr(feature = "no_gzcompress", allow(unused_imports))]
+
 use crate::test_shared::*;
 use std::ffi::{CStr, c_char, c_int, c_void};
 use std::ptr::null_mut;
