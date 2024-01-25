@@ -5,6 +5,7 @@ set(PROGRAM_SRCS
     benchmark_adler32_copy.rs
     benchmark_compare256.rs
     benchmark_compare256_rle.rs
+    benchmark_compress.rs
     benchmark_crc32.rs
     benchmark_slidehash.rs
 )
