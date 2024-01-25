@@ -39,8 +39,9 @@ pub(crate) use XOR_INITIAL512;
 /* The first argument says whether the module also folds with VPCLMULQDQ. */
 macro_rules! crc32_pclmulqdq_tpl {
     ($X86_VPCLMULQDQ:meta, [$(#[$target:meta])*], $CRC32_FOLD_COPY:ident, $CRC32_FOLD:ident, $CRC32_FOLD_RESET:ident, $CRC32_FOLD_FINAL:ident, $CRC32:ident) => {
-        use crate::cpu_features::crc32_braid;
         use crate::crc32::crc32_fold;
+        use crate::crc32_braid_p::DO1;
+        use crate::crc32_braid_tbl::crc_table;
         use crate::crc32_fold_pclmulqdq_tpl::crc32_fold_pclmulqdq_tpl;
         #[$X86_VPCLMULQDQ]
         use crate::crc32_fold_vpclmulqdq_tpl::crc32_fold_vpclmulqdq_tpl;
@@ -434,12 +435,24 @@ macro_rules! crc32_pclmulqdq_tpl {
             (*crc).value
         }
 
+        #[inline]
+        unsafe fn crc32_small(crc: u32, mut buf: *const u8, mut len: usize) -> u32 {
+            let mut c: u32 = !crc & 0xffffffff;
+
+            while len != 0 {
+                len -= 1;
+                DO1!(c, buf);
+            }
+
+            c ^ 0xffffffff
+        }
+
         $(#[$target])*
         pub unsafe fn $CRC32(crc32: u32, buf: *const u8, len: usize) -> u32 {
-            /* For lens < 64, crc32_braid method is faster. The CRC32 instruction for
-             * these short lengths might also prove to be effective */
-            if len < 64 {
-                return crc32_braid(crc32, buf, len);
+            /* For lens smaller than ~12, crc32_small method is faster.
+             * But there are also minimum requirements for the pclmul functions due to alignment */
+            if len < 32 {
+                return crc32_small(crc32, buf, len);
             }
 
             #[repr(C, align(16))]
