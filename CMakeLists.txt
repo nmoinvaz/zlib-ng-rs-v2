@@ -654,7 +654,7 @@ set(ZLIB_SRCS
     adler32.rs
     compress.rs
     cpu_features.rs
-    crc32_braid.rs
+    crc32.rs
     crc32_braid_comb.rs
     deflate.rs
     deflate_fast.rs

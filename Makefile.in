@@ -100,7 +100,6 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	compress.rs \
 	cpu_features.rs \
 	crc32.rs \
-	crc32_braid.rs \
 	arch/generic/crc32_braid_c.rs \
 	crc32_braid_comb.rs \
 	crc32_braid_comb_p.rs \
