@@ -9,7 +9,7 @@
  */
 
 #[cfg(not(feature = "no_gzip"))]
-use crate::crc32_braid::crc32;
+use crate::crc32::crc32;
 use crate::crc32::{align16, crc32_fold};
 use crate::functable::*;
 use crate::inffixed_tbl::*;
