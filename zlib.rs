@@ -1717,7 +1717,7 @@ pub unsafe extern "C" fn adler32_combine(adler1: c_ulong, adler2: c_ulong, len2:
    negative, the result has no meaning or utility.
 */
 
-pub use crate::crc32_braid::crc32;
+pub use crate::crc32::crc32;
 /*
      Update a running CRC-32 with the bytes buf[0..len-1] and return the
    updated CRC-32. A CRC-32 value is in the range of a 32-bit unsigned integer.
@@ -1735,7 +1735,7 @@ pub use crate::crc32_braid::crc32;
      if (crc != original_crc) error();
 */
 
-pub use crate::crc32_braid::crc32_z;
+pub use crate::crc32::crc32_z;
 /*
      Same as crc32(), but with a size_t length.
 */
@@ -1932,7 +1932,7 @@ pub struct internal_state {
 
 pub use crate::zutil::zError;
 pub use crate::inflate::inflateSyncPoint;
-pub use crate::crc32_braid::get_crc_table;
+pub use crate::crc32::get_crc_table;
 pub use crate::inflate::inflateUndermine;
 pub use crate::inflate::inflateValidate;
 pub use crate::inflate::inflateCodesUsed;
