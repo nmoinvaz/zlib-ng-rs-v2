@@ -103,7 +103,6 @@ mod compress;
 #[doc(hidden)]
 pub mod cpu_features;
 pub mod crc32;
-mod crc32_braid;
 #[path = "arch/generic/crc32_braid_c.rs"]
 mod crc32_braid_c;
 mod crc32_braid_comb;
