@@ -32,6 +32,21 @@ pub struct riscv_cpu_features {
     pub has_rvv: c_int,
 }
 
+#[cfg(feature = "riscv_rvv")]
+pub use crate::adler32_rvv::adler32_rvv;
+#[cfg(feature = "riscv_rvv")]
+pub use crate::adler32_rvv::adler32_fold_copy_rvv;
+#[cfg(feature = "riscv_rvv")]
+pub use crate::chunkset_rvv::{chunkmemset_safe_rvv, chunksize_rvv, inflate_fast_rvv};
+#[cfg(feature = "riscv_rvv")]
+pub use crate::compare256_rvv::compare256_rvv;
+#[cfg(feature = "riscv_rvv")]
+pub use crate::compare256_rvv::longest_match_rvv;
+#[cfg(feature = "riscv_rvv")]
+pub use crate::compare256_rvv::longest_match_slow_rvv;
+#[cfg(feature = "riscv_rvv")]
+pub use crate::slide_hash_rvv::slide_hash_rvv;
+
 pub unsafe fn is_kernel_version_greater_or_equal_to_6_5() -> c_int {
     let mut buffer: utsname = zeroed();
     uname(&mut buffer);
