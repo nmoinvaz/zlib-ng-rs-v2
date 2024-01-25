@@ -167,6 +167,8 @@ mod dfltcc_detail;
 mod dfltcc_inflate;
 mod fallback_builtins;
 mod functable;
+#[path = "arch/generic/generic_features.rs"]
+mod generic_features;
 #[cfg(feature = "with_gzfileop")]
 mod gzguts;
 #[cfg(feature = "with_gzfileop")]
