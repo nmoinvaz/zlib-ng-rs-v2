@@ -4,7 +4,7 @@
  */
 
 use crate::test_cpu_features::*;
-use crate::{Benchmark, Fixture, State, range};
+use crate::{Benchmark, Fixture, State};
 use std::ffi::{c_int, c_uchar};
 use std::hint::black_box;
 use z::zutil_p::*;
@@ -56,7 +56,7 @@ impl adler32 {
 
 macro_rules! BENCHMARK_ADLER32 {
     ($list:expr, $name:ident, $fptr:expr, $support_flag:expr) => {
-        BENCHMARK_F!($list, adler32, $name, $fptr, $support_flag != 0, range(8, 2048, MAX_RANDOM_INTS_SIZE as i64))
+        BENCHMARK_F!($list, adler32, $name, $fptr, $support_flag != 0, vec![1, 8, 12, 16, 32, 64, 512, 4 << 10, 32 << 10, 256 << 10, 4096 << 10])
     };
 }
 
