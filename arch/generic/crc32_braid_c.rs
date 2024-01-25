@@ -11,8 +11,6 @@ use crate::crc32_braid_p::*;
 use crate::crc32_braid_tbl::crc_table;
 use core::ffi::c_uchar;
 
-/* ========================================================================= */
-
 /*
   A CRC of a message is computed on N braids of words in the message, where
   each word consists of W bytes (4 or 8). If N is 3, for example, then three
@@ -33,32 +31,6 @@ use core::ffi::c_uchar;
   They were all tested with either gcc or clang, all using the -O3 optimization
   level. Your mileage may vary.
 */
-
-/* ========================================================================= */
-
-#[cfg(target_endian = "little")]
-macro_rules! ZSWAPWORD {
-    ($word:expr) => { $word };
-}
-#[cfg(target_endian = "little")]
-use crc_braid_table as BRAID_TABLE;
-#[cfg(target_endian = "big")]
-macro_rules! ZSWAPWORD {
-    ($word:expr) => { z_word_t::swap_bytes($word) };
-}
-#[cfg(target_endian = "big")]
-use crc_braid_big_table as BRAID_TABLE;
-macro_rules! DO1 {
-    ($c:ident, $buf:ident) => {
-        $c = crc_table[(($c ^ *$buf as u32) & 0xff) as usize] ^ ($c >> 8);
-        $buf = $buf.add(1);
-    };
-}
-macro_rules! DO8 {
-    ($c:ident, $buf:ident) => {
-        DO1!($c, $buf); DO1!($c, $buf); DO1!($c, $buf); DO1!($c, $buf); DO1!($c, $buf); DO1!($c, $buf); DO1!($c, $buf); DO1!($c, $buf);
-    };
-}
 
 /* ========================================================================= */
 /*
