@@ -132,6 +132,7 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	fallback_builtins.rs \
 	arch/power/fallback_builtins.rs \
 	functable.rs \
+	arch/generic/generic_features.rs \
 	gzguts.rs \
 	gzlib.rs \
 	gzread.rs \
