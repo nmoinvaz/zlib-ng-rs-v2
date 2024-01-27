@@ -115,7 +115,7 @@ pub type Pos = u16;
  */
 
 /* Type definitions for hash callbacks */
-pub type update_hash_cb = unsafe fn(s: *mut deflate_state, h: u32, val: u32) -> u32;
+pub type update_hash_cb = unsafe fn(h: u32, val: u32) -> u32;
 pub type insert_string_cb = unsafe fn(s: *mut deflate_state, str: u32, count: u32);
 pub type quick_insert_string_cb = unsafe fn(s: *mut deflate_state, str: u32) -> Pos;
 
@@ -1862,7 +1862,7 @@ pub unsafe fn fill_window(s: *mut deflate_state) {
         if (*s).lookahead + (*s).insert >= STD_MIN_MATCH {
             let str: c_uint = (*s).strstart - (*s).insert;
             if UNLIKELY((*s).max_chain_length > 1024) {
-                (*s).ins_h = ((*s).update_hash)(s, *(*s).window.add(str as usize) as u32, *(*s).window.add(str as usize + 1) as u32);
+                (*s).ins_h = ((*s).update_hash)(*(*s).window.add(str as usize) as u32, *(*s).window.add(str as usize + 1) as u32);
             } else if str >= 1 {
                 ((*s).quick_insert_string)(s, str + 2 - STD_MIN_MATCH);
             }

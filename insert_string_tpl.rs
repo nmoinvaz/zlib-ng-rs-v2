@@ -52,7 +52,7 @@ macro_rules! insert_string_tpl {
          *    previous key instead of complete recalculation each time.
          */
         $(#[$attr])*
-        pub unsafe fn $UPDATE_HASH(s: *mut deflate_state, mut h: u32, val: u32) -> u32 {
+        pub unsafe fn $UPDATE_HASH(mut h: u32, val: u32) -> u32 {
             HASH_CALC!(s, h, val);
             h & HASH_CALC_MASK
         }
