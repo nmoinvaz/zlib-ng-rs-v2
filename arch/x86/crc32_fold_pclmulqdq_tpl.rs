@@ -19,38 +19,36 @@
 
 /* The function that copies names the destination, the other one the initial value. */
 macro_rules! crc32_fold_pclmulqdq_tpl {
-    ($X86_VPCLMULQDQ:meta, [$(#[$target:meta])*] $NAME:ident, ($($dst:ident, $partial_buf:ident)?), ($($init_crc:ident, $xmm_initial:ident, $first:ident)?)) => {
+    ($X86_VPCLMULQDQ:meta, [$(#[$target:meta])*] $NAME:ident, ($($dst:ident)?), ($($init_crc:ident, $xmm_initial:ident, $first:ident)?)) => {
         $(#[$target])*
         pub unsafe fn $NAME(crc: *mut crc32_fold, $(mut $dst: *mut u8,)? mut src: *const u8, mut len: usize $(, $init_crc: u32)?) {
             let algn_diff: usize;
             let (mut xmm_t0, mut xmm_t1, mut xmm_t2, mut xmm_t3): (__m128i, __m128i, __m128i, __m128i);
             let (mut xmm_crc0, mut xmm_crc1, mut xmm_crc2, mut xmm_crc3) = (_mm_setzero_si128(), _mm_setzero_si128(), _mm_setzero_si128(), _mm_setzero_si128());
             let mut xmm_crc_part: __m128i = _mm_setzero_si128();
-            $(
-            let mut $partial_buf = aligned16([0 as c_uchar; 16]);
-            )?
+            let mut partial_buf = aligned16([0 as c_uchar; 16]);
             $(
             let $xmm_initial: __m128i = _mm_cvtsi32_si128($init_crc as i32);
             let mut $first: i32 = ($init_crc != 0) as i32;
 
-            /* Technically the CRC functions don't even call this for input < 64, but a bare minimum of 31
-             * bytes of input is needed for the aligning load that occurs.  If there's an initial CRC, to
-             * carry it forward through the folded CRC there must be 16 - src % 16 + 16 bytes available, which
-             * by definition can be up to 15 bytes + one full vector load. */
-            debug_assert!(len >= 31 || $first == 0);
+            /* The CRC functions don't call this for input < 16, as a minimum of 16 bytes of input is needed
+             * for the aligning load that occurs.  If there's an initial CRC, to carry it forward through
+             * the folded CRC there must be 16 - src % 16 + 16 bytes available, which by definition can be
+             * up to 15 bytes + one full vector load. */
+            debug_assert!(len >= 16 || $first == 0);
             )?
             crc32_fold_load(&raw const (*crc).fold as *const __m128i, &mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3);
 
             'partial: {
                 if len < 16 {
-                    $(
                     if len == 0 {
                         return;
                     }
 
-                    copy_nonoverlapping(src, &raw mut $partial_buf.0 as *mut c_uchar, len);
-                    xmm_crc_part = _mm_load_si128(&raw const $partial_buf.0 as *const __m128i);
-                    copy_nonoverlapping(&raw const $partial_buf.0 as *const c_uchar, $dst, len);
+                    copy_nonoverlapping(src, &raw mut partial_buf.0 as *mut c_uchar, len);
+                    xmm_crc_part = _mm_load_si128(&raw const partial_buf.0 as *const __m128i);
+                    $(
+                    copy_nonoverlapping(&raw const partial_buf.0 as *const c_uchar, $dst, len);
                     )?
                     break 'partial;
                 }
@@ -67,9 +65,20 @@ macro_rules! crc32_fold_pclmulqdq_tpl {
 
                     if algn_diff < 4 && $init_crc != 0 {
                         xmm_t0 = xmm_crc_part;
-                        xmm_crc_part = _mm_loadu_si128((src as *const __m128i).add(1));
-                        fold_1(&mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3);
-                        xmm_crc3 = _mm_xor_si128(xmm_crc3, xmm_t0);
+                        if len >= 32 {
+                            xmm_crc_part = _mm_loadu_si128((src as *const __m128i).add(1));
+                            fold_1(&mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3);
+                            xmm_crc3 = _mm_xor_si128(xmm_crc3, xmm_t0);
+                        } else {
+                            copy_nonoverlapping(src.add(16), &raw mut partial_buf.0 as *mut c_uchar, len - 16);
+                            xmm_crc_part = _mm_load_si128(&raw const partial_buf.0 as *const __m128i);
+                            fold_1(&mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3);
+                            xmm_crc3 = _mm_xor_si128(xmm_crc3, xmm_t0);
+                            src = src.add(16);
+                            len -= 16;
+                            break 'partial;
+                        }
+
                         src = src.add(16);
                         len -= 16;
                     }
@@ -185,8 +194,8 @@ macro_rules! crc32_fold_pclmulqdq_tpl {
             if len != 0 {
                 copy_nonoverlapping(src, &raw mut xmm_crc_part as *mut u8, len);
                 $(
-                _mm_storeu_si128(&raw mut $partial_buf.0 as *mut __m128i, xmm_crc_part);
-                copy_nonoverlapping(&raw const $partial_buf.0 as *const c_uchar, $dst, len);
+                _mm_storeu_si128(&raw mut partial_buf.0 as *mut __m128i, xmm_crc_part);
+                copy_nonoverlapping(&raw const partial_buf.0 as *const c_uchar, $dst, len);
                 )?
                 partial_fold(len, &mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3, &mut xmm_crc_part);
             }
