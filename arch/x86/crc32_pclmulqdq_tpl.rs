@@ -347,7 +347,7 @@ macro_rules! crc32_pclmulqdq_tpl {
         crc32_fold_pclmulqdq_tpl!($X86_VPCLMULQDQ, [$(#[$target])*] $CRC32_FOLD, (), (init_crc, xmm_initial, first));
         #[$X86_VPCLMULQDQ]
         crc32_fold_vpclmulqdq_tpl!(fold_16_vpclmulqdq_copy, (dst), ());
-        crc32_fold_pclmulqdq_tpl!($X86_VPCLMULQDQ, [$(#[$target])*] $CRC32_FOLD_COPY, (dst, partial_buf), ());
+        crc32_fold_pclmulqdq_tpl!($X86_VPCLMULQDQ, [$(#[$target])*] $CRC32_FOLD_COPY, (dst), ());
 
         static crc_k: aligned16<[c_uint; 12]> = aligned16([
             0xccaa009e, 0x00000000, /* rk1 */
@@ -451,7 +451,7 @@ macro_rules! crc32_pclmulqdq_tpl {
         pub unsafe fn $CRC32(crc32: u32, buf: *const u8, len: usize) -> u32 {
             /* For lens smaller than ~12, crc32_small method is faster.
              * But there are also minimum requirements for the pclmul functions due to alignment */
-            if len < 32 {
+            if len < 16 {
                 return crc32_small(crc32, buf, len);
             }
 
