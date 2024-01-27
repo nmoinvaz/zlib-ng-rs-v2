@@ -34,7 +34,7 @@ pub struct functable_s {
     pub longest_match_slow: unsafe fn(s: *mut deflate_state, cur_match: Pos) -> u32,
     pub quick_insert_string: unsafe fn(s: *mut deflate_state, str: u32) -> Pos,
     pub slide_hash: unsafe fn(s: *mut deflate_state),
-    pub update_hash: unsafe fn(s: *mut deflate_state, h: u32, val: u32) -> u32,
+    pub update_hash: unsafe fn(h: u32, val: u32) -> u32,
 }
 
 macro_rules! FUNCTABLE_ASSIGN {
@@ -339,9 +339,9 @@ unsafe fn slide_hash_stub(s: *mut deflate_state) {
     (functable.slide_hash)(s)
 }
 
-unsafe fn update_hash_stub(s: *mut deflate_state, h: u32, val: u32) -> u32 {
+unsafe fn update_hash_stub(h: u32, val: u32) -> u32 {
     init_functable();
-    (functable.update_hash)(s, h, val)
+    (functable.update_hash)(h, val)
 }
 
 /* functable init */
