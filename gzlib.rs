@@ -584,3 +584,11 @@ pub unsafe fn gz_error(state: *mut gz_state, err: c_int, msg: *const c_char) {
              c"%s%s%s".as_ptr(), (*state).path, c": ".as_ptr(), msg);
     return;
 }
+
+/* portably return maximum value for an int (when limits.h presumed not
+   available) -- we need to do this to cover cases where 2's complement not
+   used, since C standard permits 1's complement and sign-bit representations,
+   otherwise we could just use ((unsigned)-1) >> 1 */
+pub unsafe fn gz_intmax() -> c_uint {
+    c_int::MAX as c_uint
+}
