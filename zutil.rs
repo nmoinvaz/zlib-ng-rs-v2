@@ -21,7 +21,7 @@ pub type ulg = c_ulong;
 
 macro_rules! ERR_MSG {
     ($err:expr) => {
-        $crate::zutil::z_errmsg[($crate::zlib::Z_NEED_DICT - ($err)) as usize].as_ptr()
+        $crate::zutil::z_errmsg[if ($err) < -6 || ($err) > 2 { 9 } else { 2 - ($err) } as usize].as_ptr()
     };
 }
 
