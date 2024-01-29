@@ -1,7 +1,7 @@
 /* zlib.rs -- interface of the 'zlib-ng' compression library
-   Forked from and compatible with zlib 1.2.13
+   Forked from and compatible with zlib 1.3.1
 
-  Copyright (C) 1995-2022 Jean-loup Gailly and Mark Adler
+  Copyright (C) 1995-2024 Jean-loup Gailly and Mark Adler
 
   This software is provided 'as-is', without any express or implied
   warranty.  In no event will the authors be held liable for any damages
@@ -41,11 +41,11 @@ pub const ZLIBNG_VER_STATUS: c_int = 0xF; /* 0=devel, 1-E=beta, F=Release (DEPRE
 pub const ZLIBNG_VER_STATUSH: c_int = 0xF; /* Hex values: 0=devel, 1-E=beta, F=Release */
 pub const ZLIBNG_VER_MODIFIED: c_int = 0; /* non-zero if modified externally from zlib-ng */
 
-pub const ZLIB_VERSION: &CStr = c"1.3.0.zlib-ng";
-pub const ZLIB_VERNUM: c_int = 0x130f;
+pub const ZLIB_VERSION: &CStr = c"1.3.1.zlib-ng";
+pub const ZLIB_VERNUM: c_int = 0x131f;
 pub const ZLIB_VER_MAJOR: c_int = 1;
 pub const ZLIB_VER_MINOR: c_int = 3;
-pub const ZLIB_VER_REVISION: c_int = 0;
+pub const ZLIB_VER_REVISION: c_int = 1;
 pub const ZLIB_VER_SUBREVISION: c_int = 15;    /* 15=fork (0xf) */
 
 /*
