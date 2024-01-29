@@ -68,50 +68,9 @@ fn c_string(s: &OsStr) -> CString {
     CString::new(s.as_encoded_bytes()).unwrap()
 }
 
-/* ===========================================================================
- * Compress input to output then close both files.
- */
-
-unsafe fn gz_compress(mut r#in: impl Input, out: gzFile) {
-    let mut buf: Vec<c_uchar>;
-    let mut len: usize;
-
-    #[cfg(feature = "use_mmap")]
-    {
-        /* Try first compressing with mmap. If mmap fails (minigzip used in a
-         * pipe), use the normal fread loop.
-         */
-        if gz_compress_mmap(&r#in, out) == Z_OK {
-            return;
-        }
-    }
-    buf = vec![0; BUFLEN];
-    loop {
-        len = match r#in.read(&mut buf) {
-            Ok(len) => len,
-            Err(err) => {
-                drop(buf);
-                perror("fread", err)
-            }
-        };
-        if len == 0 {
-            break;
-        }
-
-        if gzwrite(out, buf.as_mut_ptr() as voidp, len as c_uint) != len as c_int {
-            gz_fatal(out);
-        }
-    }
-    drop(buf);
-    drop(r#in);
-    if gzclose(out) != Z_OK {
-        error("failed gzclose");
-    }
-}
-
 /* MMAP version, Miguel Albrecht <malbrech@eso.org> */
-
-/* Try compressing the input file at once using mmap. Return Z_OK if
+/* ===========================================================================
+ * Try compressing the input file at once using mmap. Return Z_OK if
  * success, Z_ERRNO otherwise.
  */
 #[cfg(feature = "use_mmap")]
@@ -154,6 +113,47 @@ unsafe fn gz_compress_mmap(r#in: &impl Input, out: gzFile) -> c_int {
         error("failed gzclose");
     }
     Z_OK
+}
+
+/* ===========================================================================
+ * Compress input to output then close both files.
+ */
+
+unsafe fn gz_compress(mut r#in: impl Input, out: gzFile) {
+    let mut buf: Vec<c_uchar>;
+    let mut len: usize;
+
+    #[cfg(feature = "use_mmap")]
+    {
+        /* Try first compressing with mmap. If mmap fails (minigzip used in a
+         * pipe), use the normal fread loop.
+         */
+        if gz_compress_mmap(&r#in, out) == Z_OK {
+            return;
+        }
+    }
+    buf = vec![0; BUFLEN];
+    loop {
+        len = match r#in.read(&mut buf) {
+            Ok(len) => len,
+            Err(err) => {
+                drop(buf);
+                perror("fread", err)
+            }
+        };
+        if len == 0 {
+            break;
+        }
+
+        if gzwrite(out, buf.as_mut_ptr() as voidp, len as c_uint) != len as c_int {
+            gz_fatal(out);
+        }
+    }
+    drop(buf);
+    drop(r#in);
+    if gzclose(out) != Z_OK {
+        error("failed gzclose");
+    }
 }
 
 /* ===========================================================================
