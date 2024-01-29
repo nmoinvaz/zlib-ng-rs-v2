@@ -34,8 +34,6 @@ fn string(s: &[c_uchar]) -> &CStr {
     CStr::from_bytes_until_nul(s).unwrap()
 }
 
-
-
 static zalloc: alloc_func = None;
 static zfree: free_func = None;
 
