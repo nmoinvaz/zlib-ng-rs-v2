@@ -1542,7 +1542,7 @@ pub unsafe extern "C" fn inflateSync(strm: *mut z_stream) -> i32 {
     /* if first time, start search in bit buffer */
     if (*state).mode != SYNC {
         (*state).mode = SYNC;
-        (*state).hold <<= (*state).bits & 7;
+        (*state).hold >>= (*state).bits & 7;
         (*state).bits -= (*state).bits & 7;
         len = 0;
         while (*state).bits >= 8 {
