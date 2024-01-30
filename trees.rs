@@ -874,23 +874,35 @@ unsafe fn compress_block(
 ) {
     let mut dist: c_uint;   /* distance of matched string */
     let mut lc: c_int;      /* match length or unmatched char (if dist == 0) */
-    let mut sx: c_uint = 0; /* running index in sym_buf */
+    let mut sx: c_uint = 0; /* running index in symbol buffers */
 
     if (*s).sym_next != 0 {
         loop {
-            dist = *(*s).sym_buf.add(sx as usize) as c_uint & 0xff;
-            sx += 1;
-            dist += (*(*s).sym_buf.add(sx as usize) as c_uint & 0xff) << 8;
-            sx += 1;
-            lc = *(*s).sym_buf.add(sx as usize) as c_int;
-            sx += 1;
+            #[cfg(feature = "lit_mem")]
+            {
+                dist = *(*s).d_buf.add(sx as usize) as c_uint;
+                lc = *(*s).l_buf.add(sx as usize) as c_int;
+                sx += 1;
+            }
+            #[cfg(not(feature = "lit_mem"))]
+            {
+                dist = *(*s).sym_buf.add(sx as usize) as c_uint & 0xff;
+                sx += 1;
+                dist += (*(*s).sym_buf.add(sx as usize) as c_uint & 0xff) << 8;
+                sx += 1;
+                lc = *(*s).sym_buf.add(sx as usize) as c_int;
+                sx += 1;
+            }
             if dist == 0 {
                 zng_emit_lit(s, ltree, lc as c_uint);
             } else {
                 zng_emit_dist(s, ltree, dtree, lc as u32, dist);
             } /* literal or match pair ? */
 
-            /* Check that the overlay between pending_buf and sym_buf is ok: */
+            /* Check for no overlay of pending_buf on needed symbols */
+            #[cfg(feature = "lit_mem")]
+            Assert!((*s).pending < ((*s).lit_bufsize << 1) + sx, c"pending_buf overflow");
+            #[cfg(not(feature = "lit_mem"))]
             Assert!((*s).pending < (*s).lit_bufsize + sx, c"pending_buf overflow");
 
             if !(sx < (*s).sym_next) {
