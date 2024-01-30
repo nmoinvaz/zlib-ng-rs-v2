@@ -901,7 +901,7 @@ unsafe fn compress_block(
 
             /* Check for no overlay of pending_buf on needed symbols */
             #[cfg(feature = "lit_mem")]
-            Assert!((*s).pending < ((*s).lit_bufsize << 1) + sx, c"pending_buf overflow");
+            Assert!((*s).pending < 2 * ((*s).lit_bufsize + sx), c"pending_buf overflow");
             #[cfg(not(feature = "lit_mem"))]
             Assert!((*s).pending < (*s).lit_bufsize + sx, c"pending_buf overflow");
 
