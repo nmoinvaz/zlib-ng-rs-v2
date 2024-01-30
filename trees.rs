@@ -878,13 +878,13 @@ unsafe fn compress_block(
 
     if (*s).sym_next != 0 {
         loop {
-            #[cfg(feature = "lit_mem")]
+            #[cfg(not(feature = "no_lit_mem"))]
             {
                 dist = *(*s).d_buf.add(sx as usize) as c_uint;
                 lc = *(*s).l_buf.add(sx as usize) as c_int;
                 sx += 1;
             }
-            #[cfg(not(feature = "lit_mem"))]
+            #[cfg(feature = "no_lit_mem")]
             {
                 dist = *(*s).sym_buf.add(sx as usize) as c_uint & 0xff;
                 sx += 1;
@@ -900,9 +900,9 @@ unsafe fn compress_block(
             } /* literal or match pair ? */
 
             /* Check for no overlay of pending_buf on needed symbols */
-            #[cfg(feature = "lit_mem")]
+            #[cfg(not(feature = "no_lit_mem"))]
             Assert!((*s).pending < 2 * ((*s).lit_bufsize + sx), c"pending_buf overflow");
-            #[cfg(not(feature = "lit_mem"))]
+            #[cfg(feature = "no_lit_mem")]
             Assert!((*s).pending < (*s).lit_bufsize + sx, c"pending_buf overflow");
 
             if !(sx < (*s).sym_next) {
