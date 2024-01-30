@@ -119,6 +119,11 @@ pub type update_hash_cb = unsafe fn(s: *mut deflate_state, h: u32, val: u32) -> 
 pub type insert_string_cb = unsafe fn(s: *mut deflate_state, str: u32, count: u32);
 pub type quick_insert_string_cb = unsafe fn(s: *mut deflate_state, str: u32) -> Pos;
 
+#[cfg(feature = "lit_mem")]
+pub const LIT_BUFS: c_uint = 5;
+#[cfg(not(feature = "lit_mem"))]
+pub const LIT_BUFS: c_uint = 4;
+
 #[repr(C, align(8))]
 pub struct deflate_state {
     pub strm: *mut z_stream,    /* pointer back to this zlib stream */
@@ -773,10 +778,7 @@ pub unsafe extern "C" fn deflateInit2(
      * symbols from which it is being constructed.
      */
 
-    #[cfg(feature = "lit_mem")]
-    { (*s).pending_buf = ZALLOC!(strm, (*s).lit_bufsize, 5) as *mut c_uchar; }
-    #[cfg(not(feature = "lit_mem"))]
-    { (*s).pending_buf = ZALLOC!(strm, (*s).lit_bufsize, 4) as *mut c_uchar; }
+    (*s).pending_buf = ZALLOC!(strm, (*s).lit_bufsize, LIT_BUFS) as *mut c_uchar;
     (*s).pending_buf_size = (*s).lit_bufsize * 4;
 
     if (*s).window.is_null() || (*s).prev.is_null() || (*s).head.is_null() || (*s).pending_buf.is_null() {
@@ -1682,7 +1684,7 @@ pub unsafe extern "C" fn deflateCopy(dest: *mut z_stream, source: *mut z_stream)
     (*ds).window = ZALLOC_WINDOW!(dest, (*ds).w_size + window_padding, 2 * size_of::<c_uchar>()) as *mut c_uchar;
     (*ds).prev = ZALLOC!(dest, (*ds).w_size, size_of::<Pos>()) as *mut Pos;
     (*ds).head = ZALLOC!(dest, HASH_SIZE, size_of::<Pos>()) as *mut Pos;
-    (*ds).pending_buf = ZALLOC!(dest, (*ds).lit_bufsize, 4) as *mut c_uchar;
+    (*ds).pending_buf = ZALLOC!(dest, (*ds).lit_bufsize, LIT_BUFS) as *mut c_uchar;
 
     if (*ds).window.is_null() || (*ds).prev.is_null() || (*ds).head.is_null() ||
         (*ds).pending_buf.is_null() {
@@ -1693,7 +1695,7 @@ pub unsafe extern "C" fn deflateCopy(dest: *mut z_stream, source: *mut z_stream)
     copy_nonoverlapping((*ss).window, (*ds).window, (*ds).w_size as usize * 2 * size_of::<c_uchar>());
     copy_nonoverlapping((*ss).prev as *mut c_uchar, (*ds).prev as *mut c_uchar, (*ds).w_size as usize * size_of::<Pos>());
     copy_nonoverlapping((*ss).head as *mut c_uchar, (*ds).head as *mut c_uchar, HASH_SIZE as usize * size_of::<Pos>());
-    copy_nonoverlapping((*ss).pending_buf, (*ds).pending_buf, (*ds).pending_buf_size as usize);
+    copy_nonoverlapping((*ss).pending_buf, (*ds).pending_buf, ((*ds).lit_bufsize * LIT_BUFS) as usize);
 
     (*ds).pending_out = (*ds).pending_buf.offset((*ss).pending_out.offset_from((*ss).pending_buf));
     #[cfg(feature = "lit_mem")]
