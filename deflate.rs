@@ -264,8 +264,16 @@ pub struct deflate_state {
      *   - I can't count above 4
      */
 
+    /* two buffers slightly increase the speed of deflate (order 1% to 2%) at
+       the cost of a larger memory footprint */
+    #[cfg(feature = "lit_mem")]
+    pub d_buf: *mut u16, /* buffer for distances */
+    #[cfg(feature = "lit_mem")]
+    pub l_buf: *mut c_uchar, /* buffer for literals/lengths */
+    #[cfg(not(feature = "lit_mem"))]
     pub sym_buf: *mut c_uchar, /* buffer for distances and literals/lengths */
-    pub sym_next: c_uint,      /* running index in sym_buf */
+
+    pub sym_next: c_uint,      /* running index in symbol buffer */
     pub sym_end: c_uint,       /* symbol table full when sym_next reaches this */
 
     pub opt_len: c_ulong,    /* bit length of current block with optimal trees */
@@ -765,7 +773,10 @@ pub unsafe extern "C" fn deflateInit2(
      * symbols from which it is being constructed.
      */
 
-    (*s).pending_buf = ZALLOC!(strm, (*s).lit_bufsize, 4) as *mut c_uchar;
+    #[cfg(feature = "lit_mem")]
+    { (*s).pending_buf = ZALLOC!(strm, (*s).lit_bufsize, 5) as *mut c_uchar; }
+    #[cfg(not(feature = "lit_mem"))]
+    { (*s).pending_buf = ZALLOC!(strm, (*s).lit_bufsize, 4) as *mut c_uchar; }
     (*s).pending_buf_size = (*s).lit_bufsize * 4;
 
     if (*s).window.is_null() || (*s).prev.is_null() || (*s).head.is_null() || (*s).pending_buf.is_null() {
@@ -774,8 +785,17 @@ pub unsafe extern "C" fn deflateInit2(
         deflateEnd(strm);
         return Z_MEM_ERROR;
     }
-    (*s).sym_buf = (*s).pending_buf.add((*s).lit_bufsize as usize);
-    (*s).sym_end = ((*s).lit_bufsize - 1) * 3;
+    #[cfg(feature = "lit_mem")]
+    {
+        (*s).d_buf = (*s).pending_buf.add(((*s).lit_bufsize << 1) as usize) as *mut u16;
+        (*s).l_buf = (*s).pending_buf.add(((*s).lit_bufsize << 2) as usize);
+        (*s).sym_end = (*s).lit_bufsize - 1;
+    }
+    #[cfg(not(feature = "lit_mem"))]
+    {
+        (*s).sym_buf = (*s).pending_buf.add((*s).lit_bufsize as usize);
+        (*s).sym_end = ((*s).lit_bufsize - 1) * 3;
+    }
     /* We avoid equality with lit_bufsize*3 because of wraparound at 64K
      * on 16 bit machines and because stored blocks are restricted to
      * 64K-1 bytes.
@@ -1030,10 +1050,18 @@ pub unsafe extern "C" fn deflatePrime(strm: *mut z_stream, mut bits: i32, value:
         return Z_STREAM_ERROR;
     }
     s = (*strm).state as *mut deflate_state;
+
+    #[cfg(feature = "lit_mem")]
+    if bits < 0 || bits > BIT_BUF_SIZE as c_int ||
+        ((*s).d_buf as *mut c_uchar) < (*s).pending_out.wrapping_add((BIT_BUF_SIZE as usize + 7) >> 3) {
+        return Z_BUF_ERROR;
+    }
+    #[cfg(not(feature = "lit_mem"))]
     if bits < 0 || bits > BIT_BUF_SIZE as c_int || bits as usize > size_of_val(&value) << 3 ||
         (*s).sym_buf < (*s).pending_out.wrapping_add((BIT_BUF_SIZE as usize + 7) >> 3) {
         return Z_BUF_ERROR;
     }
+
     loop {
         put = BIT_BUF_SIZE as c_int - (*s).bi_valid;
         put = MIN!(put, bits);
@@ -1668,7 +1696,15 @@ pub unsafe extern "C" fn deflateCopy(dest: *mut z_stream, source: *mut z_stream)
     copy_nonoverlapping((*ss).pending_buf, (*ds).pending_buf, (*ds).pending_buf_size as usize);
 
     (*ds).pending_out = (*ds).pending_buf.offset((*ss).pending_out.offset_from((*ss).pending_buf));
-    (*ds).sym_buf = (*ds).pending_buf.add((*ds).lit_bufsize as usize);
+    #[cfg(feature = "lit_mem")]
+    {
+        (*ds).d_buf = (*ds).pending_buf.add(((*ds).lit_bufsize << 1) as usize) as *mut u16;
+        (*ds).l_buf = (*ds).pending_buf.add(((*ds).lit_bufsize << 2) as usize);
+    }
+    #[cfg(not(feature = "lit_mem"))]
+    {
+        (*ds).sym_buf = (*ds).pending_buf.add((*ds).lit_bufsize as usize);
+    }
 
     (*ds).l_desc.dyn_tree = &raw mut (*ds).dyn_ltree as *mut ct_data;
     (*ds).d_desc.dyn_tree = &raw mut (*ds).dyn_dtree as *mut ct_data;
