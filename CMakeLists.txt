@@ -261,6 +261,7 @@ endif()
 #
 if(WITH_REDUCED_MEM)
     add_feature(with_reduced_mem)
+    add_feature(no_lit_mem)
     message(STATUS "Configured for reduced memory environment")
 endif()
 
