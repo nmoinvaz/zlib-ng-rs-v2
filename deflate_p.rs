@@ -66,14 +66,14 @@ pub unsafe fn check_match(s: *mut deflate_state, start: Pos, r#match: Pos, lengt
 #[inline]
 pub unsafe fn zng_tr_tally_lit(s: *mut deflate_state, c: c_uchar) -> c_int {
     /* c is the unmatched char */
-    #[cfg(feature = "lit_mem")]
+    #[cfg(not(feature = "no_lit_mem"))]
     {
         *(*s).d_buf.add((*s).sym_next as usize) = 0;
         let sym_next = (*s).sym_next;
         (*s).sym_next += 1;
         *(*s).l_buf.add(sym_next as usize) = c;
     }
-    #[cfg(not(feature = "lit_mem"))]
+    #[cfg(feature = "no_lit_mem")]
     {
         let sym_next = (*s).sym_next;
         (*s).sym_next += 1;
@@ -97,14 +97,14 @@ pub unsafe fn zng_tr_tally_dist(
     mut dist: u32, /* distance of matched string */
     len: u32,      /* match length-STD_MIN_MATCH */
 ) -> c_int {
-    #[cfg(feature = "lit_mem")]
+    #[cfg(not(feature = "no_lit_mem"))]
     {
         *(*s).d_buf.add((*s).sym_next as usize) = dist as u16;
         let sym_next = (*s).sym_next;
         (*s).sym_next += 1;
         *(*s).l_buf.add(sym_next as usize) = len as c_uchar;
     }
-    #[cfg(not(feature = "lit_mem"))]
+    #[cfg(feature = "no_lit_mem")]
     {
         let sym_next = (*s).sym_next;
         (*s).sym_next += 1;
