@@ -11,7 +11,6 @@ use crate::cpu_features::*;
 use crate::cpu_functions::*;
 use crate::crc32::crc32_fold;
 use crate::deflate::*;
-use crate::zbuild::*;
 use crate::zlib::z_stream;
 use core::ffi::c_uint;
 use core::sync::atomic::{AtomicPtr, Ordering, fence};
@@ -75,28 +74,9 @@ unsafe fn init_functable() {
     ft.quick_insert_string = quick_insert_string_c;
     ft.slide_hash = slide_hash_c;
     ft.update_hash = update_hash_c;
-
-    if UNALIGNED_OK && cfg!(target_endian = "little") {
-        ft.longest_match = longest_match_unaligned_16;
-        ft.longest_match_slow = longest_match_slow_unaligned_16;
-        ft.compare256 = compare256_unaligned_16;
-        #[cfg(any(feature = "have_builtin_ctz", target_env = "msvc"))]
-        {
-            ft.longest_match = longest_match_unaligned_32;
-            ft.longest_match_slow = longest_match_slow_unaligned_32;
-            ft.compare256 = compare256_unaligned_32;
-        }
-        #[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64")))]
-        if UNALIGNED64_OK {
-            ft.longest_match = longest_match_unaligned_64;
-            ft.longest_match_slow = longest_match_slow_unaligned_64;
-            ft.compare256 = compare256_unaligned_64;
-        }
-    } else {
-        ft.longest_match = longest_match_c;
-        ft.longest_match_slow = longest_match_slow_c;
-        ft.compare256 = compare256_c;
-    }
+    ft.longest_match = longest_match_generic;
+    ft.longest_match_slow = longest_match_slow_generic;
+    ft.compare256 = compare256_generic;
 
     // Select arch-optimized functions
 
