@@ -57,6 +57,9 @@ mod adler32_vmx;
 #[cfg(feature = "arm_features")]
 #[path = "arch/arm/arm_features.rs"]
 mod arm_features;
+#[cfg(feature = "arm_features")]
+#[path = "arch/arm/arm_functions.rs"]
+mod arm_functions;
 #[cfg(any(feature = "arm_neon", feature = "x86_avx2", feature = "x86_ssse3"))]
 #[path = "arch/generic/chunk_permute_table.rs"]
 mod chunk_permute_table;
@@ -102,6 +105,8 @@ mod compare256_sse2;
 mod compress;
 #[doc(hidden)]
 pub mod cpu_features;
+#[doc(hidden)]
+pub mod cpu_functions;
 pub mod crc32;
 #[path = "arch/generic/crc32_braid_c.rs"]
 mod crc32_braid_c;
@@ -166,8 +171,8 @@ mod dfltcc_detail;
 mod dfltcc_inflate;
 mod fallback_builtins;
 mod functable;
-#[path = "arch/generic/generic_features.rs"]
-mod generic_features;
+#[path = "arch/generic/generic_functions.rs"]
+mod generic_functions;
 #[cfg(feature = "with_gzfileop")]
 mod gzguts;
 #[cfg(feature = "with_gzfileop")]
@@ -204,12 +209,21 @@ mod power_features;
 #[cfg(feature = "power8_vsx_crc32")]
 #[path = "arch/power/fallback_builtins.rs"]
 mod power_builtins;
+#[cfg(any(feature = "ppc_features", feature = "power_features"))]
+#[path = "arch/power/power_functions.rs"]
+mod power_functions;
 #[cfg(feature = "riscv_features")]
 #[path = "arch/riscv/riscv_features.rs"]
 mod riscv_features;
+#[cfg(feature = "riscv_features")]
+#[path = "arch/riscv/riscv_functions.rs"]
+mod riscv_functions;
 #[cfg(feature = "s390_features")]
 #[path = "arch/s390/s390_features.rs"]
 mod s390_features;
+#[cfg(feature = "s390_features")]
+#[path = "arch/s390/s390_functions.rs"]
+mod s390_functions;
 #[cfg(feature = "arm_simd")]
 #[path = "arch/arm/slide_hash_armv6.rs"]
 mod slide_hash_armv6;
@@ -244,6 +258,9 @@ mod uncompr;
 #[cfg(feature = "x86_features")]
 #[path = "arch/x86/x86_features.rs"]
 mod x86_features;
+#[cfg(feature = "x86_features")]
+#[path = "arch/x86/x86_functions.rs"]
+mod x86_functions;
 pub mod zconf;
 pub mod zlib;
 #[doc(hidden)]
