@@ -274,7 +274,7 @@ endif()
 set(GENERIC_ARCHDIR "arch/generic")
 
 set(ZLIB_ARCH_SRCS)
-set(ZLIB_ARCH_HDRS ${GENERIC_ARCHDIR}/generic_features.rs)
+set(ZLIB_ARCH_HDRS ${GENERIC_ARCHDIR}/generic_functions.rs)
 
 if(BASEARCH_ARM_FOUND)
     set(ARCHDIR "arch/arm")
@@ -361,6 +361,7 @@ if(WITH_OPTIM)
                 endif()
             endif()
         endif()
+        list(APPEND ZLIB_ARCH_HDRS ${ARCHDIR}/arm_functions.rs)
         list(APPEND ZLIB_ARCH_SRCS ${ARCHDIR}/arm_features.rs)
         if(WITH_ACLE)
             check_acle_compiler_flag()
@@ -422,6 +423,7 @@ if(WITH_OPTIM)
             add_feature(power_features)
         endif()
         if(HAVE_VMX OR HAVE_POWER8_INTRIN OR HAVE_POWER9_INTRIN)
+            list(APPEND ZLIB_ARCH_HDRS ${ARCHDIR}/power_functions.rs)
             list(APPEND ZLIB_ARCH_SRCS ${ARCHDIR}/power_features.rs)
         endif()
         # VMX specific options and files
@@ -468,6 +470,7 @@ if(WITH_OPTIM)
             if(HAVE_RVV_INTRIN)
                 add_feature(riscv_features)
                 add_feature(riscv_rvv)
+                list(APPEND ZLIB_ARCH_HDRS ${ARCHDIR}/riscv_functions.rs)
                 list(APPEND ZLIB_ARCH_SRCS ${ARCHDIR}/riscv_features.rs)
                 set(RVV_SRCS ${ARCHDIR}/riscv_features.rs ${ARCHDIR}/adler32_rvv.rs ${ARCHDIR}/chunkset_rvv.rs ${ARCHDIR}/compare256_rvv.rs ${ARCHDIR}/slide_hash_rvv.rs)
                 list(APPEND ZLIB_ARCH_SRCS ${RVV_SRCS})
@@ -479,6 +482,7 @@ if(WITH_OPTIM)
         check_s390_intrinsics()
         if(HAVE_S390_INTRIN)
             add_feature(s390_features)
+            list(APPEND ZLIB_ARCH_HDRS ${ARCHDIR}/s390_functions.rs)
             list(APPEND ZLIB_ARCH_SRCS ${ARCHDIR}/s390_features.rs)
         endif()
         if(WITH_DFLTCC_DEFLATE OR WITH_DFLTCC_INFLATE)
@@ -504,6 +508,7 @@ if(WITH_OPTIM)
         endif()
     elseif(BASEARCH_X86_FOUND)
         add_feature(x86_features)
+        list(APPEND ZLIB_ARCH_HDRS ${ARCHDIR}/x86_functions.rs)
         list(APPEND ZLIB_ARCH_SRCS ${ARCHDIR}/x86_features.rs)
         if(WITH_SSE2)
             check_sse2_intrinsics()
@@ -637,6 +642,7 @@ set(ZLIB_PRIVATE_HDRS
     adler32_p.rs
     chunkset_tpl.rs
     compare256_rle.rs
+    cpu_functions.rs
     crc32_braid_p.rs
     crc32_braid_comb_p.rs
     crc32_braid_tbl.rs
