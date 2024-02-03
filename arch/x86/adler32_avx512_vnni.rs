@@ -10,7 +10,7 @@
 use crate::adler32_avx2_p::*;
 use crate::adler32_avx512_p::*;
 use crate::adler32_p::*;
-use crate::cpu_features::{adler32_avx2, adler32_ssse3};
+use crate::cpu_functions::{adler32_avx2, adler32_ssse3};
 #[cfg(target_arch = "x86")]
 use core::arch::x86::*;
 #[cfg(target_arch = "x86_64")]
