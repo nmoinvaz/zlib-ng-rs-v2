@@ -1,0 +1,24 @@
+/* power_functions.rs -- POWER implementations for arch-specific functions.
+ * Copyright (C) 2020 Matheus Castanho <msc@linux.ibm.com>, IBM
+ * Copyright (C) 2021 Mika T. Lindqvist <postmaster@raasu.org>
+ * For conditions of distribution and use, see copyright notice in zlib.rs
+ */
+
+#[cfg(feature = "ppc_vmx")]
+pub use crate::adler32_vmx::adler32_vmx;
+#[cfg(feature = "ppc_vmx")]
+pub use crate::slide_hash_vmx::slide_hash_vmx;
+#[cfg(feature = "power8_vsx")]
+pub use crate::adler32_power8::adler32_power8;
+#[cfg(feature = "power8_vsx")]
+pub use crate::chunkset_power8::{chunkmemset_safe_power8, chunksize_power8, inflate_fast_power8};
+#[cfg(feature = "power8_vsx_crc32")]
+pub use crate::crc32_power8::crc32_power8;
+#[cfg(feature = "power8_vsx")]
+pub use crate::slide_hash_power8::slide_hash_power8;
+#[cfg(feature = "power9")]
+pub use crate::compare256_power9::compare256_power9;
+#[cfg(feature = "power9")]
+pub use crate::compare256_power9::longest_match_power9;
+#[cfg(feature = "power9")]
+pub use crate::compare256_power9::longest_match_slow_power9;
