@@ -1,8 +1,11 @@
-/* generic_features.rs -- generic C implementations for arch-specific features
+/* generic_functions.rs -- generic C implementations for arch-specific functions.
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
 use crate::deflate::deflate_state;
+
+pub use crate::crc32_fold_c::{crc32_fold_c, crc32_fold_copy_c, crc32_fold_final_c, crc32_fold_reset_c};
+pub use crate::adler32_fold_c::adler32_fold_copy_c;
 
 pub type adler32_func = unsafe fn(adler: u32, buf: *const u8, len: usize) -> u32;
 pub type compare256_func = unsafe fn(src0: *const u8, src1: *const u8) -> u32;
