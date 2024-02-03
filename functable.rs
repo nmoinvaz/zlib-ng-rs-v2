@@ -7,10 +7,9 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-use crate::adler32_fold_c::*;
 use crate::cpu_features::*;
+use crate::cpu_functions::*;
 use crate::crc32::crc32_fold;
-use crate::crc32_fold_c::*;
 use crate::deflate::*;
 use crate::zbuild::*;
 use crate::zlib::z_stream;
@@ -81,13 +80,13 @@ unsafe fn init_functable() {
         ft.longest_match = longest_match_unaligned_16;
         ft.longest_match_slow = longest_match_slow_unaligned_16;
         ft.compare256 = compare256_unaligned_16;
-        #[cfg(any(feature = "have_builtin_ctz", all(feature = "x86_features", target_env = "msvc")))]
+        #[cfg(any(feature = "have_builtin_ctz", target_env = "msvc"))]
         {
             ft.longest_match = longest_match_unaligned_32;
             ft.longest_match_slow = longest_match_slow_unaligned_32;
             ft.compare256 = compare256_unaligned_32;
         }
-        #[cfg(any(feature = "have_builtin_ctzll", all(feature = "x86_features", target_env = "msvc", target_arch = "x86_64")))]
+        #[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64")))]
         if UNALIGNED64_OK {
             ft.longest_match = longest_match_unaligned_64;
             ft.longest_match_slow = longest_match_slow_unaligned_64;
@@ -108,7 +107,7 @@ unsafe fn init_functable() {
         ft.chunksize = chunksize_sse2;
         ft.inflate_fast = inflate_fast_sse2;
         ft.slide_hash = slide_hash_sse2;
-        #[cfg(any(feature = "have_builtin_ctz", all(feature = "x86_features", target_env = "msvc")))]
+        #[cfg(any(feature = "have_builtin_ctz", target_env = "msvc"))]
         {
             ft.compare256 = compare256_sse2;
             ft.longest_match = longest_match_sse2;
@@ -148,7 +147,7 @@ unsafe fn init_functable() {
         ft.chunksize = chunksize_avx2;
         ft.inflate_fast = inflate_fast_avx2;
         ft.slide_hash = slide_hash_avx2;
-        #[cfg(any(feature = "have_builtin_ctz", all(feature = "x86_features", target_env = "msvc")))]
+        #[cfg(any(feature = "have_builtin_ctz", target_env = "msvc"))]
         {
             ft.compare256 = compare256_avx2;
             ft.longest_match = longest_match_avx2;
