@@ -6,7 +6,7 @@
 use std::fmt::LowerHex;
 use z::ZSWAP64;
 use z::crc32_braid_comb_p::*;
-use z::crc32_braid_p::{N, POLY};
+use z::crc32_braid_p::POLY;
 use z::zconf::z_off64_t;
 
 /*
@@ -21,9 +21,6 @@ type z_word_t = u64;
 
 static mut crc_table: [u32; 256] = [0; 256];
 static mut crc_big_table: [z_word_t; 256] = [0; 256];
-
-static mut crc_braid_table: [[u32; 256]; W] = [[0; 256]; W];
-static mut crc_braid_big_table: [[z_word_t; 256]; W] = [[0; 256]; W];
 static mut x2n_table: [u32; 32] = [0; 32];
 
 /* ========================================================================= */
@@ -71,9 +68,6 @@ unsafe fn make_crc_table() {
         p = multmodp(p, p);
         x2n_table[n] = p;
     }
-
-    /* initialize the braiding tables -- needs x2n_table[] */
-    braid(&mut *(&raw mut crc_braid_table), &mut *(&raw mut crc_braid_big_table), N, W);
 }
 
 /*
