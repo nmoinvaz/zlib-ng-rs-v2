@@ -3,10 +3,12 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
+#[allow(unused_imports)]
 use crate::test_cpu_features::*;
 use crate::{Benchmark, Fixture, State};
 use std::ffi::{c_int, c_uchar};
 use std::hint::black_box;
+use z::cpu_functions::*;
 use z::zutil_p::*;
 
 const MAX_RANDOM_INTS: usize = 1024 * 1024;

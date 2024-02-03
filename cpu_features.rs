@@ -5,7 +5,6 @@
 
 #[cfg(feature = "arm_features")]
 pub use crate::arm_features::*;
-pub use crate::generic_features::*;
 #[cfg(any(feature = "ppc_features", feature = "power_features"))]
 pub use crate::power_features::*;
 #[cfg(feature = "riscv_features")]
