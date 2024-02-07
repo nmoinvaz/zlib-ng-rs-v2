@@ -756,20 +756,13 @@ pub unsafe fn zng_tr_stored_block(
 }
 
 /* ===========================================================================
- * Flush the bits in the bit buffer to pending output (leaves at most 7 bits)
- */
-pub unsafe fn zng_tr_flush_bits(s: *mut deflate_state) {
-    bi_flush(s);
-}
-
-/* ===========================================================================
  * Send one empty static block to give enough lookahead for inflate.
  * This takes 10 bits, of which 7 may remain in the bit buffer.
  */
 pub unsafe fn zng_tr_align(s: *mut deflate_state) {
     zng_tr_emit_tree(s, STATIC_TREES, 0);
     zng_tr_emit_end_block(s, &raw const static_ltree as *const ct_data, 0);
-    bi_flush(s);
+    zng_tr_flush_bits(s);
 }
 
 /* ===========================================================================
@@ -967,7 +960,7 @@ unsafe fn detect_data_type(s: *mut deflate_state) -> c_int {
 /* ===========================================================================
  * Flush the bit buffer, keeping at most 7 bits in it.
  */
-unsafe fn bi_flush(s: *mut deflate_state) {
+pub unsafe fn zng_tr_flush_bits(s: *mut deflate_state) {
     if (*s).bi_valid >= 48 {
         put_uint32(s, (*s).bi_buf as u32);
         put_short(s, ((*s).bi_buf >> 32) as u16);
