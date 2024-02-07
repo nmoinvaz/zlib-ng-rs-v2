@@ -145,10 +145,17 @@ endif()
 
 # Set native march/mcpu
 if(WITH_NATIVE_INSTRUCTIONS)
-    set(NATIVEFLAG "-C target-cpu=native")
-    string(APPEND CMAKE_Rust_FLAGS " ${NATIVEFLAG}")
-    # Fall through
-    if(NOT NATIVEFLAG)
+    if(NATIVE_ARCH_OVERRIDE)
+        message(STATUS "WARNING: WITH_NATIVE_INSTRUCTIONS enabled, but running with NATIVE_ARCH_OVERRIDE: ${NATIVE_ARCH_OVERRIDE}")
+        set(NATIVEFLAG "${NATIVE_ARCH_OVERRIDE}")
+    else()
+        set(NATIVEFLAG "-C target-cpu=native")
+        # Fall through
+    endif()
+    if(NATIVEFLAG)
+        # Apply flags to all source files and compilation checks
+        string(APPEND CMAKE_Rust_FLAGS " ${NATIVEFLAG}")
+    else()
         message(STATUS "Ignoring WITH_NATIVE_INSTRUCTIONS; not implemented yet on this configuration")
         set(WITH_NATIVE_INSTRUCTIONS OFF)
     endif()
