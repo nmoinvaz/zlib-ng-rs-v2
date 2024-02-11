@@ -124,7 +124,7 @@ pub const LIT_BUFS: c_uint = 5;
 #[cfg(feature = "no_lit_mem")]
 pub const LIT_BUFS: c_uint = 4;
 
-#[repr(C, align(8))]
+#[repr(C, align(16))]
 pub struct deflate_state {
     pub strm: *mut z_stream,    /* pointer back to this zlib stream */
     pub pending_buf: *mut c_uchar, /* output still pending */
