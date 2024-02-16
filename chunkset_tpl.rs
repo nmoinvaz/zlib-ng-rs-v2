@@ -14,8 +14,9 @@ macro_rules! chunkcopy_tpl {
            (chunk_t bytes or fewer) will fall straight through the loop
            without iteration, which will hopefully make the branch prediction more
            reliable. */
+        #[inline]
         $(#[$target])*
-        pub unsafe fn $CHUNKCOPY(mut out: *mut u8, mut from: *const u8, mut len: c_uint) -> *mut u8 {
+        unsafe fn $CHUNKCOPY(mut out: *mut u8, mut from: *const u8, mut len: c_uint) -> *mut u8 {
             Assert!(len > 0, c"chunkcopy should never have a length 0");
             let mut chunk: chunk_t = core::mem::zeroed();
             let align: i32 = ((len as usize - 1) % size_of::<chunk_t>() + 1) as i32;
@@ -47,8 +48,9 @@ macro_rules! chunkunroll_tpl {
            This assumption holds because inflate_fast() starts every iteration with at
            least 258 bytes of output space available (258 being the maximum length
            output from a single token; see inflate_fast()'s assumptions below). */
+        #[inline]
         $(#[$target])*
-        pub unsafe fn $CHUNKUNROLL(mut out: *mut u8, dist: &mut c_uint, len: &mut c_uint) -> *mut u8 {
+        unsafe fn $CHUNKUNROLL(mut out: *mut u8, dist: &mut c_uint, len: &mut c_uint) -> *mut u8 {
             let from: *const c_uchar = out.wrapping_sub(*dist as usize);
             let mut chunk: chunk_t = core::mem::zeroed();
             while *dist < *len && (*dist as usize) < size_of::<chunk_t>() {
