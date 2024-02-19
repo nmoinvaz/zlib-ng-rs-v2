@@ -250,7 +250,7 @@ jobs:
 
     - name: Install Emscripten
       if: contains(matrix.name, 'WASM32')
-      uses: mymindstorm/setup-emsdk@v12
+      uses: mymindstorm/setup-emsdk@v14
 
     - name: Setup Rust
       uses: ./.github/actions/setup_rust
