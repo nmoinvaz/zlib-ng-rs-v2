@@ -368,7 +368,7 @@ if(WITH_OPTIM)
             if(HAVE_ACLE_FLAG)
                 add_feature(arm_acle)
                 string(APPEND CMAKE_Rust_FLAGS " -C target-feature=+crc")
-                set(ACLE_SRCS ${ARCHDIR}/crc32_acle.rs ${ARCHDIR}/insert_string_acle.rs)
+                set(ACLE_SRCS ${ARCHDIR}/crc32_acle.rs)
                 list(APPEND ZLIB_ARCH_SRCS ${ACLE_SRCS})
                 add_feature_info(ACLE_CRC 1 "Support ACLE optimized CRC hash generation")
             else()
@@ -541,8 +541,8 @@ if(WITH_OPTIM)
             check_sse42_intrinsics()
             if(HAVE_SSE42_INTRIN AND WITH_SSSE3)
                 add_feature(x86_sse42)
-                set(SSE42_SRCS ${ARCHDIR}/adler32_sse42.rs ${ARCHDIR}/insert_string_sse42.rs)
-                add_feature_info(SSE42_CRC 1 "Support SSE4.2 optimized CRC hash generation")
+                set(SSE42_SRCS ${ARCHDIR}/adler32_sse42.rs)
+                add_feature_info(SSE42_CRC 1 "Support SSE4.2 optimized adler32 hash generation")
                 list(APPEND ZLIB_ARCH_SRCS ${SSE42_SRCS})
             else()
                 set(WITH_SSE42 OFF)
@@ -663,7 +663,6 @@ set(ZLIB_SRCS
     arch/generic/compare256_c.rs
     arch/generic/crc32_braid_c.rs
     arch/generic/crc32_fold_c.rs
-    arch/generic/insert_string_c.rs
     arch/generic/slide_hash_c.rs
     adler32.rs
     compress.rs
@@ -682,6 +681,7 @@ set(ZLIB_SRCS
     infback.rs
     inflate.rs
     inftrees.rs
+    insert_string.rs
     insert_string_roll.rs
     trees.rs
     uncompr.rs

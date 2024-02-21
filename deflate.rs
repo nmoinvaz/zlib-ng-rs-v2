@@ -22,7 +22,8 @@ use crate::deflate_slow::deflate_slow;
 use crate::deflate_stored::deflate_stored;
 #[cfg(feature = "s390_dfltcc_deflate")]
 use crate::dfltcc_deflate::*;
-use crate::insert_string_roll::*;
+pub use crate::insert_string::{insert_string, quick_insert_string, update_hash};
+pub use crate::insert_string_roll::{insert_string_roll, quick_insert_string_roll, update_hash_roll};
 use crate::trees::*;
 use crate::zutil::*;
 use core::ffi::{c_char, c_int, c_uchar, c_uint, c_ulong};
@@ -1763,9 +1764,9 @@ unsafe fn lm_set_level(s: *mut deflate_state, level: c_int) {
         (*s).insert_string = insert_string_roll;
         (*s).quick_insert_string = quick_insert_string_roll;
     } else {
-        (*s).update_hash = functable.update_hash;
-        (*s).insert_string = functable.insert_string;
-        (*s).quick_insert_string = functable.quick_insert_string;
+        (*s).update_hash = update_hash;
+        (*s).insert_string = insert_string;
+        (*s).quick_insert_string = quick_insert_string;
     }
 
     (*s).level = level;
