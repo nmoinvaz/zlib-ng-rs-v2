@@ -79,6 +79,7 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	arch/x86/adler32_sse42.rs \
 	arch/x86/adler32_ssse3.rs \
 	arch/x86/adler32_ssse3_p.rs \
+	arch_functions.rs \
 	arch/arm/arm_features.rs \
 	arch/arm/arm_functions.rs \
 	arch/generic/chunk_permute_table.rs \
@@ -100,7 +101,6 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	arch/x86/compare256_sse2.rs \
 	compress.rs \
 	cpu_features.rs \
-	cpu_functions.rs \
 	crc32.rs \
 	arch/generic/crc32_braid_c.rs \
 	crc32_braid_comb.rs \

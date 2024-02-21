@@ -9,7 +9,7 @@
 use crate::test_cpu_features::*;
 use std::ffi::c_ulong;
 use std::ptr::null;
-use z::cpu_functions::*;
+use z::arch_functions::*;
 
 struct crc32_test {
     crc: c_ulong,

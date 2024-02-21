@@ -7,7 +7,7 @@
 #[allow(unused_imports)]
 use crate::test_cpu_features::*;
 use std::ptr::null;
-use z::cpu_functions::*;
+use z::arch_functions::*;
 
 struct adler32_test {
     adler: u32,

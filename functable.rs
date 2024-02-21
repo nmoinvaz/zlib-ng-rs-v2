@@ -7,8 +7,8 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
+use crate::arch_functions::*;
 use crate::cpu_features::*;
-use crate::cpu_functions::*;
 use crate::crc32::crc32_fold;
 use crate::deflate::*;
 use crate::zlib::z_stream;
