@@ -13,7 +13,7 @@ use core::ffi::c_uint;
 const HASH_SLIDE: u32 = 16;
 
 macro_rules! HASH_CALC {
-    ($s:expr, $h:expr, $val:expr) => {
+    ($h:expr, $val:expr) => {
         $h = $val.wrapping_mul(2654435761) >> HASH_SLIDE
     };
 }
