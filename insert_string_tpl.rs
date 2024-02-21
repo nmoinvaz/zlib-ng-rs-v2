@@ -1,5 +1,5 @@
-/* insert_string.rs -- Private insert_string functions shared with more than
- *                    one insert string implementation
+/* insert_string_tpl.rs -- Private insert_string functions shared with more than
+ *                        one insert string implementation
  *
  * Copyright (C) 1995-2024 Jean-loup Gailly and Mark Adler
  *
@@ -53,7 +53,7 @@ macro_rules! insert_string_tpl {
          */
         $(#[$attr])*
         pub unsafe fn $UPDATE_HASH(mut h: u32, val: u32) -> u32 {
-            HASH_CALC!(s, h, val);
+            HASH_CALC!(h, val);
             h & HASH_CALC_MASK
         }
 
@@ -71,7 +71,7 @@ macro_rules! insert_string_tpl {
 
             HASH_CALC_VAR_INIT!(h);
             HASH_CALC_READ!(val, strstart);
-            HASH_CALC!(s, HASH_CALC_VAR!(s, h), val);
+            HASH_CALC!(HASH_CALC_VAR!(s, h), val);
             HASH_CALC_VAR!(s, h) &= HASH_CALC_MASK;
             hm = HASH_CALC_VAR!(s, h);
 
@@ -103,7 +103,7 @@ macro_rules! insert_string_tpl {
 
                 HASH_CALC_VAR_INIT!(h);
                 HASH_CALC_READ!(val, strstart);
-                HASH_CALC!(s, HASH_CALC_VAR!(s, h), val);
+                HASH_CALC!(HASH_CALC_VAR!(s, h), val);
                 HASH_CALC_VAR!(s, h) &= HASH_CALC_MASK;
                 hm = HASH_CALC_VAR!(s, h);
 
