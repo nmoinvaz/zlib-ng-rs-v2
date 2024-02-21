@@ -8,7 +8,7 @@ use crate::test_cpu_features::*;
 use crate::{Benchmark, Fixture, State, range};
 use std::ffi::{c_int, c_void};
 use std::hint::black_box;
-use z::cpu_functions::*;
+use z::arch_functions::*;
 use z::deflate::*;
 use z::zutil_p::*;
 

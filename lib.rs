@@ -54,6 +54,8 @@ mod adler32_ssse3_p;
 #[cfg(feature = "ppc_vmx")]
 #[path = "arch/power/adler32_vmx.rs"]
 mod adler32_vmx;
+#[doc(hidden)]
+pub mod arch_functions;
 #[cfg(feature = "arm_features")]
 #[path = "arch/arm/arm_features.rs"]
 mod arm_features;
@@ -105,8 +107,6 @@ mod compare256_sse2;
 mod compress;
 #[doc(hidden)]
 pub mod cpu_features;
-#[doc(hidden)]
-pub mod cpu_functions;
 pub mod crc32;
 #[path = "arch/generic/crc32_braid_c.rs"]
 mod crc32_braid_c;
