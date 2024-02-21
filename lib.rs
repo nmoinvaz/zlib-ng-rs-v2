@@ -189,15 +189,8 @@ pub mod inflate;
 mod inflate_p;
 #[doc(hidden)]
 pub mod inftrees;
-#[path = "arch/generic/insert_string_c.rs"]
-mod insert_string_c;
+mod insert_string;
 mod insert_string_roll;
-#[cfg(feature = "arm_acle")]
-#[path = "arch/arm/insert_string_acle.rs"]
-mod insert_string_acle;
-#[cfg(feature = "x86_sse42")]
-#[path = "arch/x86/insert_string_sse42.rs"]
-mod insert_string_sse42;
 mod insert_string_tpl;
 mod match_tpl;
 #[cfg(feature = "arm_neon")]

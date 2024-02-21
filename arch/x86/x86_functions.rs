@@ -19,12 +19,6 @@ pub use crate::adler32_ssse3::adler32_ssse3;
 pub use crate::chunkset_ssse3::{chunkmemset_safe_ssse3, inflate_fast_ssse3};
 #[cfg(feature = "x86_sse42")]
 pub use crate::adler32_sse42::adler32_fold_copy_sse42;
-#[cfg(feature = "x86_sse42")]
-pub use crate::insert_string_sse42::insert_string_sse42;
-#[cfg(feature = "x86_sse42")]
-pub use crate::insert_string_sse42::quick_insert_string_sse42;
-#[cfg(feature = "x86_sse42")]
-pub use crate::insert_string_sse42::update_hash_sse42;
 #[cfg(feature = "x86_avx2")]
 pub use crate::adler32_avx2::adler32_avx2;
 #[cfg(feature = "x86_avx2")]
