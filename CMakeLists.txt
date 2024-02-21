@@ -643,7 +643,7 @@ set(ZLIB_PRIVATE_HDRS
     adler32_p.rs
     chunkset_tpl.rs
     compare256_rle.rs
-    cpu_functions.rs
+    arch_functions.rs
     crc32_braid_p.rs
     crc32_braid_comb_p.rs
     crc32_braid_tbl.rs
