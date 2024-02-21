@@ -9,7 +9,7 @@ use crate::{Benchmark, Fixture, State, range};
 use std::ffi::{c_int, c_uchar};
 use std::hint::black_box;
 use std::ptr::copy_nonoverlapping;
-use z::cpu_functions::*;
+use z::arch_functions::*;
 use z::zutil_p::*;
 
 const MAX_RANDOM_INTS: usize = 1024 * 1024;
