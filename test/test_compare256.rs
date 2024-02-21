@@ -7,7 +7,7 @@
 use crate::test_cpu_features::*;
 use std::ffi::c_uint;
 use std::ptr::{null_mut, write_bytes};
-use z::cpu_functions::*;
+use z::arch_functions::*;
 use z::zbuild::*;
 use z::zutil::*;
 
