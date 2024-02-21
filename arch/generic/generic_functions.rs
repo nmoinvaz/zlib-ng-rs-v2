@@ -24,10 +24,7 @@ pub use crate::compare256_c::compare256_unaligned_64;
 
 pub type slide_hash_func = unsafe fn(s: *mut deflate_state);
 
-pub use crate::insert_string_c::insert_string_c;
-pub use crate::insert_string_c::quick_insert_string_c;
 pub use crate::slide_hash_c::slide_hash_c;
-pub use crate::insert_string_c::update_hash_c;
 pub use crate::compare256_c::longest_match_c;
 pub use crate::compare256_c::longest_match_unaligned_16;
 #[cfg(any(feature = "have_builtin_ctz", target_env = "msvc"))]

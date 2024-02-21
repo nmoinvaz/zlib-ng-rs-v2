@@ -16,11 +16,5 @@ pub use crate::compare256_neon::longest_match_slow_neon;
 pub use crate::slide_hash_neon::slide_hash_neon;
 #[cfg(feature = "arm_acle")]
 pub use crate::crc32_acle::crc32_acle;
-#[cfg(feature = "arm_acle")]
-pub use crate::insert_string_acle::insert_string_acle;
-#[cfg(feature = "arm_acle")]
-pub use crate::insert_string_acle::quick_insert_string_acle;
-#[cfg(feature = "arm_acle")]
-pub use crate::insert_string_acle::update_hash_acle;
 #[cfg(feature = "arm_simd")]
 pub use crate::slide_hash_armv6::slide_hash_armv6;
