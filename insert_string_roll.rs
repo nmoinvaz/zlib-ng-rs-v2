@@ -13,7 +13,7 @@ use core::ffi::c_uint;
 const HASH_SLIDE: u32 = 5;
 
 macro_rules! HASH_CALC {
-    ($s:expr, $h:expr, $val:expr) => {
+    ($h:expr, $val:expr) => {
         $h = ($h << HASH_SLIDE) ^ $val as u8 as u32
     };
 }
