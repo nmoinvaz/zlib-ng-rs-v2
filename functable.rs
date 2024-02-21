@@ -29,12 +29,9 @@ pub struct functable_s {
     pub crc32_fold_final: unsafe fn(crc: *mut crc32_fold) -> u32,
     pub crc32_fold_reset: unsafe fn(crc: *mut crc32_fold) -> u32,
     pub inflate_fast: unsafe fn(strm: *mut z_stream, start: u32),
-    pub insert_string: unsafe fn(s: *mut deflate_state, str: u32, count: u32),
     pub longest_match: unsafe fn(s: *mut deflate_state, cur_match: Pos) -> u32,
     pub longest_match_slow: unsafe fn(s: *mut deflate_state, cur_match: Pos) -> u32,
-    pub quick_insert_string: unsafe fn(s: *mut deflate_state, str: u32) -> Pos,
     pub slide_hash: unsafe fn(s: *mut deflate_state),
-    pub update_hash: unsafe fn(h: u32, val: u32) -> u32,
 }
 
 macro_rules! FUNCTABLE_ASSIGN {
@@ -70,10 +67,7 @@ unsafe fn init_functable() {
     ft.crc32_fold_final = crc32_fold_final_c;
     ft.crc32_fold_reset = crc32_fold_reset_c;
     ft.inflate_fast = inflate_fast_c;
-    ft.insert_string = insert_string_c;
-    ft.quick_insert_string = quick_insert_string_c;
     ft.slide_hash = slide_hash_c;
-    ft.update_hash = update_hash_c;
     ft.longest_match = longest_match_generic;
     ft.longest_match_slow = longest_match_slow_generic;
     ft.compare256 = compare256_generic;
@@ -105,9 +99,6 @@ unsafe fn init_functable() {
     #[cfg(feature = "x86_sse42")]
     if cf.x86.has_sse42 != 0 {
         ft.adler32_fold_copy = adler32_fold_copy_sse42;
-        ft.insert_string = insert_string_sse42;
-        ft.quick_insert_string = quick_insert_string_sse42;
-        ft.update_hash = update_hash_sse42;
     }
     // X86 - PCLMUL
     #[cfg(feature = "x86_pclmulqdq_crc")]
@@ -178,9 +169,6 @@ unsafe fn init_functable() {
     #[cfg(feature = "arm_acle")]
     if cf.arm.has_crc32 != 0 {
         ft.crc32 = crc32_acle;
-        ft.insert_string = insert_string_acle;
-        ft.quick_insert_string = quick_insert_string_acle;
-        ft.update_hash = update_hash_acle;
     }
 
     // Power - VMX
@@ -243,12 +231,9 @@ unsafe fn init_functable() {
     FUNCTABLE_ASSIGN!(ft, crc32_fold_final);
     FUNCTABLE_ASSIGN!(ft, crc32_fold_reset);
     FUNCTABLE_ASSIGN!(ft, inflate_fast);
-    FUNCTABLE_ASSIGN!(ft, insert_string);
     FUNCTABLE_ASSIGN!(ft, longest_match);
     FUNCTABLE_ASSIGN!(ft, longest_match_slow);
-    FUNCTABLE_ASSIGN!(ft, quick_insert_string);
     FUNCTABLE_ASSIGN!(ft, slide_hash);
-    FUNCTABLE_ASSIGN!(ft, update_hash);
 
     // Memory barrier for weak memory order CPUs
     FUNCTABLE_BARRIER!();
@@ -314,11 +299,6 @@ unsafe fn inflate_fast_stub(strm: *mut z_stream, start: u32) {
     (functable.inflate_fast)(strm, start)
 }
 
-unsafe fn insert_string_stub(s: *mut deflate_state, str: u32, count: u32) {
-    init_functable();
-    (functable.insert_string)(s, str, count);
-}
-
 unsafe fn longest_match_stub(s: *mut deflate_state, cur_match: Pos) -> u32 {
     init_functable();
     (functable.longest_match)(s, cur_match)
@@ -329,19 +309,9 @@ unsafe fn longest_match_slow_stub(s: *mut deflate_state, cur_match: Pos) -> u32 
     (functable.longest_match_slow)(s, cur_match)
 }
 
-unsafe fn quick_insert_string_stub(s: *mut deflate_state, str: u32) -> Pos {
-    init_functable();
-    (functable.quick_insert_string)(s, str)
-}
-
 unsafe fn slide_hash_stub(s: *mut deflate_state) {
     init_functable();
     (functable.slide_hash)(s)
-}
-
-unsafe fn update_hash_stub(h: u32, val: u32) -> u32 {
-    init_functable();
-    (functable.update_hash)(h, val)
 }
 
 /* functable init */
@@ -358,12 +328,9 @@ const functable_init: functable_s = functable_s {
     crc32_fold_final: crc32_fold_final_stub,
     crc32_fold_reset: crc32_fold_reset_stub,
     inflate_fast: inflate_fast_stub,
-    insert_string: insert_string_stub,
     longest_match: longest_match_stub,
     longest_match_slow: longest_match_slow_stub,
-    quick_insert_string: quick_insert_string_stub,
     slide_hash: slide_hash_stub,
-    update_hash: update_hash_stub,
 };
 
 pub static mut functable: functable_s = functable_init;
