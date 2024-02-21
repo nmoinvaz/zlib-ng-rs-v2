@@ -98,7 +98,7 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
             }
 
             if LIKELY((*s).lookahead >= WANT_MIN_MATCH) {
-                hash_head = (functable.quick_insert_string)(s, (*s).strstart);
+                hash_head = quick_insert_string(s, (*s).strstart);
                 dist = (*s).strstart as i64 - hash_head as i64;
 
                 if dist <= MAX_DIST!(s) as i64 && dist > 0 {
