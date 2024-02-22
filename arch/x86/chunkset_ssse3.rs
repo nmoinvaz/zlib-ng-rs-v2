@@ -2,12 +2,8 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-/* This requires SSE2 support. While it's implicit with SSSE3, we can minimize
- * code size by sharing the chunkcopy functions, which will certainly compile
- * to identical machine code */
 use crate::chunk_permute_table::*;
-use crate::chunkset_sse2::{chunkcopy_sse2, chunkunroll_sse2};
-use crate::chunkset_tpl::chunkset_tpl;
+use crate::chunkset_tpl::*;
 use crate::inffast_tpl::*;
 use crate::inflate::{inflate_mode::*, *};
 use crate::inflate_p::*;
@@ -90,6 +86,8 @@ unsafe fn GET_CHUNK_MAG(buf: *mut u8, chunk_rem: &mut u32, dist: u32) -> chunk_t
     ret_vec
 }
 
-chunkset_tpl!(#[target_feature(enable = "ssse3")] chunksize_ssse3, chunkcopy_sse2, chunkmemset_ssse3, chunkmemset_safe_ssse3,
+chunkcopy_tpl!(#[target_feature(enable = "ssse3")] chunkcopy_ssse3);
+chunkunroll_tpl!(#[target_feature(enable = "ssse3")] chunkunroll_ssse3);
+chunkset_tpl!(#[target_feature(enable = "ssse3")] chunksize_ssse3, chunkcopy_ssse3, chunkmemset_ssse3, chunkmemset_safe_ssse3,
               [2 => chunkmemset_2, 4 => chunkmemset_4, 8 => chunkmemset_8]);
-inffast_tpl!($, #[target_feature(enable = "ssse3")] inflate_fast_ssse3, chunkcopy_sse2, chunkunroll_sse2, chunkmemset_ssse3, chunkmemset_safe_ssse3);
+inffast_tpl!($, #[target_feature(enable = "ssse3")] inflate_fast_ssse3, chunkcopy_ssse3, chunkunroll_ssse3, chunkmemset_ssse3, chunkmemset_safe_ssse3);
