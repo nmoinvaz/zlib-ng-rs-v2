@@ -3,7 +3,7 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 use crate::crc32::crc32_fold;
-use crate::functable::functable;
+use crate::functable::FUNCTABLE_CALL;
 use crate::zutil::*;
 use core::ptr::copy_nonoverlapping;
 
@@ -13,7 +13,7 @@ pub unsafe fn crc32_fold_reset_c(crc: *mut crc32_fold) -> u32 {
 }
 
 pub unsafe fn crc32_fold_copy_c(crc: *mut crc32_fold, dst: *mut u8, src: *const u8, len: usize) {
-    (*crc).value = (functable.crc32)((*crc).value, src, len);
+    (*crc).value = FUNCTABLE_CALL!(crc32)((*crc).value, src, len);
     copy_nonoverlapping(src, dst, len);
 }
 
@@ -23,7 +23,7 @@ pub unsafe fn crc32_fold_c(crc: *mut crc32_fold, src: *const u8, len: usize, ini
      * same arguments for the versions that _do_ do a folding CRC but we don't want a copy. The
      * init_crc is an unused argument in this context */
     Z_UNUSED!(init_crc);
-    (*crc).value = (functable.crc32)((*crc).value, src, len);
+    (*crc).value = FUNCTABLE_CALL!(crc32)((*crc).value, src, len);
 }
 
 pub unsafe fn crc32_fold_final_c(crc: *mut crc32_fold) -> u32 {
