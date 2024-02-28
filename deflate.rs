@@ -679,6 +679,7 @@ pub unsafe extern "C" fn deflateInit2(
     let mut wrap: c_int = 1;
 
     /* Force initialization functable, because deflate captures function pointers from functable. */
+    #[cfg(not(feature = "disable_runtime_cpu_detection"))]
     (functable.force_init)();
 
     if strm.is_null() {

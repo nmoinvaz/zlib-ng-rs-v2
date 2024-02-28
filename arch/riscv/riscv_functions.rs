@@ -20,3 +20,23 @@ pub use crate::compare256_rvv::longest_match_rvv;
 pub use crate::compare256_rvv::longest_match_slow_rvv;
 #[cfg(feature = "riscv_rvv")]
 pub use crate::slide_hash_rvv::slide_hash_rvv;
+
+#[cfg(feature = "disable_runtime_cpu_detection")]
+pub const native: crate::generic_functions::native_s = {
+    #[allow(unused_mut)]
+    let mut ft = crate::generic_functions::native;
+    // RISCV - RVV
+    #[cfg(all(feature = "riscv_rvv", target_feature = "v", any(target_os = "linux", target_os = "android")))]
+    {
+        ft.adler32 = adler32_rvv;
+        ft.adler32_fold_copy = adler32_fold_copy_rvv;
+        ft.chunkmemset_safe = chunkmemset_safe_rvv;
+        ft.chunksize = chunksize_rvv;
+        ft.compare256 = compare256_rvv;
+        ft.inflate_fast = inflate_fast_rvv;
+        ft.longest_match = longest_match_rvv;
+        ft.longest_match_slow = longest_match_slow_rvv;
+        ft.slide_hash = slide_hash_rvv;
+    }
+    ft
+};
