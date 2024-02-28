@@ -7,14 +7,22 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
+#[cfg(not(feature = "disable_runtime_cpu_detection"))]
 use crate::arch_functions::*;
+#[cfg(not(feature = "disable_runtime_cpu_detection"))]
 use crate::cpu_features::*;
+#[cfg(not(feature = "disable_runtime_cpu_detection"))]
 use crate::crc32::crc32_fold;
+#[cfg(not(feature = "disable_runtime_cpu_detection"))]
 use crate::deflate::*;
+#[cfg(not(feature = "disable_runtime_cpu_detection"))]
 use crate::zlib::z_stream;
+#[cfg(not(feature = "disable_runtime_cpu_detection"))]
 use core::ffi::c_uint;
+#[cfg(not(feature = "disable_runtime_cpu_detection"))]
 use core::sync::atomic::{AtomicPtr, Ordering, fence};
 
+#[cfg(not(feature = "disable_runtime_cpu_detection"))]
 #[derive(Clone, Copy)]
 pub struct functable_s {
     pub force_init: unsafe fn(),
@@ -34,31 +42,50 @@ pub struct functable_s {
     pub slide_hash: unsafe fn(s: *mut deflate_state),
 }
 
+/* When compiling with native instructions it is not necessary to use functable.
+ * Instead we use native indicating the best available variant of arch-specific
+ * functions for the current platform.
+ */
+#[cfg(feature = "disable_runtime_cpu_detection")]
+macro_rules! FUNCTABLE_CALL {
+    ($name:ident) => { crate::arch_functions::native.$name };
+}
+#[cfg(feature = "disable_runtime_cpu_detection")]
+macro_rules! FUNCTABLE_FPTR {
+    ($name:ident) => { crate::arch_functions::native.$name };
+}
+
 /* Explicitly indicate functions are conditionally dispatched.
  */
+#[cfg(not(feature = "disable_runtime_cpu_detection"))]
 macro_rules! FUNCTABLE_CALL {
     ($name:ident) => { crate::functable::functable.$name };
 }
+#[cfg(not(feature = "disable_runtime_cpu_detection"))]
 macro_rules! FUNCTABLE_FPTR {
     ($name:ident) => { crate::functable::functable.$name };
 }
 pub(crate) use {FUNCTABLE_CALL, FUNCTABLE_FPTR};
 
+#[cfg(not(feature = "disable_runtime_cpu_detection"))]
 macro_rules! FUNCTABLE_ASSIGN {
     ($VAR:ident, $FUNC_NAME:ident) => {
         AtomicPtr::from_ptr(&raw mut functable.$FUNC_NAME as *mut *mut ()).store($VAR.$FUNC_NAME as *mut (), Ordering::SeqCst)
     };
 }
+#[cfg(not(feature = "disable_runtime_cpu_detection"))]
 macro_rules! FUNCTABLE_BARRIER {
     () => {
         fence(Ordering::SeqCst)
     };
 }
 
+#[cfg(not(feature = "disable_runtime_cpu_detection"))]
 unsafe fn force_init_empty() {
     // empty
 }
 
+#[cfg(not(feature = "disable_runtime_cpu_detection"))]
 unsafe fn init_functable() {
     let mut ft: functable_s = functable_init;
     let mut cf: cpu_features = core::mem::zeroed();
@@ -135,6 +162,7 @@ unsafe fn init_functable() {
             ft.longest_match_slow = longest_match_slow_avx2;
         }
     }
+    // X86 - AVX512 (F,DQ,BW,Vl)
     #[cfg(feature = "x86_avx512")]
     if cf.x86.has_avx512 != 0 {
         ft.adler32 = adler32_avx512;
@@ -250,81 +278,97 @@ unsafe fn init_functable() {
 }
 
 /* stub functions */
+#[cfg(not(feature = "disable_runtime_cpu_detection"))]
 unsafe fn force_init_stub() {
     init_functable();
 }
 
+#[cfg(not(feature = "disable_runtime_cpu_detection"))]
 unsafe fn adler32_stub(adler: u32, buf: *const u8, len: usize) -> u32 {
     init_functable();
     (functable.adler32)(adler, buf, len)
 }
 
+#[cfg(not(feature = "disable_runtime_cpu_detection"))]
 unsafe fn adler32_fold_copy_stub(adler: u32, dst: *mut u8, src: *const u8, len: usize) -> u32 {
     init_functable();
     (functable.adler32_fold_copy)(adler, dst, src, len)
 }
 
+#[cfg(not(feature = "disable_runtime_cpu_detection"))]
 unsafe fn chunkmemset_safe_stub(out: *mut u8, dist: c_uint, len: c_uint, left: c_uint) -> *mut u8 {
     init_functable();
     (functable.chunkmemset_safe)(out, dist, len, left)
 }
 
+#[cfg(not(feature = "disable_runtime_cpu_detection"))]
 unsafe fn chunksize_stub() -> u32 {
     init_functable();
     (functable.chunksize)()
 }
 
+#[cfg(not(feature = "disable_runtime_cpu_detection"))]
 unsafe fn compare256_stub(src0: *const u8, src1: *const u8) -> u32 {
     init_functable();
     (functable.compare256)(src0, src1)
 }
 
+#[cfg(not(feature = "disable_runtime_cpu_detection"))]
 unsafe fn crc32_stub(crc: u32, buf: *const u8, len: usize) -> u32 {
     init_functable();
     (functable.crc32)(crc, buf, len)
 }
 
+#[cfg(not(feature = "disable_runtime_cpu_detection"))]
 unsafe fn crc32_fold_stub(crc: *mut crc32_fold, src: *const u8, len: usize, init_crc: u32) {
     init_functable();
     (functable.crc32_fold)(crc, src, len, init_crc);
 }
 
+#[cfg(not(feature = "disable_runtime_cpu_detection"))]
 unsafe fn crc32_fold_copy_stub(crc: *mut crc32_fold, dst: *mut u8, src: *const u8, len: usize) {
     init_functable();
     (functable.crc32_fold_copy)(crc, dst, src, len);
 }
 
+#[cfg(not(feature = "disable_runtime_cpu_detection"))]
 unsafe fn crc32_fold_final_stub(crc: *mut crc32_fold) -> u32 {
     init_functable();
     (functable.crc32_fold_final)(crc)
 }
 
+#[cfg(not(feature = "disable_runtime_cpu_detection"))]
 unsafe fn crc32_fold_reset_stub(crc: *mut crc32_fold) -> u32 {
     init_functable();
     (functable.crc32_fold_reset)(crc)
 }
 
+#[cfg(not(feature = "disable_runtime_cpu_detection"))]
 unsafe fn inflate_fast_stub(strm: *mut z_stream, start: u32) {
     init_functable();
     (functable.inflate_fast)(strm, start)
 }
 
+#[cfg(not(feature = "disable_runtime_cpu_detection"))]
 unsafe fn longest_match_stub(s: *mut deflate_state, cur_match: Pos) -> u32 {
     init_functable();
     (functable.longest_match)(s, cur_match)
 }
 
+#[cfg(not(feature = "disable_runtime_cpu_detection"))]
 unsafe fn longest_match_slow_stub(s: *mut deflate_state, cur_match: Pos) -> u32 {
     init_functable();
     (functable.longest_match_slow)(s, cur_match)
 }
 
+#[cfg(not(feature = "disable_runtime_cpu_detection"))]
 unsafe fn slide_hash_stub(s: *mut deflate_state) {
     init_functable();
     (functable.slide_hash)(s)
 }
 
 /* functable init */
+#[cfg(not(feature = "disable_runtime_cpu_detection"))]
 const functable_init: functable_s = functable_s {
     force_init: force_init_stub,
     adler32: adler32_stub,
@@ -343,4 +387,5 @@ const functable_init: functable_s = functable_s {
     slide_hash: slide_hash_stub,
 };
 
+#[cfg(not(feature = "disable_runtime_cpu_detection"))]
 pub static mut functable: functable_s = functable_init;
