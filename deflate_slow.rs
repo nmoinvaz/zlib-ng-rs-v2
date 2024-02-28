@@ -25,9 +25,9 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
     let longest_match: match_func;
 
     if (*s).max_chain_length <= 1024 {
-        longest_match = functable.longest_match;
+        longest_match = FUNCTABLE_FPTR!(longest_match);
     } else {
-        longest_match = functable.longest_match_slow;
+        longest_match = FUNCTABLE_FPTR!(longest_match_slow);
     }
 
     /* Process the input block. */

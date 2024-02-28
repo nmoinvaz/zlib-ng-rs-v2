@@ -34,6 +34,16 @@ pub struct functable_s {
     pub slide_hash: unsafe fn(s: *mut deflate_state),
 }
 
+/* Explicitly indicate functions are conditionally dispatched.
+ */
+macro_rules! FUNCTABLE_CALL {
+    ($name:ident) => { crate::functable::functable.$name };
+}
+macro_rules! FUNCTABLE_FPTR {
+    ($name:ident) => { crate::functable::functable.$name };
+}
+pub(crate) use {FUNCTABLE_CALL, FUNCTABLE_FPTR};
+
 macro_rules! FUNCTABLE_ASSIGN {
     ($VAR:ident, $FUNC_NAME:ident) => {
         AtomicPtr::from_ptr(&raw mut functable.$FUNC_NAME as *mut *mut ()).store($VAR.$FUNC_NAME as *mut (), Ordering::SeqCst)
