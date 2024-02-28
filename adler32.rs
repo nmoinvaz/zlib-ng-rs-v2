@@ -13,24 +13,24 @@ use core::ffi::c_ulong;
 #[cfg(feature = "zlib_compat")]
 #[unsafe(export_name = SYMBOL!("adler32_z"))]
 pub unsafe extern "C" fn adler32_z(adler: c_ulong, buf: *const c_uchar, len: usize) -> c_ulong {
-    (functable.adler32)(adler as u32, buf, len) as c_ulong
+    FUNCTABLE_CALL!(adler32)(adler as u32, buf, len) as c_ulong
 }
 #[cfg(not(feature = "zlib_compat"))]
 #[unsafe(export_name = SYMBOL!("zng_adler32_z"))]
 pub unsafe extern "C" fn adler32_z(adler: u32, buf: *const c_uchar, len: usize) -> u32 {
-    (functable.adler32)(adler, buf, len)
+    FUNCTABLE_CALL!(adler32)(adler, buf, len)
 }
 
 /* ========================================================================= */
 #[cfg(feature = "zlib_compat")]
 #[unsafe(export_name = SYMBOL!("adler32"))]
 pub unsafe extern "C" fn adler32(adler: c_ulong, buf: *const c_uchar, len: c_uint) -> c_ulong {
-    (functable.adler32)(adler as u32, buf, len as usize) as c_ulong
+    FUNCTABLE_CALL!(adler32)(adler as u32, buf, len as usize) as c_ulong
 }
 #[cfg(not(feature = "zlib_compat"))]
 #[unsafe(export_name = SYMBOL!("zng_adler32"))]
 pub unsafe extern "C" fn adler32(adler: u32, buf: *const c_uchar, len: u32) -> u32 {
-    (functable.adler32)(adler, buf, len as usize)
+    FUNCTABLE_CALL!(adler32)(adler, buf, len as usize)
 }
 
 /* ========================================================================= */
