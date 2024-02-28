@@ -286,6 +286,7 @@ pub unsafe extern "C" fn inflateInit2(strm: *mut z_stream, windowBits: i32) -> i
     let state: *mut inflate_state;
 
     /* Initialize functable earlier. */
+    #[cfg(not(feature = "disable_runtime_cpu_detection"))]
     (functable.force_init)();
 
     if strm.is_null() {
