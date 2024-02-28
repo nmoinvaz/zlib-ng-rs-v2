@@ -6,12 +6,22 @@
 #[cfg(feature = "arm_features")]
 #[allow(unused_imports)]
 pub use crate::arm_functions::*;
+#[cfg(all(feature = "disable_runtime_cpu_detection", feature = "arm_features"))]
+pub use crate::arm_functions::native;
 pub use crate::generic_functions::*;
 #[cfg(any(feature = "ppc_features", feature = "power_features"))]
 pub use crate::power_functions::*;
+#[cfg(all(feature = "disable_runtime_cpu_detection", any(feature = "ppc_features", feature = "power_features")))]
+pub use crate::power_functions::native;
 #[cfg(feature = "riscv_features")]
 pub use crate::riscv_functions::*;
+#[cfg(all(feature = "disable_runtime_cpu_detection", feature = "riscv_features"))]
+pub use crate::riscv_functions::native;
 #[cfg(feature = "s390_features")]
 pub use crate::s390_functions::*;
+#[cfg(all(feature = "disable_runtime_cpu_detection", feature = "s390_features"))]
+pub use crate::s390_functions::native;
 #[cfg(feature = "x86_features")]
 pub use crate::x86_functions::*;
+#[cfg(all(feature = "disable_runtime_cpu_detection", feature = "x86_features"))]
+pub use crate::x86_functions::native;
