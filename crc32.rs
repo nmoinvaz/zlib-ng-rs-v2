@@ -12,7 +12,7 @@
  */
 
 use crate::crc32_braid_tbl::crc_table;
-use crate::functable::functable;
+use crate::functable::FUNCTABLE_CALL;
 use core::ffi::c_uchar;
 #[cfg(feature = "zlib_compat")]
 use core::ffi::{c_uint, c_ulong};
@@ -47,7 +47,7 @@ pub unsafe extern "C" fn crc32_z(crc: c_ulong, buf: *const c_uchar, len: usize) 
         return 0;
     }
 
-    (functable.crc32)(crc as u32, buf, len) as c_ulong
+    FUNCTABLE_CALL!(crc32)(crc as u32, buf, len) as c_ulong
 }
 #[cfg(not(feature = "zlib_compat"))]
 #[unsafe(export_name = SYMBOL!("zng_crc32_z"))]
@@ -56,7 +56,7 @@ pub unsafe extern "C" fn crc32_z(crc: u32, buf: *const c_uchar, len: usize) -> u
         return 0;
     }
 
-    (functable.crc32)(crc, buf, len)
+    FUNCTABLE_CALL!(crc32)(crc, buf, len)
 }
 
 #[cfg(feature = "zlib_compat")]
