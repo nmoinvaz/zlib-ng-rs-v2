@@ -486,6 +486,12 @@ jobs:
             compiler: cl
             cmake-args: -G Ninja
 
+          - name: Windows MSVC 2022 v143 Win64 Native Instructions (AVX)
+            os: windows-latest
+            msvc-arch: amd64
+            compiler: cl
+            cmake-args: -G Ninja -DWITH_NATIVE_INSTRUCTIONS=ON -DNATIVE_ARCH_OVERRIDE="-C target-feature=+avx,+pclmulqdq"
+
           - name: Windows MSVC 2022 v142 Win32
             os: windows-2022
             rust-target: i686-pc-windows-msvc
@@ -562,12 +568,25 @@ jobs:
             compiler: clang-cl
             cmake-args: -G Ninja
 
+          - name: Windows ClangCl Win64 Native Instructions (AVX)
+            os: windows-latest
+            msvc-arch: amd64
+            compiler: clang-cl
+            cmake-args: -G Ninja -DWITH_NATIVE_INSTRUCTIONS=ON -DNATIVE_ARCH_OVERRIDE="-C target-feature=+avx,+pclmulqdq"
+
           - name: Windows GCC
             os: windows-latest
             rust-host: x86_64-pc-windows-gnu
             compiler: gcc
             cxx-compiler: g++
             cmake-args: -G Ninja
+
+          - name: Windows GCC Native Instructions (AVX)
+            os: windows-latest
+            rust-host: x86_64-pc-windows-gnu
+            compiler: gcc
+            cxx-compiler: g++
+            cmake-args: -G Ninja  -DWITH_NATIVE_INSTRUCTIONS=ON -DNATIVE_ARCH_OVERRIDE="-C target-feature=+avx,+pclmulqdq"
 
           - name: Windows GCC Compat No Opt
             os: windows-latest
