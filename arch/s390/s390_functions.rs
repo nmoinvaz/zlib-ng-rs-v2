@@ -4,3 +4,14 @@
 
 #[cfg(feature = "s390_crc32_vx")]
 pub use crate::crc32_vx::crc32_s390_vx;
+
+#[cfg(feature = "disable_runtime_cpu_detection")]
+pub const native: crate::generic_functions::native_s = {
+    #[allow(unused_mut)]
+    let mut ft = crate::generic_functions::native;
+    #[cfg(all(feature = "s390_crc32_vx", target_feature = "vector"))]
+    {
+        ft.crc32 = crc32_s390_vx;
+    }
+    ft
+};
