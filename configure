@@ -39,13 +39,13 @@ gzfileops=1
 compat=0
 cover=0
 buildvpclmulqdq=1
-buildacle=1
+buildarmv8=1
 buildaltivec=1
 buildpower8=1
 buildpower9=1
 buildneon=1
 buildarmv6=1
-acleflag=
+armv8flag=
 neonflag=
 builddfltccdeflate=0
 builddfltccinflate=0
@@ -78,7 +78,7 @@ case "$1" in
       echo '    [--without-gzfileops]       Compiles without the gzfile parts of the API enabled' | tee -a configure.log
       echo '    [--without-optimizations]   Compiles without support for optional instruction sets' | tee -a configure.log
       echo '    [--without-new-strategies]  Compiles without using new additional deflate strategies' | tee -a configure.log
-      echo '    [--without-acle]            Compiles without ARM C Language Extensions' | tee -a configure.log
+      echo '    [--without-armv8]           Compiles without ARMv8 CRC32 instruction set' | tee -a configure.log
       echo '    [--without-neon]            Compiles without ARM Neon SIMD instruction set' | tee -a configure.log
       echo '    [--without-armv6]           Compiles without ARMv6 SIMD instruction set' | tee -a configure.log
       echo '    [--without-altivec]         Compiles without PPC AltiVec support' | tee -a configure.log
@@ -110,7 +110,7 @@ case "$1" in
     -3* | --32) echo "ignored option: --32" | tee -a configure.log; shift;;
     -6* | --64) echo "ignored option: --64" | tee -a configure.log; shift;;
     --without-vpclmulqdq) buildvpclmulqdq=0; shift;;
-    --without-acle) buildacle=0; shift;;
+    --without-armv8) buildarmv8=0; shift;;
     --without-neon) buildneon=0; shift;;
     --without-armv6) buildarmv6=0; shift;;
     --without-altivec) buildaltivec=0; shift;;
@@ -529,11 +529,11 @@ EOF
   fi
 }
 
-check_acle_compiler_flag() {
+check_armv8_compiler_flag() {
   # Check whether the target feature crc is available on ARM processors.
   if ${RUSTC-rustc} --print target-features 2>/dev/null | grep -q '^ *crc '; then
     echo "Check whether crc is available ... Yes." | tee -a configure.log
-    acleflag="+crc"
+    armv8flag="+crc"
   else
     echo "Check whether crc is available ... No." | tee -a configure.log
   fi
@@ -556,10 +556,10 @@ fn main() {}
 EOF
   if try ${RUSTC-rustc} -Ctarget-feature=$acleflag ztest$$.rs; then
     echo "Checking for ARMv8 CRC intrinsics ... Yes." | tee -a configure.log
-    ACLE_AVAILABLE=1
+    ARMV8_AVAILABLE=1
   else
     echo "Checking for ARMv8 CRC intrinsics ... No." | tee -a configure.log
-    ACLE_AVAILABLE=0
+    ARMV8_AVAILABLE=0
   fi
 }
 
@@ -1000,11 +1000,11 @@ EOF
       fi
     fi
 
-    if test $buildacle -eq 1; then
-      check_acle_compiler_flag
+    if test $buildarmv8 -eq 1; then
+      check_armv8_compiler_flag
 
-      if test $ACLE_AVAILABLE -eq 1; then
-        CARGOFLAGS="$CARGOFLAGS --features arm_acle"
+      if test $ARMV8_AVAILABLE -eq 1; then
+        CARGOFLAGS="$CARGOFLAGS --features arm_crc32"
       fi
     fi
 
@@ -1030,8 +1030,8 @@ EOF
       fi
     fi
 
-    if test $cover -eq 0 && test -n "$acleflag$neonflag"; then
-      CARGO="env RUSTFLAGS=-Ctarget-feature=$(echo $acleflag $neonflag | tr ' ' ',') $CARGO"
+    if test $cover -eq 0 && test -n "$armv8flag$neonflag"; then
+      CARGO="env RUSTFLAGS=-Ctarget-feature=$(echo $armv8flag $neonflag | tr ' ' ',') $CARGO"
     fi
   fi;;
 

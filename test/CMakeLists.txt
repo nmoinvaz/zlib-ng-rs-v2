@@ -117,7 +117,7 @@ if(WITH_GTEST)
             test_adler32.rs             # adler32_neon(), etc
             test_compare256.rs          # compare256_neon(), etc
             test_compare256_rle.rs      # compare256_rle(), etc
-            test_crc32.rs               # crc32_acle(), etc
+            test_crc32.rs               # crc32_armv8(), etc
             test_inflate_sync.rs        # expects a certain compressed block layout
             test_main.rs                # cpu_check_features()
             test_version.rs             # expects a fixed version string
