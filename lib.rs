@@ -9,7 +9,7 @@ pub mod zbuild;
 #[macro_use]
 pub mod zutil;
 
-#[cfg(any(feature = "arm_acle", feature = "arm_simd"))]
+#[cfg(any(feature = "arm_crc32", feature = "arm_simd"))]
 #[path = "arch/arm/acle_intrins.rs"]
 mod acle_intrins;
 #[path = "arch/generic/adler32_c.rs"]
@@ -117,6 +117,9 @@ mod compress;
 #[doc(hidden)]
 pub mod cpu_features;
 pub mod crc32;
+#[cfg(feature = "arm_crc32")]
+#[path = "arch/arm/crc32_armv8.rs"]
+mod crc32_armv8;
 #[path = "arch/generic/crc32_braid_c.rs"]
 mod crc32_braid_c;
 mod crc32_braid_comb;
@@ -125,9 +128,6 @@ pub mod crc32_braid_comb_p;
 #[doc(hidden)]
 pub mod crc32_braid_p;
 mod crc32_braid_tbl;
-#[cfg(feature = "arm_acle")]
-#[path = "arch/arm/crc32_acle.rs"]
-mod crc32_acle;
 #[cfg(feature = "power8_vsx_crc32")]
 #[path = "arch/power/crc32_constants.rs"]
 mod crc32_constants;
