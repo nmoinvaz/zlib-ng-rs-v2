@@ -529,7 +529,7 @@ EOF
   fi
 }
 
-check_armv8_compiler_flag() {
+check_armv8_intrinsics() {
   # Check whether the target feature crc is available on ARM processors.
   if ${RUSTC-rustc} --print target-features 2>/dev/null | grep -q '^ *crc '; then
     echo "Check whether crc is available ... Yes." | tee -a configure.log
@@ -538,28 +538,47 @@ check_armv8_compiler_flag() {
     echo "Check whether crc is available ... No." | tee -a configure.log
   fi
 
-  # Check whether compiler supports ARMv8 CRC intrinsics
+  # Check whether compiler supports ARMv8 inline asm
   cat > ztest$$.rs <<EOF
-#[cfg(target_arch = "arm")]
-#[no_mangle]
-pub unsafe fn f(mut a: u32, b: u32) -> u32 {
-    std::arch::asm!("crc32w {0}, {0}, {1}", inout(reg) a, in(reg) b);
-    a
-}
-#[cfg(any(target_arch = "aarch64", target_arch = "arm64ec"))]
-#[target_feature(enable = "crc")]
+#[cfg_attr(any(target_arch = "aarch64", target_arch = "arm64ec"), target_feature(enable = "crc"))]
 #[no_mangle]
 pub unsafe fn f(a: u32, b: u32) -> u32 {
-    std::arch::aarch64::__crc32w(a, b)
+    let c: u32;
+    #[cfg(any(target_arch = "aarch64", target_arch = "arm64ec"))]
+    std::arch::asm!("crc32w {0:w}, {1:w}, {2:w}", out(reg) c, in(reg) a, in(reg) b);
+    #[cfg(target_arch = "arm")]
+    std::arch::asm!("crc32w {0}, {1}, {2}", out(reg) c, in(reg) a, in(reg) b);
+    c
 }
 fn main() {}
 EOF
-  if try ${RUSTC-rustc} -Ctarget-feature=$acleflag ztest$$.rs; then
-    echo "Checking for ARMv8 CRC intrinsics ... Yes." | tee -a configure.log
-    ARMV8_AVAILABLE=1
+  if try ${RUSTC-rustc} -Ctarget-feature=$armv8flag ztest$$.rs; then
+    echo "Checking for ARMv8 inline assembly ... Yes." | tee -a configure.log
+    HAVE_ARMV8_INLINE_ASM=1
   else
-    echo "Checking for ARMv8 CRC intrinsics ... No." | tee -a configure.log
-    ARMV8_AVAILABLE=0
+    echo "Checking for ARMv8 inline assembly ... No." | tee -a configure.log
+    HAVE_ARMV8_INLINE_ASM=0
+  fi
+
+  # Check whether compiler supports ARMv8 intrinsics
+  cat > ztest$$.rs <<EOF
+#[cfg(target_arch = "arm")]
+use std::arch::arm::__crc32w;
+#[cfg(any(target_arch = "aarch64", target_arch = "arm64ec"))]
+use std::arch::aarch64::__crc32w;
+#[target_feature(enable = "crc")]
+#[no_mangle]
+pub unsafe fn f(a: u32, b: u32) -> u32 {
+    __crc32w(a, b)
+}
+fn main() {}
+EOF
+  if try ${RUSTC-rustc} -Ctarget-feature=$armv8flag ztest$$.rs; then
+    echo "Checking for ARMv8 intrinsics ... Yes." | tee -a configure.log
+    HAVE_ARMV8_INTRIN=1
+  else
+    echo "Checking for ARMv8 intrinsics ... No." | tee -a configure.log
+    HAVE_ARMV8_INTRIN=0
   fi
 }
 
@@ -1001,10 +1020,14 @@ EOF
     fi
 
     if test $buildarmv8 -eq 1; then
-      check_armv8_compiler_flag
+      check_armv8_intrinsics
 
-      if test $ARMV8_AVAILABLE -eq 1; then
+      if test $HAVE_ARMV8_INTRIN -eq 1 || test $HAVE_ARMV8_INLINE_ASM -eq 1; then
         CARGOFLAGS="$CARGOFLAGS --features arm_crc32"
+
+        if test $HAVE_ARMV8_INTRIN -eq 1; then
+          CARGOFLAGS="$CARGOFLAGS --features arm_crc32_intrin"
+        fi
       fi
     fi
 
