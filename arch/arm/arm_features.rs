@@ -100,7 +100,7 @@ unsafe fn arm_has_crc32() -> c_int {
     #[cfg(windows)]
     return IsProcessorFeaturePresent(PF_ARM_V8_CRC32_INSTRUCTIONS_AVAILABLE);
     #[cfg(not(any(all(any(target_os = "linux", target_os = "android"), feature = "arm_auxv_has_crc32"), all(target_os = "freebsd", target_arch = "aarch64"), all(target_os = "openbsd", target_arch = "aarch64"), target_vendor = "apple", windows)))]
-    return cfg!(feature = "arm_nocheck_acle") as c_int;
+    return cfg!(feature = "arm_nocheck_crc32") as c_int;
 }
 
 /* AArch64 has neon. */

@@ -1,10 +1,10 @@
-#[cfg(all(feature = "arm_acle", any(target_arch = "aarch64", target_arch = "arm64ec")))]
+#[cfg(all(feature = "arm_crc32", any(target_arch = "aarch64", target_arch = "arm64ec")))]
 pub use core::arch::aarch64::{__crc32b, __crc32d, __crc32h, __crc32w};
 #[cfg(target_arch = "arm")]
 use core::arch::asm;
 
 /* The intrinsics of core::arch::arm are not stable yet. */
-#[cfg(all(feature = "arm_acle", target_arch = "arm"))]
+#[cfg(all(feature = "arm_crc32", target_arch = "arm"))]
 macro_rules! crc32 {
     ($name:ident, $insn:literal, $t:ty) => {
         #[inline(always)]
@@ -14,13 +14,13 @@ macro_rules! crc32 {
         }
     };
 }
-#[cfg(all(feature = "arm_acle", target_arch = "arm"))]
+#[cfg(all(feature = "arm_crc32", target_arch = "arm"))]
 crc32!(__crc32b, "crc32b", u8);
-#[cfg(all(feature = "arm_acle", target_arch = "arm"))]
+#[cfg(all(feature = "arm_crc32", target_arch = "arm"))]
 crc32!(__crc32h, "crc32h", u16);
-#[cfg(all(feature = "arm_acle", target_arch = "arm"))]
+#[cfg(all(feature = "arm_crc32", target_arch = "arm"))]
 crc32!(__crc32w, "crc32w", u32);
-#[cfg(all(feature = "arm_acle", target_arch = "arm"))]
+#[cfg(all(feature = "arm_crc32", target_arch = "arm"))]
 #[inline(always)]
 pub unsafe fn __crc32d(crc: u32, data: u64) -> u32 {
     __crc32w(__crc32w(crc, data as u32), (data >> 32) as u32)
