@@ -218,10 +218,10 @@ unsafe fn init_functable() {
             ft.longest_match_slow = longest_match_slow_neon;
         }
     }
-    // ARM - ACLE
-    #[cfg(feature = "arm_acle")]
+    // ARM - CRC32
+    #[cfg(feature = "arm_crc32")]
     if cf.arm.has_crc32 != 0 {
-        ft.crc32 = crc32_acle;
+        ft.crc32 = crc32_armv8;
     }
 
     // Power - VMX

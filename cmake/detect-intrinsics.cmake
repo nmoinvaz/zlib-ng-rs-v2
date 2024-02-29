@@ -1,9 +1,9 @@
 # detect-intrinsics.cmake -- Detect compiler intrinsics support
 # Licensed under the Zlib license, see LICENSE.md for details
 
-macro(check_acle_compiler_flag)
+macro(check_armv8_compiler_flag)
     # Check whether compiler supports ARMv8 CRC intrinsics
-    check_target_feature(crc HAVE_ACLE_FLAG)
+    check_target_feature(crc HAVE_ARMV8_FLAG)
 endmacro()
 
 macro(check_armv6_compiler_flag)
