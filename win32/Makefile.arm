@@ -29,7 +29,7 @@ ARFLAGS = -nologo
 DEFFILE = zlib.def
 WITH_GZFILEOP = yes
 ZLIB_COMPAT =
-WITH_ACLE =
+WITH_ARMV8 =
 WITH_NEON =
 WITH_ARMV6 =
 WITH_VFPV3 =
@@ -50,8 +50,8 @@ DEFFILE = zlib-ng.def
 FEATURES = $(FEATURES) with_gzfileop
 !endif
 
-!if "$(WITH_ACLE)" != ""
-FEATURES = $(FEATURES) arm_acle
+!if "$(WITH_ARMV8)" != ""
+FEATURES = $(FEATURES) arm_crc32
 !endif
 !if "$(WITH_VFPV3)" != ""
 NEON_ARCH = +neon,+vfp3

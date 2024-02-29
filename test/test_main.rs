@@ -14,7 +14,7 @@ mod test_compress_bound;
 mod test_compress_dual;
 #[cfg(all(feature = "zlibng_enable_tests", not(feature = "disable_runtime_cpu_detection")))]
 mod test_cpu_features;
-#[cfg(feature = "zlibng_enable_tests")] /* crc32_acle(), etc */
+#[cfg(feature = "zlibng_enable_tests")] /* crc32_armv8(), etc */
 mod test_crc32;
 #[path = "test_cve-2003-0107.rs"]
 mod test_cve_2003_0107;

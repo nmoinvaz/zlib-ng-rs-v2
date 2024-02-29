@@ -187,7 +187,7 @@ unsafe fn hash(param: &crc32_test, crc32: crc32_func) {
     assert_eq!(crc as c_ulong, param.expect);
 }
 
-/* Specifically to test where we had dodgy alignment in the acle CRC32
+/* Specifically to test where we had dodgy alignment in the ARMv8 CRC32
  * function. All others are either byte level access or use intrinsics
  * that work with unaligned access */
 unsafe fn hash_align(param: i32, crc32: crc32_func) {
@@ -222,7 +222,7 @@ TEST_CRC32!(braid, crc32_braid, 1);
 TEST_CRC32!(native, z::arch_functions::native.crc32, 1);
 
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
-#[cfg(feature = "arm_acle")]
+#[cfg(feature = "arm_crc32")]
 const align_offsets: &[i32] = &[1, 2, 3, 4, 5, 6, 7];
 
 macro_rules! TEST_CRC32_ALIGN {
@@ -242,11 +242,11 @@ macro_rules! TEST_CRC32_ALIGN {
 }
 
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
-#[cfg(feature = "arm_acle")]
-TEST_CRC32!(acle, crc32_acle, test_cpu_features.arm.has_crc32);
+#[cfg(feature = "arm_crc32")]
+TEST_CRC32!(armv8, crc32_armv8, test_cpu_features.arm.has_crc32);
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
-#[cfg(feature = "arm_acle")]
-TEST_CRC32_ALIGN!(acle_align, crc32_acle, test_cpu_features.arm.has_crc32);
+#[cfg(feature = "arm_crc32")]
+TEST_CRC32_ALIGN!(armv8_align, crc32_armv8, test_cpu_features.arm.has_crc32);
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
 #[cfg(feature = "power8_vsx_crc32")]
 TEST_CRC32!(power8, crc32_power8, test_cpu_features.power.has_arch_2_07);
