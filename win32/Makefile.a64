@@ -45,7 +45,7 @@ DEFFILE = zlib-ng.def
 FEATURES = $(FEATURES) with_gzfileop
 !endif
 
-FEATURES = $(FEATURES) arm_acle arm_neon arm_nocheck_neon
+FEATURES = $(FEATURES) arm_crc32 arm_neon arm_nocheck_neon
 
 !if "$(SYMBOL_PREFIX)" != ""
 FEATURES = $(FEATURES) zlib_symbol_prefix
