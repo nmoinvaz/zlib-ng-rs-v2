@@ -14,8 +14,8 @@ pub use crate::compare256_neon::longest_match_neon;
 pub use crate::compare256_neon::longest_match_slow_neon;
 #[cfg(feature = "arm_neon")]
 pub use crate::slide_hash_neon::slide_hash_neon;
-#[cfg(feature = "arm_acle")]
-pub use crate::crc32_acle::crc32_acle;
+#[cfg(feature = "arm_crc32")]
+pub use crate::crc32_armv8::crc32_armv8;
 #[cfg(feature = "arm_simd")]
 pub use crate::slide_hash_armv6::slide_hash_armv6;
 
@@ -43,10 +43,10 @@ pub const native: crate::generic_functions::native_s = {
             ft.longest_match_slow = longest_match_slow_neon;
         }
     }
-    // ARM - ACLE
-    #[cfg(feature = "arm_acle")]
+    // ARM - CRC32
+    #[cfg(all(feature = "arm_crc32", target_feature = "crc"))]
     {
-        ft.crc32 = crc32_acle;
+        ft.crc32 = crc32_armv8;
     }
     ft
 };

@@ -63,8 +63,8 @@ pub fn register(list: &mut Vec<Benchmark>) {
     BENCHMARK_CRC32!(list, native, z::arch_functions::native.crc32, 1);
     #[cfg(not(feature = "disable_runtime_cpu_detection"))]
     {
-        #[cfg(feature = "arm_acle")]
-        BENCHMARK_CRC32!(list, acle, crc32_acle, test_cpu_features.arm.has_crc32);
+        #[cfg(feature = "arm_crc32")]
+        BENCHMARK_CRC32!(list, armv8, crc32_armv8, test_cpu_features.arm.has_crc32);
         #[cfg(feature = "power8_vsx_crc32")]
         BENCHMARK_CRC32!(list, power8, crc32_power8, test_cpu_features.power.has_arch_2_07);
         #[cfg(feature = "s390_crc32_vx")]
