@@ -47,6 +47,10 @@ pub struct functable_s {
  * functions for the current platform.
  */
 #[cfg(feature = "disable_runtime_cpu_detection")]
+macro_rules! FUNCTABLE_INIT {
+    () => {};
+}
+#[cfg(feature = "disable_runtime_cpu_detection")]
 macro_rules! FUNCTABLE_CALL {
     ($name:ident) => { crate::arch_functions::native.$name };
 }
@@ -58,6 +62,10 @@ macro_rules! FUNCTABLE_FPTR {
 /* Explicitly indicate functions are conditionally dispatched.
  */
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
+macro_rules! FUNCTABLE_INIT {
+    () => { (crate::functable::functable.force_init)() };
+}
+#[cfg(not(feature = "disable_runtime_cpu_detection"))]
 macro_rules! FUNCTABLE_CALL {
     ($name:ident) => { crate::functable::functable.$name };
 }
@@ -65,7 +73,7 @@ macro_rules! FUNCTABLE_CALL {
 macro_rules! FUNCTABLE_FPTR {
     ($name:ident) => { crate::functable::functable.$name };
 }
-pub(crate) use {FUNCTABLE_CALL, FUNCTABLE_FPTR};
+pub(crate) use {FUNCTABLE_CALL, FUNCTABLE_FPTR, FUNCTABLE_INIT};
 
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
 macro_rules! FUNCTABLE_ASSIGN {
