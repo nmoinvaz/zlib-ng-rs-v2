@@ -285,9 +285,8 @@ pub unsafe extern "C" fn inflateInit2(strm: *mut z_stream, windowBits: i32) -> i
     let ret: i32;
     let state: *mut inflate_state;
 
-    /* Initialize functable earlier. */
-    #[cfg(not(feature = "disable_runtime_cpu_detection"))]
-    (functable.force_init)();
+    /* Initialize functable */
+    FUNCTABLE_INIT!();
 
     if strm.is_null() {
         return Z_STREAM_ERROR;
