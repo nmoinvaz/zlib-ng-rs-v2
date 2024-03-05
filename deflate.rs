@@ -678,9 +678,8 @@ pub unsafe extern "C" fn deflateInit2(
     let s: *mut deflate_state;
     let mut wrap: c_int = 1;
 
-    /* Force initialization functable, because deflate captures function pointers from functable. */
-    #[cfg(not(feature = "disable_runtime_cpu_detection"))]
-    (functable.force_init)();
+    /* Initialize functable */
+    FUNCTABLE_INIT!();
 
     if strm.is_null() {
         return Z_STREAM_ERROR;
