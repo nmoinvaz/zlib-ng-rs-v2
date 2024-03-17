@@ -20,10 +20,12 @@ struct utsname {
 }
 
 unsafe extern "C" {
+    #[cfg(any(target_os = "linux", target_os = "android"))]
     fn getauxval(r#type: c_ulong) -> c_ulong;
     fn uname(buf: *mut utsname) -> c_int;
     fn sscanf(s: *const c_char, format: *const c_char, ...) -> c_int;
 }
+#[cfg(any(target_os = "linux", target_os = "android"))]
 const AT_HWCAP: c_ulong = 16;
 
 const ISA_V_HWCAP: c_ulong = 1 << (b'v' - b'a');
@@ -53,7 +55,10 @@ pub unsafe fn riscv_check_features_compile_time(features: *mut riscv_cpu_feature
 }
 
 pub unsafe fn riscv_check_features_runtime(features: *mut riscv_cpu_features) {
+    #[cfg(any(target_os = "linux", target_os = "android"))]
     let hw_cap: c_ulong = getauxval(AT_HWCAP);
+    #[cfg(not(any(target_os = "linux", target_os = "android")))]
+    let hw_cap: c_ulong = 0;
     (*features).has_rvv = (hw_cap & ISA_V_HWCAP) as c_int;
 }
 
