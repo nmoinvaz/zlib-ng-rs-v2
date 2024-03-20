@@ -4,6 +4,7 @@
  */
 
 #[allow(unused_imports)]
+#[cfg(not(feature = "disable_runtime_cpu_detection"))]
 use crate::test_cpu_features::*;
 use crate::{Benchmark, Fixture, State};
 use std::ffi::{c_int, c_uchar};
@@ -65,23 +66,28 @@ macro_rules! BENCHMARK_ADLER32 {
 pub fn register(list: &mut Vec<Benchmark>) {
     BENCHMARK_ADLER32!(list, c, adler32_c, 1);
 
-    #[cfg(feature = "arm_neon")]
-    BENCHMARK_ADLER32!(list, neon, adler32_neon, test_cpu_features.arm.has_neon);
+    #[cfg(feature = "disable_runtime_cpu_detection")]
+    BENCHMARK_ADLER32!(list, native, z::arch_functions::native.adler32, 1);
+    #[cfg(not(feature = "disable_runtime_cpu_detection"))]
+    {
+        #[cfg(feature = "arm_neon")]
+        BENCHMARK_ADLER32!(list, neon, adler32_neon, test_cpu_features.arm.has_neon);
 
-    #[cfg(feature = "ppc_vmx")]
-    BENCHMARK_ADLER32!(list, vmx, adler32_vmx, test_cpu_features.power.has_altivec);
-    #[cfg(feature = "power8_vsx")]
-    BENCHMARK_ADLER32!(list, power8, adler32_power8, test_cpu_features.power.has_arch_2_07);
+        #[cfg(feature = "ppc_vmx")]
+        BENCHMARK_ADLER32!(list, vmx, adler32_vmx, test_cpu_features.power.has_altivec);
+        #[cfg(feature = "power8_vsx")]
+        BENCHMARK_ADLER32!(list, power8, adler32_power8, test_cpu_features.power.has_arch_2_07);
 
-    #[cfg(feature = "riscv_rvv")]
-    BENCHMARK_ADLER32!(list, rvv, adler32_rvv, test_cpu_features.riscv.has_rvv);
+        #[cfg(feature = "riscv_rvv")]
+        BENCHMARK_ADLER32!(list, rvv, adler32_rvv, test_cpu_features.riscv.has_rvv);
 
-    #[cfg(feature = "x86_ssse3")]
-    BENCHMARK_ADLER32!(list, ssse3, adler32_ssse3, test_cpu_features.x86.has_ssse3);
-    #[cfg(feature = "x86_avx2")]
-    BENCHMARK_ADLER32!(list, avx2, adler32_avx2, test_cpu_features.x86.has_avx2);
-    #[cfg(feature = "x86_avx512")]
-    BENCHMARK_ADLER32!(list, avx512, adler32_avx512, test_cpu_features.x86.has_avx512);
-    #[cfg(feature = "x86_avx512vnni")]
-    BENCHMARK_ADLER32!(list, avx512_vnni, adler32_avx512_vnni, test_cpu_features.x86.has_avx512vnni);
+        #[cfg(feature = "x86_ssse3")]
+        BENCHMARK_ADLER32!(list, ssse3, adler32_ssse3, test_cpu_features.x86.has_ssse3);
+        #[cfg(feature = "x86_avx2")]
+        BENCHMARK_ADLER32!(list, avx2, adler32_avx2, test_cpu_features.x86.has_avx2);
+        #[cfg(feature = "x86_avx512")]
+        BENCHMARK_ADLER32!(list, avx512, adler32_avx512, test_cpu_features.x86.has_avx512);
+        #[cfg(feature = "x86_avx512vnni")]
+        BENCHMARK_ADLER32!(list, avx512_vnni, adler32_avx512_vnni, test_cpu_features.x86.has_avx512vnni);
+    }
 }
