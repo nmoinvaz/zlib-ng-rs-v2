@@ -56,7 +56,7 @@ mod adler32_ssse3_p;
 mod adler32_vmx;
 #[doc(hidden)]
 pub mod arch_functions;
-#[cfg(feature = "arm_features")]
+#[cfg(all(feature = "arm_features", not(feature = "disable_runtime_cpu_detection")))]
 #[path = "arch/arm/arm_features.rs"]
 mod arm_features;
 #[cfg(feature = "arm_features")]
@@ -105,6 +105,7 @@ mod compare256_rvv;
 #[path = "arch/x86/compare256_sse2.rs"]
 mod compare256_sse2;
 mod compress;
+#[cfg(not(feature = "disable_runtime_cpu_detection"))]
 #[doc(hidden)]
 pub mod cpu_features;
 pub mod crc32;
@@ -196,7 +197,7 @@ mod match_tpl;
 #[cfg(feature = "arm_neon")]
 #[path = "arch/arm/neon_intrins.rs"]
 mod neon_intrins;
-#[cfg(any(feature = "ppc_features", feature = "power_features"))]
+#[cfg(all(any(feature = "ppc_features", feature = "power_features"), not(feature = "disable_runtime_cpu_detection")))]
 #[path = "arch/power/power_features.rs"]
 mod power_features;
 #[cfg(feature = "power8_vsx_crc32")]
@@ -205,13 +206,13 @@ mod power_builtins;
 #[cfg(any(feature = "ppc_features", feature = "power_features"))]
 #[path = "arch/power/power_functions.rs"]
 mod power_functions;
-#[cfg(feature = "riscv_features")]
+#[cfg(all(feature = "riscv_features", not(feature = "disable_runtime_cpu_detection")))]
 #[path = "arch/riscv/riscv_features.rs"]
 mod riscv_features;
 #[cfg(feature = "riscv_features")]
 #[path = "arch/riscv/riscv_functions.rs"]
 mod riscv_functions;
-#[cfg(feature = "s390_features")]
+#[cfg(all(feature = "s390_features", not(feature = "disable_runtime_cpu_detection")))]
 #[path = "arch/s390/s390_features.rs"]
 mod s390_features;
 #[cfg(feature = "s390_features")]
@@ -248,7 +249,7 @@ pub mod trees;
 mod trees_emit;
 mod trees_tbl;
 mod uncompr;
-#[cfg(feature = "x86_features")]
+#[cfg(all(feature = "x86_features", not(feature = "disable_runtime_cpu_detection")))]
 #[path = "arch/x86/x86_features.rs"]
 mod x86_features;
 #[cfg(feature = "x86_features")]
