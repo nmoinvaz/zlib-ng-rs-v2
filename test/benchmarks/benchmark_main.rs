@@ -36,6 +36,7 @@ mod benchmark_png_encode;
 #[cfg(feature = "with_benchmark_apps")]
 mod benchmark_png_shared;
 mod benchmark_slidehash;
+#[cfg(not(feature = "disable_runtime_cpu_detection"))]
 #[path = "../test_cpu_features.rs"]
 mod test_cpu_features;
 
@@ -106,7 +107,7 @@ pub fn range(mult: i64, lo: i64, hi: i64) -> Vec<i64> {
 }
 
 fn main() {
-    #[cfg(not(feature = "build_alt"))]
+    #[cfg(not(any(feature = "build_alt", feature = "disable_runtime_cpu_detection")))]
     std::sync::LazyLock::force(&test_cpu_features::test_cpu_features);
 
     /* --benchmark_filter=<text> runs only the benchmarks that have the text in their name,

@@ -100,7 +100,6 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	arch/riscv/compare256_rvv.rs \
 	arch/x86/compare256_sse2.rs \
 	compress.rs \
-	cpu_features.rs \
 	crc32.rs \
 	arch/generic/crc32_braid_c.rs \
 	crc32_braid_comb.rs \
@@ -175,6 +174,7 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	zlib.rs \
 	zlib_name_mangling.rs \
 	zutil.rs \
+	cpu_features.rs \
 	zutil_p.rs)
 
 all: static shared
