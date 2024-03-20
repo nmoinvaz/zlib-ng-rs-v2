@@ -369,7 +369,10 @@ if(WITH_OPTIM)
             endif()
         endif()
         list(APPEND ZLIB_ARCH_HDRS ${ARCHDIR}/arm_functions.rs)
-        list(APPEND ZLIB_ARCH_SRCS ${ARCHDIR}/arm_features.rs)
+        if(WITH_RUNTIME_CPU_DETECTION)
+            list(APPEND ZLIB_ARCH_SRCS ${ARCHDIR}/arm_features.rs)
+        endif()
+
         if(WITH_ACLE)
             check_acle_compiler_flag()
             if(HAVE_ACLE_FLAG)
@@ -431,7 +434,9 @@ if(WITH_OPTIM)
         endif()
         if(HAVE_VMX OR HAVE_POWER8_INTRIN OR HAVE_POWER9_INTRIN)
             list(APPEND ZLIB_ARCH_HDRS ${ARCHDIR}/power_functions.rs)
-            list(APPEND ZLIB_ARCH_SRCS ${ARCHDIR}/power_features.rs)
+            if(WITH_RUNTIME_CPU_DETECTION)
+                list(APPEND ZLIB_ARCH_SRCS ${ARCHDIR}/power_features.rs)
+            endif()
         endif()
         # VMX specific options and files
         if(WITH_ALTIVEC)
@@ -478,8 +483,13 @@ if(WITH_OPTIM)
                 add_feature(riscv_features)
                 add_feature(riscv_rvv)
                 list(APPEND ZLIB_ARCH_HDRS ${ARCHDIR}/riscv_functions.rs)
-                list(APPEND ZLIB_ARCH_SRCS ${ARCHDIR}/riscv_features.rs)
-                set(RVV_SRCS ${ARCHDIR}/riscv_features.rs ${ARCHDIR}/adler32_rvv.rs ${ARCHDIR}/chunkset_rvv.rs ${ARCHDIR}/compare256_rvv.rs ${ARCHDIR}/slide_hash_rvv.rs)
+                if(WITH_RUNTIME_CPU_DETECTION)
+                    list(APPEND ZLIB_ARCH_SRCS ${ARCHDIR}/riscv_features.rs)
+                endif()
+                set(RVV_SRCS ${ARCHDIR}/adler32_rvv.rs ${ARCHDIR}/chunkset_rvv.rs ${ARCHDIR}/compare256_rvv.rs ${ARCHDIR}/slide_hash_rvv.rs)
+                if(WITH_RUNTIME_CPU_DETECTION)
+                    list(APPEND RVV_SRCS ${ARCHDIR}/riscv_features.rs)
+                endif()
                 list(APPEND ZLIB_ARCH_SRCS ${RVV_SRCS})
             else()
                 set(WITH_RVV OFF)
@@ -490,7 +500,9 @@ if(WITH_OPTIM)
         if(HAVE_S390_INTRIN)
             add_feature(s390_features)
             list(APPEND ZLIB_ARCH_HDRS ${ARCHDIR}/s390_functions.rs)
-            list(APPEND ZLIB_ARCH_SRCS ${ARCHDIR}/s390_features.rs)
+            if(WITH_RUNTIME_CPU_DETECTION)
+                list(APPEND ZLIB_ARCH_SRCS ${ARCHDIR}/s390_features.rs)
+            endif()
         endif()
         if(WITH_DFLTCC_DEFLATE OR WITH_DFLTCC_INFLATE)
             list(APPEND ZLIB_ARCH_SRCS ${ARCHDIR}/dfltcc_common.rs)
@@ -516,7 +528,9 @@ if(WITH_OPTIM)
     elseif(BASEARCH_X86_FOUND)
         add_feature(x86_features)
         list(APPEND ZLIB_ARCH_HDRS ${ARCHDIR}/x86_functions.rs)
-        list(APPEND ZLIB_ARCH_SRCS ${ARCHDIR}/x86_features.rs)
+        if(WITH_RUNTIME_CPU_DETECTION)
+            list(APPEND ZLIB_ARCH_SRCS ${ARCHDIR}/x86_features.rs)
+        endif()
         if(WITH_SSE2)
             check_sse2_intrinsics()
             if(HAVE_SSE2_INTRIN)
@@ -673,7 +687,6 @@ set(ZLIB_SRCS
     arch/generic/slide_hash_c.rs
     adler32.rs
     compress.rs
-    cpu_features.rs
     crc32.rs
     crc32_braid_comb.rs
     deflate.rs
@@ -694,6 +707,10 @@ set(ZLIB_SRCS
     uncompr.rs
     zutil.rs
 )
+
+if(WITH_RUNTIME_CPU_DETECTION)
+    list(APPEND ZLIB_SRCS cpu_features.rs)
+endif()
 
 set(ZLIB_GZFILE_PRIVATE_HDRS
     gzguts.rs

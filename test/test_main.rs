@@ -12,7 +12,7 @@ mod test_compress;
 mod test_compress_bound;
 #[cfg(all(feature = "zlib_dual_link", not(feature = "zlib_compat")))]
 mod test_compress_dual;
-#[cfg(feature = "zlibng_enable_tests")]
+#[cfg(all(feature = "zlibng_enable_tests", not(feature = "disable_runtime_cpu_detection")))]
 mod test_cpu_features;
 #[cfg(feature = "zlibng_enable_tests")] /* crc32_acle(), etc */
 mod test_crc32;
