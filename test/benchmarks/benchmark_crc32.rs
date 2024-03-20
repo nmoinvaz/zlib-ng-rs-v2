@@ -4,6 +4,7 @@
  */
 
 #[allow(unused_imports)]
+#[cfg(not(feature = "disable_runtime_cpu_detection"))]
 use crate::test_cpu_features::*;
 use crate::{Benchmark, Fixture, State};
 use std::ffi::{c_int, c_uchar};
@@ -58,16 +59,21 @@ macro_rules! BENCHMARK_CRC32 {
 pub fn register(list: &mut Vec<Benchmark>) {
     BENCHMARK_CRC32!(list, braid, crc32_braid, 1);
 
-    #[cfg(feature = "arm_acle")]
-    BENCHMARK_CRC32!(list, acle, crc32_acle, test_cpu_features.arm.has_crc32);
-    #[cfg(feature = "power8_vsx_crc32")]
-    BENCHMARK_CRC32!(list, power8, crc32_power8, test_cpu_features.power.has_arch_2_07);
-    #[cfg(feature = "s390_crc32_vx")]
-    BENCHMARK_CRC32!(list, vx, crc32_s390_vx, test_cpu_features.s390.has_vx);
-    /* CRC32 fold does a memory copy while hashing */
-    #[cfg(feature = "x86_pclmulqdq_crc")]
-    BENCHMARK_CRC32!(list, pclmulqdq, crc32_pclmulqdq, test_cpu_features.x86.has_pclmulqdq);
-    /* CRC32 fold does a memory copy while hashing */
-    #[cfg(feature = "x86_vpclmulqdq_crc")]
-    BENCHMARK_CRC32!(list, vpclmulqdq, crc32_vpclmulqdq, (test_cpu_features.x86.has_pclmulqdq != 0 && test_cpu_features.x86.has_avx512 != 0 && test_cpu_features.x86.has_vpclmulqdq != 0) as i32);
+    #[cfg(feature = "disable_runtime_cpu_detection")]
+    BENCHMARK_CRC32!(list, native, z::arch_functions::native.crc32, 1);
+    #[cfg(not(feature = "disable_runtime_cpu_detection"))]
+    {
+        #[cfg(feature = "arm_acle")]
+        BENCHMARK_CRC32!(list, acle, crc32_acle, test_cpu_features.arm.has_crc32);
+        #[cfg(feature = "power8_vsx_crc32")]
+        BENCHMARK_CRC32!(list, power8, crc32_power8, test_cpu_features.power.has_arch_2_07);
+        #[cfg(feature = "s390_crc32_vx")]
+        BENCHMARK_CRC32!(list, vx, crc32_s390_vx, test_cpu_features.s390.has_vx);
+        /* CRC32 fold does a memory copy while hashing */
+        #[cfg(feature = "x86_pclmulqdq_crc")]
+        BENCHMARK_CRC32!(list, pclmulqdq, crc32_pclmulqdq, test_cpu_features.x86.has_pclmulqdq);
+        /* CRC32 fold does a memory copy while hashing */
+        #[cfg(feature = "x86_vpclmulqdq_crc")]
+        BENCHMARK_CRC32!(list, vpclmulqdq, crc32_vpclmulqdq, (test_cpu_features.x86.has_pclmulqdq != 0 && test_cpu_features.x86.has_avx512 != 0 && test_cpu_features.x86.has_vpclmulqdq != 0) as i32);
+    }
 }
