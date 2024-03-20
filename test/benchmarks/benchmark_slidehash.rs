@@ -4,6 +4,7 @@
  */
 
 #[allow(unused_imports)]
+#[cfg(not(feature = "disable_runtime_cpu_detection"))]
 use crate::test_cpu_features::*;
 use crate::{Benchmark, Fixture, State, range};
 use std::ffi::{c_int, c_void};
@@ -71,18 +72,23 @@ macro_rules! BENCHMARK_SLIDEHASH {
 pub fn register(list: &mut Vec<Benchmark>) {
     BENCHMARK_SLIDEHASH!(list, c, slide_hash_c, 1);
 
-    #[cfg(feature = "arm_simd")]
-    BENCHMARK_SLIDEHASH!(list, armv6, slide_hash_armv6, test_cpu_features.arm.has_simd);
-    #[cfg(feature = "arm_neon")]
-    BENCHMARK_SLIDEHASH!(list, neon, slide_hash_neon, test_cpu_features.arm.has_neon);
-    #[cfg(feature = "power8_vsx")]
-    BENCHMARK_SLIDEHASH!(list, power8, slide_hash_power8, test_cpu_features.power.has_arch_2_07);
-    #[cfg(feature = "ppc_vmx")]
-    BENCHMARK_SLIDEHASH!(list, vmx, slide_hash_vmx, test_cpu_features.power.has_altivec);
-    #[cfg(feature = "riscv_rvv")]
-    BENCHMARK_SLIDEHASH!(list, rvv, slide_hash_rvv, test_cpu_features.riscv.has_rvv);
-    #[cfg(feature = "x86_sse2")]
-    BENCHMARK_SLIDEHASH!(list, sse2, slide_hash_sse2, test_cpu_features.x86.has_sse2);
-    #[cfg(feature = "x86_avx2")]
-    BENCHMARK_SLIDEHASH!(list, avx2, slide_hash_avx2, test_cpu_features.x86.has_avx2);
+    #[cfg(feature = "disable_runtime_cpu_detection")]
+    BENCHMARK_SLIDEHASH!(list, native, z::arch_functions::native.slide_hash, 1);
+    #[cfg(not(feature = "disable_runtime_cpu_detection"))]
+    {
+        #[cfg(feature = "arm_simd")]
+        BENCHMARK_SLIDEHASH!(list, armv6, slide_hash_armv6, test_cpu_features.arm.has_simd);
+        #[cfg(feature = "arm_neon")]
+        BENCHMARK_SLIDEHASH!(list, neon, slide_hash_neon, test_cpu_features.arm.has_neon);
+        #[cfg(feature = "power8_vsx")]
+        BENCHMARK_SLIDEHASH!(list, power8, slide_hash_power8, test_cpu_features.power.has_arch_2_07);
+        #[cfg(feature = "ppc_vmx")]
+        BENCHMARK_SLIDEHASH!(list, vmx, slide_hash_vmx, test_cpu_features.power.has_altivec);
+        #[cfg(feature = "riscv_rvv")]
+        BENCHMARK_SLIDEHASH!(list, rvv, slide_hash_rvv, test_cpu_features.riscv.has_rvv);
+        #[cfg(feature = "x86_sse2")]
+        BENCHMARK_SLIDEHASH!(list, sse2, slide_hash_sse2, test_cpu_features.x86.has_sse2);
+        #[cfg(feature = "x86_avx2")]
+        BENCHMARK_SLIDEHASH!(list, avx2, slide_hash_avx2, test_cpu_features.x86.has_avx2);
+    }
 }

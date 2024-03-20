@@ -6,6 +6,7 @@
  */
 
 #[allow(unused_imports)]
+#[cfg(not(feature = "disable_runtime_cpu_detection"))]
 use crate::test_cpu_features::*;
 use std::ffi::c_ulong;
 use std::ptr::null;
@@ -203,13 +204,21 @@ macro_rules! TEST_CRC32 {
 
 TEST_CRC32!(braid, crc32_braid, 1);
 
+#[cfg(feature = "disable_runtime_cpu_detection")]
+TEST_CRC32!(native, z::arch_functions::native.crc32, 1);
+
+#[cfg(not(feature = "disable_runtime_cpu_detection"))]
 #[cfg(feature = "arm_acle")]
 TEST_CRC32!(acle, crc32_acle, test_cpu_features.arm.has_crc32);
+#[cfg(not(feature = "disable_runtime_cpu_detection"))]
 #[cfg(feature = "power8_vsx_crc32")]
 TEST_CRC32!(power8, crc32_power8, test_cpu_features.power.has_arch_2_07);
+#[cfg(not(feature = "disable_runtime_cpu_detection"))]
 #[cfg(feature = "s390_crc32_vx")]
 TEST_CRC32!(vx, crc32_s390_vx, test_cpu_features.s390.has_vx);
+#[cfg(not(feature = "disable_runtime_cpu_detection"))]
 #[cfg(feature = "x86_pclmulqdq_crc")]
 TEST_CRC32!(pclmulqdq, crc32_pclmulqdq, test_cpu_features.x86.has_pclmulqdq);
+#[cfg(not(feature = "disable_runtime_cpu_detection"))]
 #[cfg(feature = "x86_vpclmulqdq_crc")]
 TEST_CRC32!(vpclmulqdq, crc32_vpclmulqdq, (test_cpu_features.x86.has_pclmulqdq != 0 && test_cpu_features.x86.has_avx512 != 0 && test_cpu_features.x86.has_vpclmulqdq != 0) as i32);
