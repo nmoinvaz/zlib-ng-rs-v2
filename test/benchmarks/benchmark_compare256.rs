@@ -4,10 +4,12 @@
  */
 
 #[allow(unused_imports)]
+#[cfg(not(feature = "disable_runtime_cpu_detection"))]
 use crate::test_cpu_features::*;
 use crate::{Benchmark, Fixture, State, range};
 use std::hint::black_box;
 use z::arch_functions::*;
+#[allow(unused_imports)]
 use z::zbuild::*;
 use z::zutil_p::*;
 
@@ -58,23 +60,28 @@ macro_rules! BENCHMARK_COMPARE256 {
 pub fn register(list: &mut Vec<Benchmark>) {
     BENCHMARK_COMPARE256!(list, c, compare256_c, 1);
 
-    if UNALIGNED_OK && cfg!(target_endian = "little") {
-        BENCHMARK_COMPARE256!(list, unaligned_16, compare256_unaligned_16, 1);
-        #[cfg(any(feature = "have_builtin_ctz", target_env = "msvc"))]
-        BENCHMARK_COMPARE256!(list, unaligned_32, compare256_unaligned_32, 1);
-        #[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64")))]
-        if UNALIGNED64_OK {
-            BENCHMARK_COMPARE256!(list, unaligned_64, compare256_unaligned_64, 1);
+    #[cfg(feature = "disable_runtime_cpu_detection")]
+    BENCHMARK_COMPARE256!(list, native, z::arch_functions::native.compare256, 1);
+    #[cfg(not(feature = "disable_runtime_cpu_detection"))]
+    {
+        if UNALIGNED_OK && cfg!(target_endian = "little") {
+            BENCHMARK_COMPARE256!(list, unaligned_16, compare256_unaligned_16, 1);
+            #[cfg(any(feature = "have_builtin_ctz", target_env = "msvc"))]
+            BENCHMARK_COMPARE256!(list, unaligned_32, compare256_unaligned_32, 1);
+            #[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64")))]
+            if UNALIGNED64_OK {
+                BENCHMARK_COMPARE256!(list, unaligned_64, compare256_unaligned_64, 1);
+            }
         }
+        #[cfg(all(feature = "x86_sse2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
+        BENCHMARK_COMPARE256!(list, sse2, compare256_sse2, test_cpu_features.x86.has_sse2);
+        #[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
+        BENCHMARK_COMPARE256!(list, avx2, compare256_avx2, test_cpu_features.x86.has_avx2);
+        #[cfg(all(feature = "arm_neon", feature = "have_builtin_ctzll"))]
+        BENCHMARK_COMPARE256!(list, neon, compare256_neon, test_cpu_features.arm.has_neon);
+        #[cfg(feature = "power9")]
+        BENCHMARK_COMPARE256!(list, power9, compare256_power9, test_cpu_features.power.has_arch_3_00);
+        #[cfg(feature = "riscv_rvv")]
+        BENCHMARK_COMPARE256!(list, rvv, compare256_rvv, test_cpu_features.riscv.has_rvv);
     }
-    #[cfg(all(feature = "x86_sse2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
-    BENCHMARK_COMPARE256!(list, sse2, compare256_sse2, test_cpu_features.x86.has_sse2);
-    #[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
-    BENCHMARK_COMPARE256!(list, avx2, compare256_avx2, test_cpu_features.x86.has_avx2);
-    #[cfg(all(feature = "arm_neon", feature = "have_builtin_ctzll"))]
-    BENCHMARK_COMPARE256!(list, neon, compare256_neon, test_cpu_features.arm.has_neon);
-    #[cfg(feature = "power9")]
-    BENCHMARK_COMPARE256!(list, power9, compare256_power9, test_cpu_features.power.has_arch_3_00);
-    #[cfg(feature = "riscv_rvv")]
-    BENCHMARK_COMPARE256!(list, rvv, compare256_rvv, test_cpu_features.riscv.has_rvv);
 }
