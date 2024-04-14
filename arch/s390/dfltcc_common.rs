@@ -123,6 +123,7 @@ pub(crate) use ZFREE_WINDOW;
 macro_rules! TRY_FREE_WINDOW {
     ($strm:expr, $addr:expr) => { dfltcc_free_window($strm, $addr as *mut core::ffi::c_void) };
 }
+#[allow(unused_imports)]
 pub(crate) use TRY_FREE_WINDOW;
 
 /*
