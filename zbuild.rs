@@ -86,6 +86,41 @@ pub fn UNLIKELY(x: bool) -> bool {
     x
 }
 
+macro_rules! HINT_ALIGNED {
+    ($p:expr, $n:expr) => {
+        {
+            core::hint::assert_unchecked($p as usize % $n == 0);
+            $p
+        }
+    };
+}
+macro_rules! HINT_ALIGNED_16 {
+    ($p:expr) => { HINT_ALIGNED!($p, 16) };
+}
+macro_rules! HINT_ALIGNED_64 {
+    ($p:expr) => { HINT_ALIGNED!($p, 64) };
+}
+macro_rules! HINT_ALIGNED_4096 {
+    ($p:expr) => { HINT_ALIGNED!($p, 4096) };
+}
+
+/* PADSZ returns needed bytes to pad bpos to pad size
+ * PAD_NN calculates pad size and adds it to bpos, returning the result.
+ * All take an integer as bpos input, PADSZ also a pointer.
+ */
+macro_rules! PADSZ {
+    ($bpos:expr, $pad:expr) => { ($pad - ($bpos as usize % $pad)) % $pad };
+}
+macro_rules! PAD_16 {
+    ($bpos:expr) => { $bpos + PADSZ!($bpos, 16) };
+}
+macro_rules! PAD_64 {
+    ($bpos:expr) => { $bpos + PADSZ!($bpos, 64) };
+}
+macro_rules! PAD_4096 {
+    ($bpos:expr) => { $bpos + PADSZ!($bpos, 4096) };
+}
+
 /* Diagnostic functions */
 
 #[macro_export]
