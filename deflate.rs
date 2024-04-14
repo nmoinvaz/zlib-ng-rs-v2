@@ -26,10 +26,8 @@ pub use crate::insert_string::{insert_string, quick_insert_string, update_hash};
 pub use crate::insert_string_roll::{insert_string_roll, quick_insert_string_roll, update_hash_roll};
 use crate::trees::*;
 use crate::zutil::*;
-use core::ffi::{c_char, c_int, c_uchar, c_uint, c_ulong};
-#[cfg(not(feature = "zlib_compat"))]
-use core::ptr::null_mut;
-use core::ptr::{copy_nonoverlapping, write_bytes};
+use core::ffi::{c_char, c_int, c_uchar, c_uint, c_ulong, c_void};
+use core::ptr::{copy_nonoverlapping, null_mut, write_bytes};
 
 /* define the no_gzip feature when compiling if you want to disable gzip header and
    trailer creation by deflate().  no_gzip would be used to avoid linking in
@@ -125,7 +123,19 @@ pub const LIT_BUFS: c_uint = 5;
 #[cfg(feature = "no_lit_mem")]
 pub const LIT_BUFS: c_uint = 4;
 
-#[repr(C, align(16))]
+/* Struct for memory allocation handling */
+#[repr(C)]
+pub struct deflate_allocs {
+    pub buf_start: *mut c_char,
+    pub zfree: free_func,
+    pub state: *mut deflate_state,
+    pub window: *mut c_uchar,
+    pub pending_buf: *mut c_uchar,
+    pub prev: *mut Pos,
+    pub head: *mut Pos,
+}
+
+#[repr(C, align(64))]
 pub struct deflate_state {
     pub strm: *mut z_stream,    /* pointer back to this zlib stream */
     pub pending_buf: *mut c_uchar, /* output still pending */
@@ -291,8 +301,7 @@ pub struct deflate_state {
     pub compressed_len: c_ulong, /* total bit length of compressed file mod 2^32 */
     pub bits_sent: c_ulong,      /* bit length of compressed data sent mod 2^32 */
 
-    /* Reserved for future use and alignment purposes */
-    pub reserved_p: *mut c_char,
+    pub alloc_bufs: *mut deflate_allocs,
 
     #[cfg(feature = "s390_dfltcc_deflate")]
     pub arch: arch_deflate_state, /* architecture-specific extensions */
@@ -525,15 +534,27 @@ pub static deflate_copyright: [u8; 68] = *b" deflate 1.3.1 Copyright 1995-2024 J
 /* ===========================================================================
  *  Architecture-specific hooks.
  */
+/* DFLTCC instructions require window to be page-aligned */
+#[cfg(feature = "s390_dfltcc_deflate")]
+macro_rules! PAD_WINDOW {
+    ($bpos:expr) => { PAD_4096!($bpos) };
+}
+#[cfg(feature = "s390_dfltcc_deflate")]
+const WINDOW_PAD_SIZE: usize = 4096;
+#[cfg(feature = "s390_dfltcc_deflate")]
+macro_rules! HINT_ALIGNED_WINDOW {
+    ($p:expr) => { HINT_ALIGNED_4096!($p) };
+}
+#[cfg(not(feature = "s390_dfltcc_deflate"))]
+const WINDOW_PAD_SIZE: usize = 64;
 #[cfg(not(feature = "s390_dfltcc_deflate"))]
 #[macro_use]
 mod hooks {
-    /* Memory management for the window. Useful for allocation the aligned window. */
-    macro_rules! ZALLOC_WINDOW {
-        ($strm:expr, $items:expr, $size:expr) => { ZALLOC!($strm, $items, $size) };
+    macro_rules! PAD_WINDOW {
+        ($bpos:expr) => { PAD_64!($bpos) };
     }
-    macro_rules! TRY_FREE_WINDOW {
-        ($strm:expr, $addr:expr) => { TRY_FREE!($strm, $addr) };
+    macro_rules! HINT_ALIGNED_WINDOW {
+        ($p:expr) => { HINT_ALIGNED_64!($p) };
     }
     /* Adjust the window size for the arch-specific deflate code. */
     macro_rules! DEFLATE_ADJUST_WINDOW_SIZE {
@@ -659,8 +680,104 @@ macro_rules! CLEAR_HASH {
     };
 }
 
-/* ========================================================================= */
-/* This function is hidden in ZLIB_COMPAT builds. */
+#[cfg(feature = "def_alloc_debug")]
+macro_rules! LOGSZP {
+    ($name:expr, $size:expr, $loc:expr, $pad:expr) => {
+        eprintln!("{} is {} bytes, offset {}, padded {}", $name, $size, $loc, $pad)
+    };
+}
+#[cfg(not(feature = "def_alloc_debug"))]
+macro_rules! LOGSZP {
+    ($name:expr, $size:expr, $loc:expr, $pad:expr) => {};
+}
+
+/* ===========================================================================
+ * Allocate a big buffer and divide it up into the various buffers deflate needs.
+ * Handles alignment of allocated buffer and alignment of individual buffers.
+ */
+pub unsafe fn alloc_deflate(strm: *mut z_stream, windowBits: c_int, lit_bufsize: c_int) -> *mut deflate_allocs {
+    let mut curr_size: usize = 0;
+
+    /* Define sizes */
+    let window_size: usize = DEFLATE_ADJUST_WINDOW_SIZE!((1 << windowBits) * 2);
+    let prev_size: usize = (1 << windowBits) * size_of::<Pos>();
+    let head_size: usize = HASH_SIZE as usize * size_of::<Pos>();
+    let pending_size: usize = lit_bufsize as usize * LIT_BUFS as usize;
+    let state_size: usize = size_of::<deflate_state>();
+    let alloc_size: usize = size_of::<deflate_allocs>();
+
+    /* Calculate relative buffer positions and paddings */
+    LOGSZP!("window", window_size, PAD_WINDOW!(curr_size), PADSZ!(curr_size, WINDOW_PAD_SIZE));
+    let window_pos: usize = PAD_WINDOW!(curr_size);
+    curr_size = window_pos + window_size;
+
+    LOGSZP!("prev", prev_size, PAD_64!(curr_size), PADSZ!(curr_size, 64));
+    let prev_pos: usize = PAD_64!(curr_size);
+    curr_size = prev_pos + prev_size;
+
+    LOGSZP!("head", head_size, PAD_64!(curr_size), PADSZ!(curr_size, 64));
+    let head_pos: usize = PAD_64!(curr_size);
+    curr_size = head_pos + head_size;
+
+    LOGSZP!("pending", pending_size, PAD_64!(curr_size), PADSZ!(curr_size, 64));
+    let pending_pos: usize = PAD_64!(curr_size);
+    curr_size = pending_pos + pending_size;
+
+    LOGSZP!("state", state_size, PAD_64!(curr_size), PADSZ!(curr_size, 64));
+    let state_pos: usize = PAD_64!(curr_size);
+    curr_size = state_pos + state_size;
+
+    LOGSZP!("alloc", alloc_size, PAD_16!(curr_size), PADSZ!(curr_size, 16));
+    let alloc_pos: usize = PAD_16!(curr_size);
+    curr_size = alloc_pos + alloc_size;
+
+    /* Add 64-1 or 4096-1 to allow window alignment, and round size of buffer up to multiple of 64 */
+    let total_size: usize = PAD_64!(curr_size + (WINDOW_PAD_SIZE - 1));
+
+    /* Allocate buffer, align to 64-byte cacheline, and zerofill the resulting buffer */
+    let original_buf = (*strm).zalloc.unwrap()((*strm).opaque, 1, total_size as c_uint) as *mut c_char;
+    if original_buf.is_null() {
+        return null_mut();
+    }
+
+    let buff: *mut c_char = HINT_ALIGNED_WINDOW!(original_buf.add(PADSZ!(original_buf, WINDOW_PAD_SIZE)));
+    LOGSZP!("Buffer alloc", total_size, PADSZ!(original_buf, WINDOW_PAD_SIZE), PADSZ!(curr_size, WINDOW_PAD_SIZE));
+
+    /* Initialize alloc_bufs */
+    let alloc_bufs = buff.add(alloc_pos) as *mut deflate_allocs;
+    (*alloc_bufs).buf_start = original_buf;
+    (*alloc_bufs).zfree = (*strm).zfree;
+
+    /* Assign buffers */
+    (*alloc_bufs).window = HINT_ALIGNED_WINDOW!(buff.add(window_pos)) as *mut c_uchar;
+    (*alloc_bufs).prev = HINT_ALIGNED_64!(buff.add(prev_pos)) as *mut Pos;
+    (*alloc_bufs).head = HINT_ALIGNED_64!(buff.add(head_pos)) as *mut Pos;
+    (*alloc_bufs).pending_buf = HINT_ALIGNED_64!(buff.add(pending_pos)) as *mut c_uchar;
+    (*alloc_bufs).state = HINT_ALIGNED_16!(buff.add(state_pos)) as *mut deflate_state;
+
+    write_bytes((*alloc_bufs).prev as *mut c_char, 0, prev_size);
+
+    alloc_bufs
+}
+
+/* ===========================================================================
+ * Free all allocated deflate buffers
+ */
+#[inline]
+unsafe fn free_deflate(strm: *mut z_stream) {
+    let state = (*strm).state as *mut deflate_state;
+
+    if !(*state).alloc_bufs.is_null() {
+        let alloc_bufs: *mut deflate_allocs = (*state).alloc_bufs;
+        (*alloc_bufs).zfree.unwrap()((*strm).opaque, (*alloc_bufs).buf_start as *mut c_void);
+        (*strm).state = null_mut();
+    }
+}
+
+/* ===========================================================================
+ * Initialize deflate state and buffers.
+ * This function is hidden in ZLIB_COMPAT builds.
+ */
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_deflateInit2")))]
 pub unsafe extern "C" fn deflateInit2(
     strm: *mut z_stream,
@@ -671,7 +788,6 @@ pub unsafe extern "C" fn deflateInit2(
     strategy: i32,
 ) -> i32 {
     /* Todo: ignore strm->next_in if we use it as window */
-    let window_padding: u32 = if cfg!(feature = "x86_pclmulqdq_crc") { 8 } else { 0 };
     let s: *mut deflate_state;
     let mut wrap: c_int = 1;
 
@@ -714,10 +830,20 @@ pub unsafe extern "C" fn deflateInit2(
         windowBits = 9; /* until 256-byte window bug fixed */
     }
 
-    s = ZALLOC!(strm, 1, size_of::<deflate_state>()) as *mut deflate_state;
-    if s.is_null() {
+    /* Allocate buffers */
+    let lit_bufsize: c_int = 1 << (memLevel + 6);
+    let alloc_bufs: *mut deflate_allocs = alloc_deflate(strm, windowBits, lit_bufsize);
+    if alloc_bufs.is_null() {
         return Z_MEM_ERROR;
     }
+
+    s = (*alloc_bufs).state;
+    (*s).alloc_bufs = alloc_bufs;
+    (*s).window = (*alloc_bufs).window;
+    (*s).prev = (*alloc_bufs).prev;
+    (*s).head = (*alloc_bufs).head;
+    (*s).pending_buf = (*alloc_bufs).pending_buf;
+
     (*strm).state = s as *mut internal_state;
     (*s).strm = strm;
     (*s).status = INIT_STATE; /* to pass state test in deflateReset() */
@@ -728,14 +854,9 @@ pub unsafe extern "C" fn deflateInit2(
     (*s).w_size = 1 << (*s).w_bits;
     (*s).w_mask = (*s).w_size - 1;
 
-    (*s).window = ZALLOC_WINDOW!(strm, (*s).w_size + window_padding, 2 * size_of::<c_uchar>()) as *mut c_uchar;
-    (*s).prev = ZALLOC!(strm, (*s).w_size, size_of::<Pos>()) as *mut Pos;
-    core::ptr::write_bytes((*s).prev, 0, (*s).w_size as usize);
-    (*s).head = ZALLOC!(strm, HASH_SIZE, size_of::<Pos>()) as *mut Pos;
-
     (*s).high_water = 0; /* nothing written to s->window yet */
 
-    (*s).lit_bufsize = 1 << (memLevel + 6); /* 16K elements by default */
+    (*s).lit_bufsize = lit_bufsize as c_uint; /* 16K elements by default */
 
     /* We overlay pending_buf and sym_buf. This works since the average size
      * for length/distance pairs over any compressed block is assured to be 31
@@ -776,7 +897,6 @@ pub unsafe extern "C" fn deflateInit2(
      * symbols from which it is being constructed.
      */
 
-    (*s).pending_buf = ZALLOC!(strm, (*s).lit_bufsize, LIT_BUFS) as *mut c_uchar;
     (*s).pending_buf_size = (*s).lit_bufsize * 4;
 
     if (*s).window.is_null() || (*s).prev.is_null() || (*s).head.is_null() || (*s).pending_buf.is_null() {
@@ -785,6 +905,7 @@ pub unsafe extern "C" fn deflateInit2(
         deflateEnd(strm);
         return Z_MEM_ERROR;
     }
+
     #[cfg(not(feature = "no_lit_mem"))]
     {
         (*s).d_buf = (*s).pending_buf.add(((*s).lit_bufsize << 1) as usize) as *mut u16;
@@ -858,7 +979,7 @@ unsafe fn deflateStateCheck(strm: *mut z_stream) -> bool {
         return true;
     }
     s = (*strm).state as *mut deflate_state;
-    if s.is_null() || (*s).strm != strm || ((*s).status < INIT_STATE || (*s).status > MAX_STATE) {
+    if s.is_null() || (*s).alloc_bufs.is_null() || (*s).strm != strm || ((*s).status < INIT_STATE || (*s).status > MAX_STATE) {
         return true;
     }
     false
@@ -1631,23 +1752,14 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: i32) -> i32 {
 #[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("deflateEnd")))]
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_deflateEnd")))]
 pub unsafe extern "C" fn deflateEnd(strm: *mut z_stream) -> i32 {
-    let status: i32;
-
     if deflateStateCheck(strm) {
         return Z_STREAM_ERROR;
     }
-    let state = (*strm).state as *mut deflate_state;
 
-    status = (*state).status;
+    let status: i32 = (*((*strm).state as *mut deflate_state)).status;
 
-    /* Deallocate in reverse order of allocations: */
-    TRY_FREE!(strm, (*state).pending_buf);
-    TRY_FREE!(strm, (*state).head);
-    TRY_FREE!(strm, (*state).prev);
-    TRY_FREE_WINDOW!(strm, (*state).window);
-
-    ZFREE!(strm, state);
-    (*strm).state = core::ptr::null_mut();
+    /* Free allocated buffers */
+    free_deflate(strm);
 
     if status == BUSY_STATE { Z_DATA_ERROR } else { Z_OK }
 }
@@ -1669,20 +1781,22 @@ pub unsafe extern "C" fn deflateCopy(dest: *mut z_stream, source: *mut z_stream)
 
     copy_nonoverlapping(source as *const c_uchar, dest as *mut c_uchar, size_of::<z_stream>());
 
-    ds = ZALLOC!(dest, 1, size_of::<deflate_state>()) as *mut deflate_state;
-    if ds.is_null() {
+    let alloc_bufs: *mut deflate_allocs = alloc_deflate(dest, (*ss).w_bits as c_int, (*ss).lit_bufsize as c_int);
+    if alloc_bufs.is_null() {
         return Z_MEM_ERROR;
     }
+
+    ds = (*alloc_bufs).state;
+
     (*dest).state = ds as *mut internal_state;
     copy_nonoverlapping(ss as *const c_uchar, ds as *mut c_uchar, size_of::<deflate_state>());
     (*ds).strm = dest;
 
-    let window_padding: u32 = if cfg!(feature = "x86_pclmulqdq_crc") { 8 } else { 0 };
-
-    (*ds).window = ZALLOC_WINDOW!(dest, (*ds).w_size + window_padding, 2 * size_of::<c_uchar>()) as *mut c_uchar;
-    (*ds).prev = ZALLOC!(dest, (*ds).w_size, size_of::<Pos>()) as *mut Pos;
-    (*ds).head = ZALLOC!(dest, HASH_SIZE, size_of::<Pos>()) as *mut Pos;
-    (*ds).pending_buf = ZALLOC!(dest, (*ds).lit_bufsize, LIT_BUFS) as *mut c_uchar;
+    (*ds).alloc_bufs = alloc_bufs;
+    (*ds).window = (*alloc_bufs).window;
+    (*ds).prev = (*alloc_bufs).prev;
+    (*ds).head = (*alloc_bufs).head;
+    (*ds).pending_buf = (*alloc_bufs).pending_buf;
 
     if (*ds).window.is_null() || (*ds).prev.is_null() || (*ds).head.is_null() ||
         (*ds).pending_buf.is_null() {
@@ -1690,7 +1804,7 @@ pub unsafe extern "C" fn deflateCopy(dest: *mut z_stream, source: *mut z_stream)
         return Z_MEM_ERROR;
     }
 
-    copy_nonoverlapping((*ss).window, (*ds).window, (*ds).w_size as usize * 2 * size_of::<c_uchar>());
+    copy_nonoverlapping((*ss).window, (*ds).window, DEFLATE_ADJUST_WINDOW_SIZE!((*ds).w_size as usize * 2 * size_of::<c_uchar>()));
     copy_nonoverlapping((*ss).prev as *mut c_uchar, (*ds).prev as *mut c_uchar, (*ds).w_size as usize * size_of::<Pos>());
     copy_nonoverlapping((*ss).head as *mut c_uchar, (*ds).head as *mut c_uchar, HASH_SIZE as usize * size_of::<Pos>());
     copy_nonoverlapping((*ss).pending_buf, (*ds).pending_buf, ((*ds).lit_bufsize * LIT_BUFS) as usize);
