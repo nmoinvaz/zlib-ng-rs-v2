@@ -108,16 +108,19 @@ pub struct arch_inflate_state {
 macro_rules! ZALLOC_WINDOW {
     ($strm:expr, $items:expr, $size:expr) => { dfltcc_alloc_window($strm, $items as c_uint, $size as c_uint) };
 }
+#[allow(unused_imports)]
 pub(crate) use ZALLOC_WINDOW;
 
 macro_rules! ZCOPY_WINDOW {
     ($dest:expr, $src:expr, $n:expr) => { dfltcc_copy_window($dest as *mut core::ffi::c_void, $src as *const core::ffi::c_void, $n as usize) };
 }
+#[allow(unused_imports)]
 pub(crate) use ZCOPY_WINDOW;
 
 macro_rules! ZFREE_WINDOW {
     ($strm:expr, $addr:expr) => { dfltcc_free_window($strm, $addr as *mut core::ffi::c_void) };
 }
+#[allow(unused_imports)]
 pub(crate) use ZFREE_WINDOW;
 
 macro_rules! TRY_FREE_WINDOW {
