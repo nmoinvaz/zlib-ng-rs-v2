@@ -7,32 +7,34 @@ use core::ptr::copy_nonoverlapping;
 /* Architecture-specific hooks. */
 #[cfg(feature = "s390_dfltcc_inflate")]
 pub(crate) use crate::dfltcc_inflate::*;
-/* Memory management for the window. Useful for allocation the aligned window. */
-#[cfg(not(feature = "s390_dfltcc_inflate"))]
-macro_rules! ZALLOC_WINDOW {
-    ($strm:expr, $items:expr, $size:expr) => { ZALLOC!($strm, $items, $size) };
+/* DFLTCC instructions require window to be page-aligned */
+#[cfg(feature = "s390_dfltcc_inflate")]
+macro_rules! PAD_WINDOW {
+    ($bpos:expr) => { PAD_4096!($bpos) };
+}
+#[cfg(feature = "s390_dfltcc_inflate")]
+pub const WINDOW_PAD_SIZE: usize = 4096;
+#[cfg(feature = "s390_dfltcc_inflate")]
+macro_rules! HINT_ALIGNED_WINDOW {
+    ($p:expr) => { HINT_ALIGNED_4096!($p) };
 }
 #[cfg(not(feature = "s390_dfltcc_inflate"))]
-pub(crate) use ZALLOC_WINDOW;
-#[cfg(not(feature = "s390_dfltcc_inflate"))]
-macro_rules! ZCOPY_WINDOW {
-    ($dest:expr, $src:expr, $n:expr) => { copy_nonoverlapping($src, $dest, $n) };
+macro_rules! PAD_WINDOW {
+    ($bpos:expr) => { PAD_64!($bpos) };
 }
 #[cfg(not(feature = "s390_dfltcc_inflate"))]
-pub(crate) use ZCOPY_WINDOW;
+pub const WINDOW_PAD_SIZE: usize = 64;
 #[cfg(not(feature = "s390_dfltcc_inflate"))]
-macro_rules! ZFREE_WINDOW {
-    ($strm:expr, $addr:expr) => { ZFREE!($strm, $addr) };
+macro_rules! HINT_ALIGNED_WINDOW {
+    ($p:expr) => { HINT_ALIGNED_64!($p) };
 }
-#[cfg(not(feature = "s390_dfltcc_inflate"))]
-pub(crate) use ZFREE_WINDOW;
+pub(crate) use {HINT_ALIGNED_WINDOW, PAD_WINDOW};
 /* Adjust the window size for the arch-specific inflate code. */
 #[cfg(not(feature = "s390_dfltcc_inflate"))]
 macro_rules! INFLATE_ADJUST_WINDOW_SIZE {
     ($n:expr) => { $n };
 }
 #[cfg(not(feature = "s390_dfltcc_inflate"))]
-#[allow(unused_imports)]
 pub(crate) use INFLATE_ADJUST_WINDOW_SIZE;
 /* Invoked at the end of inflateResetKeep(). Useful for initializing arch-specific extension blocks. */
 #[cfg(not(feature = "s390_dfltcc_inflate"))]
