@@ -17,7 +17,7 @@ use crate::inflate_p::*;
 use crate::inftrees::{codetype::*, *};
 use crate::zbuild::z_uintmax_t;
 use crate::zutil::*;
-use core::ffi::{c_char, c_int, c_long, c_uchar, c_uint, c_ulong};
+use core::ffi::{c_char, c_int, c_long, c_uchar, c_uint, c_ulong, c_void};
 use core::ptr::{copy_nonoverlapping, null, null_mut};
 use inflate_mode::*;
 
@@ -88,9 +88,18 @@ pub enum inflate_mode {
         CHECK -> LENGTH -> DONE
  */
 
+/* Struct for memory allocation handling */
+#[repr(C)]
+pub struct inflate_allocs {
+    pub buf_start: *mut c_char,
+    pub zfree: free_func,
+    pub state: *mut inflate_state,
+    pub window: *mut c_uchar,
+}
+
 /* State maintained between inflate() calls -- approximately 7K bytes, not
    including the allocated sliding window, which is up to 32K bytes. */
-#[repr(C)]
+#[repr(C, align(64))]
 #[derive(Clone, Copy)]
 pub struct inflate_state {
     pub strm: *mut z_stream,    /* pointer back to this zlib stream */
@@ -141,6 +150,7 @@ pub struct inflate_state {
     pub back: c_int,            /* bits back of last unprocessed length/lit */
     pub was: c_uint,            /* initial length of match */
     pub chunksize: u32,         /* size of memory copying chunk */
+    pub alloc_bufs: *mut inflate_allocs, /* struct for handling memory allocations */
     #[cfg(feature = "s390_dfltcc_inflate")]
     pub arch: arch_inflate_state, /* architecture-specific extensions */
 }
@@ -181,7 +191,7 @@ unsafe fn inflateStateCheck(strm: *mut z_stream) -> bool {
         return true;
     }
     state = (*strm).state as *mut inflate_state;
-    if state.is_null() || (*state).strm != strm {
+    if state.is_null() || (*state).alloc_bufs.is_null() || (*state).strm != strm {
         return true;
     }
     /* An overwritten mode may not be one of the enum. */
@@ -266,13 +276,9 @@ pub unsafe extern "C" fn inflateReset2(strm: *mut z_stream, mut windowBits: i32)
         }
     }
 
-    /* set number of window bits, free window if different */
+    /* set number of window bits */
     if windowBits != 0 && (windowBits < MIN_WBITS || windowBits > MAX_WBITS) {
         return Z_STREAM_ERROR;
-    }
-    if !(*state).window.is_null() && (*state).wbits != windowBits as c_uint {
-        ZFREE_WINDOW!(strm, (*state).window);
-        (*state).window = null_mut();
     }
 
     /* update state and reset the rest of it */
@@ -281,7 +287,82 @@ pub unsafe extern "C" fn inflateReset2(strm: *mut z_stream, mut windowBits: i32)
     inflateReset(strm)
 }
 
-/* This function is hidden in ZLIB_COMPAT builds. */
+#[cfg(feature = "inf_alloc_debug")]
+macro_rules! LOGSZP {
+    ($name:expr, $size:expr, $loc:expr, $pad:expr) => {
+        eprintln!("{} is {} bytes, offset {}, padded {}", $name, $size, $loc, $pad)
+    };
+}
+#[cfg(not(feature = "inf_alloc_debug"))]
+macro_rules! LOGSZP {
+    ($name:expr, $size:expr, $loc:expr, $pad:expr) => {};
+}
+
+/* ===========================================================================
+ * Allocate a big buffer and divide it up into the various buffers inflate needs.
+ * Handles alignment of allocated buffer and alignment of individual buffers.
+ */
+pub unsafe fn alloc_inflate(strm: *mut z_stream) -> *mut inflate_allocs {
+    let mut curr_size: usize = 0;
+
+    /* Define sizes */
+    let window_size: usize = INFLATE_ADJUST_WINDOW_SIZE!((1 << MAX_WBITS) + 64); /* 64B padding for chunksize */
+    let state_size: usize = size_of::<inflate_state>();
+    let alloc_size: usize = size_of::<inflate_allocs>();
+
+    /* Calculate relative buffer positions and paddings */
+    LOGSZP!("window", window_size, PAD_WINDOW!(curr_size), PADSZ!(curr_size, WINDOW_PAD_SIZE));
+    let window_pos: usize = PAD_WINDOW!(curr_size);
+    curr_size = window_pos + window_size;
+
+    LOGSZP!("state", state_size, PAD_64!(curr_size), PADSZ!(curr_size, 64));
+    let state_pos: usize = PAD_64!(curr_size);
+    curr_size = state_pos + state_size;
+
+    LOGSZP!("alloc", alloc_size, PAD_16!(curr_size), PADSZ!(curr_size, 16));
+    let alloc_pos: usize = PAD_16!(curr_size);
+    curr_size = alloc_pos + alloc_size;
+
+    /* Add 64-1 or 4096-1 to allow window alignment, and round size of buffer up to multiple of 64 */
+    let total_size: usize = PAD_64!(curr_size + (WINDOW_PAD_SIZE - 1));
+
+    /* Allocate buffer, align to 64-byte cacheline, and zerofill the resulting buffer */
+    let original_buf = (*strm).zalloc.unwrap()((*strm).opaque, 1, total_size as c_uint) as *mut c_char;
+    if original_buf.is_null() {
+        return null_mut();
+    }
+
+    let buff: *mut c_char = HINT_ALIGNED_WINDOW!(original_buf.add(PADSZ!(original_buf, WINDOW_PAD_SIZE)));
+    LOGSZP!("Buffer alloc", total_size, PADSZ!(original_buf, WINDOW_PAD_SIZE), PADSZ!(curr_size, WINDOW_PAD_SIZE));
+
+    /* Initialize alloc_bufs */
+    let alloc_bufs = buff.add(alloc_pos) as *mut inflate_allocs;
+    (*alloc_bufs).buf_start = original_buf;
+    (*alloc_bufs).zfree = (*strm).zfree;
+
+    (*alloc_bufs).window = HINT_ALIGNED_WINDOW!(buff.add(window_pos)) as *mut c_uchar;
+    (*alloc_bufs).state = HINT_ALIGNED_64!(buff.add(state_pos)) as *mut inflate_state;
+
+    alloc_bufs
+}
+
+/* ===========================================================================
+ * Free all allocated inflate buffers
+ */
+pub unsafe fn free_inflate(strm: *mut z_stream) {
+    let state = (*strm).state as *mut inflate_state;
+
+    if !(*state).alloc_bufs.is_null() {
+        let alloc_bufs: *mut inflate_allocs = (*state).alloc_bufs;
+        (*alloc_bufs).zfree.unwrap()((*strm).opaque, (*alloc_bufs).buf_start as *mut c_void);
+        (*strm).state = null_mut();
+    }
+}
+
+/* ===========================================================================
+ * Initialize inflate state and buffers.
+ * This function is hidden in ZLIB_COMPAT builds.
+ */
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_inflateInit2")))]
 pub unsafe extern "C" fn inflateInit2(strm: *mut z_stream, windowBits: i32) -> i32 {
     let ret: i32;
@@ -301,20 +382,24 @@ pub unsafe extern "C" fn inflateInit2(strm: *mut z_stream, windowBits: i32) -> i
     if (*strm).zfree.is_none() {
         (*strm).zfree = Some(zcfree);
     }
-    state = ZALLOC!(strm, 1, size_of::<inflate_state>()) as *mut inflate_state;
-    if state.is_null() {
+
+    let alloc_bufs: *mut inflate_allocs = alloc_inflate(strm);
+    if alloc_bufs.is_null() {
         return Z_MEM_ERROR;
     }
+
+    state = (*alloc_bufs).state;
+    (*state).window = (*alloc_bufs).window;
+    (*state).alloc_bufs = alloc_bufs;
     Tracev!("inflate: allocated\n");
+
     (*strm).state = state as *mut internal_state;
     (*state).strm = strm;
-    (*state).window = null_mut();
     (*state).mode = HEAD; /* to pass state test in inflateReset2() */
     (*state).chunksize = FUNCTABLE_CALL!(chunksize)();
     ret = inflateReset2(strm, windowBits);
     if ret != Z_OK {
-        ZFREE!(strm, state);
-        (*strm).state = null_mut();
+        free_inflate(strm);
     }
     ret
 }
@@ -390,15 +475,6 @@ pub unsafe fn fixedtables(state: *mut inflate_state) {
 }
 
 pub unsafe fn inflate_ensure_window(state: *mut inflate_state) -> c_int {
-    /* if it hasn't been done already, allocate space for the window */
-    if (*state).window.is_null() {
-        let wsize: c_uint = 1 << (*state).wbits;
-        (*state).window = ZALLOC_WINDOW!((*state).strm, wsize + (*state).chunksize, size_of::<c_uchar>()) as *mut c_uchar;
-        if (*state).window.is_null() {
-            return Z_MEM_ERROR;
-        }
-    }
-
     /* if window not in use yet, initialize */
     if (*state).wsize == 0 {
         (*state).wsize = 1 << (*state).wbits;
@@ -1396,16 +1472,13 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
 #[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("inflateEnd")))]
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_inflateEnd")))]
 pub unsafe extern "C" fn inflateEnd(strm: *mut z_stream) -> i32 {
-    let state: *mut inflate_state;
     if inflateStateCheck(strm) {
         return Z_STREAM_ERROR;
     }
-    state = (*strm).state as *mut inflate_state;
-    if !(*state).window.is_null() {
-        ZFREE_WINDOW!(strm, (*state).window);
-    }
-    ZFREE!(strm, (*strm).state);
-    (*strm).state = null_mut();
+
+    /* Free allocated buffers */
+    free_inflate(strm);
+
     Tracev!("inflate: end\n");
     Z_OK
 }
@@ -1616,14 +1689,17 @@ pub unsafe extern "C" fn inflateCopy(dest: *mut z_stream, source: *mut z_stream)
     }
     state = (*source).state as *mut inflate_state;
 
+    /* copy stream */
+    copy_nonoverlapping(source as *const c_uchar, dest as *mut c_uchar, size_of::<z_stream>());
+
     /* allocate space */
-    copy = ZALLOC!(source, 1, size_of::<inflate_state>()) as *mut inflate_state;
-    if copy.is_null() {
+    let alloc_bufs: *mut inflate_allocs = alloc_inflate(dest);
+    if alloc_bufs.is_null() {
         return Z_MEM_ERROR;
     }
+    copy = (*alloc_bufs).state;
 
     /* copy state */
-    copy_nonoverlapping(source as *const c_uchar, dest as *mut c_uchar, size_of::<z_stream>());
     copy_nonoverlapping(state as *const c_uchar, copy as *mut c_uchar, size_of::<inflate_state>());
     (*copy).strm = dest;
     let codes = &raw const (*state).codes as usize;
@@ -1634,16 +1710,11 @@ pub unsafe extern "C" fn inflateCopy(dest: *mut z_stream, source: *mut z_stream)
         (*copy).distcode = copied.wrapping_add(((*state).distcode as usize).wrapping_sub(codes)) as *const code;
     }
     (*copy).next = copied.wrapping_add(((*state).next as usize).wrapping_sub(codes)) as *mut code;
+    (*copy).window = (*alloc_bufs).window;
+    (*copy).alloc_bufs = alloc_bufs;
 
     /* window */
-    (*copy).window = null_mut();
-    if !(*state).window.is_null() {
-        if inflate_ensure_window(copy) != 0 {
-            ZFREE!(source, copy);
-            return Z_MEM_ERROR;
-        }
-        ZCOPY_WINDOW!((*copy).window, (*state).window, (*state).wsize as usize);
-    }
+    copy_nonoverlapping((*state).window, (*copy).window, INFLATE_ADJUST_WINDOW_SIZE!((*state).wsize as usize));
 
     (*dest).state = copy as *mut internal_state;
     Z_OK

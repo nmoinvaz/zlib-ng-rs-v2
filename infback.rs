@@ -43,11 +43,16 @@ pub unsafe extern "C" fn inflateBackInit(strm: *mut z_stream, windowBits: i32, w
     if (*strm).zfree.is_none() {
         (*strm).zfree = Some(zcfree);
     }
-    state = ZALLOC!(strm, 1, size_of::<inflate_state>()) as *mut inflate_state;
-    if state.is_null() {
+
+    let alloc_bufs: *mut inflate_allocs = alloc_inflate(strm);
+    if alloc_bufs.is_null() {
         return Z_MEM_ERROR;
     }
+
+    state = (*alloc_bufs).state;
+    (*state).alloc_bufs = alloc_bufs;
     Tracev!("inflate: allocated\n");
+
     (*strm).state = state as *mut internal_state;
     (*state).dmax = 32768;
     (*state).wbits = windowBits as c_uint;
@@ -560,8 +565,10 @@ pub unsafe extern "C" fn inflateBackEnd(strm: *mut z_stream) -> i32 {
     if strm.is_null() || (*strm).state.is_null() || (*strm).zfree.is_none() {
         return Z_STREAM_ERROR;
     }
-    ZFREE!(strm, (*strm).state);
-    (*strm).state = null_mut();
+
+    /* Free allocated buffers */
+    free_inflate(strm);
+
     Tracev!("inflate: end\n");
     Z_OK
 }

@@ -327,9 +327,6 @@ unsafe fn inf(hex: &str, what: &str, mut step: c_uint, win: c_int, len: c_uint, 
         if ret == Z_NEED_DICT {
             ret = inflateSetDictionary(&mut strm, r#in.as_ptr(), 1);
             assert!(ret == Z_DATA_ERROR);
-            mem_limit(&mut strm, 1);
-            ret = inflateSetDictionary(&mut strm, out.as_ptr(), 0);
-            assert!(ret == Z_MEM_ERROR);
             mem_limit(&mut strm, 0);
             (*(strm.state as *mut inflate_state)).mode = inflate_mode::DICT;
             ret = inflateSetDictionary(&mut strm, out.as_ptr(), 0);
@@ -439,12 +436,6 @@ unsafe fn cover_wrap() {
     strm.next_in = c"\x63".as_ptr() as *const c_uchar;
     strm.avail_out = 1;
     strm.next_out = &raw mut ret as *mut c_uchar;
-    mem_limit(&mut strm, 1);
-    ret = inflate(&mut strm, Z_NO_FLUSH);
-    assert!(ret == Z_MEM_ERROR);
-    ret = inflate(&mut strm, Z_NO_FLUSH);
-    assert!(ret == Z_MEM_ERROR);
-    mem_limit(&mut strm, 0);
     ret = inflateSetDictionary(&mut strm, dict.as_ptr(), 257);
     assert!(ret == Z_OK);
     mem_limit(&mut strm, (size_of::<inflate_state>() << 1) + 256);
