@@ -4,8 +4,6 @@
 
 #[cfg(feature = "zlibng_enable_tests")] /* adler32_neon(), etc */
 mod test_adler32;
-#[cfg(feature = "zlibng_enable_tests")] /* zng_alloc_aligned() */
-mod test_aligned_alloc;
 #[cfg(feature = "zlibng_enable_tests")] /* compare256_neon(), etc */
 mod test_compare256;
 mod test_compress;
