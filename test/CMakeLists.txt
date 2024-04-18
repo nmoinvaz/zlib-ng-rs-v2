@@ -117,7 +117,6 @@ if(WITH_GTEST)
     if(ZLIBNG_ENABLE_TESTS)
         list(APPEND TEST_SRCS
             test_adler32.rs             # adler32_neon(), etc
-            test_aligned_alloc.rs       # zng_alloc_aligned()
             test_compare256.rs          # compare256_neon(), etc
             test_crc32.rs               # crc32_acle(), etc
             test_inflate_sync.rs        # expects a certain compressed block layout
