@@ -137,7 +137,6 @@ macro_rules! ALIGN_UP {
         ($p as usize + ($size - 1)) & !($size - 1)
     };
 }
-pub(crate) use ALIGN_UP;
 
 #[inline]
 pub unsafe fn dfltcc_reset_state(dfltcc_state: *mut dfltcc_state) {
