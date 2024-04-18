@@ -22,11 +22,11 @@ unsafe fn compare256_match_check(compare256: compare256_func) {
     let str1: *mut u8;
     let str2: *mut u8;
 
-    str1 = zng_alloc_aligned(None, null_mut(), 1, MAX_COMPARE_SIZE as c_uint, 64) as *mut u8;
+    str1 = zcalloc(null_mut(), 1, MAX_COMPARE_SIZE as c_uint) as *mut u8;
     assert!(!str1.is_null());
     write_bytes(str1, b'a', MAX_COMPARE_SIZE);
 
-    str2 = zng_alloc_aligned(None, null_mut(), 1, MAX_COMPARE_SIZE as c_uint, 64) as *mut u8;
+    str2 = zcalloc(null_mut(), 1, MAX_COMPARE_SIZE as c_uint) as *mut u8;
     assert!(!str2.is_null());
     write_bytes(str2, b'a', MAX_COMPARE_SIZE);
 
@@ -43,8 +43,8 @@ unsafe fn compare256_match_check(compare256: compare256_func) {
         }
     }
 
-    zng_free_aligned(None, null_mut(), str1 as *mut _);
-    zng_free_aligned(None, null_mut(), str2 as *mut _);
+    zcfree(null_mut(), str1 as *mut _);
+    zcfree(null_mut(), str2 as *mut _);
 }
 
 macro_rules! TEST_COMPARE256 {
