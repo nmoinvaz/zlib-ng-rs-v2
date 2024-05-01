@@ -448,12 +448,12 @@ jobs:
             build-config: Debug
 
           - name: Ubuntu Clang MSAN
-            os: ubuntu-latest
+            os: ubuntu-24.04
             build-std: -Zsanitizer=memory
-            compiler: clang-20
-            cxx-compiler: clang++-20
+            compiler: clang-15
+            cxx-compiler: clang++-15
             cmake-args: -GNinja -DWITH_SANITIZER=Memory
-            packages:  ninja-build clang-20 llvm-20-tools
+            packages:  ninja-build clang-15 llvm-15-tools
             # https://github.com/llvm/llvm-project/issues/55785
             msan-options: use_sigaltstack=0
 
