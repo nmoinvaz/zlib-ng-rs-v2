@@ -294,6 +294,9 @@ pub struct deflate_state {
     /* Reserved for future use and alignment purposes */
     pub reserved_p: *mut c_char,
 
+    #[cfg(feature = "s390_dfltcc_deflate")]
+    pub arch: arch_deflate_state, /* architecture-specific extensions */
+
     pub bi_buf: u64,
     /* Output buffer. bits are inserted starting at the bottom (least significant bits). */
 
@@ -525,16 +528,6 @@ pub static deflate_copyright: [u8; 68] = *b" deflate 1.3.1 Copyright 1995-2024 J
 #[cfg(not(feature = "s390_dfltcc_deflate"))]
 #[macro_use]
 mod hooks {
-    /* Memory management for the deflate state. Useful for allocating arch-specific extension blocks. */
-    macro_rules! ZALLOC_DEFLATE_STATE {
-        ($strm:expr) => { ZALLOC!($strm, 1, size_of::<deflate_state>()) as *mut deflate_state };
-    }
-    macro_rules! ZFREE_STATE {
-        ($strm:expr, $addr:expr) => { ZFREE!($strm, $addr) };
-    }
-    macro_rules! ZCOPY_DEFLATE_STATE {
-        ($dst:expr, $src:expr) => { copy_nonoverlapping($src as *const c_uchar, $dst as *mut c_uchar, size_of::<deflate_state>()) };
-    }
     /* Memory management for the window. Useful for allocation the aligned window. */
     macro_rules! ZALLOC_WINDOW {
         ($strm:expr, $items:expr, $size:expr) => { ZALLOC!($strm, $items, $size) };
@@ -717,7 +710,7 @@ pub unsafe extern "C" fn deflateInit2(
         windowBits = 9; /* until 256-byte window bug fixed */
     }
 
-    s = ZALLOC_DEFLATE_STATE!(strm);
+    s = ZALLOC!(strm, 1, size_of::<deflate_state>()) as *mut deflate_state;
     if s.is_null() {
         return Z_MEM_ERROR;
     }
@@ -1649,7 +1642,7 @@ pub unsafe extern "C" fn deflateEnd(strm: *mut z_stream) -> i32 {
     TRY_FREE!(strm, (*state).prev);
     TRY_FREE_WINDOW!(strm, (*state).window);
 
-    ZFREE_STATE!(strm, state);
+    ZFREE!(strm, state);
     (*strm).state = core::ptr::null_mut();
 
     if status == BUSY_STATE { Z_DATA_ERROR } else { Z_OK }
@@ -1672,12 +1665,12 @@ pub unsafe extern "C" fn deflateCopy(dest: *mut z_stream, source: *mut z_stream)
 
     copy_nonoverlapping(source as *const c_uchar, dest as *mut c_uchar, size_of::<z_stream>());
 
-    ds = ZALLOC_DEFLATE_STATE!(dest);
+    ds = ZALLOC!(dest, 1, size_of::<deflate_state>()) as *mut deflate_state;
     if ds.is_null() {
         return Z_MEM_ERROR;
     }
     (*dest).state = ds as *mut internal_state;
-    ZCOPY_DEFLATE_STATE!(ds, ss);
+    copy_nonoverlapping(ss as *const c_uchar, ds as *mut c_uchar, size_of::<deflate_state>());
     (*ds).strm = dest;
 
     let window_padding: u32 = if cfg!(feature = "x86_pclmulqdq_crc") { 8 } else { 0 };
