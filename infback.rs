@@ -43,7 +43,7 @@ pub unsafe extern "C" fn inflateBackInit(strm: *mut z_stream, windowBits: i32, w
     if (*strm).zfree.is_none() {
         (*strm).zfree = Some(zcfree);
     }
-    state = ZALLOC_INFLATE_STATE!(strm);
+    state = ZALLOC!(strm, 1, size_of::<inflate_state>()) as *mut inflate_state;
     if state.is_null() {
         return Z_MEM_ERROR;
     }
@@ -560,7 +560,7 @@ pub unsafe extern "C" fn inflateBackEnd(strm: *mut z_stream) -> i32 {
     if strm.is_null() || (*strm).state.is_null() || (*strm).zfree.is_none() {
         return Z_STREAM_ERROR;
     }
-    ZFREE_STATE!(strm, (*strm).state);
+    ZFREE!(strm, (*strm).state);
     (*strm).state = null_mut();
     Tracev!("inflate: end\n");
     Z_OK
