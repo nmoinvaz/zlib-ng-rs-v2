@@ -141,6 +141,8 @@ pub struct inflate_state {
     pub back: c_int,            /* bits back of last unprocessed length/lit */
     pub was: c_uint,            /* initial length of match */
     pub chunksize: u32,         /* size of memory copying chunk */
+    #[cfg(feature = "s390_dfltcc_inflate")]
+    pub arch: arch_inflate_state, /* architecture-specific extensions */
 }
 
 /* inflate.rs -- zlib decompression
@@ -299,7 +301,7 @@ pub unsafe extern "C" fn inflateInit2(strm: *mut z_stream, windowBits: i32) -> i
     if (*strm).zfree.is_none() {
         (*strm).zfree = Some(zcfree);
     }
-    state = ZALLOC_INFLATE_STATE!(strm);
+    state = ZALLOC!(strm, 1, size_of::<inflate_state>()) as *mut inflate_state;
     if state.is_null() {
         return Z_MEM_ERROR;
     }
@@ -311,7 +313,7 @@ pub unsafe extern "C" fn inflateInit2(strm: *mut z_stream, windowBits: i32) -> i
     (*state).chunksize = FUNCTABLE_CALL!(chunksize)();
     ret = inflateReset2(strm, windowBits);
     if ret != Z_OK {
-        ZFREE_STATE!(strm, state);
+        ZFREE!(strm, state);
         (*strm).state = null_mut();
     }
     ret
@@ -1402,7 +1404,7 @@ pub unsafe extern "C" fn inflateEnd(strm: *mut z_stream) -> i32 {
     if !(*state).window.is_null() {
         ZFREE_WINDOW!(strm, (*state).window);
     }
-    ZFREE_STATE!(strm, (*strm).state);
+    ZFREE!(strm, (*strm).state);
     (*strm).state = null_mut();
     Tracev!("inflate: end\n");
     Z_OK
@@ -1615,14 +1617,14 @@ pub unsafe extern "C" fn inflateCopy(dest: *mut z_stream, source: *mut z_stream)
     state = (*source).state as *mut inflate_state;
 
     /* allocate space */
-    copy = ZALLOC_INFLATE_STATE!(source);
+    copy = ZALLOC!(source, 1, size_of::<inflate_state>()) as *mut inflate_state;
     if copy.is_null() {
         return Z_MEM_ERROR;
     }
 
     /* copy state */
     copy_nonoverlapping(source as *const c_uchar, dest as *mut c_uchar, size_of::<z_stream>());
-    ZCOPY_INFLATE_STATE!(copy, state);
+    copy_nonoverlapping(state as *const c_uchar, copy as *mut c_uchar, size_of::<inflate_state>());
     (*copy).strm = dest;
     let codes = &raw const (*state).codes as usize;
     let copied = &raw mut (*copy).codes as *mut u8;
@@ -1637,7 +1639,7 @@ pub unsafe extern "C" fn inflateCopy(dest: *mut z_stream, source: *mut z_stream)
     (*copy).window = null_mut();
     if !(*state).window.is_null() {
         if inflate_ensure_window(copy) != 0 {
-            ZFREE_STATE!(source, copy);
+            ZFREE!(source, copy);
             return Z_MEM_ERROR;
         }
         ZCOPY_WINDOW!((*copy).window, (*state).window, (*state).wsize as usize);

@@ -7,25 +7,6 @@ use core::ptr::copy_nonoverlapping;
 /* Architecture-specific hooks. */
 #[cfg(feature = "s390_dfltcc_inflate")]
 pub(crate) use crate::dfltcc_inflate::*;
-/* Memory management for the inflate state. Useful for allocating arch-specific extension blocks. */
-#[cfg(not(feature = "s390_dfltcc_inflate"))]
-macro_rules! ZALLOC_INFLATE_STATE {
-    ($strm:expr) => { ZALLOC!($strm, 1, size_of::<inflate_state>()) as *mut inflate_state };
-}
-#[cfg(not(feature = "s390_dfltcc_inflate"))]
-pub(crate) use ZALLOC_INFLATE_STATE;
-#[cfg(not(feature = "s390_dfltcc_inflate"))]
-macro_rules! ZFREE_STATE {
-    ($strm:expr, $addr:expr) => { ZFREE!($strm, $addr) };
-}
-#[cfg(not(feature = "s390_dfltcc_inflate"))]
-pub(crate) use ZFREE_STATE;
-#[cfg(not(feature = "s390_dfltcc_inflate"))]
-macro_rules! ZCOPY_INFLATE_STATE {
-    ($dst:expr, $src:expr) => { copy_nonoverlapping($src as *const c_uchar, $dst as *mut c_uchar, size_of::<inflate_state>()) };
-}
-#[cfg(not(feature = "s390_dfltcc_inflate"))]
-pub(crate) use ZCOPY_INFLATE_STATE;
 /* Memory management for the window. Useful for allocation the aligned window. */
 #[cfg(not(feature = "s390_dfltcc_inflate"))]
 macro_rules! ZALLOC_WINDOW {

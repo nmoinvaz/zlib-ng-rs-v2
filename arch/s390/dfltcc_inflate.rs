@@ -29,16 +29,6 @@ pub enum dfltcc_inflate_action {
     DFLTCC_INFLATE_SOFTWARE,
 }
 
-macro_rules! ZALLOC_INFLATE_STATE {
-    ($strm:expr) => { dfltcc_alloc_inflate_state($strm) };
-}
-pub(crate) use ZALLOC_INFLATE_STATE;
-
-macro_rules! ZCOPY_INFLATE_STATE {
-    ($dst:expr, $src:expr) => { dfltcc_copy_inflate_state($dst, $src) };
-}
-pub(crate) use ZCOPY_INFLATE_STATE;
-
 macro_rules! INFLATE_RESET_KEEP_HOOK {
     ($strm:expr) => { dfltcc_reset_inflate_state($strm) };
 }
@@ -115,24 +105,15 @@ macro_rules! INFLATE_GET_DICTIONARY_HOOK {
 }
 pub(crate) use INFLATE_GET_DICTIONARY_HOOK;
 
-pub unsafe fn dfltcc_alloc_inflate_state(strm: *mut z_stream) -> *mut inflate_state {
-    dfltcc_alloc_state(strm, size_of::<inflate_state>() as c_uint, size_of::<dfltcc_state>() as c_uint) as *mut inflate_state
-}
-
 pub unsafe fn dfltcc_reset_inflate_state(strm: *mut z_stream) {
     let state = (*strm).state as *mut inflate_state;
-    let dfltcc_state = GET_DFLTCC_STATE!(state);
 
-    dfltcc_reset_state(dfltcc_state);
-}
-
-pub unsafe fn dfltcc_copy_inflate_state(dst: *mut inflate_state, src: *const inflate_state) {
-    dfltcc_copy_state(dst as *mut c_void, src as *const c_void, size_of::<inflate_state>() as c_uint, size_of::<dfltcc_state>() as c_uint);
+    dfltcc_reset_state(&raw mut (*state).arch.common);
 }
 
 pub unsafe fn dfltcc_can_inflate(strm: *mut z_stream) -> bool {
     let state = (*strm).state as *mut inflate_state;
-    let dfltcc_state = GET_DFLTCC_STATE!(state);
+    let dfltcc_state = &raw mut (*state).arch.common;
 
     /* Unsupported hardware */
     is_bit_set(&raw const (*dfltcc_state).af.fns as *const u8, DFLTCC_XPND) &&
@@ -142,7 +123,7 @@ pub unsafe fn dfltcc_can_inflate(strm: *mut z_stream) -> bool {
 #[inline]
 unsafe fn dfltcc_xpnd(strm: *mut z_stream) -> dfltcc_cc {
     let state = (*strm).state as *mut inflate_state;
-    let param = &raw mut (*GET_DFLTCC_STATE!(state)).param;
+    let param = &raw mut (*state).arch.common.param;
     let mut avail_in: usize = (*strm).avail_in as usize;
     let mut avail_out: usize = (*strm).avail_out as usize;
     let cc: dfltcc_cc;
@@ -157,7 +138,7 @@ unsafe fn dfltcc_xpnd(strm: *mut z_stream) -> dfltcc_cc {
 
 pub unsafe fn dfltcc_inflate(strm: *mut z_stream, flush: c_int, ret: *mut c_int) -> dfltcc_inflate_action {
     let state = (*strm).state as *mut inflate_state;
-    let dfltcc_state = GET_DFLTCC_STATE!(state);
+    let dfltcc_state = &raw mut (*state).arch.common;
     let param = &raw mut (*dfltcc_state).param;
     let mut cc: dfltcc_cc;
 
@@ -232,9 +213,8 @@ pub unsafe fn dfltcc_inflate(strm: *mut z_stream, flush: c_int, ret: *mut c_int)
 
 pub unsafe fn dfltcc_was_inflate_used(strm: *mut z_stream) -> bool {
     let state = (*strm).state as *mut inflate_state;
-    let param = &raw mut (*GET_DFLTCC_STATE!(state)).param;
 
-    (*param).nt() == 0
+    (*state).arch.common.param.nt() == 0
 }
 
 /*
@@ -263,7 +243,7 @@ unsafe fn rotate(mut start: *mut c_uchar, mut pivot: *mut c_uchar, end: *mut c_u
 
 pub unsafe fn dfltcc_inflate_disable(strm: *mut z_stream) -> bool {
     let state = (*strm).state as *mut inflate_state;
-    let dfltcc_state = GET_DFLTCC_STATE!(state);
+    let dfltcc_state = &raw mut (*state).arch.common;
     let param = &raw mut (*dfltcc_state).param;
 
     if !dfltcc_can_inflate(strm) {
@@ -291,8 +271,7 @@ pub unsafe fn dfltcc_inflate_disable(strm: *mut z_stream) -> bool {
 pub unsafe fn dfltcc_inflate_set_dictionary(strm: *mut z_stream,
                                             dictionary: *const c_uchar, dict_length: c_uint) -> c_int {
     let state = (*strm).state as *mut inflate_state;
-    let dfltcc_state = GET_DFLTCC_STATE!(state);
-    let param = &raw mut (*dfltcc_state).param;
+    let param = &raw mut (*state).arch.common.param;
 
     if inflate_ensure_window(state) != 0 {
         (*state).mode = MEM;
@@ -307,8 +286,7 @@ pub unsafe fn dfltcc_inflate_set_dictionary(strm: *mut z_stream,
 pub unsafe fn dfltcc_inflate_get_dictionary(strm: *mut z_stream,
                                             dictionary: *mut c_uchar, dict_length: *mut c_uint) -> c_int {
     let state = (*strm).state as *mut inflate_state;
-    let dfltcc_state = GET_DFLTCC_STATE!(state);
-    let param = &raw mut (*dfltcc_state).param;
+    let param = &raw mut (*state).arch.common.param;
 
     if !dictionary.is_null() && !(*state).window.is_null() {
         get_history(param, (*state).window, dictionary);
