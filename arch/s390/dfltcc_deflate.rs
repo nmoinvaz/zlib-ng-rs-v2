@@ -23,29 +23,6 @@ use crate::zutil::*;
 use core::ffi::{c_int, c_uchar, c_uint, c_void};
 use core::ptr::{copy, null_mut};
 
-#[repr(C)]
-struct dfltcc_deflate_state {
-    common: dfltcc_state,
-    level_mask: u16,               /* Levels on which to use DFLTCC */
-    block_size: u32,               /* New block each X bytes */
-    block_threshold: usize,        /* New block after total_in > X */
-    dht_threshold: u32,            /* New block only if avail_in >= X */
-}
-
-macro_rules! GET_DFLTCC_DEFLATE_STATE {
-    ($state:expr) => { GET_DFLTCC_STATE!($state) as *mut dfltcc_deflate_state };
-}
-
-macro_rules! ZALLOC_DEFLATE_STATE {
-    ($strm:expr) => { dfltcc_alloc_deflate_state($strm) as *mut deflate_state };
-}
-pub(crate) use ZALLOC_DEFLATE_STATE;
-
-macro_rules! ZCOPY_DEFLATE_STATE {
-    ($dst:expr, $src:expr) => { dfltcc_copy_deflate_state($dst as *mut core::ffi::c_void, $src as *const core::ffi::c_void) };
-}
-pub(crate) use ZCOPY_DEFLATE_STATE;
-
 macro_rules! DEFLATE_SET_DICTIONARY_HOOK {
     ($strm:expr, $dict:expr, $dict_len:expr) => {
         if dfltcc_can_deflate($strm) {
@@ -114,13 +91,9 @@ macro_rules! DEFLATE_CAN_SET_REPRODUCIBLE {
 #[cfg(not(feature = "zlib_compat"))]
 pub(crate) use DEFLATE_CAN_SET_REPRODUCIBLE;
 
-pub unsafe fn dfltcc_alloc_deflate_state(strm: *mut z_stream) -> *mut c_void {
-    dfltcc_alloc_state(strm, size_of::<deflate_state>() as c_uint, size_of::<dfltcc_deflate_state>() as c_uint)
-}
-
 pub unsafe fn dfltcc_reset_deflate_state(strm: *mut z_stream) {
     let state = (*strm).state as *mut deflate_state;
-    let dfltcc_state = GET_DFLTCC_DEFLATE_STATE!(state);
+    let dfltcc_state = &raw mut (*state).arch;
 
     dfltcc_reset_state(&raw mut (*dfltcc_state).common);
 
@@ -131,15 +104,11 @@ pub unsafe fn dfltcc_reset_deflate_state(strm: *mut z_stream) {
     (*dfltcc_state).dht_threshold = DFLTCC_DHT_MIN_SAMPLE_SIZE;
 }
 
-pub unsafe fn dfltcc_copy_deflate_state(dst: *mut c_void, src: *const c_void) {
-    dfltcc_copy_state(dst, src, size_of::<deflate_state>() as c_uint, size_of::<dfltcc_deflate_state>() as c_uint);
-}
-
 #[inline]
 unsafe fn dfltcc_can_deflate_with_params(strm: *mut z_stream, level: c_int, window_bits: c_uint, strategy: c_int,
                                          reproducible: c_int) -> bool {
     let state = (*strm).state as *mut deflate_state;
-    let dfltcc_state = GET_DFLTCC_DEFLATE_STATE!(state);
+    let dfltcc_state = &raw mut (*state).arch;
 
     /* Unsupported compression settings */
     if ((*dfltcc_state).level_mask & (1 << level)) == 0 {
@@ -174,7 +143,7 @@ pub unsafe fn dfltcc_can_deflate(strm: *mut z_stream) -> bool {
 #[inline]
 unsafe fn dfltcc_gdht(strm: *mut z_stream) {
     let state = (*strm).state as *mut deflate_state;
-    let param = &raw mut (*GET_DFLTCC_STATE!(state)).param;
+    let param = &raw mut (*state).arch.common.param;
     let mut avail_in: usize = (*strm).avail_in as usize;
 
     dfltcc(DFLTCC_GDHT, param as *mut c_void, null_mut(), null_mut(), &raw mut (*strm).next_in, &raw mut avail_in, null_mut());
@@ -183,7 +152,7 @@ unsafe fn dfltcc_gdht(strm: *mut z_stream) {
 #[inline]
 unsafe fn dfltcc_cmpr(strm: *mut z_stream) -> dfltcc_cc {
     let state = (*strm).state as *mut deflate_state;
-    let param = &raw mut (*GET_DFLTCC_STATE!(state)).param;
+    let param = &raw mut (*state).arch.common.param;
     let mut avail_in: usize = (*strm).avail_in as usize;
     let mut avail_out: usize = (*strm).avail_out as usize;
     let cc: dfltcc_cc;
@@ -222,7 +191,7 @@ unsafe fn send_eobs(strm: *mut z_stream, param: *const dfltcc_param_v0) {
 
 pub unsafe fn dfltcc_deflate(strm: *mut z_stream, flush: c_int, result: *mut block_state) -> bool {
     let state = (*strm).state as *mut deflate_state;
-    let dfltcc_state = GET_DFLTCC_DEFLATE_STATE!(state);
+    let dfltcc_state = &raw mut (*state).arch;
     let param = &raw mut (*dfltcc_state).common.param;
     let mut masked_avail_in: c_uint;
     let mut cc: dfltcc_cc;
@@ -440,7 +409,7 @@ pub unsafe fn dfltcc_deflate(strm: *mut z_stream, flush: c_int, result: *mut blo
 */
 unsafe fn dfltcc_was_deflate_used(strm: *mut z_stream) -> bool {
     let state = (*strm).state as *mut deflate_state;
-    let param = &raw mut (*GET_DFLTCC_STATE!(state)).param;
+    let param = &raw mut (*state).arch.common.param;
 
     (*strm).total_in > 0 || (*param).nt() == 0 || (*param).hl > 0
 }
@@ -467,8 +436,7 @@ pub unsafe fn dfltcc_deflate_params(strm: *mut z_stream, level: c_int, strategy:
 
 pub unsafe fn dfltcc_deflate_done(strm: *mut z_stream, flush: c_int) -> bool {
     let state = (*strm).state as *mut deflate_state;
-    let dfltcc_state = GET_DFLTCC_STATE!(state);
-    let param = &raw mut (*dfltcc_state).param;
+    let param = &raw mut (*state).arch.common.param;
 
     /* When deflate(Z_FULL_FLUSH) is called with small avail_out, it might
      * close the block without resetting the compression state. Detect this
@@ -497,8 +465,7 @@ pub unsafe fn dfltcc_can_set_reproducible(strm: *mut z_stream, reproducible: c_i
 pub unsafe fn dfltcc_deflate_set_dictionary(strm: *mut z_stream,
                                             dictionary: *const c_uchar, dict_length: c_uint) -> c_int {
     let state = (*strm).state as *mut deflate_state;
-    let dfltcc_state = GET_DFLTCC_STATE!(state);
-    let param = &raw mut (*dfltcc_state).param;
+    let param = &raw mut (*state).arch.common.param;
 
     append_history(param, (*state).window, dictionary, dict_length);
     (*state).strstart = 1; /* Add FDICT to zlib header */
@@ -508,8 +475,7 @@ pub unsafe fn dfltcc_deflate_set_dictionary(strm: *mut z_stream,
 
 pub unsafe fn dfltcc_deflate_get_dictionary(strm: *mut z_stream, dictionary: *mut c_uchar, dict_length: *mut c_uint) -> c_int {
     let state = (*strm).state as *mut deflate_state;
-    let dfltcc_state = GET_DFLTCC_STATE!(state);
-    let param = &raw mut (*dfltcc_state).param;
+    let param = &raw mut (*state).arch.common.param;
 
     if !dictionary.is_null() {
         get_history(param, (*state).window, dictionary);
