@@ -155,6 +155,13 @@ pub const HBT_CIRCULAR: c_int = 1 << 7;
 pub const HB_BITS: u32 = 15;
 pub const HB_SIZE: usize = 1 << HB_BITS;
 
+/* Return lengths of high (starting at param->ho) and low (starting at 0) fragments of the circular history buffer. */
+#[inline]
+unsafe fn get_history_lengths(param: *const dfltcc_param_v0, hl_high: &mut usize, hl_low: &mut usize) {
+    *hl_high = MIN!((*param).hl as usize, HB_SIZE - (*param).ho() as usize);
+    *hl_low = (*param).hl as usize - *hl_high;
+}
+
 #[inline]
 pub unsafe fn dfltcc(
     r#fn: c_int,
@@ -282,14 +289,9 @@ pub unsafe fn append_history(param: *mut dfltcc_param_v0, history: *mut c_uchar,
 
 #[inline]
 pub unsafe fn get_history(param: *mut dfltcc_param_v0, history: *const c_uchar, buf: *mut c_uchar) {
-    let (ho, hl) = ((*param).ho() as usize, (*param).hl as usize);
+    let (mut hl_high, mut hl_low): (usize, usize) = (0, 0);
 
-    if ho + hl <= HB_SIZE {
-        /* Circular history buffer does not wrap - copy one chunk */
-        copy_nonoverlapping(history.add(ho), buf, hl);
-    } else {
-        /* Circular history buffer wraps - copy two chunks */
-        copy_nonoverlapping(history.add(ho), buf, HB_SIZE - ho);
-        copy_nonoverlapping(history, buf.add(HB_SIZE - ho), ho + hl - HB_SIZE);
-    }
+    get_history_lengths(param, &mut hl_high, &mut hl_low);
+    copy_nonoverlapping(history.add((*param).ho() as usize), buf, hl_high);
+    copy_nonoverlapping(history, buf.add(hl_high), hl_low);
 }
