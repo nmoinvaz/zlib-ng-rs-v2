@@ -21,7 +21,11 @@ use core::ffi::{c_int, c_uint};
 
 pub struct x86_cpu_features {
     pub has_avx2: c_int,
-    pub has_avx512: c_int,
+    pub has_avx512f: c_int,
+    pub has_avx512dq: c_int,
+    pub has_avx512bw: c_int,
+    pub has_avx512vl: c_int,
+    pub has_avx512_common: c_int, // Enabled when AVX512(F,DQ,BW,VL) are all enabled.
     pub has_avx512vnni: c_int,
     pub has_sse2: c_int,
     pub has_ssse3: c_int,
@@ -69,7 +73,16 @@ pub unsafe fn x86_check_features(features: *mut x86_cpu_features) {
 
         // check AVX512 bits if the OS supports saving ZMM registers
         if (*features).has_os_save_zmm != 0 {
-            (*features).has_avx512 = (ebx & 0x00010000) as c_int;
+            (*features).has_avx512f = (ebx & 0x00010000) as c_int;
+            if (*features).has_avx512f != 0 {
+                // According to the Intel Software Developer's Manual, AVX512F must be enabled too in order to enable
+                // AVX512(DQ,BW,VL).
+                (*features).has_avx512dq = (ebx & 0x00020000) as c_int;
+                (*features).has_avx512bw = (ebx & 0x40000000) as c_int;
+                (*features).has_avx512vl = (ebx & 0x80000000) as c_int;
+            }
+            (*features).has_avx512_common = ((*features).has_avx512f != 0 && (*features).has_avx512dq != 0 && (*features).has_avx512bw != 0 &&
+                (*features).has_avx512vl != 0) as c_int;
             (*features).has_avx512vnni = (ecx & 0x800) as c_int;
         }
     }
