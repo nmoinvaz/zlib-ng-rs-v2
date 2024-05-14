@@ -172,7 +172,7 @@ unsafe fn init_functable() {
     }
     // X86 - AVX512 (F,DQ,BW,Vl)
     #[cfg(feature = "x86_avx512")]
-    if cf.x86.has_avx512 != 0 {
+    if cf.x86.has_avx512_common != 0 {
         ft.adler32 = adler32_avx512;
         ft.adler32_fold_copy = adler32_fold_copy_avx512;
     }
@@ -183,7 +183,7 @@ unsafe fn init_functable() {
     }
     // X86 - VPCLMULQDQ
     #[cfg(feature = "x86_vpclmulqdq_crc")]
-    if cf.x86.has_pclmulqdq != 0 && cf.x86.has_avx512 != 0 && cf.x86.has_vpclmulqdq != 0 {
+    if cf.x86.has_pclmulqdq != 0 && cf.x86.has_avx512_common != 0 && cf.x86.has_vpclmulqdq != 0 {
         ft.crc32 = crc32_vpclmulqdq;
         ft.crc32_fold = crc32_fold_vpclmulqdq;
         ft.crc32_fold_copy = crc32_fold_vpclmulqdq_copy;
