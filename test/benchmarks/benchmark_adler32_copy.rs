@@ -114,8 +114,8 @@ pub fn register(list: &mut Vec<Benchmark>) {
         }
         #[cfg(feature = "x86_avx512")]
         {
-            BENCHMARK_ADLER32_BASELINE_COPY!(list, avx512_baseline, adler32_avx512, test_cpu_features.x86.has_avx512);
-            BENCHMARK_ADLER32_COPY!(list, avx512, adler32_fold_copy_avx512, test_cpu_features.x86.has_avx512);
+            BENCHMARK_ADLER32_BASELINE_COPY!(list, avx512_baseline, adler32_avx512, test_cpu_features.x86.has_avx512_common);
+            BENCHMARK_ADLER32_COPY!(list, avx512, adler32_fold_copy_avx512, test_cpu_features.x86.has_avx512_common);
         }
         #[cfg(feature = "x86_avx512vnni")]
         {
