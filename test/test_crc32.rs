@@ -221,4 +221,4 @@ TEST_CRC32!(vx, crc32_s390_vx, test_cpu_features.s390.has_vx);
 TEST_CRC32!(pclmulqdq, crc32_pclmulqdq, test_cpu_features.x86.has_pclmulqdq);
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
 #[cfg(feature = "x86_vpclmulqdq_crc")]
-TEST_CRC32!(vpclmulqdq, crc32_vpclmulqdq, (test_cpu_features.x86.has_pclmulqdq != 0 && test_cpu_features.x86.has_avx512 != 0 && test_cpu_features.x86.has_vpclmulqdq != 0) as i32);
+TEST_CRC32!(vpclmulqdq, crc32_vpclmulqdq, (test_cpu_features.x86.has_pclmulqdq != 0 && test_cpu_features.x86.has_avx512_common != 0 && test_cpu_features.x86.has_vpclmulqdq != 0) as i32);
