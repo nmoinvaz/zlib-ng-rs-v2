@@ -21,7 +21,7 @@ fn dictionary_basic() {
     unsafe {
         let (mut c_stream, mut d_stream): (z_stream, z_stream) = (zeroed(), zeroed());
         let (mut compr, mut uncompr): ([u8; 128], [u8; 128]) = ([0; 128], [0; 128]);
-        let (compr_len, uncompr_len): (z_size_t, z_size_t) = (size_of_val(&compr) as _, size_of_val(&uncompr) as _);
+        let (mut compr_len, uncompr_len): (z_size_t, z_size_t) = (size_of_val(&compr) as _, size_of_val(&uncompr) as _);
         let dict_adler;
         let mut check_dict: [u8; MAX_DICTIONARY_SIZE] = [0; MAX_DICTIONARY_SIZE];
         let mut check_dict_len: u32 = 0;
@@ -46,6 +46,8 @@ fn dictionary_basic() {
 
         err = deflateEnd(&mut c_stream);
         assert_eq!(err, Z_OK);
+
+        compr_len = c_stream.total_out as z_size_t;
 
         strcpy(uncompr.as_mut_ptr() as *mut c_char, c"garbage garbage garbage".as_ptr());
 
