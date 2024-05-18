@@ -1,5 +1,4 @@
 use crate::dfltcc_common::*;
-use crate::zutil::*;
 use core::arch::asm;
 use core::ffi::{c_char, c_int, c_uchar, c_uint, c_void};
 use core::mem::zeroed;
@@ -141,11 +140,6 @@ macro_rules! ALIGN_UP {
     };
 }
 pub(crate) use ALIGN_UP;
-
-#[inline]
-pub unsafe fn dfltcc_alloc_state(strm: *mut z_stream, size: c_uint, extension_size: c_uint) -> *mut c_void {
-    ZALLOC!(strm, 1, ALIGN_UP!(size, 8) + extension_size as usize)
-}
 
 #[inline]
 pub unsafe fn dfltcc_reset_state(dfltcc_state: *mut dfltcc_state) {
