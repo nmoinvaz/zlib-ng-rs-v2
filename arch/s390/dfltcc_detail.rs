@@ -80,8 +80,6 @@ pub const DFLTCC_GDHT: c_int = 1;
 pub const DFLTCC_CMPR: c_int = 2;
 pub const DFLTCC_XPND: c_int = 4;
 pub const HBT_CIRCULAR: c_int = 1 << 7;
-pub const HB_BITS: u32 = 15;
-pub const HB_SIZE: usize = 1 << HB_BITS;
 
 /* Return lengths of high (starting at param->ho) and low (starting at 0) fragments of the circular history buffer. */
 #[inline]
