@@ -34,6 +34,7 @@ mod test_deflate_tune;
 mod test_dict;
 mod test_gzio;
 mod test_inflate_adler32;
+mod test_inflate_copy;
 #[cfg(feature = "zlibng_enable_tests")] /* expects a certain compressed block layout */
 mod test_inflate_sync;
 mod test_large_buffers;
