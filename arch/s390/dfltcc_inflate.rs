@@ -105,6 +105,12 @@ macro_rules! INFLATE_GET_DICTIONARY_HOOK {
 }
 pub(crate) use INFLATE_GET_DICTIONARY_HOOK;
 
+macro_rules! INFLATE_ADJUST_WINDOW_SIZE {
+    ($n:expr) => { MAX!($n, HB_SIZE as _) };
+}
+#[allow(unused_imports)]
+pub(crate) use INFLATE_ADJUST_WINDOW_SIZE;
+
 pub unsafe fn dfltcc_reset_inflate_state(strm: *mut z_stream) {
     let state = (*strm).state as *mut inflate_state;
 

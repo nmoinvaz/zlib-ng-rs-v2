@@ -26,6 +26,14 @@ macro_rules! ZFREE_WINDOW {
 }
 #[cfg(not(feature = "s390_dfltcc_inflate"))]
 pub(crate) use ZFREE_WINDOW;
+/* Adjust the window size for the arch-specific inflate code. */
+#[cfg(not(feature = "s390_dfltcc_inflate"))]
+macro_rules! INFLATE_ADJUST_WINDOW_SIZE {
+    ($n:expr) => { $n };
+}
+#[cfg(not(feature = "s390_dfltcc_inflate"))]
+#[allow(unused_imports)]
+pub(crate) use INFLATE_ADJUST_WINDOW_SIZE;
 /* Invoked at the end of inflateResetKeep(). Useful for initializing arch-specific extension blocks. */
 #[cfg(not(feature = "s390_dfltcc_inflate"))]
 macro_rules! INFLATE_RESET_KEEP_HOOK {
