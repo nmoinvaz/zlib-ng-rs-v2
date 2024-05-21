@@ -535,6 +535,10 @@ mod hooks {
     macro_rules! TRY_FREE_WINDOW {
         ($strm:expr, $addr:expr) => { TRY_FREE!($strm, $addr) };
     }
+    /* Adjust the window size for the arch-specific deflate code. */
+    macro_rules! DEFLATE_ADJUST_WINDOW_SIZE {
+        ($n:expr) => { $n };
+    }
     /* Invoked at the beginning of deflateSetDictionary(). Useful for checking arch-specific window data. */
     macro_rules! DEFLATE_SET_DICTIONARY_HOOK {
         ($strm:expr, $dict:expr, $dict_len:expr) => {};
