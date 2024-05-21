@@ -125,6 +125,15 @@ macro_rules! TRY_FREE_WINDOW {
 }
 pub(crate) use TRY_FREE_WINDOW;
 
+/*
+   History buffer size.
+ */
+pub const HB_BITS: u32 = 15;
+pub const HB_SIZE: usize = 1 << HB_BITS;
+
+/*
+   Sizes of deflate block parts.
+ */
 pub const DFLTCC_BLOCK_HEADER_BITS: u32 = 3;
 pub const DFLTCC_HLITS_COUNT_BITS: u32 = 5;
 pub const DFLTCC_HDISTS_COUNT_BITS: u32 = 5;
