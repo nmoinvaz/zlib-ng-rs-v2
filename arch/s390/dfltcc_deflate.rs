@@ -91,6 +91,12 @@ macro_rules! DEFLATE_CAN_SET_REPRODUCIBLE {
 #[cfg(not(feature = "zlib_compat"))]
 pub(crate) use DEFLATE_CAN_SET_REPRODUCIBLE;
 
+macro_rules! DEFLATE_ADJUST_WINDOW_SIZE {
+    ($n:expr) => { MAX!($n, HB_SIZE as _) };
+}
+#[allow(unused_imports)]
+pub(crate) use DEFLATE_ADJUST_WINDOW_SIZE;
+
 pub unsafe fn dfltcc_reset_deflate_state(strm: *mut z_stream) {
     let state = (*strm).state as *mut deflate_state;
     let dfltcc_state = &raw mut (*state).arch;
