@@ -5,11 +5,13 @@
 use core::ffi::c_int;
 #[cfg(any(target_os = "linux", target_os = "android"))]
 use core::ffi::c_ulong;
+#[cfg(any(target_vendor = "apple", all(target_os = "openbsd", target_arch = "aarch64")))]
+use core::ffi::c_void;
 #[cfg(target_vendor = "apple")]
-use core::ffi::{c_char, c_void};
+use core::ffi::c_char;
 #[cfg(all(any(target_os = "linux", target_os = "android"), target_arch = "arm"))]
 use core::ffi::CStr;
-#[cfg(target_vendor = "apple")]
+#[cfg(any(target_vendor = "apple", all(target_os = "openbsd", target_arch = "aarch64")))]
 use core::ptr::null_mut;
 
 #[cfg(any(target_os = "linux", target_os = "android"))]
@@ -36,6 +38,21 @@ fn ID_AA64ISAR0_CRC32_VAL(x: u64) -> u64 {
     x & (0xf << 16)
 }
 
+#[cfg(all(target_os = "openbsd", target_arch = "aarch64"))]
+const CTL_MACHDEP: c_int = 7;
+#[cfg(all(target_os = "openbsd", target_arch = "aarch64"))]
+const CPU_ID_AA64ISAR0: c_int = 2;
+#[cfg(all(target_os = "openbsd", target_arch = "aarch64"))]
+const ID_AA64ISAR0_CRC32_BASE: u64 = 1 << 16;
+#[cfg(all(target_os = "openbsd", target_arch = "aarch64"))]
+fn ID_AA64ISAR0_CRC32(x: u64) -> u64 {
+    x & (0xf << 16)
+}
+#[cfg(all(target_os = "openbsd", target_arch = "aarch64"))]
+unsafe extern "C" {
+    fn sysctl(name: *const c_int, namelen: u32, oldp: *mut c_void, oldlenp: *mut usize, newp: *mut c_void, newlen: usize) -> c_int;
+}
+
 #[cfg(target_vendor = "apple")]
 unsafe extern "C" {
     fn sysctlbyname(name: *const c_char, oldp: *mut c_void, oldlenp: *mut usize, newp: *mut c_void, newlen: usize) -> c_int;
@@ -60,6 +77,19 @@ unsafe fn arm_has_crc32() -> c_int {
         return (std::env::var_os("QEMU_EMULATING").is_none() &&
             ID_AA64ISAR0_CRC32_VAL(id_aa64isar0_el1) >= ID_AA64ISAR0_CRC32_BASE) as c_int;
     }
+    #[cfg(all(target_os = "openbsd", target_arch = "aarch64"))]
+    {
+        let mut hascrc32: c_int = 0;
+        let isar0_mib: [c_int; 2] = [CTL_MACHDEP, CPU_ID_AA64ISAR0];
+        let mut isar0: u64 = 0;
+        let mut len: usize = size_of_val(&isar0);
+        if sysctl(isar0_mib.as_ptr(), 2, &raw mut isar0 as *mut c_void, &mut len, null_mut(), 0) != -1 {
+            if ID_AA64ISAR0_CRC32(isar0) >= ID_AA64ISAR0_CRC32_BASE {
+                hascrc32 = 1;
+            }
+        }
+        return hascrc32;
+    }
     #[cfg(target_vendor = "apple")]
     {
         let mut hascrc32: c_int = 0;
@@ -69,7 +99,7 @@ unsafe fn arm_has_crc32() -> c_int {
     }
     #[cfg(windows)]
     return IsProcessorFeaturePresent(PF_ARM_V8_CRC32_INSTRUCTIONS_AVAILABLE);
-    #[cfg(not(any(all(any(target_os = "linux", target_os = "android"), feature = "arm_auxv_has_crc32"), all(target_os = "freebsd", target_arch = "aarch64"), target_vendor = "apple", windows)))]
+    #[cfg(not(any(all(any(target_os = "linux", target_os = "android"), feature = "arm_auxv_has_crc32"), all(target_os = "freebsd", target_arch = "aarch64"), all(target_os = "openbsd", target_arch = "aarch64"), target_vendor = "apple", windows)))]
     return cfg!(feature = "arm_nocheck_acle") as c_int;
 }
 
