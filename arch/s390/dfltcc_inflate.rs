@@ -171,9 +171,9 @@ pub unsafe fn dfltcc_inflate(strm: *mut z_stream, flush: c_int, ret: *mut c_int)
         return DFLTCC_INFLATE_BREAK;
     }
 
-    if inflate_ensure_window(state) != 0 {
-        (*state).mode = MEM;
-        return DFLTCC_INFLATE_CONTINUE;
+    /* if window not in use yet, initialize */
+    if (*state).wsize == 0 {
+        (*state).wsize = 1 << (*state).wbits;
     }
 
     /* Translate stream to parameter block */
@@ -278,9 +278,9 @@ pub unsafe fn dfltcc_inflate_set_dictionary(strm: *mut z_stream,
     let state = (*strm).state as *mut inflate_state;
     let param = &raw mut (*state).arch.common.param;
 
-    if inflate_ensure_window(state) != 0 {
-        (*state).mode = MEM;
-        return Z_MEM_ERROR;
+    /* if window not in use yet, initialize */
+    if (*state).wsize == 0 {
+        (*state).wsize = 1 << (*state).wbits;
     }
 
     append_history(param, (*state).window, dictionary, dict_length);
