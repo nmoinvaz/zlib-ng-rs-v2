@@ -59,14 +59,13 @@ pub enum inflate_mode {
     LENGTH,     /* i: waiting for 32-bit length (gzip) */
     DONE,       /* finished check, done -- remain here until reset */
     BAD,        /* got a data error -- remain here until reset */
-    MEM,        /* got an inflate() memory error -- remain here until reset */
     SYNC,       /* looking for synchronization bytes to restart inflate() */
 }
 
 /*
     State transitions between above modes -
 
-    (most modes can go to BAD or MEM on error -- not shown for clarity)
+    (most modes can go to BAD on error -- not shown for clarity)
 
     Process header:
         HEAD -> (gzip) or (zlib) or (raw)
@@ -474,17 +473,6 @@ pub unsafe fn fixedtables(state: *mut inflate_state) {
     (*state).distbits = 5;
 }
 
-pub unsafe fn inflate_ensure_window(state: *mut inflate_state) -> c_int {
-    /* if window not in use yet, initialize */
-    if (*state).wsize == 0 {
-        (*state).wsize = 1 << (*state).wbits;
-        (*state).wnext = 0;
-        (*state).whave = 0;
-    }
-
-    Z_OK
-}
-
 /*
    Update the window with the last wsize (normally 32K) bytes written before
    returning.  If window does not exist yet, create it.  This is only called
@@ -499,14 +487,15 @@ pub unsafe fn inflate_ensure_window(state: *mut inflate_state) -> c_int {
    output will fall in the output data, making match copies simpler and faster.
    The advantage may be dependent on the size of the processor's data caches.
  */
-unsafe fn updatewindow(strm: *mut z_stream, end: *const u8, mut len: u32, cksum: i32) -> i32 {
+unsafe fn updatewindow(strm: *mut z_stream, end: *const u8, mut len: u32, cksum: i32) {
     let state: *mut inflate_state;
     let mut dist: u32;
 
     state = (*strm).state as *mut inflate_state;
 
-    if inflate_ensure_window(state) != 0 {
-        return 1;
+    /* if window not in use yet, initialize */
+    if (*state).wsize == 0 {
+        (*state).wsize = 1 << (*state).wbits;
     }
 
     /* len state->wsize or less output bytes into the circular window */
@@ -555,7 +544,6 @@ unsafe fn updatewindow(strm: *mut z_stream, end: *const u8, mut len: u32, cksum:
             }
         }
     }
-    0
 }
 
 /*
@@ -1425,8 +1413,6 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                 break 'inf_leave;
             }
 
-            MEM => return Z_MEM_ERROR,
-
             SYNC => return Z_STREAM_ERROR,
 
             #[cfg(feature = "no_gzip")]
@@ -1438,17 +1424,13 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
        Return from inflate(), updating the total counts and the check value.
        If there was no progress during the inflate() call, return a buffer
        error.  Call updatewindow() to create and/or update the window state.
-       Note: a memory error from inflate() is non-recoverable.
      */
     RESTORE!();
     let check_bytes: u32 = out - (*strm).avail_out;
     if INFLATE_NEED_UPDATEWINDOW!(strm) &&
         ((*state).wsize != 0 || (out != (*strm).avail_out && (*state).mode < BAD &&
             ((*state).mode < CHECK || flush != Z_FINISH))) {
-        if updatewindow(strm, (*strm).next_out, check_bytes, (*state).wrap & 4) != 0 {
-            (*state).mode = MEM;
-            return Z_MEM_ERROR;
-        }
+        updatewindow(strm, (*strm).next_out, check_bytes, (*state).wrap & 4);
     }
     r#in = r#in.wrapping_sub((*strm).avail_in);
     out -= (*strm).avail_out;
@@ -1512,7 +1494,6 @@ pub unsafe extern "C" fn inflateGetDictionary(strm: *mut z_stream, dictionary: *
 pub unsafe extern "C" fn inflateSetDictionary(strm: *mut z_stream, dictionary: *const u8, dictLength: u32) -> i32 {
     let state: *mut inflate_state;
     let dictid: c_ulong;
-    let ret: i32;
 
     /* check state */
     if inflateStateCheck(strm) {
@@ -1535,11 +1516,8 @@ pub unsafe extern "C" fn inflateSetDictionary(strm: *mut z_stream, dictionary: *
 
     /* copy dictionary to window using updatewindow(), which will amend the
        existing dictionary if appropriate */
-    ret = updatewindow(strm, dictionary.wrapping_add(dictLength as usize), dictLength, 0);
-    if ret != 0 {
-        (*state).mode = MEM;
-        return Z_MEM_ERROR;
-    }
+    updatewindow(strm, dictionary.wrapping_add(dictLength as usize), dictLength, 0);
+
     (*state).havedict = 1;
     Tracev!("inflate:   dictionary set\n");
     Z_OK
