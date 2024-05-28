@@ -18,7 +18,7 @@ unsafe fn compare256_rle_match_check(compare256_rle: compare256_rle_func) {
     let str1: [u8; 3] = [b'a', b'a', 0];
     let str2: *mut u8;
 
-    str2 = zng_alloc_aligned(None, null_mut(), 1, MAX_COMPARE_SIZE as c_uint, 64) as *mut u8;
+    str2 = zcalloc(null_mut(), 1, MAX_COMPARE_SIZE as c_uint) as *mut u8;
     assert!(!str2.is_null());
     write_bytes(str2, b'a', MAX_COMPARE_SIZE);
 
@@ -35,7 +35,7 @@ unsafe fn compare256_rle_match_check(compare256_rle: compare256_rle_func) {
         }
     }
 
-    zng_free_aligned(None, null_mut(), str2 as *mut _);
+    zcfree(null_mut(), str2 as *mut _);
 }
 
 macro_rules! TEST_COMPARE256_RLE {
