@@ -6,6 +6,8 @@
 mod test_adler32;
 #[cfg(feature = "zlibng_enable_tests")] /* compare256_neon(), etc */
 mod test_compare256;
+#[cfg(feature = "zlibng_enable_tests")] /* compare256_rle(), etc */
+mod test_compare256_rle;
 mod test_compress;
 mod test_compress_bound;
 #[cfg(all(feature = "zlib_dual_link", not(feature = "zlib_compat")))]
