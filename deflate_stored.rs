@@ -25,7 +25,7 @@ use core::ptr::copy_nonoverlapping;
  *
  * deflate_stored() is written to minimize the number of times an input byte is
  * copied. It is most efficient with large input and output buffers, which
- * maximizes the opportunites to have a single copy from next_in to next_out.
+ * maximizes the opportunities to have a single copy from next_in to next_out.
  */
 pub unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state {
     /* Smallest worthy block size when not flushing or finishing. By default
