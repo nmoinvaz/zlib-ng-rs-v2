@@ -2,7 +2,7 @@
 # Licensed under the Zlib license, see LICENSE.md for details
 
 macro(check_acle_compiler_flag)
-    # Check whether compiler supports ACLE flag
+    # Check whether compiler supports ARMv8 CRC intrinsics
     check_target_feature(crc HAVE_ACLE_FLAG)
 endmacro()
 
