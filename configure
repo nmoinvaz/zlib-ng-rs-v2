@@ -540,12 +540,34 @@ EOF
 check_acle_compiler_flag() {
   # Check whether the target feature crc is available on ARM processors.
   if ${RUSTC-rustc} --print target-features 2>/dev/null | grep -q '^ *crc '; then
-    ACLE_AVAILABLE=1
     echo "Check whether crc is available ... Yes." | tee -a configure.log
     acleflag="+crc"
   else
-    ACLE_AVAILABLE=0
     echo "Check whether crc is available ... No." | tee -a configure.log
+  fi
+
+  # Check whether compiler supports ARMv8 CRC intrinsics
+  cat > ztest$$.rs <<EOF
+#[cfg(target_arch = "arm")]
+#[no_mangle]
+pub unsafe fn f(mut a: u32, b: u32) -> u32 {
+    std::arch::asm!("crc32w {0}, {0}, {1}", inout(reg) a, in(reg) b);
+    a
+}
+#[cfg(any(target_arch = "aarch64", target_arch = "arm64ec"))]
+#[target_feature(enable = "crc")]
+#[no_mangle]
+pub unsafe fn f(a: u32, b: u32) -> u32 {
+    std::arch::aarch64::__crc32w(a, b)
+}
+fn main() {}
+EOF
+  if try ${RUSTC-rustc} -Ctarget-feature=$acleflag ztest$$.rs; then
+    echo "Checking for ARMv8 CRC intrinsics ... Yes." | tee -a configure.log
+    ACLE_AVAILABLE=1
+  else
+    echo "Checking for ARMv8 CRC intrinsics ... No." | tee -a configure.log
+    ACLE_AVAILABLE=0
   fi
 }
 
