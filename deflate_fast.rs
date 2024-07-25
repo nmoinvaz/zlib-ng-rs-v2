@@ -63,6 +63,8 @@ pub unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
 
 
         if match_len >= WANT_MIN_MATCH {
+            Assert!((*s).strstart <= u16::MAX as u32, c"strstart should fit in uint16_t");
+            Assert!((*s).match_start <= u16::MAX as u32, c"match_start should fit in uint16_t");
             check_match(s, (*s).strstart as Pos, (*s).match_start as Pos, match_len as c_int);
 
             bflush = zng_tr_tally_dist(s, (*s).strstart - (*s).match_start, match_len - STD_MIN_MATCH);

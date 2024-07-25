@@ -116,6 +116,7 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
                                 match_len = STD_MAX_MATCH;
                             }
 
+                            Assert!((*s).strstart <= u16::MAX as u32, c"strstart should fit in uint16_t");
                             check_match(s, (*s).strstart as Pos, hash_head, match_len as c_int);
 
                             zng_tr_emit_dist(s, &raw const static_ltree as *const ct_data, &raw const static_dtree as *const ct_data,
