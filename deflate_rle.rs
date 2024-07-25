@@ -65,6 +65,7 @@ pub unsafe fn deflate_rle(s: *mut deflate_state, flush: c_int) -> block_state {
 
         /* Emit match if have run of STD_MIN_MATCH or longer, else emit literal */
         if match_len >= STD_MIN_MATCH {
+            Assert!((*s).strstart <= u16::MAX as u32, c"strstart should fit in uint16_t");
             check_match(s, (*s).strstart as Pos, ((*s).strstart - 1) as Pos, match_len as c_int);
 
             bflush = zng_tr_tally_dist(s, 1, match_len - STD_MIN_MATCH);

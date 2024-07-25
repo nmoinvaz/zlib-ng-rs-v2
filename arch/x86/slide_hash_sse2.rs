@@ -56,6 +56,7 @@ unsafe fn slide_hash_chain(table0: *mut Pos, table1: *mut Pos, entries0: u32, en
 
 #[target_feature(enable = "sse2")]
 pub unsafe fn slide_hash_sse2(s: *mut deflate_state) {
+    Assert!((*s).w_size <= u16::MAX as u32, c"w_size should fit in uint16_t");
     let wsize: u16 = (*s).w_size as u16;
     let xmm_wsize: __m128i = _mm_set1_epi16(wsize as i16);
 
