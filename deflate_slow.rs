@@ -83,6 +83,7 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
             let max_insert: c_uint = (*s).strstart + (*s).lookahead - STD_MIN_MATCH;
             /* Do not insert strings in hash table beyond this. */
 
+            Assert!(((*s).strstart - 1) <= u16::MAX as u32, c"strstart-1 should fit in uint16_t");
             check_match(s, ((*s).strstart - 1) as Pos, (*s).prev_match, (*s).prev_length as c_int);
 
             bflush = zng_tr_tally_dist(s, ((*s).strstart - 1).wrapping_sub((*s).prev_match as c_uint), (*s).prev_length - STD_MIN_MATCH);

@@ -112,6 +112,7 @@ pub unsafe fn crc32_braid(crc: u32, mut buf: *const u8, mut len: usize) -> u32 {
             comb = crc_word(crc[n] ^ *words.add(n) ^ comb) as z_word_t;
         }
         words = words.add(N);
+        Assert!(comb as u64 <= u32::MAX as u64, c"comb should fit in uint32_t");
         c = ZSWAPWORD!(comb) as u32;
 
         /* Update the pointer to the remaining bytes to process. */
