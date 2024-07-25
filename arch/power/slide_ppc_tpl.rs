@@ -32,6 +32,7 @@ macro_rules! slide_ppc_tpl {
         }
 
         pub unsafe fn $SLIDE_PPC(s: *mut deflate_state) {
+            Assert!((*s).w_size <= u16::MAX as u32, c"w_size should fit in uint16_t");
             let wsize: u16 = (*s).w_size as u16;
 
             slide_hash_chain((*s).head, HASH_SIZE, wsize);
