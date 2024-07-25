@@ -11,7 +11,6 @@
 use crate::deflate::*;
 #[cfg(any(target_arch = "aarch64", target_arch = "arm64ec"))]
 use crate::neon_intrins::*;
-use core::ffi::c_uint;
 
 /* SIMD version of hash_chain rebase */
 #[cfg(any(target_arch = "aarch64", target_arch = "arm64ec"))]
@@ -70,8 +69,9 @@ unsafe fn slide_hash_chain(table: *mut Pos, entries: u32, wsize: u16) {
 }
 
 pub unsafe fn slide_hash_neon(s: *mut deflate_state) {
-    let wsize: c_uint = (*s).w_size;
+    Assert!((*s).w_size <= u16::MAX as u32, c"w_size should fit in uint16_t");
+    let wsize: u16 = (*s).w_size as u16;
 
-    slide_hash_chain((*s).head, HASH_SIZE, wsize as u16);
-    slide_hash_chain((*s).prev, wsize, wsize as u16);
+    slide_hash_chain((*s).head, HASH_SIZE, wsize);
+    slide_hash_chain((*s).prev, wsize as u32, wsize);
 }

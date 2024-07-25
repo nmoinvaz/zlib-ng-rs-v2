@@ -99,6 +99,8 @@ pub unsafe fn zng_tr_tally_dist(
 ) -> c_int {
     #[cfg(not(feature = "no_lit_mem"))]
     {
+        Assert!(dist <= u16::MAX as u32, c"dist should fit in uint16_t");
+        Assert!(len <= u8::MAX as u32, c"len should fit in uint8_t");
         *(*s).d_buf.add((*s).sym_next as usize) = dist as u16;
         let sym_next = (*s).sym_next;
         (*s).sym_next += 1;
