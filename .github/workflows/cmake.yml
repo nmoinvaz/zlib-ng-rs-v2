@@ -618,10 +618,10 @@ jobs:
 
           - name: macOS GCC UBSAN (ARM64)
             os: macos-latest
-            compiler: gcc-14
-            cxx-compiler: g++-11
+            compiler: gcc-13
+            cxx-compiler: g++-13
             cmake-args: -DWITH_SANITIZER=Undefined
-            packages: gcc@14
+            packages: gcc@13
             codecov: macos_gcc_arm64
 
           - name: macOS Clang Native Instructions (ARM64)
