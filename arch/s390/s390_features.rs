@@ -4,7 +4,7 @@ unsafe extern "C" {
     fn getauxval(r#type: c_ulong) -> c_ulong;
 }
 const AT_HWCAP: c_ulong = 16;
-const HWCAP_S390_VXRS: c_ulong = 2048;
+const HWCAP_S390_VXRS: c_ulong = 1 << 11;
 
 pub struct s390_cpu_features {
     pub has_vx: c_int,
