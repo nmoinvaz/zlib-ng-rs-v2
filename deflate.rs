@@ -233,6 +233,9 @@ pub struct deflate_state {
 
     pub nice_match: c_int, /* Stop searching when current match exceeds this */
 
+    #[cfg(all(target_env = "msvc", any(target_arch = "x86", target_arch = "arm")))]
+    pub padding: [c_int; 2],
+
     pub crc_align: align16,
     pub crc_fold: crc32_fold,
 
@@ -313,7 +316,9 @@ pub struct deflate_state {
     /* Number of valid bits in bi_buf.  All bits above the last valid bit are always zero. */
 
     /* Reserved for future use and alignment purposes */
-    pub reserved: [i32; 11],
+    pub reserved: [i32; 19],
+    #[cfg(all(target_env = "msvc", any(target_arch = "x86", target_arch = "arm")))]
+    pub padding2: [i32; 4],
 }
 
 impl deflate_state {
