@@ -119,6 +119,10 @@ pub struct inflate_state {
     pub whave: u32,             /* valid bytes in the window */
     pub wnext: u32,             /* window write index */
     pub window: *mut c_uchar,   /* allocated sliding window, if needed */
+    #[cfg(all(target_env = "msvc", any(target_arch = "x86", target_arch = "arm")))]
+    pub padding: u32,
+    #[cfg(not(all(target_env = "msvc", any(target_arch = "x86", target_arch = "arm"))))]
+    pub padding: [u32; 2],
 
     pub crc_align: align16,
     pub crc_fold: crc32_fold,
@@ -152,6 +156,8 @@ pub struct inflate_state {
     pub alloc_bufs: *mut inflate_allocs, /* struct for handling memory allocations */
     #[cfg(feature = "s390_dfltcc_inflate")]
     pub arch: arch_inflate_state, /* architecture-specific extensions */
+    #[cfg(all(target_env = "msvc", any(target_arch = "x86", target_arch = "arm")))]
+    pub padding2: [c_int; 8],
 }
 
 /* inflate.rs -- zlib decompression
