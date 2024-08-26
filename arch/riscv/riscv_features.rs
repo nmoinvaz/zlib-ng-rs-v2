@@ -6,6 +6,7 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
+use core::arch::asm;
 use core::ffi::{c_char, c_int, c_ulong};
 use core::mem::zeroed;
 
@@ -36,7 +37,10 @@ pub struct riscv_cpu_features {
 
 pub unsafe fn is_kernel_version_greater_or_equal_to_6_5() -> c_int {
     let mut buffer: utsname = zeroed();
-    uname(&mut buffer);
+    if uname(&mut buffer) == -1 {
+        // uname failed
+        return 0;
+    }
 
     let (mut major, mut minor): (c_int, c_int) = (0, 0);
     if sscanf(buffer.release.as_ptr(), c"%d.%d".as_ptr(), &raw mut major, &raw mut minor) != 2 {
@@ -67,5 +71,27 @@ pub unsafe fn riscv_check_features(features: *mut riscv_cpu_features) {
         riscv_check_features_runtime(features);
     } else {
         riscv_check_features_compile_time(features);
+    }
+    if (*features).has_rvv != 0 {
+        let e8m1_vec_len: usize;
+        let vtype_reg_val: isize;
+        // Check that a vuint8m1_t vector is at least 16 bytes and that tail
+        // agnostic and mask agnostic mode are supported
+        //
+        asm!(
+            ".option push",
+            ".option arch, +v",
+            "vsetvli {0}, zero, e8, m1, ta, ma",
+            "csrr {1}, vtype",
+            ".option pop",
+            out(reg) e8m1_vec_len,
+            out(reg) vtype_reg_val,
+            options(nostack),
+        );
+
+        // The RVV target is supported if the VILL bit of VTYPE (the MSB bit of
+        // VTYPE) is not set and the length of a vuint8m1_t vector is at least 16
+        // bytes
+        (*features).has_rvv = (vtype_reg_val >= 0 && e8m1_vec_len >= 16) as c_int;
     }
 }
