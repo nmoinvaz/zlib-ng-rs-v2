@@ -267,7 +267,9 @@ macro_rules! inffast_tpl {
                                     if op < len { /* still need some from output */
                                         len -= op;
                                         out = chunkcopy_safe(out, from, op as u64, safe);
-                                        out = $CHUNKUNROLL(out, &mut dist, &mut len);
+                                        if !extra_safe {
+                                            out = $CHUNKUNROLL(out, &mut dist, &mut len);
+                                        }
                                         out = chunkcopy_safe(out, out.wrapping_sub(dist as usize), len as u64, safe);
                                     } else {
                                         out = chunkcopy_safe(out, from, len as u64, safe);
