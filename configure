@@ -613,7 +613,9 @@ pub fn f(a: u32, b: u32) -> u32 {
     unsafe { std::arch::asm!("uqsub16 {}, {}, {}", out(reg) c, in(reg) a, in(reg) b) };
     c
 }
-fn main() {}
+fn main() {
+    std::process::exit(f(1, 2) as i32);
+}
 EOF
   if try ${RUSTC-rustc} ztest$$.rs; then
     echo "Checking for ARMv6 inline assembly ... Yes." | tee -a configure.log
