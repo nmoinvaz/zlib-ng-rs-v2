@@ -1772,3 +1772,69 @@ pub unsafe extern "C" fn inflateCodesUsed(strm: *mut z_stream) -> c_ulong {
     state = (*strm).state as *mut inflate_state;
     (*state).next.offset_from(&raw const (*state).codes as *const code) as c_ulong
 }
+
+/* Second half of chunkcopy_safe, this is split out to allow the first half to be inlined */
+pub unsafe fn chunkcopy_safe_unrolled(mut out: *mut u8, mut from: *mut u8, mut len: u64) -> *mut u8 {
+    /* We are emulating a self-modifying copy loop here. To do this in a way that doesn't produce undefined behavior,
+     * we have to get a bit clever. First if the overlap is such that src falls between dst and dst+len, we can do the
+     * initial bulk memcpy of the nonoverlapping region. Then, we can leverage the size of this to determine the safest
+     * atomic memcpy size we can pick such that we have non-overlapping regions. This effectively becomes a safe look
+     * behind or lookahead distance. */
+    let non_olap_size: u64 = (from as usize).abs_diff(out as usize) as u64;
+    let mut tocopy: u64;
+
+    copy_nonoverlapping(from, out, non_olap_size as usize);
+    out = out.add(non_olap_size as usize);
+    from = from.add(non_olap_size as usize);
+    len -= non_olap_size;
+
+    /* So this doesn't give use a worst case scenario of function calls in a loop,
+     * we want to instead break this down into copy blocks of fixed lengths */
+    while len != 0 {
+        tocopy = MIN!(non_olap_size, len);
+        len -= tocopy;
+
+        while tocopy >= 32 {
+            copy_nonoverlapping(from, out, 32);
+            out = out.add(32);
+            from = from.add(32);
+            tocopy -= 32;
+        }
+
+        if tocopy >= 16 {
+            copy_nonoverlapping(from, out, 16);
+            out = out.add(16);
+            from = from.add(16);
+            tocopy -= 16;
+        }
+
+        if tocopy >= 8 {
+            copy_nonoverlapping(from, out, 8);
+            out = out.add(8);
+            from = from.add(8);
+            tocopy -= 8;
+        }
+
+        if tocopy >= 4 {
+            copy_nonoverlapping(from, out, 4);
+            out = out.add(4);
+            from = from.add(4);
+            tocopy -= 4;
+        }
+
+        if tocopy >= 2 {
+            copy_nonoverlapping(from, out, 2);
+            out = out.add(2);
+            from = from.add(2);
+            tocopy -= 2;
+        }
+
+        if tocopy != 0 {
+            *out = *from;
+            out = out.add(1);
+            from = from.add(1);
+        }
+    }
+
+    out
+}
