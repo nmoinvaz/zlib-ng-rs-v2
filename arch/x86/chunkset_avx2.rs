@@ -80,6 +80,12 @@ unsafe fn chunkmemset_8(from: *mut u8, chunk: &mut chunk_t) {
 
 #[inline]
 #[target_feature(enable = "avx2")]
+unsafe fn chunkmemset_16(from: *mut u8, chunk: &mut chunk_t) {
+    *chunk = _mm256_broadcastsi128_si256(_mm_loadu_si128(from as *const __m128i));
+}
+
+#[inline]
+#[target_feature(enable = "avx2")]
 unsafe fn loadchunk(s: *const u8, chunk: &mut chunk_t) {
     *chunk = _mm256_loadu_si256(s as *const __m256i);
 }
@@ -113,9 +119,6 @@ unsafe fn GET_CHUNK_MAG(buf: *mut u8, chunk_rem: &mut u32, dist: u32) -> chunk_t
         perm_vec = _mm256_add_epi8(perm_vec, permute_xform);
         ret_vec = _mm256_inserti128_si256(_mm256_castsi128_si256(ret_vec0), ret_vec0, 1);
         ret_vec = _mm256_shuffle_epi8(ret_vec, perm_vec);
-    } else if dist == 16 {
-        let ret_vec0: __m128i = _mm_loadu_si128(buf as *const __m128i);
-        return _mm256_inserti128_si256(_mm256_castsi128_si256(ret_vec0), ret_vec0, 1);
     } else {
         let ret_vec0: __m128i = _mm_loadu_si128(buf as *const __m128i);
         let ret_vec1: __m128i = _mm_loadu_si128(buf.add(16) as *const __m128i);
@@ -135,5 +138,5 @@ unsafe fn GET_CHUNK_MAG(buf: *mut u8, chunk_rem: &mut u32, dist: u32) -> chunk_t
 chunkcopy_tpl!(#[target_feature(enable = "avx2")] chunkcopy_avx2);
 chunkunroll_tpl!(#[target_feature(enable = "avx2")] chunkunroll_avx2);
 chunkset_tpl!(#[target_feature(enable = "avx2")] chunksize_avx2, chunkcopy_avx2, chunkmemset_avx2, chunkmemset_safe_avx2,
-              [2 => chunkmemset_2, 4 => chunkmemset_4, 8 => chunkmemset_8]);
+              [2 => chunkmemset_2, 4 => chunkmemset_4, 8 => chunkmemset_8, 16 => chunkmemset_16]);
 inffast_tpl!($, #[target_feature(enable = "avx2")] inflate_fast_avx2, chunkcopy_avx2, chunkunroll_avx2, chunkmemset_avx2, chunkmemset_safe_avx2);
