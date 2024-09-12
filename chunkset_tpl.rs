@@ -93,9 +93,36 @@ macro_rules! get_chunk_mag_tpl {
 }
 pub(crate) use get_chunk_mag_tpl;
 
+macro_rules! halfchunkcopy_tpl {
+    ($(#[$target:meta])* $HALFCHUNKCOPY:ident) => {
+        #[inline]
+        $(#[$target])*
+        unsafe fn $HALFCHUNKCOPY(mut out: *mut u8, mut from: *const u8, mut len: c_uint) -> *mut u8 {
+            let mut chunk: halfchunk_t = core::mem::zeroed();
+            let align: i32 = ((len as usize - 1) % size_of::<halfchunk_t>() + 1) as i32;
+            loadhalfchunk(from, &mut chunk);
+            storehalfchunk(out, &mut chunk);
+            out = out.add(align as usize);
+            from = from.add(align as usize);
+            len -= align as c_uint;
+            while len > 0 {
+                loadhalfchunk(from, &mut chunk);
+                storehalfchunk(out, &mut chunk);
+                out = out.add(size_of::<halfchunk_t>());
+                from = from.add(size_of::<halfchunk_t>());
+                len -= size_of::<halfchunk_t>() as c_uint;
+            }
+            out
+        }
+    };
+}
+#[allow(unused_imports)]
+pub(crate) use halfchunkcopy_tpl;
+
+/* The last argument is only for chunks that have a half chunk type. */
 macro_rules! chunkset_tpl {
     ($(#[$target:meta])* $CHUNKSIZE:ident, $CHUNKCOPY:ident, $CHUNKMEMSET:ident, $CHUNKMEMSET_SAFE:ident,
-     [$($dist:literal => $chunkmemset:ident),*]) => {
+     [$($dist:literal => $chunkmemset:ident),*] $(, $HALFCHUNKCOPY:ident)?) => {
         /* Returns the chunk size */
         $(#[$target])*
         pub unsafe fn $CHUNKSIZE() -> u32 {
@@ -104,18 +131,18 @@ macro_rules! chunkset_tpl {
 
         /* Copy DIST bytes from OUT - DIST into OUT + DIST * k, for 0 <= k < LEN/DIST.
            Return OUT + LEN. */
+        #[inline]
         $(#[$target])*
-        pub unsafe fn $CHUNKMEMSET(mut out: *mut u8, dist: c_uint, mut len: c_uint) -> *mut u8 {
+        #[allow(unused_labels)]
+        unsafe fn $CHUNKMEMSET(mut out: *mut u8, dist: c_uint, mut len: c_uint) -> *mut u8 {
             /* Debug performance related issues when len < sizeof(uint64_t):
                Assert!(len >= size_of::<u64>() as c_uint, c"chunkmemset should be called on larger chunks"); */
             Assert!(dist > 0, c"chunkmemset cannot have a distance 0");
-            /* Only AVX2 */
-            #[cfg(feature = "x86_ssse3")]
-            if CHUNK_SIZE == 32 && len <= 16 {
-                return crate::chunkset_ssse3::chunkmemset_ssse3(out, dist, len);
-            }
 
             let from: *mut u8 = out.wrapping_sub(dist as usize);
+            let mut chunk_load: chunk_t = core::mem::zeroed();
+            let mut chunk_mod: u32 = 0;
+            let adv_amount: u32;
 
             if dist == 1 {
                 out.write_bytes(*from, len as usize);
@@ -124,36 +151,70 @@ macro_rules! chunkset_tpl {
                 return $CHUNKCOPY(out, out.wrapping_sub(dist as usize), len);
             }
 
-            let mut chunk_load: chunk_t = core::mem::zeroed();
-            let mut chunk_mod: u32 = 0;
+            'rem_bytes: {
+                $(
+                    /* Only AVX2 as there's 128 bit vectors and 256 bit. We allow for shorter vector
+                     * lengths because they serve to allow more cases to fall into chunkcopy, as the
+                     * distance of the shorter length is still deemed a safe distance. We rewrite this
+                     * here rather than calling the ssse3 variant directly now because doing so required
+                     * dispatching to another function and broke inlining for this function entirely. We
+                     * also can merge an assert and some remainder peeling behavior into the same code blocks,
+                     * making the code a little smaller.  */
+                    if len as usize <= size_of::<halfchunk_t>() {
+                        if dist as usize > size_of::<halfchunk_t>() {
+                            return $HALFCHUNKCOPY(out, out.wrapping_sub(dist as usize), len);
+                        }
 
-            /* TODO: possibly build up a permutation table for this if not an even modulus */
-            match dist {
-                $($dist => $chunkmemset(from, &mut chunk_load),)*
-                _ if dist as usize == size_of::<chunk_t>() => loadchunk(from, &mut chunk_load),
-                _ => chunk_load = GET_CHUNK_MAG(from, &mut chunk_mod, dist),
-            }
+                        let mut halfchunk_load: halfchunk_t = core::mem::zeroed();
 
-            /* If we're lucky enough and dist happens to be an even modulus of our vector length,
-             * we can do two stores per loop iteration, which for most ISAs, especially x86, is beneficial */
-            if chunk_mod == 0 {
+                        if dist == 2 {
+                            halfchunkmemset_2(from, &mut halfchunk_load);
+                        } else if dist == 4 {
+                            halfchunkmemset_4(from, &mut halfchunk_load);
+                        } else if dist == 8 {
+                            halfchunkmemset_8(from, &mut halfchunk_load);
+                        } else if dist == 16 {
+                            loadhalfchunk(from, &mut halfchunk_load);
+                        } else {
+                            halfchunk_load = GET_HALFCHUNK_MAG(from, &mut chunk_mod, dist);
+                        }
+
+                        adv_amount = size_of::<halfchunk_t>() as u32 - chunk_mod;
+                        while len as usize >= size_of::<halfchunk_t>() {
+                            storehalfchunk(out, &mut halfchunk_load);
+                            len -= adv_amount;
+                            out = out.add(adv_amount as usize);
+                        }
+
+                        chunk_load = halfchunk2whole(halfchunk_load);
+                        break 'rem_bytes;
+                    }
+                )?
+
+                match dist {
+                    $($dist => $chunkmemset(from, &mut chunk_load),)*
+                    _ if dist as usize == size_of::<chunk_t>() => loadchunk(from, &mut chunk_load),
+                    _ => chunk_load = GET_CHUNK_MAG(from, &mut chunk_mod, dist),
+                }
+
+                adv_amount = size_of::<chunk_t>() as u32 - chunk_mod;
+
                 while len as usize >= 2 * size_of::<chunk_t>() {
                     storechunk(out, &mut chunk_load);
-                    storechunk(out.add(size_of::<chunk_t>()), &mut chunk_load);
-                    out = out.add(2 * size_of::<chunk_t>());
-                    len -= 2 * size_of::<chunk_t>() as c_uint;
+                    storechunk(out.add(adv_amount as usize), &mut chunk_load);
+                    out = out.add(2 * adv_amount as usize);
+                    len -= 2 * adv_amount;
                 }
-            }
 
-            /* If we don't have a "dist" length that divides evenly into a vector
-             * register, we can write the whole vector register but we need only
-             * advance by the amount of the whole string that fits in our chunk_t.
-             * If we do divide evenly into the vector length, adv_amount = chunk_t size*/
-            let adv_amount: u32 = size_of::<chunk_t>() as u32 - chunk_mod;
-            while len as usize >= size_of::<chunk_t>() {
-                storechunk(out, &mut chunk_load);
-                len -= adv_amount;
-                out = out.add(adv_amount as usize);
+                /* If we don't have a "dist" length that divides evenly into a vector
+                 * register, we can write the whole vector register but we need only
+                 * advance by the amount of the whole string that fits in our chunk_t.
+                 * If we do divide evenly into the vector length, adv_amount = chunk_t size*/
+                while len as usize >= size_of::<chunk_t>() {
+                    storechunk(out, &mut chunk_load);
+                    len -= adv_amount;
+                    out = out.add(adv_amount as usize);
+                }
             }
 
             if len != 0 {
