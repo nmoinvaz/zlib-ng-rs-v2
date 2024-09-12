@@ -18,8 +18,6 @@ use core::ptr::copy_nonoverlapping;
 
 type chunk_t = __m128i;
 
-const CHUNK_SIZE: usize = 16;
-
 static perm_idx_lut: [lut_rem_pair; 13] = [
     pair(0, 1),       /* 3 */
     pair(0, 0),       /* don't care */
