@@ -17,8 +17,7 @@ use core::ffi::{c_uchar, c_uint};
 use core::ptr::copy_nonoverlapping;
 
 type chunk_t = __m256i;
-
-const CHUNK_SIZE: usize = 32;
+type halfchunk_t = __m128i;
 
 /* Populate don't cares so that this is a direct lookup (with some indirection into the permute table), because dist can
  * never be 0 - 2, we'll start with an offset, subtracting 3 from the input */
@@ -52,6 +51,10 @@ static perm_idx_lut: [lut_rem_pair; 29] = [
     pair(11 * 32 + 16 * 12, 3), /* 29 */
     pair(11 * 32 + 16 * 13, 2), /* 30 */
     pair(11 * 32 + 16 * 14, 1)  /* 31 */
+];
+
+static half_rem_vals: [u16; 13] = [
+    1, 0, 1, 4, 2, 0, 7, 6, 5, 4, 3, 2, 1
 ];
 
 #[inline]
@@ -135,8 +138,68 @@ unsafe fn GET_CHUNK_MAG(buf: *mut u8, chunk_rem: &mut u32, dist: u32) -> chunk_t
     ret_vec
 }
 
+#[inline]
+#[target_feature(enable = "avx2")]
+unsafe fn halfchunkmemset_2(from: *mut u8, chunk: &mut halfchunk_t) {
+    let mut tmp: i16 = 0;
+    copy_nonoverlapping(from, &raw mut tmp as *mut u8, size_of_val(&tmp));
+    *chunk = _mm_set1_epi16(tmp);
+}
+
+#[inline]
+#[target_feature(enable = "avx2")]
+unsafe fn halfchunkmemset_4(from: *mut u8, chunk: &mut halfchunk_t) {
+    let mut tmp: i32 = 0;
+    copy_nonoverlapping(from, &raw mut tmp as *mut u8, size_of_val(&tmp));
+    *chunk = _mm_set1_epi32(tmp);
+}
+
+#[inline]
+#[target_feature(enable = "avx2")]
+unsafe fn halfchunkmemset_8(from: *mut u8, chunk: &mut halfchunk_t) {
+    let mut tmp: i64 = 0;
+    copy_nonoverlapping(from, &raw mut tmp as *mut u8, size_of_val(&tmp));
+    *chunk = _mm_set1_epi64x(tmp);
+}
+
+#[inline]
+#[target_feature(enable = "avx2")]
+unsafe fn loadhalfchunk(s: *const u8, chunk: &mut halfchunk_t) {
+    *chunk = _mm_loadu_si128(s as *const __m128i);
+}
+
+#[inline]
+#[target_feature(enable = "avx2")]
+unsafe fn storehalfchunk(out: *mut u8, chunk: &mut halfchunk_t) {
+    _mm_storeu_si128(out as *mut __m128i, *chunk);
+}
+
+#[inline]
+#[target_feature(enable = "avx2")]
+unsafe fn halfchunk2whole(chunk: halfchunk_t) -> chunk_t {
+    /* We zero extend mostly to appease some memory sanitizers. These bytes are ultimately
+     * unlikely to be actually written or read from */
+    _mm256_zextsi128_si256(chunk)
+}
+
+#[inline]
+#[target_feature(enable = "avx2")]
+unsafe fn GET_HALFCHUNK_MAG(buf: *mut u8, chunk_rem: &mut u32, dist: u32) -> halfchunk_t {
+    let lut_rem: lut_rem_pair = perm_idx_lut[(dist - 3) as usize];
+    let perm_vec: __m128i;
+    let mut ret_vec: __m128i;
+    ret_vec = _mm_loadu_si128(buf as *const __m128i);
+    *chunk_rem = half_rem_vals[(dist - 3) as usize] as u32;
+
+    perm_vec = _mm_load_si128((&raw const permute_table.0 as *const u8).add(lut_rem.idx as usize) as *const __m128i);
+    ret_vec = _mm_shuffle_epi8(ret_vec, perm_vec);
+
+    ret_vec
+}
+
 chunkcopy_tpl!(#[target_feature(enable = "avx2")] chunkcopy_avx2);
 chunkunroll_tpl!(#[target_feature(enable = "avx2")] chunkunroll_avx2);
+halfchunkcopy_tpl!(#[target_feature(enable = "avx2")] HALFCHUNKCOPY);
 chunkset_tpl!(#[target_feature(enable = "avx2")] chunksize_avx2, chunkcopy_avx2, chunkmemset_avx2, chunkmemset_safe_avx2,
-              [2 => chunkmemset_2, 4 => chunkmemset_4, 8 => chunkmemset_8, 16 => chunkmemset_16]);
+              [2 => chunkmemset_2, 4 => chunkmemset_4, 8 => chunkmemset_8, 16 => chunkmemset_16], HALFCHUNKCOPY);
 inffast_tpl!($, #[target_feature(enable = "avx2")] inflate_fast_avx2, chunkcopy_avx2, chunkunroll_avx2, chunkmemset_avx2, chunkmemset_safe_avx2);
