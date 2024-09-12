@@ -93,8 +93,6 @@ mod neon {
 
 type chunk_t = uint8x16_t;
 
-const CHUNK_SIZE: usize = 16;
-
 static perm_idx_lut: [lut_rem_pair; 13] = [
     pair(0, 1),       /* 3 */
     pair(0, 0),       /* don't care */
