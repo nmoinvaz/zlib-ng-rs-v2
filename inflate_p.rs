@@ -274,25 +274,13 @@ pub unsafe fn chunkcopy_safe(mut out: *mut u8, mut from: *mut u8, mut len: u64, 
      * behind or lookahead distance. */
     let non_olap_size: u64 = (from as usize).abs_diff(out as usize) as u64;
 
-    copy_nonoverlapping(from, out, non_olap_size as usize);
-    out = out.add(non_olap_size as usize);
-    from = from.add(non_olap_size as usize);
-    len -= non_olap_size;
-
     /* So this doesn't give use a worst case scenario of function calls in a loop,
      * we want to instead break this down into copy blocks of fixed lengths */
     while len != 0 {
         tocopy = MIN!(non_olap_size, len);
         len -= tocopy;
 
-        while tocopy >= 32 {
-            copy_nonoverlapping(from, out, 32);
-            out = out.add(32);
-            from = from.add(32);
-            tocopy -= 32;
-        }
-
-        if tocopy >= 16 {
+        while tocopy >= 16 {
             copy_nonoverlapping(from, out, 16);
             out = out.add(16);
             from = from.add(16);
@@ -313,14 +301,8 @@ pub unsafe fn chunkcopy_safe(mut out: *mut u8, mut from: *mut u8, mut len: u64, 
             tocopy -= 4;
         }
 
-        if tocopy >= 2 {
-            copy_nonoverlapping(from, out, 2);
-            out = out.add(2);
-            from = from.add(2);
-            tocopy -= 2;
-        }
-
-        if tocopy != 0 {
+        while tocopy != 0 {
+            tocopy -= 1;
             *out = *from;
             out = out.add(1);
             from = from.add(1);
