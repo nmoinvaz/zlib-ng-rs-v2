@@ -2,7 +2,6 @@
  *
  */
 
-use crate::inflate::chunkcopy_safe_unrolled;
 use core::ptr::copy_nonoverlapping;
 
 /* Architecture-specific hooks. */
@@ -250,11 +249,12 @@ pub unsafe fn load_64_bits(r#in: *const u8, bits: u32) -> u64 {
 
 /* Behave like chunkcopy, but avoid writing beyond of legal output. */
 #[inline]
-pub unsafe fn chunkcopy_safe(out: *mut u8, from: *mut u8, mut len: u64, safe: *mut u8) -> *mut u8 {
+pub unsafe fn chunkcopy_safe(mut out: *mut u8, mut from: *mut u8, mut len: u64, safe: *mut u8) -> *mut u8 {
     let safelen: u64 = (safe as isize).wrapping_sub(out as isize).wrapping_add(1) as u64;
     len = MIN!(len, safelen);
     let olap_src: bool = from >= out && from < out.wrapping_add(len as usize);
     let olap_dst: bool = out >= from && out < from.wrapping_add(len as usize);
+    let mut tocopy: u64;
 
     /* For all cases without overlap, memcpy is ideal */
     if !(olap_src || olap_dst) {
@@ -267,5 +267,65 @@ pub unsafe fn chunkcopy_safe(out: *mut u8, from: *mut u8, mut len: u64, safe: *m
         return out.wrapping_add(len as usize);
     }
 
-    chunkcopy_safe_unrolled(out, from, len)
+    /* We are emulating a self-modifying copy loop here. To do this in a way that doesn't produce undefined behavior,
+     * we have to get a bit clever. First if the overlap is such that src falls between dst and dst+len, we can do the
+     * initial bulk memcpy of the nonoverlapping region. Then, we can leverage the size of this to determine the safest
+     * atomic memcpy size we can pick such that we have non-overlapping regions. This effectively becomes a safe look
+     * behind or lookahead distance. */
+    let non_olap_size: u64 = (from as usize).abs_diff(out as usize) as u64;
+
+    copy_nonoverlapping(from, out, non_olap_size as usize);
+    out = out.add(non_olap_size as usize);
+    from = from.add(non_olap_size as usize);
+    len -= non_olap_size;
+
+    /* So this doesn't give use a worst case scenario of function calls in a loop,
+     * we want to instead break this down into copy blocks of fixed lengths */
+    while len != 0 {
+        tocopy = MIN!(non_olap_size, len);
+        len -= tocopy;
+
+        while tocopy >= 32 {
+            copy_nonoverlapping(from, out, 32);
+            out = out.add(32);
+            from = from.add(32);
+            tocopy -= 32;
+        }
+
+        if tocopy >= 16 {
+            copy_nonoverlapping(from, out, 16);
+            out = out.add(16);
+            from = from.add(16);
+            tocopy -= 16;
+        }
+
+        if tocopy >= 8 {
+            copy_nonoverlapping(from, out, 8);
+            out = out.add(8);
+            from = from.add(8);
+            tocopy -= 8;
+        }
+
+        if tocopy >= 4 {
+            copy_nonoverlapping(from, out, 4);
+            out = out.add(4);
+            from = from.add(4);
+            tocopy -= 4;
+        }
+
+        if tocopy >= 2 {
+            copy_nonoverlapping(from, out, 2);
+            out = out.add(2);
+            from = from.add(2);
+            tocopy -= 2;
+        }
+
+        if tocopy != 0 {
+            *out = *from;
+            out = out.add(1);
+            from = from.add(1);
+        }
+    }
+
+    out
 }
