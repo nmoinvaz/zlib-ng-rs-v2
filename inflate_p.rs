@@ -250,7 +250,7 @@ pub unsafe fn load_64_bits(r#in: *const u8, bits: u32) -> u64 {
 /* Behave like chunkcopy, but avoid writing beyond of legal output. */
 #[inline]
 pub unsafe fn chunkcopy_safe(mut out: *mut u8, mut from: *mut u8, mut len: u64, safe: *mut u8) -> *mut u8 {
-    let safelen: u64 = (safe as isize).wrapping_sub(out as isize).wrapping_add(1) as u64;
+    let safelen: u64 = (safe as isize).wrapping_sub(out as isize) as u64;
     len = MIN!(len, safelen);
     let olap_src: bool = from >= out && from < out.wrapping_add(len as usize);
     let olap_dst: bool = out >= from && out < from.wrapping_add(len as usize);
