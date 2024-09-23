@@ -5,7 +5,7 @@
 
 /* The first argument is a dollar sign. */
 macro_rules! inffast_tpl {
-    ($d:tt, $(#[$target:meta])* $INFLATE_FAST:ident, $CHUNKCOPY:ident, $CHUNKUNROLL:ident, $CHUNKMEMSET:ident, $CHUNKMEMSET_SAFE:ident) => {
+    ($d:tt, $(#[$target:meta])* $INFLATE_FAST:ident, $CHUNKCOPY:ident, $CHUNKUNROLL:ident, $CHUNKMEMSET:ident) => {
         /*
            Decode literal, length, and distance codes and write out the resulting
            literal and match bytes until either not enough input or output is
@@ -255,7 +255,7 @@ macro_rules! inffast_tpl {
                                         from = from.wrapping_add((wsize - op) as usize);
                                         if op < len { /* some from end of window */
                                             len -= op;
-                                            out = chunkcopy_safe(out, from, op as u64, safe);
+                                            out = CHUNKCOPY_SAFE(out, from, op, safe);
                                             from = window; /* more from start of window */
                                             op = wnext;
                                             /* This (rare) case can create a situation where
@@ -265,21 +265,24 @@ macro_rules! inffast_tpl {
                                     }
                                     if op < len { /* still need some from output */
                                         len -= op;
-                                        out = chunkcopy_safe(out, from, op as u64, safe);
                                         if !extra_safe {
+                                            out = CHUNKCOPY_SAFE(out, from, op, safe);
                                             out = $CHUNKUNROLL(out, &mut dist, &mut len);
+                                            out = CHUNKCOPY_SAFE(out, out.wrapping_sub(dist as usize), len, safe);
+                                        } else {
+                                            out = chunkcopy_safe(out, from, op as u64, safe);
+                                            out = chunkcopy_safe(out, out.wrapping_sub(dist as usize), len as u64, safe);
                                         }
-                                        out = chunkcopy_safe(out, out.wrapping_sub(dist as usize), len as u64, safe);
                                     } else {
-                                        out = chunkcopy_safe(out, from, len as u64, safe);
+                                        if !extra_safe {
+                                            out = CHUNKCOPY_SAFE(out, from, len, safe);
+                                        } else {
+                                            out = chunkcopy_safe(out, from, len as u64, safe);
+                                        }
                                     }
                                 } else if extra_safe {
                                     /* Whole reference is in range of current output. */
-                                    if dist >= len || dist >= (*state).chunksize {
-                                        out = chunkcopy_safe(out, out.wrapping_sub(dist as usize), len as u64, safe);
-                                    } else {
-                                        out = $CHUNKMEMSET_SAFE(out, dist, len, (safe as isize).wrapping_sub(out as isize) as c_uint);
-                                    }
+                                    out = chunkcopy_safe(out, out.wrapping_sub(dist as usize), len as u64, safe);
                                 } else {
                                     /* Whole reference is in range of current output.  No range checks are
                                        necessary because we start with room for at least 258 bytes of output,
@@ -289,7 +292,7 @@ macro_rules! inffast_tpl {
                                     if dist >= len || dist >= (*state).chunksize {
                                         out = $CHUNKCOPY(out, out.wrapping_sub(dist as usize), len);
                                     } else {
-                                        out = $CHUNKMEMSET(out, dist, len);
+                                        out = $CHUNKMEMSET(out, out.wrapping_sub(dist as usize), len);
                                     }
                                 }
                             } else if op & 64 == 0 { /* 2nd level distance code */
