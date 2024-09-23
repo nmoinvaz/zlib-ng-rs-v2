@@ -1354,7 +1354,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                 } else {
                     copy = MIN!((*state).length, left);
 
-                    put = FUNCTABLE_CALL!(chunkmemset_safe)(put, (*state).offset, copy, left);
+                    put = FUNCTABLE_CALL!(chunkmemset_safe)(put, put.wrapping_sub((*state).offset as usize), copy, left);
                 }
                 left -= copy;
                 (*state).length -= copy;
