@@ -73,7 +73,7 @@ select_generic!(compare256_generic: compare256_func,
 pub struct native_s {
     pub adler32: unsafe fn(adler: u32, buf: *const u8, len: usize) -> u32,
     pub adler32_fold_copy: unsafe fn(adler: u32, dst: *mut u8, src: *const u8, len: usize) -> u32,
-    pub chunkmemset_safe: unsafe fn(out: *mut u8, dist: c_uint, len: c_uint, left: c_uint) -> *mut u8,
+    pub chunkmemset_safe: unsafe fn(out: *mut u8, from: *mut u8, len: c_uint, left: c_uint) -> *mut u8,
     pub chunksize: unsafe fn() -> u32,
     pub compare256: unsafe fn(src0: *const u8, src1: *const u8) -> u32,
     pub crc32: unsafe fn(crc: u32, buf: *const u8, len: usize) -> u32,

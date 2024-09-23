@@ -140,30 +140,6 @@ unsafe fn GET_CHUNK_MAG(buf: *mut u8, chunk_rem: &mut u32, dist: u32) -> chunk_t
 
 #[inline]
 #[target_feature(enable = "avx2")]
-unsafe fn halfchunkmemset_2(from: *mut u8, chunk: &mut halfchunk_t) {
-    let mut tmp: i16 = 0;
-    copy_nonoverlapping(from, &raw mut tmp as *mut u8, size_of_val(&tmp));
-    *chunk = _mm_set1_epi16(tmp);
-}
-
-#[inline]
-#[target_feature(enable = "avx2")]
-unsafe fn halfchunkmemset_4(from: *mut u8, chunk: &mut halfchunk_t) {
-    let mut tmp: i32 = 0;
-    copy_nonoverlapping(from, &raw mut tmp as *mut u8, size_of_val(&tmp));
-    *chunk = _mm_set1_epi32(tmp);
-}
-
-#[inline]
-#[target_feature(enable = "avx2")]
-unsafe fn halfchunkmemset_8(from: *mut u8, chunk: &mut halfchunk_t) {
-    let mut tmp: i64 = 0;
-    copy_nonoverlapping(from, &raw mut tmp as *mut u8, size_of_val(&tmp));
-    *chunk = _mm_set1_epi64x(tmp);
-}
-
-#[inline]
-#[target_feature(enable = "avx2")]
 unsafe fn loadhalfchunk(s: *const u8, chunk: &mut halfchunk_t) {
     *chunk = _mm_loadu_si128(s as *const __m128i);
 }
@@ -176,10 +152,10 @@ unsafe fn storehalfchunk(out: *mut u8, chunk: &mut halfchunk_t) {
 
 #[inline]
 #[target_feature(enable = "avx2")]
-unsafe fn halfchunk2whole(chunk: halfchunk_t) -> chunk_t {
+unsafe fn halfchunk2whole(chunk: &mut halfchunk_t) -> chunk_t {
     /* We zero extend mostly to appease some memory sanitizers. These bytes are ultimately
      * unlikely to be actually written or read from */
-    _mm256_zextsi128_si256(chunk)
+    _mm256_zextsi128_si256(*chunk)
 }
 
 #[inline]
@@ -202,4 +178,4 @@ chunkunroll_tpl!(#[target_feature(enable = "avx2")] chunkunroll_avx2);
 halfchunkcopy_tpl!(#[target_feature(enable = "avx2")] HALFCHUNKCOPY);
 chunkset_tpl!(#[target_feature(enable = "avx2")] chunksize_avx2, chunkcopy_avx2, chunkmemset_avx2, chunkmemset_safe_avx2,
               [2 => chunkmemset_2, 4 => chunkmemset_4, 8 => chunkmemset_8, 16 => chunkmemset_16], HALFCHUNKCOPY);
-inffast_tpl!($, #[target_feature(enable = "avx2")] inflate_fast_avx2, chunkcopy_avx2, chunkunroll_avx2, chunkmemset_avx2, chunkmemset_safe_avx2);
+inffast_tpl!($, #[target_feature(enable = "avx2")] inflate_fast_avx2, chunkcopy_avx2, chunkunroll_avx2, chunkmemset_avx2);

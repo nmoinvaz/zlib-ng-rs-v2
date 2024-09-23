@@ -28,7 +28,7 @@ pub struct functable_s {
     pub force_init: unsafe fn(),
     pub adler32: unsafe fn(adler: u32, buf: *const u8, len: usize) -> u32,
     pub adler32_fold_copy: unsafe fn(adler: u32, dst: *mut u8, src: *const u8, len: usize) -> u32,
-    pub chunkmemset_safe: unsafe fn(out: *mut u8, dist: c_uint, len: c_uint, left: c_uint) -> *mut u8,
+    pub chunkmemset_safe: unsafe fn(out: *mut u8, from: *mut u8, len: c_uint, left: c_uint) -> *mut u8,
     pub chunksize: unsafe fn() -> u32,
     pub compare256: unsafe fn(src0: *const u8, src1: *const u8) -> u32,
     pub crc32: unsafe fn(crc: u32, buf: *const u8, len: usize) -> u32,
@@ -304,9 +304,9 @@ unsafe fn adler32_fold_copy_stub(adler: u32, dst: *mut u8, src: *const u8, len: 
 }
 
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
-unsafe fn chunkmemset_safe_stub(out: *mut u8, dist: c_uint, len: c_uint, left: c_uint) -> *mut u8 {
+unsafe fn chunkmemset_safe_stub(out: *mut u8, from: *mut u8, len: c_uint, left: c_uint) -> *mut u8 {
     init_functable();
-    (functable.chunkmemset_safe)(out, dist, len, left)
+    (functable.chunkmemset_safe)(out, from, len, left)
 }
 
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
