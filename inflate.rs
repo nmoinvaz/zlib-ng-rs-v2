@@ -109,7 +109,6 @@ pub struct inflate_state {
     pub havedict: c_int,        /* true if dictionary provided */
     pub flags: c_int,           /* gzip header method and flags, 0 if zlib, or
                                    -1 if raw or no header yet */
-    pub dmax: c_uint,           /* zlib header max distance (inflate_strict) */
     pub check: c_ulong,         /* protected copy of check value */
     pub total: c_ulong,         /* protected copy of output count */
     pub head: gz_headerp,       /* where to save gzip header information */
@@ -149,11 +148,15 @@ pub struct inflate_state {
     pub lens: [u16; 320],  /* temporary storage for code lengths */
     pub work: [u16; 288],  /* work area for code table building */
     pub codes: [code; ENOUGH],  /* space for code tables */
-    pub sane: c_int,            /* if false, allow invalid distance too far */
     pub back: c_int,            /* bits back of last unprocessed length/lit */
     pub was: c_uint,            /* initial length of match */
     pub chunksize: u32,         /* size of memory copying chunk */
     pub alloc_bufs: *mut inflate_allocs, /* struct for handling memory allocations */
+
+    #[cfg(feature = "inflate_strict")]
+    pub dmax: c_uint,           /* zlib header max distance (inflate_strict) */
+    #[cfg(feature = "inflate_allow_invalid_distance_toofar_arrr")]
+    pub sane: c_int,            /* if false, allow invalid distance too far */
     #[cfg(feature = "s390_dfltcc_inflate")]
     pub arch: arch_inflate_state, /* architecture-specific extensions */
     #[cfg(all(target_env = "msvc", any(target_arch = "x86", target_arch = "arm")))]
@@ -225,15 +228,21 @@ pub unsafe extern "C" fn inflateResetKeep(strm: *mut z_stream) -> i32 {
     (*state).last = 0;
     (*state).havedict = 0;
     (*state).flags = -1;
-    (*state).dmax = 32768;
     (*state).head = null_mut();
     (*state).hold = 0;
     (*state).bits = 0;
     (*state).next = &raw mut (*state).codes as *mut code;
     (*state).distcode = (*state).next;
     (*state).lencode = (*state).next;
-    (*state).sane = 1;
     (*state).back = -1;
+    #[cfg(feature = "inflate_strict")]
+    {
+        (*state).dmax = 32768;
+    }
+    #[cfg(feature = "inflate_allow_invalid_distance_toofar_arrr")]
+    {
+        (*state).sane = 1;
+    }
     INFLATE_RESET_KEEP_HOOK!(strm); /* hook for IBM Z DFLTCC */
     Tracev!("inflate: reset\n");
     Z_OK
@@ -728,7 +737,10 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                     SET_BAD!(state, strm, c"invalid window size");
                     continue;
                 }
-                (*state).dmax = 1 << len;
+                #[cfg(feature = "inflate_strict")]
+                {
+                    (*state).dmax = 1 << len;
+                }
                 (*state).flags = 0; /* indicate zlib header */
                 Tracev!("inflate:   zlib header ok\n");
                 (*state).check = ADLER32_INITIAL_VALUE as c_ulong;
@@ -1296,12 +1308,12 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                 if (*state).offset > copy { /* copy from window */
                     copy = (*state).offset - copy;
                     if copy > (*state).whave {
-                        if (*state).sane != 0 {
-                            SET_BAD!(state, strm, c"invalid distance too far back");
-                            continue;
-                        }
                         #[cfg(feature = "inflate_allow_invalid_distance_toofar_arrr")]
                         {
+                            if (*state).sane != 0 {
+                                SET_BAD!(state, strm, c"invalid distance too far back");
+                                continue;
+                            }
                             Trace!("inflate.rs too far\n");
                             copy -= (*state).whave;
                             copy = MIN!(copy, (*state).length);
@@ -1319,8 +1331,12 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                             if (*state).length == 0 {
                                 (*state).mode = LEN;
                             }
-                            continue;
                         }
+                        #[cfg(not(feature = "inflate_allow_invalid_distance_toofar_arrr"))]
+                        {
+                            SET_BAD!(state, strm, c"invalid distance too far back");
+                        }
+                        continue;
                     }
                     if copy > (*state).wnext {
                         copy -= (*state).wnext;
@@ -1707,20 +1723,19 @@ pub unsafe extern "C" fn inflateCopy(dest: *mut z_stream, source: *mut z_stream)
 #[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("inflateUndermine")))]
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_inflateUndermine")))]
 pub unsafe extern "C" fn inflateUndermine(strm: *mut z_stream, subvert: i32) -> i32 {
-    let state: *mut inflate_state;
-
-    if inflateStateCheck(strm) {
-        return Z_STREAM_ERROR;
-    }
-    state = (*strm).state as *mut inflate_state;
     #[cfg(feature = "inflate_allow_invalid_distance_toofar_arrr")]
     {
+        let state: *mut inflate_state;
+
+        if inflateStateCheck(strm) {
+            return Z_STREAM_ERROR;
+        }
+        state = (*strm).state as *mut inflate_state;
         (*state).sane = (subvert == 0) as c_int;
         Z_OK
     }
     #[cfg(not(feature = "inflate_allow_invalid_distance_toofar_arrr"))]
     {
-        (*state).sane = 1;
         Z_DATA_ERROR
     }
 }
