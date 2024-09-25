@@ -56,6 +56,7 @@ pub unsafe extern "C" fn inflateBackInit(strm: *mut z_stream, windowBits: i32, w
     (*strm).state = state as *mut internal_state;
     (*state).wbits = windowBits as c_uint;
     (*state).wsize = 1 << windowBits;
+    (*state).wbufsize = 1 << windowBits;
     (*state).window = window;
     (*state).wnext = 0;
     (*state).whave = 0;
