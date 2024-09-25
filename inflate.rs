@@ -109,9 +109,12 @@ pub struct inflate_state {
     pub havedict: c_int,        /* true if dictionary provided */
     pub flags: c_int,           /* gzip header method and flags, 0 if zlib, or
                                    -1 if raw or no header yet */
+    pub was: c_uint,            /* initial length of match, for inflateMark */
     pub check: c_ulong,         /* protected copy of check value */
     pub total: c_ulong,         /* protected copy of output count */
     pub head: gz_headerp,       /* where to save gzip header information */
+    pub back: c_int,            /* bits back of last unprocessed length/lit */
+
         /* sliding window */
     pub wbits: c_uint,          /* log base 2 of requested window size */
     pub wsize: u32,             /* window size or zero if not using window */
@@ -119,39 +122,37 @@ pub struct inflate_state {
     pub whave: u32,             /* valid bytes in the window */
     pub wnext: u32,             /* window write index */
     pub window: *mut c_uchar,   /* allocated sliding window, if needed */
-    #[cfg(all(target_env = "msvc", any(target_arch = "x86", target_arch = "arm")))]
-    pub padding: u32,
-    #[cfg(not(all(target_env = "msvc", any(target_arch = "x86", target_arch = "arm"))))]
-    pub padding: [u32; 2],
-
-    pub crc_align: align16,
-    pub crc_fold: crc32_fold,
+    pub chunksize: u32,         /* size of memory copying chunk */
 
         /* bit accumulator */
     pub hold: u32,              /* input bit accumulator */
     pub bits: c_uint,           /* number of bits in "in" */
+        /* fixed and dynamic code tables */
+    pub lenbits: c_uint,        /* index bits for lencode */
+    pub lencode: *const code,   /* starting table for length/literal codes */
+    pub distcode: *const code,  /* starting table for distance codes */
+    pub distbits: c_uint,       /* index bits for distcode */
         /* for string and stored block copying */
     pub length: u32,            /* literal or length of data to copy */
     pub offset: c_uint,         /* distance back to copy string from */
         /* for table and code decoding */
     pub extra: c_uint,          /* extra bits needed */
-        /* fixed and dynamic code tables */
-    pub lencode: *const code,   /* starting table for length/literal codes */
-    pub distcode: *const code,  /* starting table for distance codes */
-    pub lenbits: c_uint,        /* index bits for lencode */
-    pub distbits: c_uint,       /* index bits for distcode */
         /* dynamic table building */
     pub ncode: c_uint,          /* number of code length code lengths */
     pub nlen: c_uint,           /* number of length code lengths */
     pub ndist: c_uint,          /* number of distance code lengths */
     pub have: u32,              /* number of code lengths in lens[] */
     pub next: *mut code,        /* next available space in codes[] */
-    pub lens: [u16; 320],  /* temporary storage for code lengths */
-    pub work: [u16; 288],  /* work area for code table building */
+
+    #[cfg(all(target_env = "msvc", any(target_arch = "x86", target_arch = "arm")))]
+    pub padding: [u32; 2],
+    pub crc_align: align16,
+    pub crc_fold: crc32_fold,
+
+    pub lens: [u16; 320],       /* temporary storage for code lengths */
+    pub work: [u16; 288],       /* work area for code table building */
     pub codes: [code; ENOUGH],  /* space for code tables */
-    pub back: c_int,            /* bits back of last unprocessed length/lit */
-    pub was: c_uint,            /* initial length of match */
-    pub chunksize: u32,         /* size of memory copying chunk */
+
     pub alloc_bufs: *mut inflate_allocs, /* struct for handling memory allocations */
 
     #[cfg(feature = "inflate_strict")]
