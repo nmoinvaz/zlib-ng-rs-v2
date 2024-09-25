@@ -170,6 +170,6 @@ unsafe fn GET_CHUNK_MAG(buf: *mut u8, chunk_rem: &mut u32, dist: u32) -> chunk_t
 
 chunkcopy_tpl!(chunkcopy_neon);
 chunkunroll_tpl!(chunkunroll_neon);
-chunkset_tpl!(chunksize_neon, chunkcopy_neon, chunkmemset_neon, chunkmemset_safe_neon,
+chunkset_tpl!(false, chunksize_neon, chunkcopy_neon, chunkmemset_neon, chunkmemset_safe_neon,
               [2 => chunkmemset_2, 4 => chunkmemset_4, 8 => chunkmemset_8]);
-inffast_tpl!($, inflate_fast_neon, chunkcopy_neon, chunkunroll_neon, chunkmemset_neon);
+inffast_tpl!($, false, inflate_fast_neon, chunkcopy_neon, chunkunroll_neon, chunkmemset_neon);
