@@ -27,6 +27,7 @@ pub struct x86_cpu_features {
     pub has_avx512vl: c_int,
     pub has_avx512_common: c_int, // Enabled when AVX512(F,DQ,BW,VL) are all enabled.
     pub has_avx512vnni: c_int,
+    pub has_bmi2: c_int,
     pub has_sse2: c_int,
     pub has_ssse3: c_int,
     pub has_sse42: c_int,
@@ -71,6 +72,8 @@ pub unsafe fn x86_check_features(features: *mut x86_cpu_features) {
             (*features).has_avx2 = (ebx & 0x20) as c_int;
         }
 
+        (*features).has_bmi2 = (ebx & 0x8) as c_int;
+
         // check AVX512 bits if the OS supports saving ZMM registers
         if (*features).has_os_save_zmm != 0 {
             (*features).has_avx512f = (ebx & 0x00010000) as c_int;
@@ -82,7 +85,7 @@ pub unsafe fn x86_check_features(features: *mut x86_cpu_features) {
                 (*features).has_avx512vl = (ebx & 0x80000000) as c_int;
             }
             (*features).has_avx512_common = ((*features).has_avx512f != 0 && (*features).has_avx512dq != 0 && (*features).has_avx512bw != 0 &&
-                (*features).has_avx512vl != 0) as c_int;
+                (*features).has_avx512vl != 0 && (*features).has_bmi2 != 0) as c_int;
             (*features).has_avx512vnni = (ecx & 0x800) as c_int;
         }
     }

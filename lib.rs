@@ -62,12 +62,18 @@ mod arm_features;
 #[cfg(feature = "arm_features")]
 #[path = "arch/arm/arm_functions.rs"]
 mod arm_functions;
+#[cfg(feature = "x86_avx2")]
+#[path = "arch/x86/avx2_tables.rs"]
+mod avx2_tables;
 #[cfg(any(feature = "arm_neon", feature = "x86_avx2", feature = "x86_ssse3"))]
 #[path = "arch/generic/chunk_permute_table.rs"]
 mod chunk_permute_table;
 #[cfg(feature = "x86_avx2")]
 #[path = "arch/x86/chunkset_avx2.rs"]
 mod chunkset_avx2;
+#[cfg(feature = "x86_avx512")]
+#[path = "arch/x86/chunkset_avx512.rs"]
+mod chunkset_avx512;
 #[path = "arch/generic/chunkset_c.rs"]
 mod chunkset_c;
 #[cfg(feature = "arm_neon")]
