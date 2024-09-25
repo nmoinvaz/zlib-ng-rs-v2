@@ -2,7 +2,7 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-use crate::chunk_permute_table::*;
+use crate::avx2_tables::*;
 use crate::chunkset_tpl::*;
 use crate::inffast_tpl::*;
 use crate::inflate::{inflate_mode::*, *};
@@ -18,44 +18,6 @@ use core::ptr::copy_nonoverlapping;
 
 type chunk_t = __m256i;
 type halfchunk_t = __m128i;
-
-/* Populate don't cares so that this is a direct lookup (with some indirection into the permute table), because dist can
- * never be 0 - 2, we'll start with an offset, subtracting 3 from the input */
-static perm_idx_lut: [lut_rem_pair; 29] = [
-    pair(0, 2),                 /* 3 */
-    pair(0, 0),                 /* don't care */
-    pair(1 * 32, 2),            /* 5 */
-    pair(2 * 32, 2),            /* 6 */
-    pair(3 * 32, 4),            /* 7 */
-    pair(0 * 32, 0),            /* don't care */
-    pair(4 * 32, 5),            /* 9 */
-    pair(5 * 32, 22),           /* 10 */
-    pair(6 * 32, 21),           /* 11 */
-    pair(7 * 32, 20),           /* 12 */
-    pair(8 * 32, 6),            /* 13 */
-    pair(9 * 32, 4),            /* 14 */
-    pair(10 * 32, 2),           /* 15 */
-    pair(0 * 32, 0),            /* don't care */
-    pair(11 * 32, 15),          /* 17 */
-    pair(11 * 32 + 16, 14),     /* 18 */
-    pair(11 * 32 + 16 * 2, 13), /* 19 */
-    pair(11 * 32 + 16 * 3, 12), /* 20 */
-    pair(11 * 32 + 16 * 4, 11), /* 21 */
-    pair(11 * 32 + 16 * 5, 10), /* 22 */
-    pair(11 * 32 + 16 * 6, 9),  /* 23 */
-    pair(11 * 32 + 16 * 7, 8),  /* 24 */
-    pair(11 * 32 + 16 * 8, 7),  /* 25 */
-    pair(11 * 32 + 16 * 9, 6),  /* 26 */
-    pair(11 * 32 + 16 * 10, 5), /* 27 */
-    pair(11 * 32 + 16 * 11, 4), /* 28 */
-    pair(11 * 32 + 16 * 12, 3), /* 29 */
-    pair(11 * 32 + 16 * 13, 2), /* 30 */
-    pair(11 * 32 + 16 * 14, 1)  /* 31 */
-];
-
-static half_rem_vals: [u16; 13] = [
-    1, 0, 1, 4, 2, 0, 7, 6, 5, 4, 3, 2, 1
-];
 
 #[inline]
 #[target_feature(enable = "avx2")]
@@ -176,6 +138,6 @@ unsafe fn GET_HALFCHUNK_MAG(buf: *mut u8, chunk_rem: &mut u32, dist: u32) -> hal
 chunkcopy_tpl!(#[target_feature(enable = "avx2")] chunkcopy_avx2);
 chunkunroll_tpl!(#[target_feature(enable = "avx2")] chunkunroll_avx2);
 halfchunkcopy_tpl!(#[target_feature(enable = "avx2")] HALFCHUNKCOPY);
-chunkset_tpl!(#[target_feature(enable = "avx2")] chunksize_avx2, chunkcopy_avx2, chunkmemset_avx2, chunkmemset_safe_avx2,
+chunkset_tpl!(false, #[target_feature(enable = "avx2")] chunksize_avx2, chunkcopy_avx2, chunkmemset_avx2, chunkmemset_safe_avx2,
               [2 => chunkmemset_2, 4 => chunkmemset_4, 8 => chunkmemset_8, 16 => chunkmemset_16], HALFCHUNKCOPY);
-inffast_tpl!($, #[target_feature(enable = "avx2")] inflate_fast_avx2, chunkcopy_avx2, chunkunroll_avx2, chunkmemset_avx2);
+inffast_tpl!($, false, #[target_feature(enable = "avx2")] inflate_fast_avx2, chunkcopy_avx2, chunkunroll_avx2, chunkmemset_avx2);
