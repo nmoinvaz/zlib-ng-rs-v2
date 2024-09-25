@@ -54,14 +54,20 @@ pub unsafe extern "C" fn inflateBackInit(strm: *mut z_stream, windowBits: i32, w
     Tracev!("inflate: allocated\n");
 
     (*strm).state = state as *mut internal_state;
-    (*state).dmax = 32768;
     (*state).wbits = windowBits as c_uint;
     (*state).wsize = 1 << windowBits;
     (*state).window = window;
     (*state).wnext = 0;
     (*state).whave = 0;
-    (*state).sane = 1;
     (*state).chunksize = FUNCTABLE_CALL!(chunksize)();
+    #[cfg(feature = "inflate_strict")]
+    {
+        (*state).dmax = 32768;
+    }
+    #[cfg(feature = "inflate_allow_invalid_distance_toofar_arrr")]
+    {
+        (*state).sane = 1;
+    }
     Z_OK
 }
 

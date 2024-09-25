@@ -55,8 +55,6 @@ macro_rules! inffast_tpl {
             let beg: *mut c_uchar;      /* inflate()'s initial strm->next_out */
             let end: *mut c_uchar;      /* while out < end, enough space available */
             let safe: *mut c_uchar;     /* can use chunkcopy provided out < safe */
-            #[cfg(feature = "inflate_strict")]
-            let dmax: c_uint;                 /* maximum distance from zlib header */
             let wsize: c_uint;          /* window size or zero if not using window */
             let whave: c_uint;          /* valid bytes in the window */
             let wnext: c_uint;          /* window write index */
@@ -123,10 +121,6 @@ macro_rules! inffast_tpl {
             beg = out.wrapping_sub((start - (*strm).avail_out) as usize);
             end = out.wrapping_add(((*strm).avail_out - (INFLATE_FAST_MIN_LEFT - 1)) as usize);
             safe = out.wrapping_add((*strm).avail_out as usize);
-            #[cfg(feature = "inflate_strict")]
-            {
-                dmax = (*state).dmax;
-            }
             wsize = (*state).wsize;
             whave = (*state).whave;
             wnext = (*state).wnext;
@@ -195,7 +189,7 @@ macro_rules! inffast_tpl {
                                 op &= MAX_BITS as c_uint; /* number of extra bits */
                                 dist += BITS!(op) as c_uint;
                                 #[cfg(feature = "inflate_strict")]
-                                if dist > dmax {
+                                if dist > (*state).dmax {
                                     SET_BAD!(state, strm, c"invalid distance too far back");
                                     break 'decode;
                                 }
@@ -205,12 +199,12 @@ macro_rules! inffast_tpl {
                                 if dist > op { /* see if copy from window */
                                     op = dist - op; /* distance back in window */
                                     if op > whave {
-                                        if (*state).sane != 0 {
-                                            SET_BAD!(state, strm, c"invalid distance too far back");
-                                            break 'decode;
-                                        }
                                         #[cfg(feature = "inflate_allow_invalid_distance_toofar_arrr")]
                                         {
+                                            if (*state).sane != 0 {
+                                                SET_BAD!(state, strm, c"invalid distance too far back");
+                                                break 'decode;
+                                            }
                                             if len <= op - whave {
                                                 loop {
                                                     *out = 0;
@@ -244,6 +238,11 @@ macro_rules! inffast_tpl {
                                                 }
                                                 break 'dolen;
                                             }
+                                        }
+                                        #[cfg(not(feature = "inflate_allow_invalid_distance_toofar_arrr"))]
+                                        {
+                                            SET_BAD!(state, strm, c"invalid distance too far back");
+                                            break 'decode;
                                         }
                                     }
                                     from = window;
