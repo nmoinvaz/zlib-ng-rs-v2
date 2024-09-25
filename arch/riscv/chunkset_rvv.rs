@@ -137,6 +137,6 @@ unsafe fn chunkcopy_rvv(mut out: *mut u8, mut from: *const u8, mut len: c_uint) 
 
 chunkunroll_tpl!(chunkunroll_rvv);
 get_chunk_mag_tpl!();
-chunkset_tpl!(chunksize_rvv, chunkcopy_rvv, chunkmemset_rvv, chunkmemset_safe_rvv,
+chunkset_tpl!(false, chunksize_rvv, chunkcopy_rvv, chunkmemset_rvv, chunkmemset_safe_rvv,
               [2 => chunkmemset_2, 4 => chunkmemset_4, 8 => chunkmemset_8]);
-inffast_tpl!($, inflate_fast_rvv, chunkcopy_rvv, chunkunroll_rvv, chunkmemset_rvv);
+inffast_tpl!($, false, inflate_fast_rvv, chunkcopy_rvv, chunkunroll_rvv, chunkmemset_rvv);

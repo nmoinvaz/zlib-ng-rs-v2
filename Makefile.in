@@ -85,6 +85,7 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	arch/generic/chunk_permute_table.rs \
 	arch/generic/chunkset_c.rs \
 	arch/x86/chunkset_avx2.rs \
+	arch/x86/chunkset_avx512.rs \
 	arch/arm/chunkset_neon.rs \
 	arch/power/chunkset_power8.rs \
 	arch/x86/chunkset_sse2.rs \

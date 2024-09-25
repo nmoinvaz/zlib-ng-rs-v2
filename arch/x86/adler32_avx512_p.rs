@@ -5,7 +5,7 @@ use core::arch::x86_64::*;
 
 /* Written because *_add_epi32(a) sets off ubsan */
 #[inline]
-#[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl")]
+#[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi2")]
 pub fn _mm512_reduce_add_epu32(x: __m512i) -> u32 {
     let a: __m256i = _mm512_extracti64x4_epi64(x, 1);
     let b: __m256i = _mm512_extracti64x4_epi64(x, 0);
@@ -24,7 +24,7 @@ pub fn _mm512_reduce_add_epu32(x: __m512i) -> u32 {
 }
 
 #[inline]
-#[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl")]
+#[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi2")]
 pub fn partial_hsum(x: __m512i) -> u32 {
     /* We need a permutation vector to extract every other integer. The
      * rest are going to be zeros. Marking this const so the compiler stands

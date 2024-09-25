@@ -536,7 +536,7 @@ check_avx512_intrinsics() {
 use std::arch::x86::*;
 #[cfg(target_arch = "x86_64")]
 use std::arch::x86_64::*;
-#[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl")]
+#[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi2")]
 #[no_mangle]
 pub fn f(y: __m512i) -> __m512i {
     let x = _mm512_set1_epi8(2);
@@ -560,7 +560,7 @@ check_avx512vnni_intrinsics() {
 use std::arch::x86::*;
 #[cfg(target_arch = "x86_64")]
 use std::arch::x86_64::*;
-#[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,avx512vnni")]
+#[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,avx512vnni,bmi2")]
 #[no_mangle]
 pub fn f(x: __m512i, y: __m512i) -> __m512i {
     let z = _mm512_setzero_epi32();

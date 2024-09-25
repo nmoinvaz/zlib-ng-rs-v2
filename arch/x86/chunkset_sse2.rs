@@ -51,6 +51,6 @@ unsafe fn storechunk(out: *mut u8, chunk: &mut chunk_t) {
 chunkcopy_tpl!(#[target_feature(enable = "sse2")] chunkcopy_sse2);
 chunkunroll_tpl!(#[target_feature(enable = "sse2")] chunkunroll_sse2);
 get_chunk_mag_tpl!();
-chunkset_tpl!(#[target_feature(enable = "sse2")] chunksize_sse2, chunkcopy_sse2, chunkmemset_sse2, chunkmemset_safe_sse2,
+chunkset_tpl!(false, #[target_feature(enable = "sse2")] chunksize_sse2, chunkcopy_sse2, chunkmemset_sse2, chunkmemset_safe_sse2,
               [2 => chunkmemset_2, 4 => chunkmemset_4, 8 => chunkmemset_8]);
-inffast_tpl!($, #[target_feature(enable = "sse2")] inflate_fast_sse2, chunkcopy_sse2, chunkunroll_sse2, chunkmemset_sse2);
+inffast_tpl!($, false, #[target_feature(enable = "sse2")] inflate_fast_sse2, chunkcopy_sse2, chunkunroll_sse2, chunkmemset_sse2);
