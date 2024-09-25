@@ -121,7 +121,7 @@ pub(crate) use halfchunkcopy_tpl;
 
 /* The last argument is only for chunks that have a half chunk type. */
 macro_rules! chunkset_tpl {
-    ($(#[$target:meta])* $CHUNKSIZE:ident, $CHUNKCOPY:ident, $CHUNKMEMSET:ident, $CHUNKMEMSET_SAFE:ident,
+    ($HAVE_MASKED_READWRITE:tt, $(#[$target:meta])* $CHUNKSIZE:ident, $CHUNKCOPY:ident, $CHUNKMEMSET:ident, $CHUNKMEMSET_SAFE:ident,
      [$($dist:literal => $chunkmemset:ident),*] $(, $HALFCHUNKCOPY:ident)?) => {
         /* Returns the chunk size */
         $(#[$target])*
@@ -150,6 +150,15 @@ macro_rules! chunkset_tpl {
              * always needed to be handled here or if we're just now seeing it because we are
              * dispatching to this function, more */
             if sdist < 0 && dist < len as u64 {
+                if cfg!($HAVE_MASKED_READWRITE) {
+                    /* We can still handle this case if we can mitigate over writing _and_ we
+                     * fit the entirety of the copy length with one load */
+                    if len as usize <= size_of::<chunk_t>() {
+                        /* Tempting to add a goto to the block below but hopefully most compilers
+                         * collapse these identical code segments as one label to jump to */
+                        return $CHUNKCOPY(out, from, len);
+                    }
+                }
                 /* Here the memmove semantics match perfectly, as when this happens we are
                  * effectively sliding down the contents of memory by dist bytes */
                 core::ptr::copy(from, out, len as usize);
@@ -165,7 +174,7 @@ macro_rules! chunkset_tpl {
 
             'rem_bytes: {
                 $(
-                    /* Only AVX2 as there's 128 bit vectors and 256 bit. We allow for shorter vector
+                    /* Only AVX2+ as there's 128 bit vectors and 256 bit. We allow for shorter vector
                      * lengths because they serve to allow more cases to fall into chunkcopy, as the
                      * distance of the shorter length is still deemed a safe distance. We rewrite this
                      * here rather than calling the ssse3 variant directly now because doing so required
@@ -180,11 +189,10 @@ macro_rules! chunkset_tpl {
                         if (dist % 2) != 0 || dist == 6 {
                             let mut halfchunk_load: halfchunk_t = GET_HALFCHUNK_MAG(from, &mut chunk_mod, dist as c_uint);
 
-                            adv_amount = size_of::<halfchunk_t>() as u32 - chunk_mod;
                             if len as usize == size_of::<halfchunk_t>() {
                                 storehalfchunk(out, &mut halfchunk_load);
-                                len -= adv_amount;
-                                out = out.add(adv_amount as usize);
+                                len -= size_of::<halfchunk_t>() as c_uint;
+                                out = out.add(size_of::<halfchunk_t>());
                             }
 
                             chunk_load = halfchunk2whole(&mut halfchunk_load);
@@ -219,7 +227,10 @@ macro_rules! chunkset_tpl {
             }
 
             if len != 0 {
+                #[cfg(not($HAVE_MASKED_READWRITE))]
                 copy_nonoverlapping(&raw const chunk_load as *const u8, out, len as usize);
+                #[cfg($HAVE_MASKED_READWRITE)]
+                storechunk_mask(out, gen_mask(len), &mut chunk_load);
                 out = out.add(len as usize);
             }
 
@@ -242,6 +253,7 @@ macro_rules! chunkset_tpl {
                     left -= 1;
                 }
             }
+            #[cfg(not($HAVE_MASKED_READWRITE))]
             if UNLIKELY((left as usize) < size_of::<chunk_t>()) {
                 while len > 0 {
                     *out = *from;
@@ -262,27 +274,31 @@ macro_rules! chunkset_tpl {
 
         #[inline]
         $(#[$target])*
-        unsafe fn CHUNKCOPY_SAFE(mut out: *mut u8, mut from: *mut u8, mut len: c_uint, safe: *mut u8) -> *mut u8 {
+        #[allow(unused_mut)]
+        unsafe fn CHUNKCOPY_SAFE(mut out: *mut u8, mut from: *mut u8, mut len: u64, safe: *mut u8) -> *mut u8 {
             if out == from {
                 return out.wrapping_add(len as usize);
             }
 
             let safelen: u64 = (safe as isize).wrapping_sub(out as isize) as u64;
-            len = MIN!(len, safelen as c_uint);
+            len = MIN!(len, safelen);
 
-            let from_dist: u64 = (safe as isize).wrapping_sub(from as isize).unsigned_abs() as u64;
-            if UNLIKELY(from_dist < size_of::<chunk_t>() as u64 || safelen < size_of::<chunk_t>() as u64) {
-                while len != 0 {
-                    len -= 1;
-                    *out = *from;
-                    out = out.add(1);
-                    from = from.add(1);
+            #[cfg(not($HAVE_MASKED_READWRITE))]
+            {
+                let from_dist: u64 = (safe as isize).wrapping_sub(from as isize).unsigned_abs() as u64;
+                if UNLIKELY(from_dist < size_of::<chunk_t>() as u64 || safelen < size_of::<chunk_t>() as u64) {
+                    while len != 0 {
+                        len -= 1;
+                        *out = *from;
+                        out = out.add(1);
+                        from = from.add(1);
+                    }
+
+                    return out;
                 }
-
-                return out;
             }
 
-            $CHUNKMEMSET(out, from, len)
+            $CHUNKMEMSET(out, from, len as c_uint)
         }
     };
 }
