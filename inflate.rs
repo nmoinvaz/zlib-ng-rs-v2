@@ -115,6 +115,7 @@ pub struct inflate_state {
         /* sliding window */
     pub wbits: c_uint,          /* log base 2 of requested window size */
     pub wsize: u32,             /* window size or zero if not using window */
+    pub wbufsize: u32,          /* real size of the allocated window buffer, including padding */
     pub whave: u32,             /* valid bytes in the window */
     pub wnext: u32,             /* window write index */
     pub window: *mut c_uchar,   /* allocated sliding window, if needed */
@@ -405,6 +406,7 @@ pub unsafe extern "C" fn inflateInit2(strm: *mut z_stream, windowBits: i32) -> i
     state = (*alloc_bufs).state;
     (*state).window = (*alloc_bufs).window;
     (*state).alloc_bufs = alloc_bufs;
+    (*state).wbufsize = INFLATE_ADJUST_WINDOW_SIZE!((1 << MAX_WBITS) + 64);
     Tracev!("inflate: allocated\n");
 
     (*strm).state = state as *mut internal_state;
