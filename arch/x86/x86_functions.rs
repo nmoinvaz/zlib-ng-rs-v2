@@ -37,6 +37,8 @@ pub use crate::slide_hash_avx2::slide_hash_avx2;
 pub use crate::adler32_avx512::adler32_avx512;
 #[cfg(feature = "x86_avx512")]
 pub use crate::adler32_avx512::adler32_fold_copy_avx512;
+#[cfg(feature = "x86_avx512")]
+pub use crate::chunkset_avx512::{chunkmemset_safe_avx512, chunksize_avx512, inflate_fast_avx512};
 #[cfg(feature = "x86_avx512vnni")]
 pub use crate::adler32_avx512_vnni::adler32_avx512_vnni;
 #[cfg(feature = "x86_avx512vnni")]
@@ -108,6 +110,9 @@ pub const native: crate::generic_functions::native_s = {
     {
         ft.adler32 = adler32_avx512;
         ft.adler32_fold_copy = adler32_fold_copy_avx512;
+        ft.chunkmemset_safe = chunkmemset_safe_avx512;
+        ft.chunksize = chunksize_avx512;
+        ft.inflate_fast = inflate_fast_avx512;
         // X86 - AVX512 (VNNI)
         #[cfg(all(feature = "x86_avx512vnni", target_feature = "avx512vnni"))]
         {
