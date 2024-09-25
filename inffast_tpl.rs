@@ -5,7 +5,7 @@
 
 /* The first argument is a dollar sign. */
 macro_rules! inffast_tpl {
-    ($d:tt, $(#[$target:meta])* $INFLATE_FAST:ident, $CHUNKCOPY:ident, $CHUNKUNROLL:ident, $CHUNKMEMSET:ident) => {
+    ($d:tt, $HAVE_MASKED_READWRITE:tt, $(#[$target:meta])* $INFLATE_FAST:ident, $CHUNKCOPY:ident, $CHUNKUNROLL:ident, $CHUNKMEMSET:ident) => {
         /*
            Decode literal, length, and distance codes and write out the resulting
            literal and match bytes until either not enough input or output is
@@ -255,7 +255,7 @@ macro_rules! inffast_tpl {
                                         from = from.wrapping_add((wsize - op) as usize);
                                         if op < len { /* some from end of window */
                                             len -= op;
-                                            out = CHUNKCOPY_SAFE(out, from, op, safe);
+                                            out = CHUNKCOPY_SAFE(out, from, op as u64, safe);
                                             from = window; /* more from start of window */
                                             op = wnext;
                                             /* This (rare) case can create a situation where
@@ -266,21 +266,21 @@ macro_rules! inffast_tpl {
                                     if op < len { /* still need some from output */
                                         len -= op;
                                         if !extra_safe {
-                                            out = CHUNKCOPY_SAFE(out, from, op, safe);
+                                            out = CHUNKCOPY_SAFE(out, from, op as u64, safe);
                                             out = $CHUNKUNROLL(out, &mut dist, &mut len);
-                                            out = CHUNKCOPY_SAFE(out, out.wrapping_sub(dist as usize), len, safe);
+                                            out = CHUNKCOPY_SAFE(out, out.wrapping_sub(dist as usize), len as u64, safe);
                                         } else {
                                             out = chunkcopy_safe(out, from, op as u64, safe);
                                             out = chunkcopy_safe(out, out.wrapping_sub(dist as usize), len as u64, safe);
                                         }
                                     } else {
-                                        if !extra_safe {
-                                            out = CHUNKCOPY_SAFE(out, from, len, safe);
-                                        } else {
+                                        if cfg!(not($HAVE_MASKED_READWRITE)) && extra_safe {
                                             out = chunkcopy_safe(out, from, len as u64, safe);
+                                        } else {
+                                            out = CHUNKCOPY_SAFE(out, from, len as u64, safe);
                                         }
                                     }
-                                } else if extra_safe {
+                                } else if cfg!(not($HAVE_MASKED_READWRITE)) && extra_safe {
                                     /* Whole reference is in range of current output. */
                                     out = chunkcopy_safe(out, out.wrapping_sub(dist as usize), len as u64, safe);
                                 } else {
