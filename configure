@@ -246,7 +246,7 @@ if test -z "$uname"; then
   uname=$( (uname -s || echo unknown) 2>/dev/null)
 fi
 case "$uname" in
-Linux* | linux* | GNU | GNU/* | solaris*)
+Linux* | linux* | GNU | GNU/* | solaris* | Haiku)
            LDSHARED=${LDSHARED-"$CARGO rustc --crate-type cdylib"}
            LDSHAREDFLAGS="-Clinker=$BUILDDIR/ldshared-gcc -Clink-arg=-Wl,-soname,${LIBNAME}.so.${VER1}";;
 *BSD | *bsd* | DragonFly)
