@@ -279,7 +279,7 @@ macro_rules! inffast_tpl {
                                     if dist >= len || dist >= (*state).chunksize {
                                         out = chunkcopy_safe(out, out.wrapping_sub(dist as usize), len as u64, safe);
                                     } else {
-                                        out = $CHUNKMEMSET_SAFE(out, dist, len, (safe as isize).wrapping_sub(out as isize).wrapping_add(1) as c_uint);
+                                        out = $CHUNKMEMSET_SAFE(out, dist, len, (safe as isize).wrapping_sub(out as isize) as c_uint);
                                     }
                                 } else {
                                     /* Whole reference is in range of current output.  No range checks are
