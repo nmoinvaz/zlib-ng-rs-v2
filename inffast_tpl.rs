@@ -55,10 +55,10 @@ macro_rules! inffast_tpl {
             let beg: *mut c_uchar;      /* inflate()'s initial strm->next_out */
             let end: *mut c_uchar;      /* while out < end, enough space available */
             let safe: *mut c_uchar;     /* can use chunkcopy provided out < safe */
+            let window: *mut c_uchar;   /* allocated sliding window, if wsize != 0 */
             let wsize: c_uint;          /* window size or zero if not using window */
             let whave: c_uint;          /* valid bytes in the window */
             let wnext: c_uint;          /* window write index */
-            let window: *mut c_uchar;   /* allocated sliding window, if wsize != 0 */
 
             /* hold is a local copy of strm->hold. By default, hold satisfies the same
                invariants that strm->hold does, namely that (hold >> bits) == 0. This
@@ -97,18 +97,18 @@ macro_rules! inffast_tpl {
                with (1<<bits)-1 to drop those excess bits so that, on function exit, we
                keep the invariant that (state->hold >> state->bits) == 0.
             */
-            let mut hold: u64;          /* local strm->hold */
             let mut bits: c_uint;       /* local strm->bits */
-            let lcode: *const code;     /* local strm->lencode */
-            let dcode: *const code;     /* local strm->distcode */
+            let mut hold: u64;          /* local strm->hold */
             let lmask: c_uint;          /* mask for first level of length codes */
             let dmask: c_uint;          /* mask for first level of distance codes */
+            let lcode: *const code;     /* local strm->lencode */
+            let dcode: *const code;     /* local strm->distcode */
             let mut here: *const code;  /* retrieved table entry */
             let mut op: c_uint;         /* code bits, operation, extra bits, or */
                                         /*  window position, window bytes to copy */
             let mut len: c_uint;        /* match length, unused bytes */
-            let mut dist: c_uint;       /* match distance */
             let mut from: *mut c_uchar; /* where to copy match from */
+            let mut dist: c_uint;       /* match distance */
             let extra_safe: bool;       /* copy chunks safely in all cases */
 
             bit_macros!($d, hold, bits);
