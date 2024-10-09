@@ -381,8 +381,8 @@ pub unsafe fn free_inflate(strm: *mut z_stream) {
  */
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_inflateInit2")))]
 pub unsafe extern "C" fn inflateInit2(strm: *mut z_stream, windowBits: i32) -> i32 {
-    let ret: i32;
     let state: *mut inflate_state;
+    let ret: i32;
 
     /* Initialize functable */
     FUNCTABLE_INIT!();
@@ -652,6 +652,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
     let state: *mut inflate_state;
     let mut next: *const c_uchar; /* next input */
     let mut put: *mut c_uchar;  /* next output */
+    let mut from: *mut c_uchar; /* where to copy match bytes from */
     let mut have: c_uint;       /* available input */
     let mut left: c_uint;       /* available output */
     let mut hold: u32;          /* bit buffer */
@@ -659,7 +660,6 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
     let mut r#in: u32;          /* save starting available input */
     let mut out: u32;           /* save starting available output */
     let mut copy: c_uint;       /* number of stored or match bytes to copy */
-    let mut from: *mut c_uchar; /* where to copy match bytes from */
     let mut here: code;         /* current decoding table entry */
     let mut last: code;         /* parent table entry */
     let mut len: c_uint;        /* length to copy for repeats, bits to drop */
@@ -1601,12 +1601,12 @@ unsafe fn syncsearch(have: *mut u32, buf: *const u8, len: u32) -> u32 {
 #[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("inflateSync")))]
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_inflateSync")))]
 pub unsafe extern "C" fn inflateSync(strm: *mut z_stream) -> i32 {
-    let mut len: c_uint;              /* number of bytes to look at or looked at */
-    let flags: c_int;                 /* temporary to save header status */
+    let state: *mut inflate_state;
     let r#in: usize;                  /* temporary to save total_in */
     let out: usize;                   /* temporary to save total_out */
+    let mut len: c_uint;              /* number of bytes to look at or looked at */
+    let flags: c_int;                 /* temporary to save header status */
     let mut buf: [c_uchar; 4] = [0; 4]; /* to restore bit buffer to byte string */
-    let state: *mut inflate_state;
 
     /* check parameters */
     if inflateStateCheck(strm) {
