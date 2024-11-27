@@ -25,13 +25,13 @@ unsafe fn estimate(level: i32) {
         *uncompressed.add(j) = j as u8;
     }
 
-    for i in 0..MAX_LENGTH as z_size_t {
+    for i in 0..MAX_LENGTH as z_uintmax_t {
         let mut dest_len: z_uintmax_t = size_of_val(&dest) as z_uintmax_t;
 
         /* calculate actual output length */
-        estimate_len = compressBound(i as z_uintmax_t) as z_size_t;
+        estimate_len = compressBound(i) as z_size_t;
 
-        err = compress2(dest.as_mut_ptr(), &mut dest_len, uncompressed, i as z_uintmax_t, level);
+        err = compress2(dest.as_mut_ptr(), &mut dest_len, uncompressed, i, level);
         assert_eq!(err, Z_OK);
         assert!(estimate_len >= dest_len as z_size_t,
             "level: {}\nlength: {}", level, i);
