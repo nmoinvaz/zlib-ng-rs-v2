@@ -44,7 +44,7 @@ pub const native: crate::generic_functions::native_s = {
         }
     }
     // ARM - ACLE
-    #[cfg(all(feature = "arm_acle", target_feature = "crc"))]
+    #[cfg(feature = "arm_acle")]
     {
         ft.crc32 = crc32_acle;
     }
