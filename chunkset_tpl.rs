@@ -227,10 +227,7 @@ macro_rules! chunkset_tpl {
             }
 
             if len != 0 {
-                #[cfg(not($HAVE_MASKED_READWRITE))]
                 copy_nonoverlapping(&raw const chunk_load as *const u8, out, len as usize);
-                #[cfg($HAVE_MASKED_READWRITE)]
-                storechunk_mask(out, gen_mask(len), &mut chunk_load);
                 out = out.add(len as usize);
             }
 
