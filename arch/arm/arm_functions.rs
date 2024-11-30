@@ -3,7 +3,7 @@
  */
 
 #[cfg(feature = "arm_neon")]
-pub use crate::adler32_neon::adler32_neon;
+pub use crate::adler32_neon::{adler32_fold_copy_neon, adler32_neon};
 #[cfg(feature = "arm_neon")]
 pub use crate::chunkset_neon::{chunkmemset_safe_neon, chunksize_neon, inflate_fast_neon};
 #[cfg(all(feature = "arm_neon", feature = "have_builtin_ctzll"))]
@@ -32,6 +32,7 @@ pub const native: crate::generic_functions::native_s = {
     #[cfg(any(all(feature = "arm_neon", target_feature = "neon"), feature = "arm_nocheck_neon"))]
     {
         ft.adler32 = adler32_neon;
+        ft.adler32_fold_copy = adler32_fold_copy_neon;
         ft.chunkmemset_safe = chunkmemset_safe_neon;
         ft.chunksize = chunksize_neon;
         ft.inflate_fast = inflate_fast_neon;
