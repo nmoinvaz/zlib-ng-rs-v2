@@ -87,9 +87,11 @@ pub fn register(list: &mut Vec<Benchmark>) {
     #[cfg(not(feature = "disable_runtime_cpu_detection"))]
     {
         #[cfg(feature = "arm_neon")]
-        /* If we inline this copy for neon, the function would go here */
-        //BENCHMARK_ADLER32_COPY!(list, neon, adler32_neon, test_cpu_features.arm.has_neon);
-        BENCHMARK_ADLER32_BASELINE_COPY!(list, neon_copy_baseline, adler32_neon, test_cpu_features.arm.has_neon);
+        {
+            /* If we inline this copy for neon, the function would go here */
+            BENCHMARK_ADLER32_COPY!(list, neon, adler32_fold_copy_neon, test_cpu_features.arm.has_neon);
+            BENCHMARK_ADLER32_BASELINE_COPY!(list, neon_copy_baseline, adler32_neon, test_cpu_features.arm.has_neon);
+        }
 
         #[cfg(feature = "ppc_vmx")]
         //BENCHMARK_ADLER32_COPY!(list, vmx_inline_copy, adler32_fold_copy_vmx, test_cpu_features.power.has_altivec);
