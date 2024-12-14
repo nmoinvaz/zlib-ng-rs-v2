@@ -93,6 +93,7 @@ unsafe fn adler32_rvv_impl<const COPY: bool>(mut adler: u32, mut dst: *mut u8, m
         "bltu {cnt}, {nmax_limit}, 7f",
         "vsetvli zero, {vl}, e32, m4, ta, ma",
         "vremu.vx v8, v8, {base}",
+        "vremu.vx v4, v4, {base}",
         "li {cnt}, 0",
         "7:",
         "bgeu {left}, {block_size}, 2b",
@@ -161,9 +162,16 @@ unsafe fn adler32_rvv_impl<const COPY: bool>(mut adler: u32, mut dst: *mut u8, m
         options(nostack),
     );
 
-    sum2 = (sum2 as usize).wrapping_add((sum2_sum as u32 as usize).wrapping_add((adler as usize).wrapping_mul(len - left))) as u32;
+    let sum2_sum: u32 = sum2_sum as u32 % BASE;
 
-    adler = adler.wrapping_add(adler_sum as u32);
+    sum2 = (sum2 as usize).wrapping_add((sum2_sum as usize).wrapping_add((adler as usize).wrapping_mul((len - left) % BASE as usize))) as u32;
+
+    let adler_sum: u32 = adler_sum as u32 % BASE;
+
+    adler += adler_sum;
+
+    sum2 %= BASE;
+    adler %= BASE;
 
     while left != 0 {
         left -= 1;
