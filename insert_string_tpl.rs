@@ -25,16 +25,9 @@ pub const HASH_CALC_OFFSET: usize = 0;
 pub const HASH_CALC_MASK: u32 = HASH_MASK;
 macro_rules! HASH_CALC_READ {
     ($val:ident, $strstart:expr) => {
-        if $crate::zbuild::UNALIGNED_OK {
-            core::ptr::copy_nonoverlapping($strstart, &raw mut $val as *mut u8, size_of_val(&$val));
-            if cfg!(not(target_endian = "little")) {
-                $val = ZSWAP32!($val);
-            }
-        } else {
-            $val = *$strstart as u32
-                | (*$strstart.add(1) as u32) << 8
-                | (*$strstart.add(2) as u32) << 16
-                | (*$strstart.add(3) as u32) << 24;
+        core::ptr::copy_nonoverlapping($strstart, &raw mut $val as *mut u8, size_of_val(&$val));
+        if cfg!(not(target_endian = "little")) {
+            $val = ZSWAP32!($val);
         }
     };
 }
