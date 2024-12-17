@@ -71,17 +71,17 @@ macro_rules! match_tpl {
              * to find the next best match length.
              */
             offset = best_len - 1;
-            if OPTIMAL_CMP >= 32 && best_len as usize >= size_of::<u32>() {
+            if UNALIGNED_OK && best_len as usize >= size_of::<u32>() {
                 offset -= 2;
-                if OPTIMAL_CMP >= 64 && best_len as usize >= size_of::<u64>() {
+                if UNALIGNED64_OK && best_len as usize >= size_of::<u64>() {
                     offset -= 4;
                 }
             }
 
-            if OPTIMAL_CMP >= 64 {
+            if UNALIGNED_OK && UNALIGNED64_OK {
                 core::ptr::copy_nonoverlapping(scan, scan_start.as_mut_ptr(), size_of::<u64>());
                 core::ptr::copy_nonoverlapping(scan.add(offset as usize), scan_end.as_mut_ptr(), size_of::<u64>());
-            } else if OPTIMAL_CMP >= 32 {
+            } else if UNALIGNED_OK {
                 core::ptr::copy_nonoverlapping(scan, scan_start.as_mut_ptr(), size_of::<u32>());
                 core::ptr::copy_nonoverlapping(scan.add(offset as usize), scan_end.as_mut_ptr(), size_of::<u32>());
             } else {
@@ -147,7 +147,7 @@ macro_rules! match_tpl {
                  * that depend on those values. However the length of the match is limited to the
                  * lookahead, so the output of deflate is not affected by the uninitialized values.
                  */
-                if OPTIMAL_CMP >= 32 {
+                if UNALIGNED_OK {
                     if (best_len as usize) < size_of::<u32>() {
                         loop {
                             if zng_memcmp_2(mbase_end.wrapping_add(cur_match as usize), scan_end.as_ptr()) == 0 &&
@@ -156,7 +156,7 @@ macro_rules! match_tpl {
                             }
                             GOTO_NEXT_CHAIN!();
                         }
-                    } else if OPTIMAL_CMP >= 64 && best_len as usize >= size_of::<u64>() {
+                    } else if UNALIGNED64_OK && best_len as usize >= size_of::<u64>() {
                         loop {
                             if zng_memcmp_8(mbase_end.wrapping_add(cur_match as usize), scan_end.as_ptr()) == 0 &&
                                 zng_memcmp_8(mbase_start.wrapping_add(cur_match as usize), scan_start.as_ptr()) == 0 {
@@ -199,16 +199,16 @@ macro_rules! match_tpl {
                     }
 
                     offset = best_len - 1;
-                    if OPTIMAL_CMP >= 32 && best_len as usize >= size_of::<u32>() {
+                    if UNALIGNED_OK && best_len as usize >= size_of::<u32>() {
                         offset -= 2;
-                        if OPTIMAL_CMP >= 64 && best_len as usize >= size_of::<u64>() {
+                        if UNALIGNED64_OK && best_len as usize >= size_of::<u64>() {
                             offset -= 4;
                         }
                     }
 
-                    if OPTIMAL_CMP >= 64 {
+                    if UNALIGNED_OK && UNALIGNED64_OK {
                         core::ptr::copy_nonoverlapping(scan.add(offset as usize), scan_end.as_mut_ptr(), size_of::<u64>());
-                    } else if OPTIMAL_CMP >= 32 {
+                    } else if UNALIGNED_OK {
                         core::ptr::copy_nonoverlapping(scan.add(offset as usize), scan_end.as_mut_ptr(), size_of::<u32>());
                     } else {
                         scan_end[0] = *scan.add(offset as usize);
