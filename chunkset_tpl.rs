@@ -236,12 +236,12 @@ macro_rules! chunkset_tpl {
 
         $(#[$target])*
         pub unsafe fn $CHUNKMEMSET_SAFE(mut out: *mut u8, mut from: *mut u8, mut len: c_uint, left: c_uint) -> *mut u8 {
-            const align_mask: u32 = if !UNALIGNED_OK { 7 } else { 3 };
+            const align_mask: u32 = if OPTIMAL_CMP < 32 { 7 } else { 3 };
             let mut left: c_uint = left;
 
             len = MIN!(len, left);
 
-            if !UNALIGNED64_OK {
+            if OPTIMAL_CMP < 64 {
                 while out as usize & align_mask as usize != 0 && len > 0 {
                     *out = *from;
                     out = out.add(1);
