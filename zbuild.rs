@@ -177,3 +177,13 @@ pub const UNALIGNED_OK: bool = !cfg!(feature = "no_unaligned") && cfg!(any(targe
     all(target_arch = "powerpc64", target_endian = "little")));
 pub const UNALIGNED64_OK: bool = !cfg!(feature = "no_unaligned") && cfg!(any(target_arch = "x86_64", target_arch = "aarch64", target_arch = "arm64ec", all(target_arch = "powerpc64", target_endian = "little")));
 
+pub const OPTIMAL_CMP: u32 = if cfg!(feature = "no_unaligned") {
+    8
+} else if cfg!(any(target_arch = "x86_64", target_arch = "aarch64", target_arch = "arm64ec", all(target_arch = "powerpc64", target_endian = "little"))) {
+    64
+} else if cfg!(any(target_arch = "x86", target_arch = "arm")) {
+    32
+} else {
+    8
+};
+
