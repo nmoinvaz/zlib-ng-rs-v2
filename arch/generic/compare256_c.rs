@@ -169,7 +169,7 @@ match_tpl!(longest_match_unaligned_32, compare256_unaligned_32_static, false);
 #[cfg(any(feature = "have_builtin_ctz", target_env = "msvc"))]
 match_tpl!(longest_match_slow_unaligned_32, compare256_unaligned_32_static, true);
 
-/* UNALIGNED64_OK, 64-bit integer comparison */
+/* 64-bit integer comparison */
 #[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64")))]
 #[inline]
 unsafe fn compare256_unaligned_64_static(mut src0: *const u8, mut src1: *const u8) -> u32 {
