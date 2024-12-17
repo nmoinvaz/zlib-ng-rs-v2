@@ -54,8 +54,8 @@ macro_rules! TEST_COMPARE256_RLE {
 
 TEST_COMPARE256_RLE!(c, compare256_rle_c, 1);
 
-TEST_COMPARE256_RLE!(unaligned_16, compare256_rle_unaligned_16, (cfg!(target_endian = "little") && OPTIMAL_CMP >= 32) as i32);
+TEST_COMPARE256_RLE!(unaligned_16, compare256_rle_unaligned_16, UNALIGNED_OK as i32);
 #[cfg(any(feature = "have_builtin_ctz", target_env = "msvc"))]
-TEST_COMPARE256_RLE!(unaligned_32, compare256_rle_unaligned_32, (cfg!(target_endian = "little") && OPTIMAL_CMP >= 32) as i32);
+TEST_COMPARE256_RLE!(unaligned_32, compare256_rle_unaligned_32, UNALIGNED_OK as i32);
 #[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64")))]
-TEST_COMPARE256_RLE!(unaligned_64, compare256_rle_unaligned_64, (cfg!(target_endian = "little") && OPTIMAL_CMP >= 64) as i32);
+TEST_COMPARE256_RLE!(unaligned_64, compare256_rle_unaligned_64, (UNALIGNED_OK && UNALIGNED64_OK) as i32);
