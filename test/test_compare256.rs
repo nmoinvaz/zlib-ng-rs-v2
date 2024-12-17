@@ -67,13 +67,13 @@ TEST_COMPARE256!(c, compare256_c, 1);
 TEST_COMPARE256!(native, z::arch_functions::native.compare256, 1);
 
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
-TEST_COMPARE256!(unaligned_16, compare256_unaligned_16, (cfg!(target_endian = "little") && OPTIMAL_CMP >= 32) as i32);
+TEST_COMPARE256!(unaligned_16, compare256_unaligned_16, (UNALIGNED_OK && cfg!(target_endian = "little")) as i32);
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
 #[cfg(any(feature = "have_builtin_ctz", target_env = "msvc"))]
-TEST_COMPARE256!(unaligned_32, compare256_unaligned_32, (cfg!(target_endian = "little") && OPTIMAL_CMP >= 32) as i32);
+TEST_COMPARE256!(unaligned_32, compare256_unaligned_32, (UNALIGNED_OK && cfg!(target_endian = "little")) as i32);
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
 #[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64")))]
-TEST_COMPARE256!(unaligned_64, compare256_unaligned_64, (cfg!(target_endian = "little") && OPTIMAL_CMP >= 64) as i32);
+TEST_COMPARE256!(unaligned_64, compare256_unaligned_64, (UNALIGNED_OK && cfg!(target_endian = "little") && UNALIGNED64_OK) as i32);
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
 #[cfg(all(feature = "x86_sse2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
 TEST_COMPARE256!(sse2, compare256_sse2, test_cpu_features.x86.has_sse2);
