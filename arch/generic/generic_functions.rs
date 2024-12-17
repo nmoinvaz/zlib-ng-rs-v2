@@ -48,9 +48,9 @@ pub use crate::compare256_c::longest_match_slow_unaligned_64;
 macro_rules! select_generic {
     ($GENERIC:ident: $func:ty, $c:ident, $unaligned_16:ident, $unaligned_32:ident, $unaligned_64:ident) => {
         pub const $GENERIC: $func = 'select: {
-            if cfg!(target_endian = "little") && OPTIMAL_CMP >= 32 {
+            if UNALIGNED_OK && cfg!(target_endian = "little") {
                 #[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64")))]
-                if OPTIMAL_CMP >= 64 {
+                if UNALIGNED64_OK {
                     break 'select $unaligned_64;
                 }
                 #[cfg(any(feature = "have_builtin_ctz", target_env = "msvc"))]

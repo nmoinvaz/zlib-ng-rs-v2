@@ -64,12 +64,12 @@ pub fn register(list: &mut Vec<Benchmark>) {
     BENCHMARK_COMPARE256!(list, native, z::arch_functions::native.compare256, 1);
     #[cfg(not(feature = "disable_runtime_cpu_detection"))]
     {
-        if cfg!(target_endian = "little") && OPTIMAL_CMP >= 32 {
+        if UNALIGNED_OK && cfg!(target_endian = "little") {
             BENCHMARK_COMPARE256!(list, unaligned_16, compare256_unaligned_16, 1);
             #[cfg(any(feature = "have_builtin_ctz", target_env = "msvc"))]
             BENCHMARK_COMPARE256!(list, unaligned_32, compare256_unaligned_32, 1);
             #[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64")))]
-            if OPTIMAL_CMP >= 64 {
+            if UNALIGNED64_OK {
                 BENCHMARK_COMPARE256!(list, unaligned_64, compare256_unaligned_64, 1);
             }
         }
