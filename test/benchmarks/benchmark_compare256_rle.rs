@@ -6,7 +6,6 @@
 use crate::{Benchmark, Fixture, State, range};
 use std::hint::black_box;
 use z::compare256_rle::*;
-use z::zbuild::*;
 use z::zutil_p::*;
 
 const MAX_COMPARE_SIZE: usize = 256;
@@ -54,15 +53,10 @@ macro_rules! BENCHMARK_COMPARE256_RLE {
 }
 
 pub fn register(list: &mut Vec<Benchmark>) {
-    BENCHMARK_COMPARE256_RLE!(list, c, compare256_rle_c, 1);
-
-    if cfg!(target_endian = "little") && OPTIMAL_CMP >= 32 {
-        BENCHMARK_COMPARE256_RLE!(list, _16, compare256_rle_16, 1);
-        #[cfg(any(feature = "have_builtin_ctz", target_env = "msvc"))]
-        BENCHMARK_COMPARE256_RLE!(list, _32, compare256_rle_32, 1);
-        #[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64")))]
-        if OPTIMAL_CMP >= 64 {
-            BENCHMARK_COMPARE256_RLE!(list, _64, compare256_rle_64, 1);
-        }
-    }
+    BENCHMARK_COMPARE256_RLE!(list, _8, compare256_rle_8, 1);
+    BENCHMARK_COMPARE256_RLE!(list, _16, compare256_rle_16, 1);
+    #[cfg(any(feature = "have_builtin_ctz", target_env = "msvc"))]
+    BENCHMARK_COMPARE256_RLE!(list, _32, compare256_rle_32, 1);
+    #[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64")))]
+    BENCHMARK_COMPARE256_RLE!(list, _64, compare256_rle_64, 1);
 }
