@@ -175,7 +175,7 @@ macro_rules! Tracecv {
 
 pub const OPTIMAL_CMP: u32 = if cfg!(feature = "no_unaligned") {
     8
-} else if cfg!(any(target_arch = "x86_64", target_arch = "aarch64", target_arch = "arm64ec", all(target_arch = "powerpc64", target_endian = "little"))) {
+} else if cfg!(any(target_arch = "x86_64", target_arch = "aarch64", target_arch = "arm64ec", target_arch = "powerpc64")) {
     64
 } else if cfg!(any(target_arch = "x86", target_arch = "arm")) {
     32
