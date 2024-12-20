@@ -21,6 +21,9 @@ macro_rules! match_tpl {
          * IN assertions: cur_match is the head of the hash chain for the current
          * string (strstart) and its distance is <= MAX_DIST, and prev_length >=1
          * OUT assertion: the match length is not greater than s->lookahead
+         *
+         * The LONGEST_MATCH_SLOW variant spends more time to attempt to find longer
+         * matches once a match has already been found.
          */
         $(#[$attr])*
         pub unsafe fn $LONGEST_MATCH(s: *mut deflate_state, mut cur_match: Pos) -> u32 {
@@ -36,8 +39,8 @@ macro_rules! match_tpl {
             let (mut chain_length, nice_match, mut best_len, mut offset): (u32, u32, u32, u32);
             let lookahead: u32 = (*s).lookahead;
             let mut match_offset: Pos = 0;
-            let mut scan_start: [u8; 8] = [0; 8];
-            let mut scan_end: [u8; 8] = [0; 8];
+            let scan_start: u64;
+            let mut scan_end: u64;
 
             macro_rules! GOTO_NEXT_CHAIN {
                 () => {
@@ -71,23 +74,15 @@ macro_rules! match_tpl {
              * to find the next best match length.
              */
             offset = best_len - 1;
-            if OPTIMAL_CMP >= 32 && best_len as usize >= size_of::<u32>() {
+            if best_len as usize >= size_of::<u32>() {
                 offset -= 2;
-                if OPTIMAL_CMP >= 64 && best_len as usize >= size_of::<u64>() {
+                if best_len as usize >= size_of::<u64>() {
                     offset -= 4;
                 }
             }
 
-            if OPTIMAL_CMP >= 64 {
-                scan_start = zng_memread_8(scan).to_ne_bytes();
-                scan_end = zng_memread_8(scan.add(offset as usize)).to_ne_bytes();
-            } else if OPTIMAL_CMP >= 32 {
-                zng_memwrite_4(scan_start.as_mut_ptr(), zng_memread_4(scan));
-                zng_memwrite_4(scan_end.as_mut_ptr(), zng_memread_4(scan.add(offset as usize)));
-            } else {
-                scan_end[0] = *scan.add(offset as usize);
-                scan_end[1] = *scan.add(offset as usize + 1);
-            }
+            scan_start = zng_memread_8(scan);
+            scan_end = zng_memread_8(scan.add(offset as usize));
             mbase_end = mbase_start.wrapping_add(offset as usize);
 
             /* Do not waste too much time if we already have a good match */
@@ -147,36 +142,26 @@ macro_rules! match_tpl {
                  * that depend on those values. However the length of the match is limited to the
                  * lookahead, so the output of deflate is not affected by the uninitialized values.
                  */
-                if OPTIMAL_CMP >= 32 {
-                    if (best_len as usize) < size_of::<u32>() {
-                        loop {
-                            if zng_memcmp_2(mbase_end.wrapping_add(cur_match as usize), scan_end.as_ptr()) == 0 &&
-                                zng_memcmp_2(mbase_start.wrapping_add(cur_match as usize), scan_start.as_ptr()) == 0 {
-                                break;
-                            }
-                            GOTO_NEXT_CHAIN!();
+                if (best_len as usize) < size_of::<u32>() {
+                    loop {
+                        if zng_memcmp_2(mbase_end.wrapping_add(cur_match as usize), &raw const scan_end as *const u8) == 0 &&
+                            zng_memcmp_2(mbase_start.wrapping_add(cur_match as usize), &raw const scan_start as *const u8) == 0 {
+                            break;
                         }
-                    } else if OPTIMAL_CMP >= 64 && best_len as usize >= size_of::<u64>() {
-                        loop {
-                            if zng_memcmp_8(mbase_end.wrapping_add(cur_match as usize), scan_end.as_ptr()) == 0 &&
-                                zng_memcmp_8(mbase_start.wrapping_add(cur_match as usize), scan_start.as_ptr()) == 0 {
-                                break;
-                            }
-                            GOTO_NEXT_CHAIN!();
+                        GOTO_NEXT_CHAIN!();
+                    }
+                } else if best_len as usize >= size_of::<u64>() {
+                    loop {
+                        if zng_memcmp_8(mbase_end.wrapping_add(cur_match as usize), &raw const scan_end as *const u8) == 0 &&
+                            zng_memcmp_8(mbase_start.wrapping_add(cur_match as usize), &raw const scan_start as *const u8) == 0 {
+                            break;
                         }
-                    } else {
-                        loop {
-                            if zng_memcmp_4(mbase_end.wrapping_add(cur_match as usize), scan_end.as_ptr()) == 0 &&
-                                zng_memcmp_4(mbase_start.wrapping_add(cur_match as usize), scan_start.as_ptr()) == 0 {
-                                break;
-                            }
-                            GOTO_NEXT_CHAIN!();
-                        }
+                        GOTO_NEXT_CHAIN!();
                     }
                 } else {
                     loop {
-                        if *mbase_end.wrapping_add(cur_match as usize) == scan_end[0] && *mbase_end.wrapping_add(cur_match as usize + 1) == scan_end[1] &&
-                            *mbase_start.wrapping_add(cur_match as usize) == *scan && *mbase_start.wrapping_add(cur_match as usize + 1) == *scan.add(1) {
+                        if zng_memcmp_4(mbase_end.wrapping_add(cur_match as usize), &raw const scan_end as *const u8) == 0 &&
+                            zng_memcmp_4(mbase_start.wrapping_add(cur_match as usize), &raw const scan_start as *const u8) == 0 {
                             break;
                         }
                         GOTO_NEXT_CHAIN!();
@@ -199,21 +184,14 @@ macro_rules! match_tpl {
                     }
 
                     offset = best_len - 1;
-                    if OPTIMAL_CMP >= 32 && best_len as usize >= size_of::<u32>() {
+                    if best_len as usize >= size_of::<u32>() {
                         offset -= 2;
-                        if OPTIMAL_CMP >= 64 && best_len as usize >= size_of::<u64>() {
+                        if best_len as usize >= size_of::<u64>() {
                             offset -= 4;
                         }
                     }
 
-                    if OPTIMAL_CMP >= 64 {
-                        scan_end = zng_memread_8(scan.add(offset as usize)).to_ne_bytes();
-                    } else if OPTIMAL_CMP >= 32 {
-                        zng_memwrite_4(scan_end.as_mut_ptr(), zng_memread_4(scan.add(offset as usize)));
-                    } else {
-                        scan_end[0] = *scan.add(offset as usize);
-                        scan_end[1] = *scan.add(offset as usize + 1);
-                    }
+                    scan_end = zng_memread_8(scan.add(offset as usize));
 
                     /* Look for a better string offset */
                     if $LONGEST_MATCH_SLOW && UNLIKELY(len > STD_MIN_MATCH && match_start + len < strstart) {
