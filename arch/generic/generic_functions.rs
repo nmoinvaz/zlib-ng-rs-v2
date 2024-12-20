@@ -4,8 +4,9 @@
 
 #[cfg(feature = "disable_runtime_cpu_detection")]
 use crate::crc32::crc32_fold;
-use crate::deflate::{Pos, deflate_state};
-use crate::zbuild::*;
+#[cfg(feature = "disable_runtime_cpu_detection")]
+use crate::deflate::Pos;
+use crate::deflate::deflate_state;
 #[cfg(feature = "disable_runtime_cpu_detection")]
 use crate::zlib::z_stream;
 #[cfg(feature = "disable_runtime_cpu_detection")]
@@ -22,53 +23,12 @@ pub use crate::adler32_c::adler32_c;
 pub use crate::chunkset_c::{chunkmemset_safe_c, chunksize_c, inflate_fast_c};
 pub use crate::crc32_braid_c::crc32_braid;
 pub use crate::compare256_c::compare256_c;
-pub use crate::compare256_c::compare256_16;
-#[cfg(any(feature = "have_builtin_ctz", target_env = "msvc"))]
-pub use crate::compare256_c::compare256_32;
-#[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64")))]
-pub use crate::compare256_c::compare256_64;
 
 pub type slide_hash_func = unsafe fn(s: *mut deflate_state);
 
 pub use crate::slide_hash_c::slide_hash_c;
 pub use crate::compare256_c::longest_match_c;
-pub use crate::compare256_c::longest_match_16;
-#[cfg(any(feature = "have_builtin_ctz", target_env = "msvc"))]
-pub use crate::compare256_c::longest_match_32;
-#[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64")))]
-pub use crate::compare256_c::longest_match_64;
 pub use crate::compare256_c::longest_match_slow_c;
-pub use crate::compare256_c::longest_match_slow_16;
-#[cfg(any(feature = "have_builtin_ctz", target_env = "msvc"))]
-pub use crate::compare256_c::longest_match_slow_32;
-#[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64")))]
-pub use crate::compare256_c::longest_match_slow_64;
-
-// Select generic implementation for longest_match, longest_match_slow, longest_match_slow functions.
-macro_rules! select_generic {
-    ($GENERIC:ident: $func:ty, $c:ident, $cmp_16:ident, $cmp_32:ident, $cmp_64:ident) => {
-        pub const $GENERIC: $func = 'select: {
-            if OPTIMAL_CMP >= 32 {
-                #[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64")))]
-                if OPTIMAL_CMP >= 64 {
-                    break 'select $cmp_64;
-                }
-                #[cfg(any(feature = "have_builtin_ctz", target_env = "msvc"))]
-                break 'select $cmp_32;
-                #[cfg(not(any(feature = "have_builtin_ctz", target_env = "msvc")))]
-                break 'select $cmp_16;
-            }
-            $c
-        };
-    };
-}
-select_generic!(longest_match_generic: unsafe fn(s: *mut deflate_state, cur_match: Pos) -> u32,
-    longest_match_c, longest_match_16, longest_match_32, longest_match_64);
-select_generic!(longest_match_slow_generic: unsafe fn(s: *mut deflate_state, cur_match: Pos) -> u32,
-    longest_match_slow_c, longest_match_slow_16, longest_match_slow_32, longest_match_slow_64);
-select_generic!(compare256_generic: compare256_func,
-    compare256_c, compare256_16, compare256_32, compare256_64);
-
 #[cfg(feature = "disable_runtime_cpu_detection")]
 pub struct native_s {
     pub adler32: unsafe fn(adler: u32, buf: *const u8, len: usize) -> u32,
@@ -101,7 +61,7 @@ pub const native: native_s = native_s {
     crc32_fold_reset: crc32_fold_reset_c,
     inflate_fast: inflate_fast_c,
     slide_hash: slide_hash_c,
-    longest_match: longest_match_generic,
-    longest_match_slow: longest_match_slow_generic,
-    compare256: compare256_generic,
+    longest_match: longest_match_c,
+    longest_match_slow: longest_match_slow_c,
+    compare256: compare256_c,
 };

@@ -100,6 +100,8 @@ mod compare256_c;
 #[cfg(all(feature = "arm_neon", feature = "have_builtin_ctzll"))]
 #[path = "arch/arm/compare256_neon.rs"]
 mod compare256_neon;
+#[path = "arch/generic/compare256_p.rs"]
+pub mod compare256_p;
 #[cfg(feature = "power9")]
 #[path = "arch/power/compare256_power9.rs"]
 mod compare256_power9;
