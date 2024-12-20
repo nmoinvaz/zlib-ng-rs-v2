@@ -144,7 +144,7 @@ unsafe fn compare256_unaligned_32_static(mut src0: *const u8, mut src1: *const u
         let diff: u32 = sv ^ mv;
 
         if diff != 0 {
-            let match_byte: u32 = ctz(diff) as u32 / 8;
+            let match_byte: u32 = if cfg!(target_endian = "little") { ctz(diff) / 8 } else { diff.leading_zeros() / 8 };
             return len + match_byte;
         }
 
@@ -184,7 +184,7 @@ unsafe fn compare256_unaligned_64_static(mut src0: *const u8, mut src1: *const u
         let diff: u64 = sv ^ mv;
 
         if diff != 0 {
-            let match_byte: u64 = ctzll(diff) as u64 / 8;
+            let match_byte: u64 = if cfg!(target_endian = "little") { ctzll(diff) as u64 / 8 } else { diff.leading_zeros() as u64 / 8 };
             return len + match_byte as u32;
         }
 
