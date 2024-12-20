@@ -658,7 +658,7 @@ unsafe fn cover_trees() {
     let mut table: [code; ENOUGH_DISTS] = core::mem::zeroed();
 
     /* we need to call inflate_table() directly in order to manifest not-
-       enough errors, since zlib insures that enough is always enough */
+       enough errors, since zlib ensures that enough is always enough */
     bits = 0;
     while bits < 15 {
         lens[bits as usize] = (bits + 1) as u16;
