@@ -11,9 +11,9 @@ use crate::zmemory::*;
 
 pub type compare256_rle_func = unsafe fn(src0: *const u8, src1: *const u8) -> u32;
 
-/* ALIGNED, byte comparison */
+/* 8-bit integer comparison */
 #[inline]
-pub unsafe fn compare256_rle_c(src0: *const u8, mut src1: *const u8) -> u32 {
+pub unsafe fn compare256_rle_8(src0: *const u8, mut src1: *const u8) -> u32 {
     let mut len: u32 = 0;
 
     loop {
@@ -65,7 +65,7 @@ pub unsafe fn compare256_rle_c(src0: *const u8, mut src1: *const u8) -> u32 {
     256
 }
 
-/* 16-bit unaligned integer comparison */
+/* 16-bit integer comparison */
 #[inline]
 pub unsafe fn compare256_rle_16(src0: *const u8, mut src1: *const u8) -> u32 {
     let mut len: u32 = 0;
@@ -102,7 +102,7 @@ pub unsafe fn compare256_rle_16(src0: *const u8, mut src1: *const u8) -> u32 {
     256
 }
 
-/* 32-bit unaligned integer comparison */
+/* 32-bit integer comparison */
 #[cfg(any(feature = "have_builtin_ctz", target_env = "msvc"))]
 #[inline]
 pub unsafe fn compare256_rle_32(src0: *const u8, mut src1: *const u8) -> u32 {
@@ -132,7 +132,7 @@ pub unsafe fn compare256_rle_32(src0: *const u8, mut src1: *const u8) -> u32 {
     256
 }
 
-/* 64-bit unaligned integer comparison */
+/* 64-bit integer comparison */
 #[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64")))]
 #[inline]
 pub unsafe fn compare256_rle_64(src0: *const u8, mut src1: *const u8) -> u32 {

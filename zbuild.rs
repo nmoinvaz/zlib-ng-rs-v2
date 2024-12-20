@@ -173,13 +173,20 @@ macro_rules! Tracecv {
     };
 }
 
-pub const OPTIMAL_CMP: u32 = if cfg!(feature = "no_unaligned") {
-    8
-} else if cfg!(any(target_arch = "x86_64", target_arch = "aarch64", target_arch = "arm64ec", target_arch = "powerpc64")) {
+/* OPTIMAL_CMP values determine the comparison width:
+ * 64: Best for 64-bit architectures with unaligned access
+ * 32: Best for 32-bit architectures with unaligned access
+ * 16: Safe default for unknown architectures
+ * 8:  Safe fallback for architectures without unaligned access
+ * Note: The unaligned access mentioned is cpu-support, this allows compiler or
+ *       separate unaligned intrinsics to utilize safe unaligned access, without
+ *       utilizing unaligned pointers that are known to have undefined behavior.
+ */
+pub const OPTIMAL_CMP: u32 = if cfg!(any(target_arch = "x86_64", target_arch = "aarch64", target_arch = "arm64ec", target_arch = "powerpc64")) {
     64
 } else if cfg!(any(target_arch = "x86", target_arch = "arm", target_arch = "powerpc")) {
     32
 } else {
-    8
+    16
 };
 
