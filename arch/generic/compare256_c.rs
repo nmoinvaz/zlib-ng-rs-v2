@@ -3,206 +3,33 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
+use crate::compare256_p::*;
 use crate::deflate::*;
-#[cfg(any(feature = "have_builtin_ctz", target_env = "msvc"))]
-use crate::fallback_builtins::ctz;
-#[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64")))]
-use crate::fallback_builtins::ctzll;
 use crate::match_tpl::*;
 use crate::zmemory::*;
 use crate::zutil::*;
 use core::ffi::{c_uchar, c_uint};
 
-/* ALIGNED, byte comparison */
-#[inline]
-unsafe fn compare256_c_static(mut src0: *const u8, mut src1: *const u8) -> u32 {
-    let mut len: u32 = 0;
-
-    loop {
-        if *src0 != *src1 {
-            return len;
-        }
-        src0 = src0.add(1);
-        src1 = src1.add(1);
-        len += 1;
-        if *src0 != *src1 {
-            return len;
-        }
-        src0 = src0.add(1);
-        src1 = src1.add(1);
-        len += 1;
-        if *src0 != *src1 {
-            return len;
-        }
-        src0 = src0.add(1);
-        src1 = src1.add(1);
-        len += 1;
-        if *src0 != *src1 {
-            return len;
-        }
-        src0 = src0.add(1);
-        src1 = src1.add(1);
-        len += 1;
-        if *src0 != *src1 {
-            return len;
-        }
-        src0 = src0.add(1);
-        src1 = src1.add(1);
-        len += 1;
-        if *src0 != *src1 {
-            return len;
-        }
-        src0 = src0.add(1);
-        src1 = src1.add(1);
-        len += 1;
-        if *src0 != *src1 {
-            return len;
-        }
-        src0 = src0.add(1);
-        src1 = src1.add(1);
-        len += 1;
-        if *src0 != *src1 {
-            return len;
-        }
-        src0 = src0.add(1);
-        src1 = src1.add(1);
-        len += 1;
-        if len >= 256 {
-            break;
-        }
+// Set optimal COMPARE256 function variant
+#[inline(always)]
+unsafe fn COMPARE256(src0: *const u8, src1: *const u8) -> u32 {
+    if OPTIMAL_CMP == 8 {
+        return compare256_8(src0, src1);
     }
-
-    256
+    #[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64")))]
+    return compare256_64(src0, src1);
+    #[cfg(all(any(feature = "have_builtin_ctz", target_env = "msvc"), not(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64")))))]
+    return compare256_32(src0, src1);
+    #[cfg(not(any(feature = "have_builtin_ctz", feature = "have_builtin_ctzll", target_env = "msvc")))]
+    compare256_16(src0, src1)
 }
 
 pub unsafe fn compare256_c(src0: *const u8, src1: *const u8) -> u32 {
-    compare256_c_static(src0, src1)
+    COMPARE256(src0, src1)
 }
 
-match_tpl!(longest_match_c, compare256_c_static, false);
-match_tpl!(longest_match_slow_c, compare256_c_static, true);
+// Generate longest_match_c
+match_tpl!(longest_match_c, COMPARE256, false);
 
-/* 16-bit unaligned integer comparison */
-#[inline]
-unsafe fn compare256_16_static(mut src0: *const u8, mut src1: *const u8) -> u32 {
-    let mut len: u32 = 0;
-
-    loop {
-        if zng_memcmp_2(src0, src1) != 0 {
-            return len + (*src0 == *src1) as u32;
-        }
-        src0 = src0.add(2);
-        src1 = src1.add(2);
-        len += 2;
-        if zng_memcmp_2(src0, src1) != 0 {
-            return len + (*src0 == *src1) as u32;
-        }
-        src0 = src0.add(2);
-        src1 = src1.add(2);
-        len += 2;
-        if zng_memcmp_2(src0, src1) != 0 {
-            return len + (*src0 == *src1) as u32;
-        }
-        src0 = src0.add(2);
-        src1 = src1.add(2);
-        len += 2;
-        if zng_memcmp_2(src0, src1) != 0 {
-            return len + (*src0 == *src1) as u32;
-        }
-        src0 = src0.add(2);
-        src1 = src1.add(2);
-        len += 2;
-        if len >= 256 {
-            break;
-        }
-    }
-
-    256
-}
-
-pub unsafe fn compare256_16(src0: *const u8, src1: *const u8) -> u32 {
-    compare256_16_static(src0, src1)
-}
-
-match_tpl!(longest_match_16, compare256_16_static, false);
-match_tpl!(longest_match_slow_16, compare256_16_static, true);
-
-/* 32-bit unaligned integer comparison */
-#[cfg(any(feature = "have_builtin_ctz", target_env = "msvc"))]
-#[inline]
-unsafe fn compare256_32_static(mut src0: *const u8, mut src1: *const u8) -> u32 {
-    let mut len: u32 = 0;
-
-    loop {
-        let (sv, mv): (u32, u32);
-
-        sv = zng_memread_4(src0);
-        mv = zng_memread_4(src1);
-
-        let diff: u32 = sv ^ mv;
-
-        if diff != 0 {
-            let match_byte: u32 = if cfg!(target_endian = "little") { ctz(diff) / 8 } else { diff.leading_zeros() / 8 };
-            return len + match_byte;
-        }
-
-        src0 = src0.add(4);
-        src1 = src1.add(4);
-        len += 4;
-        if len >= 256 {
-            break;
-        }
-    }
-
-    256
-}
-
-#[cfg(any(feature = "have_builtin_ctz", target_env = "msvc"))]
-pub unsafe fn compare256_32(src0: *const u8, src1: *const u8) -> u32 {
-    compare256_32_static(src0, src1)
-}
-
-#[cfg(any(feature = "have_builtin_ctz", target_env = "msvc"))]
-match_tpl!(longest_match_32, compare256_32_static, false);
-#[cfg(any(feature = "have_builtin_ctz", target_env = "msvc"))]
-match_tpl!(longest_match_slow_32, compare256_32_static, true);
-
-/* 64-bit integer comparison */
-#[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64")))]
-#[inline]
-unsafe fn compare256_64_static(mut src0: *const u8, mut src1: *const u8) -> u32 {
-    let mut len: u32 = 0;
-
-    loop {
-        let (sv, mv): (u64, u64);
-
-        sv = zng_memread_8(src0);
-        mv = zng_memread_8(src1);
-
-        let diff: u64 = sv ^ mv;
-
-        if diff != 0 {
-            let match_byte: u64 = if cfg!(target_endian = "little") { ctzll(diff) as u64 / 8 } else { diff.leading_zeros() as u64 / 8 };
-            return len + match_byte as u32;
-        }
-
-        src0 = src0.add(8);
-        src1 = src1.add(8);
-        len += 8;
-        if len >= 256 {
-            break;
-        }
-    }
-
-    256
-}
-
-#[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64")))]
-pub unsafe fn compare256_64(src0: *const u8, src1: *const u8) -> u32 {
-    compare256_64_static(src0, src1)
-}
-
-#[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64")))]
-match_tpl!(longest_match_64, compare256_64_static, false);
-#[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64")))]
-match_tpl!(longest_match_slow_64, compare256_64_static, true);
+// Generate longest_match_slow_c
+match_tpl!(longest_match_slow_c, COMPARE256, true);

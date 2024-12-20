@@ -6,7 +6,6 @@
 use std::ffi::c_uint;
 use std::ptr::{null_mut, write_bytes};
 use z::compare256_rle::*;
-use z::zbuild::*;
 use z::zutil::*;
 
 const MAX_COMPARE_SIZE: usize = 256;
@@ -52,10 +51,9 @@ macro_rules! TEST_COMPARE256_RLE {
     };
 }
 
-TEST_COMPARE256_RLE!(c, compare256_rle_c, 1);
-
-TEST_COMPARE256_RLE!(_16, compare256_rle_16, (cfg!(target_endian = "little") && OPTIMAL_CMP >= 32) as i32);
+TEST_COMPARE256_RLE!(_8, compare256_rle_8, 1);
+TEST_COMPARE256_RLE!(_16, compare256_rle_16, 1);
 #[cfg(any(feature = "have_builtin_ctz", target_env = "msvc"))]
-TEST_COMPARE256_RLE!(_32, compare256_rle_32, (cfg!(target_endian = "little") && OPTIMAL_CMP >= 32) as i32);
+TEST_COMPARE256_RLE!(_32, compare256_rle_32, 1);
 #[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64")))]
-TEST_COMPARE256_RLE!(_64, compare256_rle_64, (cfg!(target_endian = "little") && OPTIMAL_CMP >= 64) as i32);
+TEST_COMPARE256_RLE!(_64, compare256_rle_64, 1);
