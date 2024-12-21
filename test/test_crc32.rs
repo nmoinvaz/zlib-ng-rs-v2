@@ -8,9 +8,10 @@
 #[allow(unused_imports)]
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
 use crate::test_cpu_features::*;
-use std::ffi::c_ulong;
+use std::ffi::{c_ulong, c_void};
 use std::ptr::null;
 use z::arch_functions::*;
+use z::zutil_p::*;
 
 struct crc32_test {
     crc: c_ulong,
@@ -186,6 +187,19 @@ unsafe fn hash(param: &crc32_test, crc32: crc32_func) {
     assert_eq!(crc as c_ulong, param.expect);
 }
 
+/* Specifically to test where we had dodgy alignment in the acle CRC32
+ * function. All others are either byte level access or use intrinsics
+ * that work with unaligned access */
+unsafe fn hash_align(param: i32, crc32: crc32_func) {
+    let buf: *mut u8 = zng_alloc(size_of::<u8>() * (128 + param as usize)) as *mut u8;
+    if !buf.is_null() {
+        let _ = crc32(0, buf.add(param as usize), 128);
+    } else {
+        panic!();
+    }
+    zng_free(buf as *mut c_void);
+}
+
 macro_rules! TEST_CRC32 {
     ($name:ident, $func:expr, $support_flag:expr) => {
         #[test]
@@ -209,7 +223,30 @@ TEST_CRC32!(native, z::arch_functions::native.crc32, 1);
 
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
 #[cfg(feature = "arm_acle")]
+const align_offsets: &[i32] = &[1, 2, 3, 4, 5, 6, 7];
+
+macro_rules! TEST_CRC32_ALIGN {
+    ($name:ident, $func:expr, $support_flag:expr) => {
+        #[test]
+        fn $name() {
+            unsafe {
+                if $support_flag == 0 {
+                    return;
+                }
+                for param in align_offsets {
+                    hash_align(*param, $func);
+                }
+            }
+        }
+    };
+}
+
+#[cfg(not(feature = "disable_runtime_cpu_detection"))]
+#[cfg(feature = "arm_acle")]
 TEST_CRC32!(acle, crc32_acle, test_cpu_features.arm.has_crc32);
+#[cfg(not(feature = "disable_runtime_cpu_detection"))]
+#[cfg(feature = "arm_acle")]
+TEST_CRC32_ALIGN!(acle_align, crc32_acle, test_cpu_features.arm.has_crc32);
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
 #[cfg(feature = "power8_vsx_crc32")]
 TEST_CRC32!(power8, crc32_power8, test_cpu_features.power.has_arch_2_07);
