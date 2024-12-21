@@ -177,7 +177,7 @@ pub const OPTIMAL_CMP: u32 = if cfg!(feature = "no_unaligned") {
     8
 } else if cfg!(any(target_arch = "x86_64", target_arch = "aarch64", target_arch = "arm64ec", target_arch = "powerpc64")) {
     64
-} else if cfg!(any(target_arch = "x86", target_arch = "arm")) {
+} else if cfg!(any(target_arch = "x86", target_arch = "arm", target_arch = "powerpc")) {
     32
 } else {
     8
