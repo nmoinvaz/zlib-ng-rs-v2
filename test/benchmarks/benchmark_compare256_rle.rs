@@ -57,12 +57,12 @@ pub fn register(list: &mut Vec<Benchmark>) {
     BENCHMARK_COMPARE256_RLE!(list, c, compare256_rle_c, 1);
 
     if cfg!(target_endian = "little") && OPTIMAL_CMP >= 32 {
-        BENCHMARK_COMPARE256_RLE!(list, unaligned_16, compare256_rle_unaligned_16, 1);
+        BENCHMARK_COMPARE256_RLE!(list, _16, compare256_rle_16, 1);
         #[cfg(any(feature = "have_builtin_ctz", target_env = "msvc"))]
-        BENCHMARK_COMPARE256_RLE!(list, unaligned_32, compare256_rle_unaligned_32, 1);
+        BENCHMARK_COMPARE256_RLE!(list, _32, compare256_rle_32, 1);
         #[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64")))]
         if OPTIMAL_CMP >= 64 {
-            BENCHMARK_COMPARE256_RLE!(list, unaligned_64, compare256_rle_unaligned_64, 1);
+            BENCHMARK_COMPARE256_RLE!(list, _64, compare256_rle_64, 1);
         }
     }
 }

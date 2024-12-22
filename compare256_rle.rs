@@ -67,7 +67,7 @@ pub unsafe fn compare256_rle_c(src0: *const u8, mut src1: *const u8) -> u32 {
 
 /* 16-bit unaligned integer comparison */
 #[inline]
-pub unsafe fn compare256_rle_unaligned_16(src0: *const u8, mut src1: *const u8) -> u32 {
+pub unsafe fn compare256_rle_16(src0: *const u8, mut src1: *const u8) -> u32 {
     let mut len: u32 = 0;
     let src0_cmp: u16;
 
@@ -105,7 +105,7 @@ pub unsafe fn compare256_rle_unaligned_16(src0: *const u8, mut src1: *const u8) 
 /* 32-bit unaligned integer comparison */
 #[cfg(any(feature = "have_builtin_ctz", target_env = "msvc"))]
 #[inline]
-pub unsafe fn compare256_rle_unaligned_32(src0: *const u8, mut src1: *const u8) -> u32 {
+pub unsafe fn compare256_rle_32(src0: *const u8, mut src1: *const u8) -> u32 {
     let sv: u32;
     let mut len: u32 = 0;
     let src0_cmp: u16;
@@ -135,7 +135,7 @@ pub unsafe fn compare256_rle_unaligned_32(src0: *const u8, mut src1: *const u8) 
 /* 64-bit unaligned integer comparison */
 #[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64")))]
 #[inline]
-pub unsafe fn compare256_rle_unaligned_64(src0: *const u8, mut src1: *const u8) -> u32 {
+pub unsafe fn compare256_rle_64(src0: *const u8, mut src1: *const u8) -> u32 {
     let src0_cmp32: u32;
     let mut len: u32 = 0;
     let src0_cmp: u16;
