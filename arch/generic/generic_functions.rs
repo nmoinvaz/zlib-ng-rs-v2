@@ -22,52 +22,52 @@ pub use crate::adler32_c::adler32_c;
 pub use crate::chunkset_c::{chunkmemset_safe_c, chunksize_c, inflate_fast_c};
 pub use crate::crc32_braid_c::crc32_braid;
 pub use crate::compare256_c::compare256_c;
-pub use crate::compare256_c::compare256_unaligned_16;
+pub use crate::compare256_c::compare256_16;
 #[cfg(any(feature = "have_builtin_ctz", target_env = "msvc"))]
-pub use crate::compare256_c::compare256_unaligned_32;
+pub use crate::compare256_c::compare256_32;
 #[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64")))]
-pub use crate::compare256_c::compare256_unaligned_64;
+pub use crate::compare256_c::compare256_64;
 
 pub type slide_hash_func = unsafe fn(s: *mut deflate_state);
 
 pub use crate::slide_hash_c::slide_hash_c;
 pub use crate::compare256_c::longest_match_c;
-pub use crate::compare256_c::longest_match_unaligned_16;
+pub use crate::compare256_c::longest_match_16;
 #[cfg(any(feature = "have_builtin_ctz", target_env = "msvc"))]
-pub use crate::compare256_c::longest_match_unaligned_32;
+pub use crate::compare256_c::longest_match_32;
 #[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64")))]
-pub use crate::compare256_c::longest_match_unaligned_64;
+pub use crate::compare256_c::longest_match_64;
 pub use crate::compare256_c::longest_match_slow_c;
-pub use crate::compare256_c::longest_match_slow_unaligned_16;
+pub use crate::compare256_c::longest_match_slow_16;
 #[cfg(any(feature = "have_builtin_ctz", target_env = "msvc"))]
-pub use crate::compare256_c::longest_match_slow_unaligned_32;
+pub use crate::compare256_c::longest_match_slow_32;
 #[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64")))]
-pub use crate::compare256_c::longest_match_slow_unaligned_64;
+pub use crate::compare256_c::longest_match_slow_64;
 
 // Select generic implementation for longest_match, longest_match_slow, longest_match_slow functions.
 macro_rules! select_generic {
-    ($GENERIC:ident: $func:ty, $c:ident, $unaligned_16:ident, $unaligned_32:ident, $unaligned_64:ident) => {
+    ($GENERIC:ident: $func:ty, $c:ident, $cmp_16:ident, $cmp_32:ident, $cmp_64:ident) => {
         pub const $GENERIC: $func = 'select: {
             if OPTIMAL_CMP >= 32 {
                 #[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64")))]
                 if OPTIMAL_CMP >= 64 {
-                    break 'select $unaligned_64;
+                    break 'select $cmp_64;
                 }
                 #[cfg(any(feature = "have_builtin_ctz", target_env = "msvc"))]
-                break 'select $unaligned_32;
+                break 'select $cmp_32;
                 #[cfg(not(any(feature = "have_builtin_ctz", target_env = "msvc")))]
-                break 'select $unaligned_16;
+                break 'select $cmp_16;
             }
             $c
         };
     };
 }
 select_generic!(longest_match_generic: unsafe fn(s: *mut deflate_state, cur_match: Pos) -> u32,
-    longest_match_c, longest_match_unaligned_16, longest_match_unaligned_32, longest_match_unaligned_64);
+    longest_match_c, longest_match_16, longest_match_32, longest_match_64);
 select_generic!(longest_match_slow_generic: unsafe fn(s: *mut deflate_state, cur_match: Pos) -> u32,
-    longest_match_slow_c, longest_match_slow_unaligned_16, longest_match_slow_unaligned_32, longest_match_slow_unaligned_64);
+    longest_match_slow_c, longest_match_slow_16, longest_match_slow_32, longest_match_slow_64);
 select_generic!(compare256_generic: compare256_func,
-    compare256_c, compare256_unaligned_16, compare256_unaligned_32, compare256_unaligned_64);
+    compare256_c, compare256_16, compare256_32, compare256_64);
 
 #[cfg(feature = "disable_runtime_cpu_detection")]
 pub struct native_s {
