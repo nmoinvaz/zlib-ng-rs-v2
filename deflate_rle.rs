@@ -17,12 +17,12 @@ unsafe fn compare256_rle(src0: *const u8, src1: *const u8) -> u32 {
     if OPTIMAL_CMP >= 32 {
         #[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64")))]
         if OPTIMAL_CMP >= 64 {
-            return compare256_rle_unaligned_64(src0, src1);
+            return compare256_rle_64(src0, src1);
         }
         #[cfg(any(feature = "have_builtin_ctz", target_env = "msvc"))]
-        return compare256_rle_unaligned_32(src0, src1);
+        return compare256_rle_32(src0, src1);
         #[cfg(not(any(feature = "have_builtin_ctz", target_env = "msvc")))]
-        return compare256_rle_unaligned_16(src0, src1);
+        return compare256_rle_16(src0, src1);
     }
     compare256_rle_c(src0, src1)
 }
