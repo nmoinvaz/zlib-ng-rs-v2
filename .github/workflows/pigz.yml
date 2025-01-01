@@ -23,23 +23,23 @@ jobs:
             cmake-args: -DZLIB_SYMBOL_PREFIX=zTest_
 
           - name: Ubuntu Clang
-            os: ubuntu-latest
+            os: ubuntu-24.04
             compiler: clang
-            packages: llvm-20 llvm-20-tools
+            packages: llvm-15 llvm-15-tools
             codecov: ubuntu_clang_pigz
 
           - name: Ubuntu Clang No Optim
-            os: ubuntu-latest
+            os: ubuntu-24.04
             compiler: clang
-            packages: llvm-20 llvm-20-tools
+            packages: llvm-15 llvm-15-tools
             codecov: ubuntu_clang_pigz_no_optim
             cmake-args: -DWITH_OPTIM=OFF
 
             # Use v2.6 due to NOTHREADS bug https://github.com/madler/pigz/issues/97
           - name: Ubuntu Clang No Threads
-            os: ubuntu-latest
+            os: ubuntu-24.04
             compiler: clang
-            packages: llvm-20 llvm-20-tools
+            packages: llvm-15 llvm-15-tools
             codecov: ubuntu_clang_pigz_no_threads
             cmake-args: -DWITH_THREADS=OFF -DPIGZ_VERSION=v2.6
 
