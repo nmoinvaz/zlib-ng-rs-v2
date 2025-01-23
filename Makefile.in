@@ -132,7 +132,6 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	arch/s390/dfltcc_detail.rs \
 	arch/s390/dfltcc_inflate.rs \
 	fallback_builtins.rs \
-	arch/power/fallback_builtins.rs \
 	functable.rs \
 	arch/generic/generic_functions.rs \
 	gzguts.rs \
@@ -151,6 +150,7 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	match_tpl.rs \
 	arch/power/power_features.rs \
 	arch/power/power_functions.rs \
+	arch/power/power_intrins.rs \
 	arch/riscv/riscv_features.rs \
 	arch/riscv/riscv_functions.rs \
 	arch/s390/s390_features.rs \

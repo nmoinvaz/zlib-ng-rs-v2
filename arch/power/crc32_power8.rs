@@ -27,7 +27,7 @@
 
 use crate::crc32_constants::*;
 use crate::crc32_braid_tbl::crc_table;
-use crate::power_builtins::*;
+use crate::power_intrins::*;
 use core::arch::asm;
 use core::ffi::{c_uchar, c_uint, c_ulong};
 
