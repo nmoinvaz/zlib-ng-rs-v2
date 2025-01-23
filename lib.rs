@@ -208,12 +208,12 @@ mod neon_intrins;
 #[cfg(all(any(feature = "ppc_features", feature = "power_features"), not(feature = "disable_runtime_cpu_detection")))]
 #[path = "arch/power/power_features.rs"]
 mod power_features;
-#[cfg(feature = "power8_vsx_crc32")]
-#[path = "arch/power/fallback_builtins.rs"]
-mod power_builtins;
 #[cfg(any(feature = "ppc_features", feature = "power_features"))]
 #[path = "arch/power/power_functions.rs"]
 mod power_functions;
+#[cfg(feature = "power8_vsx_crc32")]
+#[path = "arch/power/power_intrins.rs"]
+mod power_intrins;
 #[cfg(all(feature = "riscv_features", not(feature = "disable_runtime_cpu_detection")))]
 #[path = "arch/riscv/riscv_features.rs"]
 mod riscv_features;
