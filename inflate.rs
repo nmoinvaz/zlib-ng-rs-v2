@@ -125,7 +125,7 @@ pub struct inflate_state {
     pub chunksize: u32,         /* size of memory copying chunk */
 
         /* bit accumulator */
-    pub hold: u32,              /* input bit accumulator */
+    pub hold: u64,              /* input bit accumulator */
     pub bits: c_uint,           /* number of bits in "in" */
         /* fixed and dynamic code tables */
     pub lenbits: c_uint,        /* index bits for lencode */
@@ -145,7 +145,7 @@ pub struct inflate_state {
     pub next: *mut code,        /* next available space in codes[] */
 
     #[cfg(all(target_env = "msvc", any(target_arch = "x86", target_arch = "arm")))]
-    pub padding: [u32; 2],
+    pub padding: [u32; 1],
     pub crc_align: align16,
     pub crc_fold: crc32_fold,
 
@@ -474,7 +474,7 @@ pub unsafe extern "C" fn inflatePrime(strm: *mut z_stream, bits: i32, mut value:
         return Z_STREAM_ERROR;
     }
     value &= ((1 as c_long) << bits) as c_int - 1;
-    (*state).hold = (*state).hold.wrapping_add((value as c_uint).wrapping_shl((*state).bits));
+    (*state).hold = (*state).hold.wrapping_add((value as u64).wrapping_shl((*state).bits));
     (*state).bits += bits as c_uint;
     Z_OK
 }
@@ -655,7 +655,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
     let mut from: *mut c_uchar; /* where to copy match bytes from */
     let mut have: c_uint;       /* available input */
     let mut left: c_uint;       /* available output */
-    let mut hold: u32;          /* bit buffer */
+    let mut hold: u64;          /* bit buffer */
     let mut bits: c_uint;       /* bits in bit buffer */
     let mut r#in: u32;          /* save starting available input */
     let mut out: u32;           /* save starting available output */
@@ -693,7 +693,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                     break 'inf_leave;
                 }
                 have -= 1;
-                hold += (*next as u32) << bits;
+                hold += (*next as u64) << bits;
                 next = next.add(1);
                 bits += 8;
             };
@@ -727,12 +727,12 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                     SET_BAD!(state, strm, c"incorrect header check");
                     continue;
                 }
-                if BITS!(4) != Z_DEFLATED as c_uint {
+                if BITS!(4) != Z_DEFLATED as u64 {
                     SET_BAD!(state, strm, c"unknown compression method");
                     continue;
                 }
                 DROPBITS!(4);
-                len = BITS!(4) + 8;
+                len = BITS!(4) as c_uint + 8;
                 if (*state).wbits == 0 {
                     (*state).wbits = len;
                 }
@@ -778,7 +778,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
             TIME => {
                 NEEDBITS!(32);
                 if !(*state).head.is_null() {
-                    (*(*state).head).time = hold as c_ulong;
+                    (*(*state).head).time = hold as c_uint as c_ulong;
                 }
                 if (*state).flags & 0x0200 != 0 && (*state).wrap & 4 != 0 {
                     CRC4!(hbuf, (*state).check, hold);
@@ -941,7 +941,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
             }
             DICTID => {
                 NEEDBITS!(32);
-                (*state).check = ZSWAP32!(hold) as c_ulong;
+                (*state).check = ZSWAP32!(hold as u32) as c_ulong;
                 (*strm).adler = (*state).check as _;
                 INITBITS!();
                 (*state).mode = DICT;
@@ -1041,11 +1041,11 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
             TABLE => {
                 /* get dynamic table entries descriptor */
                 NEEDBITS!(14);
-                (*state).nlen = BITS!(5) + 257;
+                (*state).nlen = BITS!(5) as c_uint + 257;
                 DROPBITS!(5);
-                (*state).ndist = BITS!(5) + 1;
+                (*state).ndist = BITS!(5) as c_uint + 1;
                 DROPBITS!(5);
-                (*state).ncode = BITS!(4) + 4;
+                (*state).ncode = BITS!(4) as c_uint + 4;
                 DROPBITS!(4);
                 if cfg!(not(feature = "pkzip_bug_workaround")) && ((*state).nlen > 286 || (*state).ndist > 30) {
                     SET_BAD!(state, strm, c"too many length or distance symbols");
@@ -1105,19 +1105,19 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                                 break;
                             }
                             len = (*state).lens[(*state).have as usize - 1] as c_uint;
-                            copy = 3 + BITS!(2);
+                            copy = 3 + BITS!(2) as c_uint;
                             DROPBITS!(2);
                         } else if here.val == 17 {
                             NEEDBITS!(here.bits + 3);
                             DROPBITS!(here.bits);
                             len = 0;
-                            copy = 3 + BITS!(3);
+                            copy = 3 + BITS!(3) as c_uint;
                             DROPBITS!(3);
                         } else {
                             NEEDBITS!(here.bits + 7);
                             DROPBITS!(here.bits);
                             len = 0;
-                            copy = 11 + BITS!(7);
+                            copy = 11 + BITS!(7) as c_uint;
                             DROPBITS!(7);
                         }
                         if (*state).have + copy > (*state).nlen + (*state).ndist {
@@ -1243,7 +1243,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                 /* get extra bits, if any */
                 if (*state).extra != 0 {
                     NEEDBITS!((*state).extra);
-                    (*state).length += BITS!((*state).extra);
+                    (*state).length += BITS!((*state).extra) as u32;
                     DROPBITS!((*state).extra);
                     (*state).back += (*state).extra as c_int;
                 }
@@ -1289,7 +1289,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                 /* get distance extra bits, if any */
                 if (*state).extra != 0 {
                     NEEDBITS!((*state).extra);
-                    (*state).offset += BITS!((*state).extra);
+                    (*state).offset += BITS!((*state).extra) as c_uint;
                     DROPBITS!((*state).extra);
                     (*state).back += (*state).extra as c_int;
                 }
@@ -1395,7 +1395,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                     if (*state).wrap & 4 != 0 && (if cfg!(not(feature = "no_gzip")) && (*state).flags != 0 {
                         hold as c_ulong
                     } else {
-                        ZSWAP32!(hold) as c_ulong
+                        ZSWAP32!(hold as u32) as c_ulong
                     }) != (*state).check {
                         SET_BAD!(state, strm, c"incorrect data check");
                         continue;

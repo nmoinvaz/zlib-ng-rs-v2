@@ -129,7 +129,7 @@ pub unsafe extern "C" fn inflateBack(
     let mut put: *mut c_uchar;  /* next output */
     let mut have: c_uint;       /* available input */
     let mut left: c_uint;       /* available output */
-    let mut hold: u32;          /* bit buffer */
+    let mut hold: u64;          /* bit buffer */
     let mut bits: c_uint;       /* bits in bit buffer */
     let mut copy: c_uint;       /* number of stored or match bytes to copy */
     let mut from: *mut c_uchar; /* where to copy match bytes from */
@@ -189,7 +189,7 @@ pub unsafe extern "C" fn inflateBack(
             () => {
                 PULL!();
                 have -= 1;
-                hold += (*next as u32) << bits;
+                hold += (*next as u64) << bits;
                 next = next.add(1);
                 bits += 8;
             };
@@ -277,11 +277,11 @@ pub unsafe extern "C" fn inflateBack(
             TABLE => {
                 /* get dynamic table entries descriptor */
                 NEEDBITS!(14);
-                (*state).nlen = BITS!(5) + 257;
+                (*state).nlen = BITS!(5) as c_uint + 257;
                 DROPBITS!(5);
-                (*state).ndist = BITS!(5) + 1;
+                (*state).ndist = BITS!(5) as c_uint + 1;
                 DROPBITS!(5);
-                (*state).ncode = BITS!(4) + 4;
+                (*state).ncode = BITS!(4) as c_uint + 4;
                 DROPBITS!(4);
                 if cfg!(not(feature = "pkzip_bug_workaround")) && ((*state).nlen > 286 || (*state).ndist > 30) {
                     SET_BAD!(state, strm, c"too many length or distance symbols");
@@ -335,19 +335,19 @@ pub unsafe extern "C" fn inflateBack(
                                 break;
                             }
                             len = (*state).lens[(*state).have as usize - 1] as c_uint;
-                            copy = 3 + BITS!(2);
+                            copy = 3 + BITS!(2) as c_uint;
                             DROPBITS!(2);
                         } else if here.val == 17 {
                             NEEDBITS!(here.bits + 3);
                             DROPBITS!(here.bits);
                             len = 0;
-                            copy = 3 + BITS!(3);
+                            copy = 3 + BITS!(3) as c_uint;
                             DROPBITS!(3);
                         } else {
                             NEEDBITS!(here.bits + 7);
                             DROPBITS!(here.bits);
                             len = 0;
-                            copy = 11 + BITS!(7);
+                            copy = 11 + BITS!(7) as c_uint;
                             DROPBITS!(7);
                         }
                         if (*state).have + copy > (*state).nlen + (*state).ndist {
@@ -462,7 +462,7 @@ pub unsafe extern "C" fn inflateBack(
                 (*state).extra = here.op as c_uint & MAX_BITS as c_uint;
                 if (*state).extra != 0 {
                     NEEDBITS!((*state).extra);
-                    (*state).length += BITS!((*state).extra);
+                    (*state).length += BITS!((*state).extra) as u32;
                     DROPBITS!((*state).extra);
                 }
                 Tracevv!("inflate:         length {}\n", (*state).length);
@@ -498,7 +498,7 @@ pub unsafe extern "C" fn inflateBack(
                 /* get distance extra bits, if any */
                 if (*state).extra != 0 {
                     NEEDBITS!((*state).extra);
-                    (*state).offset += BITS!((*state).extra);
+                    (*state).offset += BITS!((*state).extra) as c_uint;
                     DROPBITS!((*state).extra);
                 }
                 #[cfg(feature = "inflate_strict")]
