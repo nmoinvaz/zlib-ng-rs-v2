@@ -125,7 +125,7 @@ macro_rules! inffast_tpl {
             whave = (*state).whave;
             wnext = (*state).wnext;
             window = (*state).window;
-            hold = (*state).hold as u64;
+            hold = (*state).hold;
             bits = (*state).bits;
             lcode = (*state).lencode;
             dcode = (*state).distcode;
@@ -343,7 +343,7 @@ macro_rules! inffast_tpl {
             }) as c_uint;
 
             Assert!(bits <= 32, c"Remaining bits greater than 32");
-            (*state).hold = hold as u32;
+            (*state).hold = hold as u32 as u64;
             (*state).bits = bits;
         }
     };
