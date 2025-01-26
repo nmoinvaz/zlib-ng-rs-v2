@@ -36,6 +36,10 @@ pub(crate) use send_code_trace;
 /* If not enough room in bi_buf, use (valid) bits from bi_buf and
  * (64 - bi_valid) bits from value, leaving (width - (64-bi_valid))
  * unused bits in value.
+ *
+ * NOTE: Static analyzers can't evaluate value of total_bits, so we
+ *       also need to make sure bi_valid is within acceptable range,
+ *       otherwise the shifts will overflow.
  */
 macro_rules! send_bits {
     ($s:expr, $t_val:expr, $t_len:expr, $bi_buf:expr, $bi_valid:expr) => {{
@@ -44,10 +48,10 @@ macro_rules! send_bits {
         let total_bits: u32 = $bi_valid as u32 + len;
         $crate::trees_emit::send_bits_trace!($s, val, len);
         $crate::deflate::sent_bits_add!($s, len);
-        if total_bits < BIT_BUF_SIZE {
+        if total_bits < BIT_BUF_SIZE && ($bi_valid as u32) < BIT_BUF_SIZE {
             $bi_buf |= val << $bi_valid;
             $bi_valid = total_bits as _;
-        } else if $bi_valid as u32 == BIT_BUF_SIZE {
+        } else if $bi_valid as u32 >= BIT_BUF_SIZE {
             put_uint64($s, $bi_buf);
             $bi_buf = val;
             $bi_valid = len as _;
