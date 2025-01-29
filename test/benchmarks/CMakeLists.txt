@@ -8,6 +8,7 @@ set(PROGRAM_SRCS
     benchmark_compress.rs
     benchmark_crc32.rs
     benchmark_slidehash.rs
+    benchmark_uncompress.rs
 )
 add_executable(benchmark_zlib benchmark_main.rs)
 list(TRANSFORM PROGRAM_SRCS PREPEND ${CMAKE_CURRENT_SOURCE_DIR}/)
