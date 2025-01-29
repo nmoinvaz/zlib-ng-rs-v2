@@ -36,6 +36,7 @@ mod benchmark_png_encode;
 #[cfg(feature = "with_benchmark_apps")]
 mod benchmark_png_shared;
 mod benchmark_slidehash;
+mod benchmark_uncompress;
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
 #[path = "../test_cpu_features.rs"]
 mod test_cpu_features;
@@ -135,6 +136,7 @@ fn main() {
         benchmark_png_encode::register(&mut list);
     }
     benchmark_slidehash::register(&mut list);
+    benchmark_uncompress::register(&mut list);
 
     println!("{:<40} {:>15} {:>12}", "Benchmark", "Time", "Iterations");
     for b in &list {
