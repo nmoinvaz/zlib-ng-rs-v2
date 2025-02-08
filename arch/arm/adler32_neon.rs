@@ -54,10 +54,10 @@ unsafe fn NEON_accum32_copy(s: &mut [u32; 2], mut dst: *mut u8, mut buf: *const 
     let mut rem: c_int = (len & 3) as c_int;
 
     for _ in 0..num_iter {
-        let d0: uint8x16_t = vld1q_u8(buf);
-        let d1: uint8x16_t = vld1q_u8(buf.add(16));
-        let d2: uint8x16_t = vld1q_u8(buf.add(32));
-        let d3: uint8x16_t = vld1q_u8(buf.add(48));
+        let d0: uint8x16_t = vld1q_u8_ex!(buf, 128);
+        let d1: uint8x16_t = vld1q_u8_ex!(buf.add(16), 128);
+        let d2: uint8x16_t = vld1q_u8_ex!(buf.add(32), 128);
+        let d3: uint8x16_t = vld1q_u8_ex!(buf.add(48), 128);
 
         vst1q_u8(dst, d0);
         vst1q_u8(dst.add(16), d1);
@@ -101,7 +101,7 @@ unsafe fn NEON_accum32_copy(s: &mut [u32; 2], mut dst: *mut u8, mut buf: *const 
         let mut s3acc_0: uint32x4_t = vdupq_n_u32(0);
         while rem != 0 {
             rem -= 1;
-            let d0: uint8x16_t = vld1q_u8(buf);
+            let d0: uint8x16_t = vld1q_u8_ex!(buf, 128);
             vst1q_u8(dst, d0);
             dst = dst.add(16);
             let adler: uint16x8_t;
@@ -118,8 +118,8 @@ unsafe fn NEON_accum32_copy(s: &mut [u32; 2], mut dst: *mut u8, mut buf: *const 
         s3acc = vaddq_u32(s3acc_0, s3acc);
     }
 
-    let t0_t3: uint16x8x4_t = vld1q_u16_x4(taps.0.as_ptr());
-    let t4_t7: uint16x8x4_t = vld1q_u16_x4(taps.0.as_ptr().add(32));
+    let t0_t3: uint16x8x4_t = vld1q_u16_x4_ex!(taps.0.as_ptr(), 256);
+    let t4_t7: uint16x8x4_t = vld1q_u16_x4_ex!(taps.0.as_ptr().add(32), 256);
 
     s2acc = vmlal_high_u16(s2acc, t0_t3.0, s2_0);
     s2acc_0 = vmlal_u16(s2acc_0, vget_low_u16(t0_t3.0), vget_low_u16(s2_0));
@@ -181,7 +181,7 @@ unsafe fn NEON_accum32(s: &mut [u32; 2], mut buf: *const u8, len: usize) {
     let mut rem: c_int = (len & 3) as c_int;
 
     for _ in 0..num_iter {
-        let d0_d3: uint8x16x4_t = vld1q_u8_x4(buf);
+        let d0_d3: uint8x16x4_t = vld1q_u8_x4_ex!(buf, 256);
 
         /* Unfortunately it doesn't look like there's a direct sum 8 bit to 32
          * bit instruction, we'll have to make due summing to 16 bits first */
@@ -219,7 +219,7 @@ unsafe fn NEON_accum32(s: &mut [u32; 2], mut buf: *const u8, len: usize) {
         let mut s3acc_0: uint32x4_t = vdupq_n_u32(0);
         while rem != 0 {
             rem -= 1;
-            let d0: uint8x16_t = vld1q_u8(buf);
+            let d0: uint8x16_t = vld1q_u8_ex!(buf, 128);
             let adler: uint16x8_t;
             adler = vpaddlq_u8(d0);
             s2_6 = vaddw_u8(s2_6, vget_low_u8(d0));
@@ -234,8 +234,8 @@ unsafe fn NEON_accum32(s: &mut [u32; 2], mut buf: *const u8, len: usize) {
         s3acc = vaddq_u32(s3acc_0, s3acc);
     }
 
-    let t0_t3: uint16x8x4_t = vld1q_u16_x4(taps.0.as_ptr());
-    let t4_t7: uint16x8x4_t = vld1q_u16_x4(taps.0.as_ptr().add(32));
+    let t0_t3: uint16x8x4_t = vld1q_u16_x4_ex!(taps.0.as_ptr(), 256);
+    let t4_t7: uint16x8x4_t = vld1q_u16_x4_ex!(taps.0.as_ptr().add(32), 256);
 
     s2acc = vmlal_high_u16(s2acc, t0_t3.0, s2_0);
     s2acc_0 = vmlal_u16(s2acc_0, vget_low_u16(t0_t3.0), vget_low_u16(s2_0));
@@ -420,21 +420,22 @@ unsafe fn adler32_copy_impl<const COPY: bool>(mut adler: u32, dst: *mut u8, src:
     /* If memory is not SIMD aligned, do scalar sums to an aligned
      * offset, provided that doing so doesn't completely eliminate
      * SIMD operation. Aligned loads are still faster on ARM, even
-     * though there's no explicit aligned load instruction. Note:
-     * on Android and iOS, their ABIs specify stricter alignment
-     * requirements for the 2,3,4x register ld1 variants. Clang for
-     * these platforms emits an alignment hint in the instruction for exactly
-     * 256 bits. Several ARM SIPs have small penalties for cacheline
-     * crossing loads as well (so really 512 bits is the optimal alignment
-     * of the buffer). 32 bytes should strike a balance, though. Clang and
-     * GCC on Linux will not emit this hint in the encoded instruction and
-     * it's unclear how many SIPs will benefit from it. For Android/iOS, we
-     * fallback to 4x loads and 4x stores, instead. In the copying variant we
-     * do this anyway, as ld1x4 seems to block ILP when stores are in the mix */
+     * when there's no explicit aligned load instruction. Note:
+     * the code currently emits an alignment hint in the instruction
+     * for exactly 256 bits when supported by the compiler. Several ARM
+     * SIPs have small penalties for cacheline crossing loads as well (so
+     * really 512 bits is the optimal alignment of the buffer). 32 bytes
+     * should strike a balance, though. The Cortex-A8 and Cortex-A9
+     * processors are documented to benefit from 128 bit and 64 bit
+     * alignment, but it's unclear which other SIPs will benefit from it.
+     * In the copying variant we use fallback to 4x loads and 4x stores,
+     * as ld1x4 seems to block ILP when stores are in the mix */
     let align_offset: c_uint = (src as usize & 31) as c_uint;
     let mut align_adj: c_uint = if align_offset != 0 { 32 - align_offset } else { 0 };
 
-    if align_offset != 0 && len >= (16 + align_adj) as usize {
+    if len < (16 + align_adj) as usize {
+        return adler32_copy_tail::<15, COPY>(pair[0], dst, src, len, pair[1], true);
+    } else if align_offset != 0 {
         let [sum1, sum2] = &mut pair;
         adler32_copy_align::<31, COPY>(sum1, dst, src, align_adj as usize, sum2);
 

@@ -127,29 +127,29 @@ pub unsafe fn crc32_armv8_pmull_eor3(crc: u32, mut buf: *const u8, mut len: usiz
         let vc: u64;
 
         /* Load first 9 vector chunks (144 bytes) */
-        let mut x0: uint64x2_t = vld1q_u64(buf2 as *const u64);
+        let mut x0: uint64x2_t = vld1q_u64_ex!(buf2 as *const u64, 128);
         let mut y0: uint64x2_t;
-        let mut x1: uint64x2_t = vld1q_u64(buf2.add(16) as *const u64);
+        let mut x1: uint64x2_t = vld1q_u64_ex!(buf2.add(16) as *const u64, 128);
         let mut y1: uint64x2_t;
-        let mut x2: uint64x2_t = vld1q_u64(buf2.add(32) as *const u64);
+        let mut x2: uint64x2_t = vld1q_u64_ex!(buf2.add(32) as *const u64, 128);
         let mut y2: uint64x2_t;
-        let mut x3: uint64x2_t = vld1q_u64(buf2.add(48) as *const u64);
+        let mut x3: uint64x2_t = vld1q_u64_ex!(buf2.add(48) as *const u64, 128);
         let mut y3: uint64x2_t;
-        let mut x4: uint64x2_t = vld1q_u64(buf2.add(64) as *const u64);
+        let mut x4: uint64x2_t = vld1q_u64_ex!(buf2.add(64) as *const u64, 128);
         let mut y4: uint64x2_t;
-        let mut x5: uint64x2_t = vld1q_u64(buf2.add(80) as *const u64);
+        let mut x5: uint64x2_t = vld1q_u64_ex!(buf2.add(80) as *const u64, 128);
         let mut y5: uint64x2_t;
-        let mut x6: uint64x2_t = vld1q_u64(buf2.add(96) as *const u64);
+        let mut x6: uint64x2_t = vld1q_u64_ex!(buf2.add(96) as *const u64, 128);
         let mut y6: uint64x2_t;
-        let mut x7: uint64x2_t = vld1q_u64(buf2.add(112) as *const u64);
+        let mut x7: uint64x2_t = vld1q_u64_ex!(buf2.add(112) as *const u64, 128);
         let mut y7: uint64x2_t;
-        let mut x8: uint64x2_t = vld1q_u64(buf2.add(128) as *const u64);
+        let mut x8: uint64x2_t = vld1q_u64_ex!(buf2.add(128) as *const u64, 128);
         let mut y8: uint64x2_t;
         let mut k: uint64x2_t;
         /* k = {x^144 mod P, x^144+64 mod P} for 144-byte fold */
         {
             static k_: aligned16<[u64; 2]> = aligned16([0x26b70c3d, 0x3f41287a]);
-            k = vld1q_u64(k_.0.as_ptr());
+            k = vld1q_u64_ex!(k_.0.as_ptr(), 128);
         }
         buf2 = buf2.add(144);
 
@@ -179,15 +179,15 @@ pub unsafe fn crc32_armv8_pmull_eor3(crc: u32, mut buf: *const u8, mut len: usiz
                 x8 = clmul_hi(x8, k);
 
                 /* EOR3: combine hi*k, lo*k, and new data in one instruction */
-                x0 = veor3q_u64(x0, y0, vld1q_u64(buf2 as *const u64));
-                x1 = veor3q_u64(x1, y1, vld1q_u64(buf2.add(16) as *const u64));
-                x2 = veor3q_u64(x2, y2, vld1q_u64(buf2.add(32) as *const u64));
-                x3 = veor3q_u64(x3, y3, vld1q_u64(buf2.add(48) as *const u64));
-                x4 = veor3q_u64(x4, y4, vld1q_u64(buf2.add(64) as *const u64));
-                x5 = veor3q_u64(x5, y5, vld1q_u64(buf2.add(80) as *const u64));
-                x6 = veor3q_u64(x6, y6, vld1q_u64(buf2.add(96) as *const u64));
-                x7 = veor3q_u64(x7, y7, vld1q_u64(buf2.add(112) as *const u64));
-                x8 = veor3q_u64(x8, y8, vld1q_u64(buf2.add(128) as *const u64));
+                x0 = veor3q_u64(x0, y0, vld1q_u64_ex!(buf2 as *const u64, 128));
+                x1 = veor3q_u64(x1, y1, vld1q_u64_ex!(buf2.add(16) as *const u64, 128));
+                x2 = veor3q_u64(x2, y2, vld1q_u64_ex!(buf2.add(32) as *const u64, 128));
+                x3 = veor3q_u64(x3, y3, vld1q_u64_ex!(buf2.add(48) as *const u64, 128));
+                x4 = veor3q_u64(x4, y4, vld1q_u64_ex!(buf2.add(64) as *const u64, 128));
+                x5 = veor3q_u64(x5, y5, vld1q_u64_ex!(buf2.add(80) as *const u64, 128));
+                x6 = veor3q_u64(x6, y6, vld1q_u64_ex!(buf2.add(96) as *const u64, 128));
+                x7 = veor3q_u64(x7, y7, vld1q_u64_ex!(buf2.add(112) as *const u64, 128));
+                x8 = veor3q_u64(x8, y8, vld1q_u64_ex!(buf2.add(128) as *const u64, 128));
 
                 /* 3-way parallel scalar CRC (16 bytes each) */
                 crc0 = __crc32d(crc0, *(buf as *const u64));
@@ -205,7 +205,7 @@ pub unsafe fn crc32_armv8_pmull_eor3(crc: u32, mut buf: *const u8, mut len: usiz
         /* Step 1: x0 = fold(x0, x1), shift x2..x8 down */
         {
             static k_: aligned16<[u64; 2]> = aligned16([0xae689191, 0xccaa009e]);
-            k = vld1q_u64(k_.0.as_ptr());
+            k = vld1q_u64_ex!(k_.0.as_ptr(), 128);
         }
         y0 = clmul_lo(x0, k);
         x0 = clmul_hi(x0, k);
@@ -235,7 +235,7 @@ pub unsafe fn crc32_armv8_pmull_eor3(crc: u32, mut buf: *const u8, mut len: usiz
         /* Step 3: fold pairs (x0,x2), (x4,x6) */
         {
             static k_: aligned16<[u64; 2]> = aligned16([0xf1da05aa, 0x81256527]);
-            k = vld1q_u64(k_.0.as_ptr());
+            k = vld1q_u64_ex!(k_.0.as_ptr(), 128);
         }
         y0 = clmul_lo(x0, k);
         x0 = clmul_hi(x0, k);
@@ -247,7 +247,7 @@ pub unsafe fn crc32_armv8_pmull_eor3(crc: u32, mut buf: *const u8, mut len: usiz
         /* Step 4: final fold (x0, x4) -> x0 */
         {
             static k_: aligned16<[u64; 2]> = aligned16([0x8f352d95, 0x1d9513d7]);
-            k = vld1q_u64(k_.0.as_ptr());
+            k = vld1q_u64_ex!(k_.0.as_ptr(), 128);
         }
         y0 = clmul_lo(x0, k);
         x0 = clmul_hi(x0, k);
