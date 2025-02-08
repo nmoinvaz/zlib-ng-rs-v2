@@ -28,12 +28,12 @@ unsafe fn slide_hash_chain(mut table: *mut Pos, entries: u32, wsize: u16) {
 
     n = size / (size_of::<uint16x8_t>() * 8);
     loop {
-        p0 = vld1q_u16_x4(table);
-        p1 = vld1q_u16_x4(table.add(32));
+        p0 = vld1q_u16_x4_ex!(table, 256);
+        p1 = vld1q_u16_x4_ex!(table.add(32), 256);
         vqsubq_u16_x4_x1!(p0, p0, v);
         vqsubq_u16_x4_x1!(p1, p1, v);
-        vst1q_u16_x4(table, p0);
-        vst1q_u16_x4(table.add(32), p1);
+        vst1q_u16_x4_ex!(table, p0, 256);
+        vst1q_u16_x4_ex!(table.add(32), p1, 256);
         table = table.add(64);
         n -= 1;
         if n == 0 {
