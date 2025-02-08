@@ -4,7 +4,6 @@
 
 use crate::chunk_128bit_perm_idx_lut::*;
 use crate::chunkset_tpl::*;
-#[cfg(any(target_arch = "aarch64", target_arch = "arm64ec"))]
 use crate::neon_intrins::*;
 use crate::inffast_tpl::*;
 use crate::inflate::{inflate_mode::*, *};
@@ -130,14 +129,14 @@ unsafe fn GET_CHUNK_MAG(buf: *mut u8, chunk_rem: &mut usize, dist: usize) -> chu
     {
         let ret_vec: uint8x16_t = vld1q_u8(buf);
 
-        let perm_vec: uint8x16_t = vld1q_u8(perm);
+        let perm_vec: uint8x16_t = vld1q_u8_ex!(perm, 128);
         vqtbl1q_u8(ret_vec, perm_vec)
     }
     #[cfg(not(any(target_arch = "aarch64", target_arch = "arm64ec")))]
     {
         let (ret0, ret1, a, b, perm_vec0, perm_vec1): (uint8x8_t, uint8x8_t, uint8x8_t, uint8x8_t, uint8x8_t, uint8x8_t);
-        perm_vec0 = vld1_u8(perm);
-        perm_vec1 = vld1_u8(perm.add(8));
+        perm_vec0 = vld1_u8_ex!(perm, 64);
+        perm_vec1 = vld1_u8_ex!(perm.add(8), 64);
         a = vld1_u8(buf);
         b = vld1_u8(buf.add(8));
         ret0 = vtbl1_u8(a, perm_vec0);

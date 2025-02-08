@@ -33,3 +33,24 @@ pub unsafe fn vst1q_u16_x4(p: *mut u16, a: uint16x8x4_t) {
     vst1q_u16(p.add(16), a.2);
     vst1q_u16(p.add(24), a.3);
 }
+
+macro_rules! vld1_u8_ex {
+    ($p:expr, $align:expr) => { vld1_u8(HINT_ALIGNED!($p, $align / 8)) };
+}
+macro_rules! vld1q_u8_ex {
+    ($p:expr, $align:expr) => { vld1q_u8(HINT_ALIGNED!($p, $align / 8)) };
+}
+macro_rules! vld1q_u64_ex {
+    ($p:expr, $align:expr) => { vld1q_u64(HINT_ALIGNED!($p, $align / 8)) };
+}
+macro_rules! vld1q_u8_x4_ex {
+    ($p:expr, $align:expr) => { vld1q_u8_x4(HINT_ALIGNED!($p, $align / 8)) };
+}
+macro_rules! vld1q_u16_x4_ex {
+    ($p:expr, $align:expr) => { vld1q_u16_x4(HINT_ALIGNED!($p, $align / 8)) };
+}
+macro_rules! vst1q_u16_x4_ex {
+    ($p:expr, $a:expr, $align:expr) => { vst1q_u16_x4(HINT_ALIGNED!($p, $align / 8), $a) };
+}
+#[allow(unused_imports)]
+pub(crate) use {vld1_u8_ex, vld1q_u8_ex, vld1q_u64_ex, vld1q_u8_x4_ex, vld1q_u16_x4_ex, vst1q_u16_x4_ex};
