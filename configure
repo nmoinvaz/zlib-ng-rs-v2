@@ -31,6 +31,7 @@ bindir=${bindir-'${exec_prefix}/bin'}
 libdir=${libdir-'${exec_prefix}/lib'}
 sharedlibdir=${sharedlibdir-'${libdir}'}
 includedir=${includedir-'${prefix}/include'}
+installnamedir=${installnamedir-'@rpath'}
 mandir=${mandir-'${prefix}/share/man'}
 STRIP=
 shared_ext='.so'
@@ -70,7 +71,7 @@ case "$1" in
       echo 'usage:' | tee -a configure.log
       echo '  configure [--prefix=PREFIX]  [--eprefix=EXPREFIX]' | tee -a configure.log
       echo '    [--static] [--32] [--64] [--libdir=LIBDIR] [--sharedlibdir=LIBDIR]' | tee -a configure.log
-      echo '    [--includedir=INCLUDEDIR] [--mandir=MANDIR] [--archs="-arch i386 -arch x86_64"]' | tee -a configure.log
+      echo '    [--includedir=INCLUDEDIR] [--installnamedir="@rpath"] [--mandir=MANDIR] [--archs="-arch i386 -arch x86_64"]' | tee -a configure.log
       echo '    [--sprefix=SYMBOL_PREFIX]   Adds a prefix to all exported symbols' | tee -a configure.log
       echo '    [--warn]                    Enables extra compiler warnings' | tee -a configure.log
       echo '    [--debug]                   Enables extra debug prints during operation' | tee -a configure.log
@@ -95,6 +96,7 @@ case "$1" in
     -l*=* | --libdir=*) libdir=$(echo $1 | sed 's/.*=//'); shift;;
     --sharedlibdir=*) sharedlibdir=$(echo $1 | sed 's/.*=//'); shift;;
     -i*=* | --includedir=*) includedir=$(echo $1 | sed 's/.*=//');shift;;
+    --installnamedir=*) installnamedir=$(echo $1 | sed 's/.*=//'); shift;;
     --mandir=*) mandir=$(echo $1 | sed 's/.*=//');shift;;
     -u*=* | --uname=*) uname=$(echo $1 | sed 's/.*=//');shift;;
     -p* | --prefix) prefix="$2"; shift; shift;;
@@ -271,7 +273,7 @@ Darwin* | darwin*)
            SHAREDTARGET=$SHAREDLIBV
            SHAREDLIBM=${LIBNAME}.$VER1$shared_ext
            LDSHARED=${LDSHARED-"$CARGO rustc --crate-type cdylib"}
-           LDSHAREDFLAGS="-Clink-arg=-Wl,-install_name,@rpath/$SHAREDLIBM,-compatibility_version,$VER1,-current_version,$VER3";;
+           LDSHAREDFLAGS="-Clink-arg=-Wl,-install_name,$installnamedir/$SHAREDLIBM,-compatibility_version,$VER1,-current_version,$VER3";;
 *)             LDSHARED=${LDSHARED-"$CARGO rustc --crate-type cdylib"}
            LDSHAREDFLAGS="";;
 esac
@@ -1157,6 +1159,7 @@ echo TEST = $TEST >> configure.log
 echo bindir = $bindir >> configure.log
 echo exec_prefix = $exec_prefix >> configure.log
 echo includedir = $includedir >> configure.log
+echo installnamedir = $installnamedir >> configure.log
 echo libdir = $libdir >> configure.log
 echo mandir = $mandir >> configure.log
 echo prefix = $prefix >> configure.log
@@ -1199,6 +1202,7 @@ sed < $SRCDIR/Makefile.in "
 /^libdir *=/s#=.*#= $libdir#
 /^sharedlibdir *=/s#=.*#= $sharedlibdir#
 /^includedir *=/s#=.*#= $includedir#
+/^installnamedir *=/s#=.*#= $installnamedir#
 /^mandir *=/s#=.*#= $mandir#
 /^all: */s#:.*#: $ALL#
 /^install-libs: */s#:.*#: $INSTALLTARGETS#
@@ -1244,6 +1248,7 @@ sed < $SRCDIR/zlib.pc.in "
 /^libdir *=/s#=.*#=$libdir#
 /^sharedlibdir *=/s#=.*#=$sharedlibdir#
 /^includedir *=/s#=.*#=$includedir#
+/^installnamedir *=/s#=.*#=$installnamedir#
 s/\@VERSION\@/$VER/g;
 s/\@SUFFIX\@/$SUFFIX/g;
 s/\@PKG_CONFIG_CFLAGS\@/$PC_CFLAGS/g;
