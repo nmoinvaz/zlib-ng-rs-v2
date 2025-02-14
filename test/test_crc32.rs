@@ -216,6 +216,7 @@ macro_rules! TEST_CRC32 {
     };
 }
 
+TEST_CRC32!(generic, crc32_c, 1);
 TEST_CRC32!(braid, crc32_braid, 1);
 
 #[cfg(feature = "disable_runtime_cpu_detection")]

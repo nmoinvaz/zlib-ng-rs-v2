@@ -128,6 +128,10 @@ pub mod crc32_braid_comb_p;
 #[doc(hidden)]
 pub mod crc32_braid_p;
 mod crc32_braid_tbl;
+#[path = "arch/generic/crc32_c.rs"]
+mod crc32_c;
+#[path = "arch/generic/crc32_chorba_c.rs"]
+mod crc32_chorba_c;
 #[cfg(feature = "power8_vsx_crc32")]
 #[path = "arch/power/crc32_constants.rs"]
 mod crc32_constants;
