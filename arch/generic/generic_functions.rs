@@ -21,7 +21,10 @@ pub type crc32_func = unsafe fn(crc32: u32, buf: *const u8, len: usize) -> u32;
 
 pub use crate::adler32_c::adler32_c;
 pub use crate::chunkset_c::{chunkmemset_safe_c, chunksize_c, inflate_fast_c};
-pub use crate::crc32_braid_c::crc32_braid;
+pub use crate::crc32_c::crc32_c;
+pub use crate::crc32_braid_c::{crc32_braid, crc32_braid_internal};
+#[allow(unused_imports)]
+pub use crate::crc32_chorba_c::{crc32_chorba_118960_nondestructive, crc32_chorba_32768_nondestructive, crc32_chorba_small_nondestructive, crc32_chorba_small_nondestructive_32bit};
 pub use crate::compare256_c::compare256_c;
 
 pub type slide_hash_func = unsafe fn(s: *mut deflate_state);
@@ -54,7 +57,7 @@ pub const native: native_s = native_s {
     adler32_fold_copy: adler32_fold_copy_c,
     chunkmemset_safe: chunkmemset_safe_c,
     chunksize: chunksize_c,
-    crc32: crc32_braid,
+    crc32: crc32_c,
     crc32_fold: crc32_fold_c,
     crc32_fold_copy: crc32_fold_copy_c,
     crc32_fold_final: crc32_fold_final_c,

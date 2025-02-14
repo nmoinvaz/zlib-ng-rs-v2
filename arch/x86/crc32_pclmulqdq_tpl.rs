@@ -233,6 +233,67 @@ macro_rules! crc32_pclmulqdq_tpl {
             *xmm_crc3 = _mm_castps_si128(ps_res3);
         }
 
+        $(#[$target])*
+        unsafe fn fold_12(
+            xmm_crc0: &mut __m128i,
+            xmm_crc1: &mut __m128i,
+            xmm_crc2: &mut __m128i,
+            xmm_crc3: &mut __m128i,
+        ) {
+            let xmm_fold12: __m128i = _mm_set_epi64x(0x596C8D81, 0xF5E48C85);
+
+            let mut x_tmp0: __m128i;
+            let mut x_tmp1: __m128i;
+            let mut x_tmp2: __m128i;
+            let mut x_tmp3: __m128i;
+            let ps_crc0: __m128;
+            let ps_crc1: __m128;
+            let ps_crc2: __m128;
+            let ps_crc3: __m128;
+            let ps_t0: __m128;
+            let ps_t1: __m128;
+            let ps_t2: __m128;
+            let ps_t3: __m128;
+            let ps_res0: __m128;
+            let ps_res1: __m128;
+            let ps_res2: __m128;
+            let ps_res3: __m128;
+
+            x_tmp0 = *xmm_crc0;
+            x_tmp1 = *xmm_crc1;
+            x_tmp2 = *xmm_crc2;
+            x_tmp3 = *xmm_crc3;
+
+            *xmm_crc0 = _mm_clmulepi64_si128::<0x01>(*xmm_crc0, xmm_fold12);
+            x_tmp0 = _mm_clmulepi64_si128::<0x10>(x_tmp0, xmm_fold12);
+            ps_crc0 = _mm_castsi128_ps(*xmm_crc0);
+            ps_t0 = _mm_castsi128_ps(x_tmp0);
+            ps_res0 = _mm_xor_ps(ps_crc0, ps_t0);
+
+            *xmm_crc1 = _mm_clmulepi64_si128::<0x01>(*xmm_crc1, xmm_fold12);
+            x_tmp1 = _mm_clmulepi64_si128::<0x10>(x_tmp1, xmm_fold12);
+            ps_crc1 = _mm_castsi128_ps(*xmm_crc1);
+            ps_t1 = _mm_castsi128_ps(x_tmp1);
+            ps_res1 = _mm_xor_ps(ps_crc1, ps_t1);
+
+            *xmm_crc2 = _mm_clmulepi64_si128::<0x01>(*xmm_crc2, xmm_fold12);
+            x_tmp2 = _mm_clmulepi64_si128::<0x10>(x_tmp2, xmm_fold12);
+            ps_crc2 = _mm_castsi128_ps(*xmm_crc2);
+            ps_t2 = _mm_castsi128_ps(x_tmp2);
+            ps_res2 = _mm_xor_ps(ps_crc2, ps_t2);
+
+            *xmm_crc3 = _mm_clmulepi64_si128::<0x01>(*xmm_crc3, xmm_fold12);
+            x_tmp3 = _mm_clmulepi64_si128::<0x10>(x_tmp3, xmm_fold12);
+            ps_crc3 = _mm_castsi128_ps(*xmm_crc3);
+            ps_t3 = _mm_castsi128_ps(x_tmp3);
+            ps_res3 = _mm_xor_ps(ps_crc3, ps_t3);
+
+            *xmm_crc0 = _mm_castps_si128(ps_res0);
+            *xmm_crc1 = _mm_castps_si128(ps_res1);
+            *xmm_crc2 = _mm_castps_si128(ps_res2);
+            *xmm_crc3 = _mm_castps_si128(ps_res3);
+        }
+
         #[repr(C, align(32))]
         struct aligned32<T>(T);
         #[repr(C, align(16))]
