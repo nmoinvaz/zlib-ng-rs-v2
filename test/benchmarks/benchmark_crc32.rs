@@ -58,6 +58,7 @@ macro_rules! BENCHMARK_CRC32 {
 
 pub fn register(list: &mut Vec<Benchmark>) {
     BENCHMARK_CRC32!(list, braid, crc32_braid, 1);
+    BENCHMARK_CRC32!(list, generic, crc32_c, 1);
 
     #[cfg(feature = "disable_runtime_cpu_detection")]
     BENCHMARK_CRC32!(list, native, z::arch_functions::native.crc32, 1);
