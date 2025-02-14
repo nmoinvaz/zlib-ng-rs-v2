@@ -686,6 +686,8 @@ set(ZLIB_SRCS
     arch/generic/chunkset_c.rs
     arch/generic/compare256_c.rs
     arch/generic/crc32_braid_c.rs
+    arch/generic/crc32_c.rs
+    arch/generic/crc32_chorba_c.rs
     arch/generic/crc32_fold_c.rs
     arch/generic/slide_hash_c.rs
     adler32.rs
