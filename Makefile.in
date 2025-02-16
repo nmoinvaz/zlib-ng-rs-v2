@@ -82,6 +82,7 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	arch_functions.rs \
 	arch/arm/arm_features.rs \
 	arch/arm/arm_functions.rs \
+	arch/x86/chorba_sse2.rs \
 	arch/generic/chunk_permute_table.rs \
 	arch/generic/chunkset_c.rs \
 	arch/x86/chunkset_avx2.rs \
@@ -173,6 +174,7 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	uncompr.rs \
 	arch/x86/x86_features.rs \
 	arch/x86/x86_functions.rs \
+	arch/x86/x86_intrins.rs \
 	zbuild.rs \
 	zconf.rs \
 	zlib.rs \

@@ -124,6 +124,10 @@ unsafe fn init_functable() {
     if cfg!(any(target_arch = "x86_64", feature = "x86_nocheck_sse2")) || cf.x86.has_sse2 != 0 {
         ft.chunkmemset_safe = chunkmemset_safe_sse2;
         ft.chunksize = chunksize_sse2;
+        #[cfg(not(feature = "without_chorba"))]
+        {
+            ft.crc32 = crc32_chorba_sse2;
+        }
         ft.inflate_fast = inflate_fast_sse2;
         ft.slide_hash = slide_hash_sse2;
         #[cfg(any(feature = "have_builtin_ctz", target_env = "msvc"))]
