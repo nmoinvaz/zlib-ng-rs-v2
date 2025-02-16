@@ -68,6 +68,12 @@ pub fn register(list: &mut Vec<Benchmark>) {
     BENCHMARK_CRC32!(list, native, z::arch_functions::native.crc32, 1);
     #[cfg(not(feature = "disable_runtime_cpu_detection"))]
     {
+        #[cfg(not(feature = "without_chorba"))]
+        {
+            #[cfg(feature = "x86_sse2")]
+            BENCHMARK_CRC32!(list, chorba_sse2, crc32_chorba_sse2, test_cpu_features.x86.has_sse2);
+        }
+
         #[cfg(feature = "arm_crc32")]
         BENCHMARK_CRC32!(list, armv8, crc32_armv8, test_cpu_features.arm.has_crc32);
         #[cfg(feature = "power8_vsx_crc32")]
