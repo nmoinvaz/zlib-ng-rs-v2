@@ -13,6 +13,8 @@ pub use crate::compare256_sse2::longest_match_sse2;
 pub use crate::compare256_sse2::longest_match_slow_sse2;
 #[cfg(feature = "x86_sse2")]
 pub use crate::slide_hash_sse2::slide_hash_sse2;
+#[cfg(all(feature = "x86_sse2", not(feature = "without_chorba")))]
+pub use crate::chorba_sse2::crc32_chorba_sse2;
 #[cfg(feature = "x86_ssse3")]
 pub use crate::adler32_ssse3::adler32_ssse3;
 #[cfg(feature = "x86_ssse3")]
@@ -64,6 +66,10 @@ pub const native: crate::generic_functions::native_s = {
             ft.compare256 = compare256_sse2;
             ft.longest_match = longest_match_sse2;
             ft.longest_match_slow = longest_match_slow_sse2;
+            #[cfg(not(feature = "without_chorba"))]
+            {
+                ft.crc32 = crc32_chorba_sse2;
+            }
         }
     }
     // X86 - SSSE3
