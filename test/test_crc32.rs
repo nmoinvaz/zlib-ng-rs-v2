@@ -282,3 +282,6 @@ TEST_CRC32!(pclmulqdq, crc32_pclmulqdq, test_cpu_features.x86.has_pclmulqdq);
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
 #[cfg(feature = "x86_vpclmulqdq_crc")]
 TEST_CRC32!(vpclmulqdq, crc32_vpclmulqdq, (test_cpu_features.x86.has_pclmulqdq != 0 && test_cpu_features.x86.has_avx512_common != 0 && test_cpu_features.x86.has_vpclmulqdq != 0) as i32);
+#[cfg(not(feature = "disable_runtime_cpu_detection"))]
+#[cfg(all(not(feature = "without_chorba"), feature = "x86_sse2"))]
+TEST_CRC32!(chorba_sse2, crc32_chorba_sse2, test_cpu_features.x86.has_sse2);
