@@ -65,6 +65,9 @@ mod arm_functions;
 #[cfg(feature = "x86_avx2")]
 #[path = "arch/x86/avx2_tables.rs"]
 mod avx2_tables;
+#[cfg(all(feature = "x86_sse2", not(feature = "without_chorba")))]
+#[path = "arch/x86/chorba_sse2.rs"]
+mod chorba_sse2;
 #[cfg(any(feature = "arm_neon", feature = "x86_avx2", feature = "x86_ssse3"))]
 #[path = "arch/generic/chunk_permute_table.rs"]
 mod chunk_permute_table;
@@ -268,6 +271,9 @@ mod x86_features;
 #[cfg(feature = "x86_features")]
 #[path = "arch/x86/x86_functions.rs"]
 mod x86_functions;
+#[cfg(all(target_arch = "x86", feature = "x86_sse2", not(feature = "without_chorba")))]
+#[path = "arch/x86/x86_intrins.rs"]
+mod x86_intrins;
 pub mod zconf;
 pub mod zlib;
 pub mod zmemory;
