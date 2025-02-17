@@ -45,12 +45,12 @@ pub unsafe fn adler32_c(mut adler: u32, mut buf: *const u8, mut len: usize) -> u
         loop {
             #[cfg(feature = "unroll_more")]
             {
-                DO16!(adler, sum2, buf); /* 16 sums unrolled */
+                ADLER_DO16!(adler, sum2, buf); /* 16 sums unrolled */
                 buf = buf.add(16);
             }
             #[cfg(not(feature = "unroll_more"))]
             {
-                DO8!(adler, sum2, buf, 0); /* 8 sums unrolled */
+                ADLER_DO8!(adler, sum2, buf, 0); /* 8 sums unrolled */
                 buf = buf.add(8);
             }
             n -= 1;
