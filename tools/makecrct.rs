@@ -6,7 +6,6 @@
 use std::fmt::LowerHex;
 use z::ZSWAP64;
 use z::crc32_braid_comb_p::*;
-use z::crc32_braid_p::POLY;
 use z::zconf::z_off64_t;
 
 /*
@@ -16,7 +15,8 @@ use z::zconf::z_off64_t;
     and writes out the tables for the case that z_word_t is 32 bits.
 */
 
-const W: usize = 8; /* Need a 64-bit integer type in order to generate crc32 tables. */
+const POLY: u32 = 0xedb88320; /* p(x) reflected, with x^32 implied */
+const BRAID_W: usize = 8; /* Need a 64-bit integer type in order to generate crc32 tables. */
 type z_word_t = u64;
 
 static mut crc_table: [u32; 256] = [0; 256];
