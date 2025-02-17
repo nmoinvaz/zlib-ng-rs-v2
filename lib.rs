@@ -130,6 +130,7 @@ pub mod crc32_braid_p;
 mod crc32_braid_tbl;
 #[path = "arch/generic/crc32_c.rs"]
 mod crc32_c;
+#[cfg(not(feature = "without_chorba"))]
 #[path = "arch/generic/crc32_chorba_c.rs"]
 mod crc32_chorba_c;
 #[cfg(feature = "power8_vsx_crc32")]

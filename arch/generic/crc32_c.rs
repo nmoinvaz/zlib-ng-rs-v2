@@ -9,15 +9,12 @@ use crate::crc32_braid_p::z_word_t;
 use crate::zbuild::OPTIMAL_CMP;
 
 pub unsafe fn crc32_c(crc: u32, buf: *const u8, len: usize) -> u32 {
-    let mut c: u32;
-    #[cfg(not(feature = "without_chorba"))]
-    let aligned_buf: *const u64;
-    #[cfg(not(feature = "without_chorba"))]
-    let aligned_len: usize;
+    let mut c: u32 = !crc & 0xffffffff;
 
-    c = !crc & 0xffffffff;
     #[cfg(not(feature = "without_chorba"))]
     {
+        let aligned_buf: *const u64;
+        let aligned_len: usize;
         let algn_diff: usize = 8_usize.wrapping_sub(buf as usize & 0xF) & 0xF;
         if algn_diff < len {
             if algn_diff != 0 {
