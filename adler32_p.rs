@@ -11,26 +11,26 @@ pub const BASE: u32 = 65521; /* largest prime smaller than 65536 */
 pub const NMAX: c_uint = 5552;
 /* NMAX is the largest n such that 255n(n+1)/2 + (n+1)(BASE-1) <= 2^32-1 */
 
-macro_rules! DO1 {
+macro_rules! ADLER_DO1 {
     ($sum1:ident, $sum2:ident, $buf:ident, $i:expr) => {
         $sum1 += *$buf.add($i) as u32;
         $sum2 += $sum1;
     };
 }
-macro_rules! DO2 {
-    ($sum1:ident, $sum2:ident, $buf:ident, $i:expr) => { DO1!($sum1, $sum2, $buf, $i); DO1!($sum1, $sum2, $buf, $i + 1); };
+macro_rules! ADLER_DO2 {
+    ($sum1:ident, $sum2:ident, $buf:ident, $i:expr) => { ADLER_DO1!($sum1, $sum2, $buf, $i); ADLER_DO1!($sum1, $sum2, $buf, $i + 1); };
 }
-macro_rules! DO4 {
-    ($sum1:ident, $sum2:ident, $buf:ident, $i:expr) => { DO2!($sum1, $sum2, $buf, $i); DO2!($sum1, $sum2, $buf, $i + 2); };
+macro_rules! ADLER_DO4 {
+    ($sum1:ident, $sum2:ident, $buf:ident, $i:expr) => { ADLER_DO2!($sum1, $sum2, $buf, $i); ADLER_DO2!($sum1, $sum2, $buf, $i + 2); };
 }
-macro_rules! DO8 {
-    ($sum1:ident, $sum2:ident, $buf:ident, $i:expr) => { DO4!($sum1, $sum2, $buf, $i); DO4!($sum1, $sum2, $buf, $i + 4); };
+macro_rules! ADLER_DO8 {
+    ($sum1:ident, $sum2:ident, $buf:ident, $i:expr) => { ADLER_DO4!($sum1, $sum2, $buf, $i); ADLER_DO4!($sum1, $sum2, $buf, $i + 4); };
 }
-macro_rules! DO16 {
-    ($sum1:ident, $sum2:ident, $buf:ident) => { DO8!($sum1, $sum2, $buf, 0); DO8!($sum1, $sum2, $buf, 8); };
+macro_rules! ADLER_DO16 {
+    ($sum1:ident, $sum2:ident, $buf:ident) => { ADLER_DO8!($sum1, $sum2, $buf, 0); ADLER_DO8!($sum1, $sum2, $buf, 8); };
 }
 #[allow(unused_imports)]
-pub(crate) use {DO1, DO2, DO4, DO8, DO16};
+pub(crate) use {ADLER_DO1, ADLER_DO2, ADLER_DO4, ADLER_DO8, ADLER_DO16};
 
 #[inline]
 pub unsafe fn adler32_len_1(mut adler: u32, buf: *const u8, mut sum2: u32) -> u32 {
@@ -76,13 +76,13 @@ pub unsafe fn adler32_len_64(mut adler: u32, mut buf: *const u8, mut len: usize,
     #[cfg(feature = "unroll_more")]
     while len >= 16 {
         len -= 16;
-        DO16!(adler, sum2, buf);
+        ADLER_DO16!(adler, sum2, buf);
         buf = buf.add(16);
     }
     #[cfg(not(feature = "unroll_more"))]
     while len >= 8 {
         len -= 8;
-        DO8!(adler, sum2, buf, 0);
+        ADLER_DO8!(adler, sum2, buf, 0);
         buf = buf.add(8);
     }
     /* Process tail (len < 16).  */

@@ -66,7 +66,7 @@ pub unsafe fn crc32_braid_internal(mut c: u32, mut buf: *const u8, mut len: usiz
         /* Compute the CRC up to a z_word_t boundary. */
         while len != 0 && buf as usize & (BRAID_W - 1) != 0 {
             len -= 1;
-            DO1!(c, buf);
+            CRC_DO1!(c, buf);
         }
 
         /* Compute the CRC on as many BRAID_N z_word_t blocks as are available. */
@@ -119,11 +119,11 @@ pub unsafe fn crc32_braid_internal(mut c: u32, mut buf: *const u8, mut len: usiz
     /* Complete the computation of the CRC on any remaining bytes. */
     while len >= 8 {
         len -= 8;
-        DO8!(c, buf);
+        CRC_DO8!(c, buf);
     }
     while len != 0 {
         len -= 1;
-        DO1!(c, buf);
+        CRC_DO1!(c, buf);
     }
 
     /* Return the CRC, post-conditioned. */
