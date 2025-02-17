@@ -64,6 +64,7 @@ option(WITH_BENCHMARKS "Build test/benchmarks" OFF)
 option(WITH_OPTIM "Build with optimisation" ON)
 option(WITH_REDUCED_MEM "Reduced memory usage for special cases (reduces performance)" OFF)
 option(WITH_NEW_STRATEGIES "Use new strategies" ON)
+option(WITH_CRC32_CHORBA "Enable optimized CRC32 algorithm Chorba" ON)
 option(WITH_NATIVE_INSTRUCTIONS
     "Instruct the compiler to use the full instruction set on this host (rustc -C target-cpu=native)" OFF)
 option(WITH_RUNTIME_CPU_DETECTION "Build with runtime detection of CPU architecture" ON)
@@ -114,6 +115,7 @@ option(INSTALL_UTILS "Copy minigzip and minideflate during install" OFF)
 mark_as_advanced(FORCE
     ZLIB_SYMBOL_PREFIX
     WITH_REDUCED_MEM
+    WITH_CRC32_CHORBA
     WITH_ARMV8 WITH_NEON
     WITH_ARMV6
     WITH_DFLTCC_DEFLATE
@@ -145,6 +147,10 @@ endif()
 
 if(WITH_GZFILEOP)
     add_feature(with_gzfileop)
+endif()
+
+if(NOT WITH_CRC32_CHORBA)
+    add_feature(without_chorba)
 endif()
 
 # Set native march/mcpu
@@ -664,13 +670,14 @@ set(ZLIB_PRIVATE_HDRS
     arch/generic/compare256_p.rs
     arch/generic/generic_functions.rs
     adler32_p.rs
+    arch_functions.rs
     chunkset_tpl.rs
     compare256_rle.rs
-    arch_functions.rs
     crc32_braid_p.rs
     crc32_braid_comb_p.rs
     crc32_braid_tbl.rs
     deflate_p.rs
+    fallback_builtins.rs
     inffast_tpl.rs
     inffixed_tbl.rs
     inflate_p.rs
@@ -679,6 +686,8 @@ set(ZLIB_PRIVATE_HDRS
     trees_emit.rs
     trees_tbl.rs
     zbuild.rs
+    zmemory.rs
+    zutil_p.rs
 )
 set(ZLIB_SRCS
     arch/generic/adler32_c.rs
@@ -687,7 +696,6 @@ set(ZLIB_SRCS
     arch/generic/compare256_c.rs
     arch/generic/crc32_braid_c.rs
     arch/generic/crc32_c.rs
-    arch/generic/crc32_chorba_c.rs
     arch/generic/crc32_fold_c.rs
     arch/generic/slide_hash_c.rs
     adler32.rs
@@ -712,6 +720,10 @@ set(ZLIB_SRCS
     uncompr.rs
     zutil.rs
 )
+
+if(WITH_CRC32_CHORBA)
+    list(APPEND ZLIB_SRCS arch/generic/crc32_chorba_c.rs)
+endif()
 
 if(WITH_RUNTIME_CPU_DETECTION)
     list(APPEND ZLIB_SRCS cpu_features.rs)
@@ -900,6 +912,7 @@ add_feature_info(WITH_FUZZERS WITH_FUZZERS "Build test/fuzz")
 add_feature_info(WITH_BENCHMARKS WITH_BENCHMARKS "Build test/benchmarks")
 add_feature_info(WITH_OPTIM WITH_OPTIM "Build with optimisation")
 add_feature_info(WITH_NEW_STRATEGIES WITH_NEW_STRATEGIES "Use new strategies")
+add_feature_info(WITH_CRC32_CHORBA WITH_CRC32_CHORBA "Use optimized CRC32 algorithm Chorba")
 add_feature_info(WITH_NATIVE_INSTRUCTIONS WITH_NATIVE_INSTRUCTIONS
     "Instruct the compiler to use the full instruction set on this host (rustc -C target-cpu=native)")
 add_feature_info(WITH_RUNTIME_CPU_DETECTION WITH_RUNTIME_CPU_DETECTION "Build with runtime CPU detection")
