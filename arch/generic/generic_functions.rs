@@ -12,26 +12,32 @@ use crate::zlib::z_stream;
 #[cfg(feature = "disable_runtime_cpu_detection")]
 use core::ffi::c_uint;
 
-pub use crate::crc32_fold_c::{crc32_fold_c, crc32_fold_copy_c, crc32_fold_final_c, crc32_fold_reset_c};
-pub use crate::adler32_fold_c::adler32_fold_copy_c;
-
 pub type adler32_func = unsafe fn(adler: u32, buf: *const u8, len: usize) -> u32;
 pub type compare256_func = unsafe fn(src0: *const u8, src1: *const u8) -> u32;
 pub type crc32_func = unsafe fn(crc32: u32, buf: *const u8, len: usize) -> u32;
-
-pub use crate::adler32_c::adler32_c;
-pub use crate::chunkset_c::{chunkmemset_safe_c, chunksize_c, inflate_fast_c};
-pub use crate::crc32_c::crc32_c;
-pub use crate::crc32_braid_c::{crc32_braid, crc32_braid_internal};
-#[allow(unused_imports)]
-pub use crate::crc32_chorba_c::{crc32_chorba_118960_nondestructive, crc32_chorba_32768_nondestructive, crc32_chorba_small_nondestructive, crc32_chorba_small_nondestructive_32bit};
-pub use crate::compare256_c::compare256_c;
-
 pub type slide_hash_func = unsafe fn(s: *mut deflate_state);
 
+pub use crate::adler32_c::adler32_c;
+pub use crate::adler32_fold_c::adler32_fold_copy_c;
+
+pub use crate::chunkset_c::{chunkmemset_safe_c, chunksize_c};
+
+pub use crate::compare256_c::compare256_c;
+
+pub use crate::crc32_c::crc32_c;
+pub use crate::crc32_braid_c::{crc32_braid, crc32_braid_internal};
+
+#[cfg(not(feature = "without_chorba"))]
+pub use crate::crc32_chorba_c::{crc32_chorba_118960_nondestructive, crc32_chorba_32768_nondestructive, crc32_chorba_small_nondestructive, crc32_chorba_small_nondestructive_32bit};
+
+pub use crate::crc32_fold_c::{crc32_fold_c, crc32_fold_copy_c, crc32_fold_final_c, crc32_fold_reset_c};
+
+pub use crate::chunkset_c::inflate_fast_c;
+
+pub use crate::compare256_c::{longest_match_c, longest_match_slow_c};
+
 pub use crate::slide_hash_c::slide_hash_c;
-pub use crate::compare256_c::longest_match_c;
-pub use crate::compare256_c::longest_match_slow_c;
+
 #[cfg(feature = "disable_runtime_cpu_detection")]
 pub struct native_s {
     pub adler32: unsafe fn(adler: u32, buf: *const u8, len: usize) -> u32,
