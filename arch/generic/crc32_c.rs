@@ -2,15 +2,9 @@
 use crate::arch_functions::{crc32_chorba_118960_nondestructive, crc32_chorba_32768_nondestructive, crc32_chorba_small_nondestructive, crc32_chorba_small_nondestructive_32bit};
 use crate::arch_functions::crc32_braid_internal;
 #[cfg(not(feature = "without_chorba"))]
-use crate::crc32_braid_p::{BRAID_W, z_word_t};
-
-/* Size thresholds for Chorba algorithm variants */
+use crate::crc32::*;
 #[cfg(not(feature = "without_chorba"))]
-const CHORBA_LARGE_THRESHOLD: usize = size_of::<z_word_t>() * 64 * 1024;
-const CHORBA_MEDIUM_UPPER_THRESHOLD: usize = 32768;
-const CHORBA_MEDIUM_LOWER_THRESHOLD: usize = 8192;
-const CHORBA_SMALL_THRESHOLD_64BIT: usize = 72;
-const CHORBA_SMALL_THRESHOLD_32BIT: usize = 80;
+use crate::crc32_braid_p::{BRAID_W, z_word_t};
 
 pub unsafe fn crc32_c(crc: u32, buf: *const u8, len: usize) -> u32 {
     let mut c: u32;
