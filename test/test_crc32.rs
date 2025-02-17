@@ -216,7 +216,11 @@ macro_rules! TEST_CRC32 {
     };
 }
 
+#[cfg(not(feature = "without_chorba"))]
+TEST_CRC32!(generic_chorba, crc32_c, 1);
+#[cfg(feature = "without_chorba")]
 TEST_CRC32!(generic, crc32_c, 1);
+
 TEST_CRC32!(braid, crc32_braid, 1);
 
 #[cfg(feature = "disable_runtime_cpu_detection")]
