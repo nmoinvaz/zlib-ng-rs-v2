@@ -40,7 +40,7 @@ pub(crate) use XOR_INITIAL512;
 macro_rules! crc32_pclmulqdq_tpl {
     ($X86_VPCLMULQDQ:meta, [$(#[$target:meta])*], $CRC32_FOLD_COPY:ident, $CRC32_FOLD:ident, $CRC32_FOLD_RESET:ident, $CRC32_FOLD_FINAL:ident, $CRC32:ident) => {
         use crate::crc32::crc32_fold;
-        use crate::crc32_braid_p::DO1;
+        use crate::crc32_braid_p::CRC_DO1;
         use crate::crc32_braid_tbl::crc_table;
         use crate::crc32_fold_pclmulqdq_tpl::crc32_fold_pclmulqdq_tpl;
         #[$X86_VPCLMULQDQ]
@@ -502,7 +502,7 @@ macro_rules! crc32_pclmulqdq_tpl {
 
             while len != 0 {
                 len -= 1;
-                DO1!(c, buf);
+                CRC_DO1!(c, buf);
             }
 
             c ^ 0xffffffff
