@@ -11,14 +11,22 @@
  * Kadatch and Jenkins (2010). See doc/crc-doc.1.0.pdf in this distribution.
  */
 
+use crate::crc32_braid_p::z_word_t;
 use crate::crc32_braid_tbl::crc_table;
 use crate::functable::FUNCTABLE_CALL;
 use core::ffi::c_uchar;
 #[cfg(feature = "zlib_compat")]
 use core::ffi::{c_uint, c_ulong};
 
-pub const CRC32_FOLD_BUFFER_SIZE: usize = 16 * 4;
 /* size_of::<__m128i>() * (4 folds) */
+pub const CRC32_FOLD_BUFFER_SIZE: usize = 16 * 4;
+
+/* Size thresholds for Chorba algorithm variants */
+pub const CHORBA_LARGE_THRESHOLD: usize = size_of::<z_word_t>() * 64 * 1024;
+pub const CHORBA_MEDIUM_UPPER_THRESHOLD: usize = 32768;
+pub const CHORBA_MEDIUM_LOWER_THRESHOLD: usize = 8192;
+pub const CHORBA_SMALL_THRESHOLD_64BIT: usize = 72;
+pub const CHORBA_SMALL_THRESHOLD_32BIT: usize = 80;
 
 #[repr(C)]
 #[derive(Clone, Copy)]
