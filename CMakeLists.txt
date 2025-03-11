@@ -212,6 +212,9 @@ if(NOT HAVE_STRERROR)
     add_feature(no_strerror)
 endif()
 
+#
+# Check for aligned memory allocation support: POSIX
+#
 set(CMAKE_REQUIRED_DEFINITIONS -D_POSIX_C_SOURCE=200112L)
 check_symbol_exists(posix_memalign stdlib.h HAVE_POSIX_MEMALIGN)
 if(HAVE_POSIX_MEMALIGN)
@@ -219,6 +222,9 @@ if(HAVE_POSIX_MEMALIGN)
 endif()
 set(CMAKE_REQUIRED_DEFINITIONS)
 
+#
+# Check for aligned memory allocation support: C11
+#
 set(CMAKE_REQUIRED_DEFINITIONS -D_ISOC11_SOURCE=1)
 check_symbol_exists(aligned_alloc stdlib.h HAVE_ALIGNED_ALLOC)
 if(HAVE_ALIGNED_ALLOC)
@@ -226,6 +232,26 @@ if(HAVE_ALIGNED_ALLOC)
 endif()
 set(CMAKE_REQUIRED_DEFINITIONS)
 
+#
+# Check for aligned memory allocation support: GNU extension
+# Note: memalign() is deprecated in glibc
+#
+check_symbol_exists(memalign malloc.h HAVE_MEMALIGN)
+if(HAVE_MEMALIGN)
+    add_feature(have_memalign)
+endif()
+
+#
+# Check for aligned memory allocation support: MSVC extensions
+#
+check_symbol_exists(_aligned_malloc malloc.h HAVE__ALIGNED_MALLOC)
+if(HAVE__ALIGNED_MALLOC)
+    add_feature(have__aligned_malloc)
+endif()
+
+#
+# Check whether a sanitizer was requested
+#
 if(WITH_SANITIZER STREQUAL "Address")
     add_address_sanitizer()
 elseif(WITH_SANITIZER STREQUAL "Memory")
