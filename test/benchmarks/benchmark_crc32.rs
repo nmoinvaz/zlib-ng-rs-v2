@@ -72,6 +72,8 @@ pub fn register(list: &mut Vec<Benchmark>) {
         {
             #[cfg(feature = "x86_sse2")]
             BENCHMARK_CRC32!(list, chorba_sse2, crc32_chorba_sse2, test_cpu_features.x86.has_sse2);
+            #[cfg(feature = "x86_sse41")]
+            BENCHMARK_CRC32!(list, chorba_sse41, crc32_chorba_sse41, test_cpu_features.x86.has_sse41);
         }
 
         #[cfg(feature = "arm_crc32")]
