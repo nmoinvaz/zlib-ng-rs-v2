@@ -28,28 +28,30 @@ pub unsafe fn zng_alloc(#[allow(unused_mut)] mut size: usize) -> *mut c_void {
         let mut ptr: *mut c_void = null_mut();
         if posix_memalign(&mut ptr, 64, size) != 0 { null_mut() } else { ptr }
     }
-    #[cfg(all(windows, not(any(feature = "have_aligned_alloc", feature = "have_posix_memalign"))))]
+    #[cfg(all(feature = "have__aligned_malloc", not(any(feature = "have_aligned_alloc", feature = "have_posix_memalign"))))]
     {
         unsafe extern "C" {
             fn _aligned_malloc(size: usize, align: usize) -> *mut c_void;
         }
+        /* Fallback: Use MSVC extensions: _aligned_malloc() / _aligned_free() */
         _aligned_malloc(size, 64)
     }
-    #[cfg(all(target_vendor = "apple", not(any(feature = "have_aligned_alloc", feature = "have_posix_memalign"))))]
-    {
-        unsafe extern "C" {
-            fn malloc(size: usize) -> *mut c_void;
-        }
-        /* Fallback for when posix_memalign and aligned_alloc are not available.
-         * On macOS, it always aligns to 16 bytes. */
-        malloc(size)
-    }
-    #[cfg(not(any(feature = "have_aligned_alloc", feature = "have_posix_memalign", windows, target_vendor = "apple")))]
+    #[cfg(all(feature = "have_memalign", not(any(feature = "have_aligned_alloc", feature = "have_posix_memalign", feature = "have__aligned_malloc"))))]
     {
         unsafe extern "C" {
             fn memalign(align: usize, size: usize) -> *mut c_void;
         }
+        /* Fallback: Use deprecated GNU extension: memalign() */
         memalign(64, size)
+    }
+    #[cfg(not(any(feature = "have_aligned_alloc", feature = "have_posix_memalign", feature = "have__aligned_malloc", feature = "have_memalign")))]
+    {
+        unsafe extern "C" {
+            fn malloc(size: usize) -> *mut c_void;
+        }
+        /* Fallback: Use a normal allocation (On macOS, alignment is 16 bytes) */
+        /* zlib-ng adjust allocations for [de]compression to be properly aligned */
+        malloc(size)
     }
 }
 
@@ -57,7 +59,7 @@ pub unsafe fn zng_alloc(#[allow(unused_mut)] mut size: usize) -> *mut c_void {
 #[inline]
 pub unsafe fn zng_free(ptr: *mut c_void) {
     unsafe extern "C" {
-        #[cfg_attr(windows, link_name = "_aligned_free")]
+        #[cfg_attr(all(feature = "have__aligned_malloc", not(any(feature = "have_posix_memalign", feature = "have_aligned_alloc"))), link_name = "_aligned_free")]
         fn free(ptr: *mut c_void);
     }
     free(ptr);
