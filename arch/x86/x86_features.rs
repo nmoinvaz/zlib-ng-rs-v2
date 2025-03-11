@@ -30,6 +30,7 @@ pub struct x86_cpu_features {
     pub has_bmi2: c_int,
     pub has_sse2: c_int,
     pub has_ssse3: c_int,
+    pub has_sse41: c_int,
     pub has_sse42: c_int,
     pub has_pclmulqdq: c_int,
     pub has_vpclmulqdq: c_int,
@@ -50,6 +51,7 @@ pub unsafe fn x86_check_features(features: *mut x86_cpu_features) {
 
     (*features).has_sse2 = (edx & 0x4000000) as c_int;
     (*features).has_ssse3 = (ecx & 0x200) as c_int;
+    (*features).has_sse41 = (ecx & 0x80000) as c_int;
     (*features).has_sse42 = (ecx & 0x100000) as c_int;
     (*features).has_pclmulqdq = (ecx & 0x2) as c_int;
 
