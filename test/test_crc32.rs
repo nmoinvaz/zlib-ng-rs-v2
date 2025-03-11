@@ -191,6 +191,7 @@ const tests: &[crc32_test] = &[
                                                 h{bcmdC+a;t+Cf{6Y_dFq-{X4Yu&7uNfVDh?q&_u.UWJU],-GiH7ADzb7-V.Q%4=+v!$L9W+T=bP]$_:]Vyg}A.ygD.r;h-D]m%&\
                                                 h{bcmdC+a;t+Cf{6Y_dFq-{X4Yu&7uNfVDh?q&_u.UWJU],-GiH7ADzb7-V.Q%4=+v!$L9W+T=bP]$_:]Vyg}A.ygD.r;h-D]m%&".as_ptr() as *const u8, len: 600, expect: 0x888AFA5B },
     crc32_test { crc: 0x0, buf: buf32k.0.as_ptr(), len: 32768, expect: 0x217726B2 },
+    crc32_test { crc: 0x0, buf: buf32k.0.as_ptr(), len: 16384, expect: 0xE81722F0 },
 ];
 
 unsafe fn hash(param: &crc32_test, crc32: crc32_func) {
@@ -285,3 +286,6 @@ TEST_CRC32!(vpclmulqdq, crc32_vpclmulqdq, (test_cpu_features.x86.has_pclmulqdq !
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
 #[cfg(all(not(feature = "without_chorba"), feature = "x86_sse2"))]
 TEST_CRC32!(chorba_sse2, crc32_chorba_sse2, test_cpu_features.x86.has_sse2);
+#[cfg(not(feature = "disable_runtime_cpu_detection"))]
+#[cfg(all(not(feature = "without_chorba"), feature = "x86_sse41"))]
+TEST_CRC32!(chorba_sse41, crc32_chorba_sse41, test_cpu_features.x86.has_sse41);

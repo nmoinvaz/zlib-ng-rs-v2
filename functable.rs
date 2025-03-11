@@ -144,6 +144,16 @@ unsafe fn init_functable() {
         ft.chunkmemset_safe = chunkmemset_safe_ssse3;
         ft.inflate_fast = inflate_fast_ssse3;
     }
+
+    // X86 - SSE4.1
+    #[cfg(feature = "x86_sse41")]
+    if cf.x86.has_sse41 != 0 {
+        #[cfg(not(feature = "without_chorba"))]
+        {
+            ft.crc32 = crc32_chorba_sse41;
+        }
+    }
+
     // X86 - SSE4.2
     #[cfg(feature = "x86_sse42")]
     if cf.x86.has_sse42 != 0 {
