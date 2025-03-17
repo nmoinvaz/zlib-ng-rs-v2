@@ -17,6 +17,7 @@ const MAX_RANDOM_INTS: usize = 32768;
 
 unsafe extern "C" {
     fn malloc(size: usize) -> *mut c_void;
+    fn free(ptr: *mut c_void);
     fn rand() -> c_int;
 }
 
@@ -49,6 +50,7 @@ impl Fixture for slide_hash {
     unsafe fn tear_down(&mut self, state: &State) {
         zng_free(self.l0 as _);
         zng_free(self.l1 as _);
+        free(self.s_g as _);
     }
 }
 
