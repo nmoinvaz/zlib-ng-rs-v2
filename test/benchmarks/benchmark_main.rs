@@ -43,7 +43,13 @@ mod test_cpu_features;
 
 use std::time::{Duration, Instant};
 
-const MIN_TIME: Duration = Duration::from_millis(500);
+/* --benchmark_min_time=<seconds> sets how long each benchmark runs */
+static MIN_TIME: std::sync::LazyLock<Duration> = std::sync::LazyLock::new(|| {
+    std::env::args()
+        .find_map(|arg| arg.strip_prefix("--benchmark_min_time=")?.trim_end_matches('s').parse().ok())
+        .and_then(|secs| Duration::try_from_secs_f64(secs).ok())
+        .unwrap_or(Duration::from_millis(500))
+});
 
 /* One benchmark with one argument, like the State of Google Benchmark. */
 pub struct State {
@@ -72,7 +78,7 @@ impl State {
             }
             self.elapsed = start.elapsed();
             self.iterations = n;
-            if self.elapsed >= MIN_TIME || n >= 1000000000 {
+            if self.elapsed >= *MIN_TIME || n >= 1000000000 {
                 break;
             }
             n *= 10;
