@@ -113,7 +113,7 @@ unsafe fn chunkcopy_rvv(mut out: *mut u8, mut from: *const u8, mut len: c_uint) 
     from = from.add(align as usize);
     len -= align as c_uint;
     let mut dist: isize = (out as isize).wrapping_sub(from as isize);
-    if dist >= len as isize {
+    if dist < 0 || dist >= len as isize {
         copy_nonoverlapping(from, out, len as usize);
         out = out.add(len as usize);
         from = from.add(len as usize);
