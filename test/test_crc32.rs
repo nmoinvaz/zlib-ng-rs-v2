@@ -20,6 +20,23 @@ struct crc32_test {
     expect: c_ulong,
 }
 
+#[repr(align(16))]
+struct aligned16<T>(T);
+
+const fn setup_buf() -> aligned16<[u8; 32768]> {
+    let mut fullwin_buf = [0; 32768];
+    let mut i = 0;
+    while i < 32768 {
+        let ic: u8 = (i % 256) as u8;
+        fullwin_buf[i] = ic;
+        i += 1;
+    }
+
+    aligned16(fullwin_buf)
+}
+
+static buf32k: aligned16<[u8; 32768]> = setup_buf();
+
 const tests: &[crc32_test] = &[
     crc32_test { crc: 0x0, buf: null(), len: 0, expect: 0x0 },
     crc32_test { crc: 0xffffffff, buf: null(), len: 0, expect: 0x0 },
@@ -173,6 +190,7 @@ const tests: &[crc32_test] = &[
                                                 h{bcmdC+a;t+Cf{6Y_dFq-{X4Yu&7uNfVDh?q&_u.UWJU],-GiH7ADzb7-V.Q%4=+v!$L9W+T=bP]$_:]Vyg}A.ygD.r;h-D]m%&\
                                                 h{bcmdC+a;t+Cf{6Y_dFq-{X4Yu&7uNfVDh?q&_u.UWJU],-GiH7ADzb7-V.Q%4=+v!$L9W+T=bP]$_:]Vyg}A.ygD.r;h-D]m%&\
                                                 h{bcmdC+a;t+Cf{6Y_dFq-{X4Yu&7uNfVDh?q&_u.UWJU],-GiH7ADzb7-V.Q%4=+v!$L9W+T=bP]$_:]Vyg}A.ygD.r;h-D]m%&".as_ptr() as *const u8, len: 600, expect: 0x888AFA5B },
+    crc32_test { crc: 0x0, buf: buf32k.0.as_ptr(), len: 32768, expect: 0x217726B2 },
 ];
 
 unsafe fn hash(param: &crc32_test, crc32: crc32_func) {
