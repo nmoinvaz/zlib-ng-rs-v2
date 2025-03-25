@@ -32,7 +32,8 @@ pub unsafe fn crc32_chorba_118960_nondestructive(mut crc: u32, input: *const z_w
 
     let mut i: usize = 0;
 
-    let mut next1: z_word_t = crc as z_word_t;
+    let mut next1: z_word_t = if cfg!(target_endian = "little") { crc as z_word_t } else { ZSWAP64!(crc as u64) as z_word_t };
+
     let mut next2: z_word_t = 0;
     let mut next3: z_word_t = 0;
     let mut next4: z_word_t = 0;
@@ -488,7 +489,8 @@ pub unsafe fn crc32_chorba_118960_nondestructive(mut crc: u32, input: *const z_w
 pub unsafe fn crc32_chorba_32768_nondestructive(mut crc: u32, buf: *const u64, len: usize) -> u32 {
     let input: *const u64 = buf;
     let mut bitbuffer: [u64; 32768 / size_of::<u64>()] = [0; 32768 / size_of::<u64>()];
-    bitbuffer[0] ^= crc as u64;
+    bitbuffer[0] = if cfg!(target_endian = "little") { crc as u64 } else { ZSWAP64!(crc as u64) };
+
     crc = 0;
 
     let mut i: usize = 0;
@@ -643,6 +645,7 @@ pub unsafe fn crc32_chorba_32768_nondestructive(mut crc: u32, buf: *const u64, l
     for j in 0..len - i {
         crc = crc_table[((crc ^ *final_bytes.add(j) as u32 ^ *bitbufferbytes.add(j + i) as u32) & 0xff) as usize] ^ (crc >> 8);
     }
+
     crc
 }
 
