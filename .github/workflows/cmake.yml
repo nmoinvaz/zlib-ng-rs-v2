@@ -15,11 +15,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: Ubuntu 24.04 GCC
-            os: ubuntu-24.04
-            compiler: gcc
-            cxx-compiler: g++
-
           - name: Ubuntu GCC ASAN
             os: ubuntu-latest
             compiler: gcc
@@ -317,7 +312,7 @@ jobs:
 
           - name: Ubuntu GCC SPARC64
             # qemu appears to be broken in newer versions of Ubuntu (see issue 1378)
-            os: ubuntu-24.04
+            os: ubuntu-latest
             rust-target: sparc64-unknown-linux-gnu
             cmake-args: -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-sparc64.cmake
             packages: qemu-user gcc-sparc64-linux-gnu g++-sparc64-linux-gnu libc-dev-sparc64-cross
@@ -397,12 +392,6 @@ jobs:
             ldflags: -static
              # Limit parallel test jobs to prevent wine errors
             parallels-jobs: 1
-
-          - name: Ubuntu 24.04 Clang 6
-            os: ubuntu-24.04
-            compiler: clang-20
-            cxx-compiler: clang++-20
-            packages: clang-20
 
           - name: Ubuntu Clang
             os: ubuntu-24.04
