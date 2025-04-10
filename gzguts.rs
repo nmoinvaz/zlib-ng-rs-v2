@@ -170,6 +170,7 @@ pub struct gz_state {
     pub buffers: *mut c_uchar, /* Pointer to the real input/output buffer allocation */
     pub direct: c_int,      /* 0 if processing gzip, 1 if transparent */
         /* just for reading */
+    pub junk: c_int,        /* -1 = start, 1 = junk candidate, 0 = in gzip */
     pub how: c_int,         /* 0: get header, 1: copy, 2: decompress */
     pub start: z_off64_t,   /* where the gzip data started, for rewinding */
     pub eof: c_int,         /* true if end of input file reached */
