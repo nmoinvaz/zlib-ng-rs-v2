@@ -98,6 +98,9 @@ mod chunkset_tpl;
 #[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
 #[path = "arch/x86/compare256_avx2.rs"]
 mod compare256_avx2;
+#[cfg(all(feature = "x86_avx512", any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64"))))]
+#[path = "arch/x86/compare256_avx512.rs"]
+mod compare256_avx512;
 #[path = "arch/generic/compare256_c.rs"]
 mod compare256_c;
 #[cfg(all(feature = "arm_neon", feature = "have_builtin_ctzll"))]
