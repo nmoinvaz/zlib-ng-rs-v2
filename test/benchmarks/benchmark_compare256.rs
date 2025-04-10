@@ -6,7 +6,7 @@
 #[allow(unused_imports)]
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
 use crate::test_cpu_features::*;
-use crate::{Benchmark, Fixture, State, range};
+use crate::{Benchmark, Fixture, State};
 use std::hint::black_box;
 use z::arch_functions::*;
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
@@ -55,7 +55,7 @@ impl compare256 {
 
 macro_rules! BENCHMARK_COMPARE256 {
     ($list:expr, $name:ident, $fptr:expr, $support_flag:expr) => {
-        BENCHMARK_F!($list, compare256, $name, $fptr, $support_flag != 0, range(8, 1, MAX_COMPARE_SIZE as i64))
+        BENCHMARK_F!($list, compare256, $name, $fptr, $support_flag != 0, vec![1, 10, 40, 80, 100, 175, 256])
     };
 }
 
@@ -74,6 +74,8 @@ pub fn register(list: &mut Vec<Benchmark>) {
         BENCHMARK_COMPARE256!(list, sse2, compare256_sse2, test_cpu_features.x86.has_sse2);
         #[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
         BENCHMARK_COMPARE256!(list, avx2, compare256_avx2, test_cpu_features.x86.has_avx2);
+        #[cfg(all(feature = "x86_avx512", any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64"))))]
+        BENCHMARK_COMPARE256!(list, avx512, compare256_avx512, test_cpu_features.x86.has_avx512_common);
         #[cfg(all(feature = "arm_neon", feature = "have_builtin_ctzll"))]
         BENCHMARK_COMPARE256!(list, neon, compare256_neon, test_cpu_features.arm.has_neon);
         #[cfg(feature = "power9")]
