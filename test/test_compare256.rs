@@ -83,6 +83,9 @@ TEST_COMPARE256!(sse2, compare256_sse2, test_cpu_features.x86.has_sse2);
 #[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
 TEST_COMPARE256!(avx2, compare256_avx2, test_cpu_features.x86.has_avx2);
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
+#[cfg(all(feature = "x86_avx512", any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64"))))]
+TEST_COMPARE256!(avx512, compare256_avx512, test_cpu_features.x86.has_avx512_common);
+#[cfg(not(feature = "disable_runtime_cpu_detection"))]
 #[cfg(all(feature = "arm_neon", feature = "have_builtin_ctzll"))]
 TEST_COMPARE256!(neon, compare256_neon, test_cpu_features.arm.has_neon);
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]

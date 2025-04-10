@@ -186,6 +186,12 @@ unsafe fn init_functable() {
         ft.chunkmemset_safe = chunkmemset_safe_avx512;
         ft.chunksize = chunksize_avx512;
         ft.inflate_fast = inflate_fast_avx512;
+        #[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64")))]
+        {
+            ft.compare256 = compare256_avx512;
+            ft.longest_match = longest_match_avx512;
+            ft.longest_match_slow = longest_match_slow_avx512;
+        }
     }
     #[cfg(feature = "x86_avx512vnni")]
     if cf.x86.has_avx512vnni != 0 {
