@@ -30,9 +30,11 @@ unsafe extern "C" {
 const AT_HWCAP: c_ulong = 16;
 
 const ISA_V_HWCAP: c_ulong = 1 << (b'v' - b'a');
+const ISA_ZBC_HWCAP: c_ulong = 1 << 29;
 
 pub struct riscv_cpu_features {
     pub has_rvv: c_int,
+    pub has_zbc: c_int,
 }
 
 pub unsafe fn is_kernel_version_greater_or_equal_to_6_5() -> c_int {
@@ -56,6 +58,8 @@ pub unsafe fn is_kernel_version_greater_or_equal_to_6_5() -> c_int {
 
 pub unsafe fn riscv_check_features_compile_time(features: *mut riscv_cpu_features) {
     (*features).has_rvv = cfg!(all(feature = "riscv_rvv", any(target_os = "linux", target_os = "android"))) as c_int;
+
+    (*features).has_zbc = cfg!(all(target_feature = "zbc", any(target_os = "linux", target_os = "android"))) as c_int;
 }
 
 pub unsafe fn riscv_check_features_runtime(features: *mut riscv_cpu_features) {
@@ -64,6 +68,7 @@ pub unsafe fn riscv_check_features_runtime(features: *mut riscv_cpu_features) {
     #[cfg(not(any(target_os = "linux", target_os = "android")))]
     let hw_cap: c_ulong = 0;
     (*features).has_rvv = (hw_cap & ISA_V_HWCAP) as c_int;
+    (*features).has_zbc = (hw_cap & ISA_ZBC_HWCAP) as c_int;
 }
 
 pub unsafe fn riscv_check_features(features: *mut riscv_cpu_features) {

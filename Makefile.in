@@ -123,6 +123,7 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	arch/x86/crc32_pclmulqdq.rs \
 	arch/x86/crc32_pclmulqdq_tpl.rs \
 	arch/x86/crc32_vpclmulqdq.rs \
+	arch/riscv/crc32_zbc.rs \
 	deflate.rs \
 	deflate_fast.rs \
 	deflate_huff.rs \
