@@ -272,6 +272,9 @@ TEST_CRC32!(armv8, crc32_armv8, test_cpu_features.arm.has_crc32);
 #[cfg(feature = "arm_crc32")]
 TEST_CRC32_ALIGN!(armv8_align, crc32_armv8, test_cpu_features.arm.has_crc32);
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
+#[cfg(feature = "riscv_crc32_zbc")]
+TEST_CRC32!(riscv, crc32_riscv64_zbc, test_cpu_features.riscv.has_zbc);
+#[cfg(not(feature = "disable_runtime_cpu_detection"))]
 #[cfg(feature = "power8_vsx_crc32")]
 TEST_CRC32!(power8, crc32_power8, test_cpu_features.power.has_arch_2_07);
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]

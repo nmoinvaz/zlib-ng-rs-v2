@@ -286,6 +286,12 @@ unsafe fn init_functable() {
         ft.slide_hash = slide_hash_rvv;
     }
 
+    // RISCV - ZBC
+    #[cfg(feature = "riscv_crc32_zbc")]
+    if cf.riscv.has_zbc != 0 {
+        ft.crc32 = crc32_riscv64_zbc;
+    }
+
     // S390
     #[cfg(feature = "s390_crc32_vx")]
     if cf.s390.has_vx != 0 {
