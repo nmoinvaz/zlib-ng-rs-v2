@@ -21,6 +21,9 @@ pub use crate::compare256_rvv::longest_match_slow_rvv;
 #[cfg(feature = "riscv_rvv")]
 pub use crate::slide_hash_rvv::slide_hash_rvv;
 
+#[cfg(feature = "riscv_crc32_zbc")]
+pub use crate::crc32_zbc::crc32_riscv64_zbc;
+
 #[cfg(feature = "disable_runtime_cpu_detection")]
 pub const native: crate::generic_functions::native_s = {
     #[allow(unused_mut)]
@@ -37,6 +40,12 @@ pub const native: crate::generic_functions::native_s = {
         ft.longest_match = longest_match_rvv;
         ft.longest_match_slow = longest_match_slow_rvv;
         ft.slide_hash = slide_hash_rvv;
+    }
+
+    // RISCV - CRC32
+    #[cfg(all(feature = "riscv_crc32_zbc", target_feature = "zbc"))]
+    {
+        ft.crc32 = crc32_riscv64_zbc;
     }
     ft
 };
