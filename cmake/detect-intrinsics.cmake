@@ -75,6 +75,12 @@ macro(check_rvv_intrinsics)
     check_target_feature(v HAVE_RVV_INTRIN)
 endmacro()
 
+macro(check_riscv_zbc_ext)
+    # Check whether compiler supports RISC-V Zbc inline asm
+    # gcc-11 / clang-14 at least
+    check_target_feature(zbc HAVE_RISCV_ZBC)
+endmacro()
+
 macro(check_s390_intrinsics)
     check_target_feature(vector HAVE_S390_INTRIN)
 endmacro()

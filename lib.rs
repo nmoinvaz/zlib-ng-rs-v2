@@ -168,6 +168,9 @@ mod crc32_pclmulqdq_tpl;
 #[cfg(feature = "x86_vpclmulqdq_crc")]
 #[path = "arch/x86/crc32_vpclmulqdq.rs"]
 mod crc32_vpclmulqdq;
+#[cfg(feature = "riscv_crc32_zbc")]
+#[path = "arch/riscv/crc32_zbc.rs"]
+mod crc32_zbc;
 #[doc(hidden)]
 pub mod deflate;
 mod deflate_fast;
