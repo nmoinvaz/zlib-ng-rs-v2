@@ -78,6 +78,8 @@ pub fn register(list: &mut Vec<Benchmark>) {
 
         #[cfg(feature = "arm_crc32")]
         BENCHMARK_CRC32!(list, armv8, crc32_armv8, test_cpu_features.arm.has_crc32);
+        #[cfg(feature = "riscv_crc32_zbc")]
+        BENCHMARK_CRC32!(list, riscv, crc32_riscv64_zbc, test_cpu_features.riscv.has_zbc);
         #[cfg(feature = "power8_vsx_crc32")]
         BENCHMARK_CRC32!(list, power8, crc32_power8, test_cpu_features.power.has_arch_2_07);
         #[cfg(feature = "s390_crc32_vx")]
