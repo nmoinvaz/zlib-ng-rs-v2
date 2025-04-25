@@ -78,9 +78,11 @@ buildaltivec=1
 buildpower8=1
 buildpower9=1
 buildneon=1
+buildrvv=1
 buildarmv6=1
 armv8flag=
 neonflag=
+rvvflag=
 builddfltccdeflate=0
 builddfltccinflate=0
 buildcrc32vx=1
@@ -115,6 +117,7 @@ case "$1" in
       echo '    [--without-armv8]           Compiles without ARMv8 CRC32 instruction set' | tee -a configure.log
       echo '    [--without-neon]            Compiles without ARM Neon SIMD instruction set' | tee -a configure.log
       echo '    [--without-armv6]           Compiles without ARMv6 SIMD instruction set' | tee -a configure.log
+      echo '    [--without-rvv]             Compiles without RVV instruction set' | tee -a configure.log
       echo '    [--without-altivec]         Compiles without PPC AltiVec support' | tee -a configure.log
       echo '    [--without-power8]          Compiles without Power8 instruction set' | tee -a configure.log
       echo '    [--with-dfltcc-deflate]     Use DEFLATE CONVERSION CALL instruction for compression on IBM Z' | tee -a configure.log
@@ -151,6 +154,7 @@ case "$1" in
     --without-neon) buildneon=0; shift;;
     --without-armv6) buildarmv6=0; shift;;
     --without-altivec) buildaltivec=0; shift;;
+    --without-rvv) buildrvv=0; shift;;
     --without-power8) buildpower8=0; shift;;
     --without-power9) buildpower9=0; shift;;
     --with-dfltcc-deflate) builddfltccdeflate=1; shift ;;
@@ -182,6 +186,7 @@ case "$CARGOFLAGS" in
     i386 | i486 | i586 | i686 | x86_64) ARCH=$RUST_ARCH;;
     aarch64 | aarch64_be) ARCH=aarch64;;
     powerpc | powerpc64 | powerpc64le) ARCH=$RUST_ARCH;;
+    riscv64*) ARCH=riscv64;;
     arm*)
       if test $ARCH = armv8l; then
         ARCH=armv8-a
@@ -999,6 +1004,38 @@ EOF
   fi
 }
 
+check_rvv_compiler_flag() {
+  # Check whether the target features v and zve64x are available on RISC-V processors.
+  if ${RUSTC-rustc} --print target-features 2>/dev/null | grep -q '^ *v '; then
+    echo "Check whether v is available ... Yes." | tee -a configure.log
+    rvvflag="+v"
+  else
+    echo "Check whether v is available ... No." | tee -a configure.log
+    if ${RUSTC-rustc} --print target-features 2>/dev/null | grep -q '^ *zve64x '; then
+      echo "Check whether zve64x is available ... Yes." | tee -a configure.log
+      rvvflag="+zve64x"
+    else
+      echo "Check whether zve64x is available ... No." | tee -a configure.log
+      rvvflag=""
+    fi
+  fi
+
+  cat > ztest$$.rs <<EOF
+fn main() {
+    let vl: usize;
+    unsafe { std::arch::asm!("vsetvli {0}, zero, e8, m1, ta, ma", out(reg) vl) };
+    std::process::exit(vl as i32);
+}
+EOF
+  if test -n "$rvvflag" && try ${RUSTC-rustc} -Ctarget-feature=$rvvflag ztest$$.rs; then
+    echo "Checking for RISC-V Vector instructions ... Yes." | tee -a configure.log
+    HAVE_RVV_INTRIN=1
+  else
+    echo "Checking for RISC-V Vector instructions ... No." | tee -a configure.log
+    HAVE_RVV_INTRIN=0
+  fi
+}
+
 # Check whether to disable deflate_medium and deflate_quick
 if test $without_new_strategies -eq 1; then
   CARGOFLAGS="$CARGOFLAGS --features no_quick_strategy,no_medium_strategy"
@@ -1216,6 +1253,21 @@ powerpc*)
     fi
     if test $HAVE_POWER9_INTRIN -eq 1; then
       CARGOFLAGS="$CARGOFLAGS --features power9,power_features"
+    fi
+  fi;;
+riscv64*)
+  test $cross -eq 1 && QEMU_ARCH=riscv64
+  ARCHDIR=arch/riscv
+
+  if test $without_optimizations -eq 0; then
+    if test $buildrvv -eq 1; then
+      check_rvv_compiler_flag
+
+      if test $HAVE_RVV_INTRIN -eq 1; then
+        CARGOFLAGS="$CARGOFLAGS --features riscv_features,riscv_rvv"
+
+        ARCH="${ARCH}+rvv"
+      fi
     fi
   fi;;
 s390x)
