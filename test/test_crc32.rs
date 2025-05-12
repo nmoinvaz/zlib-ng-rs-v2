@@ -219,6 +219,16 @@ unsafe fn hash_align(param: i32, crc32: crc32_func) {
     zng_free(buf as *mut c_void);
 }
 
+/* Test large 1MB buffer with known CRC32 */
+const buffer_size: usize = 1024 * 1024;
+
+unsafe fn hash_large_buf(crc32: crc32_func) {
+    let buffer = zng_alloc(buffer_size) as *mut u8;
+    buffer.write_bytes(0x55, buffer_size);
+    assert_eq!(crc32(0, buffer, buffer_size), 0x0026D5FB);
+    zng_free(buffer as _);
+}
+
 macro_rules! TEST_CRC32 {
     ($name:ident, $func:expr, $support_flag:expr) => {
         #[test]
@@ -229,6 +239,20 @@ macro_rules! TEST_CRC32 {
                 }
                 for param in tests {
                     hash(param, $func);
+                }
+            }
+        }
+
+        mod $name {
+            use super::*;
+
+            #[test]
+            fn crc32_large_buf() {
+                unsafe {
+                    if $support_flag == 0 {
+                        return;
+                    }
+                    hash_large_buf($func);
                 }
             }
         }
