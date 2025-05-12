@@ -1,5 +1,5 @@
 use crate::arch_functions::crc32_braid_internal;
-use crate::crc32_braid_p::z_word_t;
+use crate::crc32_braid_p::{ZSWAPWORD, z_word_t};
 use crate::crc32_braid_tbl::crc_table;
 #[cfg(target_os = "emscripten")]
 use crate::zutil_p::*;
@@ -37,7 +37,7 @@ pub unsafe fn crc32_chorba_118960_nondestructive(mut crc: u32, input: *const z_w
 
     let mut i: usize = 0;
 
-    let mut next1: z_word_t = if cfg!(target_endian = "little") { crc as z_word_t } else { ZSWAP64!(crc as u64) as z_word_t };
+    let mut next1: z_word_t = if cfg!(target_endian = "little") { crc as z_word_t } else { ZSWAPWORD!(crc as z_word_t) };
 
     let mut next2: z_word_t = 0;
     let mut next3: z_word_t = 0;
@@ -397,6 +397,9 @@ pub unsafe fn crc32_chorba_118960_nondestructive(mut crc: u32, input: *const z_w
     let mut next5_64: u64 = 0;
     let mut r#final: [u64; 9] = [0; 9];
 
+    let bitbufferqwords: *const u64 = bitbuffer.as_ptr() as *const u64;
+    let inputqwords: *const u64 = input as *const u64;
+
     while i + 72 < len {
         let mut in1: u64;
         let mut in2: u64;
@@ -413,8 +416,8 @@ pub unsafe fn crc32_chorba_118960_nondestructive(mut crc: u32, input: *const z_w
         let out4: u64;
         let out5: u64;
 
-        in1 = (*input.add(i / size_of::<z_word_t>()) ^ bitbuffer[(i / size_of::<u64>()) % bitbuffersizeqwords]) as u64;
-        in2 = (*input.add((i + 8) / size_of::<z_word_t>()) ^ bitbuffer[(i / size_of::<u64>() + 1) % bitbuffersizeqwords]) as u64;
+        in1 = *inputqwords.add(i / size_of::<u64>()) ^ *bitbufferqwords.add((i / size_of::<u64>()) % bitbuffersizeqwords);
+        in2 = *inputqwords.add(i / size_of::<u64>() + 1) ^ *bitbufferqwords.add((i / size_of::<u64>() + 1) % bitbuffersizeqwords);
         if cfg!(target_endian = "big") {
             in1 = ZSWAP64!(in1);
             in2 = ZSWAP64!(in2);
@@ -432,8 +435,8 @@ pub unsafe fn crc32_chorba_118960_nondestructive(mut crc: u32, input: *const z_w
         b3 = (in2 >> 45) ^ (in2 << 44);
         b4 = in2 >> 20;
 
-        in3 = (*input.add((i + 16) / size_of::<z_word_t>()) ^ bitbuffer[(i / size_of::<u64>() + 2) % bitbuffersizeqwords]) as u64;
-        in4 = (*input.add((i + 24) / size_of::<z_word_t>()) ^ bitbuffer[(i / size_of::<u64>() + 3) % bitbuffersizeqwords]) as u64;
+        in3 = *inputqwords.add(i / size_of::<u64>() + 2) ^ *bitbufferqwords.add((i / size_of::<u64>() + 2) % bitbuffersizeqwords);
+        in4 = *inputqwords.add(i / size_of::<u64>() + 3) ^ *bitbufferqwords.add((i / size_of::<u64>() + 3) % bitbuffersizeqwords);
         if cfg!(target_endian = "big") {
             in3 = ZSWAP64!(in3);
             in4 = ZSWAP64!(in4);
@@ -473,7 +476,7 @@ pub unsafe fn crc32_chorba_118960_nondestructive(mut crc: u32, input: *const z_w
         next5_64 = ZSWAP64!(next5_64);
     }
 
-    copy_nonoverlapping(input.add(i / size_of::<u64>()) as *const u8, r#final.as_mut_ptr() as *mut u8, len - i);
+    copy_nonoverlapping(inputqwords.add(i / size_of::<u64>()) as *const u8, r#final.as_mut_ptr() as *mut u8, len - i);
     r#final[0] ^= next1_64;
     r#final[1] ^= next2_64;
     r#final[2] ^= next3_64;
