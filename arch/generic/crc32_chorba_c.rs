@@ -1,6 +1,8 @@
 use crate::arch_functions::crc32_braid_internal;
 use crate::crc32_braid_p::z_word_t;
 use crate::crc32_braid_tbl::crc_table;
+#[cfg(target_os = "emscripten")]
+use crate::zutil_p::*;
 use core::ptr::copy_nonoverlapping;
 
 /* Implement Chorba algorithm from https://arxiv.org/abs/2412.16398 */
@@ -28,6 +30,9 @@ struct aligned16<T>(T);
  * @note Uses 128KB temporary buffer
  */
 pub unsafe fn crc32_chorba_118960_nondestructive(mut crc: u32, input: *const z_word_t, len: usize) -> u32 {
+    #[cfg(target_os = "emscripten")]
+    let bitbuffer = &mut *(zng_alloc(bitbuffersizebytes) as *mut [z_word_t; bitbuffersizezwords]);
+    #[cfg(not(target_os = "emscripten"))]
     let bitbuffer = &mut aligned16([0 as z_word_t; bitbuffersizezwords]).0;
 
     let mut i: usize = 0;
@@ -482,6 +487,8 @@ pub unsafe fn crc32_chorba_118960_nondestructive(mut crc: u32, input: *const z_w
         crc = crc_table[((crc ^ *final_bytes.add(j) as u32 ^ *bitbufferbytes.add((j + i) % bitbuffersizebytes) as u32) & 0xff) as usize] ^ (crc >> 8);
     }
 
+    #[cfg(target_os = "emscripten")]
+    zng_free(bitbuffer.as_mut_ptr() as _);
     crc
 }
 
