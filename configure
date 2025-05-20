@@ -79,10 +79,15 @@ buildpower8=1
 buildpower9=1
 buildneon=1
 buildrvv=1
+buildzbc=1
 buildarmv6=1
 armv8flag=
 neonflag=
 rvvflag=
+zbcflag=
+# We need to set defaults so we can test if either RVV or ZBC or both are disabled
+HAVE_RVV_INTRIN=0
+HAVE_ZBC_EXT=0
 builddfltccdeflate=0
 builddfltccinflate=0
 buildcrc32vx=1
@@ -117,7 +122,8 @@ case "$1" in
       echo '    [--without-armv8]           Compiles without ARMv8 CRC32 instruction set' | tee -a configure.log
       echo '    [--without-neon]            Compiles without ARM Neon SIMD instruction set' | tee -a configure.log
       echo '    [--without-armv6]           Compiles without ARMv6 SIMD instruction set' | tee -a configure.log
-      echo '    [--without-rvv]             Compiles without RVV instruction set' | tee -a configure.log
+      echo '    [--without-rvv]             Compiles without RISC-V RVV instruction set' | tee -a configure.log
+      echo '    [--without-zbc]             Compiles without RISC-V ZBC instruction set' | tee -a configure.log
       echo '    [--without-altivec]         Compiles without PPC AltiVec support' | tee -a configure.log
       echo '    [--without-power8]          Compiles without Power8 instruction set' | tee -a configure.log
       echo '    [--with-dfltcc-deflate]     Use DEFLATE CONVERSION CALL instruction for compression on IBM Z' | tee -a configure.log
@@ -155,6 +161,7 @@ case "$1" in
     --without-armv6) buildarmv6=0; shift;;
     --without-altivec) buildaltivec=0; shift;;
     --without-rvv) buildrvv=0; shift;;
+    --without-zbc) buildzbc=0; shift;;
     --without-power8) buildpower8=0; shift;;
     --without-power9) buildpower9=0; shift;;
     --with-dfltcc-deflate) builddfltccdeflate=1; shift ;;
@@ -1036,6 +1043,36 @@ EOF
   fi
 }
 
+check_zbc_compiler_flag() {
+  # Check whether the target feature zbc is available on RISC-V processors.
+  if ${RUSTC-rustc} --print target-features 2>/dev/null | grep -q '^ *zbc '; then
+    echo "Check whether zbc is available ... Yes." | tee -a configure.log
+    zbcflag="+zbc"
+  else
+    echo "Check whether zbc is available ... No." | tee -a configure.log
+    zbcflag=""
+  fi
+
+  cat > ztest$$.rs <<EOF
+#[no_mangle]
+pub fn f(a: u64, b: u64) -> u64 {
+    let c: u64;
+    unsafe { std::arch::asm!("clmul {0}, {1}, {2}", out(reg) c, in(reg) a, in(reg) b) };
+    c
+}
+fn main() {
+    std::process::exit(f(1, 2) as i32);
+}
+EOF
+  if test -n "$zbcflag" && try ${RUSTC-rustc} -Ctarget-feature=$zbcflag ztest$$.rs; then
+    echo "Checking for RISC-V ZBC extension ... Yes." | tee -a configure.log
+    HAVE_ZBC_EXT=1
+  else
+    echo "Checking for RISC-V ZBC extension ... No." | tee -a configure.log
+    HAVE_ZBC_EXT=0
+  fi
+}
+
 # Check whether to disable deflate_medium and deflate_quick
 if test $without_new_strategies -eq 1; then
   CARGOFLAGS="$CARGOFLAGS --features no_quick_strategy,no_medium_strategy"
@@ -1260,6 +1297,10 @@ riscv64*)
   ARCHDIR=arch/riscv
 
   if test $without_optimizations -eq 0; then
+    if test $buildrvv -eq 1 || test $buildzbc -eq 1; then
+      CARGOFLAGS="$CARGOFLAGS --features riscv_features"
+    fi
+
     if test $buildrvv -eq 1; then
       check_rvv_compiler_flag
 
@@ -1267,6 +1308,14 @@ riscv64*)
         CARGOFLAGS="$CARGOFLAGS --features riscv_features,riscv_rvv"
 
         ARCH="${ARCH}+rvv"
+      fi
+    fi
+
+    if test $buildzbc -eq 1; then
+      check_zbc_compiler_flag
+
+      if test $HAVE_ZBC_EXT -eq 1; then
+        CARGOFLAGS="$CARGOFLAGS --features riscv_crc32_zbc"
       fi
     fi
   fi;;
