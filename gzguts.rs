@@ -6,8 +6,7 @@
 use core::ffi::{VaList, c_char, c_int, c_uchar, c_uint};
 
 pub use crate::zlib::*;
-#[cfg(not(feature = "no_strerror"))]
-use crate::zutil::errno;
+pub use crate::zutil::errno;
 
 /* 32-bit C libraries differ in the size of off_t. */
 #[cfg(any(target_env = "gnu", target_env = "uclibc", target_os = "android", windows))]
@@ -18,6 +17,8 @@ pub type off_t = i64;
 unsafe extern "C" {
     #[cfg_attr(windows, link_name = "_close")]
     pub fn close(fd: c_int) -> c_int;
+    #[cfg(not(windows))]
+    pub fn fcntl(fd: c_int, cmd: c_int, ...) -> c_int;
     pub fn free(ptr: voidp);
     #[cfg(windows)]
     pub fn _lseeki64(fd: c_int, offset: i64, whence: c_int) -> i64;
@@ -52,6 +53,7 @@ mod flags {
     pub const O_CREAT: i32 = 0x200;
     pub const O_TRUNC: i32 = 0x400;
     pub const O_EXCL: i32 = 0x800;
+    pub const O_NONBLOCK: i32 = 0x4;
     #[cfg(target_vendor = "apple")]
     pub const O_CLOEXEC: i32 = 0x1000000;
     #[cfg(target_os = "freebsd")]
@@ -69,6 +71,7 @@ mod flags {
     pub const O_CREAT: i32 = 0x40;
     pub const O_TRUNC: i32 = 0x200;
     pub const O_EXCL: i32 = 0x80;
+    pub const O_NONBLOCK: i32 = 0x800;
     pub const O_CLOEXEC: i32 = 0x80000;
 }
 #[cfg(all(target_os = "linux", any(target_arch = "mips", target_arch = "mips32r6", target_arch = "mips64", target_arch = "mips64r6")))]
@@ -77,6 +80,7 @@ mod flags {
     pub const O_CREAT: i32 = 0x100;
     pub const O_TRUNC: i32 = 0x200;
     pub const O_EXCL: i32 = 0x400;
+    pub const O_NONBLOCK: i32 = 0x80;
     pub const O_CLOEXEC: i32 = 0x80000;
 }
 #[cfg(all(target_os = "linux", any(target_arch = "sparc", target_arch = "sparc64")))]
@@ -85,6 +89,7 @@ mod flags {
     pub const O_CREAT: i32 = 0x200;
     pub const O_TRUNC: i32 = 0x400;
     pub const O_EXCL: i32 = 0x800;
+    pub const O_NONBLOCK: i32 = 0x4000;
     pub const O_CLOEXEC: i32 = 0x400000;
 }
 #[cfg(windows)]
@@ -93,7 +98,8 @@ mod flags {
     pub const O_CREAT: i32 = 0x100;
     pub const O_TRUNC: i32 = 0x200;
     pub const O_EXCL: i32 = 0x400;
-    /* Windows has no such mode. */
+    /* Windows has no such modes. */
+    pub const O_NONBLOCK: i32 = 0;
     pub const O_CLOEXEC: i32 = 0;
 }
 pub use flags::*;
@@ -114,6 +120,13 @@ pub const O_LARGEFILE: c_int = if cfg!(all(any(target_os = "linux", target_os = 
 } else {
     0
 };
+
+pub const F_GETFD: c_int = 1;
+pub const F_SETFD: c_int = 2;
+pub const F_GETFL: c_int = 3;
+pub const F_SETFL: c_int = 4;
+pub const EAGAIN: c_int = if cfg!(any(target_os = "linux", target_os = "android", windows)) { 11 } else { 35 };
+pub const EWOULDBLOCK: c_int = if cfg!(windows) { 140 } else { EAGAIN };
 
 /* get errno and strerror definition */
 #[cfg(not(feature = "no_strerror"))]
@@ -172,6 +185,7 @@ pub struct gz_state {
         /* just for reading */
     pub junk: c_int,        /* -1 = start, 1 = junk candidate, 0 = in gzip */
     pub how: c_int,         /* 0: get header, 1: copy, 2: decompress */
+    pub again: c_int,       /* true if EAGAIN or EWOULDBLOCK on last i/o */
     pub start: z_off64_t,   /* where the gzip data started, for rewinding */
     pub eof: c_int,         /* true if end of input file reached */
     pub past: c_int,        /* true if read requested past end */

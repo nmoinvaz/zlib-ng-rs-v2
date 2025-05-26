@@ -32,10 +32,18 @@ unsafe fn gz_read_init(state: *mut gz_state) -> c_int {
 /* Use read() to load a buffer -- return -1 on error, otherwise 0.  Read from
    state->fd, and update state->eof, state->err, and state->msg as appropriate.
    This function needs to loop on read(), since read() is not guaranteed to
-   read the number of bytes requested, depending on the type of descriptor. */
+   read the number of bytes requested, depending on the type of descriptor. If
+   the descriptor is non-blocking and read() returns with no data in order to
+   avoid blocking, then gz_load() will return 0 if some data has been read, or
+   -1 if no data has been read. Either way, state->again is set true to
+   indicate a non-blocking event. If errno is non-zero on return, then there
+   was an error signaled from read().  *have is set to the number of bytes
+   read. */
 unsafe fn gz_load(state: *mut gz_state, buf: *mut c_uchar, len: c_uint, have: *mut c_uint) -> c_int {
     let mut ret: isize;
 
+    (*state).again = 0;
+    *errno() = 0;
     *have = 0;
     loop {
         ret = read((*state).fd, buf.add(*have as usize) as *mut c_void, (len - *have) as usize);
@@ -48,6 +56,12 @@ unsafe fn gz_load(state: *mut gz_state, buf: *mut c_uchar, len: c_uint, have: *m
         }
     }
     if ret < 0 {
+        if *errno() == EAGAIN || *errno() == EWOULDBLOCK {
+            (*state).again = 1;
+            if *have != 0 {
+                return 0;
+            }
+        }
         gz_error(state, Z_ERRNO, zstrerror());
         return -1;
     }
@@ -75,8 +89,10 @@ unsafe fn gz_avail(state: *mut gz_state) -> c_int {
         if (*strm).avail_in != 0 {      /* copy what's there to the start */
             let mut p: *mut c_uchar = (*state).r#in;
             let mut q: *const c_uchar = (*strm).next_in;
+
             if q != p {
                 let mut n: c_uint = (*strm).avail_in;
+
                 loop {
                     *p = *q;
                     p = p.add(1);
@@ -144,7 +160,9 @@ unsafe fn gz_look(state: *mut gz_state) -> c_int {
     if gz_avail(state) == -1 {
         return -1;
     }
-    if (*strm).avail_in == 0 {
+    if (*strm).avail_in == 0 || ((*state).again != 0 && (*strm).avail_in < 4) {
+        /* if non-blocking input stalled before getting four bytes, then
+           return and wait until a later call has accumulated enough */
         return 0;
     }
 
@@ -174,9 +192,12 @@ unsafe fn gz_look(state: *mut gz_state) -> c_int {
 
 /* Decompress from input to the provided next_out and avail_out in the state.
    On return, state->x.have and state->x.next point to the just decompressed
-   data.  If the gzip stream completes, state->how is reset to LOOK to look for
-   the next gzip stream or raw data, once state->x.have is depleted.  Returns 0
-   on success, -1 on failure. */
+   data. If the gzip stream completes, state->how is reset to LOOK to look for
+   the next gzip stream or raw data, once state->x.have is depleted. Returns 0
+   on success, -1 on failure. If EOF is reached when looking for more input to
+   complete the gzip member, then an unexpected end of file error is raised.
+   If there is no more input, but state->again is true, then EOF has not been
+   reached, and no error is raised. */
 unsafe fn gz_decomp(state: *mut gz_state) -> c_int {
     let mut ret: c_int = Z_OK;
     let had: c_uint;
@@ -191,7 +212,9 @@ unsafe fn gz_decomp(state: *mut gz_state) -> c_int {
             break;
         }
         if (*strm).avail_in == 0 {
-            gz_error(state, Z_BUF_ERROR, c"unexpected end of file".as_ptr());
+            if (*state).again == 0 {
+                gz_error(state, Z_BUF_ERROR, c"unexpected end of file".as_ptr());
+            }
             break;
         }
 
@@ -420,7 +443,7 @@ unsafe fn gz_read(state: *mut gz_state, mut buf: *mut c_void, mut len: usize) ->
 pub unsafe extern "C" fn gzread(file: gzFile, buf: *mut c_void, mut len: c_uint) -> c_int {
     let state: *mut gz_state;
 
-    /* get internal structure */
+    /* get internal structure and check that it's for reading */
     if file.is_null() {
         return -1;
     }
@@ -429,12 +452,15 @@ pub unsafe extern "C" fn gzread(file: gzFile, buf: *mut c_void, mut len: c_uint)
         return -1;
     }
     state = file as *mut gz_state;
-
-    /* check that we're reading and that there's no (serious) error */
-    if (*state).mode != GZ_READ ||
-        ((*state).err != Z_OK && (*state).err != Z_BUF_ERROR) {
+    if (*state).mode != GZ_READ {
         return -1;
     }
+
+    /* check that there was no (serious) error */
+    if (*state).err != Z_OK && (*state).err != Z_BUF_ERROR && (*state).again == 0 {
+        return -1;
+    }
+    gz_error(state, Z_OK, null());
 
     /* since an int is returned, make sure len fits in one, otherwise return
        with an error (this avoids a flaw in the interface) */
@@ -447,11 +473,20 @@ pub unsafe extern "C" fn gzread(file: gzFile, buf: *mut c_void, mut len: c_uint)
     len = gz_read(state, buf, len as usize) as c_uint;
 
     /* check for an error */
-    if len == 0 && (*state).err != Z_OK && (*state).err != Z_BUF_ERROR {
-        return -1;
+    if len == 0 {
+        if (*state).err != Z_OK && (*state).err != Z_BUF_ERROR {
+            return -1;
+        }
+        if (*state).again != 0 {
+            /* non-blocking input stalled after some input was read, but no
+               uncompressed bytes were produced -- let the application know
+               this isn't EOF */
+            gz_error(state, Z_ERRNO, zstrerror());
+            return -1;
+        }
     }
 
-    /* return the number of bytes read (this is assured to fit in an int) */
+    /* return the number of bytes read */
     len as c_int
 }
 
@@ -467,17 +502,20 @@ pub unsafe extern "C" fn gzfread(buf: *mut c_void, size: usize, nitems: usize, f
         return 0;
     }
 
-    /* get internal structure */
+    /* get internal structure and check that it's for reading */
     if file.is_null() {
         return 0;
     }
     state = file as *mut gz_state;
-
-    /* check that we're reading and that there's no (serious) error */
-    if (*state).mode != GZ_READ ||
-        ((*state).err != Z_OK && (*state).err != Z_BUF_ERROR) {
+    if (*state).mode != GZ_READ {
         return 0;
     }
+
+    /* check that there was no (serious) error */
+    if (*state).err != Z_OK && (*state).err != Z_BUF_ERROR && (*state).again == 0 {
+        return 0;
+    }
+    gz_error(state, Z_OK, null());
 
     /* compute bytes to read -- error on overflow */
     if size != 0 && usize::MAX / size < nitems {
@@ -497,17 +535,20 @@ pub unsafe extern "C" fn gzgetc(file: gzFile) -> c_int {
     let mut buf: [c_uchar; 1] = [0];
     let state: *mut gz_state;
 
-    /* get internal structure */
+    /* get internal structure and check that it's for reading */
     if file.is_null() {
         return -1;
     }
     state = file as *mut gz_state;
-
-    /* check that we're reading and that there's no (serious) error */
-    if (*state).mode != GZ_READ ||
-        ((*state).err != Z_OK && (*state).err != Z_BUF_ERROR) {
+    if (*state).mode != GZ_READ {
         return -1;
     }
+
+    /* check that there was no (serious) error */
+    if (*state).err != Z_OK && (*state).err != Z_BUF_ERROR && (*state).again == 0 {
+        return -1;
+    }
+    gz_error(state, Z_OK, null());
 
     /* try output buffer (no need to check for skip request) */
     if (*state).x.have != 0 {
@@ -533,22 +574,25 @@ pub unsafe extern "C" fn gzgetc_(file: gzFile) -> c_int {
 pub unsafe extern "C" fn gzungetc(c: c_int, file: gzFile) -> c_int {
     let state: *mut gz_state;
 
-    /* get internal structure */
+    /* get internal structure and check that it's for reading */
     if file.is_null() {
         return -1;
     }
     state = file as *mut gz_state;
+    if (*state).mode != GZ_READ {
+        return -1;
+    }
 
     /* in case this was just opened, set up the input buffer */
-    if (*state).mode == GZ_READ && (*state).how == LOOK && (*state).x.have == 0 {
+    if (*state).how == LOOK && (*state).x.have == 0 {
         let _ = gz_look(state);
     }
 
-    /* check that we're reading and that there's no (serious) error */
-    if (*state).mode != GZ_READ ||
-        ((*state).err != Z_OK && (*state).err != Z_BUF_ERROR) {
+    /* check that there was no (serious) error */
+    if (*state).err != Z_OK && (*state).err != Z_BUF_ERROR && (*state).again == 0 {
         return -1;
     }
+    gz_error(state, Z_OK, null());
 
     /* process a skip request */
     if (*state).skip != 0 && gz_skip(state) == -1 {
@@ -580,6 +624,7 @@ pub unsafe extern "C" fn gzungetc(c: c_int, file: gzFile) -> c_int {
     if (*state).x.next == (*state).out {
         let mut src: *mut c_uchar = (*state).out.add((*state).x.have as usize);
         let mut dest: *mut c_uchar = (*state).out.add(((*state).size << 1) as usize);
+
         while src > (*state).out {
             dest = dest.sub(1);
             src = src.sub(1);
@@ -605,26 +650,29 @@ pub unsafe extern "C" fn gzgets(file: gzFile, mut buf: *mut c_char, len: c_int) 
     let mut eol: *mut c_uchar;
     let state: *mut gz_state;
 
-    /* check parameters and get internal structure */
+    /* check parameters, get internal structure, and check that it's for
+       reading */
     if file.is_null() || buf.is_null() || len < 1 {
         return null_mut();
     }
     state = file as *mut gz_state;
-
-    /* check that we're reading and that there's no (serious) error */
-    if (*state).mode != GZ_READ ||
-        ((*state).err != Z_OK && (*state).err != Z_BUF_ERROR) {
+    if (*state).mode != GZ_READ {
         return null_mut();
     }
+
+    /* check that there was no (serious) error */
+    if (*state).err != Z_OK && (*state).err != Z_BUF_ERROR && (*state).again == 0 {
+        return null_mut();
+    }
+    gz_error(state, Z_OK, null());
 
     /* process a skip request */
     if (*state).skip != 0 && gz_skip(state) == -1 {
         return null_mut();
     }
 
-    /* copy output bytes up to new line or len - 1, whichever comes first --
-       append a terminating zero to the string (we don't check for a zero in
-       the contents, let the user worry about that) */
+    /* copy output up to a new line, len-1 bytes, or there is no more output,
+       whichever comes first */
     str = buf;
     left = len as c_uint - 1;
     while left != 0 {
@@ -656,7 +704,9 @@ pub unsafe extern "C" fn gzgets(file: gzFile, mut buf: *mut c_char, len: c_int) 
         }
     }
 
-    /* return terminated string, or if nothing, end of file */
+    /* append a terminating zero to the string (we don't check for a zero in
+       the contents, let the user worry about that) -- return the terminated
+       string, or if nothing was read, NULL */
     if buf == str {
         return null_mut();
     }
@@ -694,13 +744,11 @@ pub unsafe extern "C" fn gzclose_r(file: gzFile) -> c_int {
     let err: c_int;
     let state: *mut gz_state;
 
-    /* get internal structure */
+    /* get internal structure and check that it's for reading */
     if file.is_null() {
         return Z_STREAM_ERROR;
     }
     state = file as *mut gz_state;
-
-    /* check that we're reading */
     if (*state).mode != GZ_READ {
         return Z_STREAM_ERROR;
     }

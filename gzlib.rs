@@ -73,6 +73,7 @@ unsafe fn gz_reset(state: *mut gz_state) {
     } else {                        /* for writing ... */
         (*state).reset = 0;         /* no deflateReset pending */
     }
+    (*state).again = 0;             /* no stalled i/o yet */
     (*state).skip = 0;              /* no seek request pending */
     gz_error(state, Z_OK, null()); /* clear error */
     (*state).x.pos = 0;             /* no uncompressed data yet */
@@ -122,8 +123,7 @@ pub unsafe fn gz_buffer_free(state: *mut gz_state) {
 unsafe fn gz_open(path: *const c_void, fd: c_int, mut mode: *const c_char) -> gzFile {
     let state: *mut gz_state;
     let len: usize;
-    let oflag: c_int;
-    let mut cloexec: c_int = 0;
+    let mut oflag: c_int = 0;
     let mut exclusive: c_int = 0;
 
     /* check input */
@@ -151,13 +151,15 @@ unsafe fn gz_open(path: *const c_void, fd: c_int, mut mode: *const c_char) -> gz
                 return null_mut();
             }
             b'b' => {}              /* ignore -- will request binary anyway */
-            b'e' => cloexec = 1,
+            b'e' => oflag |= O_CLOEXEC,
             b'x' => exclusive = 1,
             b'f' => (*state).strategy = Z_FILTERED,
             b'h' => (*state).strategy = Z_HUFFMAN_ONLY,
             b'R' => (*state).strategy = Z_RLE,
             b'F' => (*state).strategy = Z_FIXED,
             b'G' => (*state).direct = -1,
+            #[cfg(not(windows))]
+            b'N' => oflag |= O_NONBLOCK,
             b'T' => (*state).direct = 1,
             _ => {}                 /* could consider as an error, but just ignore */
         }
@@ -221,9 +223,8 @@ unsafe fn gz_open(path: *const c_void, fd: c_int, mut mode: *const c_char) -> gz
     snprintf((*state).path, len + 1, c"%s".as_ptr(), path as *const c_char);
 
     /* compute the flags for open() */
-    oflag = O_LARGEFILE |
+    oflag |= O_LARGEFILE |
         O_BINARY |
-        (if cloexec != 0 { O_CLOEXEC } else { 0 }) |
         (if (*state).mode == GZ_READ {
             O_RDONLY
         } else {
@@ -232,24 +233,38 @@ unsafe fn gz_open(path: *const c_void, fd: c_int, mut mode: *const c_char) -> gz
         });
 
     /* open the file with the appropriate flags (or just use fd) */
-    (*state).fd = if fd > -1 {
-        fd
+    if fd > -1 {
+        #[cfg(not(windows))]
+        if oflag & O_NONBLOCK != 0 {
+            fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK);
+        }
+        #[cfg(not(windows))]
+        if oflag & O_CLOEXEC != 0 {
+            fcntl(fd, F_SETFD, fcntl(fd, F_GETFD) | O_CLOEXEC);
+        }
+        (*state).fd = fd;
     } else {
         #[cfg(windows)]
-        if fd == -2 {
-            _wopen(path as *const u16, oflag, 0o666 as c_int)
-        } else {
-            open(path as *const c_char, oflag, 0o666 as c_int)
+        {
+            (*state).fd = if fd == -2 {
+                _wopen(path as *const u16, oflag, 0o666 as c_int)
+            } else {
+                open(path as *const c_char, oflag, 0o666 as c_int)
+            };
         }
         #[cfg(target_os = "cygwin")]
-        if fd == -2 {
-            open((*state).path, oflag, 0o666 as c_int)
-        } else {
-            open(path as *const c_char, oflag, 0o666 as c_int)
+        {
+            (*state).fd = if fd == -2 {
+                open((*state).path, oflag, 0o666 as c_int)
+            } else {
+                open(path as *const c_char, oflag, 0o666 as c_int)
+            };
         }
         #[cfg(not(any(windows, target_os = "cygwin")))]
-        open(path as *const c_char, oflag, 0o666 as c_int)
-    };
+        {
+            (*state).fd = open(path as *const c_char, oflag, 0o666 as c_int);
+        }
+    }
     if (*state).fd == -1 {
         free((*state).path as voidp);
         gz_state_free(state);
@@ -636,7 +651,7 @@ pub unsafe fn gz_error(state: *mut gz_state, err: c_int, msg: *const c_char) {
     }
 
     /* if fatal, set state->x.have to 0 so that gzgetc() fails */
-    if err != Z_OK && err != Z_BUF_ERROR {
+    if err != Z_OK && err != Z_BUF_ERROR && (*state).again == 0 {
         (*state).x.have = 0;
     }
 

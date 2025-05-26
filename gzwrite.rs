@@ -63,8 +63,13 @@ unsafe fn gz_comp(state: *mut gz_state, flush: c_int) -> c_int {
     /* write directly if requested */
     if (*state).direct != 0 {
         while (*strm).avail_in != 0 {
+            *errno() = 0;
+            (*state).again = 0;
             got = write((*state).fd, (*strm).next_in as *const c_void, (*strm).avail_in as usize);
             if got < 0 {
+                if *errno() == EAGAIN || *errno() == EWOULDBLOCK {
+                    (*state).again = 1;
+                }
                 gz_error(state, Z_ERRNO, zstrerror());
                 return -1;
             }
@@ -93,9 +98,14 @@ unsafe fn gz_comp(state: *mut gz_state, flush: c_int) -> c_int {
         if (*strm).avail_out == 0 || (flush != Z_NO_FLUSH &&
             (flush != Z_FINISH || ret == Z_STREAM_END)) {
             while (*strm).next_out > (*state).x.next {
+                *errno() = 0;
+                (*state).again = 0;
                 got = write((*state).fd, (*state).x.next as *const c_void,
                             (*strm).next_out.offset_from((*state).x.next) as c_uint as usize);
                 if got < 0 {
+                    if *errno() == EAGAIN || *errno() == EWOULDBLOCK {
+                        (*state).again = 1;
+                    }
                     gz_error(state, Z_ERRNO, zstrerror());
                     return -1;
                 }
@@ -131,9 +141,12 @@ unsafe fn gz_comp(state: *mut gz_state, flush: c_int) -> c_int {
 }
 
 /* Compress state->skip (> 0) zeros to output.  Return -1 on a write error or
-   memory allocation failure by gz_comp(), or 0 on success. */
+   memory allocation failure by gz_comp(), or 0 on success. state->skip is
+   updated with the number of successfully written zeros, in case there is a
+   stall on a non-blocking write destination. */
 unsafe fn gz_zero(state: *mut gz_state) -> c_int {
     let mut first: c_int;
+    let mut ret: c_int;
     let mut n: c_uint;
     let strm: *mut z_stream = &raw mut (*state).strm;
 
@@ -162,11 +175,13 @@ unsafe fn gz_zero(state: *mut gz_state) -> c_int {
         }
         (*strm).avail_in = n;
         (*strm).next_in = (*state).r#in;
+        ret = gz_comp(state, Z_NO_FLUSH);
+        n -= (*strm).avail_in;
         (*state).x.pos += n as z_off64_t;
-        if gz_comp(state, Z_NO_FLUSH) == -1 {
+        (*state).skip -= n as z_off64_t;
+        if ret == -1 {
             return -1;
         }
-        (*state).skip -= n as z_off64_t;
         if (*state).skip == 0 {
             break;
         }
@@ -175,9 +190,12 @@ unsafe fn gz_zero(state: *mut gz_state) -> c_int {
 }
 
 /* Write len bytes from buf to file.  Return the number of bytes written.  If
-   the returned value is less than len, then there was an error. */
+   the returned value is less than len, then there was an error. If the error
+   was a non-blocking stall, then the number of bytes consumed is returned.
+   For any other error, 0 is returned. */
 unsafe fn gz_write(state: *mut gz_state, mut buf: *const c_void, mut len: usize) -> usize {
     let put: usize = len;
+    let mut ret: c_int;
 
     /* if len is zero, avoid unnecessary operations */
     if len == 0 {
@@ -218,7 +236,7 @@ unsafe fn gz_write(state: *mut gz_state, mut buf: *const c_void, mut len: usize)
                 break;
             }
             if gz_comp(state, Z_NO_FLUSH) == -1 {
-                return 0;
+                return if (*state).again != 0 { put - len } else { 0 };
             }
         }
     } else {
@@ -231,15 +249,18 @@ unsafe fn gz_write(state: *mut gz_state, mut buf: *const c_void, mut len: usize)
         (*state).strm.next_in = buf as *const c_uchar;
         loop {
             let mut n: c_uint = c_uint::MAX;
+
             if n as usize > len {
                 n = len as c_uint;
             }
             (*state).strm.avail_in = n;
+            ret = gz_comp(state, Z_NO_FLUSH);
+            n -= (*state).strm.avail_in;
             (*state).x.pos += n as z_off64_t;
-            if gz_comp(state, Z_NO_FLUSH) == -1 {
-                return 0;
-            }
             len -= n as usize;
+            if ret == -1 {
+                return if (*state).again != 0 { put - len } else { 0 };
+            }
             if len == 0 {
                 break;
             }
@@ -266,10 +287,11 @@ pub unsafe extern "C" fn gzwrite(file: gzFile, buf: *const c_void, len: c_uint) 
     }
     state = file as *mut gz_state;
 
-    /* check that we're writing and that there's no error */
-    if (*state).mode != GZ_WRITE || (*state).err != Z_OK {
+    /* check that we're writing and that there's no (serious) error */
+    if (*state).mode != GZ_WRITE || ((*state).err != Z_OK && (*state).again == 0) {
         return 0;
     }
+    gz_error(state, Z_OK, null());
 
     /* since an int is returned, make sure len fits in one, otherwise return
        with an error (this avoids a flaw in the interface) */
@@ -300,10 +322,11 @@ pub unsafe extern "C" fn gzfwrite(buf: *const c_void, size: usize, nitems: usize
     }
     state = file as *mut gz_state;
 
-    /* check that we're writing and that there's no error */
-    if (*state).mode != GZ_WRITE || (*state).err != Z_OK {
+    /* check that we're writing and that there's no (serious) error */
+    if (*state).mode != GZ_WRITE || ((*state).err != Z_OK && (*state).again == 0) {
         return 0;
     }
+    gz_error(state, Z_OK, null());
 
     /* compute bytes to read -- error on overflow */
     len = nitems.wrapping_mul(size);
@@ -332,10 +355,11 @@ pub unsafe extern "C" fn gzputc(file: gzFile, c: c_int) -> c_int {
     state = file as *mut gz_state;
     strm = &raw mut (*state).strm;
 
-    /* check that we're writing and that there's no error */
-    if (*state).mode != GZ_WRITE || (*state).err != Z_OK {
+    /* check that we're writing and that there's no (serious) error */
+    if (*state).mode != GZ_WRITE || ((*state).err != Z_OK && (*state).again == 0) {
         return -1;
     }
+    gz_error(state, Z_OK, null());
 
     /* check for seek request */
     if (*state).skip != 0 && gz_zero(state) == -1 {
@@ -379,10 +403,11 @@ pub unsafe extern "C" fn gzputs(file: gzFile, s: *const c_char) -> c_int {
     }
     state = file as *mut gz_state;
 
-    /* check that we're writing and that there's no error */
-    if (*state).mode != GZ_WRITE || (*state).err != Z_OK {
+    /* check that we're writing and that there's no (serious) error */
+    if (*state).mode != GZ_WRITE || ((*state).err != Z_OK && (*state).again == 0) {
         return -1;
     }
+    gz_error(state, Z_OK, null());
 
     /* write string */
     len = strlen(s) as usize;
@@ -391,7 +416,29 @@ pub unsafe extern "C" fn gzputs(file: gzFile, s: *const c_char) -> c_int {
         return -1;
     }
     put = gz_write(state, s as *const c_void, len);
-    if put < len { -1 } else { len as c_int }
+    if len != 0 && put == 0 { -1 } else { put as c_int }
+}
+
+/* If the second half of the input buffer is occupied, write out the contents.
+   If there is any input remaining due to a non-blocking stall on write, move
+   it to the start of the buffer. Return true if this did not open up the
+   second half of the buffer.  state->err should be checked after this to
+   handle a gz_comp() error. */
+unsafe fn gz_vacate(state: *mut gz_state) -> c_int {
+    let strm: *mut z_stream;
+
+    strm = &raw mut (*state).strm;
+    if ((*strm).next_in.wrapping_add((*strm).avail_in as usize) as isize).wrapping_sub((*state).r#in as isize) <= (*state).size as isize {
+        return 0;
+    }
+    let _ = gz_comp(state, Z_NO_FLUSH);
+    if (*strm).avail_in == 0 {
+        (*strm).next_in = (*state).r#in;
+        return 0;
+    }
+    copy((*strm).next_in, (*state).r#in, (*strm).avail_in as usize);
+    (*strm).next_in = (*state).r#in;
+    ((*strm).avail_in > (*state).size) as c_int
 }
 
 /* -- see zlib.rs -- */
@@ -399,7 +446,7 @@ pub unsafe extern "C" fn gzputs(file: gzFile, s: *const c_char) -> c_int {
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_gzvprintf")))]
 pub unsafe extern "C" fn gzvprintf(file: gzFile, format: *const c_char, va: VaList) -> c_int {
     let len: c_int;
-    let left: c_uint;
+    let ret: c_int;
     let next: *mut c_char;
     let state: *mut gz_state;
     let strm: *mut z_stream;
@@ -415,10 +462,11 @@ pub unsafe extern "C" fn gzvprintf(file: gzFile, format: *const c_char, va: VaLi
     state = file as *mut gz_state;
     strm = &raw mut (*state).strm;
 
-    /* check that we're writing and that there's no error */
-    if (*state).mode != GZ_WRITE || (*state).err != Z_OK {
+    /* check that we're writing and that there's no (serious) error */
+    if (*state).mode != GZ_WRITE || ((*state).err != Z_OK && (*state).again == 0) {
         return Z_STREAM_ERROR;
     }
+    gz_error(state, Z_OK, null());
 
     /* make sure we have some buffer space */
     if (*state).size == 0 && gz_write_init(state) == -1 {
@@ -431,8 +479,21 @@ pub unsafe extern "C" fn gzvprintf(file: gzFile, format: *const c_char, va: VaLi
     }
 
     /* do the printf() into the input buffer, put length in len -- the input
-       buffer is double-sized just for this function, so there is guaranteed to
-       be state->size bytes available after the current contents */
+       buffer is double-sized just for this function, so there should be
+       state->size bytes available after the current contents */
+    ret = gz_vacate(state);
+    if (*state).err != 0 {
+        if ret != 0 && (*state).again != 0 {
+            /* There was a non-blocking stall on write, resulting in the part
+               of the second half of the output buffer being occupied.  Return
+               a Z_BUF_ERROR to let the application know that this gzprintf()
+               needs to be retried. */
+            gz_error(state, Z_BUF_ERROR, c"stalled write on gzprintf".as_ptr());
+        }
+        if (*state).again == 0 {
+            return (*state).err;
+        }
+    }
     if (*strm).avail_in == 0 {
         (*strm).next_in = (*state).r#in;
     }
@@ -445,18 +506,14 @@ pub unsafe extern "C" fn gzvprintf(file: gzFile, format: *const c_char, va: VaLi
         return 0;
     }
 
-    /* update buffer and position, compress first half if past that */
+    /* update buffer and position */
     (*strm).avail_in += len as c_uint;
     (*state).x.pos += len as z_off64_t;
-    if (*strm).avail_in >= (*state).size {
-        left = (*strm).avail_in - (*state).size;
-        (*strm).avail_in = (*state).size;
-        if gz_comp(state, Z_NO_FLUSH) == -1 {
-            return (*state).err;
-        }
-        copy((*state).r#in.add((*state).size as usize), (*state).r#in, left as usize);
-        (*strm).next_in = (*state).r#in;
-        (*strm).avail_in = left;
+
+    /* write out buffer if more than half is occupied */
+    let _ = gz_vacate(state);
+    if (*state).err != 0 && (*state).again == 0 {
+        return (*state).err;
     }
     len
 }
@@ -479,10 +536,11 @@ pub unsafe extern "C" fn gzflush(file: gzFile, flush: c_int) -> c_int {
     }
     state = file as *mut gz_state;
 
-    /* check that we're writing and that there's no error */
-    if (*state).mode != GZ_WRITE || (*state).err != Z_OK {
+    /* check that we're writing and that there's no (serious) error */
+    if (*state).mode != GZ_WRITE || ((*state).err != Z_OK && (*state).again == 0) {
         return Z_STREAM_ERROR;
     }
+    gz_error(state, Z_OK, null());
 
     /* check flush parameter */
     if flush < 0 || flush > Z_FINISH {
@@ -514,10 +572,11 @@ pub unsafe extern "C" fn gzsetparams(file: gzFile, level: c_int, strategy: c_int
     state = file as *mut gz_state;
     strm = &raw mut (*state).strm;
 
-    /* check that we're writing and that there's no error */
-    if (*state).mode != GZ_WRITE || (*state).err != Z_OK || (*state).direct != 0 {
+    /* check that we're compressing and that there's no (serious) error */
+    if (*state).mode != GZ_WRITE || ((*state).err != Z_OK && (*state).again == 0) || (*state).direct != 0 {
         return Z_STREAM_ERROR;
     }
+    gz_error(state, Z_OK, null());
 
     /* check compression parameters */
     if (level < Z_NO_COMPRESSION && level != Z_DEFAULT_COMPRESSION) || level > Z_BEST_COMPRESSION ||
