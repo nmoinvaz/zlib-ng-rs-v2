@@ -49,6 +49,7 @@ unsafe fn gz_state_init() -> gzFile {
     (*state).mode = GZ_NONE;
     (*state).level = Z_DEFAULT_COMPRESSION;
     (*state).strategy = Z_DEFAULT_STRATEGY;
+    (*state).err = Z_OK;
     (*state).msg = null_mut();
 
     (*state).past = 0;
