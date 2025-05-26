@@ -178,7 +178,8 @@ unsafe fn gz_decomp(state: *mut gz_state) -> c_int {
     loop {
         /* get more input for inflate() */
         if (*strm).avail_in == 0 && gz_avail(state) == -1 {
-            return -1;
+            ret = (*state).err;
+            break;
         }
         if (*strm).avail_in == 0 {
             gz_error(state, Z_BUF_ERROR, c"unexpected end of file".as_ptr());
@@ -194,22 +195,23 @@ unsafe fn gz_decomp(state: *mut gz_state) -> c_int {
         if ret == Z_STREAM_ERROR || ret == Z_NEED_DICT {
             gz_error(state, Z_STREAM_ERROR,
                      c"internal error: inflate stream corrupt".as_ptr());
-            return -1;
+            break;
         }
         if ret == Z_MEM_ERROR {
             gz_error(state, Z_MEM_ERROR, c"out of memory".as_ptr());
-            return -1;
+            break;
         }
         if ret == Z_DATA_ERROR { /* deflate stream invalid */
             if (*state).junk == 1 { /* trailing garbage is ok */
                 (*strm).avail_in = 0;
                 (*state).eof = 1;
                 (*state).how = LOOK;
+                ret = Z_OK;
                 break;
             }
             gz_error(state, Z_DATA_ERROR,
                      if (*strm).msg.is_null() { c"compressed data error".as_ptr() } else { (*strm).msg });
-            return -1;
+            break;
         }
         if !((*strm).avail_out != 0 && ret != Z_STREAM_END) {
             break;
@@ -224,10 +226,11 @@ unsafe fn gz_decomp(state: *mut gz_state) -> c_int {
     if ret == Z_STREAM_END {
         (*state).junk = 0;
         (*state).how = LOOK;
+        return 0;
     }
 
-    /* good decompression */
-    0
+    /* return decompression status */
+    if ret != Z_OK { -1 } else { 0 }
 }
 
 /* Fetch data and put it in the output buffer.  Assumes state->x.have is 0.
@@ -307,12 +310,15 @@ unsafe fn gz_skip(state: *mut gz_state) -> c_int {
 }
 
 /* Read len bytes into buf from file, or less than len up to the end of the
-   input.  Return the number of bytes read.  If zero is returned, either the
-   end of file was reached, or there was an error.  state->err must be
-   consulted in that case to determine which. */
+   input. Return the number of bytes read. If zero is returned, either the end
+   of file was reached, or there was an error. state->err must be consulted in
+   that case to determine which. If there was an error, but some uncompressed
+   bytes were read before the error, then that count is returned. The error is
+   still recorded, and so is deferred until the next call. */
 unsafe fn gz_read(state: *mut gz_state, mut buf: *mut c_void, mut len: usize) -> usize {
     let mut got: usize;
     let mut n: c_uint;
+    let mut err: c_int;
 
     /* if len is zero, avoid unnecessary operations */
     if len == 0 {
@@ -326,6 +332,7 @@ unsafe fn gz_read(state: *mut gz_state, mut buf: *mut c_void, mut len: usize) ->
 
     /* get len bytes to buf, or less than len if at the end */
     got = 0;
+    err = 0;
     loop {
         /* set n to the maximum amount of len that fits in an unsigned int */
         n = c_uint::MAX;
@@ -341,20 +348,24 @@ unsafe fn gz_read(state: *mut gz_state, mut buf: *mut c_void, mut len: usize) ->
             copy_nonoverlapping((*state).x.next, buf as *mut c_uchar, n as usize);
             (*state).x.next = (*state).x.next.add(n as usize);
             (*state).x.have -= n;
+            if (*state).err != Z_OK {
+                /* caught deferred error from gz_fetch() */
+                err = -1;
+            }
         }
 
         /* output buffer empty -- return if we're at the end of the input */
         else if (*state).eof != 0 && (*state).strm.avail_in == 0 {
-            (*state).past = 1;          /* tried to read past end */
             break;
         }
 
         /* need output data -- for small len or new stream load up our output
-           buffer */
+           buffer, so that gzgetc() can be fast */
         else if (*state).how == LOOK || n < ((*state).size << 1) {
             /* get more output, looking for header if required */
-            if gz_fetch(state) == -1 {
-                return 0;
+            if gz_fetch(state) == -1 && (*state).x.have == 0 {
+                /* if state->x.have != 0, error will be caught after copy */
+                break;
             }
             continue;       /* no progress yet -- go back to copy above */
             /* the copy above assures that we will leave with space in the
@@ -363,18 +374,14 @@ unsafe fn gz_read(state: *mut gz_state, mut buf: *mut c_void, mut len: usize) ->
 
         /* large len -- read directly into user buffer */
         else if (*state).how == COPY {      /* read directly */
-            if gz_load(state, buf as *mut c_uchar, n, &mut n) == -1 {
-                return 0;
-            }
+            err = gz_load(state, buf as *mut c_uchar, n, &mut n);
         }
 
         /* large len -- decompress directly into user buffer */
         else {  /* state->how == GZIP */
             (*state).strm.avail_out = n;
             (*state).strm.next_out = buf as *mut c_uchar;
-            if gz_decomp(state) == -1 {
-                return 0;
-            }
+            err = gz_decomp(state);
             n = (*state).x.have;
             (*state).x.have = 0;
         }
@@ -384,9 +391,14 @@ unsafe fn gz_read(state: *mut gz_state, mut buf: *mut c_void, mut len: usize) ->
         buf = buf.add(n as usize);
         got += n as usize;
         (*state).x.pos += n as z_off64_t;
-        if len == 0 {
+        if len == 0 || err != 0 {
             break;
         }
+    }
+
+    /* note read past eof */
+    if len != 0 && (*state).eof != 0 {
+        (*state).past = 1;
     }
 
     /* return number of bytes read into user buffer */
@@ -609,7 +621,7 @@ pub unsafe extern "C" fn gzgets(file: gzFile, mut buf: *mut c_char, len: c_int) 
     while left != 0 {
         /* assure that something is in the output buffer */
         if (*state).x.have == 0 && gz_fetch(state) == -1 {
-            return null_mut();          /* error */
+            break;                      /* error */
         }
         if (*state).x.have == 0 {         /* end of file */
             (*state).past = 1;          /* read past end */
