@@ -9,6 +9,10 @@ pub use crate::arm_functions::*;
 #[cfg(all(feature = "disable_runtime_cpu_detection", feature = "arm_features"))]
 pub use crate::arm_functions::native;
 pub use crate::generic_functions::*;
+#[cfg(feature = "loongarch_features")]
+pub use crate::loongarch_functions::*;
+#[cfg(all(feature = "disable_runtime_cpu_detection", feature = "loongarch_features"))]
+pub use crate::loongarch_functions::native;
 #[cfg(any(feature = "ppc_features", feature = "power_features"))]
 pub use crate::power_functions::*;
 #[cfg(all(feature = "disable_runtime_cpu_detection", any(feature = "ppc_features", feature = "power_features")))]

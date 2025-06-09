@@ -147,6 +147,9 @@ mod crc32_chorba_c;
 mod crc32_constants;
 #[path = "arch/generic/crc32_fold_c.rs"]
 pub mod crc32_fold_c;
+#[cfg(feature = "loongarch_crc")]
+#[path = "arch/loongarch/crc32_la.rs"]
+mod crc32_la;
 #[cfg(feature = "power8_vsx_crc32")]
 #[path = "arch/power/crc32_power8.rs"]
 mod crc32_power8;
@@ -218,6 +221,12 @@ pub mod inftrees;
 mod insert_string;
 mod insert_string_roll;
 mod insert_string_tpl;
+#[cfg(all(feature = "loongarch_features", not(feature = "disable_runtime_cpu_detection")))]
+#[path = "arch/loongarch/loongarch_features.rs"]
+mod loongarch_features;
+#[cfg(feature = "loongarch_features")]
+#[path = "arch/loongarch/loongarch_functions.rs"]
+mod loongarch_functions;
 mod match_tpl;
 #[cfg(feature = "arm_neon")]
 #[path = "arch/arm/neon_intrins.rs"]
