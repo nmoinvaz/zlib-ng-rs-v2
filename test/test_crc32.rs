@@ -316,3 +316,6 @@ TEST_CRC32!(chorba_sse2, crc32_chorba_sse2, test_cpu_features.x86.has_sse2);
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
 #[cfg(all(not(feature = "without_chorba"), feature = "x86_sse41"))]
 TEST_CRC32!(chorba_sse41, crc32_chorba_sse41, test_cpu_features.x86.has_sse41);
+#[cfg(not(feature = "disable_runtime_cpu_detection"))]
+#[cfg(feature = "loongarch_crc")]
+TEST_CRC32!(loongarch64, crc32_loongarch64, test_cpu_features.loongarch.has_crc);
