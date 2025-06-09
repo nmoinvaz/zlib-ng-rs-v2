@@ -298,6 +298,12 @@ unsafe fn init_functable() {
         ft.crc32 = crc32_s390_vx;
     }
 
+    // LOONGARCH
+    #[cfg(feature = "loongarch_crc")]
+    if cf.loongarch.has_crc != 0 {
+        ft.crc32 = crc32_loongarch64;
+    }
+
     // Assign function pointers individually for atomic operation
     FUNCTABLE_ASSIGN!(ft, force_init);
     FUNCTABLE_ASSIGN!(ft, adler32);

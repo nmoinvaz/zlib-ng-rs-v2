@@ -58,6 +58,7 @@ HAVE_ZBC_EXT=0
 builddfltccdeflate=0
 builddfltccinflate=0
 buildcrc32vx=1
+buildcrc32la=1
 forcesse2=0
 symbol_prefix=""
 without_optimizations=0
@@ -134,6 +135,7 @@ case "$1" in
     --with-dfltcc-deflate) builddfltccdeflate=1; shift ;;
     --with-dfltcc-inflate) builddfltccinflate=1; shift ;;
     --without-crc32-vx) buildcrc32vx=0; shift ;;
+    --without-crc32-la) buildcrc32la=0; shift ;;
     --with-reduced-mem) reducedmem=1; shift ;;
     --force-sse2) forcesse2=1; shift;;
     -a*=* | --archs=*) echo "ignored option: --archs" | tee -a configure.log; shift;;
@@ -161,6 +163,7 @@ case "$CARGOFLAGS" in
     aarch64 | aarch64_be) ARCH=aarch64;;
     powerpc | powerpc64 | powerpc64le) ARCH=$RUST_ARCH;;
     riscv64*) ARCH=riscv64;;
+    loongarch64) ARCH=loongarch64;;
     arm*)
       if test $ARCH = armv8l; then
         ARCH=armv8-a
@@ -972,6 +975,26 @@ EOF
   fi
 }
 
+check_la64_crc_intrinsics() {
+  # Check whether the crc instructions are available
+  cat > ztest$$.rs <<EOF
+fn main() {
+    let ch: i8 = b'a' as i8;
+    let crc: i32;
+    unsafe { std::arch::asm!("crc.w.b.w {0}, {1}, {2}", out(reg) crc, in(reg) ch, in(reg) 0) };
+    std::process::exit(crc);
+}
+EOF
+  printf "Checking for CRC support... " | tee -a configure.log
+  if try ${RUSTC-rustc} ztest$$.rs; then
+    HAVE_LA64_CRC_INTRIN=1
+    echo "Yes." | tee -a configure.log
+  else
+    HAVE_LA64_CRC_INTRIN=0
+    echo "No." | tee -a configure.log
+  fi
+}
+
 check_rvv_compiler_flag() {
   # Check whether the target features v and zve64x are available on RISC-V processors.
   if ${RUSTC-rustc} --print target-features 2>/dev/null | grep -q '^ *v '; then
@@ -1304,6 +1327,21 @@ s390x)
       if test $HAVE_VGFMA_INTRIN -eq 1; then
         CARGOFLAGS="$CARGOFLAGS --features s390_crc32_vx"
         ARCH="${ARCH}+crc32-vx"
+      fi
+    fi
+  fi;;
+# loongarch specific optimizations
+loongarch64)
+  ARCHDIR=arch/loongarch
+
+  # Enable arch-specific optimizations
+  if test $without_optimizations -eq 0; then
+    CARGOFLAGS="$CARGOFLAGS --features loongarch_features"
+
+    if test $buildcrc32la -eq 1; then
+      check_la64_crc_intrinsics
+      if test $HAVE_LA64_CRC_INTRIN -eq 1; then
+        CARGOFLAGS="$CARGOFLAGS --features loongarch_crc"
       fi
     fi
   fi;;
