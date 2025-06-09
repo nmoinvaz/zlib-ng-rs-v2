@@ -115,3 +115,7 @@ macro(check_vgfma_intrinsics)
     check_target_feature(vector HAVE_VGFMA_INTRIN)
 endmacro()
 
+macro(check_la64_crc_intrinsics)
+    # Check whether compiler supports "crc" intrinsic
+    check_target_feature(lsx HAVE_LA64_CRC_INTRIN)
+endmacro()

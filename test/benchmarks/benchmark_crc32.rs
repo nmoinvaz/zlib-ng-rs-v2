@@ -90,5 +90,7 @@ pub fn register(list: &mut Vec<Benchmark>) {
         /* CRC32 fold does a memory copy while hashing */
         #[cfg(feature = "x86_vpclmulqdq_crc")]
         BENCHMARK_CRC32!(list, vpclmulqdq, crc32_vpclmulqdq, (test_cpu_features.x86.has_pclmulqdq != 0 && test_cpu_features.x86.has_avx512_common != 0 && test_cpu_features.x86.has_vpclmulqdq != 0) as i32);
+        #[cfg(feature = "loongarch_crc")]
+        BENCHMARK_CRC32!(list, loongarch64, crc32_loongarch64, test_cpu_features.loongarch.has_crc);
     }
 }
