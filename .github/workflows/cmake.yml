@@ -526,7 +526,7 @@ jobs:
             msvc-sdk: 10.0.14393.0
             msvc-toolset: '14.0'
             compiler: cl
-            cmake-args: -G Ninja -DCMAKE_Rust_COMPILER_TARGET=i686-pc-windows-msvc
+            cmake-args: -G Ninja -DCMAKE_Rust_COMPILER_TARGET=i686-pc-windows-msvc -DCMAKE_SYSTEM_VERSION=10.0.14393.0
 
           - name: Windows MSVC 2022 v140 Win64
             os: windows-2022
@@ -534,7 +534,7 @@ jobs:
             msvc-sdk: 10.0.14393.0
             msvc-toolset: '14.0'
             compiler: cl
-            cmake-args: -G Ninja
+            cmake-args: -G Ninja -DCMAKE_SYSTEM_VERSION=10.0.14393.0
 
           - name: Windows MSVC ARM No Test
             os: windows-2022
@@ -683,7 +683,6 @@ jobs:
 
     - name: Install Visual Studio toolset v140 (Windows)
       if: contains(matrix.name, 'v140')
-      shell: pwsh
       run: |
         # Windows 10 SDK (10.0.14393.795)
         # https://developer.microsoft.com/en-us/windows/downloads/sdk-archive/index-legacy
@@ -704,7 +703,6 @@ jobs:
 
     - name: Install Visual Studio toolset v141 (Windows)
       if: contains(matrix.name, 'v141')
-      shell: pwsh
       run: |
         Set-Location "C:\Program Files (x86)\Microsoft Visual Studio\Installer\"
         $InstallPath = "C:\Program Files\Microsoft Visual Studio\2022\Enterprise"
