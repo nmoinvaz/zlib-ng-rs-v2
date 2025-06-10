@@ -92,5 +92,9 @@ pub fn register(list: &mut Vec<Benchmark>) {
         BENCHMARK_SLIDEHASH!(list, sse2, slide_hash_sse2, test_cpu_features.x86.has_sse2);
         #[cfg(feature = "x86_avx2")]
         BENCHMARK_SLIDEHASH!(list, avx2, slide_hash_avx2, test_cpu_features.x86.has_avx2);
+        #[cfg(feature = "loongarch_lsx")]
+        BENCHMARK_SLIDEHASH!(list, lsx, slide_hash_lsx, test_cpu_features.loongarch.has_lsx);
+        #[cfg(feature = "loongarch_lasx")]
+        BENCHMARK_SLIDEHASH!(list, lasx, slide_hash_lasx, test_cpu_features.loongarch.has_lasx);
     }
 }
