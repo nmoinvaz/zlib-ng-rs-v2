@@ -995,6 +995,48 @@ EOF
   fi
 }
 
+check_lsx_intrinsics() {
+  # Check whether compiler supports LSX instructions
+  cat > ztest$$.rs <<EOF
+use std::arch::asm;
+#[target_feature(enable = "lsx")]
+#[no_mangle]
+pub unsafe fn f(a: *mut u8, b: *const u8) {
+    asm!("vld \$vr0, {0}, 0", "vld \$vr1, {1}, 0", "vabsd.b \$vr0, \$vr0, \$vr1", "vst \$vr0, {0}, 0",
+         in(reg) a, in(reg) b, out("\$vr0") _, out("\$vr1") _);
+}
+fn main() {}
+EOF
+  if try ${RUSTC-rustc} ztest$$.rs; then
+    echo "Checking for LSX intrinsics ... Yes." | tee -a configure.log
+    HAVE_LSX_INTRIN=1
+  else
+    echo "Checking for LSX intrinsics ... No." | tee -a configure.log
+    HAVE_LSX_INTRIN=0
+  fi
+}
+
+check_lasx_intrinsics() {
+  # Check whether compiler supports LASX instructions
+  cat > ztest$$.rs <<EOF
+use std::arch::asm;
+#[target_feature(enable = "lasx")]
+#[no_mangle]
+pub unsafe fn f(a: *mut u8, b: *const u8) {
+    asm!("xvld \$xr0, {0}, 0", "xvld \$xr1, {1}, 0", "xvabsd.b \$xr0, \$xr0, \$xr1", "xvst \$xr0, {0}, 0",
+         in(reg) a, in(reg) b, out("\$xr0") _, out("\$xr1") _);
+}
+fn main() {}
+EOF
+  if try ${RUSTC-rustc} ztest$$.rs; then
+    echo "Checking for LASX intrinsics ... Yes." | tee -a configure.log
+    HAVE_LASX_INTRIN=1
+  else
+    echo "Checking for LASX intrinsics ... No." | tee -a configure.log
+    HAVE_LASX_INTRIN=0
+  fi
+}
+
 check_rvv_compiler_flag() {
   # Check whether the target features v and zve64x are available on RISC-V processors.
   if ${RUSTC-rustc} --print target-features 2>/dev/null | grep -q '^ *v '; then
@@ -1343,6 +1385,16 @@ loongarch64)
       if test $HAVE_LA64_CRC_INTRIN -eq 1; then
         CARGOFLAGS="$CARGOFLAGS --features loongarch_crc"
       fi
+    fi
+
+    check_lsx_intrinsics
+    if test $HAVE_LSX_INTRIN -eq 1; then
+      CARGOFLAGS="$CARGOFLAGS --features loongarch_lsx"
+    fi
+
+    check_lasx_intrinsics
+    if test $HAVE_LASX_INTRIN -eq 1; then
+      CARGOFLAGS="$CARGOFLAGS --features loongarch_lasx"
     fi
   fi;;
 *)
