@@ -8,6 +8,12 @@
 #[cfg(feature = "loongarch_crc")]
 pub use crate::crc32_la::crc32_loongarch64;
 
+#[cfg(feature = "loongarch_lsx")]
+pub use crate::slide_hash_lsx::slide_hash_lsx;
+
+#[cfg(feature = "loongarch_lasx")]
+pub use crate::slide_hash_lasx::slide_hash_lasx;
+
 #[cfg(feature = "disable_runtime_cpu_detection")]
 pub const native: crate::generic_functions::native_s = {
     #[allow(unused_mut)]
@@ -16,6 +22,14 @@ pub const native: crate::generic_functions::native_s = {
     #[cfg(feature = "loongarch_crc")]
     {
         ft.crc32 = crc32_loongarch64;
+    }
+    #[cfg(all(feature = "loongarch_lsx", target_feature = "lsx"))]
+    {
+        ft.slide_hash = slide_hash_lsx;
+    }
+    #[cfg(all(feature = "loongarch_lasx", target_feature = "lasx"))]
+    {
+        ft.slide_hash = slide_hash_lasx;
     }
     ft
 };

@@ -260,6 +260,12 @@ mod slide_hash_armv6;
 mod slide_hash_avx2;
 #[path = "arch/generic/slide_hash_c.rs"]
 mod slide_hash_c;
+#[cfg(feature = "loongarch_lasx")]
+#[path = "arch/loongarch/slide_hash_lasx.rs"]
+mod slide_hash_lasx;
+#[cfg(feature = "loongarch_lsx")]
+#[path = "arch/loongarch/slide_hash_lsx.rs"]
+mod slide_hash_lsx;
 #[cfg(feature = "arm_neon")]
 #[path = "arch/arm/slide_hash_neon.rs"]
 mod slide_hash_neon;

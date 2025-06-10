@@ -303,6 +303,14 @@ unsafe fn init_functable() {
     if cf.loongarch.has_crc != 0 {
         ft.crc32 = crc32_loongarch64;
     }
+    #[cfg(feature = "loongarch_lsx")]
+    if cf.loongarch.has_lsx != 0 {
+        ft.slide_hash = slide_hash_lsx;
+    }
+    #[cfg(feature = "loongarch_lasx")]
+    if cf.loongarch.has_lasx != 0 {
+        ft.slide_hash = slide_hash_lasx;
+    }
 
     // Assign function pointers individually for atomic operation
     FUNCTABLE_ASSIGN!(ft, force_init);
