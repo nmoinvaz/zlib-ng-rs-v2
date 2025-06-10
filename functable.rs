@@ -302,6 +302,8 @@ unsafe fn init_functable() {
     #[cfg(feature = "loongarch_crc")]
     if cf.loongarch.has_crc != 0 {
         ft.crc32 = crc32_loongarch64;
+        ft.crc32_fold = crc32_fold_loongarch64;
+        ft.crc32_fold_copy = crc32_fold_copy_loongarch64;
     }
     #[cfg(feature = "loongarch_lsx")]
     if cf.loongarch.has_lsx != 0 {
