@@ -10,6 +10,8 @@ use core::ffi::{c_int, c_uint};
 
 pub struct loongarch_cpu_features {
     pub has_crc: c_int,
+    pub has_lsx: c_int,
+    pub has_lasx: c_int,
 }
 
 #[inline]
@@ -24,9 +26,13 @@ unsafe fn __cpucfg(word: c_uint) -> c_uint {
  *
  * Word number Bit number  Annotation  Implication
  * 0x1         25          CRC         1 indicates support for CRC instruction
+ * 0x1         6           LSX         1 indicates support for 128-bit vector extension
+ * 0x1         7           LASX        1 indicates support for 256-bit vector expansion
  */
 
 pub unsafe fn loongarch_check_features(features: *mut loongarch_cpu_features) {
     let w1: c_uint = __cpucfg(0x1);
     (*features).has_crc = (w1 & 0x2000000) as c_int;
+    (*features).has_lsx = (w1 & 0x40) as c_int;
+    (*features).has_lasx = (w1 & 0x80) as c_int;
 }
