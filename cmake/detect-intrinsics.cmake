@@ -119,3 +119,13 @@ macro(check_la64_crc_intrinsics)
     # Check whether compiler supports "crc" intrinsic
     check_target_feature(lsx HAVE_LA64_CRC_INTRIN)
 endmacro()
+
+macro(check_lsx_intrinsics)
+    # Check whether compiler supports LSX intrinsics
+    check_target_feature(lsx HAVE_LSX_INTRIN)
+endmacro()
+
+macro(check_lasx_intrinsics)
+    # Check whether compiler supports LASX intrinsics
+    check_target_feature(lasx HAVE_LASX_INTRIN)
+endmacro()
