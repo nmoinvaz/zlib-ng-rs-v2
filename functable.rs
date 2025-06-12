@@ -308,10 +308,22 @@ unsafe fn init_functable() {
     #[cfg(feature = "loongarch_lsx")]
     if cf.loongarch.has_lsx != 0 {
         ft.slide_hash = slide_hash_lsx;
+        #[cfg(feature = "have_builtin_ctz")]
+        {
+            ft.compare256 = compare256_lsx;
+            ft.longest_match = longest_match_lsx;
+            ft.longest_match_slow = longest_match_slow_lsx;
+        }
     }
     #[cfg(feature = "loongarch_lasx")]
     if cf.loongarch.has_lasx != 0 {
         ft.slide_hash = slide_hash_lasx;
+        #[cfg(feature = "have_builtin_ctz")]
+        {
+            ft.compare256 = compare256_lasx;
+            ft.longest_match = longest_match_lasx;
+            ft.longest_match_slow = longest_match_slow_lasx;
+        }
     }
 
     // Assign function pointers individually for atomic operation
