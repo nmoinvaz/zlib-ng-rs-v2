@@ -94,3 +94,9 @@ TEST_COMPARE256!(power9, compare256_power9, test_cpu_features.power.has_arch_3_0
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
 #[cfg(feature = "riscv_rvv")]
 TEST_COMPARE256!(rvv, compare256_rvv, test_cpu_features.riscv.has_rvv);
+#[cfg(not(feature = "disable_runtime_cpu_detection"))]
+#[cfg(all(feature = "loongarch_lsx", feature = "have_builtin_ctz"))]
+TEST_COMPARE256!(lsx, compare256_lsx, test_cpu_features.loongarch.has_lsx);
+#[cfg(not(feature = "disable_runtime_cpu_detection"))]
+#[cfg(all(feature = "loongarch_lasx", feature = "have_builtin_ctz"))]
+TEST_COMPARE256!(lasx, compare256_lasx, test_cpu_features.loongarch.has_lasx);
