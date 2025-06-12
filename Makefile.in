@@ -84,10 +84,12 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	arch/arm/arm_functions.rs \
 	arch/x86/chorba_sse2.rs \
 	arch/x86/chorba_sse41.rs \
+	arch/generic/chunk_128bit_perm_idx_lut.rs \
 	arch/generic/chunk_permute_table.rs \
 	arch/generic/chunkset_c.rs \
 	arch/x86/chunkset_avx2.rs \
 	arch/x86/chunkset_avx512.rs \
+	arch/loongarch/chunkset_lsx.rs \
 	arch/arm/chunkset_neon.rs \
 	arch/power/chunkset_power8.rs \
 	arch/x86/chunkset_sse2.rs \

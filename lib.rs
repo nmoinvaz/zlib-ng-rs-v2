@@ -71,7 +71,10 @@ mod chorba_sse2;
 #[cfg(all(feature = "x86_sse41", not(feature = "without_chorba")))]
 #[path = "arch/x86/chorba_sse41.rs"]
 mod chorba_sse41;
-#[cfg(any(feature = "arm_neon", feature = "x86_avx2", feature = "x86_ssse3"))]
+#[cfg(any(feature = "arm_neon", feature = "loongarch_lsx", feature = "x86_ssse3"))]
+#[path = "arch/generic/chunk_128bit_perm_idx_lut.rs"]
+mod chunk_128bit_perm_idx_lut;
+#[cfg(any(feature = "arm_neon", feature = "loongarch_lsx", feature = "x86_avx2", feature = "x86_ssse3"))]
 #[path = "arch/generic/chunk_permute_table.rs"]
 mod chunk_permute_table;
 #[cfg(feature = "x86_avx2")]
@@ -82,6 +85,9 @@ mod chunkset_avx2;
 mod chunkset_avx512;
 #[path = "arch/generic/chunkset_c.rs"]
 mod chunkset_c;
+#[cfg(feature = "loongarch_lsx")]
+#[path = "arch/loongarch/chunkset_lsx.rs"]
+mod chunkset_lsx;
 #[cfg(feature = "arm_neon")]
 #[path = "arch/arm/chunkset_neon.rs"]
 mod chunkset_neon;
