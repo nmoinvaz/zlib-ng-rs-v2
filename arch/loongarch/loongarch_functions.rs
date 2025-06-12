@@ -8,9 +8,13 @@
 #[cfg(feature = "loongarch_crc")]
 pub use crate::crc32_la::{crc32_fold_copy_loongarch64, crc32_fold_loongarch64, crc32_loongarch64};
 
+#[cfg(all(feature = "loongarch_lsx", feature = "have_builtin_ctz"))]
+pub use crate::compare256_lsx::{compare256_lsx, longest_match_lsx, longest_match_slow_lsx};
 #[cfg(feature = "loongarch_lsx")]
 pub use crate::slide_hash_lsx::slide_hash_lsx;
 
+#[cfg(all(feature = "loongarch_lasx", feature = "have_builtin_ctz"))]
+pub use crate::compare256_lasx::{compare256_lasx, longest_match_lasx, longest_match_slow_lasx};
 #[cfg(feature = "loongarch_lasx")]
 pub use crate::slide_hash_lasx::slide_hash_lasx;
 
@@ -28,10 +32,22 @@ pub const native: crate::generic_functions::native_s = {
     #[cfg(all(feature = "loongarch_lsx", target_feature = "lsx"))]
     {
         ft.slide_hash = slide_hash_lsx;
+        #[cfg(feature = "have_builtin_ctz")]
+        {
+            ft.compare256 = compare256_lsx;
+            ft.longest_match = longest_match_lsx;
+            ft.longest_match_slow = longest_match_slow_lsx;
+        }
     }
     #[cfg(all(feature = "loongarch_lasx", target_feature = "lasx"))]
     {
         ft.slide_hash = slide_hash_lasx;
+        #[cfg(feature = "have_builtin_ctz")]
+        {
+            ft.compare256 = compare256_lasx;
+            ft.longest_match = longest_match_lasx;
+            ft.longest_match_slow = longest_match_slow_lasx;
+        }
     }
     ft
 };

@@ -106,6 +106,12 @@ mod compare256_avx2;
 mod compare256_avx512;
 #[path = "arch/generic/compare256_c.rs"]
 mod compare256_c;
+#[cfg(all(feature = "loongarch_lasx", feature = "have_builtin_ctz"))]
+#[path = "arch/loongarch/compare256_lasx.rs"]
+mod compare256_lasx;
+#[cfg(all(feature = "loongarch_lsx", feature = "have_builtin_ctz"))]
+#[path = "arch/loongarch/compare256_lsx.rs"]
+mod compare256_lsx;
 #[cfg(all(feature = "arm_neon", feature = "have_builtin_ctzll"))]
 #[path = "arch/arm/compare256_neon.rs"]
 mod compare256_neon;
@@ -221,12 +227,18 @@ pub mod inftrees;
 mod insert_string;
 mod insert_string_roll;
 mod insert_string_tpl;
+#[cfg(feature = "loongarch_lasx")]
+#[path = "arch/loongarch/lasxintrin_ext.rs"]
+mod lasxintrin_ext;
 #[cfg(all(feature = "loongarch_features", not(feature = "disable_runtime_cpu_detection")))]
 #[path = "arch/loongarch/loongarch_features.rs"]
 mod loongarch_features;
 #[cfg(feature = "loongarch_features")]
 #[path = "arch/loongarch/loongarch_functions.rs"]
 mod loongarch_functions;
+#[cfg(feature = "loongarch_lsx")]
+#[path = "arch/loongarch/lsxintrin_ext.rs"]
+mod lsxintrin_ext;
 mod match_tpl;
 #[cfg(feature = "arm_neon")]
 #[path = "arch/arm/neon_intrins.rs"]
