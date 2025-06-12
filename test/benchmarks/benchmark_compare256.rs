@@ -82,5 +82,9 @@ pub fn register(list: &mut Vec<Benchmark>) {
         BENCHMARK_COMPARE256!(list, power9, compare256_power9, test_cpu_features.power.has_arch_3_00);
         #[cfg(feature = "riscv_rvv")]
         BENCHMARK_COMPARE256!(list, rvv, compare256_rvv, test_cpu_features.riscv.has_rvv);
+        #[cfg(all(feature = "loongarch_lsx", feature = "have_builtin_ctz"))]
+        BENCHMARK_COMPARE256!(list, lsx, compare256_lsx, test_cpu_features.loongarch.has_lsx);
+        #[cfg(all(feature = "loongarch_lasx", feature = "have_builtin_ctz"))]
+        BENCHMARK_COMPARE256!(list, lasx, compare256_lasx, test_cpu_features.loongarch.has_lasx);
     }
 }
