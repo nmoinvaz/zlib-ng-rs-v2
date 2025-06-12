@@ -8,6 +8,8 @@
 #[cfg(feature = "loongarch_crc")]
 pub use crate::crc32_la::{crc32_fold_copy_loongarch64, crc32_fold_loongarch64, crc32_loongarch64};
 
+#[cfg(feature = "loongarch_lsx")]
+pub use crate::chunkset_lsx::{chunkmemset_safe_lsx, chunksize_lsx, inflate_fast_lsx};
 #[cfg(all(feature = "loongarch_lsx", feature = "have_builtin_ctz"))]
 pub use crate::compare256_lsx::{compare256_lsx, longest_match_lsx, longest_match_slow_lsx};
 #[cfg(feature = "loongarch_lsx")]
@@ -38,6 +40,9 @@ pub const native: crate::generic_functions::native_s = {
             ft.longest_match = longest_match_lsx;
             ft.longest_match_slow = longest_match_slow_lsx;
         }
+        ft.chunksize = chunksize_lsx;
+        ft.chunkmemset_safe = chunkmemset_safe_lsx;
+        ft.inflate_fast = inflate_fast_lsx;
     }
     #[cfg(all(feature = "loongarch_lasx", target_feature = "lasx"))]
     {
