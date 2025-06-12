@@ -314,6 +314,9 @@ unsafe fn init_functable() {
             ft.longest_match = longest_match_lsx;
             ft.longest_match_slow = longest_match_slow_lsx;
         }
+        ft.chunksize = chunksize_lsx;
+        ft.chunkmemset_safe = chunkmemset_safe_lsx;
+        ft.inflate_fast = inflate_fast_lsx;
     }
     #[cfg(feature = "loongarch_lasx")]
     if cf.loongarch.has_lasx != 0 {
