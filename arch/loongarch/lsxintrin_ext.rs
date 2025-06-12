@@ -16,3 +16,20 @@ macro_rules! lsx_movemask_b {
 }
 #[allow(unused_imports)]
 pub(crate) use lsx_movemask_b;
+
+macro_rules! lsx_shuffle_b {
+    ($dst:literal, $a:literal, $b:literal, $msb_mask:literal, $t:literal) => {
+        concat!(
+            /* most significant bit is set - negative 8-bit integer */
+            "vslti.b $vr", $msb_mask, ", $vr", $b, ", 0\n",
+
+            /* shuffle, clear msb in indices vector b */
+            "vandi.b $vr", $t, ", $vr", $b, ", 0xF\n",
+            "vshuf.b $vr", $dst, ", $vr", $a, ", $vr", $a, ", $vr", $t, "\n",
+
+            /* invert and apply mask - clear dst-element if b-msb is set */
+            "vandn.v $vr", $dst, ", $vr", $msb_mask, ", $vr", $dst,
+        )
+    };
+}
+pub(crate) use lsx_shuffle_b;
