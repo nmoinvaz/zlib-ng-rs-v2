@@ -1,3 +1,6 @@
+/* chunk_256bit_perm_idx_lut.rs - shared AVX512/AVX2/LASX permutation idx lut for use with chunkmemset family of functions.
+ * For conditions of distribution and use, see copyright notice in zlib.rs
+ */
 pub use crate::chunk_permute_table::*;
 
 /* Populate don't cares so that this is a direct lookup (with some indirection into the permute table), because dist can
