@@ -327,6 +327,9 @@ unsafe fn init_functable() {
             ft.longest_match = longest_match_lasx;
             ft.longest_match_slow = longest_match_slow_lasx;
         }
+        ft.chunksize = chunksize_lasx;
+        ft.chunkmemset_safe = chunkmemset_safe_lasx;
+        ft.inflate_fast = inflate_fast_lasx;
     }
 
     // Assign function pointers individually for atomic operation
