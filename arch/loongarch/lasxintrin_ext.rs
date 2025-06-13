@@ -19,3 +19,34 @@ macro_rules! lasx_movemask_b {
 }
 #[allow(unused_imports)]
 pub(crate) use lasx_movemask_b;
+
+/* The lower half of $xr0 is $vr0, so a cast from 128 to 256 bits needs no instruction. */
+macro_rules! lasx_inserti128_si256 {
+    ($a:literal, $b:literal, 0) => {
+        concat!("xvpermi.q $xr", $a, ", $xr", $b, ", 0x30")
+    };
+    ($a:literal, $b:literal, 1) => {
+        concat!("xvpermi.q $xr", $a, ", $xr", $b, ", 0x02")
+    };
+}
+pub(crate) use lasx_inserti128_si256;
+
+macro_rules! lasx_zextsi128_si256 {
+    ($out:literal, $in:literal) => {
+        concat!("xvldi $xr", $out, ", 0\n", lasx_inserti128_si256!($out, $in, 0))
+    };
+}
+pub(crate) use lasx_zextsi128_si256;
+
+/* See: lsx_shuffle_b */
+macro_rules! lasx_shuffle_b {
+    ($dst:literal, $a:literal, $b:literal, $msb_mask:literal, $t:literal) => {
+        concat!(
+            "xvslti.b $xr", $msb_mask, ", $xr", $b, ", 0\n",
+            "xvandi.b $xr", $t, ", $xr", $b, ", 0xF\n",
+            "xvshuf.b $xr", $dst, ", $xr", $a, ", $xr", $a, ", $xr", $t, "\n",
+            "xvandn.v $xr", $dst, ", $xr", $msb_mask, ", $xr", $dst,
+        )
+    };
+}
+pub(crate) use lasx_shuffle_b;
