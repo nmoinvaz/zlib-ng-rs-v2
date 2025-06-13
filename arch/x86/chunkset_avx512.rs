@@ -2,7 +2,7 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-use crate::avx2_tables::*;
+use crate::chunk_256bit_perm_idx_lut::*;
 use crate::chunkset_tpl::*;
 use crate::inffast_tpl::*;
 use crate::inflate::{inflate_mode::*, *};
