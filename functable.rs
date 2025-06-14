@@ -307,6 +307,8 @@ unsafe fn init_functable() {
     }
     #[cfg(feature = "loongarch_lsx")]
     if cf.loongarch.has_lsx != 0 {
+        ft.adler32 = adler32_lsx;
+        ft.adler32_fold_copy = adler32_fold_copy_lsx;
         ft.slide_hash = slide_hash_lsx;
         #[cfg(feature = "have_builtin_ctz")]
         {
