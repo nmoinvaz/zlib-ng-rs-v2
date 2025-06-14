@@ -9,6 +9,8 @@
 pub use crate::crc32_la::{crc32_fold_copy_loongarch64, crc32_fold_loongarch64, crc32_loongarch64};
 
 #[cfg(feature = "loongarch_lsx")]
+pub use crate::adler32_lsx::{adler32_fold_copy_lsx, adler32_lsx};
+#[cfg(feature = "loongarch_lsx")]
 pub use crate::chunkset_lsx::{chunkmemset_safe_lsx, chunksize_lsx, inflate_fast_lsx};
 #[cfg(all(feature = "loongarch_lsx", feature = "have_builtin_ctz"))]
 pub use crate::compare256_lsx::{compare256_lsx, longest_match_lsx, longest_match_slow_lsx};
@@ -35,6 +37,8 @@ pub const native: crate::generic_functions::native_s = {
     }
     #[cfg(all(feature = "loongarch_lsx", target_feature = "lsx"))]
     {
+        ft.adler32 = adler32_lsx;
+        ft.adler32_fold_copy = adler32_fold_copy_lsx;
         ft.slide_hash = slide_hash_lsx;
         #[cfg(feature = "have_builtin_ctz")]
         {
