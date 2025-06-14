@@ -18,6 +18,8 @@ pub use crate::compare256_lsx::{compare256_lsx, longest_match_lsx, longest_match
 pub use crate::slide_hash_lsx::slide_hash_lsx;
 
 #[cfg(feature = "loongarch_lasx")]
+pub use crate::adler32_lasx::{adler32_fold_copy_lasx, adler32_lasx};
+#[cfg(feature = "loongarch_lasx")]
 pub use crate::chunkset_lasx::{chunkmemset_safe_lasx, chunksize_lasx, inflate_fast_lasx};
 #[cfg(all(feature = "loongarch_lasx", feature = "have_builtin_ctz"))]
 pub use crate::compare256_lasx::{compare256_lasx, longest_match_lasx, longest_match_slow_lasx};
@@ -52,6 +54,8 @@ pub const native: crate::generic_functions::native_s = {
     }
     #[cfg(all(feature = "loongarch_lasx", target_feature = "lasx"))]
     {
+        ft.adler32 = adler32_lasx;
+        ft.adler32_fold_copy = adler32_fold_copy_lasx;
         ft.slide_hash = slide_hash_lasx;
         #[cfg(feature = "have_builtin_ctz")]
         {

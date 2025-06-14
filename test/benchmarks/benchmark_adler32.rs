@@ -92,5 +92,7 @@ pub fn register(list: &mut Vec<Benchmark>) {
 
         #[cfg(feature = "loongarch_lsx")]
         BENCHMARK_ADLER32!(list, lsx, adler32_lsx, test_cpu_features.loongarch.has_lsx);
+        #[cfg(feature = "loongarch_lasx")]
+        BENCHMARK_ADLER32!(list, lasx, adler32_lasx, test_cpu_features.loongarch.has_lasx);
     }
 }
