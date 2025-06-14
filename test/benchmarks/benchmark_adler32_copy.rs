@@ -130,5 +130,10 @@ pub fn register(list: &mut Vec<Benchmark>) {
             BENCHMARK_ADLER32_BASELINE_COPY!(list, lsx_baseline, adler32_lsx, test_cpu_features.loongarch.has_lsx);
             BENCHMARK_ADLER32_COPY!(list, lsx, adler32_fold_copy_lsx, test_cpu_features.loongarch.has_lsx);
         }
+        #[cfg(feature = "loongarch_lasx")]
+        {
+            BENCHMARK_ADLER32_BASELINE_COPY!(list, lasx_baseline, adler32_lasx, test_cpu_features.loongarch.has_lasx);
+            BENCHMARK_ADLER32_COPY!(list, lasx, adler32_fold_copy_lasx, test_cpu_features.loongarch.has_lasx);
+        }
     }
 }
