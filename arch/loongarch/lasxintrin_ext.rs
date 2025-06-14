@@ -6,6 +6,18 @@
 /* The intrinsics of core::arch::loongarch64 are not stable yet, so these give the text for asm!.
  * They take the numbers of the vector registers and can change every register but the inputs. */
 
+macro_rules! lasx_sad_bu {
+    ($dst:literal, $a:literal, $b:literal) => {
+        concat!(
+            "xvabsd.bu $xr", $dst, ", $xr", $a, ", $xr", $b, "\n",
+            "xvhaddw.hu.bu $xr", $dst, ", $xr", $dst, ", $xr", $dst, "\n",
+            "xvhaddw.wu.hu $xr", $dst, ", $xr", $dst, ", $xr", $dst, "\n",
+            "xvhaddw.du.wu $xr", $dst, ", $xr", $dst, ", $xr", $dst,
+        )
+    };
+}
+pub(crate) use lasx_sad_bu;
+
 macro_rules! lasx_movemask_b {
     ($res:literal, $v:literal, $t:literal, $tmp:literal) => {
         concat!(

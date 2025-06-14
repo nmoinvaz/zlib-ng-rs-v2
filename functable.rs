@@ -322,6 +322,8 @@ unsafe fn init_functable() {
     }
     #[cfg(feature = "loongarch_lasx")]
     if cf.loongarch.has_lasx != 0 {
+        ft.adler32 = adler32_lasx;
+        ft.adler32_fold_copy = adler32_fold_copy_lasx;
         ft.slide_hash = slide_hash_lasx;
         #[cfg(feature = "have_builtin_ctz")]
         {
