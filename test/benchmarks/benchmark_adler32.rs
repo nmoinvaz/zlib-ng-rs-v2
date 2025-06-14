@@ -89,5 +89,8 @@ pub fn register(list: &mut Vec<Benchmark>) {
         BENCHMARK_ADLER32!(list, avx512, adler32_avx512, test_cpu_features.x86.has_avx512_common);
         #[cfg(feature = "x86_avx512vnni")]
         BENCHMARK_ADLER32!(list, avx512_vnni, adler32_avx512_vnni, test_cpu_features.x86.has_avx512vnni);
+
+        #[cfg(feature = "loongarch_lsx")]
+        BENCHMARK_ADLER32!(list, lsx, adler32_lsx, test_cpu_features.loongarch.has_lsx);
     }
 }

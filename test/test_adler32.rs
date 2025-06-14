@@ -389,3 +389,7 @@ TEST_ADLER32!(avx512, adler32_avx512, test_cpu_features.x86.has_avx512_common);
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
 #[cfg(feature = "x86_avx512vnni")]
 TEST_ADLER32!(avx512_vnni, adler32_avx512_vnni, test_cpu_features.x86.has_avx512vnni);
+
+#[cfg(not(feature = "disable_runtime_cpu_detection"))]
+#[cfg(feature = "loongarch_lsx")]
+TEST_ADLER32!(lsx, adler32_lsx, test_cpu_features.loongarch.has_lsx);
