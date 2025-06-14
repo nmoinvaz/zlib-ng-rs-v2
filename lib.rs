@@ -16,6 +16,9 @@ mod acle_intrins;
 mod adler32_c;
 #[path = "arch/generic/adler32_fold_c.rs"]
 pub mod adler32_fold_c;
+#[cfg(feature = "loongarch_lasx")]
+#[path = "arch/loongarch/adler32_lasx.rs"]
+mod adler32_lasx;
 #[cfg(feature = "loongarch_lsx")]
 #[path = "arch/loongarch/adler32_lsx.rs"]
 mod adler32_lsx;
