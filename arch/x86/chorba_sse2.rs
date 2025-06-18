@@ -39,7 +39,7 @@ pub unsafe fn chorba_small_nondestructive_sse2(mut crc: u32, buf: *const u64, le
     let mut next4: u64 = 0;
     let mut next5: u64 = 0;
 
-    let mut next12: __m128i = _mm_cvtsi64x_si128(next1 as i64);
+    let mut next12: __m128i = _mm_cvtsi64_si128(next1 as i64);
     let mut next34: __m128i = _mm_setzero_si128();
     let mut next56: __m128i = _mm_setzero_si128();
     let (mut ab1, mut ab2, mut ab3, mut ab4, mut cd1, mut cd2, mut cd3, mut cd4);
@@ -813,11 +813,11 @@ pub unsafe fn chorba_small_nondestructive_sse2(mut crc: u32, buf: *const u64, le
         i += 32;
     }
 
-    next1 = _mm_cvtsi128_si64x(next12) as u64;
-    next2 = _mm_cvtsi128_si64x(_mm_unpackhi_epi64(next12, next12)) as u64;
-    next3 = _mm_cvtsi128_si64x(next34) as u64;
-    next4 = _mm_cvtsi128_si64x(_mm_unpackhi_epi64(next34, next34)) as u64;
-    next5 = _mm_cvtsi128_si64x(next56) as u64;
+    next1 = _mm_cvtsi128_si64(next12) as u64;
+    next2 = _mm_cvtsi128_si64(_mm_unpackhi_epi64(next12, next12)) as u64;
+    next3 = _mm_cvtsi128_si64(next34) as u64;
+    next4 = _mm_cvtsi128_si64(_mm_unpackhi_epi64(next34, next34)) as u64;
+    next5 = _mm_cvtsi128_si64(next56) as u64;
 
     /* Skip the call to memcpy */
     let mut copy_len: usize = len - i;
