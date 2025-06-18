@@ -112,7 +112,7 @@ unsafe fn crc32_chorba_32768_nondestructive_sse41(mut crc: u32, buf: *const u64,
     }
 
     /* We need to mix this in */
-    let init_crc: __m128i = _mm_cvtsi64x_si128(crc as i64);
+    let init_crc: __m128i = _mm_cvtsi64_si128(crc as i64);
     crc = 0;
 
     let mut i: usize = 0;
