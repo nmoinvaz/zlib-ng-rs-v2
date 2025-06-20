@@ -43,7 +43,7 @@ unsafe fn chunkmemset_8(from: *mut u8, chunk: &mut chunk_t) {
 unsafe fn chunkmemset_16(from: *mut u8, chunk: &mut chunk_t) {
     asm!(
         "vld $vr0, {from}, 0",
-        lasx_inserti128_si256!(0, 0, 1),
+        lasx_broadcastsi128_si256!(0),
         "xvst $xr0, {chunk}, 0",
         from = in(reg) from,
         chunk = in(reg) chunk,
@@ -80,13 +80,13 @@ unsafe fn GET_CHUNK_MAG(buf: *mut u8, chunk_rem: &mut u32, dist: u32) -> chunk_t
          * broadcasting the first vector register to both halves. This is _marginally_ faster than doing two separate
          * shuffles and combining the halves later */
         asm!(
-            "xvrepli.b $xr1, 0",
-            "vrepli.b $vr2, 16",
-            lasx_inserti128_si256!(1, 2, 1), /* permute_xform */
+            "vrepli.b $vr1, 16",
+            "vrepli.b $vr2, 0",
+            lasx_set_si128!(1, 2), /* permute_xform */
             "xvld $xr3, {perm}, 0",
             "vld $vr0, {buf}, 0",
             "xvadd.b $xr3, $xr3, $xr1",
-            lasx_inserti128_si256!(0, 0, 1),
+            lasx_set_si128!(0, 0),
             lasx_shuffle_b!(0, 0, 3, 1, 2),
             "xvst $xr0, {ret}, 0",
             buf = in(reg) buf,
@@ -107,8 +107,8 @@ unsafe fn GET_CHUNK_MAG(buf: *mut u8, chunk_rem: &mut u32, dist: u32) -> chunk_t
             /* Since we can't wrap twice, we can simply keep the later half exactly how it is instead of having to _also_
              * shuffle those values */
             "vbitsel.v $vr1, $vr1, $vr4, $vr3",
-            lasx_inserti128_si256!(0, 1, 1),
-            "xvst $xr0, {ret}, 0",
+            lasx_set_si128!(1, 0),
+            "xvst $xr1, {ret}, 0",
             buf = in(reg) buf,
             perm = in(reg) permute_table_idx,
             ret = in(reg) &raw mut ret_vec,
