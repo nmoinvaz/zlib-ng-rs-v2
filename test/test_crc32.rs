@@ -270,7 +270,7 @@ TEST_CRC32!(braid, crc32_braid, 1);
 TEST_CRC32!(native, z::arch_functions::native.crc32, 1);
 
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
-#[cfg(feature = "arm_crc32")]
+#[cfg(any(feature = "arm_crc32", feature = "loongarch_crc"))]
 const align_offsets: &[i32] = &[1, 2, 3, 4, 5, 6, 7];
 
 macro_rules! TEST_CRC32_ALIGN {
@@ -319,3 +319,6 @@ TEST_CRC32!(chorba_sse41, crc32_chorba_sse41, test_cpu_features.x86.has_sse41);
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
 #[cfg(feature = "loongarch_crc")]
 TEST_CRC32!(loongarch64, crc32_loongarch64, test_cpu_features.loongarch.has_crc);
+#[cfg(not(feature = "disable_runtime_cpu_detection"))]
+#[cfg(feature = "loongarch_crc")]
+TEST_CRC32_ALIGN!(loongarch64_align, crc32_loongarch64, test_cpu_features.loongarch.has_crc);
