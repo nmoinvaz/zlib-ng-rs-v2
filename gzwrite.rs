@@ -10,12 +10,12 @@ use core::ptr::{copy, copy_nonoverlapping, null, write_bytes};
 /* Initialize state for writing a gzip file.  Mark initialization by setting
    state->size to non-zero.  Return -1 on a memory allocation failure, or 0 on
    success. */
-unsafe fn gz_init(state: *mut gz_state) -> c_int {
-    let ret: c_int;
+unsafe fn gz_write_init(state: *mut gz_state) -> c_int {
     let strm: *mut z_stream = &raw mut (*state).strm;
 
     /* Allocate gz buffers */
     if gz_buffer_alloc(state) != 0 {
+        gz_error(state, Z_MEM_ERROR, c"out of memory".as_ptr());
         return -1;
     }
 
@@ -40,7 +40,7 @@ unsafe fn gz_init(state: *mut gz_state) -> c_int {
 }
 
 /* Compress whatever is at avail_in and next_in and write to the output file.
-   Return -1 if there is an error writing to the output file or if gz_init()
+   Return -1 if there is an error writing to the output file or if gz_write_init()
    fails to allocate memory, otherwise 0.  flush is assumed to be a valid
    deflate() flush value.  If flush is Z_FINISH, then the deflate() state is
    reset to start a new gzip stream.  If gz->direct is true, then simply write
@@ -52,7 +52,7 @@ unsafe fn gz_comp(state: *mut gz_state, flush: c_int) -> c_int {
     let strm: *mut z_stream = &raw mut (*state).strm;
 
     /* allocate memory if this is the first time through */
-    if (*state).size == 0 && gz_init(state) == -1 {
+    if (*state).size == 0 && gz_write_init(state) == -1 {
         return -1;
     }
 
@@ -164,7 +164,7 @@ unsafe fn gz_write(state: *mut gz_state, mut buf: *const c_void, mut len: usize)
     }
 
     /* allocate memory if this is the first time through */
-    if (*state).size == 0 && gz_init(state) == -1 {
+    if (*state).size == 0 && gz_write_init(state) == -1 {
         return 0;
     }
 
@@ -398,7 +398,7 @@ pub unsafe extern "C" fn gzvprintf(file: gzFile, format: *const c_char, va: VaLi
     }
 
     /* make sure we have some buffer space */
-    if (*state).size == 0 && gz_init(state) == -1 {
+    if (*state).size == 0 && gz_write_init(state) == -1 {
         return (*state).err;
     }
 
