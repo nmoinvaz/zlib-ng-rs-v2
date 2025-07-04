@@ -87,29 +87,15 @@ unsafe fn gz_avail(state: *mut gz_state) -> c_int {
 unsafe fn gz_look(state: *mut gz_state) -> c_int {
     let strm: *mut z_stream = &raw mut (*state).strm;
 
-    /* allocate read buffers and inflate memory */
     if (*state).size == 0 {
-        /* allocate buffers */
-        (*state).r#in = zng_alloc((*state).want as usize) as *mut c_uchar;
-        (*state).out = zng_alloc(((*state).want << 1) as usize) as *mut c_uchar;
-        if (*state).r#in.is_null() || (*state).out.is_null() {
-            zng_free((*state).out as *mut c_void);
-            zng_free((*state).r#in as *mut c_void);
-            gz_error(state, Z_MEM_ERROR, c"out of memory".as_ptr());
+        /* Allocate gz buffers */
+        if gz_buffer_alloc(state) != 0 {
             return -1;
         }
-        (*state).size = (*state).want;
 
-        /* allocate inflate memory */
-        (*state).strm.zalloc = None;
-        (*state).strm.zfree = None;
-        (*state).strm.opaque = null_mut();
-        (*state).strm.avail_in = 0;
-        (*state).strm.next_in = null();
+        /* Initialize inflate state */
         if inflateInit2(&raw mut (*state).strm, MAX_WBITS + 16) != Z_OK { /* gunzip */
-            zng_free((*state).out as *mut c_void);
-            zng_free((*state).r#in as *mut c_void);
-            (*state).size = 0;
+            gz_buffer_free(state);
             gz_error(state, Z_MEM_ERROR, c"out of memory".as_ptr());
             return -1;
         }
@@ -676,8 +662,7 @@ pub unsafe extern "C" fn gzclose_r(file: gzFile) -> c_int {
     /* free memory and close file */
     if (*state).size != 0 {
         inflateEnd(&raw mut (*state).strm);
-        zng_free((*state).out as *mut c_void);
-        zng_free((*state).r#in as *mut c_void);
+        gz_buffer_free(state);
     }
     err = if (*state).err == Z_BUF_ERROR { Z_BUF_ERROR } else { Z_OK };
     gz_error(state, Z_OK, null());
