@@ -4,9 +4,8 @@
  */
 
 use crate::gzguts::*;
-use crate::zutil_p::*;
 use core::ffi::{VaList, c_char, c_int, c_uchar, c_uint, c_void};
-use core::ptr::{copy, copy_nonoverlapping, null, null_mut, write_bytes};
+use core::ptr::{copy, copy_nonoverlapping, null, write_bytes};
 
 /* Initialize state for writing a gzip file.  Mark initialization by setting
    state->size to non-zero.  Return -1 on a memory allocation failure, or 0 on
@@ -15,44 +14,24 @@ unsafe fn gz_init(state: *mut gz_state) -> c_int {
     let ret: c_int;
     let strm: *mut z_stream = &raw mut (*state).strm;
 
-    /* allocate input buffer (double size for gzprintf) */
-    (*state).r#in = zng_alloc(((*state).want << 1) as usize) as *mut c_uchar;
-    if (*state).r#in.is_null() {
-        gz_error(state, Z_MEM_ERROR, c"out of memory".as_ptr());
+    /* Allocate gz buffers */
+    if gz_buffer_alloc(state) != 0 {
         return -1;
     }
-    write_bytes((*state).r#in, 0, ((*state).want << 1) as usize);
 
-    /* only need output buffer and deflate state if compressing */
+    /* only need deflate state if compressing */
     if (*state).direct == 0 {
-        /* allocate output buffer */
-        (*state).out = zng_alloc((*state).want as usize) as *mut c_uchar;
-        if (*state).out.is_null() {
-            zng_free((*state).r#in as voidp);
-            gz_error(state, Z_MEM_ERROR, c"out of memory".as_ptr());
-            return -1;
-        }
-
         /* allocate deflate memory, set up for gzip compression */
-        (*strm).zalloc = None;
-        (*strm).zfree = None;
-        (*strm).opaque = null_mut();
         ret = deflateInit2(strm, (*state).level, Z_DEFLATED,
                            MAX_WBITS + 16, DEF_MEM_LEVEL, (*state).strategy);
         if ret != Z_OK {
-            zng_free((*state).out as voidp);
-            zng_free((*state).r#in as voidp);
+            gz_buffer_free(state);
             gz_error(state, Z_MEM_ERROR, c"out of memory".as_ptr());
             return -1;
         }
         (*strm).next_in = null();
-    }
 
-    /* mark state as initialized */
-    (*state).size = (*state).want;
-
-    /* initialize write buffer if compressing */
-    if (*state).direct == 0 {
+        /* initialize write buffer */
         (*strm).avail_out = (*state).size;
         (*strm).next_out = (*state).out;
         (*state).x.next = (*strm).next_out;
@@ -581,15 +560,14 @@ pub unsafe extern "C" fn gzclose_w(file: gzFile) -> c_int {
     if (*state).size != 0 {
         if (*state).direct == 0 {
             deflateEnd(&raw mut (*state).strm);
-            zng_free((*state).out as voidp);
         }
-        zng_free((*state).r#in as voidp);
+        gz_buffer_free(state);
     }
     gz_error(state, Z_OK, null());
     free((*state).path as voidp);
     if close((*state).fd) == -1 {
         ret = Z_ERRNO;
     }
-    zng_free(state as voidp);
+    gz_state_free(state);
     ret
 }

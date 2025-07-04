@@ -161,6 +161,7 @@ pub struct gz_state {
     pub want: c_uint,       /* requested buffer size, default is GZBUFSIZE */
     pub r#in: *mut c_uchar, /* input buffer (double-sized when writing) */
     pub out: *mut c_uchar,  /* output buffer (double-sized when reading) */
+    pub buffers: *mut c_uchar, /* Pointer to the real input/output buffer allocation */
     pub direct: c_int,      /* 0 if processing gzip, 1 if transparent */
         /* just for reading */
     pub how: c_int,         /* 0: get header, 1: copy, 2: decompress */
@@ -182,7 +183,7 @@ pub struct gz_state {
 }
 
 /* shared functions */
-pub use crate::gzlib::gz_error;
+pub use crate::gzlib::{gz_buffer_alloc, gz_buffer_free, gz_error, gz_state_free};
 
 /* GT_OFF(x), where x is an unsigned value, is true if x > maximum z_off64_t
    value -- needed when comparing unsigned to z_off64_t, which is signed

@@ -4,8 +4,9 @@
  */
 
 use crate::gzguts::*;
+use crate::zutil::{zng_alloc_aligned, zng_free_aligned};
 use crate::zutil_p::*;
-use core::ffi::{c_char, c_int, c_uint, c_void};
+use core::ffi::{c_char, c_int, c_uchar, c_uint, c_void};
 use core::ptr::{null, null_mut};
 
 #[cfg(windows)]
@@ -27,6 +28,35 @@ macro_rules! LSEEK {
     };
 }
 
+/* Initialize struct for gzFile state */
+unsafe fn gz_state_init() -> gzFile {
+    /* allocate gzFile structure to return */
+    let state = zng_alloc(size_of::<gz_state>()) as *mut gz_state;
+    if state.is_null() {
+        return null_mut();
+    }
+
+    (*state).strm.zalloc = None;
+    (*state).strm.zfree = None;
+    (*state).strm.opaque = null_mut();
+    (*state).strm.next_in = null();
+
+    (*state).size = 0;
+    (*state).want = GZBUFSIZE;
+    (*state).r#in = null_mut();
+    (*state).out = null_mut();
+    (*state).direct = 0;
+    (*state).mode = GZ_NONE;
+    (*state).level = Z_DEFAULT_COMPRESSION;
+    (*state).strategy = Z_DEFAULT_STRATEGY;
+    (*state).msg = null_mut();
+    state as gzFile
+}
+
+pub unsafe fn gz_state_free(state: *mut gz_state) {
+    zng_free(state as voidp);
+}
+
 /* Reset gzip file state */
 unsafe fn gz_reset(state: *mut gz_state) {
     (*state).x.have = 0;            /* no output data available */
@@ -43,6 +73,45 @@ unsafe fn gz_reset(state: *mut gz_state) {
     (*state).strm.avail_in = 0;     /* no input data yet */
 }
 
+/* Allocate in/out buffers for gzFile */
+pub unsafe fn gz_buffer_alloc(state: *mut gz_state) -> c_int {
+    let want: c_int = (*state).want as c_int;
+    let (mut in_size, mut out_size): (c_int, c_int) = (want, want);
+
+    if (*state).mode == GZ_WRITE {
+        in_size = want * 2; // double input buffer for compression (ref: gzprintf)
+        if (*state).direct != 0 {
+            out_size = 0; // output buffer not needed in write + direct mode
+        }
+    } else if (*state).mode == GZ_READ {
+        out_size = want * 2; // double output buffer for decompression
+    }
+
+    (*state).buffers = zng_alloc_aligned((in_size + out_size) as c_uint, 64) as *mut c_uchar;
+    (*state).r#in = (*state).buffers;
+    if out_size != 0 {
+        (*state).out = (*state).buffers.wrapping_offset(in_size as isize); // Outbuffer goes after inbuffer
+    }
+
+    /* Return error if memory allocation failed */
+    if (*state).r#in.is_null() || (out_size != 0 && (*state).out.is_null()) {
+        gz_buffer_free(state);
+        gz_error(state, Z_MEM_ERROR, c"out of memory".as_ptr());
+        return -1;
+    }
+
+    (*state).size = want as c_uint; // mark state as initialized
+    0
+}
+
+pub unsafe fn gz_buffer_free(state: *mut gz_state) {
+    zng_free_aligned((*state).buffers as *mut c_void);
+    (*state).buffers = null_mut();
+    (*state).out = null_mut();
+    (*state).r#in = null_mut();
+    (*state).size = 0;
+}
+
 /* Open a gzip file either by name or file descriptor. */
 unsafe fn gz_open(path: *const c_void, fd: c_int, mut mode: *const c_char) -> gzFile {
     let state: *mut gz_state;
@@ -56,20 +125,13 @@ unsafe fn gz_open(path: *const c_void, fd: c_int, mut mode: *const c_char) -> gz
         return null_mut();
     }
 
-    /* allocate gzFile structure to return */
-    state = zng_alloc(size_of::<gz_state>()) as *mut gz_state;
+    /* Initialize gzFile state */
+    state = gz_state_init() as *mut gz_state;
     if state.is_null() {
         return null_mut();
     }
-    (*state).size = 0;              /* no buffers allocated yet */
-    (*state).want = GZBUFSIZE;      /* requested buffer size */
-    (*state).msg = null_mut();      /* no error message yet */
 
     /* interpret mode */
-    (*state).mode = GZ_NONE;
-    (*state).level = Z_DEFAULT_COMPRESSION;
-    (*state).strategy = Z_DEFAULT_STRATEGY;
-    (*state).direct = 0;
     while *mode != 0 {
         match *mode as u8 {
             b'0'..=b'9' => (*state).level = *mode as c_int - b'0' as c_int,
@@ -79,7 +141,7 @@ unsafe fn gz_open(path: *const c_void, fd: c_int, mut mode: *const c_char) -> gz
             #[cfg(not(feature = "no_gzcompress"))]
             b'a' => (*state).mode = GZ_APPEND,
             b'+' => {               /* can't read and write at the same time */
-                zng_free(state as voidp);
+                gz_state_free(state);
                 return null_mut();
             }
             b'b' => {}              /* ignore -- will request binary anyway */
@@ -97,14 +159,14 @@ unsafe fn gz_open(path: *const c_void, fd: c_int, mut mode: *const c_char) -> gz
 
     /* must provide an "r", "w", or "a" */
     if (*state).mode == GZ_NONE {
-        zng_free(state as voidp);
+        gz_state_free(state);
         return null_mut();
     }
 
     /* can't force transparent read */
     if (*state).mode == GZ_READ {
         if (*state).direct != 0 {
-            zng_free(state as voidp);
+            gz_state_free(state);
             return null_mut();
         }
         (*state).direct = 1;        /* for empty file */
@@ -124,7 +186,7 @@ unsafe fn gz_open(path: *const c_void, fd: c_int, mut mode: *const c_char) -> gz
     }
     (*state).path = malloc(len + 1) as *mut c_char;
     if (*state).path.is_null() {
-        zng_free(state as voidp);
+        gz_state_free(state);
         return null_mut();
     }
     #[cfg(windows)]
@@ -172,7 +234,7 @@ unsafe fn gz_open(path: *const c_void, fd: c_int, mut mode: *const c_char) -> gz
     };
     if (*state).fd == -1 {
         free((*state).path as voidp);
-        zng_free(state as voidp);
+        gz_state_free(state);
         return null_mut();
     }
     if (*state).mode == GZ_APPEND {
@@ -212,19 +274,14 @@ pub unsafe extern "C" fn gzopen64(path: *const c_char, mode: *const c_char) -> g
 #[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("gzdopen")))]
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_gzdopen")))]
 pub unsafe extern "C" fn gzdopen(fd: c_int, mode: *const c_char) -> gzFile {
-    let path: *mut c_char;          /* identifier for error messages */
     let gz: gzFile;
+    let mut path: [c_char; 32] = [0; 32]; /* identifier for error messages */
 
     if fd == -1 {
         return null_mut();
     }
-    path = malloc(7 + 3 * size_of::<c_int>()) as *mut c_char;
-    if path.is_null() {
-        return null_mut();
-    }
-    snprintf(path, 7 + 3 * size_of::<c_int>(), c"<fd:%d>".as_ptr(), fd); /* for debugging */
-    gz = gz_open(path as *const c_void, fd, mode);
-    free(path as voidp);
+    snprintf(path.as_mut_ptr(), 32, c"<fd:%d>".as_ptr(), fd); /* for debugging */
+    gz = gz_open(path.as_ptr() as *const c_void, fd, mode);
     gz
 }
 
