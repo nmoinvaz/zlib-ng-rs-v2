@@ -8,6 +8,22 @@ use crate::zutil_p::*;
 use core::ffi::{c_char, c_int, c_uchar, c_uint, c_void};
 use core::ptr::{copy_nonoverlapping, null, null_mut};
 
+unsafe fn gz_read_init(state: *mut gz_state) -> c_int {
+    /* Allocate gz buffers */
+    if gz_buffer_alloc(state) != 0 {
+        gz_error(state, Z_MEM_ERROR, c"out of memory".as_ptr());
+        return -1;
+    }
+
+    /* Initialize inflate state */
+    if inflateInit2(&raw mut (*state).strm, MAX_WBITS + 16) != Z_OK {
+        gz_buffer_free(state);
+        gz_error(state, Z_MEM_ERROR, c"out of memory".as_ptr());
+        return -1;
+    }
+    0
+}
+
 /* Use read() to load a buffer -- return -1 on error, otherwise 0.  Read from
    state->fd, and update state->eof, state->err, and state->msg as appropriate.
    This function needs to loop on read(), since read() is not guaranteed to
@@ -87,18 +103,9 @@ unsafe fn gz_avail(state: *mut gz_state) -> c_int {
 unsafe fn gz_look(state: *mut gz_state) -> c_int {
     let strm: *mut z_stream = &raw mut (*state).strm;
 
-    if (*state).size == 0 {
-        /* Allocate gz buffers */
-        if gz_buffer_alloc(state) != 0 {
-            return -1;
-        }
-
-        /* Initialize inflate state */
-        if inflateInit2(&raw mut (*state).strm, MAX_WBITS + 16) != Z_OK { /* gunzip */
-            gz_buffer_free(state);
-            gz_error(state, Z_MEM_ERROR, c"out of memory".as_ptr());
-            return -1;
-        }
+    /* allocate memory if this is the first time through */
+    if (*state).size == 0 && gz_read_init(state) == -1 {
+        return -1;
     }
 
     /* get at least the magic bytes in the input buffer */
