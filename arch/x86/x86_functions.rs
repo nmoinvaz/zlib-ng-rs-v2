@@ -87,6 +87,7 @@ pub const native: crate::generic_functions::native_s = {
         ft.chunkmemset_safe = chunkmemset_safe_ssse3;
         ft.inflate_fast = inflate_fast_ssse3;
     }
+    // X86 - SSE4.1
     #[cfg(all(not(feature = "without_chorba"), feature = "x86_sse41", target_feature = "sse4.1"))]
     {
         ft.crc32 = crc32_chorba_sse41;
@@ -96,7 +97,6 @@ pub const native: crate::generic_functions::native_s = {
     {
         ft.adler32_fold_copy = adler32_fold_copy_sse42;
     }
-
     // X86 - PCLMUL
     #[cfg(all(feature = "x86_pclmulqdq_crc", target_feature = "pclmulqdq"))]
     {
@@ -106,7 +106,7 @@ pub const native: crate::generic_functions::native_s = {
         ft.crc32_fold_final = crc32_fold_pclmulqdq_final;
         ft.crc32_fold_reset = crc32_fold_pclmulqdq_reset;
     }
-    // X86 - AVX
+    // X86 - AVX2
     #[cfg(all(feature = "x86_avx2", target_feature = "avx2"))]
     {
         ft.adler32 = adler32_avx2;
@@ -122,7 +122,6 @@ pub const native: crate::generic_functions::native_s = {
             ft.longest_match_slow = longest_match_slow_avx2;
         }
     }
-
     // X86 - AVX512 (F,DQ,BW,Vl)
     #[cfg(all(feature = "x86_avx512", target_feature = "avx512f", target_feature = "avx512dq", target_feature = "avx512bw", target_feature = "avx512vl"))]
     {
