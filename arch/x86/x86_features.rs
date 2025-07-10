@@ -63,18 +63,16 @@ pub unsafe fn x86_check_features(features: *mut x86_cpu_features) {
     }
 
     if maxbasic >= 7 {
+        // Reference: https://software.intel.com/sites/default/files/article/405250/how-to-detect-new-instruction-support-in-the-4th-generation-intel-core-processor-family.pdf
         let CpuidResult { ebx, ecx, .. } = __cpuid_count(7, 0);
 
-        // check BMI1 bit
-        // Reference: https://software.intel.com/sites/default/files/article/405250/how-to-detect-new-instruction-support-in-the-4th-generation-intel-core-processor-family.pdf
-        (*features).has_vpclmulqdq = (ecx & 0x400) as c_int;
+        // check BMI2 bit
+        (*features).has_bmi2 = (ebx & 0x8) as c_int;
 
         // check AVX2 bit if the OS supports saving YMM registers
         if (*features).has_os_save_ymm != 0 {
             (*features).has_avx2 = (ebx & 0x20) as c_int;
         }
-
-        (*features).has_bmi2 = (ebx & 0x8) as c_int;
 
         // check AVX512 bits if the OS supports saving ZMM registers
         if (*features).has_os_save_zmm != 0 {
@@ -89,6 +87,7 @@ pub unsafe fn x86_check_features(features: *mut x86_cpu_features) {
             (*features).has_avx512_common = ((*features).has_avx512f != 0 && (*features).has_avx512dq != 0 && (*features).has_avx512bw != 0 &&
                 (*features).has_avx512vl != 0 && (*features).has_bmi2 != 0) as c_int;
             (*features).has_avx512vnni = (ecx & 0x800) as c_int;
+            (*features).has_vpclmulqdq = (ecx & 0x400) as c_int;
         }
     }
 }
