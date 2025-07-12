@@ -50,12 +50,10 @@ unsafe fn insert_match(s: *mut deflate_state, mut r#match: r#match) {
         return;
     }
 
-    /* string at strstart already in table */
-    r#match.strstart += 1;
-    r#match.match_length -= 1;
-
     /* matches that are not long enough we need to emit as literals */
-    if LIKELY((r#match.match_length as c_uint) < WANT_MIN_MATCH - 1) {
+    if LIKELY((r#match.match_length as c_uint) < WANT_MIN_MATCH) {
+        r#match.strstart += 1;
+        r#match.match_length -= 1;
         if UNLIKELY(r#match.match_length > 0) {
             if r#match.strstart >= r#match.orgstart {
                 if r#match.strstart + r#match.match_length - 1 >= r#match.orgstart {
@@ -70,18 +68,34 @@ unsafe fn insert_match(s: *mut deflate_state, mut r#match: r#match) {
         return;
     }
 
-    /* Insert into hash table. */
-    if LIKELY(r#match.strstart >= r#match.orgstart) {
-        if LIKELY(r#match.strstart + r#match.match_length - 1 >= r#match.orgstart) {
-            insert_string(s, r#match.strstart as u32, r#match.match_length as c_uint);
-        } else {
-            insert_string(s, r#match.strstart as u32, (r#match.orgstart - r#match.strstart + 1) as c_uint);
+    /* Insert new strings in the hash table. */
+    if (*s).lookahead >= WANT_MIN_MATCH {
+        r#match.match_length -= 1; /* string at strstart already in table */
+        r#match.strstart += 1;
+
+        if LIKELY(r#match.strstart >= r#match.orgstart) {
+            if LIKELY(r#match.strstart + r#match.match_length - 1 >= r#match.orgstart) {
+                insert_string(s, r#match.strstart as u32, r#match.match_length as c_uint);
+            } else {
+                insert_string(s, r#match.strstart as u32, (r#match.orgstart - r#match.strstart + 1) as c_uint);
+            }
+        } else if r#match.orgstart < r#match.strstart + r#match.match_length {
+            insert_string(s, r#match.orgstart as u32, (r#match.strstart + r#match.match_length - r#match.orgstart) as c_uint);
         }
-    } else if r#match.orgstart < r#match.strstart + r#match.match_length {
-        insert_string(s, r#match.orgstart as u32, (r#match.strstart + r#match.match_length - r#match.orgstart) as c_uint);
+        r#match.strstart += r#match.match_length;
+        r#match.match_length = 0;
+    } else {
+        r#match.strstart += r#match.match_length;
+        r#match.match_length = 0;
+
+        if r#match.strstart as c_uint >= STD_MIN_MATCH - 2 {
+            quick_insert_string(s, r#match.strstart as c_uint + 2 - STD_MIN_MATCH);
+        }
+
+        /* If lookahead < WANT_MIN_MATCH, ins_h is garbage, but it does not
+         * matter since it will be recomputed at next deflate call.
+         */
     }
-    r#match.strstart += r#match.match_length;
-    r#match.match_length = 0;
 }
 
 unsafe fn fizzle_matches(s: *mut deflate_state, current: &mut r#match, next: &mut r#match) {
