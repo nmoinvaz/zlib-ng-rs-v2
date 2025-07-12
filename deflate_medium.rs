@@ -68,8 +68,11 @@ unsafe fn insert_match(s: *mut deflate_state, mut r#match: r#match) {
         return;
     }
 
-    /* Insert new strings in the hash table. */
-    if (*s).lookahead >= WANT_MIN_MATCH {
+    /* Insert new strings in the hash table only if the match length
+     * is not too large. This saves time but degrades compression.
+     */
+    if r#match.match_length as c_uint <= 16 * (*s).max_insert_length() &&
+        (*s).lookahead >= WANT_MIN_MATCH {
         r#match.match_length -= 1; /* string at strstart already in table */
         r#match.strstart += 1;
 
