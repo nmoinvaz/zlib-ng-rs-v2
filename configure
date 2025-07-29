@@ -532,9 +532,10 @@ use std::arch::x86::*;
 use std::arch::x86_64::*;
 #[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,avx512vnni,bmi2")]
 #[no_mangle]
-pub fn f(x: __m512i, y: __m512i) -> __m512i {
-    let z = _mm512_setzero_epi32();
-    _mm512_dpbusd_epi32(z, x, y)
+pub fn f() -> (__m512i, __m256i) {
+    let z512 = _mm512_setzero_si512();
+    let z256 = _mm256_setzero_si256();
+    (_mm512_dpbusd_epi32(z512, z512, z512), _mm256_dpbusd_epi32(z256, z256, z256))
 }
 fn main() {}
 EOF
