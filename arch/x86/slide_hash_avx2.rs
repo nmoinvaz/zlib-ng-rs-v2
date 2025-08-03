@@ -24,9 +24,9 @@ unsafe fn slide_hash_chain(mut table: *mut Pos, mut entries: u32, wsize: __m256i
     loop {
         let (value, result): (__m256i, __m256i);
 
-        value = _mm256_loadu_si256(table as *const __m256i);
+        value = _mm256_load_si256(table as *const __m256i);
         result = _mm256_subs_epu16(value, wsize);
-        _mm256_storeu_si256(table as *mut __m256i, result);
+        _mm256_store_si256(table as *mut __m256i, result);
 
         table = table.wrapping_sub(16);
         entries -= 16;
