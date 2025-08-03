@@ -11,7 +11,7 @@ use std::ffi::{c_int, c_void};
 use std::hint::black_box;
 use z::arch_functions::*;
 use z::deflate::*;
-use z::zutil_p::*;
+use z::zutil::*;
 
 const MAX_RANDOM_INTS: usize = 32768;
 
@@ -29,13 +29,13 @@ struct slide_hash {
 
 impl Fixture for slide_hash {
     unsafe fn new(state: &State) -> Self {
-        let l0 = zng_alloc(HASH_SIZE as usize * size_of::<u16>()) as *mut u16;
+        let l0 = zng_alloc_aligned((HASH_SIZE as usize * size_of::<u16>()) as u32, 64) as *mut u16;
 
         for i in 0..HASH_SIZE as usize {
             *l0.add(i) = rand() as u16;
         }
 
-        let l1 = zng_alloc(MAX_RANDOM_INTS * size_of::<u16>()) as *mut u16;
+        let l1 = zng_alloc_aligned((MAX_RANDOM_INTS * size_of::<u16>()) as u32, 64) as *mut u16;
 
         for i in 0..MAX_RANDOM_INTS {
             *l1.add(i) = rand() as u16;
@@ -48,8 +48,8 @@ impl Fixture for slide_hash {
     }
 
     unsafe fn tear_down(&mut self, state: &State) {
-        zng_free(self.l0 as _);
-        zng_free(self.l1 as _);
+        zng_free_aligned(self.l0 as _);
+        zng_free_aligned(self.l1 as _);
         free(self.s_g as _);
     }
 }
@@ -67,7 +67,7 @@ impl slide_hash {
 
 macro_rules! BENCHMARK_SLIDEHASH {
     ($list:expr, $name:ident, $fptr:expr, $support_flag:expr) => {
-        BENCHMARK_F!($list, slide_hash, $name, $fptr, $support_flag != 0, range(2, 1024, MAX_RANDOM_INTS as i64))
+        BENCHMARK_F!($list, slide_hash, $name, $fptr, $support_flag != 0, range(2, 512, MAX_RANDOM_INTS as i64))
     };
 }
 
