@@ -57,10 +57,10 @@ macro_rules! insert_string_tpl {
          */
         $(#[$attr])*
         pub unsafe fn $QUICK_INSERT_STRING(s: *mut deflate_state, str: u32) -> Pos {
-            let head: Pos;
             let strstart: *mut u8 = (*s).window.add(str as usize + HASH_CALC_OFFSET);
             let mut val: u32 = 0;
             let hm: u32;
+            let head: Pos;
 
             HASH_CALC_VAR_INIT!(h);
             HASH_CALC_READ!(val, strstart);
@@ -89,6 +89,11 @@ macro_rules! insert_string_tpl {
             let mut strstart: *mut u8 = (*s).window.add(str as usize + HASH_CALC_OFFSET);
             let strend: *mut u8 = strstart.add(count as usize);
 
+            /* Local pointers to avoid indirection */
+            let headp: *mut Pos = (*s).head;
+            let prevp: *mut Pos = (*s).prev;
+            let w_mask: c_uint = (*s).w_mask;
+
             let mut idx: Pos = str as Pos;
             while strstart < strend {
                 let mut val: u32 = 0;
@@ -100,10 +105,10 @@ macro_rules! insert_string_tpl {
                 HASH_CALC_VAR!(s, h) &= HASH_CALC_MASK;
                 hm = HASH_CALC_VAR!(s, h);
 
-                let head: Pos = *(*s).head.add(hm as usize);
+                let head: Pos = *headp.add(hm as usize);
                 if LIKELY(head != idx) {
-                    *(*s).prev.add((idx as c_uint & (*s).w_mask) as usize) = head;
-                    *(*s).head.add(hm as usize) = idx;
+                    *prevp.add((idx as c_uint & w_mask) as usize) = head;
+                    *headp.add(hm as usize) = idx;
                 }
                 idx += 1;
                 strstart = strstart.add(1);
