@@ -24,7 +24,7 @@ macro_rules! HASH_CALC_VAR {
 }
 macro_rules! HASH_CALC_VAR_INIT {
     ($h:ident) => {
-        let mut $h: u32 = 0;
+        let mut $h: u32;
     };
 }
 
