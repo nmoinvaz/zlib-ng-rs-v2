@@ -67,7 +67,7 @@ pub unsafe fn x86_check_features(features: *mut x86_cpu_features) {
         let CpuidResult { ebx, ecx, .. } = __cpuid_count(7, 0);
 
         // check BMI2 bit
-        (*features).has_bmi2 = (ebx & 0x8) as c_int;
+        (*features).has_bmi2 = (ebx & 0x100) as c_int;
 
         // check AVX2 bit if the OS supports saving YMM registers
         if (*features).has_os_save_ymm != 0 {
