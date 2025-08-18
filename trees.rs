@@ -869,21 +869,28 @@ unsafe fn compress_block(
     let mut lc: c_int;      /* match length or unmatched char (if dist == 0) */
     let mut sx: c_uint = 0; /* running index in symbol buffers */
 
-    if (*s).sym_next != 0 {
+    /* Local pointers to avoid indirection */
+    let sym_next: c_uint = (*s).sym_next;
+    #[cfg(not(feature = "no_lit_mem"))]
+    let (d_buf, l_buf): (*mut u16, *mut c_uchar) = ((*s).d_buf, (*s).l_buf);
+    #[cfg(feature = "no_lit_mem")]
+    let sym_buf: *mut c_uchar = (*s).sym_buf;
+
+    if sym_next != 0 {
         loop {
             #[cfg(not(feature = "no_lit_mem"))]
             {
-                dist = *(*s).d_buf.add(sx as usize) as c_uint;
-                lc = *(*s).l_buf.add(sx as usize) as c_int;
+                dist = *d_buf.add(sx as usize) as c_uint;
+                lc = *l_buf.add(sx as usize) as c_int;
                 sx += 1;
             }
             #[cfg(feature = "no_lit_mem")]
             {
-                dist = *(*s).sym_buf.add(sx as usize) as c_uint & 0xff;
+                dist = *sym_buf.add(sx as usize) as c_uint & 0xff;
                 sx += 1;
-                dist += (*(*s).sym_buf.add(sx as usize) as c_uint & 0xff) << 8;
+                dist += (*sym_buf.add(sx as usize) as c_uint & 0xff) << 8;
                 sx += 1;
-                lc = *(*s).sym_buf.add(sx as usize) as c_int;
+                lc = *sym_buf.add(sx as usize) as c_int;
                 sx += 1;
             }
             if dist == 0 {
@@ -898,7 +905,7 @@ unsafe fn compress_block(
             #[cfg(feature = "no_lit_mem")]
             Assert!((*s).pending < (*s).lit_bufsize + sx, c"pending_buf overflow");
 
-            if !(sx < (*s).sym_next) {
+            if !(sx < sym_next) {
                 break;
             }
         }
