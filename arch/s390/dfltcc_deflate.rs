@@ -177,7 +177,7 @@ unsafe fn send_eobs(strm: *mut z_stream, param: *const dfltcc_param_v0) {
     let state = (*strm).state as *mut deflate_state;
 
     send_bits!(state, bi_reverse((*param).eobs() >> (15 - (*param).eobl()), (*param).eobl() as c_int) as c_int, (*param).eobl() as c_int, (*state).bi_buf, (*state).bi_valid);
-    flush_pending(strm);
+    flush_pending_inline(strm);
     if (*state).pending != 0 {
         /* The remaining data is located in pending_out[0:pending]. If someone
          * calls put_byte() - this might happen in deflate() - the byte will be
