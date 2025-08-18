@@ -13,7 +13,7 @@ use crate::deflate_fast::deflate_fast;
 use crate::deflate_huff::deflate_huff;
 #[cfg(not(feature = "no_medium_strategy"))]
 use crate::deflate_medium::deflate_medium;
-use crate::deflate_p::compress_func;
+use crate::deflate_p::{compress_func, read_buf};
 use crate::functable::*;
 #[cfg(not(feature = "no_quick_strategy"))]
 use crate::deflate_quick::deflate_quick;
@@ -497,7 +497,7 @@ macro_rules! HINT_ALIGNED_WINDOW {
 const WINDOW_PAD_SIZE: usize = 64;
 #[cfg(not(feature = "s390_dfltcc_deflate"))]
 #[macro_use]
-mod hooks {
+pub(crate) mod hooks {
     macro_rules! PAD_WINDOW {
         ($bpos:expr) => { PAD_64!($bpos) };
     }
@@ -546,6 +546,7 @@ mod hooks {
     macro_rules! DEFLATE_NEED_CHECKSUM {
         ($strm:expr) => { true };
     }
+    pub(crate) use DEFLATE_NEED_CHECKSUM;
     /* Returns whether reproducibility parameter can be set to a given value. */
     macro_rules! DEFLATE_CAN_SET_REPRODUCIBLE {
         ($strm:expr, $reproducible:expr) => { true };
@@ -1831,37 +1832,6 @@ pub unsafe extern "C" fn deflateCopy(dest: *mut z_stream, source: *mut z_stream)
     (*ds).bl_desc.dyn_tree = &raw mut (*ds).bl_tree as *mut ct_data;
 
     Z_OK
-}
-
-/* ===========================================================================
- * Read a new buffer from the current input stream, update the adler32
- * and total number of bytes read.  All deflate() input goes through
- * this function so some applications may wish to modify it to avoid
- * allocating a large strm->next_in buffer and copying from it.
- * (See also flush_pending()).
- */
-pub unsafe fn read_buf(strm: *mut z_stream, buf: *mut c_uchar, size: c_uint) -> c_uint {
-    let state = (*strm).state as *mut deflate_state;
-    let len: u32 = MIN!((*strm).avail_in, size);
-    if len == 0 {
-        return 0;
-    }
-
-    (*strm).avail_in -= len;
-
-    if !DEFLATE_NEED_CHECKSUM!(strm) {
-        copy_nonoverlapping((*strm).next_in, buf, len as usize);
-    } else if cfg!(not(feature = "no_gzip")) && (*state).wrap == 2 {
-        FUNCTABLE_CALL!(crc32_fold_copy)(&mut (*state).crc_fold, buf, (*strm).next_in, len as usize);
-    } else if (*state).wrap == 1 {
-        (*strm).adler = FUNCTABLE_CALL!(adler32_fold_copy)((*strm).adler as u32, buf, (*strm).next_in, len as usize) as _;
-    } else {
-        copy_nonoverlapping((*strm).next_in, buf, len as usize);
-    }
-    (*strm).next_in = (*strm).next_in.add(len as usize);
-    (*strm).total_in = ((*strm).total_in as u64 + len as u64) as _;
-
-    len
 }
 
 /* ===========================================================================
