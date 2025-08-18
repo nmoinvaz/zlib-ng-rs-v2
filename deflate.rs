@@ -13,7 +13,7 @@ use crate::deflate_fast::deflate_fast;
 use crate::deflate_huff::deflate_huff;
 #[cfg(not(feature = "no_medium_strategy"))]
 use crate::deflate_medium::deflate_medium;
-use crate::deflate_p::{compress_func, read_buf};
+use crate::deflate_p::{compress_func, flush_pending_inline, read_buf};
 use crate::functable::*;
 #[cfg(not(feature = "no_quick_strategy"))]
 use crate::deflate_quick::deflate_quick;
@@ -1390,31 +1390,10 @@ pub unsafe extern "C" fn deflateBound(strm: *mut z_stream, sourceLen: c_ulong) -
 }
 
 /* =========================================================================
- * Flush as much pending output as possible. All deflate() output, except for
- * some deflate_stored() output, goes through this function so some
- * applications may wish to modify it to avoid allocating a large
- * strm->next_out buffer and copying into it. (See also read_buf()).
+ * Flush as much pending output as possible. See flush_pending_inline()
  */
 pub unsafe fn flush_pending(strm: *mut z_stream) {
-    let len: u32;
-    let s = (*strm).state as *mut deflate_state;
-
-    zng_tr_flush_bits(s);
-    len = MIN!((*s).pending, (*strm).avail_out);
-    if len == 0 {
-        return;
-    }
-
-    Tracev!("[FLUSH]");
-    copy_nonoverlapping((*s).pending_out, (*strm).next_out, len as usize);
-    (*strm).next_out = (*strm).next_out.add(len as usize);
-    (*s).pending_out = (*s).pending_out.add(len as usize);
-    (*strm).total_out = ((*strm).total_out as u64 + len as u64) as _;
-    (*strm).avail_out -= len;
-    (*s).pending -= len;
-    if (*s).pending == 0 {
-        (*s).pending_out = (*s).pending_buf;
-    }
+    flush_pending_inline(strm);
 }
 
 /* ===========================================================================
@@ -1454,7 +1433,7 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: i32) -> i32 {
 
     /* Flush as much pending output as possible */
     if (*s).pending != 0 {
-        flush_pending(strm);
+        flush_pending_inline(strm);
         if (*strm).avail_out == 0 {
             /* Since avail_out is 0, deflate will be called again with
              * more output space, but possibly with both pending and
@@ -1661,7 +1640,7 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: i32) -> i32 {
             (*s).status = BUSY_STATE;
 
             /* Compression must start with an empty pending buffer */
-            flush_pending(strm);
+            flush_pending_inline(strm);
             if (*s).pending != 0 {
                 (*s).last_flush = -1;
                 return Z_OK;
@@ -1741,7 +1720,7 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: i32) -> i32 {
     } else if (*s).wrap == 1 {
         put_uint32_msb(s, (*strm).adler as u32);
     }
-    flush_pending(strm);
+    flush_pending_inline(strm);
     /* If avail_out is zero, the application will call deflate again
      * to flush the rest.
      */
