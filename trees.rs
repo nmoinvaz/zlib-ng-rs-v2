@@ -206,6 +206,7 @@ macro_rules! pqremove {
  * when the heap property is re-established (each father smaller than its
  * two sons). Used by build_tree().
  */
+#[inline]
 unsafe fn pqdownheap(
     depth: *mut c_uchar,
     heap: *mut c_int,
