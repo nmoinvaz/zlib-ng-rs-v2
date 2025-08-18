@@ -12,6 +12,7 @@ use crate::deflate::*;
 #[cfg(feature = "s390_dfltcc_deflate")]
 use crate::dfltcc_deflate::{DEFLATE_NEED_CHECKSUM, dfltcc_can_deflate};
 use crate::functable::*;
+use crate::trees::zng_tr_flush_bits;
 use crate::trees_tbl::*;
 #[cfg(feature = "zlib_debug")]
 use crate::zutil::{STD_MAX_MATCH, STD_MIN_MATCH, z_error, z_verbose};
@@ -135,6 +136,35 @@ pub unsafe fn zng_tr_tally_dist(
     (*s).dyn_ltree[zng_length_code[len as usize] as usize + LITERALS + 1].fc.freq += 1;
     (*s).dyn_dtree[d_code!(dist) as usize].fc.freq += 1;
     ((*s).sym_next == (*s).sym_end) as c_int
+}
+
+/* =========================================================================
+ * Flush as much pending output as possible. All deflate() output, except for some
+ * deflate_stored() output, goes through this function so some applications may wish to
+ * modify it to avoid allocating a large strm->next_out buffer and copying into it.
+ * See also read_buf().
+ */
+#[inline(always)]
+pub unsafe fn flush_pending_inline(strm: *mut z_stream) {
+    let len: u32;
+    let s = (*strm).state as *mut deflate_state;
+
+    zng_tr_flush_bits(s);
+    len = MIN!((*s).pending, (*strm).avail_out);
+    if len == 0 {
+        return;
+    }
+
+    Tracev!("[FLUSH]");
+    copy_nonoverlapping((*s).pending_out, (*strm).next_out, len as usize);
+    (*strm).next_out = (*strm).next_out.add(len as usize);
+    (*s).pending_out = (*s).pending_out.add(len as usize);
+    (*strm).total_out = ((*strm).total_out as u64 + len as u64) as _;
+    (*strm).avail_out -= len;
+    (*s).pending -= len;
+    if (*s).pending == 0 {
+        (*s).pending_out = (*s).pending_buf;
+    }
 }
 
 /* ===========================================================================
