@@ -179,14 +179,14 @@ const SMALLEST: usize = 1;
 
 /* ===========================================================================
  * Remove the smallest element from the heap and recreate the heap with
- * one less element. Updates heap and heap_len.
+ * one less element. Updates heap and heap_len. Used by build_tree().
  */
 macro_rules! pqremove {
-    ($s:expr, $tree:expr, $top:expr) => {
-        $top = (*$s).heap[SMALLEST];
-        (*$s).heap[SMALLEST] = (*$s).heap[(*$s).heap_len as usize];
+    ($s:expr, $depth:expr, $heap:expr, $tree:expr, $top:expr) => {
+        $top = *$heap.add(SMALLEST);
+        *$heap.add(SMALLEST) = *$heap.add((*$s).heap_len as usize);
         (*$s).heap_len -= 1;
-        pqdownheap($s, $tree, SMALLEST as c_int);
+        pqdownheap($depth, $heap, (*$s).heap_len, $tree, SMALLEST as c_int);
     };
 }
 
@@ -204,35 +204,37 @@ unsafe fn smaller(tree: *mut ct_data, n: c_int, m: c_int, depth: *const c_uchar)
  * Restore the heap property by moving down the tree starting at node k,
  * exchanging a node with the smallest of its two sons if necessary, stopping
  * when the heap property is re-established (each father smaller than its
- * two sons).
+ * two sons). Used by build_tree().
  */
 unsafe fn pqdownheap(
-    s: *mut deflate_state,
+    depth: *mut c_uchar,
+    heap: *mut c_int,
+    heap_len: c_int,
     tree: *mut ct_data, /* the tree to restore */
     mut k: c_int,       /* node to move down */
 ) {
-    let depth = &raw const (*s).depth as *const c_uchar;
-    let v: c_int = (*s).heap[k as usize];
     let mut j: c_int = k << 1; /* left son of k */
-    while j <= (*s).heap_len {
+    let v: c_int = *heap.add(k as usize);
+
+    while j <= heap_len {
         /* Set j to the smallest of the two sons: */
-        if j < (*s).heap_len &&
-            smaller(tree, (*s).heap[j as usize + 1], (*s).heap[j as usize], depth) {
+        if j < heap_len &&
+            smaller(tree, *heap.add(j as usize + 1), *heap.add(j as usize), depth) {
             j += 1;
         }
         /* Exit if v is smaller than both sons */
-        if smaller(tree, v, (*s).heap[j as usize], depth) {
+        if smaller(tree, v, *heap.add(j as usize), depth) {
             break;
         }
 
         /* Exchange v with the smallest son */
-        (*s).heap[k as usize] = (*s).heap[j as usize];
+        *heap.add(k as usize) = *heap.add(j as usize);
         k = j;
 
         /* And continue down the tree, setting j to the left son of k */
         j <<= 1;
     }
-    (*s).heap[k as usize] = v;
+    *heap.add(k as usize) = v;
 }
 
 /* ===========================================================================
@@ -416,6 +418,8 @@ unsafe fn build_tree(
     s: *mut deflate_state,
     desc: *mut tree_desc, /* the tree descriptor */
 ) {
+    let depth: *mut c_uchar = &raw mut (*s).depth as *mut c_uchar;
+    let heap: *mut c_int = &raw mut (*s).heap as *mut c_int;
     let tree: *mut ct_data = (*desc).dyn_tree;
     let stree: *const ct_data = (*(*desc).stat_desc).static_tree;
     let elems: c_int = (*(*desc).stat_desc).elems;
@@ -434,8 +438,8 @@ unsafe fn build_tree(
         if (*tree.add(n as usize)).fc.freq != 0 {
             max_code = n;
             (*s).heap_len += 1;
-            (*s).heap[(*s).heap_len as usize] = n;
-            (*s).depth[n as usize] = 0;
+            *heap.add((*s).heap_len as usize) = n;
+            *depth.add(n as usize) = 0;
         } else {
             (*tree.add(n as usize)).dl.len = 0;
         }
@@ -454,9 +458,9 @@ unsafe fn build_tree(
             0
         };
         (*s).heap_len += 1;
-        (*s).heap[(*s).heap_len as usize] = node;
+        *heap.add((*s).heap_len as usize) = node;
         (*tree.add(node as usize)).fc.freq = 1;
-        (*s).depth[node as usize] = 0;
+        *depth.add(node as usize) = 0;
         (*s).opt_len = (*s).opt_len.wrapping_sub(1);
         if !stree.is_null() {
             (*s).static_len = (*s).static_len.wrapping_sub((*stree.add(node as usize)).dl.len as c_ulong);
@@ -470,7 +474,7 @@ unsafe fn build_tree(
      */
     n = (*s).heap_len / 2;
     while n >= 1 {
-        pqdownheap(s, tree, n);
+        pqdownheap(depth, heap, (*s).heap_len, tree, n);
         n -= 1;
     }
 
@@ -479,18 +483,18 @@ unsafe fn build_tree(
      */
     node = elems; /* next internal node of the tree */
     loop {
-        pqremove!(s, tree, n);   /* n = node of least frequency */
-        m = (*s).heap[SMALLEST]; /* m = node of next least frequency */
+        pqremove!(s, depth, heap, tree, n); /* n = node of least frequency */
+        m = *heap.add(SMALLEST);            /* m = node of next least frequency */
 
         (*s).heap_max -= 1;
-        (*s).heap[(*s).heap_max as usize] = n; /* keep the nodes sorted by frequency */
+        *heap.add((*s).heap_max as usize) = n; /* keep the nodes sorted by frequency */
         (*s).heap_max -= 1;
-        (*s).heap[(*s).heap_max as usize] = m;
+        *heap.add((*s).heap_max as usize) = m;
 
         /* Create a new node father of n and m */
         (*tree.add(node as usize)).fc.freq =
             (*tree.add(n as usize)).fc.freq.wrapping_add((*tree.add(m as usize)).fc.freq);
-        (*s).depth[node as usize] = MAX!((*s).depth[n as usize], (*s).depth[m as usize]) + 1;
+        *depth.add(node as usize) = MAX!(*depth.add(n as usize), *depth.add(m as usize)) + 1;
         (*tree.add(m as usize)).dl.dad = node as u16;
         (*tree.add(n as usize)).dl.dad = node as u16;
         #[cfg(feature = "dump_bl_tree")]
@@ -503,9 +507,9 @@ unsafe fn build_tree(
             );
         }
         /* and insert the new node in the heap */
-        (*s).heap[SMALLEST] = node;
+        *heap.add(SMALLEST) = node;
         node += 1;
-        pqdownheap(s, tree, SMALLEST as c_int);
+        pqdownheap(depth, heap, (*s).heap_len, tree, SMALLEST as c_int);
 
         if !((*s).heap_len >= 2) {
             break;
@@ -513,7 +517,7 @@ unsafe fn build_tree(
     }
 
     (*s).heap_max -= 1;
-    (*s).heap[(*s).heap_max as usize] = (*s).heap[SMALLEST];
+    *heap.add((*s).heap_max as usize) = *heap.add(SMALLEST);
 
     /* At this point, the fields freq and dad are set. We can now
      * generate the bit lengths.
