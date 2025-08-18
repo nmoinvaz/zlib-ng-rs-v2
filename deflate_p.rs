@@ -6,11 +6,18 @@
  *
  */
 
+#[cfg(not(feature = "s390_dfltcc_deflate"))]
+use crate::deflate::hooks::DEFLATE_NEED_CHECKSUM;
 use crate::deflate::*;
+#[cfg(feature = "s390_dfltcc_deflate")]
+use crate::dfltcc_deflate::{DEFLATE_NEED_CHECKSUM, dfltcc_can_deflate};
+use crate::functable::*;
 use crate::trees_tbl::*;
 #[cfg(feature = "zlib_debug")]
 use crate::zutil::{STD_MAX_MATCH, STD_MIN_MATCH, z_error, z_verbose};
+use crate::zlib::z_stream;
 use core::ffi::{c_int, c_uchar, c_uint};
+use core::ptr::copy_nonoverlapping;
 
 /* ===========================================================================
  * Check that the match at match_start is indeed a match.
@@ -145,6 +152,37 @@ pub unsafe fn bi_reverse(
         };
     }
     ((bitrev8!(code >> 8) as c_int | (bitrev8!(code) as c_int) << 8) >> (16 - len)) as u16
+}
+
+/* ===========================================================================
+ * Read a new buffer from the current input stream, update the adler32 and total number of
+ * bytes read.  All deflate() input goes through this function so some applications may wish
+ * to modify it to avoid allocating a large strm->next_in buffer and copying from it.
+ * See also flush_pending_inline().
+ */
+#[inline(always)]
+pub unsafe fn read_buf(strm: *mut z_stream, buf: *mut c_uchar, size: c_uint) -> c_uint {
+    let state = (*strm).state as *mut deflate_state;
+    let len: u32 = MIN!((*strm).avail_in, size);
+
+    if len == 0 {
+        return 0;
+    }
+
+    if !DEFLATE_NEED_CHECKSUM!(strm) {
+        copy_nonoverlapping((*strm).next_in, buf, len as usize);
+    } else if cfg!(not(feature = "no_gzip")) && (*state).wrap == 2 {
+        FUNCTABLE_CALL!(crc32_fold_copy)(&mut (*state).crc_fold, buf, (*strm).next_in, len as usize);
+    } else if (*state).wrap == 1 {
+        (*strm).adler = FUNCTABLE_CALL!(adler32_fold_copy)((*strm).adler as u32, buf, (*strm).next_in, len as usize) as _;
+    } else {
+        copy_nonoverlapping((*strm).next_in, buf, len as usize);
+    }
+
+    (*strm).avail_in -= len;
+    (*strm).next_in = (*strm).next_in.add(len as usize);
+    (*strm).total_in = ((*strm).total_in as u64 + len as u64) as _;
+    len
 }
 
 /* ===========================================================================
