@@ -16,9 +16,14 @@ unsafe fn gz_read_init(state: *mut gz_state) -> c_int {
     }
 
     /* Initialize inflate state */
-    if inflateInit2(&raw mut (*state).strm, MAX_WBITS + 16) != Z_OK {
+    let ret: c_int = inflateInit2(&raw mut (*state).strm, MAX_WBITS + 16);
+    if ret != Z_OK {
         gz_buffer_free(state);
-        gz_error(state, Z_MEM_ERROR, c"out of memory".as_ptr());
+        if ret == Z_MEM_ERROR {
+            gz_error(state, Z_MEM_ERROR, c"out of memory".as_ptr());
+        } else {
+            gz_error(state, Z_STREAM_ERROR, c"invalid compression parameters".as_ptr());
+        }
         return -1;
     }
     0
