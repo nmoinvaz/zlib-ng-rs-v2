@@ -22,11 +22,15 @@ unsafe fn gz_write_init(state: *mut gz_state) -> c_int {
     /* only need deflate state if compressing */
     if (*state).direct == 0 {
         /* allocate deflate memory, set up for gzip compression */
-        ret = deflateInit2(strm, (*state).level, Z_DEFLATED,
-                           MAX_WBITS + 16, DEF_MEM_LEVEL, (*state).strategy);
+        let ret: c_int = deflateInit2(strm, (*state).level, Z_DEFLATED,
+                                      MAX_WBITS + 16, DEF_MEM_LEVEL, (*state).strategy);
         if ret != Z_OK {
             gz_buffer_free(state);
-            gz_error(state, Z_MEM_ERROR, c"out of memory".as_ptr());
+            if ret == Z_MEM_ERROR {
+                gz_error(state, Z_MEM_ERROR, c"out of memory".as_ptr());
+            } else {
+                gz_error(state, Z_STREAM_ERROR, c"invalid compression parameters".as_ptr());
+            }
             return -1;
         }
         (*strm).next_in = null();
