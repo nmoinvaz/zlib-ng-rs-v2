@@ -162,7 +162,7 @@ pub unsafe fn bi_reverse(
  */
 #[inline(always)]
 pub unsafe fn read_buf(strm: *mut z_stream, buf: *mut c_uchar, size: c_uint) -> c_uint {
-    let state = (*strm).state as *mut deflate_state;
+    let s = (*strm).state as *mut deflate_state;
     let len: u32 = MIN!((*strm).avail_in, size);
 
     if len == 0 {
@@ -171,9 +171,9 @@ pub unsafe fn read_buf(strm: *mut z_stream, buf: *mut c_uchar, size: c_uint) -> 
 
     if !DEFLATE_NEED_CHECKSUM!(strm) {
         copy_nonoverlapping((*strm).next_in, buf, len as usize);
-    } else if cfg!(not(feature = "no_gzip")) && (*state).wrap == 2 {
-        FUNCTABLE_CALL!(crc32_fold_copy)(&mut (*state).crc_fold, buf, (*strm).next_in, len as usize);
-    } else if (*state).wrap == 1 {
+    } else if cfg!(not(feature = "no_gzip")) && (*s).wrap == 2 {
+        FUNCTABLE_CALL!(crc32_fold_copy)(&mut (*s).crc_fold, buf, (*strm).next_in, len as usize);
+    } else if (*s).wrap == 1 {
         (*strm).adler = FUNCTABLE_CALL!(adler32_fold_copy)((*strm).adler as u32, buf, (*strm).next_in, len as usize) as _;
     } else {
         copy_nonoverlapping((*strm).next_in, buf, len as usize);
