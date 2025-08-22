@@ -7,6 +7,7 @@ set(PROGRAM_SRCS
     benchmark_compare256_rle.rs
     benchmark_compress.rs
     benchmark_crc32.rs
+    benchmark_insert_string.rs
     benchmark_slidehash.rs
     benchmark_uncompress.rs
 )
