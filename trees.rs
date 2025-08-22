@@ -31,6 +31,7 @@
  */
 
 use crate::deflate::*;
+use crate::deflate_p::*;
 use crate::trees_emit::*;
 use crate::trees_tbl::*;
 use crate::zutil::*;
@@ -993,20 +994,4 @@ pub unsafe fn zng_tr_flush_bits(s: *mut deflate_state) {
         (*s).bi_buf >>= 8;
         (*s).bi_valid -= 8;
     }
-}
-
-/* ===========================================================================
- * Reverse the first len bits of a code using bit manipulation
- */
-pub unsafe fn bi_reverse(
-    code: c_uint, /* the value to invert */
-    len: c_int,   /* its bit length */
-) -> u16 {
-    Assert!(len >= 1 && len <= 15, c"code length must be 1-15");
-    macro_rules! bitrev8 {
-        ($b:expr) => {
-            (((($b) as u8 as u64 * 0x80200802) & 0x0884422110).wrapping_mul(0x0101010101) >> 32) as u8
-        };
-    }
-    ((bitrev8!(code >> 8) as c_int | (bitrev8!(code) as c_int) << 8) >> (16 - len)) as u16
 }

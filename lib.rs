@@ -201,7 +201,7 @@ mod deflate_fast;
 mod deflate_huff;
 #[cfg(not(feature = "no_medium_strategy"))]
 mod deflate_medium;
-mod deflate_p;
+pub mod deflate_p;
 #[cfg(not(feature = "no_quick_strategy"))]
 mod deflate_quick;
 mod deflate_rle;
