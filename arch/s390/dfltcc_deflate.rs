@@ -15,9 +15,9 @@
 
 use crate::deflate::block_state::*;
 use crate::deflate::*;
+use crate::deflate_p::*;
 pub(crate) use crate::dfltcc_common::*;
 use crate::dfltcc_detail::*;
-use crate::trees::bi_reverse;
 use crate::trees_emit::*;
 use crate::zutil::*;
 use core::ffi::{c_int, c_uchar, c_uint, c_void};
