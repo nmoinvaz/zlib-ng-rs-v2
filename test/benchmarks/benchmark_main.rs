@@ -18,7 +18,7 @@ macro_rules! BENCHMARK_F {
         }
         $list.push($crate::Benchmark {
             name: concat!(stringify!($fixture), "/", stringify!($name)),
-            args: $range,
+            args: $range.into(),
             func: $name,
         });
     }};
@@ -30,6 +30,7 @@ mod benchmark_compare256;
 mod benchmark_compare256_rle;
 mod benchmark_compress;
 mod benchmark_crc32;
+mod benchmark_insert_string;
 #[cfg(feature = "with_benchmark_apps")]
 mod benchmark_png_decode;
 #[cfg(feature = "with_benchmark_apps")]
@@ -52,9 +53,9 @@ static MIN_TIME: std::sync::LazyLock<Duration> = std::sync::LazyLock::new(|| {
         .unwrap_or(Duration::from_millis(500))
 });
 
-/* One benchmark with one argument, like the State of Google Benchmark. */
+/* One benchmark with its arguments, like the State of Google Benchmark. */
 pub struct State {
-    arg: i64,
+    args: Vec<i64>,
     iterations: u64,
     elapsed: Duration,
     error: Option<&'static str>,
@@ -62,7 +63,11 @@ pub struct State {
 
 impl State {
     pub fn range(&self) -> i64 {
-        self.arg
+        self.args[0]
+    }
+
+    pub fn arg(&self, index: usize) -> i64 {
+        self.args[index]
     }
 
     pub fn skip_with_error(&mut self, msg: &'static str) {
@@ -85,6 +90,21 @@ impl State {
             n *= 10;
         }
     }
+
+    /* Runs the setup before each run of the body and times only the body. */
+    pub fn iterate_with_setup(&mut self, mut setup: impl FnMut(), mut body: impl FnMut()) {
+        let begin = Instant::now();
+        while self.error.is_none() {
+            setup();
+            let start = Instant::now();
+            body();
+            self.elapsed += start.elapsed();
+            self.iterations += 1;
+            if self.elapsed >= *MIN_TIME || begin.elapsed() >= 2 * *MIN_TIME {
+                break;
+            }
+        }
+    }
 }
 
 pub trait Fixture {
@@ -92,9 +112,30 @@ pub trait Fixture {
     unsafe fn tear_down(&mut self, state: &State);
 }
 
+/* The arguments of each run. A plain list has one argument for each run. */
+pub struct Args(Vec<Vec<i64>>);
+
+impl From<Vec<i64>> for Args {
+    fn from(args: Vec<i64>) -> Self {
+        Args(args.into_iter().map(|arg| vec![arg]).collect())
+    }
+}
+
+impl FromIterator<i64> for Args {
+    fn from_iter<T: IntoIterator<Item = i64>>(args: T) -> Self {
+        Args(args.into_iter().map(|arg| vec![arg]).collect())
+    }
+}
+
+impl From<Vec<Vec<i64>>> for Args {
+    fn from(args: Vec<Vec<i64>>) -> Self {
+        Args(args)
+    }
+}
+
 pub struct Benchmark {
     pub name: &'static str,
-    pub args: Vec<i64>,
+    pub args: Args,
     pub func: unsafe fn(state: &mut State),
 }
 
@@ -137,6 +178,7 @@ fn main() {
     benchmark_compare256_rle::register(&mut list);
     benchmark_compress::register(&mut list);
     benchmark_crc32::register(&mut list);
+    benchmark_insert_string::register(&mut list);
     #[cfg(feature = "with_benchmark_apps")]
     {
         benchmark_png_decode::register(&mut list);
@@ -147,13 +189,16 @@ fn main() {
 
     println!("{:<40} {:>15} {:>12}", "Benchmark", "Time", "Iterations");
     for b in &list {
-        for &arg in &b.args {
-            let name = format!("{}/{}", b.name, arg);
+        for args in &b.args.0 {
+            let mut name = String::from(b.name);
+            for arg in args {
+                name += &format!("/{}", arg);
+            }
             if !name.contains(&filter) {
                 continue;
             }
             for _ in 0..repetitions {
-                let mut state = State { arg, iterations: 0, elapsed: Duration::ZERO, error: None };
+                let mut state = State { args: args.clone(), iterations: 0, elapsed: Duration::ZERO, error: None };
                 unsafe { (b.func)(&mut state) };
                 match state.error {
                     Some(msg) => println!("{:<40} ERROR OCCURRED: '{}'", name, msg),
