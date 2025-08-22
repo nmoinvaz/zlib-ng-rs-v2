@@ -6,6 +6,7 @@
 use core::ffi::{c_int, c_uchar, c_uint};
 use z::Assert;
 use z::deflate::*;
+use z::deflate_p::*;
 use z::trees::*;
 use z::zutil::*;
 
