@@ -13,10 +13,10 @@ static mut data: *const u8 = std::ptr::null();
 static mut dataLen: usize = 0;
 
 unsafe fn check_compress_level(compr: &mut [u8], uncompr: &mut [u8], level: c_int) {
-    let mut comprLen: z_size_t = compr.len() as z_size_t;
-    let mut uncomprLen: z_size_t = uncompr.len() as z_size_t;
-    compress2(compr.as_mut_ptr(), &raw mut comprLen as *mut z_uintmax_t, data, dataLen as z_uintmax_t, level);
-    uncompress(uncompr.as_mut_ptr(), &raw mut uncomprLen as *mut z_uintmax_t, compr.as_ptr(), comprLen as z_uintmax_t);
+    let mut comprLen: z_uintmax_t = compr.len() as z_uintmax_t;
+    let mut uncomprLen: z_uintmax_t = uncompr.len() as z_uintmax_t;
+    compress2(compr.as_mut_ptr(), &mut comprLen, data, dataLen as z_uintmax_t, level);
+    uncompress(uncompr.as_mut_ptr(), &mut uncomprLen, compr.as_ptr(), comprLen);
 
     /* Make sure compress + uncompress gives back the input data. */
     assert!(dataLen == uncomprLen as usize);
@@ -46,11 +46,11 @@ unsafe fn check_decompress(compr: &mut [u8]) {
        fuzz target overwrites its const input. */
     let copyLen: usize = dataLen + 2;
     let mut copy: Vec<u8> = vec![0; copyLen];
-    let mut comprLen: z_size_t = compr.len() as z_size_t;
+    let mut comprLen: z_uintmax_t = compr.len() as z_uintmax_t;
     copy[2..].copy_from_slice(from_raw_parts(data, dataLen));
     write_zlib_header(&mut copy);
 
-    uncompress(compr.as_mut_ptr(), &raw mut comprLen as *mut z_uintmax_t, copy.as_ptr(), copyLen as z_uintmax_t);
+    uncompress(compr.as_mut_ptr(), &mut comprLen, copy.as_ptr(), copyLen as z_uintmax_t);
 }
 
 #[unsafe(no_mangle)]
