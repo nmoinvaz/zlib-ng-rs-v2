@@ -87,6 +87,18 @@ jobs:
             packages: gcc-multilib
             codecov: ubuntu_gcc_m32
 
+          - name: Ubuntu GCC C17
+            os: ubuntu-latest
+            compiler: gcc
+            cxx-compiler: g++
+            cmake-args: -DCMAKE_C_STANDARD=17
+
+          - name: Ubuntu GCC C23
+            os: ubuntu-latest
+            compiler: gcc
+            cxx-compiler: g++
+            cmake-args: -DCMAKE_C_STANDARD=23
+
           - name: Ubuntu GCC No Chorba
             os: ubuntu-latest
             compiler: gcc
@@ -412,6 +424,20 @@ jobs:
             packages: clang-15 llvm-15 llvm-15-tools
             codecov: ubuntu_clang
 
+          - name: Ubuntu Clang C17
+            os: ubuntu-24.04
+            compiler: clang-15
+            cxx-compiler: clang++-15
+            cmake-args: -DCMAKE_C_STANDARD=17
+            packages: clang-15 llvm-15 llvm-15-tools
+
+          - name: Ubuntu Clang C23
+            os: ubuntu-latest
+            compiler: clang-18
+            cxx-compiler: clang++-18
+            cmake-args: -DCMAKE_C_STANDARD=23
+            packages: clang-18 llvm-18 llvm-18-tools
+
           # Check for undefined symbols in the version script for the modern api
           - name: Ubuntu Clang Undefined Symbols
             os: ubuntu-24.04
@@ -504,6 +530,12 @@ jobs:
             msvc-arch: amd64
             compiler: cl
             cmake-args: -G Ninja -DWITH_NATIVE_INSTRUCTIONS=ON -DNATIVE_ARCH_OVERRIDE="-C target-feature=+avx,+pclmulqdq"
+
+          - name: Windows MSVC 2022 v143 Win64 C17
+            os: windows-latest
+            msvc-arch: amd64
+            compiler: cl
+            cmake-args: -G Ninja -DCMAKE_C_STANDARD=17
 
           - name: Windows MSVC 2022 v142 Win32
             os: windows-2022
