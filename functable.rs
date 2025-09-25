@@ -243,6 +243,8 @@ unsafe fn init_functable() {
     #[cfg(feature = "arm_crc32")]
     if cf.arm.has_crc32 != 0 {
         ft.crc32 = crc32_armv8;
+        ft.crc32_fold = crc32_fold_armv8;
+        ft.crc32_fold_copy = crc32_fold_copy_armv8;
     }
 
     // Power - VMX
