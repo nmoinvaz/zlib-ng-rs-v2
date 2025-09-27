@@ -212,7 +212,7 @@ jobs:
             ldflags: -static
             emu-run: node
 
-          - name: macOS GCC Symbol Prefix
+          - name: macOS GCC Symbol Prefix (Intel)
             os: macos-15-intel
             compiler: gcc-14
             configure-args: --sprefix=zTest_
@@ -225,7 +225,7 @@ jobs:
             configure-args: --sprefix=zTest_
             packages: gcc@14
 
-          - name: macOS GCC Symbol Prefix & Compat
+          - name: macOS GCC Symbol Prefix & Compat (Intel)
             os: macos-15-intel
             compiler: gcc-14
             configure-args: --zlib-compat --sprefix=zTest_
@@ -238,7 +238,7 @@ jobs:
             configure-args: --zlib-compat --sprefix=zTest_
             packages: gcc@14
 
-          - name: macOS GCC
+          - name: macOS GCC (Intel)
             os: macos-15-intel
             compiler: gcc-14
             configure-args: --warn
