@@ -1,7 +1,7 @@
 use crate::arch_functions::{chorba_small_nondestructive_sse2, crc32_braid};
 use crate::crc32_braid_tbl::crc_table;
 #[cfg(not(feature = "without_chorba"))]
-use crate::crc32_chorba_p::{CHORBA_LARGE_THRESHOLD, chorba_word_t, crc32_chorba_118960_nondestructive};
+use crate::crc32_chorba_p::{CHORBA_LARGE_THRESHOLD, crc32_chorba_118960_nondestructive};
 use crate::crc32_chorba_p::{CHORBA_MEDIUM_LOWER_THRESHOLD, CHORBA_MEDIUM_UPPER_THRESHOLD, CHORBA_SMALL_THRESHOLD_64BIT};
 #[cfg(target_arch = "x86")]
 use crate::x86_intrins::*;
@@ -73,7 +73,9 @@ macro_rules! READ4_WITHXOR {
 
 #[inline]
 #[target_feature(enable = "sse4.1")]
-unsafe fn crc32_chorba_32768_nondestructive_sse41(mut crc: u32, input: *const u64, len: usize) -> u32 {
+unsafe fn crc32_chorba_32768_nondestructive_sse41(mut crc: u32, buf: *const u8, len: usize) -> u32 {
+    /* The calling function ensured that this is aligned correctly */
+    let input: *const u64 = buf as *const u64;
     let mut bitbuffer = aligned16([0 as u64; 32768 / size_of::<u64>()]);
     let bitbuffer: *mut u64 = bitbuffer.0.as_mut_ptr();
     let bitbuffer_v: *mut __m128i = bitbuffer as *mut __m128i;
@@ -348,12 +350,12 @@ pub unsafe fn crc32_chorba_sse41(mut crc: u32, mut buf: *const u8, mut len: usiz
     }
     #[cfg(not(feature = "without_chorba"))]
     if len > CHORBA_LARGE_THRESHOLD {
-        return crc32_chorba_118960_nondestructive(crc, buf as *const chorba_word_t, len);
+        return crc32_chorba_118960_nondestructive(crc, buf, len);
     }
     if len > CHORBA_MEDIUM_LOWER_THRESHOLD && len <= CHORBA_MEDIUM_UPPER_THRESHOLD {
-        return crc32_chorba_32768_nondestructive_sse41(crc, buf as *const u64, len);
+        return crc32_chorba_32768_nondestructive_sse41(crc, buf, len);
     }
-    chorba_small_nondestructive_sse2(crc, buf as *const u64, len)
+    chorba_small_nondestructive_sse2(crc, buf, len)
 }
 
 #[target_feature(enable = "sse4.1")]

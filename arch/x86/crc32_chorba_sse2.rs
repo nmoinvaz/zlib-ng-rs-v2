@@ -1,7 +1,7 @@
 use crate::arch_functions::crc32_braid;
 use crate::crc32_braid_tbl::crc_table;
 #[cfg(not(feature = "without_chorba"))]
-use crate::crc32_chorba_p::{CHORBA_LARGE_THRESHOLD, chorba_word_t, crc32_chorba_118960_nondestructive};
+use crate::crc32_chorba_p::{CHORBA_LARGE_THRESHOLD, crc32_chorba_118960_nondestructive};
 use crate::crc32_chorba_p::CHORBA_SMALL_THRESHOLD_64BIT;
 #[cfg(target_arch = "x86")]
 use crate::x86_intrins::*;
@@ -31,7 +31,9 @@ macro_rules! NEXT_ROUND {
 }
 
 #[target_feature(enable = "sse2")]
-pub unsafe fn chorba_small_nondestructive_sse2(mut crc: u32, input: *const u64, len: usize) -> u32 {
+pub unsafe fn chorba_small_nondestructive_sse2(mut crc: u32, buf: *const u8, len: usize) -> u32 {
+    /* The calling function ensured that this is aligned correctly */
+    let input: *const u64 = buf as *const u64;
     let r#final = &mut aligned16([0 as u64; 9]).0;
     let mut next1: u64 = !crc as u64;
     crc = 0;
@@ -890,9 +892,9 @@ pub unsafe fn crc32_chorba_sse2(mut crc: u32, mut buf: *const u8, mut len: usize
     }
     #[cfg(not(feature = "without_chorba"))]
     if len > CHORBA_LARGE_THRESHOLD {
-        return crc32_chorba_118960_nondestructive(crc, buf as *const chorba_word_t, len);
+        return crc32_chorba_118960_nondestructive(crc, buf, len);
     }
-    chorba_small_nondestructive_sse2(crc, buf as *const u64, len)
+    chorba_small_nondestructive_sse2(crc, buf, len)
 }
 
 #[target_feature(enable = "sse2")]
