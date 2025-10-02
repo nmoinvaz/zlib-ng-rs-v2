@@ -67,4 +67,4 @@ chunkcopy_tpl!(#[target_feature(enable = "ssse3")] chunkcopy_ssse3);
 chunkunroll_tpl!(#[target_feature(enable = "ssse3")] chunkunroll_ssse3);
 chunkset_tpl!(false, #[target_feature(enable = "ssse3")] chunksize_ssse3, chunkcopy_ssse3, chunkmemset_ssse3, chunkmemset_safe_ssse3,
               [2 => chunkmemset_2, 4 => chunkmemset_4, 8 => chunkmemset_8]);
-inffast_tpl!($, false, #[target_feature(enable = "ssse3")] inflate_fast_ssse3, chunkcopy_ssse3, chunkunroll_ssse3, chunkmemset_ssse3);
+inffast_tpl!($, false, #[target_feature(enable = "ssse3")] inflate_fast_ssse3, chunksize_ssse3, chunkcopy_ssse3, chunkunroll_ssse3, chunkmemset_ssse3);

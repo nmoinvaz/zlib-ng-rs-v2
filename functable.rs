@@ -29,7 +29,6 @@ pub struct functable_s {
     pub adler32: unsafe fn(adler: u32, buf: *const u8, len: usize) -> u32,
     pub adler32_fold_copy: unsafe fn(adler: u32, dst: *mut u8, src: *const u8, len: usize) -> u32,
     pub chunkmemset_safe: unsafe fn(out: *mut u8, from: *mut u8, len: c_uint, left: c_uint) -> *mut u8,
-    pub chunksize: unsafe fn() -> u32,
     pub compare256: unsafe fn(src0: *const u8, src1: *const u8) -> u32,
     pub crc32: unsafe fn(crc: u32, buf: *const u8, len: usize) -> u32,
     pub crc32_fold: unsafe fn(crc: *mut crc32_fold, src: *const u8, len: usize, init_crc: u32),
@@ -105,7 +104,6 @@ unsafe fn init_functable() {
     ft.adler32 = adler32_c;
     ft.adler32_fold_copy = adler32_fold_copy_c;
     ft.chunkmemset_safe = chunkmemset_safe_c;
-    ft.chunksize = chunksize_c;
     ft.crc32 = crc32_c;
     ft.crc32_fold = crc32_fold_c;
     ft.crc32_fold_copy = crc32_fold_copy_c;
@@ -123,7 +121,6 @@ unsafe fn init_functable() {
     #[cfg(feature = "x86_sse2")]
     if cfg!(any(target_arch = "x86_64", feature = "x86_nocheck_sse2")) || cf.x86.has_sse2 != 0 {
         ft.chunkmemset_safe = chunkmemset_safe_sse2;
-        ft.chunksize = chunksize_sse2;
         #[cfg(not(feature = "without_chorba"))]
         {
             ft.crc32 = crc32_chorba_sse2;
@@ -178,7 +175,6 @@ unsafe fn init_functable() {
         ft.adler32 = adler32_avx2;
         ft.adler32_fold_copy = adler32_fold_copy_avx2;
         ft.chunkmemset_safe = chunkmemset_safe_avx2;
-        ft.chunksize = chunksize_avx2;
         ft.inflate_fast = inflate_fast_avx2;
         ft.slide_hash = slide_hash_avx2;
         #[cfg(any(feature = "have_builtin_ctz", target_env = "msvc"))]
@@ -194,7 +190,6 @@ unsafe fn init_functable() {
         ft.adler32 = adler32_avx512;
         ft.adler32_fold_copy = adler32_fold_copy_avx512;
         ft.chunkmemset_safe = chunkmemset_safe_avx512;
-        ft.chunksize = chunksize_avx512;
         ft.inflate_fast = inflate_fast_avx512;
         #[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64")))]
         {
@@ -229,7 +224,6 @@ unsafe fn init_functable() {
         ft.adler32 = adler32_neon;
         ft.adler32_fold_copy = adler32_fold_copy_neon;
         ft.chunkmemset_safe = chunkmemset_safe_neon;
-        ft.chunksize = chunksize_neon;
         ft.inflate_fast = inflate_fast_neon;
         ft.slide_hash = slide_hash_neon;
         #[cfg(feature = "have_builtin_ctzll")]
@@ -258,7 +252,6 @@ unsafe fn init_functable() {
     if cf.power.has_arch_2_07 != 0 {
         ft.adler32 = adler32_power8;
         ft.chunkmemset_safe = chunkmemset_safe_power8;
-        ft.chunksize = chunksize_power8;
         ft.inflate_fast = inflate_fast_power8;
         ft.slide_hash = slide_hash_power8;
     }
@@ -280,7 +273,6 @@ unsafe fn init_functable() {
         ft.adler32 = adler32_rvv;
         ft.adler32_fold_copy = adler32_fold_copy_rvv;
         ft.chunkmemset_safe = chunkmemset_safe_rvv;
-        ft.chunksize = chunksize_rvv;
         ft.compare256 = compare256_rvv;
         ft.inflate_fast = inflate_fast_rvv;
         ft.longest_match = longest_match_rvv;
@@ -318,7 +310,6 @@ unsafe fn init_functable() {
             ft.longest_match = longest_match_lsx;
             ft.longest_match_slow = longest_match_slow_lsx;
         }
-        ft.chunksize = chunksize_lsx;
         ft.chunkmemset_safe = chunkmemset_safe_lsx;
         ft.inflate_fast = inflate_fast_lsx;
     }
@@ -333,7 +324,6 @@ unsafe fn init_functable() {
             ft.longest_match = longest_match_lasx;
             ft.longest_match_slow = longest_match_slow_lasx;
         }
-        ft.chunksize = chunksize_lasx;
         ft.chunkmemset_safe = chunkmemset_safe_lasx;
         ft.inflate_fast = inflate_fast_lasx;
     }
@@ -343,7 +333,6 @@ unsafe fn init_functable() {
     FUNCTABLE_ASSIGN!(ft, adler32);
     FUNCTABLE_ASSIGN!(ft, adler32_fold_copy);
     FUNCTABLE_ASSIGN!(ft, chunkmemset_safe);
-    FUNCTABLE_ASSIGN!(ft, chunksize);
     FUNCTABLE_ASSIGN!(ft, compare256);
     FUNCTABLE_ASSIGN!(ft, crc32);
     FUNCTABLE_ASSIGN!(ft, crc32_fold);
@@ -381,12 +370,6 @@ unsafe fn adler32_fold_copy_stub(adler: u32, dst: *mut u8, src: *const u8, len: 
 unsafe fn chunkmemset_safe_stub(out: *mut u8, from: *mut u8, len: c_uint, left: c_uint) -> *mut u8 {
     init_functable();
     (functable.chunkmemset_safe)(out, from, len, left)
-}
-
-#[cfg(not(feature = "disable_runtime_cpu_detection"))]
-unsafe fn chunksize_stub() -> u32 {
-    init_functable();
-    (functable.chunksize)()
 }
 
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
@@ -456,7 +439,6 @@ const functable_init: functable_s = functable_s {
     adler32: adler32_stub,
     adler32_fold_copy: adler32_fold_copy_stub,
     chunkmemset_safe: chunkmemset_safe_stub,
-    chunksize: chunksize_stub,
     compare256: compare256_stub,
     crc32: crc32_stub,
     crc32_fold: crc32_fold_stub,

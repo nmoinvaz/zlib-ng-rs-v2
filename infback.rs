@@ -60,7 +60,6 @@ pub unsafe extern "C" fn inflateBackInit(strm: *mut z_stream, windowBits: i32, w
     (*state).window = window;
     (*state).wnext = 0;
     (*state).whave = 0;
-    (*state).chunksize = FUNCTABLE_CALL!(chunksize)();
     #[cfg(feature = "inflate_strict")]
     {
         (*state).dmax = 32768;
