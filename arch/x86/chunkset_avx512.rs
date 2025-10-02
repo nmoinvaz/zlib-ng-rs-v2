@@ -24,14 +24,14 @@ type halfmask_t = __mmask16;
 
 #[inline]
 #[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi2")]
-unsafe fn gen_half_mask(len: c_uint) -> halfmask_t {
-    _bzhi_u32(0xffff, len) as halfmask_t
+unsafe fn gen_half_mask(len: usize) -> halfmask_t {
+    _bzhi_u32(0xffff, len as c_uint) as halfmask_t
 }
 
 #[inline]
 #[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi2")]
-unsafe fn gen_mask(len: c_uint) -> mask_t {
-    _bzhi_u32(0xffffffff, len) as mask_t
+unsafe fn gen_mask(len: usize) -> mask_t {
+    _bzhi_u32(0xffffffff, len as c_uint) as mask_t
 }
 
 #[inline]
@@ -72,24 +72,24 @@ unsafe fn storechunk(out: *mut u8, chunk: &mut chunk_t) {
 
 #[inline]
 #[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi2")]
-unsafe fn CHUNKCOPY(mut out: *mut u8, mut from: *const u8, mut len: c_uint) -> *mut u8 {
+unsafe fn CHUNKCOPY(mut out: *mut u8, mut from: *const u8, mut len: usize) -> *mut u8 {
     Assert!(len > 0, c"chunkcopy should never have a length 0");
 
     let mut chunk: chunk_t = core::mem::zeroed();
-    let mut rem: u32 = len % size_of::<chunk_t>() as u32;
+    let mut rem: usize = len % size_of::<chunk_t>();
 
-    if (len as usize) < size_of::<chunk_t>() {
+    if len < size_of::<chunk_t>() {
         let rem_mask: mask_t = gen_mask(rem);
         chunk = _mm256_maskz_loadu_epi8(rem_mask, from as *const i8);
         _mm256_mask_storeu_epi8(out as *mut i8, rem_mask, chunk);
-        return out.add(rem as usize);
+        return out.add(rem);
     }
 
     loadchunk(from, &mut chunk);
-    rem = if rem == 0 { size_of::<chunk_t>() as u32 } else { rem };
+    rem = if rem == 0 { size_of::<chunk_t>() } else { rem };
     storechunk(out, &mut chunk);
-    out = out.add(rem as usize);
-    from = from.add(rem as usize);
+    out = out.add(rem);
+    from = from.add(rem);
     len -= rem;
 
     while len > 0 {
@@ -97,7 +97,7 @@ unsafe fn CHUNKCOPY(mut out: *mut u8, mut from: *const u8, mut len: c_uint) -> *
         storechunk(out, &mut chunk);
         out = out.add(size_of::<chunk_t>());
         from = from.add(size_of::<chunk_t>());
-        len -= size_of::<chunk_t>() as c_uint;
+        len -= size_of::<chunk_t>();
     }
 
     out
@@ -105,11 +105,11 @@ unsafe fn CHUNKCOPY(mut out: *mut u8, mut from: *const u8, mut len: c_uint) -> *
 
 #[inline]
 #[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi2")]
-unsafe fn GET_CHUNK_MAG(buf: *mut u8, chunk_rem: &mut u32, dist: u32) -> chunk_t {
-    let lut_rem: lut_rem_pair = perm_idx_lut[(dist - 3) as usize];
+unsafe fn GET_CHUNK_MAG(buf: *mut u8, chunk_rem: &mut usize, dist: usize) -> chunk_t {
+    let lut_rem: lut_rem_pair = perm_idx_lut[dist - 3];
     let permute_table_idx: *const u8 = (&raw const permute_table.0 as *const u8).add(lut_rem.idx as usize);
     let mut ret_vec: __m256i;
-    *chunk_rem = lut_rem.remval as u32;
+    *chunk_rem = lut_rem.remval as usize;
 
     /* See the AVX2 implementation for more detailed comments. This is that + some masked
      * loads to avoid an out of bounds read on the heap */
@@ -149,13 +149,13 @@ unsafe fn halfchunk2whole(chunk: &mut halfchunk_t) -> chunk_t {
 
 #[inline]
 #[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi2")]
-unsafe fn GET_HALFCHUNK_MAG(buf: *mut u8, chunk_rem: &mut u32, dist: u32) -> halfchunk_t {
-    let lut_rem: lut_rem_pair = perm_idx_lut[(dist - 3) as usize];
+unsafe fn GET_HALFCHUNK_MAG(buf: *mut u8, chunk_rem: &mut usize, dist: usize) -> halfchunk_t {
+    let lut_rem: lut_rem_pair = perm_idx_lut[dist - 3];
     let perm_vec: __m128i;
     let mut ret_vec: __m128i;
     let load_mask: halfmask_t = gen_half_mask(dist);
     ret_vec = _mm_maskz_loadu_epi8(load_mask, buf as *const i8);
-    *chunk_rem = half_rem_vals[(dist - 3) as usize] as u32;
+    *chunk_rem = half_rem_vals[dist - 3] as usize;
 
     perm_vec = _mm_load_si128((&raw const permute_table.0 as *const u8).add(lut_rem.idx as usize) as *const __m128i);
     ret_vec = _mm_shuffle_epi8(ret_vec, perm_vec);
@@ -165,20 +165,20 @@ unsafe fn GET_HALFCHUNK_MAG(buf: *mut u8, chunk_rem: &mut u32, dist: u32) -> hal
 
 #[inline]
 #[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi2")]
-unsafe fn HALFCHUNKCOPY(out: *mut u8, from: *const u8, len: c_uint) -> *mut u8 {
+unsafe fn HALFCHUNKCOPY(out: *mut u8, from: *const u8, len: usize) -> *mut u8 {
     Assert!(len > 0, c"chunkcopy should never have a length 0");
     let chunk: halfchunk_t;
 
-    let mut rem: u32 = len % size_of::<halfchunk_t>() as u32;
+    let mut rem: usize = len % size_of::<halfchunk_t>();
     if rem == 0 {
-        rem = size_of::<halfchunk_t>() as u32;
+        rem = size_of::<halfchunk_t>();
     }
 
     let rem_mask: halfmask_t = gen_half_mask(rem);
     chunk = _mm_maskz_loadu_epi8(rem_mask, from as *const i8);
     _mm_mask_storeu_epi8(out as *mut i8, rem_mask, chunk);
 
-    out.add(rem as usize)
+    out.add(rem)
 }
 
 chunkunroll_tpl!(#[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi2")] chunkunroll_avx512);
