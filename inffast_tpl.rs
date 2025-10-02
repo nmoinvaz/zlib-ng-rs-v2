@@ -5,7 +5,7 @@
 
 /* The first argument is a dollar sign. */
 macro_rules! inffast_tpl {
-    ($d:tt, $HAVE_MASKED_READWRITE:tt, $(#[$target:meta])* $INFLATE_FAST:ident, $CHUNKCOPY:ident, $CHUNKUNROLL:ident, $CHUNKMEMSET:ident) => {
+    ($d:tt, $HAVE_MASKED_READWRITE:tt, $(#[$target:meta])* $INFLATE_FAST:ident, $CHUNKSIZE:ident, $CHUNKCOPY:ident, $CHUNKUNROLL:ident, $CHUNKMEMSET:ident) => {
         /*
            Decode literal, length, and distance codes and write out the resulting
            literal and match bytes until either not enough input or output is
@@ -289,7 +289,7 @@ macro_rules! inffast_tpl {
                                        so unroll and roundoff operations can write beyond `out+len` so long
                                        as they stay within 258 bytes of `out`.
                                     */
-                                    if dist >= len || dist >= (*state).chunksize {
+                                    if dist >= len || dist as usize >= $CHUNKSIZE() {
                                         out = $CHUNKCOPY(out, out.wrapping_sub(dist as usize), len);
                                     } else {
                                         out = $CHUNKMEMSET(out, out.wrapping_sub(dist as usize), len);

@@ -122,7 +122,6 @@ pub struct inflate_state {
     pub whave: u32,             /* valid bytes in the window */
     pub wnext: u32,             /* window write index */
     pub window: *mut c_uchar,   /* allocated sliding window, if needed */
-    pub chunksize: u32,         /* size of memory copying chunk */
 
         /* bit accumulator */
     pub hold: u64,              /* input bit accumulator */
@@ -413,7 +412,6 @@ pub unsafe extern "C" fn inflateInit2(strm: *mut z_stream, windowBits: i32) -> i
     (*strm).state = state as *mut internal_state;
     (*state).strm = strm;
     (*state).mode = HEAD; /* to pass state test in inflateReset2() */
-    (*state).chunksize = FUNCTABLE_CALL!(chunksize)();
     ret = inflateReset2(strm, windowBits);
     if ret != Z_OK {
         free_inflate(strm);
