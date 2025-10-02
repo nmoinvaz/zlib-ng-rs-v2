@@ -1,7 +1,3 @@
-/* crc32.rs -- crc32 folding interface
- * Copyright (C) 2021 Nathan Moinvaziri
- * For conditions of distribution and use, see copyright notice in zlib.rs
- */
 /* crc32.rs -- compute the CRC-32 of a data stream
  * Copyright (C) 1995-2022 Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
@@ -11,21 +7,12 @@
  * Kadatch and Jenkins (2010). See doc/crc-doc.1.0.pdf in this distribution.
  */
 
-use crate::crc32_braid_p::z_word_t;
-use crate::zbuild::OPTIMAL_CMP;
 use crate::crc32_braid_tbl::crc_table;
 use crate::functable::FUNCTABLE_CALL;
 use crate::zutil::CRC32_INITIAL_VALUE;
 use core::ffi::c_uchar;
 #[cfg(feature = "zlib_compat")]
 use core::ffi::{c_uint, c_ulong};
-
-/* Size thresholds for Chorba algorithm variants */
-pub const CHORBA_LARGE_THRESHOLD: usize = size_of::<z_word_t>() * 64 * 1024;
-pub const CHORBA_MEDIUM_UPPER_THRESHOLD: usize = 32768;
-pub const CHORBA_MEDIUM_LOWER_THRESHOLD: usize = 8192;
-pub const CHORBA_SMALL_THRESHOLD_64BIT: usize = 72;
-pub const CHORBA_SMALL_THRESHOLD: usize = if OPTIMAL_CMP == 64 { 72 } else { 80 };
 
 /* a field of this type aligns the field after it to 16 bytes */
 #[repr(C, align(16))]
