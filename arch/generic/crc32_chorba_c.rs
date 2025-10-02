@@ -569,8 +569,8 @@ pub unsafe fn crc32_chorba_32768_nondestructive(mut crc: u32, buf: *const u8, le
         let out4: u64;
         let out5: u64;
 
-        in1 = *input.add(i / size_of::<chorba_word_t>()) ^ bitbuffer[i / size_of::<u64>()];
-        in2 = *input.add((i + 8) / size_of::<chorba_word_t>()) ^ bitbuffer[i / size_of::<u64>() + 1];
+        in1 = *input.add(i / size_of::<u64>()) ^ bitbuffer[i / size_of::<u64>()];
+        in2 = *input.add((i + 8) / size_of::<u64>()) ^ bitbuffer[i / size_of::<u64>() + 1];
         in1 = Z_U64_FROM_LE!(in1) ^ next1_64;
         in2 = Z_U64_FROM_LE!(in2) ^ next2_64;
 
@@ -584,8 +584,8 @@ pub unsafe fn crc32_chorba_32768_nondestructive(mut crc: u32, buf: *const u8, le
         b3 = (in2 >> 45) ^ (in2 << 44);
         b4 = in2 >> 20;
 
-        in3 = *input.add((i + 16) / size_of::<chorba_word_t>()) ^ bitbuffer[i / size_of::<u64>() + 2];
-        in4 = *input.add((i + 24) / size_of::<chorba_word_t>()) ^ bitbuffer[i / size_of::<u64>() + 3];
+        in3 = *input.add((i + 16) / size_of::<u64>()) ^ bitbuffer[i / size_of::<u64>() + 2];
+        in4 = *input.add((i + 24) / size_of::<u64>()) ^ bitbuffer[i / size_of::<u64>() + 3];
         in3 = Z_U64_FROM_LE!(in3) ^ next3_64 ^ a1;
         in4 = Z_U64_FROM_LE!(in4) ^ next4_64 ^ a2 ^ b1;
 
