@@ -42,4 +42,4 @@ chunkunroll_tpl!(chunkunroll_c);
 get_chunk_mag_tpl!();
 chunkset_tpl!(false, chunksize_c, chunkcopy_c, chunkmemset_c, chunkmemset_safe_c,
               [4 => chunkmemset_4, 8 => chunkmemset_8]);
-inffast_tpl!($, false, inflate_fast_c, chunkcopy_c, chunkunroll_c, chunkmemset_c);
+inffast_tpl!($, false, inflate_fast_c, chunksize_c, chunkcopy_c, chunkunroll_c, chunkmemset_c);

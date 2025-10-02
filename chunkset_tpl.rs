@@ -124,9 +124,10 @@ macro_rules! chunkset_tpl {
     ($HAVE_MASKED_READWRITE:tt, $(#[$target:meta])* $CHUNKSIZE:ident, $CHUNKCOPY:ident, $CHUNKMEMSET:ident, $CHUNKMEMSET_SAFE:ident,
      [$($dist:literal => $chunkmemset:ident),*] $(, $HALFCHUNKCOPY:ident)?) => {
         /* Returns the chunk size */
+        #[inline]
         $(#[$target])*
-        pub unsafe fn $CHUNKSIZE() -> u32 {
-            size_of::<chunk_t>() as u32
+        unsafe fn $CHUNKSIZE() -> usize {
+            size_of::<chunk_t>()
         }
 
         /* Copy DIST bytes from OUT - DIST into OUT + DIST * k, for 0 <= k < LEN/DIST.
