@@ -154,6 +154,7 @@ mod crc32_braid_tbl;
 #[cfg(not(feature = "without_chorba"))]
 #[path = "arch/generic/crc32_chorba_c.rs"]
 mod crc32_chorba_c;
+mod crc32_chorba_p;
 #[cfg(feature = "x86_sse2")]
 #[path = "arch/x86/crc32_chorba_sse2.rs"]
 mod crc32_chorba_sse2;
