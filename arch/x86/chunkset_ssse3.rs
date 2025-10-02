@@ -51,11 +51,11 @@ unsafe fn storechunk(out: *mut u8, chunk: &mut chunk_t) {
 
 #[inline]
 #[target_feature(enable = "ssse3")]
-unsafe fn GET_CHUNK_MAG(buf: *mut u8, chunk_rem: &mut u32, dist: u32) -> chunk_t {
-    let lut_rem: lut_rem_pair = perm_idx_lut[(dist - 3) as usize];
+unsafe fn GET_CHUNK_MAG(buf: *mut u8, chunk_rem: &mut usize, dist: usize) -> chunk_t {
+    let lut_rem: lut_rem_pair = perm_idx_lut[dist - 3];
     let (perm_vec, mut ret_vec): (__m128i, __m128i);
     ret_vec = _mm_loadu_si128(buf as *const __m128i);
-    *chunk_rem = lut_rem.remval as u32;
+    *chunk_rem = lut_rem.remval as usize;
 
     perm_vec = _mm_load_si128((&raw const permute_table.0 as *const u8).add(lut_rem.idx as usize) as *const __m128i);
     ret_vec = _mm_shuffle_epi8(ret_vec, perm_vec);

@@ -51,10 +51,10 @@ unsafe fn storechunk(out: *mut u8, chunk: &mut chunk_t) {
 
 #[inline]
 #[target_feature(enable = "lsx")]
-unsafe fn GET_CHUNK_MAG(buf: *mut u8, chunk_rem: &mut u32, dist: u32) -> chunk_t {
-    let lut_rem: lut_rem_pair = perm_idx_lut[(dist - 3) as usize];
+unsafe fn GET_CHUNK_MAG(buf: *mut u8, chunk_rem: &mut usize, dist: usize) -> chunk_t {
+    let lut_rem: lut_rem_pair = perm_idx_lut[dist - 3];
     let mut ret_vec: chunk_t = [0; 16];
-    *chunk_rem = lut_rem.remval as u32;
+    *chunk_rem = lut_rem.remval as usize;
 
     asm!(
         "vld $vr0, {buf}, 0",
