@@ -177,4 +177,4 @@ chunkunroll_tpl!(#[target_feature(enable = "lasx")] chunkunroll_lasx);
 halfchunkcopy_tpl!(#[target_feature(enable = "lasx")] HALFCHUNKCOPY);
 chunkset_tpl!(false, #[target_feature(enable = "lasx")] chunksize_lasx, chunkcopy_lasx, chunkmemset_lasx, chunkmemset_safe_lasx,
               [2 => chunkmemset_2, 4 => chunkmemset_4, 8 => chunkmemset_8, 16 => chunkmemset_16], HALFCHUNKCOPY);
-inffast_tpl!($, false, #[target_feature(enable = "lasx")] inflate_fast_lasx, chunkcopy_lasx, chunkunroll_lasx, chunkmemset_lasx);
+inffast_tpl!($, false, #[target_feature(enable = "lasx")] inflate_fast_lasx, chunksize_lasx, chunkcopy_lasx, chunkunroll_lasx, chunkmemset_lasx);
