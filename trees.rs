@@ -924,9 +924,9 @@ unsafe fn compress_block(
  * Check if the data type is TEXT or BINARY, using the following algorithm:
  * - TEXT if the two conditions below are satisfied:
  *    a) There are no non-portable control characters belonging to the
- *       "black list" (0..6, 14..25, 28..31).
+ *       "block list" (0..6, 14..25, 28..31).
  *    b) There is at least one printable character belonging to the
- *       "white list" (9 {TAB}, 10 {LF}, 13 {CR}, 32..255).
+ *       "allow list" (9 {TAB}, 10 {LF}, 13 {CR}, 32..255).
  * - BINARY otherwise.
  * - The following partially-portable control characters form a
  *   "gray list" that is ignored in this detection algorithm:
@@ -934,24 +934,24 @@ unsafe fn compress_block(
  * IN assertion: the fields Freq of dyn_ltree are set.
  */
 unsafe fn detect_data_type(s: *mut deflate_state) -> c_int {
-    /* black_mask is the bit mask of black-listed bytes
+    /* block_mask is the bit mask of block-listed bytes
      * set bits 0..6, 14..25, and 28..31
      * 0xf3ffc07f = binary 11110011111111111100000001111111
      */
-    let mut black_mask: c_ulong = 0xf3ffc07f;
+    let mut block_mask: c_ulong = 0xf3ffc07f;
     let mut n: usize;
 
-    /* Check for non-textual ("black-listed") bytes. */
+    /* Check for non-textual ("block-listed") bytes. */
     n = 0;
     while n <= 31 {
-        if (black_mask & 1) != 0 && (*s).dyn_ltree[n].fc.freq != 0 {
+        if (block_mask & 1) != 0 && (*s).dyn_ltree[n].fc.freq != 0 {
             return Z_BINARY;
         }
         n += 1;
-        black_mask >>= 1;
+        block_mask >>= 1;
     }
 
-    /* Check for textual ("white-listed") bytes. */
+    /* Check for textual ("allow-listed") bytes. */
     if (*s).dyn_ltree[9].fc.freq != 0 || (*s).dyn_ltree[10].fc.freq != 0 ||
         (*s).dyn_ltree[13].fc.freq != 0 {
         return Z_TEXT;
@@ -964,7 +964,7 @@ unsafe fn detect_data_type(s: *mut deflate_state) -> c_int {
         n += 1;
     }
 
-    /* There are no "black-listed" or "white-listed" bytes:
+    /* There are no "block-listed" or "allow-listed" bytes:
      * this stream either is empty or has tolerated ("gray-listed") bytes only.
      */
     Z_BINARY
