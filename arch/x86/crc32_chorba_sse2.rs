@@ -1,12 +1,8 @@
 use crate::arch_functions::crc32_braid;
-#[cfg(not(feature = "without_chorba"))]
-use crate::arch_functions::crc32_chorba_118960_nondestructive;
-#[cfg(not(feature = "without_chorba"))]
-use crate::crc32::CHORBA_LARGE_THRESHOLD;
-use crate::crc32::CHORBA_SMALL_THRESHOLD_64BIT;
-#[cfg(not(feature = "without_chorba"))]
-use crate::crc32_braid_p::z_word_t;
 use crate::crc32_braid_tbl::crc_table;
+#[cfg(not(feature = "without_chorba"))]
+use crate::crc32_chorba_p::{CHORBA_LARGE_THRESHOLD, chorba_word_t, crc32_chorba_118960_nondestructive};
+use crate::crc32_chorba_p::CHORBA_SMALL_THRESHOLD_64BIT;
 #[cfg(target_arch = "x86")]
 use crate::x86_intrins::*;
 #[cfg(target_arch = "x86")]
@@ -894,7 +890,7 @@ pub unsafe fn crc32_chorba_sse2(mut crc: u32, mut buf: *const u8, mut len: usize
     }
     #[cfg(not(feature = "without_chorba"))]
     if len > CHORBA_LARGE_THRESHOLD {
-        return crc32_chorba_118960_nondestructive(crc, buf as *const z_word_t, len);
+        return crc32_chorba_118960_nondestructive(crc, buf as *const chorba_word_t, len);
     }
     chorba_small_nondestructive_sse2(crc, buf as *const u64, len)
 }
