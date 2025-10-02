@@ -140,4 +140,4 @@ chunkunroll_tpl!(chunkunroll_rvv);
 get_chunk_mag_tpl!();
 chunkset_tpl!(false, chunksize_rvv, chunkcopy_rvv, chunkmemset_rvv, chunkmemset_safe_rvv,
               [2 => chunkmemset_2, 4 => chunkmemset_4, 8 => chunkmemset_8]);
-inffast_tpl!($, false, inflate_fast_rvv, chunkcopy_rvv, chunkunroll_rvv, chunkmemset_rvv);
+inffast_tpl!($, false, inflate_fast_rvv, chunksize_rvv, chunkcopy_rvv, chunkunroll_rvv, chunkmemset_rvv);

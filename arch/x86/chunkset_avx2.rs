@@ -135,4 +135,4 @@ chunkunroll_tpl!(#[target_feature(enable = "avx2,bmi2")] chunkunroll_avx2);
 halfchunkcopy_tpl!(#[target_feature(enable = "avx2,bmi2")] HALFCHUNKCOPY);
 chunkset_tpl!(false, #[target_feature(enable = "avx2,bmi2")] chunksize_avx2, chunkcopy_avx2, chunkmemset_avx2, chunkmemset_safe_avx2,
               [2 => chunkmemset_2, 4 => chunkmemset_4, 8 => chunkmemset_8, 16 => chunkmemset_16], HALFCHUNKCOPY);
-inffast_tpl!($, false, #[target_feature(enable = "avx2,bmi2")] inflate_fast_avx2, chunkcopy_avx2, chunkunroll_avx2, chunkmemset_avx2);
+inffast_tpl!($, false, #[target_feature(enable = "avx2,bmi2")] inflate_fast_avx2, chunksize_avx2, chunkcopy_avx2, chunkunroll_avx2, chunkmemset_avx2);
