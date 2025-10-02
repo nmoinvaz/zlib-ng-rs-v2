@@ -120,10 +120,10 @@ unsafe fn storechunk(out: *mut u8, chunk: &mut chunk_t) {
 }
 
 #[inline(always)]
-unsafe fn GET_CHUNK_MAG(buf: *mut u8, chunk_rem: &mut u32, dist: u32) -> chunk_t {
-    let lut_rem: lut_rem_pair = perm_idx_lut[(dist - 3) as usize];
+unsafe fn GET_CHUNK_MAG(buf: *mut u8, chunk_rem: &mut usize, dist: usize) -> chunk_t {
+    let lut_rem: lut_rem_pair = perm_idx_lut[dist - 3];
     let perm: *const u8 = (&raw const permute_table.0 as *const u8).add(lut_rem.idx as usize);
-    *chunk_rem = lut_rem.remval as u32;
+    *chunk_rem = lut_rem.remval as usize;
 
     /* This version of table is only available on aarch64 */
     #[cfg(any(target_arch = "aarch64", target_arch = "arm64ec"))]
