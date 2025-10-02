@@ -188,4 +188,4 @@ unsafe fn HALFCHUNKCOPY(out: *mut u8, from: *const u8, len: c_uint) -> *mut u8 {
 chunkunroll_tpl!(#[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi2")] chunkunroll_avx512);
 chunkset_tpl!(true, #[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi2")] chunksize_avx512, CHUNKCOPY, chunkmemset_avx512, chunkmemset_safe_avx512,
               [2 => chunkmemset_2, 4 => chunkmemset_4, 8 => chunkmemset_8, 16 => chunkmemset_16], HALFCHUNKCOPY);
-inffast_tpl!($, true, #[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi2")] inflate_fast_avx512, CHUNKCOPY, chunkunroll_avx512, chunkmemset_avx512);
+inffast_tpl!($, true, #[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi2")] inflate_fast_avx512, chunksize_avx512, CHUNKCOPY, chunkunroll_avx512, chunkmemset_avx512);
