@@ -5,8 +5,6 @@
 use crate::deflate::deflate_state;
 #[cfg(feature = "disable_runtime_cpu_detection")]
 use crate::zlib::z_stream;
-#[cfg(feature = "disable_runtime_cpu_detection")]
-use core::ffi::c_uint;
 
 pub type adler32_func = unsafe fn(adler: u32, buf: *const u8, len: usize) -> u32;
 pub type adler32_copy_func = unsafe fn(adler: u32, dst: *mut u8, src: *const u8, len: usize) -> u32;
@@ -38,7 +36,7 @@ pub use crate::slide_hash_c::slide_hash_c;
 pub struct native_s {
     pub adler32: unsafe fn(adler: u32, buf: *const u8, len: usize) -> u32,
     pub adler32_copy: unsafe fn(adler: u32, dst: *mut u8, src: *const u8, len: usize) -> u32,
-    pub chunkmemset_safe: unsafe fn(out: *mut u8, from: *mut u8, len: c_uint, left: c_uint) -> *mut u8,
+    pub chunkmemset_safe: unsafe fn(out: *mut u8, from: *mut u8, len: usize, left: usize) -> *mut u8,
     pub compare256: unsafe fn(src0: *const u8, src1: *const u8) -> u32,
     pub crc32: unsafe fn(crc: u32, buf: *const u8, len: usize) -> u32,
     pub crc32_copy: unsafe fn(crc: u32, dst: *mut u8, src: *const u8, len: usize) -> u32,

@@ -103,33 +103,33 @@ unsafe fn storechunk(out: *mut u8, chunk: &mut chunk_t) {
  *         loadchunk and storechunk to ensure the result is correct.
  */
 #[inline]
-unsafe fn chunkcopy_rvv(mut out: *mut u8, mut from: *const u8, mut len: c_uint) -> *mut u8 {
+unsafe fn chunkcopy_rvv(mut out: *mut u8, mut from: *const u8, mut len: usize) -> *mut u8 {
     Assert!(len > 0, c"chunkcopy should never have a length 0");
-    let dist: isize = (out as isize).wrapping_sub(from as isize);
-    if dist < 0 || dist >= len as isize {
-        copy_nonoverlapping(from, out, len as usize);
-        out = out.add(len as usize);
-        from = from.add(len as usize);
+    let dist: usize = (out as usize).wrapping_sub(from as usize);
+    if (out as *const u8) < from || dist >= len {
+        copy_nonoverlapping(from, out, len);
+        out = out.add(len);
+        from = from.add(len);
         return out;
     }
 
-    let align: i32 = ((len as usize - 1) % size_of::<chunk_t>() + 1) as i32;
+    let align: usize = (len - 1) % size_of::<chunk_t>() + 1;
     copy(from, out, size_of::<chunk_t>());
-    out = out.add(align as usize);
-    from = from.add(align as usize);
-    len -= align as c_uint;
+    out = out.add(align);
+    from = from.add(align);
+    len -= align;
 
-    let vl: usize = (dist as usize / size_of::<chunk_t>()) * size_of::<chunk_t>();
-    while len as isize > dist {
+    let vl: usize = (dist / size_of::<chunk_t>()) * size_of::<chunk_t>();
+    while len > dist {
         copy_nonoverlapping(from, out, vl);
         out = out.add(vl);
         from = from.add(vl);
-        len -= vl as c_uint;
+        len -= vl;
     }
 
     if len > 0 {
-        copy_nonoverlapping(from, out, len as usize);
-        out = out.add(len as usize);
+        copy_nonoverlapping(from, out, len);
+        out = out.add(len);
     }
     out
 }

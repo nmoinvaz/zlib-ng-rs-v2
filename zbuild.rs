@@ -40,6 +40,12 @@ macro_rules! MAX {
         if $a < $b { $b } else { $a }
     };
 }
+/* Absolute value of a. */
+macro_rules! ABS {
+    ($a:expr) => {
+        if $a < 0 { -$a } else { $a }
+    };
+}
 /* Ignore unused variable warning */
 macro_rules! Z_UNUSED {
     ($var:expr) => {

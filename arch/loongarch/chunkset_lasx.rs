@@ -66,14 +66,14 @@ unsafe fn storechunk(out: *mut u8, chunk: &mut chunk_t) {
 
 #[inline]
 #[target_feature(enable = "lasx")]
-unsafe fn GET_CHUNK_MAG(buf: *mut u8, chunk_rem: &mut u32, dist: u32) -> chunk_t {
-    let lut_rem: lut_rem_pair = perm_idx_lut[(dist - 3) as usize];
+unsafe fn GET_CHUNK_MAG(buf: *mut u8, chunk_rem: &mut usize, dist: usize) -> chunk_t {
+    let lut_rem: lut_rem_pair = perm_idx_lut[dist - 3];
     let permute_table_idx: *const u8 = (&raw const permute_table.0 as *const u8).add(lut_rem.idx as usize);
     let mut ret_vec: chunk_t = [0; 32];
     /* While technically we only need to read 4 or 8 bytes into this vector register for a lot of cases, GCC is
      * compiling this to a shared load for all branches, preferring the simpler code.  Given that the buf value isn't in
      * GPRs to begin with the 256 bit load is _probably_ just as inexpensive */
-    *chunk_rem = lut_rem.remval as u32;
+    *chunk_rem = lut_rem.remval as usize;
 
     if dist < 16 {
         /* This simpler case still requires us to shuffle in 128 bit lanes, so we must apply a static offset after
@@ -148,10 +148,10 @@ unsafe fn halfchunk2whole(chunk: &mut halfchunk_t) -> chunk_t {
 
 #[inline]
 #[target_feature(enable = "lasx")]
-unsafe fn GET_HALFCHUNK_MAG(buf: *mut u8, chunk_rem: &mut u32, dist: u32) -> halfchunk_t {
-    let lut_rem: lut_rem_pair = perm_idx_lut[(dist - 3) as usize];
+unsafe fn GET_HALFCHUNK_MAG(buf: *mut u8, chunk_rem: &mut usize, dist: usize) -> halfchunk_t {
+    let lut_rem: lut_rem_pair = perm_idx_lut[dist - 3];
     let mut ret_vec: halfchunk_t = [0; 16];
-    *chunk_rem = half_rem_vals[(dist - 3) as usize] as u32;
+    *chunk_rem = half_rem_vals[dist - 3] as usize;
 
     asm!(
         "vld $vr0, {buf}, 0",

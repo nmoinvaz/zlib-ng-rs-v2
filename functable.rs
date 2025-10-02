@@ -17,7 +17,7 @@ use crate::deflate::*;
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
 use crate::zlib::{Z_OK, z_stream};
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
-use core::ffi::{c_int, c_uint};
+use core::ffi::c_int;
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
 use core::mem::MaybeUninit;
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
@@ -29,7 +29,7 @@ pub struct functable_s {
     pub force_init: unsafe fn() -> c_int,
     pub adler32: unsafe fn(adler: u32, buf: *const u8, len: usize) -> u32,
     pub adler32_copy: unsafe fn(adler: u32, dst: *mut u8, src: *const u8, len: usize) -> u32,
-    pub chunkmemset_safe: unsafe fn(out: *mut u8, from: *mut u8, len: c_uint, left: c_uint) -> *mut u8,
+    pub chunkmemset_safe: unsafe fn(out: *mut u8, from: *mut u8, len: usize, left: usize) -> *mut u8,
     pub compare256: unsafe fn(src0: *const u8, src1: *const u8) -> u32,
     pub crc32: unsafe fn(crc: u32, buf: *const u8, len: usize) -> u32,
     pub crc32_copy: unsafe fn(crc: u32, dst: *mut u8, src: *const u8, len: usize) -> u32,
@@ -403,7 +403,7 @@ unsafe fn adler32_copy_stub(adler: u32, dst: *mut u8, src: *const u8, len: usize
 }
 
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
-unsafe fn chunkmemset_safe_stub(out: *mut u8, from: *mut u8, len: c_uint, left: c_uint) -> *mut u8 {
+unsafe fn chunkmemset_safe_stub(out: *mut u8, from: *mut u8, len: usize, left: usize) -> *mut u8 {
     FUNCTABLE_INIT_ABORT!();
     (functable.chunkmemset_safe)(out, from, len, left)
 }
