@@ -24,7 +24,7 @@ pub use crate::compare256_c::compare256_c;
 pub use crate::crc32_braid_c::{crc32_braid, crc32_copy_braid};
 
 #[cfg(not(feature = "without_chorba"))]
-pub use crate::crc32_chorba_c::{crc32_chorba, crc32_chorba_118960_nondestructive, crc32_chorba_32768_nondestructive, crc32_chorba_small_nondestructive, crc32_chorba_small_nondestructive_32bit, crc32_copy_chorba};
+pub use crate::crc32_chorba_c::{crc32_chorba, crc32_copy_chorba};
 
 pub use crate::chunkset_c::inflate_fast_c;
 
