@@ -1,15 +1,13 @@
 use crate::arch_functions::crc32_braid;
-use crate::crc32::*;
-use crate::crc32_braid_p::{Z_WORD_FROM_LE, z_word_t};
 use crate::crc32_braid_tbl::crc_table;
-use crate::zbuild::OPTIMAL_CMP;
+use crate::crc32_chorba_p::*;
 #[cfg(target_os = "emscripten")]
 use crate::zutil_p::*;
 use core::ptr::copy_nonoverlapping;
 
 /* Implement Chorba algorithm from https://arxiv.org/abs/2412.16398 */
-const bitbuffer_size_bytes: usize = 16 * 1024 * size_of::<z_word_t>();
-const bitbuffer_size_zwords: usize = bitbuffer_size_bytes / size_of::<z_word_t>();
+const bitbuffer_size_bytes: usize = 16 * 1024 * size_of::<chorba_word_t>();
+const bitbuffer_size_zwords: usize = bitbuffer_size_bytes / size_of::<chorba_word_t>();
 const bitbuffer_size_qwords: usize = bitbuffer_size_bytes / size_of::<u64>();
 
 #[repr(align(16))]
@@ -31,80 +29,80 @@ struct aligned16<T>(T);
  * @note Requires minimum input size of 118960 + 512 bytes
  * @note Uses 128KB temporary buffer
  */
-pub unsafe fn crc32_chorba_118960_nondestructive(mut crc: u32, input: *const z_word_t, len: usize) -> u32 {
+pub unsafe fn crc32_chorba_118960_nondestructive(mut crc: u32, input: *const chorba_word_t, len: usize) -> u32 {
     #[cfg(target_os = "emscripten")]
-    let bitbuffer = &mut *(zng_alloc(bitbuffer_size_bytes) as *mut [z_word_t; bitbuffer_size_zwords]);
+    let bitbuffer = &mut *(zng_alloc(bitbuffer_size_bytes) as *mut [chorba_word_t; bitbuffer_size_zwords]);
     #[cfg(not(target_os = "emscripten"))]
-    let bitbuffer = &mut aligned16([0 as z_word_t; bitbuffer_size_zwords]).0;
+    let bitbuffer = &mut aligned16([0 as chorba_word_t; bitbuffer_size_zwords]).0;
 
     let mut i: usize = 0;
 
-    let mut next1: z_word_t = Z_WORD_FROM_LE!(!crc as z_word_t);
+    let mut next1: chorba_word_t = CHORBA_WORD_FROM_LE!(!crc as chorba_word_t);
 
-    let mut next2: z_word_t = 0;
-    let mut next3: z_word_t = 0;
-    let mut next4: z_word_t = 0;
-    let mut next5: z_word_t = 0;
-    let mut next6: z_word_t = 0;
-    let mut next7: z_word_t = 0;
-    let mut next8: z_word_t = 0;
-    let mut next9: z_word_t = 0;
-    let mut next10: z_word_t = 0;
-    let mut next11: z_word_t = 0;
-    let mut next12: z_word_t = 0;
-    let mut next13: z_word_t = 0;
-    let mut next14: z_word_t = 0;
-    let mut next15: z_word_t = 0;
-    let mut next16: z_word_t = 0;
-    let mut next17: z_word_t = 0;
-    let mut next18: z_word_t = 0;
-    let mut next19: z_word_t = 0;
-    let mut next20: z_word_t = 0;
-    let mut next21: z_word_t = 0;
-    let mut next22: z_word_t = 0;
+    let mut next2: chorba_word_t = 0;
+    let mut next3: chorba_word_t = 0;
+    let mut next4: chorba_word_t = 0;
+    let mut next5: chorba_word_t = 0;
+    let mut next6: chorba_word_t = 0;
+    let mut next7: chorba_word_t = 0;
+    let mut next8: chorba_word_t = 0;
+    let mut next9: chorba_word_t = 0;
+    let mut next10: chorba_word_t = 0;
+    let mut next11: chorba_word_t = 0;
+    let mut next12: chorba_word_t = 0;
+    let mut next13: chorba_word_t = 0;
+    let mut next14: chorba_word_t = 0;
+    let mut next15: chorba_word_t = 0;
+    let mut next16: chorba_word_t = 0;
+    let mut next17: chorba_word_t = 0;
+    let mut next18: chorba_word_t = 0;
+    let mut next19: chorba_word_t = 0;
+    let mut next20: chorba_word_t = 0;
+    let mut next21: chorba_word_t = 0;
+    let mut next22: chorba_word_t = 0;
     crc = 0;
 
     // do a first pass to zero out bitbuffer
-    while i < (14848 * size_of::<z_word_t>()) {
+    while i < (14848 * size_of::<chorba_word_t>()) {
         let (in1, in2, in3, in4, in5, in6, in7, in8);
         let (in9, in10, in11, in12, in13, in14, in15, in16);
         let (in17, in18, in19, in20, in21, in22, in23, in24);
         let (in25, in26, in27, in28, in29, in30, in31, in32);
-        let out_offset1: usize = ((i / size_of::<z_word_t>()) + 14848) % bitbuffer_size_zwords;
-        let out_offset2: usize = ((i / size_of::<z_word_t>()) + 14880) % bitbuffer_size_zwords;
+        let out_offset1: usize = ((i / size_of::<chorba_word_t>()) + 14848) % bitbuffer_size_zwords;
+        let out_offset2: usize = ((i / size_of::<chorba_word_t>()) + 14880) % bitbuffer_size_zwords;
 
-        in1 = *input.add(i / size_of::<z_word_t>() + 0) ^ next1;
-        in2 = *input.add(i / size_of::<z_word_t>() + 1) ^ next2;
-        in3 = *input.add(i / size_of::<z_word_t>() + 2) ^ next3;
-        in4 = *input.add(i / size_of::<z_word_t>() + 3) ^ next4;
-        in5 = *input.add(i / size_of::<z_word_t>() + 4) ^ next5;
-        in6 = *input.add(i / size_of::<z_word_t>() + 5) ^ next6;
-        in7 = *input.add(i / size_of::<z_word_t>() + 6) ^ next7;
-        in8 = *input.add(i / size_of::<z_word_t>() + 7) ^ next8 ^ in1;
-        in9 = *input.add(i / size_of::<z_word_t>() + 8) ^ next9 ^ in2;
-        in10 = *input.add(i / size_of::<z_word_t>() + 9) ^ next10 ^ in3;
-        in11 = *input.add(i / size_of::<z_word_t>() + 10) ^ next11 ^ in4;
-        in12 = *input.add(i / size_of::<z_word_t>() + 11) ^ next12 ^ in1 ^ in5;
-        in13 = *input.add(i / size_of::<z_word_t>() + 12) ^ next13 ^ in2 ^ in6;
-        in14 = *input.add(i / size_of::<z_word_t>() + 13) ^ next14 ^ in3 ^ in7;
-        in15 = *input.add(i / size_of::<z_word_t>() + 14) ^ next15 ^ in4 ^ in8;
-        in16 = *input.add(i / size_of::<z_word_t>() + 15) ^ next16 ^ in5 ^ in9;
-        in17 = *input.add(i / size_of::<z_word_t>() + 16) ^ next17 ^ in6 ^ in10;
-        in18 = *input.add(i / size_of::<z_word_t>() + 17) ^ next18 ^ in7 ^ in11;
-        in19 = *input.add(i / size_of::<z_word_t>() + 18) ^ next19 ^ in8 ^ in12;
-        in20 = *input.add(i / size_of::<z_word_t>() + 19) ^ next20 ^ in9 ^ in13;
-        in21 = *input.add(i / size_of::<z_word_t>() + 20) ^ next21 ^ in10 ^ in14;
-        in22 = *input.add(i / size_of::<z_word_t>() + 21) ^ next22 ^ in11 ^ in15;
-        in23 = *input.add(i / size_of::<z_word_t>() + 22) ^ in1 ^ in12 ^ in16;
-        in24 = *input.add(i / size_of::<z_word_t>() + 23) ^ in2 ^ in13 ^ in17;
-        in25 = *input.add(i / size_of::<z_word_t>() + 24) ^ in3 ^ in14 ^ in18;
-        in26 = *input.add(i / size_of::<z_word_t>() + 25) ^ in4 ^ in15 ^ in19;
-        in27 = *input.add(i / size_of::<z_word_t>() + 26) ^ in5 ^ in16 ^ in20;
-        in28 = *input.add(i / size_of::<z_word_t>() + 27) ^ in6 ^ in17 ^ in21;
-        in29 = *input.add(i / size_of::<z_word_t>() + 28) ^ in7 ^ in18 ^ in22;
-        in30 = *input.add(i / size_of::<z_word_t>() + 29) ^ in8 ^ in19 ^ in23;
-        in31 = *input.add(i / size_of::<z_word_t>() + 30) ^ in9 ^ in20 ^ in24;
-        in32 = *input.add(i / size_of::<z_word_t>() + 31) ^ in10 ^ in21 ^ in25;
+        in1 = *input.add(i / size_of::<chorba_word_t>() + 0) ^ next1;
+        in2 = *input.add(i / size_of::<chorba_word_t>() + 1) ^ next2;
+        in3 = *input.add(i / size_of::<chorba_word_t>() + 2) ^ next3;
+        in4 = *input.add(i / size_of::<chorba_word_t>() + 3) ^ next4;
+        in5 = *input.add(i / size_of::<chorba_word_t>() + 4) ^ next5;
+        in6 = *input.add(i / size_of::<chorba_word_t>() + 5) ^ next6;
+        in7 = *input.add(i / size_of::<chorba_word_t>() + 6) ^ next7;
+        in8 = *input.add(i / size_of::<chorba_word_t>() + 7) ^ next8 ^ in1;
+        in9 = *input.add(i / size_of::<chorba_word_t>() + 8) ^ next9 ^ in2;
+        in10 = *input.add(i / size_of::<chorba_word_t>() + 9) ^ next10 ^ in3;
+        in11 = *input.add(i / size_of::<chorba_word_t>() + 10) ^ next11 ^ in4;
+        in12 = *input.add(i / size_of::<chorba_word_t>() + 11) ^ next12 ^ in1 ^ in5;
+        in13 = *input.add(i / size_of::<chorba_word_t>() + 12) ^ next13 ^ in2 ^ in6;
+        in14 = *input.add(i / size_of::<chorba_word_t>() + 13) ^ next14 ^ in3 ^ in7;
+        in15 = *input.add(i / size_of::<chorba_word_t>() + 14) ^ next15 ^ in4 ^ in8;
+        in16 = *input.add(i / size_of::<chorba_word_t>() + 15) ^ next16 ^ in5 ^ in9;
+        in17 = *input.add(i / size_of::<chorba_word_t>() + 16) ^ next17 ^ in6 ^ in10;
+        in18 = *input.add(i / size_of::<chorba_word_t>() + 17) ^ next18 ^ in7 ^ in11;
+        in19 = *input.add(i / size_of::<chorba_word_t>() + 18) ^ next19 ^ in8 ^ in12;
+        in20 = *input.add(i / size_of::<chorba_word_t>() + 19) ^ next20 ^ in9 ^ in13;
+        in21 = *input.add(i / size_of::<chorba_word_t>() + 20) ^ next21 ^ in10 ^ in14;
+        in22 = *input.add(i / size_of::<chorba_word_t>() + 21) ^ next22 ^ in11 ^ in15;
+        in23 = *input.add(i / size_of::<chorba_word_t>() + 22) ^ in1 ^ in12 ^ in16;
+        in24 = *input.add(i / size_of::<chorba_word_t>() + 23) ^ in2 ^ in13 ^ in17;
+        in25 = *input.add(i / size_of::<chorba_word_t>() + 24) ^ in3 ^ in14 ^ in18;
+        in26 = *input.add(i / size_of::<chorba_word_t>() + 25) ^ in4 ^ in15 ^ in19;
+        in27 = *input.add(i / size_of::<chorba_word_t>() + 26) ^ in5 ^ in16 ^ in20;
+        in28 = *input.add(i / size_of::<chorba_word_t>() + 27) ^ in6 ^ in17 ^ in21;
+        in29 = *input.add(i / size_of::<chorba_word_t>() + 28) ^ in7 ^ in18 ^ in22;
+        in30 = *input.add(i / size_of::<chorba_word_t>() + 29) ^ in8 ^ in19 ^ in23;
+        in31 = *input.add(i / size_of::<chorba_word_t>() + 30) ^ in9 ^ in20 ^ in24;
+        in32 = *input.add(i / size_of::<chorba_word_t>() + 31) ^ in10 ^ in21 ^ in25;
 
         next1 = in11 ^ in22 ^ in26;
         next2 = in12 ^ in23 ^ in27;
@@ -161,51 +159,51 @@ pub unsafe fn crc32_chorba_118960_nondestructive(mut crc: u32, input: *const z_w
         bitbuffer[out_offset2 + 19] = in30;
         bitbuffer[out_offset2 + 20] = in31;
         bitbuffer[out_offset2 + 21] = in32;
-        i += 32 * size_of::<z_word_t>();
+        i += 32 * size_of::<chorba_word_t>();
     }
 
     // one intermediate pass where we pull half the values
-    while i < (14880 * size_of::<z_word_t>()) {
+    while i < (14880 * size_of::<chorba_word_t>()) {
         let (in1, in2, in3, in4, in5, in6, in7, in8);
         let (in9, in10, in11, in12, in13, in14, in15, in16);
         let (in17, in18, in19, in20, in21, in22, in23, in24);
         let (in25, in26, in27, in28, in29, in30, in31, in32);
-        let in_offset: usize = (i / size_of::<z_word_t>()) % bitbuffer_size_zwords;
-        let out_offset1: usize = ((i / size_of::<z_word_t>()) + 14848) % bitbuffer_size_zwords;
-        let out_offset2: usize = ((i / size_of::<z_word_t>()) + 14880) % bitbuffer_size_zwords;
+        let in_offset: usize = (i / size_of::<chorba_word_t>()) % bitbuffer_size_zwords;
+        let out_offset1: usize = ((i / size_of::<chorba_word_t>()) + 14848) % bitbuffer_size_zwords;
+        let out_offset2: usize = ((i / size_of::<chorba_word_t>()) + 14880) % bitbuffer_size_zwords;
 
-        in1 = *input.add(i / size_of::<z_word_t>() + 0) ^ next1;
-        in2 = *input.add(i / size_of::<z_word_t>() + 1) ^ next2;
-        in3 = *input.add(i / size_of::<z_word_t>() + 2) ^ next3;
-        in4 = *input.add(i / size_of::<z_word_t>() + 3) ^ next4;
-        in5 = *input.add(i / size_of::<z_word_t>() + 4) ^ next5;
-        in6 = *input.add(i / size_of::<z_word_t>() + 5) ^ next6;
-        in7 = *input.add(i / size_of::<z_word_t>() + 6) ^ next7;
-        in8 = *input.add(i / size_of::<z_word_t>() + 7) ^ next8 ^ in1;
-        in9 = *input.add(i / size_of::<z_word_t>() + 8) ^ next9 ^ in2;
-        in10 = *input.add(i / size_of::<z_word_t>() + 9) ^ next10 ^ in3;
-        in11 = *input.add(i / size_of::<z_word_t>() + 10) ^ next11 ^ in4;
-        in12 = *input.add(i / size_of::<z_word_t>() + 11) ^ next12 ^ in1 ^ in5;
-        in13 = *input.add(i / size_of::<z_word_t>() + 12) ^ next13 ^ in2 ^ in6;
-        in14 = *input.add(i / size_of::<z_word_t>() + 13) ^ next14 ^ in3 ^ in7;
-        in15 = *input.add(i / size_of::<z_word_t>() + 14) ^ next15 ^ in4 ^ in8;
-        in16 = *input.add(i / size_of::<z_word_t>() + 15) ^ next16 ^ in5 ^ in9;
-        in17 = *input.add(i / size_of::<z_word_t>() + 16) ^ next17 ^ in6 ^ in10;
-        in18 = *input.add(i / size_of::<z_word_t>() + 17) ^ next18 ^ in7 ^ in11;
-        in19 = *input.add(i / size_of::<z_word_t>() + 18) ^ next19 ^ in8 ^ in12;
-        in20 = *input.add(i / size_of::<z_word_t>() + 19) ^ next20 ^ in9 ^ in13;
-        in21 = *input.add(i / size_of::<z_word_t>() + 20) ^ next21 ^ in10 ^ in14;
-        in22 = *input.add(i / size_of::<z_word_t>() + 21) ^ next22 ^ in11 ^ in15;
-        in23 = *input.add(i / size_of::<z_word_t>() + 22) ^ in1 ^ in12 ^ in16 ^ bitbuffer[in_offset + 22];
-        in24 = *input.add(i / size_of::<z_word_t>() + 23) ^ in2 ^ in13 ^ in17 ^ bitbuffer[in_offset + 23];
-        in25 = *input.add(i / size_of::<z_word_t>() + 24) ^ in3 ^ in14 ^ in18 ^ bitbuffer[in_offset + 24];
-        in26 = *input.add(i / size_of::<z_word_t>() + 25) ^ in4 ^ in15 ^ in19 ^ bitbuffer[in_offset + 25];
-        in27 = *input.add(i / size_of::<z_word_t>() + 26) ^ in5 ^ in16 ^ in20 ^ bitbuffer[in_offset + 26];
-        in28 = *input.add(i / size_of::<z_word_t>() + 27) ^ in6 ^ in17 ^ in21 ^ bitbuffer[in_offset + 27];
-        in29 = *input.add(i / size_of::<z_word_t>() + 28) ^ in7 ^ in18 ^ in22 ^ bitbuffer[in_offset + 28];
-        in30 = *input.add(i / size_of::<z_word_t>() + 29) ^ in8 ^ in19 ^ in23 ^ bitbuffer[in_offset + 29];
-        in31 = *input.add(i / size_of::<z_word_t>() + 30) ^ in9 ^ in20 ^ in24 ^ bitbuffer[in_offset + 30];
-        in32 = *input.add(i / size_of::<z_word_t>() + 31) ^ in10 ^ in21 ^ in25 ^ bitbuffer[in_offset + 31];
+        in1 = *input.add(i / size_of::<chorba_word_t>() + 0) ^ next1;
+        in2 = *input.add(i / size_of::<chorba_word_t>() + 1) ^ next2;
+        in3 = *input.add(i / size_of::<chorba_word_t>() + 2) ^ next3;
+        in4 = *input.add(i / size_of::<chorba_word_t>() + 3) ^ next4;
+        in5 = *input.add(i / size_of::<chorba_word_t>() + 4) ^ next5;
+        in6 = *input.add(i / size_of::<chorba_word_t>() + 5) ^ next6;
+        in7 = *input.add(i / size_of::<chorba_word_t>() + 6) ^ next7;
+        in8 = *input.add(i / size_of::<chorba_word_t>() + 7) ^ next8 ^ in1;
+        in9 = *input.add(i / size_of::<chorba_word_t>() + 8) ^ next9 ^ in2;
+        in10 = *input.add(i / size_of::<chorba_word_t>() + 9) ^ next10 ^ in3;
+        in11 = *input.add(i / size_of::<chorba_word_t>() + 10) ^ next11 ^ in4;
+        in12 = *input.add(i / size_of::<chorba_word_t>() + 11) ^ next12 ^ in1 ^ in5;
+        in13 = *input.add(i / size_of::<chorba_word_t>() + 12) ^ next13 ^ in2 ^ in6;
+        in14 = *input.add(i / size_of::<chorba_word_t>() + 13) ^ next14 ^ in3 ^ in7;
+        in15 = *input.add(i / size_of::<chorba_word_t>() + 14) ^ next15 ^ in4 ^ in8;
+        in16 = *input.add(i / size_of::<chorba_word_t>() + 15) ^ next16 ^ in5 ^ in9;
+        in17 = *input.add(i / size_of::<chorba_word_t>() + 16) ^ next17 ^ in6 ^ in10;
+        in18 = *input.add(i / size_of::<chorba_word_t>() + 17) ^ next18 ^ in7 ^ in11;
+        in19 = *input.add(i / size_of::<chorba_word_t>() + 18) ^ next19 ^ in8 ^ in12;
+        in20 = *input.add(i / size_of::<chorba_word_t>() + 19) ^ next20 ^ in9 ^ in13;
+        in21 = *input.add(i / size_of::<chorba_word_t>() + 20) ^ next21 ^ in10 ^ in14;
+        in22 = *input.add(i / size_of::<chorba_word_t>() + 21) ^ next22 ^ in11 ^ in15;
+        in23 = *input.add(i / size_of::<chorba_word_t>() + 22) ^ in1 ^ in12 ^ in16 ^ bitbuffer[in_offset + 22];
+        in24 = *input.add(i / size_of::<chorba_word_t>() + 23) ^ in2 ^ in13 ^ in17 ^ bitbuffer[in_offset + 23];
+        in25 = *input.add(i / size_of::<chorba_word_t>() + 24) ^ in3 ^ in14 ^ in18 ^ bitbuffer[in_offset + 24];
+        in26 = *input.add(i / size_of::<chorba_word_t>() + 25) ^ in4 ^ in15 ^ in19 ^ bitbuffer[in_offset + 25];
+        in27 = *input.add(i / size_of::<chorba_word_t>() + 26) ^ in5 ^ in16 ^ in20 ^ bitbuffer[in_offset + 26];
+        in28 = *input.add(i / size_of::<chorba_word_t>() + 27) ^ in6 ^ in17 ^ in21 ^ bitbuffer[in_offset + 27];
+        in29 = *input.add(i / size_of::<chorba_word_t>() + 28) ^ in7 ^ in18 ^ in22 ^ bitbuffer[in_offset + 28];
+        in30 = *input.add(i / size_of::<chorba_word_t>() + 29) ^ in8 ^ in19 ^ in23 ^ bitbuffer[in_offset + 29];
+        in31 = *input.add(i / size_of::<chorba_word_t>() + 30) ^ in9 ^ in20 ^ in24 ^ bitbuffer[in_offset + 30];
+        in32 = *input.add(i / size_of::<chorba_word_t>() + 31) ^ in10 ^ in21 ^ in25 ^ bitbuffer[in_offset + 31];
 
         next1 = in11 ^ in22 ^ in26;
         next2 = in12 ^ in23 ^ in27;
@@ -262,50 +260,50 @@ pub unsafe fn crc32_chorba_118960_nondestructive(mut crc: u32, input: *const z_w
         bitbuffer[out_offset2 + 19] = in30;
         bitbuffer[out_offset2 + 20] = in31;
         bitbuffer[out_offset2 + 21] = in32;
-        i += 32 * size_of::<z_word_t>();
+        i += 32 * size_of::<chorba_word_t>();
     }
 
-    while (i + (14870 + 64) * size_of::<z_word_t>()) < len {
+    while (i + (14870 + 64) * size_of::<chorba_word_t>()) < len {
         let (in1, in2, in3, in4, in5, in6, in7, in8);
         let (in9, in10, in11, in12, in13, in14, in15, in16);
         let (in17, in18, in19, in20, in21, in22, in23, in24);
         let (in25, in26, in27, in28, in29, in30, in31, in32);
-        let in_offset: usize = (i / size_of::<z_word_t>()) % bitbuffer_size_zwords;
-        let out_offset1: usize = ((i / size_of::<z_word_t>()) + 14848) % bitbuffer_size_zwords;
-        let out_offset2: usize = ((i / size_of::<z_word_t>()) + 14880) % bitbuffer_size_zwords;
+        let in_offset: usize = (i / size_of::<chorba_word_t>()) % bitbuffer_size_zwords;
+        let out_offset1: usize = ((i / size_of::<chorba_word_t>()) + 14848) % bitbuffer_size_zwords;
+        let out_offset2: usize = ((i / size_of::<chorba_word_t>()) + 14880) % bitbuffer_size_zwords;
 
-        in1 = *input.add(i / size_of::<z_word_t>() + 0) ^ next1 ^ bitbuffer[in_offset + 0];
-        in2 = *input.add(i / size_of::<z_word_t>() + 1) ^ next2 ^ bitbuffer[in_offset + 1];
-        in3 = *input.add(i / size_of::<z_word_t>() + 2) ^ next3 ^ bitbuffer[in_offset + 2];
-        in4 = *input.add(i / size_of::<z_word_t>() + 3) ^ next4 ^ bitbuffer[in_offset + 3];
-        in5 = *input.add(i / size_of::<z_word_t>() + 4) ^ next5 ^ bitbuffer[in_offset + 4];
-        in6 = *input.add(i / size_of::<z_word_t>() + 5) ^ next6 ^ bitbuffer[in_offset + 5];
-        in7 = *input.add(i / size_of::<z_word_t>() + 6) ^ next7 ^ bitbuffer[in_offset + 6];
-        in8 = *input.add(i / size_of::<z_word_t>() + 7) ^ next8 ^ in1 ^ bitbuffer[in_offset + 7];
-        in9 = *input.add(i / size_of::<z_word_t>() + 8) ^ next9 ^ in2 ^ bitbuffer[in_offset + 8];
-        in10 = *input.add(i / size_of::<z_word_t>() + 9) ^ next10 ^ in3 ^ bitbuffer[in_offset + 9];
-        in11 = *input.add(i / size_of::<z_word_t>() + 10) ^ next11 ^ in4 ^ bitbuffer[in_offset + 10];
-        in12 = *input.add(i / size_of::<z_word_t>() + 11) ^ next12 ^ in1 ^ in5 ^ bitbuffer[in_offset + 11];
-        in13 = *input.add(i / size_of::<z_word_t>() + 12) ^ next13 ^ in2 ^ in6 ^ bitbuffer[in_offset + 12];
-        in14 = *input.add(i / size_of::<z_word_t>() + 13) ^ next14 ^ in3 ^ in7 ^ bitbuffer[in_offset + 13];
-        in15 = *input.add(i / size_of::<z_word_t>() + 14) ^ next15 ^ in4 ^ in8 ^ bitbuffer[in_offset + 14];
-        in16 = *input.add(i / size_of::<z_word_t>() + 15) ^ next16 ^ in5 ^ in9 ^ bitbuffer[in_offset + 15];
-        in17 = *input.add(i / size_of::<z_word_t>() + 16) ^ next17 ^ in6 ^ in10 ^ bitbuffer[in_offset + 16];
-        in18 = *input.add(i / size_of::<z_word_t>() + 17) ^ next18 ^ in7 ^ in11 ^ bitbuffer[in_offset + 17];
-        in19 = *input.add(i / size_of::<z_word_t>() + 18) ^ next19 ^ in8 ^ in12 ^ bitbuffer[in_offset + 18];
-        in20 = *input.add(i / size_of::<z_word_t>() + 19) ^ next20 ^ in9 ^ in13 ^ bitbuffer[in_offset + 19];
-        in21 = *input.add(i / size_of::<z_word_t>() + 20) ^ next21 ^ in10 ^ in14 ^ bitbuffer[in_offset + 20];
-        in22 = *input.add(i / size_of::<z_word_t>() + 21) ^ next22 ^ in11 ^ in15 ^ bitbuffer[in_offset + 21];
-        in23 = *input.add(i / size_of::<z_word_t>() + 22) ^ in1 ^ in12 ^ in16 ^ bitbuffer[in_offset + 22];
-        in24 = *input.add(i / size_of::<z_word_t>() + 23) ^ in2 ^ in13 ^ in17 ^ bitbuffer[in_offset + 23];
-        in25 = *input.add(i / size_of::<z_word_t>() + 24) ^ in3 ^ in14 ^ in18 ^ bitbuffer[in_offset + 24];
-        in26 = *input.add(i / size_of::<z_word_t>() + 25) ^ in4 ^ in15 ^ in19 ^ bitbuffer[in_offset + 25];
-        in27 = *input.add(i / size_of::<z_word_t>() + 26) ^ in5 ^ in16 ^ in20 ^ bitbuffer[in_offset + 26];
-        in28 = *input.add(i / size_of::<z_word_t>() + 27) ^ in6 ^ in17 ^ in21 ^ bitbuffer[in_offset + 27];
-        in29 = *input.add(i / size_of::<z_word_t>() + 28) ^ in7 ^ in18 ^ in22 ^ bitbuffer[in_offset + 28];
-        in30 = *input.add(i / size_of::<z_word_t>() + 29) ^ in8 ^ in19 ^ in23 ^ bitbuffer[in_offset + 29];
-        in31 = *input.add(i / size_of::<z_word_t>() + 30) ^ in9 ^ in20 ^ in24 ^ bitbuffer[in_offset + 30];
-        in32 = *input.add(i / size_of::<z_word_t>() + 31) ^ in10 ^ in21 ^ in25 ^ bitbuffer[in_offset + 31];
+        in1 = *input.add(i / size_of::<chorba_word_t>() + 0) ^ next1 ^ bitbuffer[in_offset + 0];
+        in2 = *input.add(i / size_of::<chorba_word_t>() + 1) ^ next2 ^ bitbuffer[in_offset + 1];
+        in3 = *input.add(i / size_of::<chorba_word_t>() + 2) ^ next3 ^ bitbuffer[in_offset + 2];
+        in4 = *input.add(i / size_of::<chorba_word_t>() + 3) ^ next4 ^ bitbuffer[in_offset + 3];
+        in5 = *input.add(i / size_of::<chorba_word_t>() + 4) ^ next5 ^ bitbuffer[in_offset + 4];
+        in6 = *input.add(i / size_of::<chorba_word_t>() + 5) ^ next6 ^ bitbuffer[in_offset + 5];
+        in7 = *input.add(i / size_of::<chorba_word_t>() + 6) ^ next7 ^ bitbuffer[in_offset + 6];
+        in8 = *input.add(i / size_of::<chorba_word_t>() + 7) ^ next8 ^ in1 ^ bitbuffer[in_offset + 7];
+        in9 = *input.add(i / size_of::<chorba_word_t>() + 8) ^ next9 ^ in2 ^ bitbuffer[in_offset + 8];
+        in10 = *input.add(i / size_of::<chorba_word_t>() + 9) ^ next10 ^ in3 ^ bitbuffer[in_offset + 9];
+        in11 = *input.add(i / size_of::<chorba_word_t>() + 10) ^ next11 ^ in4 ^ bitbuffer[in_offset + 10];
+        in12 = *input.add(i / size_of::<chorba_word_t>() + 11) ^ next12 ^ in1 ^ in5 ^ bitbuffer[in_offset + 11];
+        in13 = *input.add(i / size_of::<chorba_word_t>() + 12) ^ next13 ^ in2 ^ in6 ^ bitbuffer[in_offset + 12];
+        in14 = *input.add(i / size_of::<chorba_word_t>() + 13) ^ next14 ^ in3 ^ in7 ^ bitbuffer[in_offset + 13];
+        in15 = *input.add(i / size_of::<chorba_word_t>() + 14) ^ next15 ^ in4 ^ in8 ^ bitbuffer[in_offset + 14];
+        in16 = *input.add(i / size_of::<chorba_word_t>() + 15) ^ next16 ^ in5 ^ in9 ^ bitbuffer[in_offset + 15];
+        in17 = *input.add(i / size_of::<chorba_word_t>() + 16) ^ next17 ^ in6 ^ in10 ^ bitbuffer[in_offset + 16];
+        in18 = *input.add(i / size_of::<chorba_word_t>() + 17) ^ next18 ^ in7 ^ in11 ^ bitbuffer[in_offset + 17];
+        in19 = *input.add(i / size_of::<chorba_word_t>() + 18) ^ next19 ^ in8 ^ in12 ^ bitbuffer[in_offset + 18];
+        in20 = *input.add(i / size_of::<chorba_word_t>() + 19) ^ next20 ^ in9 ^ in13 ^ bitbuffer[in_offset + 19];
+        in21 = *input.add(i / size_of::<chorba_word_t>() + 20) ^ next21 ^ in10 ^ in14 ^ bitbuffer[in_offset + 20];
+        in22 = *input.add(i / size_of::<chorba_word_t>() + 21) ^ next22 ^ in11 ^ in15 ^ bitbuffer[in_offset + 21];
+        in23 = *input.add(i / size_of::<chorba_word_t>() + 22) ^ in1 ^ in12 ^ in16 ^ bitbuffer[in_offset + 22];
+        in24 = *input.add(i / size_of::<chorba_word_t>() + 23) ^ in2 ^ in13 ^ in17 ^ bitbuffer[in_offset + 23];
+        in25 = *input.add(i / size_of::<chorba_word_t>() + 24) ^ in3 ^ in14 ^ in18 ^ bitbuffer[in_offset + 24];
+        in26 = *input.add(i / size_of::<chorba_word_t>() + 25) ^ in4 ^ in15 ^ in19 ^ bitbuffer[in_offset + 25];
+        in27 = *input.add(i / size_of::<chorba_word_t>() + 26) ^ in5 ^ in16 ^ in20 ^ bitbuffer[in_offset + 26];
+        in28 = *input.add(i / size_of::<chorba_word_t>() + 27) ^ in6 ^ in17 ^ in21 ^ bitbuffer[in_offset + 27];
+        in29 = *input.add(i / size_of::<chorba_word_t>() + 28) ^ in7 ^ in18 ^ in22 ^ bitbuffer[in_offset + 28];
+        in30 = *input.add(i / size_of::<chorba_word_t>() + 29) ^ in8 ^ in19 ^ in23 ^ bitbuffer[in_offset + 29];
+        in31 = *input.add(i / size_of::<chorba_word_t>() + 30) ^ in9 ^ in20 ^ in24 ^ bitbuffer[in_offset + 30];
+        in32 = *input.add(i / size_of::<chorba_word_t>() + 31) ^ in10 ^ in21 ^ in25 ^ bitbuffer[in_offset + 31];
 
         next1 = in11 ^ in22 ^ in26;
         next2 = in12 ^ in23 ^ in27;
@@ -362,34 +360,34 @@ pub unsafe fn crc32_chorba_118960_nondestructive(mut crc: u32, input: *const z_w
         bitbuffer[out_offset2 + 19] = in30;
         bitbuffer[out_offset2 + 20] = in31;
         bitbuffer[out_offset2 + 21] = in32;
-        i += 32 * size_of::<z_word_t>();
+        i += 32 * size_of::<chorba_word_t>();
     }
 
-    bitbuffer[(i / size_of::<z_word_t>() + 0) % bitbuffer_size_zwords] ^= next1;
-    bitbuffer[(i / size_of::<z_word_t>() + 1) % bitbuffer_size_zwords] ^= next2;
-    bitbuffer[(i / size_of::<z_word_t>() + 2) % bitbuffer_size_zwords] ^= next3;
-    bitbuffer[(i / size_of::<z_word_t>() + 3) % bitbuffer_size_zwords] ^= next4;
-    bitbuffer[(i / size_of::<z_word_t>() + 4) % bitbuffer_size_zwords] ^= next5;
-    bitbuffer[(i / size_of::<z_word_t>() + 5) % bitbuffer_size_zwords] ^= next6;
-    bitbuffer[(i / size_of::<z_word_t>() + 6) % bitbuffer_size_zwords] ^= next7;
-    bitbuffer[(i / size_of::<z_word_t>() + 7) % bitbuffer_size_zwords] ^= next8;
-    bitbuffer[(i / size_of::<z_word_t>() + 8) % bitbuffer_size_zwords] ^= next9;
-    bitbuffer[(i / size_of::<z_word_t>() + 9) % bitbuffer_size_zwords] ^= next10;
-    bitbuffer[(i / size_of::<z_word_t>() + 10) % bitbuffer_size_zwords] ^= next11;
-    bitbuffer[(i / size_of::<z_word_t>() + 11) % bitbuffer_size_zwords] ^= next12;
-    bitbuffer[(i / size_of::<z_word_t>() + 12) % bitbuffer_size_zwords] ^= next13;
-    bitbuffer[(i / size_of::<z_word_t>() + 13) % bitbuffer_size_zwords] ^= next14;
-    bitbuffer[(i / size_of::<z_word_t>() + 14) % bitbuffer_size_zwords] ^= next15;
-    bitbuffer[(i / size_of::<z_word_t>() + 15) % bitbuffer_size_zwords] ^= next16;
-    bitbuffer[(i / size_of::<z_word_t>() + 16) % bitbuffer_size_zwords] ^= next17;
-    bitbuffer[(i / size_of::<z_word_t>() + 17) % bitbuffer_size_zwords] ^= next18;
-    bitbuffer[(i / size_of::<z_word_t>() + 18) % bitbuffer_size_zwords] ^= next19;
-    bitbuffer[(i / size_of::<z_word_t>() + 19) % bitbuffer_size_zwords] ^= next20;
-    bitbuffer[(i / size_of::<z_word_t>() + 20) % bitbuffer_size_zwords] ^= next21;
-    bitbuffer[(i / size_of::<z_word_t>() + 21) % bitbuffer_size_zwords] ^= next22;
+    bitbuffer[(i / size_of::<chorba_word_t>() + 0) % bitbuffer_size_zwords] ^= next1;
+    bitbuffer[(i / size_of::<chorba_word_t>() + 1) % bitbuffer_size_zwords] ^= next2;
+    bitbuffer[(i / size_of::<chorba_word_t>() + 2) % bitbuffer_size_zwords] ^= next3;
+    bitbuffer[(i / size_of::<chorba_word_t>() + 3) % bitbuffer_size_zwords] ^= next4;
+    bitbuffer[(i / size_of::<chorba_word_t>() + 4) % bitbuffer_size_zwords] ^= next5;
+    bitbuffer[(i / size_of::<chorba_word_t>() + 5) % bitbuffer_size_zwords] ^= next6;
+    bitbuffer[(i / size_of::<chorba_word_t>() + 6) % bitbuffer_size_zwords] ^= next7;
+    bitbuffer[(i / size_of::<chorba_word_t>() + 7) % bitbuffer_size_zwords] ^= next8;
+    bitbuffer[(i / size_of::<chorba_word_t>() + 8) % bitbuffer_size_zwords] ^= next9;
+    bitbuffer[(i / size_of::<chorba_word_t>() + 9) % bitbuffer_size_zwords] ^= next10;
+    bitbuffer[(i / size_of::<chorba_word_t>() + 10) % bitbuffer_size_zwords] ^= next11;
+    bitbuffer[(i / size_of::<chorba_word_t>() + 11) % bitbuffer_size_zwords] ^= next12;
+    bitbuffer[(i / size_of::<chorba_word_t>() + 12) % bitbuffer_size_zwords] ^= next13;
+    bitbuffer[(i / size_of::<chorba_word_t>() + 13) % bitbuffer_size_zwords] ^= next14;
+    bitbuffer[(i / size_of::<chorba_word_t>() + 14) % bitbuffer_size_zwords] ^= next15;
+    bitbuffer[(i / size_of::<chorba_word_t>() + 15) % bitbuffer_size_zwords] ^= next16;
+    bitbuffer[(i / size_of::<chorba_word_t>() + 16) % bitbuffer_size_zwords] ^= next17;
+    bitbuffer[(i / size_of::<chorba_word_t>() + 17) % bitbuffer_size_zwords] ^= next18;
+    bitbuffer[(i / size_of::<chorba_word_t>() + 18) % bitbuffer_size_zwords] ^= next19;
+    bitbuffer[(i / size_of::<chorba_word_t>() + 19) % bitbuffer_size_zwords] ^= next20;
+    bitbuffer[(i / size_of::<chorba_word_t>() + 20) % bitbuffer_size_zwords] ^= next21;
+    bitbuffer[(i / size_of::<chorba_word_t>() + 21) % bitbuffer_size_zwords] ^= next22;
 
     for j in 14870..14870 + 64 {
-        bitbuffer[(j + (i / size_of::<z_word_t>())) % bitbuffer_size_zwords] = 0;
+        bitbuffer[(j + (i / size_of::<chorba_word_t>())) % bitbuffer_size_zwords] = 0;
     }
 
     let mut next1_64: u64 = 0;
@@ -567,8 +565,8 @@ pub unsafe fn crc32_chorba_32768_nondestructive(mut crc: u32, input: *const u64,
         let out4: u64;
         let out5: u64;
 
-        in1 = *input.add(i / size_of::<z_word_t>()) ^ bitbuffer[i / size_of::<u64>()];
-        in2 = *input.add((i + 8) / size_of::<z_word_t>()) ^ bitbuffer[i / size_of::<u64>() + 1];
+        in1 = *input.add(i / size_of::<chorba_word_t>()) ^ bitbuffer[i / size_of::<u64>()];
+        in2 = *input.add((i + 8) / size_of::<chorba_word_t>()) ^ bitbuffer[i / size_of::<u64>() + 1];
         in1 = Z_U64_FROM_LE!(in1) ^ next1_64;
         in2 = Z_U64_FROM_LE!(in2) ^ next2_64;
 
@@ -582,8 +580,8 @@ pub unsafe fn crc32_chorba_32768_nondestructive(mut crc: u32, input: *const u64,
         b3 = (in2 >> 45) ^ (in2 << 44);
         b4 = in2 >> 20;
 
-        in3 = *input.add((i + 16) / size_of::<z_word_t>()) ^ bitbuffer[i / size_of::<u64>() + 2];
-        in4 = *input.add((i + 24) / size_of::<z_word_t>()) ^ bitbuffer[i / size_of::<u64>() + 3];
+        in3 = *input.add((i + 16) / size_of::<chorba_word_t>()) ^ bitbuffer[i / size_of::<u64>() + 2];
+        in4 = *input.add((i + 24) / size_of::<chorba_word_t>()) ^ bitbuffer[i / size_of::<u64>() + 3];
         in3 = Z_U64_FROM_LE!(in3) ^ next3_64 ^ a1;
         in4 = Z_U64_FROM_LE!(in4) ^ next4_64 ^ a2 ^ b1;
 
@@ -1244,9 +1242,9 @@ pub unsafe fn crc32_chorba(mut crc: u32, mut buf: *const u8, mut len: usize) -> 
         buf = buf.add(align_diff);
     }
     if len > CHORBA_LARGE_THRESHOLD {
-        return crc32_chorba_118960_nondestructive(crc, buf as *const z_word_t, len);
+        return crc32_chorba_118960_nondestructive(crc, buf as *const chorba_word_t, len);
     }
-    if OPTIMAL_CMP == 64 {
+    if CHORBA_W == 8 {
         if len > CHORBA_MEDIUM_LOWER_THRESHOLD && len <= CHORBA_MEDIUM_UPPER_THRESHOLD {
             return crc32_chorba_32768_nondestructive(crc, buf as *const u64, len);
         }
