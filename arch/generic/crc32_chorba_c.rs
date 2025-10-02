@@ -29,7 +29,9 @@ struct aligned16<T>(T);
  * @note Requires minimum input size of 118960 + 512 bytes
  * @note Uses 128KB temporary buffer
  */
-pub unsafe fn crc32_chorba_118960_nondestructive(mut crc: u32, input: *const chorba_word_t, len: usize) -> u32 {
+pub unsafe fn crc32_chorba_118960_nondestructive(mut crc: u32, buf: *const u8, len: usize) -> u32 {
+    /* The calling function ensured that this is aligned correctly */
+    let input: *const chorba_word_t = buf as *const chorba_word_t;
     #[cfg(target_os = "emscripten")]
     let bitbuffer = &mut *(zng_alloc(bitbuffer_size_bytes) as *mut [chorba_word_t; bitbuffer_size_zwords]);
     #[cfg(not(target_os = "emscripten"))]
@@ -398,7 +400,7 @@ pub unsafe fn crc32_chorba_118960_nondestructive(mut crc: u32, input: *const cho
     let mut r#final: [u64; 9] = [0; 9];
 
     let bitbuffer_qwords: *const u64 = bitbuffer.as_ptr() as *const u64;
-    let input_qwords: *const u64 = input as *const u64;
+    let input_qwords: *const u64 = buf as *const u64;
 
     while i + 72 < len {
         let mut in1: u64;
@@ -480,7 +482,9 @@ pub unsafe fn crc32_chorba_118960_nondestructive(mut crc: u32, input: *const cho
 }
 
 /* Implement Chorba algorithm from https://arxiv.org/abs/2412.16398 */
-pub unsafe fn crc32_chorba_32768_nondestructive(mut crc: u32, input: *const u64, len: usize) -> u32 {
+pub unsafe fn crc32_chorba_32768_nondestructive(mut crc: u32, buf: *const u8, len: usize) -> u32 {
+    /* The calling function ensured that this is aligned correctly */
+    let input: *const u64 = buf as *const u64;
     let mut bitbuffer: [u64; 32768 / size_of::<u64>()] = [0; 32768 / size_of::<u64>()];
     bitbuffer[0] = Z_U64_TO_LE!(!crc as u64);
 
@@ -627,7 +631,9 @@ pub unsafe fn crc32_chorba_32768_nondestructive(mut crc: u32, input: *const u64,
 }
 
 /* Implement Chorba algorithm from https://arxiv.org/abs/2412.16398 */
-pub unsafe fn crc32_chorba_small_nondestructive(mut crc: u32, input: *const u64, len: usize) -> u32 {
+pub unsafe fn crc32_chorba_small_nondestructive(mut crc: u32, buf: *const u8, len: usize) -> u32 {
+    /* The calling function ensured that this is aligned correctly */
+    let input: *const u64 = buf as *const u64;
     let mut r#final: [u64; 9] = [0; 9];
     let mut next1: u64 = !crc as u64;
     crc = 0;
@@ -1059,7 +1065,9 @@ pub unsafe fn crc32_chorba_small_nondestructive(mut crc: u32, input: *const u64,
     crc32_braid(!crc, r#final.as_ptr() as *const u8, len - i)
 }
 
-pub unsafe fn crc32_chorba_small_nondestructive_32bit(mut crc: u32, input: *const u32, len: usize) -> u32 {
+pub unsafe fn crc32_chorba_small_nondestructive_32bit(mut crc: u32, buf: *const u8, len: usize) -> u32 {
+    /* The calling function ensured that this is aligned correctly */
+    let input: *const u32 = buf as *const u32;
     let mut r#final: [u32; 20] = [0; 20];
 
     let mut next1: u32 = !crc;
@@ -1242,15 +1250,15 @@ pub unsafe fn crc32_chorba(mut crc: u32, mut buf: *const u8, mut len: usize) -> 
         buf = buf.add(align_diff);
     }
     if len > CHORBA_LARGE_THRESHOLD {
-        return crc32_chorba_118960_nondestructive(crc, buf as *const chorba_word_t, len);
+        return crc32_chorba_118960_nondestructive(crc, buf, len);
     }
     if CHORBA_W == 8 {
         if len > CHORBA_MEDIUM_LOWER_THRESHOLD && len <= CHORBA_MEDIUM_UPPER_THRESHOLD {
-            return crc32_chorba_32768_nondestructive(crc, buf as *const u64, len);
+            return crc32_chorba_32768_nondestructive(crc, buf, len);
         }
-        crc32_chorba_small_nondestructive(crc, buf as *const u64, len)
+        crc32_chorba_small_nondestructive(crc, buf, len)
     } else {
-        crc32_chorba_small_nondestructive_32bit(crc, buf as *const u32, len)
+        crc32_chorba_small_nondestructive_32bit(crc, buf, len)
     }
 }
 
