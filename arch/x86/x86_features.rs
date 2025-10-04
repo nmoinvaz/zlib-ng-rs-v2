@@ -21,6 +21,7 @@ use core::ffi::{c_int, c_uint};
 
 pub struct x86_cpu_features {
     pub has_avx2: c_int,
+    pub has_avx2vnni: c_int,
     pub has_avx512f: c_int,
     pub has_avx512dq: c_int,
     pub has_avx512bw: c_int,
@@ -88,6 +89,11 @@ pub unsafe fn x86_check_features(features: *mut x86_cpu_features) {
             (*features).has_avx512_common = ((*features).has_avx512f != 0 && (*features).has_avx512dq != 0 && (*features).has_avx512bw != 0 &&
                 (*features).has_avx512vl != 0 && (*features).has_bmi2 != 0) as c_int;
             (*features).has_avx512vnni = (ecx & 0x800) as c_int;
+        }
+
+        if (*features).has_os_save_ymm != 0 {
+            let CpuidResult { eax, .. } = __cpuid_count(7, 1);
+            (*features).has_avx2vnni = (eax & 0x10) as c_int;
         }
     }
 }
