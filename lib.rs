@@ -12,6 +12,9 @@ pub mod zutil;
 #[cfg(any(feature = "arm_crc32", feature = "arm_simd"))]
 #[path = "arch/arm/acle_intrins.rs"]
 mod acle_intrins;
+#[cfg(feature = "x86_avx2vnni")]
+#[path = "arch/x86/adler32_avx2_vnni.rs"]
+mod adler32_avx2_vnni;
 #[path = "arch/generic/adler32_c.rs"]
 mod adler32_c;
 #[cfg(feature = "loongarch_lasx")]

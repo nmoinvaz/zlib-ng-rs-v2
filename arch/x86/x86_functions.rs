@@ -54,6 +54,9 @@ pub use crate::compare256_avx512::{compare256_avx512, longest_match_avx512, long
 pub use crate::adler32_avx512_vnni::adler32_avx512_vnni;
 #[cfg(feature = "x86_avx512vnni")]
 pub use crate::adler32_avx512_vnni::adler32_copy_avx512_vnni;
+#[cfg(feature = "x86_avx2vnni")]
+pub use crate::adler32_avx2_vnni::adler32_avx2_vnni;
+//pub use crate::adler32_avx2_vnni::adler32_copy_avx2_vnni;
 #[cfg(feature = "x86_pclmulqdq_crc")]
 pub use crate::crc32_pclmulqdq::{crc32_copy_pclmulqdq, crc32_pclmulqdq};
 #[cfg(feature = "x86_vpclmulqdq_avx2")]
@@ -117,6 +120,11 @@ pub const native: crate::generic_functions::native_s = {
         ft.longest_match = longest_match_avx2;
         ft.longest_match_roll = longest_match_roll_avx2;
         ft.slide_hash = slide_hash_avx2;
+    }
+    // X86 - AVX2 (VNNI)
+    #[cfg(all(feature = "x86_avx2vnni", target_feature = "avxvnni"))]
+    {
+        ft.adler32 = adler32_avx2_vnni;
     }
     // X86 - AVX512 (F,DQ,BW,Vl)
     #[cfg(feature = "x86_avx512")]

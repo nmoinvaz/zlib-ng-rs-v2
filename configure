@@ -463,6 +463,30 @@ EOF
   fi
 }
 
+check_avx2vnni_intrinsics() {
+  # Check whether compiler supports AVX2-VNNI intrinsics
+  cat > ztest$$.rs <<EOF
+#[cfg(target_arch = "x86")]
+use std::arch::x86::*;
+#[cfg(target_arch = "x86_64")]
+use std::arch::x86_64::*;
+#[target_feature(enable = "avx2,avxvnni,bmi1,bmi2")]
+#[no_mangle]
+pub fn f() -> __m256i {
+    let z256 = _mm256_setzero_si256();
+    _mm256_dpbusd_avx_epi32(z256, z256, z256)
+}
+fn main() {}
+EOF
+  if try ${RUSTC-rustc} ztest$$.rs; then
+    echo "Checking for AVX2VNNI intrinsics ... Yes." | tee -a configure.log
+    HAVE_AVX2VNNI_INTRIN=1
+  else
+    echo "Checking for AVX2VNNI intrinsics ... No." | tee -a configure.log
+    HAVE_AVX2VNNI_INTRIN=0
+  fi
+}
+
 check_avx512vnni_intrinsics() {
   # Check whether compiler supports AVX512-VNNI intrinsics
   cat > ztest$$.rs <<EOF
@@ -1102,6 +1126,12 @@ i386 | i486 | i586 | i686 | amd64 | x86_64)
 
     if test $HAVE_AVX2_INTRIN -eq 1; then
       CARGOFLAGS="$CARGOFLAGS --features x86_avx2"
+    fi
+
+    check_avx2vnni_intrinsics
+
+    if test $HAVE_AVX2VNNI_INTRIN -eq 1; then
+      CARGOFLAGS="$CARGOFLAGS --features x86_avx2vnni"
     fi
 
     check_avx512_intrinsics

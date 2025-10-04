@@ -234,6 +234,11 @@ unsafe fn init_functable() -> c_int {
         }
         ft.slide_hash = slide_hash_avx2;
     }
+    #[cfg(feature = "x86_avx2vnni")]
+    if cf.x86.has_avx2vnni != 0 {
+        ft.adler32 = adler32_avx2_vnni;
+        //ft.adler32_copy = adler32_copy_avx2_vnni;
+    }
     // X86 - AVX512 (F,DQ,BW,Vl)
     #[cfg(feature = "x86_avx512")]
     if X86_AVX512_NATIVE || cf.x86.has_avx512_common != 0 {
