@@ -28,6 +28,15 @@ struct slide_hash {
 }
 
 impl Fixture for slide_hash {
+    /**
+     * @brief Prepare the benchmark fixture by allocating and initializing working data.
+     *
+     * Allocates two 64-byte-aligned arrays of `u16` (one of size HASH_SIZE, one of size MAX_RANDOM_INTS),
+     * fills them with pseudorandom `u16` values, allocates a `deflate_state` structure, and sets
+     * its `head` and `prev` pointers to the allocated arrays.
+     *
+     * @param state Benchmark-provided state object from Google Benchmark (supplied by the framework).
+     */
     unsafe fn new(state: &State) -> Self {
         let l0 = zng_alloc_aligned((HASH_SIZE as usize * size_of::<u16>()) as u32, 64) as *mut u16;
 
