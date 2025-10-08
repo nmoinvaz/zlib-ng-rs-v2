@@ -52,14 +52,14 @@ jobs:
 
     steps:
     - name: Checkout repository
-      uses: actions/checkout@v4
+      uses: actions/checkout@v5
       with:
         show-progress: 'false'
         # The commit message names the C headers that fit
         fetch-depth: 50
 
     - name: Checkout test corpora
-      uses: actions/checkout@v4
+      uses: actions/checkout@v5
       with:
         repository: zlib-ng/corpora
         path: test/data/corpora
@@ -150,7 +150,7 @@ jobs:
     if: cancelled() == false
     steps:
     - name: Checkout repository
-      uses: actions/checkout@v4
+      uses: actions/checkout@v5
       with:
         show-progress: false
         # The commit message names the C headers that fit
