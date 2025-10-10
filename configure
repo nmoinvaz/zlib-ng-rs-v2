@@ -1047,6 +1047,14 @@ if test $without_new_strategies -eq 1; then
   CARGOFLAGS="$CARGOFLAGS --features no_quick_strategy,no_medium_strategy"
 fi
 
+# CMake can exclude building some of the generic fallback functions,
+# configure does not have the detection code to do so.
+CARGOFLAGS="$CARGOFLAGS --features with_all_fallbacks"
+
+if test $without_optimizations -eq 0; then
+  CARGOFLAGS="$CARGOFLAGS --features with_optim"
+fi
+
 ARCHDIR=arch/generic
 
 # Set ARCH specific features
