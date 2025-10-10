@@ -8,6 +8,7 @@
  */
 
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
+#[allow(unused_imports)]
 use crate::arch_functions::*;
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
 use crate::cpu_features::*;
@@ -19,6 +20,8 @@ use crate::deflate::*;
 use crate::zlib::z_stream;
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
 use core::ffi::c_uint;
+#[cfg(not(feature = "disable_runtime_cpu_detection"))]
+use core::mem::MaybeUninit;
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
 use core::sync::atomic::{AtomicPtr, Ordering, fence};
 
@@ -77,7 +80,8 @@ pub(crate) use {FUNCTABLE_CALL, FUNCTABLE_FPTR, FUNCTABLE_INIT};
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
 macro_rules! FUNCTABLE_ASSIGN {
     ($VAR:ident, $FUNC_NAME:ident) => {
-        AtomicPtr::from_ptr(&raw mut functable.$FUNC_NAME as *mut *mut ()).store($VAR.$FUNC_NAME as *mut (), Ordering::SeqCst)
+        AtomicPtr::from_ptr(&raw mut functable.$FUNC_NAME as *mut *mut ())
+            .store((&raw const $VAR.$FUNC_NAME as *const *mut ()).read(), Ordering::SeqCst)
     };
 }
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
@@ -94,28 +98,51 @@ unsafe fn force_init_empty() {
 
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
 unsafe fn init_functable() {
-    let mut ft: functable_s = functable_init;
+    let mut ft: MaybeUninit<functable_s> = MaybeUninit::zeroed();
+    let ft = &mut *ft.as_mut_ptr();
     let mut cf: cpu_features = core::mem::zeroed();
 
     cpu_check_features(&mut cf);
-
-    // Generic code
     ft.force_init = force_init_empty;
-    ft.adler32 = adler32_c;
-    ft.adler32_fold_copy = adler32_fold_copy_c;
-    ft.chunkmemset_safe = chunkmemset_safe_c;
-    ft.crc32 = crc32_c;
-    ft.crc32_fold = crc32_fold_c;
-    ft.crc32_fold_copy = crc32_fold_copy_c;
-    ft.crc32_fold_final = crc32_fold_final_c;
-    ft.crc32_fold_reset = crc32_fold_reset_c;
-    ft.inflate_fast = inflate_fast_c;
-    ft.slide_hash = slide_hash_c;
-    ft.longest_match = longest_match_c;
-    ft.longest_match_slow = longest_match_slow_c;
-    ft.compare256 = compare256_c;
+
+    // Set up generic code fallbacks
+    #[cfg(all(not(feature = "with_all_fallbacks"), target_arch = "x86_64", feature = "x86_sse2"))]
+    {
+        // x86_64 always has SSE2, so we can use SSE2 functions as fallbacks where available.
+        ft.adler32 = adler32_c;
+        ft.adler32_fold_copy = adler32_fold_copy_c;
+        ft.crc32 = crc32_c;
+        ft.crc32_fold = crc32_fold_c;
+        ft.crc32_fold_copy = crc32_fold_copy_c;
+        ft.crc32_fold_final = crc32_fold_final_c;
+        ft.crc32_fold_reset = crc32_fold_reset_c;
+        #[cfg(not(any(feature = "have_builtin_ctz", target_env = "msvc")))]
+        {
+            ft.longest_match = longest_match_c;
+            ft.longest_match_slow = longest_match_slow_c;
+            ft.compare256 = compare256_c;
+        }
+    }
+    #[cfg(feature = "with_all_fallbacks")]
+    {
+        ft.adler32 = adler32_c;
+        ft.adler32_fold_copy = adler32_fold_copy_c;
+        ft.chunkmemset_safe = chunkmemset_safe_c;
+        ft.crc32 = crc32_c;
+        ft.crc32_fold = crc32_fold_c;
+        ft.crc32_fold_copy = crc32_fold_copy_c;
+        ft.crc32_fold_final = crc32_fold_final_c;
+        ft.crc32_fold_reset = crc32_fold_reset_c;
+        ft.inflate_fast = inflate_fast_c;
+        ft.slide_hash = slide_hash_c;
+        ft.longest_match = longest_match_c;
+        ft.longest_match_slow = longest_match_slow_c;
+        ft.compare256 = compare256_c;
+    }
 
     // Select arch-optimized functions
+    #[cfg(feature = "with_optim")]
+    {
 
     // X86 - SSE2
     #[cfg(feature = "x86_sse2")]
@@ -327,6 +354,8 @@ unsafe fn init_functable() {
         ft.chunkmemset_safe = chunkmemset_safe_lasx;
         ft.inflate_fast = inflate_fast_lasx;
     }
+
+    } // with_optim
 
     // Assign function pointers individually for atomic operation
     FUNCTABLE_ASSIGN!(ft, force_init);
