@@ -63,7 +63,7 @@ pub const native: crate::generic_functions::native_s = {
     #[allow(unused_mut)]
     let mut ft = crate::generic_functions::native;
     // X86 - SSE2
-    #[cfg(any(all(feature = "x86_sse2", target_feature = "sse2"), target_arch = "x86_64", feature = "x86_nocheck_sse2"))]
+    #[cfg(any(all(feature = "x86_sse2", target_feature = "sse2"), target_arch = "x86_64"))]
     {
         ft.chunkmemset_safe = chunkmemset_safe_sse2;
         ft.inflate_fast = inflate_fast_sse2;
