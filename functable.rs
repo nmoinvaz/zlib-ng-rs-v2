@@ -17,9 +17,9 @@ use crate::crc32::crc32_fold;
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
 use crate::deflate::*;
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
-use crate::zlib::z_stream;
+use crate::zlib::{Z_OK, z_stream};
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
-use core::ffi::c_uint;
+use core::ffi::{c_int, c_uint};
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
 use core::mem::MaybeUninit;
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
@@ -28,7 +28,7 @@ use core::sync::atomic::{AtomicPtr, Ordering, fence};
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
 #[derive(Clone, Copy)]
 pub struct functable_s {
-    pub force_init: unsafe fn(),
+    pub force_init: unsafe fn() -> c_int,
     pub adler32: unsafe fn(adler: u32, buf: *const u8, len: usize) -> u32,
     pub adler32_fold_copy: unsafe fn(adler: u32, dst: *mut u8, src: *const u8, len: usize) -> u32,
     pub chunkmemset_safe: unsafe fn(out: *mut u8, from: *mut u8, len: c_uint, left: c_uint) -> *mut u8,
@@ -65,7 +65,11 @@ macro_rules! FUNCTABLE_FPTR {
  */
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
 macro_rules! FUNCTABLE_INIT {
-    () => { (crate::functable::functable.force_init)() };
+    () => {
+        if (crate::functable::functable.force_init)() != 0 {
+            return crate::zlib::Z_VERSION_ERROR;
+        }
+    };
 }
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
 macro_rules! FUNCTABLE_CALL {
@@ -91,13 +95,46 @@ macro_rules! FUNCTABLE_BARRIER {
     };
 }
 
+/* Verify all pointers are valid before assigning, return 1 on failure
+ * This allows inflateinit/deflateinit functions to gracefully return Z_VERSION_ERROR
+ * if functable initialization fails.
+ */
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
-unsafe fn force_init_empty() {
-    // empty
+macro_rules! FUNCTABLE_VERIFY_ASSIGN {
+    ($VAR:ident, $FUNC_NAME:ident) => {
+        if (&raw const $VAR.$FUNC_NAME as *const *mut ()).read().is_null() {
+            eprintln!("Zlib-ng functable failed initialization!");
+            return 1;
+        }
+        FUNCTABLE_ASSIGN!($VAR, $FUNC_NAME);
+    };
 }
 
+/* Functable init & abort on failure.
+ * Abort is needed because some stub functions are reachable without first
+ * calling any inflateinit/deflateinit functions, and have no error propagation.
+ */
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
-unsafe fn init_functable() {
+macro_rules! FUNCTABLE_INIT_ABORT {
+    () => {
+        if init_functable() != 0 {
+            eprintln!("Zlib-ng functable failed initialization!");
+            std::process::abort();
+        }
+    };
+}
+
+// Empty stub, used when functable has already been initialized
+#[cfg(not(feature = "disable_runtime_cpu_detection"))]
+unsafe fn force_init_empty() -> c_int {
+    0
+}
+
+/* Functable initialization.
+ * Selects the best available optimized functions appropriate for the runtime cpu.
+ */
+#[cfg(not(feature = "disable_runtime_cpu_detection"))]
+unsafe fn init_functable() -> c_int {
     let mut ft: MaybeUninit<functable_s> = MaybeUninit::zeroed();
     let ft = &mut *ft.as_mut_ptr();
     let mut cf: cpu_features = core::mem::zeroed();
@@ -359,105 +396,107 @@ unsafe fn init_functable() {
 
     // Assign function pointers individually for atomic operation
     FUNCTABLE_ASSIGN!(ft, force_init);
-    FUNCTABLE_ASSIGN!(ft, adler32);
-    FUNCTABLE_ASSIGN!(ft, adler32_fold_copy);
-    FUNCTABLE_ASSIGN!(ft, chunkmemset_safe);
-    FUNCTABLE_ASSIGN!(ft, compare256);
-    FUNCTABLE_ASSIGN!(ft, crc32);
-    FUNCTABLE_ASSIGN!(ft, crc32_fold);
-    FUNCTABLE_ASSIGN!(ft, crc32_fold_copy);
-    FUNCTABLE_ASSIGN!(ft, crc32_fold_final);
-    FUNCTABLE_ASSIGN!(ft, crc32_fold_reset);
-    FUNCTABLE_ASSIGN!(ft, inflate_fast);
-    FUNCTABLE_ASSIGN!(ft, longest_match);
-    FUNCTABLE_ASSIGN!(ft, longest_match_slow);
-    FUNCTABLE_ASSIGN!(ft, slide_hash);
+    FUNCTABLE_VERIFY_ASSIGN!(ft, adler32);
+    FUNCTABLE_VERIFY_ASSIGN!(ft, adler32_fold_copy);
+    FUNCTABLE_VERIFY_ASSIGN!(ft, chunkmemset_safe);
+    FUNCTABLE_VERIFY_ASSIGN!(ft, compare256);
+    FUNCTABLE_VERIFY_ASSIGN!(ft, crc32);
+    FUNCTABLE_VERIFY_ASSIGN!(ft, crc32_fold);
+    FUNCTABLE_VERIFY_ASSIGN!(ft, crc32_fold_copy);
+    FUNCTABLE_VERIFY_ASSIGN!(ft, crc32_fold_final);
+    FUNCTABLE_VERIFY_ASSIGN!(ft, crc32_fold_reset);
+    FUNCTABLE_VERIFY_ASSIGN!(ft, inflate_fast);
+    FUNCTABLE_VERIFY_ASSIGN!(ft, longest_match);
+    FUNCTABLE_VERIFY_ASSIGN!(ft, longest_match_slow);
+    FUNCTABLE_VERIFY_ASSIGN!(ft, slide_hash);
 
     // Memory barrier for weak memory order CPUs
     FUNCTABLE_BARRIER!();
+
+    Z_OK
 }
 
 /* stub functions */
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
-unsafe fn force_init_stub() {
-    init_functable();
+unsafe fn force_init_stub() -> c_int {
+    init_functable()
 }
 
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
 unsafe fn adler32_stub(adler: u32, buf: *const u8, len: usize) -> u32 {
-    init_functable();
+    FUNCTABLE_INIT_ABORT!();
     (functable.adler32)(adler, buf, len)
 }
 
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
 unsafe fn adler32_fold_copy_stub(adler: u32, dst: *mut u8, src: *const u8, len: usize) -> u32 {
-    init_functable();
+    FUNCTABLE_INIT_ABORT!();
     (functable.adler32_fold_copy)(adler, dst, src, len)
 }
 
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
 unsafe fn chunkmemset_safe_stub(out: *mut u8, from: *mut u8, len: c_uint, left: c_uint) -> *mut u8 {
-    init_functable();
+    FUNCTABLE_INIT_ABORT!();
     (functable.chunkmemset_safe)(out, from, len, left)
 }
 
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
 unsafe fn compare256_stub(src0: *const u8, src1: *const u8) -> u32 {
-    init_functable();
+    FUNCTABLE_INIT_ABORT!();
     (functable.compare256)(src0, src1)
 }
 
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
 unsafe fn crc32_stub(crc: u32, buf: *const u8, len: usize) -> u32 {
-    init_functable();
+    FUNCTABLE_INIT_ABORT!();
     (functable.crc32)(crc, buf, len)
 }
 
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
 unsafe fn crc32_fold_stub(crc: *mut crc32_fold, src: *const u8, len: usize, init_crc: u32) {
-    init_functable();
+    FUNCTABLE_INIT_ABORT!();
     (functable.crc32_fold)(crc, src, len, init_crc);
 }
 
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
 unsafe fn crc32_fold_copy_stub(crc: *mut crc32_fold, dst: *mut u8, src: *const u8, len: usize) {
-    init_functable();
+    FUNCTABLE_INIT_ABORT!();
     (functable.crc32_fold_copy)(crc, dst, src, len);
 }
 
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
 unsafe fn crc32_fold_final_stub(crc: *mut crc32_fold) -> u32 {
-    init_functable();
+    FUNCTABLE_INIT_ABORT!();
     (functable.crc32_fold_final)(crc)
 }
 
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
 unsafe fn crc32_fold_reset_stub(crc: *mut crc32_fold) -> u32 {
-    init_functable();
+    FUNCTABLE_INIT_ABORT!();
     (functable.crc32_fold_reset)(crc)
 }
 
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
 unsafe fn inflate_fast_stub(strm: *mut z_stream, start: u32) {
-    init_functable();
+    FUNCTABLE_INIT_ABORT!();
     (functable.inflate_fast)(strm, start)
 }
 
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
 unsafe fn longest_match_stub(s: *mut deflate_state, cur_match: Pos) -> u32 {
-    init_functable();
+    FUNCTABLE_INIT_ABORT!();
     (functable.longest_match)(s, cur_match)
 }
 
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
 unsafe fn longest_match_slow_stub(s: *mut deflate_state, cur_match: Pos) -> u32 {
-    init_functable();
+    FUNCTABLE_INIT_ABORT!();
     (functable.longest_match_slow)(s, cur_match)
 }
 
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
 unsafe fn slide_hash_stub(s: *mut deflate_state) {
-    init_functable();
+    FUNCTABLE_INIT_ABORT!();
     (functable.slide_hash)(s)
 }
 
