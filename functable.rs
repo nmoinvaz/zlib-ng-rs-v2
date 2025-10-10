@@ -119,7 +119,7 @@ unsafe fn init_functable() {
 
     // X86 - SSE2
     #[cfg(feature = "x86_sse2")]
-    if cfg!(any(target_arch = "x86_64", feature = "x86_nocheck_sse2")) || cf.x86.has_sse2 != 0 {
+    if cfg!(target_arch = "x86_64") || cf.x86.has_sse2 != 0 {
         ft.chunkmemset_safe = chunkmemset_safe_sse2;
         #[cfg(not(feature = "without_chorba"))]
         {
