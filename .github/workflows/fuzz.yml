@@ -51,7 +51,7 @@ jobs:
         ASAN_OPTIONS: detect_leaks=0
 
     - name: Upload Crash
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v5
       if: failure()
       with:
         name: artifacts
