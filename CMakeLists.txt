@@ -174,7 +174,6 @@ if(WITH_NATIVE_INSTRUCTIONS)
         set(NATIVEFLAG "${NATIVE_ARCH_OVERRIDE}")
     else()
         set(NATIVEFLAG "-C target-cpu=native")
-        # Fall through
     endif()
     if(NATIVEFLAG)
         # Apply flags to all source files and compilation checks
