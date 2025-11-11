@@ -24,11 +24,10 @@ pub use crate::chunkset_c::chunkmemset_safe_c;
 
 pub use crate::compare256_c::compare256_c;
 
-pub use crate::crc32_c::crc32_c;
 pub use crate::crc32_braid_c::{crc32_braid, crc32_braid_internal};
 
 #[cfg(not(feature = "without_chorba"))]
-pub use crate::crc32_chorba_c::{crc32_chorba_118960_nondestructive, crc32_chorba_32768_nondestructive, crc32_chorba_small_nondestructive, crc32_chorba_small_nondestructive_32bit};
+pub use crate::crc32_chorba_c::{crc32_chorba, crc32_chorba_118960_nondestructive, crc32_chorba_32768_nondestructive, crc32_chorba_small_nondestructive, crc32_chorba_small_nondestructive_32bit};
 
 pub use crate::crc32_fold_c::{crc32_fold_c, crc32_fold_copy_c, crc32_fold_final_c, crc32_fold_reset_c};
 
@@ -61,7 +60,10 @@ pub const native: native_s = native_s {
     adler32: adler32_c,
     adler32_fold_copy: adler32_fold_copy_c,
     chunkmemset_safe: chunkmemset_safe_c,
-    crc32: crc32_c,
+    #[cfg(not(feature = "without_chorba"))]
+    crc32: crc32_chorba,
+    #[cfg(feature = "without_chorba")]
+    crc32: crc32_braid,
     crc32_fold: crc32_fold_c,
     crc32_fold_copy: crc32_fold_copy_c,
     crc32_fold_final: crc32_fold_final_c,

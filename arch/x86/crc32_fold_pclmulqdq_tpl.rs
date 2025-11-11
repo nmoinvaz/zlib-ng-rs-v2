@@ -112,7 +112,6 @@ macro_rules! crc32_fold_pclmulqdq_tpl {
                  * the stream at the following offsets: 6, 9, 10, 16, 20, 22,
                  * 24, 25, 27, 28, 30, 31, 32 - this is detailed in the paper
                  * as "generator_64_bits_unrolled_8" */
-                #[cfg(not(feature = "without_chorba"))]
                 while len >= 512 + 64 + 16 * 8 {
                     #[allow(unused_mut)]
                     let mut chorba8: __m128i = _mm_loadu_si128(src as *const __m128i);

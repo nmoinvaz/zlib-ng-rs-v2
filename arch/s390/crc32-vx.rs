@@ -12,7 +12,7 @@
  * relicensed under the zlib license.
  */
 
-use crate::arch_functions::crc32_c;
+use crate::arch_functions::crc32_braid;
 use core::arch::asm;
 use core::ffi::c_uchar;
 
@@ -224,13 +224,13 @@ pub unsafe fn crc32_s390_vx(mut crc: u32, mut buf: *const c_uchar, mut len: usiz
     let remaining: usize;
 
     if len < VX_MIN_LEN + VX_ALIGN_MASK {
-        return crc32_c(crc, buf, len);
+        return crc32_braid(crc, buf, len);
     }
 
     if buf as usize & VX_ALIGN_MASK != 0 {
         prealign = VX_ALIGNMENT - (buf as usize & VX_ALIGN_MASK);
         len -= prealign;
-        crc = crc32_c(crc, buf, prealign);
+        crc = crc32_braid(crc, buf, prealign);
         buf = buf.add(prealign);
     }
     aligned = len & !VX_ALIGN_MASK;
@@ -239,7 +239,7 @@ pub unsafe fn crc32_s390_vx(mut crc: u32, mut buf: *const c_uchar, mut len: usiz
     crc = crc32_le_vgfm_16(crc ^ 0xffffffff, buf, aligned) ^ 0xffffffff;
 
     if remaining != 0 {
-        crc = crc32_c(crc, buf.add(aligned), remaining);
+        crc = crc32_braid(crc, buf.add(aligned), remaining);
     }
 
     crc

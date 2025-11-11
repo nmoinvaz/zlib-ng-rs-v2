@@ -57,11 +57,6 @@ macro_rules! BENCHMARK_CRC32 {
 }
 
 pub fn register(list: &mut Vec<Benchmark>) {
-    #[cfg(not(feature = "without_chorba"))]
-    BENCHMARK_CRC32!(list, generic_chorba, crc32_c, 1);
-    #[cfg(feature = "without_chorba")]
-    BENCHMARK_CRC32!(list, generic, crc32_c, 1);
-
     BENCHMARK_CRC32!(list, braid, crc32_braid, 1);
 
     #[cfg(feature = "disable_runtime_cpu_detection")]
@@ -69,13 +64,11 @@ pub fn register(list: &mut Vec<Benchmark>) {
     #[cfg(not(feature = "disable_runtime_cpu_detection"))]
     {
         #[cfg(not(feature = "without_chorba"))]
-        {
-            #[cfg(feature = "x86_sse2")]
-            BENCHMARK_CRC32!(list, chorba_sse2, crc32_chorba_sse2, test_cpu_features.x86.has_sse2);
-            #[cfg(feature = "x86_sse41")]
-            BENCHMARK_CRC32!(list, chorba_sse41, crc32_chorba_sse41, test_cpu_features.x86.has_sse41);
-        }
-
+        BENCHMARK_CRC32!(list, chorba_c, crc32_chorba, 1);
+        #[cfg(feature = "x86_sse2")]
+        BENCHMARK_CRC32!(list, chorba_sse2, crc32_chorba_sse2, test_cpu_features.x86.has_sse2);
+        #[cfg(feature = "x86_sse41")]
+        BENCHMARK_CRC32!(list, chorba_sse41, crc32_chorba_sse41, test_cpu_features.x86.has_sse41);
         #[cfg(feature = "arm_crc32")]
         BENCHMARK_CRC32!(list, armv8, crc32_armv8, test_cpu_features.arm.has_crc32);
         #[cfg(feature = "riscv_crc32_zbc")]

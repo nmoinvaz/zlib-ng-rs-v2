@@ -233,7 +233,6 @@ macro_rules! crc32_pclmulqdq_tpl {
             *xmm_crc3 = _mm_castps_si128(ps_res3);
         }
 
-        #[cfg(not(feature = "without_chorba"))]
         $(#[$target])*
         unsafe fn fold_12(
             xmm_crc0: &mut __m128i,
