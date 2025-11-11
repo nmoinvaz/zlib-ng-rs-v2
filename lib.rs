@@ -68,10 +68,10 @@ mod arm_features;
 #[cfg(feature = "arm_features")]
 #[path = "arch/arm/arm_functions.rs"]
 mod arm_functions;
-#[cfg(all(feature = "x86_sse2", not(feature = "without_chorba")))]
+#[cfg(feature = "x86_sse2")]
 #[path = "arch/x86/chorba_sse2.rs"]
 mod chorba_sse2;
-#[cfg(all(feature = "x86_sse41", not(feature = "without_chorba")))]
+#[cfg(feature = "x86_sse41")]
 #[path = "arch/x86/chorba_sse41.rs"]
 mod chorba_sse41;
 #[cfg(any(feature = "arm_neon", feature = "loongarch_lsx", feature = "x86_ssse3"))]
@@ -158,8 +158,6 @@ pub mod crc32_braid_comb_p;
 #[doc(hidden)]
 pub mod crc32_braid_p;
 mod crc32_braid_tbl;
-#[path = "arch/generic/crc32_c.rs"]
-mod crc32_c;
 #[cfg(not(feature = "without_chorba"))]
 #[path = "arch/generic/crc32_chorba_c.rs"]
 mod crc32_chorba_c;
@@ -322,7 +320,7 @@ mod x86_features;
 #[cfg(feature = "x86_features")]
 #[path = "arch/x86/x86_functions.rs"]
 mod x86_functions;
-#[cfg(all(target_arch = "x86", feature = "x86_sse2", not(feature = "without_chorba")))]
+#[cfg(all(target_arch = "x86", feature = "x86_sse2"))]
 #[path = "arch/x86/x86_intrins.rs"]
 mod x86_intrins;
 pub mod zconf;

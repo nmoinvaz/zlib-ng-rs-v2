@@ -1,6 +1,10 @@
-use crate::arch_functions::{crc32_braid_internal, crc32_chorba_118960_nondestructive};
-use crate::chorba_sse2::chorba_small_nondestructive_sse2;
-use crate::crc32::{CHORBA_LARGE_THRESHOLD, CHORBA_MEDIUM_LOWER_THRESHOLD, CHORBA_MEDIUM_UPPER_THRESHOLD, CHORBA_SMALL_THRESHOLD_64BIT};
+use crate::arch_functions::{chorba_small_nondestructive_sse2, crc32_braid_internal};
+#[cfg(not(feature = "without_chorba"))]
+use crate::arch_functions::crc32_chorba_118960_nondestructive;
+#[cfg(not(feature = "without_chorba"))]
+use crate::crc32::CHORBA_LARGE_THRESHOLD;
+use crate::crc32::{CHORBA_MEDIUM_LOWER_THRESHOLD, CHORBA_MEDIUM_UPPER_THRESHOLD, CHORBA_SMALL_THRESHOLD_64BIT};
+#[cfg(not(feature = "without_chorba"))]
 use crate::crc32_braid_p::z_word_t;
 use crate::crc32_braid_tbl::crc_table;
 #[cfg(target_arch = "x86")]
@@ -349,8 +353,15 @@ pub unsafe fn crc32_chorba_sse41(crc: u32, buf: *const u8, len: usize) -> u32 {
         }
         aligned_buf = buf.add(algn_diff) as *const u64;
         aligned_len = len - algn_diff;
-        if aligned_len > CHORBA_LARGE_THRESHOLD {
-            c = crc32_chorba_118960_nondestructive(c, aligned_buf as *const z_word_t, aligned_len);
+        #[cfg(not(feature = "without_chorba"))]
+        let large: bool = aligned_len > CHORBA_LARGE_THRESHOLD;
+        #[cfg(feature = "without_chorba")]
+        let large: bool = false;
+        if large {
+            #[cfg(not(feature = "without_chorba"))]
+            {
+                c = crc32_chorba_118960_nondestructive(c, aligned_buf as *const z_word_t, aligned_len);
+            }
         } else if aligned_len > CHORBA_MEDIUM_LOWER_THRESHOLD && aligned_len <= CHORBA_MEDIUM_UPPER_THRESHOLD {
             c = crc32_chorba_32768_nondestructive_sse41(c, aligned_buf, aligned_len);
         } else if aligned_len > CHORBA_SMALL_THRESHOLD_64BIT {
