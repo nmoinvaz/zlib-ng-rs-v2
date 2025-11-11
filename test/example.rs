@@ -492,7 +492,7 @@ unsafe fn test_flush(compr: &mut [c_uchar], comprLen: &mut z_uintmax_t) {
  * Test inflateSync()
  * We expect a certain compressed block layout, so skip this with the original zlib.
  */
-#[cfg(feature = "zlibng_enable_tests")]
+#[cfg(not(feature = "test_stock_zlib"))]
 unsafe fn test_sync(compr: &mut [c_uchar], uncompr: &mut [c_uchar]) {
     let mut err: c_int;
     let mut d_stream: z_stream = std::mem::zeroed(); /* decompression stream */
@@ -1055,7 +1055,7 @@ fn main() {
         }
 
         test_flush(&mut compr, &mut comprLen);
-        #[cfg(feature = "zlibng_enable_tests")]
+        #[cfg(not(feature = "test_stock_zlib"))]
         test_sync(&mut compr[..comprLen as usize], &mut uncompr);
         comprLen = uncomprLen;
 
