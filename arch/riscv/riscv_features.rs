@@ -7,24 +7,11 @@
  */
 
 use core::arch::asm;
-use core::ffi::{c_char, c_int, c_ulong};
-use core::mem::zeroed;
+use core::ffi::{c_int, c_ulong};
 
-#[repr(C)]
-struct utsname {
-    sysname: [c_char; 65],
-    nodename: [c_char; 65],
-    release: [c_char; 65],
-    version: [c_char; 65],
-    machine: [c_char; 65],
-    domainname: [c_char; 65],
-}
-
+#[cfg(any(target_os = "linux", target_os = "android"))]
 unsafe extern "C" {
-    #[cfg(any(target_os = "linux", target_os = "android"))]
     fn getauxval(r#type: c_ulong) -> c_ulong;
-    fn uname(buf: *mut utsname) -> c_int;
-    fn sscanf(s: *const c_char, format: *const c_char, ...) -> c_int;
 }
 #[cfg(any(target_os = "linux", target_os = "android"))]
 const AT_HWCAP: c_ulong = 16;
@@ -37,31 +24,6 @@ pub struct riscv_cpu_features {
     pub has_zbc: c_int,
 }
 
-pub unsafe fn is_kernel_version_greater_or_equal_to_6_5() -> c_int {
-    let mut buffer: utsname = zeroed();
-    if uname(&mut buffer) == -1 {
-        // uname failed
-        return 0;
-    }
-
-    let (mut major, mut minor): (c_int, c_int) = (0, 0);
-    if sscanf(buffer.release.as_ptr(), c"%d.%d".as_ptr(), &raw mut major, &raw mut minor) != 2 {
-        // Something bad with uname()
-        return 0;
-    }
-
-    if major > 6 || (major == 6 && minor >= 5) {
-        return 1;
-    }
-    0
-}
-
-pub unsafe fn riscv_check_features_compile_time(features: *mut riscv_cpu_features) {
-    (*features).has_rvv = cfg!(all(feature = "riscv_rvv", any(target_os = "linux", target_os = "android"))) as c_int;
-
-    (*features).has_zbc = cfg!(all(target_feature = "zbc", any(target_os = "linux", target_os = "android"))) as c_int;
-}
-
 pub unsafe fn riscv_check_features_runtime(features: *mut riscv_cpu_features) {
     #[cfg(any(target_os = "linux", target_os = "android"))]
     let hw_cap: c_ulong = getauxval(AT_HWCAP);
@@ -72,11 +34,7 @@ pub unsafe fn riscv_check_features_runtime(features: *mut riscv_cpu_features) {
 }
 
 pub unsafe fn riscv_check_features(features: *mut riscv_cpu_features) {
-    if is_kernel_version_greater_or_equal_to_6_5() != 0 {
-        riscv_check_features_runtime(features);
-    } else {
-        riscv_check_features_compile_time(features);
-    }
+    riscv_check_features_runtime(features);
     if (*features).has_rvv != 0 {
         let e8m1_vec_len: usize;
         let vtype_reg_val: isize;
