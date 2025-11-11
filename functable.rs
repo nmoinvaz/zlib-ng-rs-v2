@@ -148,7 +148,7 @@ unsafe fn init_functable() -> c_int {
         // x86_64 always has SSE2, so we can use SSE2 functions as fallbacks where available.
         ft.adler32 = adler32_c;
         ft.adler32_fold_copy = adler32_fold_copy_c;
-        ft.crc32 = crc32_c;
+        ft.crc32 = crc32_braid;
         ft.crc32_fold = crc32_fold_c;
         ft.crc32_fold_copy = crc32_fold_copy_c;
         ft.crc32_fold_final = crc32_fold_final_c;
@@ -165,7 +165,7 @@ unsafe fn init_functable() -> c_int {
         ft.adler32 = adler32_c;
         ft.adler32_fold_copy = adler32_fold_copy_c;
         ft.chunkmemset_safe = chunkmemset_safe_c;
-        ft.crc32 = crc32_c;
+        ft.crc32 = crc32_braid;
         ft.crc32_fold = crc32_fold_c;
         ft.crc32_fold_copy = crc32_fold_copy_c;
         ft.crc32_fold_final = crc32_fold_final_c;
@@ -180,15 +180,17 @@ unsafe fn init_functable() -> c_int {
     // Select arch-optimized functions
     #[cfg(feature = "with_optim")]
     {
+    // Chorba generic fallback
+    #[cfg(not(feature = "without_chorba"))]
+    {
+        ft.crc32 = crc32_chorba;
+    }
 
     // X86 - SSE2
     #[cfg(feature = "x86_sse2")]
     if cfg!(target_arch = "x86_64") || cf.x86.has_sse2 != 0 {
         ft.chunkmemset_safe = chunkmemset_safe_sse2;
-        #[cfg(not(feature = "without_chorba"))]
-        {
-            ft.crc32 = crc32_chorba_sse2;
-        }
+        ft.crc32 = crc32_chorba_sse2;
         ft.inflate_fast = inflate_fast_sse2;
         ft.slide_hash = slide_hash_sse2;
         #[cfg(any(feature = "have_builtin_ctz", target_env = "msvc"))]
@@ -209,10 +211,7 @@ unsafe fn init_functable() -> c_int {
     // X86 - SSE4.1
     #[cfg(feature = "x86_sse41")]
     if cf.x86.has_sse41 != 0 {
-        #[cfg(not(feature = "without_chorba"))]
-        {
-            ft.crc32 = crc32_chorba_sse41;
-        }
+        ft.crc32 = crc32_chorba_sse41;
     }
 
     // X86 - SSE4.2
