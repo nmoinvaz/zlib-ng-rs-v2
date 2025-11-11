@@ -1,6 +1,8 @@
 use crate::arch_functions::crc32_braid_internal;
+use crate::crc32::*;
 use crate::crc32_braid_p::{ZSWAPWORD, z_word_t};
 use crate::crc32_braid_tbl::crc_table;
+use crate::zbuild::OPTIMAL_CMP;
 #[cfg(target_os = "emscripten")]
 use crate::zutil_p::*;
 use core::ptr::copy_nonoverlapping;
@@ -1439,4 +1441,35 @@ pub unsafe fn crc32_chorba_small_nondestructive_32bit(mut crc: u32, buf: *const 
     crc = crc32_braid_internal(crc, r#final.as_ptr() as *const u8, len - i);
 
     crc
+}
+
+pub unsafe fn crc32_chorba(crc: u32, buf: *const u8, len: usize) -> u32 {
+    let mut c: u32 = !crc & 0xffffffff;
+
+    let aligned_buf: *const u64;
+    let aligned_len: usize;
+    let algn_diff: usize = 8_usize.wrapping_sub(buf as usize & 0xF) & 0xF;
+    if algn_diff < len {
+        if algn_diff != 0 {
+            c = crc32_braid_internal(c, buf, algn_diff);
+        }
+        aligned_buf = buf.add(algn_diff) as *const u64;
+        aligned_len = len - algn_diff;
+        if aligned_len > CHORBA_LARGE_THRESHOLD {
+            c = crc32_chorba_118960_nondestructive(c, aligned_buf as *const z_word_t, aligned_len);
+        } else if OPTIMAL_CMP == 64 && aligned_len > CHORBA_MEDIUM_LOWER_THRESHOLD && aligned_len <= CHORBA_MEDIUM_UPPER_THRESHOLD {
+            c = crc32_chorba_32768_nondestructive(c, aligned_buf, aligned_len);
+        } else if OPTIMAL_CMP == 64 && aligned_len > CHORBA_SMALL_THRESHOLD_64BIT {
+            c = crc32_chorba_small_nondestructive(c, aligned_buf, aligned_len);
+        } else if OPTIMAL_CMP != 64 && aligned_len > CHORBA_SMALL_THRESHOLD_32BIT {
+            c = crc32_chorba_small_nondestructive_32bit(c, aligned_buf as *const u32, aligned_len);
+        } else {
+            c = crc32_braid_internal(c, aligned_buf as *const u8, aligned_len);
+        }
+    } else {
+        c = crc32_braid_internal(c, buf, len);
+    }
+
+    /* Return the CRC, post-conditioned. */
+    c ^ 0xffffffff
 }
