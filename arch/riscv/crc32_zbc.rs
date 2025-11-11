@@ -4,7 +4,7 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-use crate::arch_functions::crc32_c;
+use crate::arch_functions::crc32_braid;
 use core::arch::asm;
 
 const CLMUL_MIN_LEN: usize = 16; // Minimum size of buffer for _crc32_clmul
@@ -81,12 +81,12 @@ unsafe fn crc32_clmul_impl(crc: u64, buf: *const u8, mut len: u64) -> u32 {
 
 pub unsafe fn crc32_riscv64_zbc(mut crc: u32, mut buf: *const u8, mut len: usize) -> u32 {
     if len < CLMUL_MIN_LEN {
-        return crc32_c(crc, buf, len);
+        return crc32_braid(crc, buf, len);
     }
 
     let unaligned_length: u64 = (len % CLMUL_CHUNK_LEN) as u64;
     if unaligned_length != 0 {
-        crc = crc32_c(crc, buf, unaligned_length as usize);
+        crc = crc32_braid(crc, buf, unaligned_length as usize);
         buf = buf.add(unaligned_length as usize);
         len -= unaligned_length as usize;
     }
