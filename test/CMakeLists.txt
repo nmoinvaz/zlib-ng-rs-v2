@@ -5,8 +5,8 @@ macro(configure_test_executable target)
     endif()
 endmacro()
 
-if(ZLIBNG_ENABLE_TESTS)
-    add_feature(zlibng_enable_tests)
+if(TEST_STOCK_ZLIB)
+    add_feature(test_stock_zlib)
 endif()
 
 add_executable(example example.rs)
@@ -39,10 +39,7 @@ set(SWITCHLEVELS_COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:switchle
 add_executable(infcover infcover.rs)
 configure_test_executable(infcover)
 target_link_libraries(infcover zlibcrate)
-# infcover references zng_inflate_table() and struct inflate_state, which are internal to zlib-ng.
-if(ZLIBNG_ENABLE_TESTS)
-    add_test(NAME infcover COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:infcover>)
-endif()
+add_test(NAME infcover COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:infcover>)
 
 add_executable(makefixed ${PROJECT_SOURCE_DIR}/tools/makefixed.rs)
 target_link_libraries(makefixed zlibcrate)
@@ -112,7 +109,7 @@ if(WITH_GTEST)
         list(APPEND TEST_SRCS test_gzio.rs)
     endif()
 
-    if(ZLIBNG_ENABLE_TESTS)
+    if(NOT TEST_STOCK_ZLIB)
         list(APPEND TEST_SRCS
             test_adler32.rs             # adler32_neon(), etc
             test_compare256.rs          # compare256_neon(), etc
