@@ -12,6 +12,7 @@ use z::zutil::*;
 /* get definition of internal structure so we can mess with it (see pull()),
    and so we can call inflate_trees() (see cover5()) */
 use z::inflate::{inflate_mode, inflate_state};
+#[cfg(not(feature = "test_stock_zlib"))]
 use z::inftrees::*;
 
 unsafe extern "C" {
@@ -649,6 +650,7 @@ unsafe fn cover_inflate() {
 }
 
 /* cover remaining lines in inftrees.rs */
+#[cfg(not(feature = "test_stock_zlib"))]
 unsafe fn cover_trees() {
     let mut ret: c_int;
     let mut bits: c_uint;
@@ -707,6 +709,7 @@ fn main() {
         cover_wrap();
         cover_back();
         cover_inflate();
+        #[cfg(not(feature = "test_stock_zlib"))]
         cover_trees();
         cover_fast();
         cover_cve_2022_37434();
