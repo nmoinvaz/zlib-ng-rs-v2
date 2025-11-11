@@ -129,7 +129,7 @@ endmacro()
 # The programs and tests use the crate instead of one of the libraries. Tests need panics that unwind.
 macro(add_crate)
     add_library(zlibcrate OBJECT ${ZLIB_ROOT})
-    if(ZLIB_ENABLE_TESTS)
+    if(BUILD_TESTING)
         target_compile_options(zlibcrate PRIVATE "SHELL:-C panic=unwind")
     endif()
     # The compiler names its temporary files after the library, so libraries with the same name take turns.
