@@ -259,11 +259,6 @@ macro_rules! TEST_CRC32 {
     };
 }
 
-#[cfg(not(feature = "without_chorba"))]
-TEST_CRC32!(generic_chorba, crc32_c, 1);
-#[cfg(feature = "without_chorba")]
-TEST_CRC32!(generic, crc32_c, 1);
-
 TEST_CRC32!(braid, crc32_braid, 1);
 
 #[cfg(feature = "disable_runtime_cpu_detection")]
@@ -290,6 +285,9 @@ macro_rules! TEST_CRC32_ALIGN {
 }
 
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
+#[cfg(not(feature = "without_chorba"))]
+TEST_CRC32!(chorba_c, crc32_chorba, 1);
+#[cfg(not(feature = "disable_runtime_cpu_detection"))]
 #[cfg(feature = "arm_crc32")]
 TEST_CRC32!(armv8, crc32_armv8, test_cpu_features.arm.has_crc32);
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
@@ -311,10 +309,10 @@ TEST_CRC32!(pclmulqdq, crc32_pclmulqdq, test_cpu_features.x86.has_pclmulqdq);
 #[cfg(feature = "x86_vpclmulqdq_crc")]
 TEST_CRC32!(vpclmulqdq, crc32_vpclmulqdq, (test_cpu_features.x86.has_pclmulqdq != 0 && test_cpu_features.x86.has_avx512_common != 0 && test_cpu_features.x86.has_vpclmulqdq != 0) as i32);
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
-#[cfg(all(not(feature = "without_chorba"), feature = "x86_sse2"))]
+#[cfg(feature = "x86_sse2")]
 TEST_CRC32!(chorba_sse2, crc32_chorba_sse2, test_cpu_features.x86.has_sse2);
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
-#[cfg(all(not(feature = "without_chorba"), feature = "x86_sse41"))]
+#[cfg(feature = "x86_sse41")]
 TEST_CRC32!(chorba_sse41, crc32_chorba_sse41, test_cpu_features.x86.has_sse41);
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
 #[cfg(feature = "loongarch_crc")]

@@ -120,7 +120,6 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	compress.rs \
 	crc32.rs \
 	arch/generic/crc32_braid_c.rs \
-	arch/generic/crc32_c.rs \
 	arch/generic/crc32_chorba_c.rs \
 	crc32_braid_comb.rs \
 	crc32_braid_comb_p.rs \
