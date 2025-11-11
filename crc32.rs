@@ -12,6 +12,7 @@
  */
 
 use crate::crc32_braid_p::z_word_t;
+use crate::zbuild::OPTIMAL_CMP;
 use crate::crc32_braid_tbl::crc_table;
 use crate::functable::FUNCTABLE_CALL;
 use core::ffi::c_uchar;
@@ -26,7 +27,7 @@ pub const CHORBA_LARGE_THRESHOLD: usize = size_of::<z_word_t>() * 64 * 1024;
 pub const CHORBA_MEDIUM_UPPER_THRESHOLD: usize = 32768;
 pub const CHORBA_MEDIUM_LOWER_THRESHOLD: usize = 8192;
 pub const CHORBA_SMALL_THRESHOLD_64BIT: usize = 72;
-pub const CHORBA_SMALL_THRESHOLD_32BIT: usize = 80;
+pub const CHORBA_SMALL_THRESHOLD: usize = if OPTIMAL_CMP == 64 { 72 } else { 80 };
 
 #[repr(C)]
 #[derive(Clone, Copy)]
