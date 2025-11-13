@@ -2,6 +2,8 @@
 
 #![allow(non_upper_case_globals, non_camel_case_types, unused_unsafe)]
 
+#[cfg(not(feature = "test_stock_zlib"))]
+mod crc32_test_strings_p;
 #[cfg(not(feature = "test_stock_zlib"))] /* adler32_neon(), etc */
 mod test_adler32;
 #[cfg(not(feature = "test_stock_zlib"))] /* compare256_neon(), etc */
@@ -16,6 +18,8 @@ mod test_compress_dual;
 mod test_cpu_features;
 #[cfg(not(feature = "test_stock_zlib"))] /* crc32_armv8(), etc */
 mod test_crc32;
+#[cfg(not(feature = "test_stock_zlib"))] /* crc32_fold_copy implementations */
+mod test_crc32_fold_copy;
 #[path = "test_cve-2003-0107.rs"]
 mod test_cve_2003_0107;
 mod test_deflate_bound;
