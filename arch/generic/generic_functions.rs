@@ -2,7 +2,6 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-#[cfg(feature = "disable_runtime_cpu_detection")]
 use crate::crc32::crc32_fold;
 #[cfg(feature = "disable_runtime_cpu_detection")]
 use crate::deflate::Pos;
@@ -15,6 +14,9 @@ use core::ffi::c_uint;
 pub type adler32_func = unsafe fn(adler: u32, buf: *const u8, len: usize) -> u32;
 pub type compare256_func = unsafe fn(src0: *const u8, src1: *const u8) -> u32;
 pub type crc32_func = unsafe fn(crc32: u32, buf: *const u8, len: usize) -> u32;
+pub type crc32_fold_reset_func = unsafe fn(crc: *mut crc32_fold) -> u32;
+pub type crc32_fold_copy_func = unsafe fn(crc: *mut crc32_fold, dst: *mut u8, src: *const u8, len: usize);
+pub type crc32_fold_final_func = unsafe fn(crc: *mut crc32_fold) -> u32;
 pub type slide_hash_func = unsafe fn(s: *mut deflate_state);
 
 pub use crate::adler32_c::adler32_c;
