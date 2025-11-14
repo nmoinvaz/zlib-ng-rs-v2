@@ -11,21 +11,21 @@
 
 use core::ffi::{c_int, c_ulong};
 
-#[cfg(target_os = "freebsd")]
+#[cfg(any(target_os = "freebsd", target_os = "openbsd"))]
 unsafe extern "C" {
     fn elf_aux_info(aux: c_int, buf: *mut core::ffi::c_void, buflen: c_int) -> c_int;
 }
-#[cfg(not(target_os = "freebsd"))]
+#[cfg(not(any(target_os = "freebsd", target_os = "openbsd")))]
 unsafe extern "C" {
     fn getauxval(r#type: c_ulong) -> c_ulong;
 }
-#[cfg(target_os = "freebsd")]
+#[cfg(any(target_os = "freebsd", target_os = "openbsd"))]
 const AT_HWCAP: c_int = 25;
-#[cfg(target_os = "freebsd")]
+#[cfg(any(target_os = "freebsd", target_os = "openbsd"))]
 const AT_HWCAP2: c_int = 26;
-#[cfg(not(target_os = "freebsd"))]
+#[cfg(not(any(target_os = "freebsd", target_os = "openbsd")))]
 const AT_HWCAP: c_ulong = 16;
-#[cfg(not(target_os = "freebsd"))]
+#[cfg(not(any(target_os = "freebsd", target_os = "openbsd")))]
 const AT_HWCAP2: c_ulong = 26;
 const PPC_FEATURE_HAS_ALTIVEC: c_ulong = 0x10000000;
 const PPC_FEATURE2_ARCH_2_07: c_ulong = 0x80000000;
@@ -40,11 +40,11 @@ pub struct power_cpu_features {
 pub unsafe fn power_check_features(features: *mut power_cpu_features) {
     #[cfg(feature = "ppc_features")]
     {
-        #[cfg(target_os = "freebsd")]
+        #[cfg(any(target_os = "freebsd", target_os = "openbsd"))]
         let mut hwcap: c_ulong = 0;
-        #[cfg(target_os = "freebsd")]
+        #[cfg(any(target_os = "freebsd", target_os = "openbsd"))]
         elf_aux_info(AT_HWCAP, &raw mut hwcap as _, size_of_val(&hwcap) as c_int);
-        #[cfg(not(target_os = "freebsd"))]
+        #[cfg(not(any(target_os = "freebsd", target_os = "openbsd")))]
         let hwcap: c_ulong = getauxval(AT_HWCAP);
 
         if hwcap & PPC_FEATURE_HAS_ALTIVEC != 0 {
@@ -54,11 +54,11 @@ pub unsafe fn power_check_features(features: *mut power_cpu_features) {
 
     #[cfg(feature = "power_features")]
     {
-        #[cfg(target_os = "freebsd")]
+        #[cfg(any(target_os = "freebsd", target_os = "openbsd"))]
         let mut hwcap2: c_ulong = 0;
-        #[cfg(target_os = "freebsd")]
+        #[cfg(any(target_os = "freebsd", target_os = "openbsd"))]
         elf_aux_info(AT_HWCAP2, &raw mut hwcap2 as _, size_of_val(&hwcap2) as c_int);
-        #[cfg(not(target_os = "freebsd"))]
+        #[cfg(not(any(target_os = "freebsd", target_os = "openbsd")))]
         let hwcap2: c_ulong = getauxval(AT_HWCAP2);
 
         #[cfg(feature = "power8_vsx")]
