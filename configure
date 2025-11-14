@@ -720,18 +720,18 @@ EOF
   cat > ztest$$.rs <<EOF
 use std::ffi::c_ulong;
 unsafe extern "C" {
-    #[cfg(target_os = "freebsd")]
+    #[cfg(any(target_os = "freebsd", target_os = "openbsd"))]
     fn elf_aux_info(aux: std::ffi::c_int, buf: *mut c_ulong, buflen: std::ffi::c_int) -> std::ffi::c_int;
-    #[cfg(not(target_os = "freebsd"))]
+    #[cfg(not(any(target_os = "freebsd", target_os = "openbsd")))]
     fn getauxval(t: c_ulong) -> c_ulong;
 }
-#[cfg(target_os = "freebsd")]
+#[cfg(any(target_os = "freebsd", target_os = "openbsd"))]
 fn main() {
     let mut hwcap: c_ulong = 0;
     unsafe { elf_aux_info(25, &mut hwcap, size_of::<c_ulong>() as std::ffi::c_int) };
     std::process::exit((hwcap & 0x10000000 != 0) as i32);
 }
-#[cfg(not(target_os = "freebsd"))]
+#[cfg(not(any(target_os = "freebsd", target_os = "openbsd")))]
 fn main() {
     std::process::exit((unsafe { getauxval(16) } & 0x10000000 != 0) as i32);
 }
@@ -750,18 +750,18 @@ check_power8_intrinsics() {
   cat > ztest$$.rs <<EOF
 use std::ffi::c_ulong;
 unsafe extern "C" {
-    #[cfg(target_os = "freebsd")]
+    #[cfg(any(target_os = "freebsd", target_os = "openbsd"))]
     fn elf_aux_info(aux: std::ffi::c_int, buf: *mut c_ulong, buflen: std::ffi::c_int) -> std::ffi::c_int;
-    #[cfg(not(target_os = "freebsd"))]
+    #[cfg(not(any(target_os = "freebsd", target_os = "openbsd")))]
     fn getauxval(t: c_ulong) -> c_ulong;
 }
-#[cfg(target_os = "freebsd")]
+#[cfg(any(target_os = "freebsd", target_os = "openbsd"))]
 fn main() {
     let mut hwcap: c_ulong = 0;
     unsafe { elf_aux_info(26, &mut hwcap, size_of::<c_ulong>() as std::ffi::c_int) };
     std::process::exit((hwcap & 0x80000000 != 0) as i32);
 }
-#[cfg(not(target_os = "freebsd"))]
+#[cfg(not(any(target_os = "freebsd", target_os = "openbsd")))]
 fn main() {
     std::process::exit((unsafe { getauxval(26) } & 0x80000000 != 0) as i32);
 }
@@ -780,18 +780,18 @@ check_power9_intrinsics() {
   cat > ztest$$.rs <<EOF
 use std::ffi::c_ulong;
 unsafe extern "C" {
-    #[cfg(target_os = "freebsd")]
+    #[cfg(any(target_os = "freebsd", target_os = "openbsd"))]
     fn elf_aux_info(aux: std::ffi::c_int, buf: *mut c_ulong, buflen: std::ffi::c_int) -> std::ffi::c_int;
-    #[cfg(not(target_os = "freebsd"))]
+    #[cfg(not(any(target_os = "freebsd", target_os = "openbsd")))]
     fn getauxval(t: c_ulong) -> c_ulong;
 }
-#[cfg(target_os = "freebsd")]
+#[cfg(any(target_os = "freebsd", target_os = "openbsd"))]
 fn main() {
     let mut hwcap: c_ulong = 0;
     unsafe { elf_aux_info(26, &mut hwcap, size_of::<c_ulong>() as std::ffi::c_int) };
     std::process::exit((hwcap & 0x00800000 != 0) as i32);
 }
-#[cfg(not(target_os = "freebsd"))]
+#[cfg(not(any(target_os = "freebsd", target_os = "openbsd")))]
 fn main() {
     std::process::exit((unsafe { getauxval(26) } & 0x00800000 != 0) as i32);
 }
