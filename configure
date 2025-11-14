@@ -334,11 +334,17 @@ Darwin* | darwin*)
 esac
 
 # Simplify some later conditionals
+LINUX=0
+FREEBSD=0
+OPENBSD=0
+
 case "$uname" in
 Linux* | linux*)
   LINUX=1 ;;
-*)
-  LINUX=0 ;;
+FreeBSD*)
+  FREEBSD=1 ;;
+OpenBSD*)
+  OPENBSD=1 ;;
 esac
 
 SHAREDLIB=${SHAREDLIB-"${LIBNAME}$shared_ext"}
@@ -1198,6 +1204,64 @@ EOF
           CARGOFLAGS="$CARGOFLAGS --features arm_auxv_has_neon"
         else
           echo "Neither HWCAP_ARM_NEON or HWCAP_NEON present in sys/auxv.h; cannot detect support at runtime." | tee -a configure.log
+        fi
+      fi
+    fi
+
+    if test $FREEBSD -eq 1 -o $OPENBSD -eq 1; then
+      if test "$ARCH" = "aarch64"; then
+        cat > ztest$$.rs <<EOF
+use std::ffi::{c_int, c_ulong};
+const HWCAP_CRC32: c_ulong = 1 << 7;
+unsafe extern "C" {
+    fn elf_aux_info(aux: c_int, buf: *mut c_ulong, buflen: c_int) -> c_int;
+}
+fn main() {
+    let mut hwcap: c_ulong = 0;
+    unsafe { elf_aux_info(25, &mut hwcap, size_of::<c_ulong>() as c_int) };
+    std::process::exit((hwcap & HWCAP_CRC32 != 0) as i32);
+}
+EOF
+        if try ${RUSTC-rustc} ztest$$.rs; then
+          CARGOFLAGS="$CARGOFLAGS --features arm_auxv_has_crc32"
+        else
+          echo "HWCAP_CRC32 not present in sys/auxv.h; cannot detect support at runtime." | tee -a configure.log
+        fi
+      else
+        cat > ztest$$.rs <<EOF
+use std::ffi::{c_int, c_ulong};
+const HWCAP2_CRC32: c_ulong = 1 << 4;
+unsafe extern "C" {
+    fn elf_aux_info(aux: c_int, buf: *mut c_ulong, buflen: c_int) -> c_int;
+}
+fn main() {
+    let mut hwcap: c_ulong = 0;
+    unsafe { elf_aux_info(26, &mut hwcap, size_of::<c_ulong>() as c_int) };
+    std::process::exit((hwcap & HWCAP2_CRC32 != 0) as i32);
+}
+EOF
+        if try ${RUSTC-rustc} ztest$$.rs; then
+          CARGOFLAGS="$CARGOFLAGS --features arm_auxv_has_crc32"
+        else
+          echo "HWCAP2_CRC32 not present in sys/auxv.h; cannot detect support at runtime." | tee -a configure.log
+        fi
+
+        cat > ztest$$.rs <<EOF
+use std::ffi::{c_int, c_ulong};
+const HWCAP_NEON: c_ulong = 1 << 12;
+unsafe extern "C" {
+    fn elf_aux_info(aux: c_int, buf: *mut c_ulong, buflen: c_int) -> c_int;
+}
+fn main() {
+    let mut hwcap: c_ulong = 0;
+    unsafe { elf_aux_info(25, &mut hwcap, size_of::<c_ulong>() as c_int) };
+    std::process::exit((hwcap & HWCAP_NEON != 0) as i32);
+}
+EOF
+        if try ${RUSTC-rustc} ztest$$.rs; then
+          CARGOFLAGS="$CARGOFLAGS --features arm_auxv_has_neon"
+        else
+          echo "HWCAP_NEON not present in sys/auxv.h; cannot detect support at runtime." | tee -a configure.log
         fi
       fi
     fi
