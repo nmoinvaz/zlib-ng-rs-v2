@@ -33,12 +33,12 @@ use core::ffi::{CStr, c_char, c_int, c_long, c_uint, c_ulong, c_void};
 pub use crate::zconf::*;
 
 pub const ZLIBNG_VERSION: &CStr = c"2.3.0";
-pub const ZLIBNG_VERNUM: c_long = 0x020300A0; /* MMNNRRSM: major minor revision status modified */
+pub const ZLIBNG_VERNUM: c_long = 0x020300B0; /* MMNNRRSM: major minor revision status modified */
 pub const ZLIBNG_VER_MAJOR: c_int = 2;
 pub const ZLIBNG_VER_MINOR: c_int = 3;
 pub const ZLIBNG_VER_REVISION: c_int = 0;
-pub const ZLIBNG_VER_STATUS: c_int = 0xA;/* 0=devel, 1-E=beta, F=Release (DEPRECATED) */
-pub const ZLIBNG_VER_STATUSH: c_int = 0xA;/* Hex values: 0=devel, 1-9=beta, A-E=Release Candidate, F=Release */
+pub const ZLIBNG_VER_STATUS: c_int = 0xB;/* 0=devel, 1-E=beta, F=Release (DEPRECATED) */
+pub const ZLIBNG_VER_STATUSH: c_int = 0xB;/* Hex values: 0=devel, 1-9=beta, A-E=Release Candidate, F=Release */
 pub const ZLIBNG_VER_MODIFIED: c_int = 0; /* non-zero if modified externally from zlib-ng */
 
 pub const ZLIB_VERSION: &CStr = c"1.3.1.zlib-ng";
