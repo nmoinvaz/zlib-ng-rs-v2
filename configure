@@ -155,11 +155,18 @@ cross=0
 case "$CARGOFLAGS" in
 *--target[\ =]*) ARCH=$(echo "$CARGOFLAGS" | sed -e 's/.*--target[ =]*\([^-]*\)-.*/\1/')
   cross=1;;
-*)              ARCH=$(uname -m)
+*)
+  # BSD systems use uname -p for architecture names vs port names
+  case "$(uname -s)" in
+    *BSD | *bsd* | DragonFly)
+      ARCH=$(uname -p);;
+    *)
+      ARCH=$(uname -m);;
+  esac
 # Re-check arch, since the default target of rustc can differ
   RUST_ARCH=$(${RUSTC-rustc} -vV | sed -n 's/^host: \([^-]*\).*/\1/p')
   case $RUST_ARCH in
-    i386 | i486 | i586 | i686 | x86_64) ARCH=$RUST_ARCH;;
+    i386 | i486 | i586 | i686 | amd64 | x86_64) ARCH=$RUST_ARCH;;
     aarch64 | aarch64_be) ARCH=aarch64;;
     powerpc | powerpc64 | powerpc64le) ARCH=$RUST_ARCH;;
     riscv64*) ARCH=riscv64;;
@@ -1025,7 +1032,7 @@ ARCHDIR=arch/generic
 case "$ARCH" in
 
 # x86/amd64 specific optimizations
-i386 | i486 | i586 | i686 | x86_64)
+i386 | i486 | i586 | i686 | amd64 | x86_64)
   ARCHDIR=arch/x86
 
   # Enable arch-specific optimizations
