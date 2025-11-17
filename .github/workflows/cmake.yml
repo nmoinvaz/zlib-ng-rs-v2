@@ -627,7 +627,7 @@ jobs:
             cmake-args: -G Ninja
 
           - name: Windows GCC Native Instructions (AVX)
-            os: windows-latest
+            os: windows-2022
             rust-host: x86_64-pc-windows-gnu
             compiler: gcc
             cxx-compiler: g++
