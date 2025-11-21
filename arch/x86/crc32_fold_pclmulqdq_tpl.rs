@@ -19,9 +19,10 @@
 
 /* The function that copies names the destination, the other one the initial value. */
 macro_rules! crc32_fold_pclmulqdq_tpl {
-    ($X86_VPCLMULQDQ:meta, [$(#[$target:meta])*] $NAME:ident, ($($dst:ident)?), ($($init_crc:ident, $xmm_initial:ident, $first:ident)?)) => {
+    ($X86_VPCLMULQDQ:tt, [$(#[$target:meta])*] $NAME:ident, ($($dst:ident)?), ($($init_crc:ident, $xmm_initial:ident, $first:ident)?)) => {
         $(#[$target])*
         pub unsafe fn $NAME(crc: *mut crc32_fold, $(mut $dst: *mut u8,)? mut src: *const u8, mut len: usize $(, $init_crc: u32)?) {
+            const COPY: bool = !<[&str]>::is_empty(&[$(stringify!($dst))?]);
             let algn_diff: usize;
             let (mut xmm_t0, mut xmm_t1, mut xmm_t2, mut xmm_t3): (__m128i, __m128i, __m128i, __m128i);
             let (mut xmm_crc0, mut xmm_crc1, mut xmm_crc2, mut xmm_crc3) = (_mm_setzero_si128(), _mm_setzero_si128(), _mm_setzero_si128(), _mm_setzero_si128());
@@ -90,7 +91,7 @@ macro_rules! crc32_fold_pclmulqdq_tpl {
                     len -= algn_diff;
                 }
 
-                #[$X86_VPCLMULQDQ]
+                #[cfg($X86_VPCLMULQDQ)]
                 if len >= 256 {
                     let n: usize;
                     $(
@@ -112,7 +113,7 @@ macro_rules! crc32_fold_pclmulqdq_tpl {
                  * the stream at the following offsets: 6, 9, 10, 16, 20, 22,
                  * 24, 25, 27, 28, 30, 31, 32 - this is detailed in the paper
                  * as "generator_64_bits_unrolled_8" */
-                while len >= 512 + 64 + 16 * 8 {
+                while (!COPY || cfg!(any($X86_VPCLMULQDQ, target_feature = "avx512vl"))) && len >= 512 + 64 + 16 * 8 {
                     #[allow(unused_mut)]
                     let mut chorba8: __m128i = _mm_load_si128(src as *const __m128i);
                     let chorba7: __m128i = _mm_load_si128((src as *const __m128i).add(1));

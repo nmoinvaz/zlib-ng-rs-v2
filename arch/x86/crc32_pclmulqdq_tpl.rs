@@ -38,14 +38,14 @@ pub(crate) use XOR_INITIAL512;
 
 /* The first argument says whether the module also folds with VPCLMULQDQ. */
 macro_rules! crc32_pclmulqdq_tpl {
-    ($X86_VPCLMULQDQ:meta, [$(#[$target:meta])*], $CRC32_FOLD_COPY:ident, $CRC32_FOLD:ident, $CRC32_FOLD_RESET:ident, $CRC32_FOLD_FINAL:ident, $CRC32:ident) => {
+    ($X86_VPCLMULQDQ:tt, [$(#[$target:meta])*], $CRC32_FOLD_COPY:ident, $CRC32_FOLD:ident, $CRC32_FOLD_RESET:ident, $CRC32_FOLD_FINAL:ident, $CRC32:ident) => {
         use crate::crc32::crc32_fold;
         use crate::crc32_braid_p::CRC_DO1;
         use crate::crc32_braid_tbl::crc_table;
         use crate::crc32_fold_pclmulqdq_tpl::crc32_fold_pclmulqdq_tpl;
-        #[$X86_VPCLMULQDQ]
+        #[cfg($X86_VPCLMULQDQ)]
         use crate::crc32_fold_vpclmulqdq_tpl::crc32_fold_vpclmulqdq_tpl;
-        #[$X86_VPCLMULQDQ]
+        #[cfg($X86_VPCLMULQDQ)]
         use crate::crc32_pclmulqdq_tpl::XOR_INITIAL512;
         use crate::crc32_pclmulqdq_tpl::{ONCE, XOR_INITIAL128};
         #[cfg(target_arch = "x86")]
@@ -403,10 +403,10 @@ macro_rules! crc32_pclmulqdq_tpl {
             0
         }
 
-        #[$X86_VPCLMULQDQ]
+        #[cfg($X86_VPCLMULQDQ)]
         crc32_fold_vpclmulqdq_tpl!(fold_16_vpclmulqdq, (), (init_crc, zmm_initial, first));
         crc32_fold_pclmulqdq_tpl!($X86_VPCLMULQDQ, [$(#[$target])*] $CRC32_FOLD, (), (init_crc, xmm_initial, first));
-        #[$X86_VPCLMULQDQ]
+        #[cfg($X86_VPCLMULQDQ)]
         crc32_fold_vpclmulqdq_tpl!(fold_16_vpclmulqdq_copy, (dst), ());
         crc32_fold_pclmulqdq_tpl!($X86_VPCLMULQDQ, [$(#[$target])*] $CRC32_FOLD_COPY, (dst), ());
 
