@@ -114,14 +114,14 @@ macro_rules! crc32_fold_pclmulqdq_tpl {
                  * as "generator_64_bits_unrolled_8" */
                 while len >= 512 + 64 + 16 * 8 {
                     #[allow(unused_mut)]
-                    let mut chorba8: __m128i = _mm_loadu_si128(src as *const __m128i);
-                    let chorba7: __m128i = _mm_loadu_si128((src as *const __m128i).add(1));
-                    let chorba6: __m128i = _mm_loadu_si128((src as *const __m128i).add(2));
-                    let chorba5: __m128i = _mm_loadu_si128((src as *const __m128i).add(3));
-                    let chorba4: __m128i = _mm_loadu_si128((src as *const __m128i).add(4));
-                    let chorba3: __m128i = _mm_loadu_si128((src as *const __m128i).add(5));
-                    let mut chorba2: __m128i = _mm_loadu_si128((src as *const __m128i).add(6));
-                    let mut chorba1: __m128i = _mm_loadu_si128((src as *const __m128i).add(7));
+                    let mut chorba8: __m128i = _mm_load_si128(src as *const __m128i);
+                    let chorba7: __m128i = _mm_load_si128((src as *const __m128i).add(1));
+                    let chorba6: __m128i = _mm_load_si128((src as *const __m128i).add(2));
+                    let chorba5: __m128i = _mm_load_si128((src as *const __m128i).add(3));
+                    let chorba4: __m128i = _mm_load_si128((src as *const __m128i).add(4));
+                    let chorba3: __m128i = _mm_load_si128((src as *const __m128i).add(5));
+                    let mut chorba2: __m128i = _mm_load_si128((src as *const __m128i).add(6));
+                    let mut chorba1: __m128i = _mm_load_si128((src as *const __m128i).add(7));
                     $(
                     _mm_storeu_si128($dst as *mut __m128i, chorba8);
                     _mm_storeu_si128(($dst as *mut __m128i).add(1), chorba7);
@@ -141,10 +141,10 @@ macro_rules! crc32_fold_pclmulqdq_tpl {
                     src = src.add(16 * 8);
                     len -= 16 * 8;
 
-                    xmm_t0 = _mm_loadu_si128(src as *const __m128i);
-                    xmm_t1 = _mm_loadu_si128((src as *const __m128i).add(1));
-                    xmm_t2 = _mm_loadu_si128((src as *const __m128i).add(2));
-                    xmm_t3 = _mm_loadu_si128((src as *const __m128i).add(3));
+                    xmm_t0 = _mm_load_si128(src as *const __m128i);
+                    xmm_t1 = _mm_load_si128((src as *const __m128i).add(1));
+                    xmm_t2 = _mm_load_si128((src as *const __m128i).add(2));
+                    xmm_t3 = _mm_load_si128((src as *const __m128i).add(3));
 
                     fold_12(&mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3);
                     $(
@@ -163,10 +163,10 @@ macro_rules! crc32_fold_pclmulqdq_tpl {
                     xmm_crc2 = _mm_xor_si128(xmm_t2, xmm_crc2);
                     xmm_crc3 = _mm_xor_si128(xmm_t3, xmm_crc3);
 
-                    xmm_t0 = _mm_loadu_si128((src as *const __m128i).add(4));
-                    xmm_t1 = _mm_loadu_si128((src as *const __m128i).add(5));
-                    xmm_t2 = _mm_loadu_si128((src as *const __m128i).add(6));
-                    xmm_t3 = _mm_loadu_si128((src as *const __m128i).add(7));
+                    xmm_t0 = _mm_load_si128((src as *const __m128i).add(4));
+                    xmm_t1 = _mm_load_si128((src as *const __m128i).add(5));
+                    xmm_t2 = _mm_load_si128((src as *const __m128i).add(6));
+                    xmm_t3 = _mm_load_si128((src as *const __m128i).add(7));
 
                     fold_4(&mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3);
                     $(
@@ -186,10 +186,10 @@ macro_rules! crc32_fold_pclmulqdq_tpl {
                     xmm_crc2 = _mm_xor_si128(xmm_t2, xmm_crc2);
                     xmm_crc3 = _mm_xor_si128(xmm_t3, xmm_crc3);
 
-                    xmm_t0 = _mm_loadu_si128((src as *const __m128i).add(8));
-                    xmm_t1 = _mm_loadu_si128((src as *const __m128i).add(9));
-                    xmm_t2 = _mm_loadu_si128((src as *const __m128i).add(10));
-                    xmm_t3 = _mm_loadu_si128((src as *const __m128i).add(11));
+                    xmm_t0 = _mm_load_si128((src as *const __m128i).add(8));
+                    xmm_t1 = _mm_load_si128((src as *const __m128i).add(9));
+                    xmm_t2 = _mm_load_si128((src as *const __m128i).add(10));
+                    xmm_t3 = _mm_load_si128((src as *const __m128i).add(11));
 
                     fold_4(&mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3);
                     $(
@@ -209,10 +209,10 @@ macro_rules! crc32_fold_pclmulqdq_tpl {
                     xmm_crc2 = _mm_xor_si128(xmm_t2, xmm_crc2);
                     xmm_crc3 = _mm_xor_si128(xmm_t3, xmm_crc3);
 
-                    xmm_t0 = _mm_loadu_si128((src as *const __m128i).add(12));
-                    xmm_t1 = _mm_loadu_si128((src as *const __m128i).add(13));
-                    xmm_t2 = _mm_loadu_si128((src as *const __m128i).add(14));
-                    xmm_t3 = _mm_loadu_si128((src as *const __m128i).add(15));
+                    xmm_t0 = _mm_load_si128((src as *const __m128i).add(12));
+                    xmm_t1 = _mm_load_si128((src as *const __m128i).add(13));
+                    xmm_t2 = _mm_load_si128((src as *const __m128i).add(14));
+                    xmm_t3 = _mm_load_si128((src as *const __m128i).add(15));
 
                     fold_4(&mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3);
                     $(
@@ -232,10 +232,10 @@ macro_rules! crc32_fold_pclmulqdq_tpl {
                     xmm_crc2 = _mm_xor_si128(xmm_t2, xmm_crc2);
                     xmm_crc3 = _mm_xor_si128(xmm_t3, xmm_crc3);
 
-                    xmm_t0 = _mm_loadu_si128((src as *const __m128i).add(16));
-                    xmm_t1 = _mm_loadu_si128((src as *const __m128i).add(17));
-                    xmm_t2 = _mm_loadu_si128((src as *const __m128i).add(18));
-                    xmm_t3 = _mm_loadu_si128((src as *const __m128i).add(19));
+                    xmm_t0 = _mm_load_si128((src as *const __m128i).add(16));
+                    xmm_t1 = _mm_load_si128((src as *const __m128i).add(17));
+                    xmm_t2 = _mm_load_si128((src as *const __m128i).add(18));
+                    xmm_t3 = _mm_load_si128((src as *const __m128i).add(19));
 
                     fold_4(&mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3);
                     $(
@@ -255,10 +255,10 @@ macro_rules! crc32_fold_pclmulqdq_tpl {
                     xmm_crc2 = _mm_xor_si128(xmm_t2, xmm_crc2);
                     xmm_crc3 = _mm_xor_si128(xmm_t3, xmm_crc3);
 
-                    xmm_t0 = _mm_loadu_si128((src as *const __m128i).add(20));
-                    xmm_t1 = _mm_loadu_si128((src as *const __m128i).add(21));
-                    xmm_t2 = _mm_loadu_si128((src as *const __m128i).add(22));
-                    xmm_t3 = _mm_loadu_si128((src as *const __m128i).add(23));
+                    xmm_t0 = _mm_load_si128((src as *const __m128i).add(20));
+                    xmm_t1 = _mm_load_si128((src as *const __m128i).add(21));
+                    xmm_t2 = _mm_load_si128((src as *const __m128i).add(22));
+                    xmm_t3 = _mm_load_si128((src as *const __m128i).add(23));
 
                     fold_4(&mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3);
                     $(
@@ -278,10 +278,10 @@ macro_rules! crc32_fold_pclmulqdq_tpl {
                     xmm_crc2 = _mm_xor_si128(xmm_t2, xmm_crc2);
                     xmm_crc3 = _mm_xor_si128(xmm_t3, xmm_crc3);
 
-                    xmm_t0 = _mm_loadu_si128((src as *const __m128i).add(24));
-                    xmm_t1 = _mm_loadu_si128((src as *const __m128i).add(25));
-                    xmm_t2 = _mm_loadu_si128((src as *const __m128i).add(26));
-                    xmm_t3 = _mm_loadu_si128((src as *const __m128i).add(27));
+                    xmm_t0 = _mm_load_si128((src as *const __m128i).add(24));
+                    xmm_t1 = _mm_load_si128((src as *const __m128i).add(25));
+                    xmm_t2 = _mm_load_si128((src as *const __m128i).add(26));
+                    xmm_t3 = _mm_load_si128((src as *const __m128i).add(27));
 
                     fold_4(&mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3);
                     $(
@@ -300,10 +300,10 @@ macro_rules! crc32_fold_pclmulqdq_tpl {
                     xmm_crc2 = _mm_xor_si128(xmm_t2, xmm_crc2);
                     xmm_crc3 = _mm_xor_si128(xmm_t3, xmm_crc3);
 
-                    xmm_t0 = _mm_loadu_si128((src as *const __m128i).add(28));
-                    xmm_t1 = _mm_loadu_si128((src as *const __m128i).add(29));
-                    xmm_t2 = _mm_loadu_si128((src as *const __m128i).add(30));
-                    xmm_t3 = _mm_loadu_si128((src as *const __m128i).add(31));
+                    xmm_t0 = _mm_load_si128((src as *const __m128i).add(28));
+                    xmm_t1 = _mm_load_si128((src as *const __m128i).add(29));
+                    xmm_t2 = _mm_load_si128((src as *const __m128i).add(30));
+                    xmm_t3 = _mm_load_si128((src as *const __m128i).add(31));
 
                     fold_4(&mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3);
                     $(
