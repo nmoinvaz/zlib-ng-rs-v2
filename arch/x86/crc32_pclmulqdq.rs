@@ -19,5 +19,5 @@
 
 use crate::crc32_pclmulqdq_tpl::crc32_pclmulqdq_tpl;
 
-crc32_pclmulqdq_tpl!(cfg(false), [#[target_feature(enable = "pclmulqdq,sse4.2")]],
+crc32_pclmulqdq_tpl!(false, [#[target_feature(enable = "pclmulqdq,sse4.2")]],
     crc32_fold_pclmulqdq_copy, crc32_fold_pclmulqdq, crc32_fold_pclmulqdq_reset, crc32_fold_pclmulqdq_final, crc32_pclmulqdq);
