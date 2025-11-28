@@ -18,10 +18,7 @@ use core::ffi::{c_int, c_uint};
  * no better match at the next window position.
  */
 pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
-    let mut hash_head: Pos;     /* head of hash chain */
-    let mut bflush: c_int;       /* set if current block must be flushed */
-    let mut dist: i64;
-    let mut match_len: u32;
+    let mut bflush: c_int; /* set if current block must be flushed */
     let longest_match: match_func;
 
     if (*s).max_chain_length <= 1024 {
@@ -50,7 +47,7 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
         /* Insert the string window[strstart .. strstart+2] in the
          * dictionary, and set hash_head to the head of the hash chain:
          */
-        hash_head = 0;
+        let mut hash_head: Pos = 0;
         if LIKELY((*s).lookahead >= WANT_MIN_MATCH) {
             hash_head = ((*s).quick_insert_string)(s, (*s).strstart);
         }
@@ -58,8 +55,8 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
         /* Find the longest match, discarding those <= prev_length.
          */
         (*s).prev_match = (*s).match_start as Pos;
-        match_len = STD_MIN_MATCH - 1;
-        dist = (*s).strstart as i64 - hash_head as i64;
+        let mut match_len: u32 = STD_MIN_MATCH - 1;
+        let dist: i64 = (*s).strstart as i64 - hash_head as i64;
 
         if dist <= MAX_DIST!(s) as i64 && dist > 0 && (*s).prev_length < (*s).max_lazy_match && hash_head != 0 {
             /* To simplify the code, we prevent matches with the string
