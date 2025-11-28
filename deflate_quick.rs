@@ -29,7 +29,7 @@ use core::ffi::{c_int, c_uint};
 
 macro_rules! QUICK_START_BLOCK {
     ($s:expr, $last:expr) => {
-        zng_tr_emit_tree($s, STATIC_TREES, $last);
+        zng_tr_emit_tree($s, STATIC_TREES, $last as c_int);
         (*$s).block_open = 1 + $last;
         (*$s).block_start = (*$s).strstart as c_int;
     };
@@ -38,7 +38,7 @@ macro_rules! QUICK_START_BLOCK {
 macro_rules! QUICK_END_BLOCK {
     ($s:expr, $last:expr) => {
         if (*$s).block_open != 0 {
-            zng_tr_emit_end_block($s, &raw const static_ltree as *const ct_data, $last);
+            zng_tr_emit_end_block($s, &raw const static_ltree as *const ct_data, $last as c_int);
             (*$s).block_open = 0;
             (*$s).block_start = (*$s).strstart as c_int;
             flush_pending((*$s).strm);
@@ -50,13 +50,7 @@ macro_rules! QUICK_END_BLOCK {
 }
 
 pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state {
-    let mut hash_head: Pos;
-    let mut dist: i64;
-    let mut match_len: c_uint;
-    let last: c_int;
-
-
-    last = if flush == Z_FINISH { 1 } else { 0 };
+    let last: c_uint = if flush == Z_FINISH { 1 } else { 0 };
     if UNLIKELY(last != 0 && (*s).block_open != 2) {
         /* Emit end of previous block */
         QUICK_END_BLOCK!(s, 0);
@@ -98,15 +92,15 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
             }
 
             if LIKELY((*s).lookahead >= WANT_MIN_MATCH) {
-                hash_head = quick_insert_string(s, (*s).strstart);
-                dist = (*s).strstart as i64 - hash_head as i64;
+                let hash_head: Pos = quick_insert_string(s, (*s).strstart);
+                let dist: i64 = (*s).strstart as i64 - hash_head as i64;
 
                 if dist <= MAX_DIST!(s) as i64 && dist > 0 {
                     let str_start: *const u8 = (*s).window.add((*s).strstart as usize);
                     let match_start: *const u8 = (*s).window.add(hash_head as usize);
 
                     if zng_memcmp_2(str_start, match_start) == 0 {
-                        match_len = FUNCTABLE_CALL!(compare256)(str_start.add(2), match_start.add(2)) + 2;
+                        let mut match_len: u32 = FUNCTABLE_CALL!(compare256)(str_start.add(2), match_start.add(2)) + 2;
 
                         if match_len >= WANT_MIN_MATCH {
                             if UNLIKELY(match_len > (*s).lookahead) {
