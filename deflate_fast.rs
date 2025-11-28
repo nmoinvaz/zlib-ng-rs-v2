@@ -20,9 +20,7 @@ use core::ffi::c_int;
  * matches. It is used only for the fast compression options.
  */
 pub unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
-    let mut hash_head: Pos;        /* head of the hash chain */
-    let mut bflush: c_int = 0;   /* set if current block must be flushed */
-    let mut dist: i64;
+    let mut bflush: c_int = 0; /* set if current block must be flushed */
     let mut match_len: u32 = 0;
 
     loop {
@@ -45,8 +43,8 @@ pub unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
          * dictionary, and set hash_head to the head of the hash chain:
          */
         if (*s).lookahead >= WANT_MIN_MATCH {
-            hash_head = quick_insert_string(s, (*s).strstart);
-            dist = (*s).strstart as i64 - hash_head as i64;
+            let hash_head: Pos = quick_insert_string(s, (*s).strstart);
+            let dist: i64 = (*s).strstart as i64 - hash_head as i64;
 
             /* Find the longest match, discarding those <= prev_length.
              * At this point we have always match length < WANT_MIN_MATCH
@@ -60,7 +58,6 @@ pub unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
                 /* longest_match() sets match_start */
             }
         }
-
 
         if match_len >= WANT_MIN_MATCH {
             Assert!((*s).strstart <= u16::MAX as u32, c"strstart should fit in uint16_t");
@@ -100,6 +97,7 @@ pub unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
         }
     }
     (*s).insert = if (*s).strstart < STD_MIN_MATCH - 1 { (*s).strstart } else { STD_MIN_MATCH - 1 };
+
     if UNLIKELY(flush == Z_FINISH) {
         FLUSH_BLOCK!(s, true);
         return finish_done;
