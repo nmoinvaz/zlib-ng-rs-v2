@@ -9,6 +9,7 @@ use crate::deflate::*;
 use crate::deflate_p::*;
 use crate::functable::*;
 use crate::trees::*;
+use crate::zmemory::*;
 use crate::zutil::*;
 use core::ffi::c_int;
 
@@ -24,6 +25,8 @@ pub unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
     let mut match_len: u32 = 0;
 
     loop {
+        let lc: u8;
+
         /* Make sure that we always have enough lookahead, except
          * at the end of the input file. We need STD_MAX_MATCH bytes
          * for the next match, plus WANT_MIN_MATCH bytes to insert the
@@ -43,8 +46,13 @@ pub unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
          * dictionary, and set hash_head to the head of the hash chain:
          */
         if (*s).lookahead >= WANT_MIN_MATCH {
-            let hash_head: Pos = quick_insert_string(s, (*s).strstart);
+            let mut str_val: u32 = zng_memread_4((*s).window.add((*s).strstart as usize));
+            if cfg!(not(target_endian = "little")) {
+                str_val = ZSWAP32!(str_val);
+            }
+            let hash_head: Pos = quick_insert_value(s, (*s).strstart, str_val);
             let dist: i64 = (*s).strstart as i64 - hash_head as i64;
+            lc = str_val as u8;
 
             /* Find the longest match, discarding those <= prev_length.
              * At this point we have always match length < WANT_MIN_MATCH
@@ -57,6 +65,8 @@ pub unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
                 match_len = FUNCTABLE_CALL!(longest_match)(s, hash_head);
                 /* longest_match() sets match_start */
             }
+        } else {
+            lc = *(*s).window.add((*s).strstart as usize);
         }
 
         if match_len >= WANT_MIN_MATCH {
@@ -88,7 +98,7 @@ pub unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
             match_len = 0;
         } else {
             /* No match, output a literal byte */
-            bflush = zng_tr_tally_lit(s, *(*s).window.add((*s).strstart as usize));
+            bflush = zng_tr_tally_lit(s, lc);
             (*s).lookahead -= 1;
             (*s).strstart += 1;
         }

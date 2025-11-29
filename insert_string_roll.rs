@@ -33,4 +33,4 @@ macro_rules! HASH_CALC_READ {
 const HASH_CALC_MASK: u32 = 32768 - 1;
 const HASH_CALC_OFFSET: usize = STD_MIN_MATCH as usize - 1;
 
-insert_string_tpl!(update_hash_roll, insert_string_roll, quick_insert_string_roll);
+insert_string_tpl!(update_hash_roll, insert_string_roll, quick_insert_string_roll, quick_insert_value_roll);
