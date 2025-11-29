@@ -37,7 +37,7 @@ pub(crate) use HASH_CALC_READ;
  * It takes the other HASH_CALC names from this file or defines them, too.
  */
 macro_rules! insert_string_tpl {
-    ($(#[$attr:meta])* $UPDATE_HASH:ident, $INSERT_STRING:ident, $QUICK_INSERT_STRING:ident) => {
+    ($(#[$attr:meta])* $UPDATE_HASH:ident, $INSERT_STRING:ident, $QUICK_INSERT_STRING:ident, $QUICK_INSERT_VALUE:ident) => {
         /* ===========================================================================
          * Update a hash value with the given input byte
          * IN  assertion: all calls to UPDATE_HASH are made with consecutive
@@ -48,6 +48,29 @@ macro_rules! insert_string_tpl {
         pub unsafe fn $UPDATE_HASH(mut h: u32, val: u32) -> u32 {
             HASH_CALC!(h, val);
             h & HASH_CALC_MASK
+        }
+
+        /* ===========================================================================
+         * Quick insert string str in the dictionary using a pre-read value and set match_head
+         * to the previous head of the hash chain (the most recent string with same hash key).
+         * Return the previous length of the hash chain.
+         */
+        $(#[$attr])*
+        pub unsafe fn $QUICK_INSERT_VALUE(s: *mut deflate_state, str: u32, val: u32) -> Pos {
+            let hm: u32;
+            let head: Pos;
+
+            HASH_CALC_VAR_INIT!(h);
+            HASH_CALC!(HASH_CALC_VAR!(s, h), val);
+            HASH_CALC_VAR!(s, h) &= HASH_CALC_MASK;
+            hm = HASH_CALC_VAR!(s, h);
+
+            head = *(*s).head.add(hm as usize);
+            if LIKELY(head as u32 != str) {
+                *(*s).prev.add((str & (*s).w_mask) as usize) = head;
+                *(*s).head.add(hm as usize) = str as Pos;
+            }
+            head
         }
 
         /* ===========================================================================
