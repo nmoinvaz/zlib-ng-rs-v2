@@ -63,6 +63,8 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
     }
 
     'main: loop {
+        let lc: u8;
+
         'next: {
             if UNLIKELY((*s).pending + ((BIT_BUF_SIZE + 7) >> 3) >= (*s).pending_buf_size) {
                 flush_pending((*s).strm);
@@ -92,14 +94,23 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
             }
 
             if LIKELY((*s).lookahead >= WANT_MIN_MATCH) {
-                let hash_head: Pos = quick_insert_string(s, (*s).strstart);
+                let mut str_val: u32 = zng_memread_4((*s).window.add((*s).strstart as usize));
+                if cfg!(not(target_endian = "little")) {
+                    str_val = ZSWAP32!(str_val);
+                }
+                let hash_head: Pos = quick_insert_value(s, (*s).strstart, str_val);
                 let dist: i64 = (*s).strstart as i64 - hash_head as i64;
+                lc = str_val as u8;
 
                 if dist <= MAX_DIST!(s) as i64 && dist > 0 {
-                    let str_start: *const u8 = (*s).window.add((*s).strstart as usize);
                     let match_start: *const u8 = (*s).window.add(hash_head as usize);
+                    let mut match_val: u32 = zng_memread_4(match_start);
+                    if cfg!(not(target_endian = "little")) {
+                        match_val = ZSWAP32!(match_val);
+                    }
 
-                    if zng_memcmp_2(str_start, match_start) == 0 {
+                    if str_val == match_val {
+                        let str_start: *const u8 = (*s).window.add((*s).strstart as usize);
                         let mut match_len: u32 = FUNCTABLE_CALL!(compare256)(str_start.add(2), match_start.add(2)) + 2;
 
                         if match_len >= WANT_MIN_MATCH {
@@ -121,9 +132,10 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
                         }
                     }
                 }
+            } else {
+                lc = *(*s).window.add((*s).strstart as usize);
             }
-
-            zng_tr_emit_lit(s, &raw const static_ltree as *const ct_data, *(*s).window.add((*s).strstart as usize) as c_uint);
+            zng_tr_emit_lit(s, &raw const static_ltree as *const ct_data, lc as c_uint);
             (*s).strstart += 1;
             (*s).lookahead -= 1;
         }

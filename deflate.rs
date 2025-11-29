@@ -22,8 +22,8 @@ use crate::deflate_slow::deflate_slow;
 use crate::deflate_stored::deflate_stored;
 #[cfg(feature = "s390_dfltcc_deflate")]
 use crate::dfltcc_deflate::*;
-pub use crate::insert_string::{insert_string, quick_insert_string, update_hash};
-pub use crate::insert_string_roll::{insert_string_roll, quick_insert_string_roll, update_hash_roll};
+pub use crate::insert_string::{insert_string, quick_insert_string, quick_insert_value, update_hash};
+pub use crate::insert_string_roll::{insert_string_roll, quick_insert_string_roll, quick_insert_value_roll, update_hash_roll};
 use crate::trees::*;
 use crate::zmemory::*;
 use crate::zutil::*;
@@ -118,6 +118,7 @@ pub type Pos = u16;
 pub type update_hash_cb = unsafe fn(h: u32, val: u32) -> u32;
 pub type insert_string_cb = unsafe fn(s: *mut deflate_state, str: u32, count: u32);
 pub type quick_insert_string_cb = unsafe fn(s: *mut deflate_state, str: u32) -> Pos;
+pub type quick_insert_value_cb = unsafe fn(s: *mut deflate_state, str: u32, val: u32) -> Pos;
 
 #[cfg(not(feature = "no_lit_mem"))]
 pub const LIT_BUFS: c_uint = 5;
@@ -223,6 +224,7 @@ pub struct deflate_state {
     pub update_hash: update_hash_cb,
     pub insert_string: insert_string_cb,
     pub quick_insert_string: quick_insert_string_cb,
+    pub quick_insert_value: quick_insert_value_cb,
     /* Hash function callbacks that can be configured depending on the deflate
      * algorithm being used */
 
@@ -1829,10 +1831,12 @@ unsafe fn lm_set_level(s: *mut deflate_state, level: c_int) {
         (*s).update_hash = update_hash_roll;
         (*s).insert_string = insert_string_roll;
         (*s).quick_insert_string = quick_insert_string_roll;
+        (*s).quick_insert_value = quick_insert_value_roll;
     } else {
         (*s).update_hash = update_hash;
         (*s).insert_string = insert_string;
         (*s).quick_insert_string = quick_insert_string;
+        (*s).quick_insert_value = quick_insert_value;
     }
 
     (*s).level = level;

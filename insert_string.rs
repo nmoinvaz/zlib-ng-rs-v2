@@ -28,4 +28,4 @@ macro_rules! HASH_CALC_VAR_INIT {
     };
 }
 
-insert_string_tpl!(update_hash, insert_string, quick_insert_string);
+insert_string_tpl!(update_hash, insert_string, quick_insert_string, quick_insert_value);
