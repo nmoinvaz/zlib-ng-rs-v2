@@ -106,12 +106,13 @@ macro_rules! match_tpl {
                  * to cur_match). We cannot use s->prev[strstart+1,...] immediately, because
                  * these strings are not yet inserted into the hash table.
                  */
-                hash = ((*s).update_hash)(0, *scan.add(1) as u32);
-                hash = ((*s).update_hash)(hash, *scan.add(2) as u32);
+                // use update_hash_roll for deflate_slow
+                hash = $crate::insert_string_p::update_hash_roll(0, *scan.add(1) as u32);
+                hash = $crate::insert_string_p::update_hash_roll(hash, *scan.add(2) as u32);
 
                 for i in 3..=best_len {
-                    hash = ((*s).update_hash)(hash, *scan.add(i as usize) as u32);
-
+                    // use update_hash_roll for deflate_slow
+                    hash = $crate::insert_string_p::update_hash_roll(hash, *scan.add(i as usize) as u32);
                     /* If we're starting with best_len >= 3, we can use offset search. */
                     pos = *(*s).head.add(hash as usize);
                     if pos < cur_match {
@@ -224,9 +225,10 @@ macro_rules! match_tpl {
                          */
                         scan_endstr = scan.add(len as usize).sub(STD_MIN_MATCH as usize + 1);
 
-                        hash = ((*s).update_hash)(0, *scan_endstr as u32);
-                        hash = ((*s).update_hash)(hash, *scan_endstr.add(1) as u32);
-                        hash = ((*s).update_hash)(hash, *scan_endstr.add(2) as u32);
+                        // use update_hash_roll for deflate_slow
+                        hash = $crate::insert_string_p::update_hash_roll(0, *scan_endstr as u32);
+                        hash = $crate::insert_string_p::update_hash_roll(hash, *scan_endstr.add(1) as u32);
+                        hash = $crate::insert_string_p::update_hash_roll(hash, *scan_endstr.add(2) as u32);
 
                         pos = *(*s).head.add(hash as usize);
                         if pos < cur_match {

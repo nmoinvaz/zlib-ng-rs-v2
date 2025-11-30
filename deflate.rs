@@ -22,8 +22,8 @@ use crate::deflate_slow::deflate_slow;
 use crate::deflate_stored::deflate_stored;
 #[cfg(feature = "s390_dfltcc_deflate")]
 use crate::dfltcc_deflate::*;
-pub use crate::insert_string::{insert_string, quick_insert_string, quick_insert_value, update_hash};
-pub use crate::insert_string_roll::{insert_string_roll, quick_insert_string_roll, quick_insert_value_roll, update_hash_roll};
+pub use crate::insert_string::{insert_string, insert_string_roll};
+use crate::insert_string_p::{quick_insert_string, update_hash_roll};
 use crate::trees::*;
 use crate::zmemory::*;
 use crate::zutil::*;
@@ -115,10 +115,7 @@ pub type Pos = u16;
  */
 
 /* Type definitions for hash callbacks */
-pub type update_hash_cb = unsafe fn(h: u32, val: u32) -> u32;
 pub type insert_string_cb = unsafe fn(s: *mut deflate_state, str: u32, count: u32);
-pub type quick_insert_string_cb = unsafe fn(s: *mut deflate_state, str: u32) -> Pos;
-pub type quick_insert_value_cb = unsafe fn(s: *mut deflate_state, str: u32, val: u32) -> Pos;
 
 #[cfg(not(feature = "no_lit_mem"))]
 pub const LIT_BUFS: c_uint = 5;
@@ -220,13 +217,6 @@ pub struct deflate_state {
     /* Attempt to find a better match only when the current match is strictly smaller
      * than this value. This mechanism is used only for compression levels >= 4.
      */
-
-    pub update_hash: update_hash_cb,
-    pub insert_string: insert_string_cb,
-    pub quick_insert_string: quick_insert_string_cb,
-    pub quick_insert_value: quick_insert_value_cb,
-    /* Hash function callbacks that can be configured depending on the deflate
-     * algorithm being used */
 
     pub level: c_int,    /* compression level (1..9) */
     pub strategy: c_int, /* favor or force Huffman coding*/
@@ -1003,6 +993,7 @@ pub unsafe extern "C" fn deflateSetDictionary(
     mut dictLength: u32,
 ) -> i32 {
     let s: *mut deflate_state;
+    let insert_string_func: insert_string_cb;
     let mut str: c_uint;
     let mut n: c_uint;
     let wrap: c_int;
@@ -1016,6 +1007,12 @@ pub unsafe extern "C" fn deflateSetDictionary(
     wrap = (*s).wrap;
     if wrap == 2 || (wrap == 1 && (*s).status != INIT_STATE) || (*s).lookahead != 0 {
         return Z_STREAM_ERROR;
+    }
+
+    if (*s).level >= 9 {
+        insert_string_func = insert_string_roll;
+    } else {
+        insert_string_func = insert_string;
     }
 
     /* when using zlib wrappers, compute Adler-32 for provided dictionary */
@@ -1046,7 +1043,7 @@ pub unsafe extern "C" fn deflateSetDictionary(
     while (*s).lookahead >= STD_MIN_MATCH {
         str = (*s).strstart;
         n = (*s).lookahead - (STD_MIN_MATCH - 1);
-        ((*s).insert_string)(s, str, n);
+        insert_string_func(s, str, n);
         (*s).strstart = str + n;
         (*s).lookahead = STD_MIN_MATCH - 1;
         fill_window(s);
@@ -1823,22 +1820,6 @@ unsafe fn lm_set_level(s: *mut deflate_state, level: c_int) {
     (*s).good_match = configuration_table[level as usize].good_length as c_uint;
     (*s).nice_match = configuration_table[level as usize].nice_length as c_int;
     (*s).max_chain_length = configuration_table[level as usize].max_chain as c_uint;
-
-    /* Use rolling hash for deflate_slow algorithm with level 9. It allows us to
-     * properly lookup different hash chains to speed up longest_match search. Since hashing
-     * method changes depending on the level we cannot put this into functable. */
-    if (*s).max_chain_length > 1024 {
-        (*s).update_hash = update_hash_roll;
-        (*s).insert_string = insert_string_roll;
-        (*s).quick_insert_string = quick_insert_string_roll;
-        (*s).quick_insert_value = quick_insert_value_roll;
-    } else {
-        (*s).update_hash = update_hash;
-        (*s).insert_string = insert_string;
-        (*s).quick_insert_string = quick_insert_string;
-        (*s).quick_insert_value = quick_insert_value;
-    }
-
     (*s).level = level;
 }
 
@@ -1875,11 +1856,19 @@ unsafe fn lm_init(s: *mut deflate_state) {
  *    option -- not supported here).
  */
 pub unsafe fn fill_window(s: *mut deflate_state) {
+    let insert_string_func: insert_string_cb;
     let mut n: c_uint;
     let mut more: c_uint; /* Amount of free space at the end of the window. */
     let wsize: c_uint = (*s).w_size;
+    let level: c_int = (*s).level;
 
     Assert!((*s).lookahead < MIN_LOOKAHEAD, c"already enough lookahead");
+
+    if level >= 9 {
+        insert_string_func = insert_string_roll;
+    } else {
+        insert_string_func = insert_string;
+    }
 
     loop {
         more = (*s).window_size - (*s).lookahead - (*s).strstart;
@@ -1932,17 +1921,17 @@ pub unsafe fn fill_window(s: *mut deflate_state) {
         /* Initialize the hash value now that we have some input: */
         if (*s).lookahead + (*s).insert >= STD_MIN_MATCH {
             let str: c_uint = (*s).strstart - (*s).insert;
-            if UNLIKELY((*s).max_chain_length > 1024) {
-                (*s).ins_h = ((*s).update_hash)(*(*s).window.add(str as usize) as u32, *(*s).window.add(str as usize + 1) as u32);
+            if UNLIKELY(level >= 9) {
+                (*s).ins_h = update_hash_roll(*(*s).window.add(str as usize) as u32, *(*s).window.add(str as usize + 1) as u32);
             } else if str >= 1 {
-                ((*s).quick_insert_string)(s, str + 2 - STD_MIN_MATCH);
+                quick_insert_string(s, str + 2 - STD_MIN_MATCH);
             }
             let mut count: c_uint = (*s).insert;
             if UNLIKELY((*s).lookahead == 1) {
                 count -= 1;
             }
             if count > 0 {
-                ((*s).insert_string)(s, str, count);
+                insert_string_func(s, str, count);
                 (*s).insert -= count;
             }
         }
