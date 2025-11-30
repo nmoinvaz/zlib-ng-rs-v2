@@ -8,6 +8,7 @@ use crate::deflate::block_state::*;
 use crate::deflate::*;
 use crate::deflate_p::*;
 use crate::functable::*;
+use crate::insert_string_p::{quick_insert_string, quick_insert_string_roll};
 use crate::trees::*;
 use crate::zutil::*;
 use core::ffi::{c_int, c_uint};
@@ -18,13 +19,16 @@ use core::ffi::{c_int, c_uint};
  * no better match at the next window position.
  */
 pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
-    let mut bflush: c_int; /* set if current block must be flushed */
     let longest_match: match_func;
+    let insert_string_func: insert_string_cb;
+    let mut bflush: c_int; /* set if current block must be flushed */
 
-    if (*s).max_chain_length <= 1024 {
-        longest_match = FUNCTABLE_FPTR!(longest_match);
-    } else {
+    if (*s).level >= 9 {
         longest_match = FUNCTABLE_FPTR!(longest_match_slow);
+        insert_string_func = insert_string_roll;
+    } else {
+        longest_match = FUNCTABLE_FPTR!(longest_match);
+        insert_string_func = insert_string;
     }
 
     /* Process the input block. */
@@ -49,7 +53,11 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
          */
         let mut hash_head: Pos = 0;
         if LIKELY((*s).lookahead >= WANT_MIN_MATCH) {
-            hash_head = ((*s).quick_insert_string)(s, (*s).strstart);
+            if (*s).level >= 9 {
+                hash_head = quick_insert_string_roll(s, (*s).strstart);
+            } else {
+                hash_head = quick_insert_string(s, (*s).strstart);
+            }
         }
 
         /* Find the longest match, discarding those <= prev_length.
@@ -99,7 +107,7 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
                 if UNLIKELY(insert_cnt > max_insert - (*s).strstart) {
                     insert_cnt = max_insert - (*s).strstart;
                 }
-                ((*s).insert_string)(s, (*s).strstart + 1, insert_cnt);
+                insert_string_func(s, (*s).strstart + 1, insert_cnt);
             }
             (*s).prev_length = 0;
             (*s).match_available = 0;

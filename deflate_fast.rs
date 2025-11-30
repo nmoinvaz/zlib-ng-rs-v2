@@ -8,6 +8,7 @@ use crate::deflate::block_state::*;
 use crate::deflate::*;
 use crate::deflate_p::*;
 use crate::functable::*;
+use crate::insert_string_p::{insert_string_static, quick_insert_string, quick_insert_value};
 use crate::trees::*;
 use crate::zmemory::*;
 use crate::zutil::*;
@@ -85,7 +86,7 @@ pub unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
                 match_len -= 1; /* string at strstart already in table */
                 (*s).strstart += 1;
 
-                insert_string(s, (*s).strstart, match_len);
+                insert_string_static(s, (*s).strstart, match_len);
                 (*s).strstart += match_len;
             } else {
                 (*s).strstart += match_len;

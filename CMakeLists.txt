@@ -795,6 +795,7 @@ set(ZLIB_PRIVATE_HDRS
     inffast_tpl.rs
     inffixed_tbl.rs
     inflate_p.rs
+    insert_string_p.rs
     insert_string_tpl.rs
     match_tpl.rs
     trees_emit.rs
@@ -821,7 +822,6 @@ set(ZLIB_SRCS
     inflate.rs
     inftrees.rs
     insert_string.rs
-    insert_string_roll.rs
     trees.rs
     uncompr.rs
     zutil.rs
