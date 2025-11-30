@@ -11,6 +11,7 @@ use crate::deflate::block_state::*;
 use crate::deflate::*;
 use crate::deflate_p::*;
 use crate::functable::*;
+use crate::insert_string_p::quick_insert_string;
 use crate::trees::*;
 use crate::zutil::*;
 use core::ffi::{c_int, c_uchar, c_uint};
