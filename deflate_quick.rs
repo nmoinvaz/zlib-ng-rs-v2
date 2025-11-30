@@ -21,6 +21,7 @@ use crate::deflate::block_state::*;
 use crate::deflate::*;
 use crate::deflate_p::check_match;
 use crate::functable::*;
+use crate::insert_string_p::quick_insert_value;
 use crate::trees_emit::*;
 use crate::trees_tbl::*;
 use crate::zmemory::*;

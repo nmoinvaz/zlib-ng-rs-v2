@@ -236,7 +236,7 @@ mod inflate_p;
 #[doc(hidden)]
 pub mod inftrees;
 mod insert_string;
-mod insert_string_roll;
+pub mod insert_string_p;
 mod insert_string_tpl;
 #[cfg(feature = "loongarch_lasx")]
 #[path = "arch/loongarch/lasxintrin_ext.rs"]
