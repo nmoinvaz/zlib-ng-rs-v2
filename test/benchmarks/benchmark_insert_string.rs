@@ -6,10 +6,13 @@
 use crate::{Benchmark, Fixture, State};
 use std::hint::black_box;
 use z::deflate::*;
+use z::insert_string_p::*;
 use z::zutil_p::*;
 
 const MAX_WSIZE: usize = 32768;
 const TEST_WINDOW_SIZE: usize = MAX_WSIZE * 2;
+
+type quick_insert_string_cb = unsafe fn(s: *mut deflate_state, str: u32) -> Pos;
 
 // Base with common setup/teardown for both insert_string benchmarks
 struct insert_string_base {

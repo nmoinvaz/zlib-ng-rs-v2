@@ -1,4 +1,4 @@
-/* insert_string.rs -- insert_string integer hash variant
+/* insert_string.rs -- make insert_string functions from static inlined functions
  *
  * Copyright (C) 1995-2024 Jean-loup Gailly and Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
@@ -6,26 +6,12 @@
  */
 
 use crate::deflate::*;
-use crate::insert_string_tpl::*;
-use crate::zutil::*;
-use core::ffi::c_uint;
+use crate::insert_string_p::{insert_string_roll_static, insert_string_static};
 
-const HASH_SLIDE: u32 = 16;
-
-macro_rules! HASH_CALC {
-    ($h:expr, $val:expr) => {
-        $h = $val.wrapping_mul(2654435761) >> HASH_SLIDE
-    };
-}
-macro_rules! HASH_CALC_VAR {
-    ($s:expr, $h:ident) => {
-        $h
-    };
-}
-macro_rules! HASH_CALC_VAR_INIT {
-    ($h:ident) => {
-        let mut $h: u32;
-    };
+pub unsafe fn insert_string(s: *mut deflate_state, str: u32, count: u32) {
+    insert_string_static(s, str, count);
 }
 
-insert_string_tpl!(update_hash, insert_string, quick_insert_string, quick_insert_value);
+pub unsafe fn insert_string_roll(s: *mut deflate_state, str: u32, count: u32) {
+    insert_string_roll_static(s, str, count);
+}
