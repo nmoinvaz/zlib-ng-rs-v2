@@ -19,10 +19,6 @@
  *
  */
 
-use crate::deflate::HASH_MASK;
-
-pub const HASH_CALC_OFFSET: usize = 0;
-pub const HASH_CALC_MASK: u32 = HASH_MASK;
 macro_rules! HASH_CALC_READ {
     ($val:ident, $strstart:expr) => {
         $val = $crate::zmemory::zng_memread_4($strstart);
@@ -37,14 +33,14 @@ pub(crate) use HASH_CALC_READ;
  * It takes the other HASH_CALC names from this file or defines them, too.
  */
 macro_rules! insert_string_tpl {
-    ($(#[$attr:meta])* $UPDATE_HASH:ident, $INSERT_STRING:ident, $QUICK_INSERT_STRING:ident, $QUICK_INSERT_VALUE:ident) => {
+    ($UPDATE_HASH:ident, $INSERT_STRING:ident, $QUICK_INSERT_STRING:ident, $QUICK_INSERT_VALUE:ident) => {
         /* ===========================================================================
          * Update a hash value with the given input byte
          * IN  assertion: all calls to UPDATE_HASH are made with consecutive
          *    input characters, so that a running hash key can be computed from the
          *    previous key instead of complete recalculation each time.
          */
-        $(#[$attr])*
+        #[inline(always)]
         pub unsafe fn $UPDATE_HASH(mut h: u32, val: u32) -> u32 {
             HASH_CALC!(h, val);
             h & HASH_CALC_MASK
@@ -55,7 +51,7 @@ macro_rules! insert_string_tpl {
          * to the previous head of the hash chain (the most recent string with same hash key).
          * Return the previous length of the hash chain.
          */
-        $(#[$attr])*
+        #[inline(always)]
         pub unsafe fn $QUICK_INSERT_VALUE(s: *mut deflate_state, str: u32, val: u32) -> Pos {
             let hm: u32;
             let head: Pos;
@@ -78,7 +74,7 @@ macro_rules! insert_string_tpl {
          * of the hash chain (the most recent string with same hash key). Return
          * the previous length of the hash chain.
          */
-        $(#[$attr])*
+        #[inline(always)]
         pub unsafe fn $QUICK_INSERT_STRING(s: *mut deflate_state, str: u32) -> Pos {
             let strstart: *mut u8 = (*s).window.add(str as usize + HASH_CALC_OFFSET);
             let mut val: u32 = 0;
@@ -107,7 +103,7 @@ macro_rules! insert_string_tpl {
          *    input characters and the first STD_MIN_MATCH bytes of str are valid
          *    (except for the last STD_MIN_MATCH-1 bytes of the input file).
          */
-        $(#[$attr])*
+        #[inline(always)]
         pub unsafe fn $INSERT_STRING(s: *mut deflate_state, str: u32, count: u32) {
             let mut strstart: *mut u8 = (*s).window.add(str as usize + HASH_CALC_OFFSET);
             let strend: *mut u8 = strstart.add(count as usize);
