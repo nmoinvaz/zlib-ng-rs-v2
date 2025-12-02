@@ -14,7 +14,7 @@ use core::arch::x86::*;
 use core::arch::x86_64::*;
 
 #[target_feature(enable = "sse4.2")]
-pub unsafe fn adler32_fold_copy_sse42(adler: u32, mut dst: *mut u8, mut src: *const u8, mut len: usize) -> u32 {
+pub unsafe fn adler32_copy_sse42(adler: u32, mut dst: *mut u8, mut src: *const u8, mut len: usize) -> u32 {
     let (mut adler0, mut adler1): (u32, u32);
     adler1 = (adler >> 16) & 0xffff;
     adler0 = adler & 0xffff;

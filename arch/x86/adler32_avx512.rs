@@ -16,7 +16,7 @@ use core::arch::x86_64::*;
 
 #[inline]
 #[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi2")]
-unsafe fn adler32_fold_copy_impl<const COPY: bool>(mut adler: u32, mut dst: *mut u8, mut src: *const u8, mut len: usize) -> u32 {
+unsafe fn adler32_copy_impl<const COPY: bool>(mut adler: u32, mut dst: *mut u8, mut src: *const u8, mut len: usize) -> u32 {
     if src.is_null() {
         return 1;
     }
@@ -101,11 +101,11 @@ unsafe fn adler32_fold_copy_impl<const COPY: bool>(mut adler: u32, mut dst: *mut
 }
 
 #[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi2")]
-pub unsafe fn adler32_fold_copy_avx512(adler: u32, dst: *mut u8, src: *const u8, len: usize) -> u32 {
-    adler32_fold_copy_impl::<true>(adler, dst, src, len)
+pub unsafe fn adler32_copy_avx512(adler: u32, dst: *mut u8, src: *const u8, len: usize) -> u32 {
+    adler32_copy_impl::<true>(adler, dst, src, len)
 }
 
 #[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi2")]
 pub unsafe fn adler32_avx512(adler: u32, src: *const u8, len: usize) -> u32 {
-    adler32_fold_copy_impl::<false>(adler, core::ptr::null_mut(), src, len)
+    adler32_copy_impl::<false>(adler, core::ptr::null_mut(), src, len)
 }

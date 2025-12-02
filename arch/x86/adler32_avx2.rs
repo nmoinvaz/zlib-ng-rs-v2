@@ -9,7 +9,7 @@
 
 use crate::adler32_avx2_p::*;
 use crate::adler32_p::*;
-use crate::arch_functions::{adler32_fold_copy_sse42, adler32_ssse3};
+use crate::arch_functions::{adler32_copy_sse42, adler32_ssse3};
 #[cfg(target_arch = "x86")]
 use core::arch::x86::*;
 #[cfg(target_arch = "x86_64")]
@@ -17,7 +17,7 @@ use core::arch::x86_64::*;
 
 #[inline]
 #[target_feature(enable = "avx2,bmi2")]
-unsafe fn adler32_fold_copy_impl<const COPY: bool>(mut adler: u32, mut dst: *mut u8, mut src: *const u8, mut len: usize) -> u32 {
+unsafe fn adler32_copy_impl<const COPY: bool>(mut adler: u32, mut dst: *mut u8, mut src: *const u8, mut len: usize) -> u32 {
     if src.is_null() {
         return 1;
     }
@@ -37,7 +37,7 @@ unsafe fn adler32_fold_copy_impl<const COPY: bool>(mut adler: u32, mut dst: *mut
             }
         } else if len < 32 {
             if COPY {
-                return adler32_fold_copy_sse42(adler, dst, src, len);
+                return adler32_copy_sse42(adler, dst, src, len);
             } else {
                 return adler32_ssse3(adler, src, len);
             }
@@ -171,10 +171,10 @@ unsafe fn adler32_fold_copy_impl<const COPY: bool>(mut adler: u32, mut dst: *mut
 
 #[target_feature(enable = "avx2,bmi2")]
 pub unsafe fn adler32_avx2(adler: u32, src: *const u8, len: usize) -> u32 {
-    adler32_fold_copy_impl::<false>(adler, core::ptr::null_mut(), src, len)
+    adler32_copy_impl::<false>(adler, core::ptr::null_mut(), src, len)
 }
 
 #[target_feature(enable = "avx2,bmi2")]
-pub unsafe fn adler32_fold_copy_avx2(adler: u32, dst: *mut u8, src: *const u8, len: usize) -> u32 {
-    adler32_fold_copy_impl::<true>(adler, dst, src, len)
+pub unsafe fn adler32_copy_avx2(adler: u32, dst: *mut u8, src: *const u8, len: usize) -> u32 {
+    adler32_copy_impl::<true>(adler, dst, src, len)
 }

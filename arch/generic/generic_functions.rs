@@ -19,8 +19,7 @@ pub type crc32_fold_copy_func = unsafe fn(crc: *mut crc32_fold, dst: *mut u8, sr
 pub type crc32_fold_final_func = unsafe fn(crc: *mut crc32_fold) -> u32;
 pub type slide_hash_func = unsafe fn(s: *mut deflate_state);
 
-pub use crate::adler32_c::adler32_c;
-pub use crate::adler32_fold_c::adler32_fold_copy_c;
+pub use crate::adler32_c::{adler32_c, adler32_copy_c};
 
 pub use crate::chunkset_c::chunkmemset_safe_c;
 
@@ -42,7 +41,7 @@ pub use crate::slide_hash_c::slide_hash_c;
 #[cfg(feature = "disable_runtime_cpu_detection")]
 pub struct native_s {
     pub adler32: unsafe fn(adler: u32, buf: *const u8, len: usize) -> u32,
-    pub adler32_fold_copy: unsafe fn(adler: u32, dst: *mut u8, src: *const u8, len: usize) -> u32,
+    pub adler32_copy: unsafe fn(adler: u32, dst: *mut u8, src: *const u8, len: usize) -> u32,
     pub chunkmemset_safe: unsafe fn(out: *mut u8, from: *mut u8, len: c_uint, left: c_uint) -> *mut u8,
     pub compare256: unsafe fn(src0: *const u8, src1: *const u8) -> u32,
     pub crc32: unsafe fn(crc: u32, buf: *const u8, len: usize) -> u32,
@@ -60,7 +59,7 @@ pub struct native_s {
 pub const native: native_s = native_s {
     // Generic code
     adler32: adler32_c,
-    adler32_fold_copy: adler32_fold_copy_c,
+    adler32_copy: adler32_copy_c,
     chunkmemset_safe: chunkmemset_safe_c,
     #[cfg(not(feature = "without_chorba"))]
     crc32: crc32_chorba,

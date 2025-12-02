@@ -4,10 +4,11 @@
  */
 
 use crate::adler32_p::*;
+use crate::functable::FUNCTABLE_CALL;
 use crate::zutil::*;
 use core::ffi::c_uint;
+use core::ptr::copy_nonoverlapping;
 
-/* ========================================================================= */
 pub unsafe fn adler32_c(mut adler: u32, mut buf: *const u8, mut len: usize) -> u32 {
     let mut sum2: u32;
     let mut n: c_uint;
@@ -64,4 +65,10 @@ pub unsafe fn adler32_c(mut adler: u32, mut buf: *const u8, mut len: usize) -> u
 
     /* do remaining bytes (less than NMAX, still just one modulo) */
     adler32_len_64(adler, buf, len, sum2)
+}
+
+pub unsafe fn adler32_copy_c(mut adler: u32, dst: *mut u8, src: *const u8, len: usize) -> u32 {
+    adler = FUNCTABLE_CALL!(adler32)(adler, src, len);
+    copy_nonoverlapping(src, dst, len);
+    adler
 }

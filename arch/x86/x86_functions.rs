@@ -22,11 +22,11 @@ pub use crate::chunkset_ssse3::{chunkmemset_safe_ssse3, inflate_fast_ssse3};
 #[cfg(feature = "x86_sse41")]
 pub use crate::chorba_sse41::crc32_chorba_sse41;
 #[cfg(feature = "x86_sse42")]
-pub use crate::adler32_sse42::adler32_fold_copy_sse42;
+pub use crate::adler32_sse42::adler32_copy_sse42;
 #[cfg(feature = "x86_avx2")]
 pub use crate::adler32_avx2::adler32_avx2;
 #[cfg(feature = "x86_avx2")]
-pub use crate::adler32_avx2::adler32_fold_copy_avx2;
+pub use crate::adler32_avx2::adler32_copy_avx2;
 #[cfg(feature = "x86_avx2")]
 pub use crate::chunkset_avx2::{chunkmemset_safe_avx2, inflate_fast_avx2};
 #[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
@@ -40,7 +40,7 @@ pub use crate::slide_hash_avx2::slide_hash_avx2;
 #[cfg(feature = "x86_avx512")]
 pub use crate::adler32_avx512::adler32_avx512;
 #[cfg(feature = "x86_avx512")]
-pub use crate::adler32_avx512::adler32_fold_copy_avx512;
+pub use crate::adler32_avx512::adler32_copy_avx512;
 #[cfg(feature = "x86_avx512")]
 pub use crate::chunkset_avx512::{chunkmemset_safe_avx512, inflate_fast_avx512};
 #[cfg(all(feature = "x86_avx512", any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64"))))]
@@ -52,7 +52,7 @@ pub use crate::compare256_avx512::longest_match_slow_avx512;
 #[cfg(feature = "x86_avx512vnni")]
 pub use crate::adler32_avx512_vnni::adler32_avx512_vnni;
 #[cfg(feature = "x86_avx512vnni")]
-pub use crate::adler32_avx512_vnni::adler32_fold_copy_avx512_vnni;
+pub use crate::adler32_avx512_vnni::adler32_copy_avx512_vnni;
 #[cfg(feature = "x86_pclmulqdq_crc")]
 pub use crate::crc32_pclmulqdq::{crc32_fold_pclmulqdq, crc32_fold_pclmulqdq_copy, crc32_fold_pclmulqdq_final, crc32_fold_pclmulqdq_reset, crc32_pclmulqdq};
 #[cfg(feature = "x86_vpclmulqdq_crc")]
@@ -91,7 +91,7 @@ pub const native: crate::generic_functions::native_s = {
     // X86 - SSE4.2
     #[cfg(all(feature = "x86_sse42", target_feature = "sse4.2"))]
     {
-        ft.adler32_fold_copy = adler32_fold_copy_sse42;
+        ft.adler32_copy = adler32_copy_sse42;
     }
     // X86 - PCLMUL
     #[cfg(all(feature = "x86_pclmulqdq_crc", target_feature = "pclmulqdq"))]
@@ -106,7 +106,7 @@ pub const native: crate::generic_functions::native_s = {
     #[cfg(all(feature = "x86_avx2", target_feature = "avx2"))]
     {
         ft.adler32 = adler32_avx2;
-        ft.adler32_fold_copy = adler32_fold_copy_avx2;
+        ft.adler32_copy = adler32_copy_avx2;
         ft.chunkmemset_safe = chunkmemset_safe_avx2;
         ft.inflate_fast = inflate_fast_avx2;
         ft.slide_hash = slide_hash_avx2;
@@ -121,7 +121,7 @@ pub const native: crate::generic_functions::native_s = {
     #[cfg(all(feature = "x86_avx512", target_feature = "avx512f", target_feature = "avx512dq", target_feature = "avx512bw", target_feature = "avx512vl"))]
     {
         ft.adler32 = adler32_avx512;
-        ft.adler32_fold_copy = adler32_fold_copy_avx512;
+        ft.adler32_copy = adler32_copy_avx512;
         ft.chunkmemset_safe = chunkmemset_safe_avx512;
         ft.inflate_fast = inflate_fast_avx512;
         #[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64")))]
@@ -134,7 +134,7 @@ pub const native: crate::generic_functions::native_s = {
         #[cfg(all(feature = "x86_avx512vnni", target_feature = "avx512vnni"))]
         {
             ft.adler32 = adler32_avx512_vnni;
-            ft.adler32_fold_copy = adler32_fold_copy_avx512_vnni;
+            ft.adler32_copy = adler32_copy_avx512_vnni;
         }
         // X86 - VPCLMULQDQ
         #[cfg(all(target_feature = "pclmulqdq", target_feature = "avx512f", target_feature = "vpclmulqdq"))]
