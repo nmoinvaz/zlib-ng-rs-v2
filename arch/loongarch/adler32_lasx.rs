@@ -9,7 +9,7 @@
  */
 
 use crate::adler32_p::*;
-use crate::arch_functions::{adler32_fold_copy_lsx, adler32_lsx};
+use crate::arch_functions::{adler32_copy_lsx, adler32_lsx};
 use crate::lasxintrin_ext::*;
 use core::arch::asm;
 use core::ptr::null_mut;
@@ -46,7 +46,7 @@ static dot2v: [i8; 32] = [32, 31, 30, 29, 28, 27, 26, 25, 24, 23, 22, 21, 20, 19
 
 #[inline]
 #[target_feature(enable = "lasx")]
-unsafe fn adler32_fold_copy_impl<const COPY: bool>(mut adler: u32, mut dst: *mut u8, mut src: *const u8, mut len: usize) -> u32 {
+unsafe fn adler32_copy_impl<const COPY: bool>(mut adler: u32, mut dst: *mut u8, mut src: *const u8, mut len: usize) -> u32 {
     if src.is_null() {
         return 1;
     }
@@ -67,7 +67,7 @@ unsafe fn adler32_fold_copy_impl<const COPY: bool>(mut adler: u32, mut dst: *mut
             }
         } else if len < 32 {
             if COPY {
-                return adler32_fold_copy_lsx(adler, dst, src, len);
+                return adler32_copy_lsx(adler, dst, src, len);
             } else {
                 return adler32_lsx(adler, src, len);
             }
@@ -147,10 +147,10 @@ unsafe fn adler32_fold_copy_impl<const COPY: bool>(mut adler: u32, mut dst: *mut
 
 #[target_feature(enable = "lasx")]
 pub unsafe fn adler32_lasx(adler: u32, src: *const u8, len: usize) -> u32 {
-    adler32_fold_copy_impl::<false>(adler, null_mut(), src, len)
+    adler32_copy_impl::<false>(adler, null_mut(), src, len)
 }
 
 #[target_feature(enable = "lasx")]
-pub unsafe fn adler32_fold_copy_lasx(adler: u32, dst: *mut u8, src: *const u8, len: usize) -> u32 {
-    adler32_fold_copy_impl::<true>(adler, dst, src, len)
+pub unsafe fn adler32_copy_lasx(adler: u32, dst: *mut u8, src: *const u8, len: usize) -> u32 {
+    adler32_copy_impl::<true>(adler, dst, src, len)
 }

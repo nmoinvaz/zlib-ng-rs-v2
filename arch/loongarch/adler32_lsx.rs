@@ -52,7 +52,7 @@ static dot2v_0: [i8; 16] = [16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 
 
 #[inline]
 #[target_feature(enable = "lsx")]
-unsafe fn adler32_fold_copy_impl<const COPY: bool>(adler: u32, mut dst: *mut u8, mut src: *const u8, mut len: usize) -> u32 {
+unsafe fn adler32_copy_impl<const COPY: bool>(adler: u32, mut dst: *mut u8, mut src: *const u8, mut len: usize) -> u32 {
     if src.is_null() {
         return 1;
     }
@@ -182,10 +182,10 @@ unsafe fn adler32_fold_copy_impl<const COPY: bool>(adler: u32, mut dst: *mut u8,
 
 #[target_feature(enable = "lsx")]
 pub unsafe fn adler32_lsx(adler: u32, src: *const u8, len: usize) -> u32 {
-    adler32_fold_copy_impl::<false>(adler, null_mut(), src, len)
+    adler32_copy_impl::<false>(adler, null_mut(), src, len)
 }
 
 #[target_feature(enable = "lsx")]
-pub unsafe fn adler32_fold_copy_lsx(adler: u32, dst: *mut u8, src: *const u8, len: usize) -> u32 {
-    adler32_fold_copy_impl::<true>(adler, dst, src, len)
+pub unsafe fn adler32_copy_lsx(adler: u32, dst: *mut u8, src: *const u8, len: usize) -> u32 {
+    adler32_copy_impl::<true>(adler, dst, src, len)
 }
