@@ -388,7 +388,7 @@ pub unsafe fn crc32_chorba_118960_nondestructive(mut crc: u32, input: *const z_w
     bitbuffer[(i / size_of::<z_word_t>() + 20) % bitbuffersizezwords] ^= next21;
     bitbuffer[(i / size_of::<z_word_t>() + 21) % bitbuffersizezwords] ^= next22;
 
-    for j in 14870..14870 + 60 {
+    for j in 14870..14870 + 64 {
         bitbuffer[(j + (i / size_of::<z_word_t>())) % bitbuffersizezwords] = 0;
     }
 
