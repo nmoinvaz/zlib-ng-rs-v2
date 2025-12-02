@@ -4,10 +4,10 @@ use std::ptr::null;
 #[repr(align(16))]
 pub struct aligned16<T>(pub T);
 
-const fn crc32_setup_buf() -> aligned16<[u8; 32768]> {
-    let mut crc32_fullwin_buf = [0; 32768];
+const fn crc32_setup_buf() -> aligned16<[u8; 615336]> {
+    let mut crc32_fullwin_buf = [0; 615336];
     let mut i = 0;
-    while i < 32768 {
+    while i < 615336 {
         let ic: u8 = (i % 256) as u8;
         crc32_fullwin_buf[i] = ic;
         i += 1;
@@ -16,7 +16,8 @@ const fn crc32_setup_buf() -> aligned16<[u8; 32768]> {
     aligned16(crc32_fullwin_buf)
 }
 
-static buf32k: aligned16<[u8; 32768]> = crc32_setup_buf();
+#[allow(long_running_const_eval)]
+static buf32k: aligned16<[u8; 615336]> = crc32_setup_buf();
 
 pub struct crc32_test {
     pub crc: c_ulong,
@@ -181,4 +182,15 @@ pub const crc32_tests: &[crc32_test] = &[
                                                 h{bcmdC+a;t+Cf{6Y_dFq-{X4Yu&7uNfVDh?q&_u.UWJU],-GiH7ADzb7-V.Q%4=+v!$L9W+T=bP]$_:]Vyg}A.ygD.r;h-D]m%&".as_ptr() as *const u8, len: 600, expect: 0x888AFA5B },
     crc32_test { crc: 0x0, buf: buf32k.0.as_ptr(), len: 32768, expect: 0x217726B2 },
     crc32_test { crc: 0x0, buf: buf32k.0.as_ptr(), len: 16384, expect: 0xE81722F0 },
+    crc32_test { crc: 0x0, buf: buf32k.0.as_ptr(), len: 118960 + 512, expect: 0xF0D2C66F },
+    crc32_test { crc: 0x0, buf: buf32k.0.as_ptr(), len: 615078, expect: 0x6A023677 },
+    crc32_test { crc: 0x0, buf: buf32k.0.as_ptr(), len: 615142, expect: 0x8A1B2FC5 },
+    crc32_test { crc: 0x0, buf: buf32k.0.as_ptr(), len: 615270, expect: 0xAF836355 },
+    crc32_test { crc: 0x0, buf: buf32k.0.as_ptr(), len: 615302, expect: 0x42E83C6C },
+    crc32_test { crc: 0x0, buf: buf32k.0.as_ptr(), len: 615318, expect: 0x563BCB26 },
+    crc32_test { crc: 0x0, buf: buf32k.0.as_ptr(), len: 615326, expect: 0xD39DEA79 },
+    crc32_test { crc: 0x0, buf: buf32k.0.as_ptr(), len: 615330, expect: 0xEC355488 },
+    crc32_test { crc: 0x0, buf: buf32k.0.as_ptr(), len: 615334, expect: 0x391AB77C },
+    crc32_test { crc: 0x0, buf: buf32k.0.as_ptr(), len: 615335, expect: 0xB43DCEF0 },
+    crc32_test { crc: 0x0, buf: buf32k.0.as_ptr(), len: 615336, expect: 0x27b91614 },
 ];
