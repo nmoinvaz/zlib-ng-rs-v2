@@ -11,7 +11,7 @@ use std::ffi::c_ulong;
 use z::arch_functions::*;
 use z::crc32::crc32_fold;
 
-const BUFSIZE: usize = 33792;
+const BUFSIZE: usize = 615336;
 
 /* Ensure that crc32 fold copy functions returns the correct crc and copies the data */
 unsafe fn crc32_fold_test(minlen: usize, onlyzero: bool, fold_reset: crc32_fold_reset_func, fold_copy: crc32_fold_copy_func, fold_final: crc32_fold_final_func, params: &crc32_test) {
