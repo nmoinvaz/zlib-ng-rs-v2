@@ -204,7 +204,7 @@ pub unsafe fn read_buf(strm: *mut z_stream, buf: *mut c_uchar, size: c_uint) -> 
     } else if cfg!(not(feature = "no_gzip")) && (*s).wrap == 2 {
         FUNCTABLE_CALL!(crc32_fold_copy)(&mut (*s).crc_fold, buf, (*strm).next_in, len as usize);
     } else if (*s).wrap == 1 {
-        (*strm).adler = FUNCTABLE_CALL!(adler32_fold_copy)((*strm).adler as u32, buf, (*strm).next_in, len as usize) as _;
+        (*strm).adler = FUNCTABLE_CALL!(adler32_copy)((*strm).adler as u32, buf, (*strm).next_in, len as usize) as _;
     } else {
         copy_nonoverlapping((*strm).next_in, buf, len as usize);
     }

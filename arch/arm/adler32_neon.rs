@@ -397,7 +397,7 @@ unsafe fn NEON_handle_tail(pair: &mut [u32; 2], buf: *const u8, len: usize) {
 }
 
 #[inline(always)]
-unsafe fn adler32_fold_copy_impl<const COPY: bool>(mut adler: u32, dst: *mut u8, src: *const u8, len: usize) -> u32 {
+unsafe fn adler32_copy_impl<const COPY: bool>(mut adler: u32, dst: *mut u8, src: *const u8, len: usize) -> u32 {
     /* split Adler-32 into component sums */
     let sum2: u32 = (adler >> 16) & 0xffff;
     adler &= 0xffff;
@@ -518,9 +518,9 @@ unsafe fn adler32_fold_copy_impl<const COPY: bool>(mut adler: u32, dst: *mut u8,
 }
 
 pub unsafe fn adler32_neon(adler: u32, src: *const u8, len: usize) -> u32 {
-    adler32_fold_copy_impl::<false>(adler, null_mut(), src, len)
+    adler32_copy_impl::<false>(adler, null_mut(), src, len)
 }
 
-pub unsafe fn adler32_fold_copy_neon(adler: u32, dst: *mut u8, src: *const u8, len: usize) -> u32 {
-    if !dst.is_null() { adler32_fold_copy_impl::<true>(adler, dst, src, len) } else { adler32_fold_copy_impl::<false>(adler, dst, src, len) }
+pub unsafe fn adler32_copy_neon(adler: u32, dst: *mut u8, src: *const u8, len: usize) -> u32 {
+    adler32_copy_impl::<true>(adler, dst, src, len)
 }
