@@ -178,7 +178,7 @@ unsafe fn inf_chksum_cpy(strm: *mut z_stream, dst: *mut u8, src: *const u8, copy
     if cfg!(not(feature = "no_gzip")) && (*state).flags != 0 {
         FUNCTABLE_CALL!(crc32_fold_copy)(&mut (*state).crc_fold, dst, src, copy as usize);
     } else {
-        (*state).check = FUNCTABLE_CALL!(adler32_fold_copy)((*state).check as u32, dst, src, copy as usize) as c_ulong;
+        (*state).check = FUNCTABLE_CALL!(adler32_copy)((*state).check as u32, dst, src, copy as usize) as c_ulong;
         (*strm).adler = (*state).check as _;
     }
 }

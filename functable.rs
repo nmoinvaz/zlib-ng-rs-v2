@@ -30,7 +30,7 @@ use core::sync::atomic::{AtomicPtr, Ordering, fence};
 pub struct functable_s {
     pub force_init: unsafe fn() -> c_int,
     pub adler32: unsafe fn(adler: u32, buf: *const u8, len: usize) -> u32,
-    pub adler32_fold_copy: unsafe fn(adler: u32, dst: *mut u8, src: *const u8, len: usize) -> u32,
+    pub adler32_copy: unsafe fn(adler: u32, dst: *mut u8, src: *const u8, len: usize) -> u32,
     pub chunkmemset_safe: unsafe fn(out: *mut u8, from: *mut u8, len: c_uint, left: c_uint) -> *mut u8,
     pub compare256: unsafe fn(src0: *const u8, src1: *const u8) -> u32,
     pub crc32: unsafe fn(crc: u32, buf: *const u8, len: usize) -> u32,
@@ -147,7 +147,7 @@ unsafe fn init_functable() -> c_int {
     {
         // x86_64 always has SSE2, so we can use SSE2 functions as fallbacks where available.
         ft.adler32 = adler32_c;
-        ft.adler32_fold_copy = adler32_fold_copy_c;
+        ft.adler32_copy = adler32_copy_c;
         ft.crc32 = crc32_braid;
         ft.crc32_fold = crc32_fold_c;
         ft.crc32_fold_copy = crc32_fold_copy_c;
@@ -163,7 +163,7 @@ unsafe fn init_functable() -> c_int {
     #[cfg(feature = "with_all_fallbacks")]
     {
         ft.adler32 = adler32_c;
-        ft.adler32_fold_copy = adler32_fold_copy_c;
+        ft.adler32_copy = adler32_copy_c;
         ft.chunkmemset_safe = chunkmemset_safe_c;
         ft.crc32 = crc32_braid;
         ft.crc32_fold = crc32_fold_c;
@@ -217,7 +217,7 @@ unsafe fn init_functable() -> c_int {
     // X86 - SSE4.2
     #[cfg(feature = "x86_sse42")]
     if cf.x86.has_sse42 != 0 {
-        ft.adler32_fold_copy = adler32_fold_copy_sse42;
+        ft.adler32_copy = adler32_copy_sse42;
     }
     // X86 - PCLMUL
     #[cfg(feature = "x86_pclmulqdq_crc")]
@@ -236,7 +236,7 @@ unsafe fn init_functable() -> c_int {
     #[cfg(feature = "x86_avx2")]
     if cf.x86.has_avx2 != 0 && cf.x86.has_bmi2 != 0 {
         ft.adler32 = adler32_avx2;
-        ft.adler32_fold_copy = adler32_fold_copy_avx2;
+        ft.adler32_copy = adler32_copy_avx2;
         ft.chunkmemset_safe = chunkmemset_safe_avx2;
         ft.inflate_fast = inflate_fast_avx2;
         ft.slide_hash = slide_hash_avx2;
@@ -251,7 +251,7 @@ unsafe fn init_functable() -> c_int {
     #[cfg(feature = "x86_avx512")]
     if cf.x86.has_avx512_common != 0 {
         ft.adler32 = adler32_avx512;
-        ft.adler32_fold_copy = adler32_fold_copy_avx512;
+        ft.adler32_copy = adler32_copy_avx512;
         ft.chunkmemset_safe = chunkmemset_safe_avx512;
         ft.inflate_fast = inflate_fast_avx512;
         #[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64")))]
@@ -264,7 +264,7 @@ unsafe fn init_functable() -> c_int {
     #[cfg(feature = "x86_avx512vnni")]
     if cf.x86.has_avx512vnni != 0 {
         ft.adler32 = adler32_avx512_vnni;
-        ft.adler32_fold_copy = adler32_fold_copy_avx512_vnni;
+        ft.adler32_copy = adler32_copy_avx512_vnni;
     }
     // X86 - VPCLMULQDQ
     #[cfg(feature = "x86_vpclmulqdq_crc")]
@@ -285,7 +285,7 @@ unsafe fn init_functable() -> c_int {
     #[cfg(feature = "arm_neon")]
     if cfg!(feature = "arm_nocheck_neon") || cf.arm.has_neon != 0 {
         ft.adler32 = adler32_neon;
-        ft.adler32_fold_copy = adler32_fold_copy_neon;
+        ft.adler32_copy = adler32_copy_neon;
         ft.chunkmemset_safe = chunkmemset_safe_neon;
         ft.inflate_fast = inflate_fast_neon;
         ft.slide_hash = slide_hash_neon;
@@ -334,7 +334,7 @@ unsafe fn init_functable() -> c_int {
     #[cfg(feature = "riscv_rvv")]
     if cf.riscv.has_rvv != 0 {
         ft.adler32 = adler32_rvv;
-        ft.adler32_fold_copy = adler32_fold_copy_rvv;
+        ft.adler32_copy = adler32_copy_rvv;
         ft.chunkmemset_safe = chunkmemset_safe_rvv;
         ft.compare256 = compare256_rvv;
         ft.inflate_fast = inflate_fast_rvv;
@@ -365,7 +365,7 @@ unsafe fn init_functable() -> c_int {
     #[cfg(feature = "loongarch_lsx")]
     if cf.loongarch.has_lsx != 0 {
         ft.adler32 = adler32_lsx;
-        ft.adler32_fold_copy = adler32_fold_copy_lsx;
+        ft.adler32_copy = adler32_copy_lsx;
         ft.slide_hash = slide_hash_lsx;
         #[cfg(feature = "have_builtin_ctz")]
         {
@@ -379,7 +379,7 @@ unsafe fn init_functable() -> c_int {
     #[cfg(feature = "loongarch_lasx")]
     if cf.loongarch.has_lasx != 0 {
         ft.adler32 = adler32_lasx;
-        ft.adler32_fold_copy = adler32_fold_copy_lasx;
+        ft.adler32_copy = adler32_copy_lasx;
         ft.slide_hash = slide_hash_lasx;
         #[cfg(feature = "have_builtin_ctz")]
         {
@@ -396,7 +396,7 @@ unsafe fn init_functable() -> c_int {
     // Assign function pointers individually for atomic operation
     FUNCTABLE_ASSIGN!(ft, force_init);
     FUNCTABLE_VERIFY_ASSIGN!(ft, adler32);
-    FUNCTABLE_VERIFY_ASSIGN!(ft, adler32_fold_copy);
+    FUNCTABLE_VERIFY_ASSIGN!(ft, adler32_copy);
     FUNCTABLE_VERIFY_ASSIGN!(ft, chunkmemset_safe);
     FUNCTABLE_VERIFY_ASSIGN!(ft, compare256);
     FUNCTABLE_VERIFY_ASSIGN!(ft, crc32);
@@ -428,9 +428,9 @@ unsafe fn adler32_stub(adler: u32, buf: *const u8, len: usize) -> u32 {
 }
 
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
-unsafe fn adler32_fold_copy_stub(adler: u32, dst: *mut u8, src: *const u8, len: usize) -> u32 {
+unsafe fn adler32_copy_stub(adler: u32, dst: *mut u8, src: *const u8, len: usize) -> u32 {
     FUNCTABLE_INIT_ABORT!();
-    (functable.adler32_fold_copy)(adler, dst, src, len)
+    (functable.adler32_copy)(adler, dst, src, len)
 }
 
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
@@ -504,7 +504,7 @@ unsafe fn slide_hash_stub(s: *mut deflate_state) {
 const functable_init: functable_s = functable_s {
     force_init: force_init_stub,
     adler32: adler32_stub,
-    adler32_fold_copy: adler32_fold_copy_stub,
+    adler32_copy: adler32_copy_stub,
     chunkmemset_safe: chunkmemset_safe_stub,
     compare256: compare256_stub,
     crc32: crc32_stub,

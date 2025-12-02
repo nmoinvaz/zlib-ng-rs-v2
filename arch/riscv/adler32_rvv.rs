@@ -9,7 +9,7 @@ use core::arch::asm;
 use core::ptr::{copy_nonoverlapping, null_mut};
 
 #[inline]
-unsafe fn adler32_rvv_impl<const COPY: bool>(mut adler: u32, mut dst: *mut u8, mut src: *const u8, len: usize) -> u32 {
+unsafe fn adler32_copy_impl<const COPY: bool>(mut adler: u32, mut dst: *mut u8, mut src: *const u8, len: usize) -> u32 {
     /* split Adler-32 into component sums */
     let mut sum2: u32 = (adler >> 16) & 0xffff;
     adler &= 0xffff;
@@ -190,10 +190,10 @@ unsafe fn adler32_rvv_impl<const COPY: bool>(mut adler: u32, mut dst: *mut u8, m
     adler | (sum2 << 16)
 }
 
-pub unsafe fn adler32_fold_copy_rvv(adler: u32, dst: *mut u8, src: *const u8, len: usize) -> u32 {
-    adler32_rvv_impl::<true>(adler, dst, src, len)
+pub unsafe fn adler32_copy_rvv(adler: u32, dst: *mut u8, src: *const u8, len: usize) -> u32 {
+    adler32_copy_impl::<true>(adler, dst, src, len)
 }
 
 pub unsafe fn adler32_rvv(adler: u32, buf: *const u8, len: usize) -> u32 {
-    adler32_rvv_impl::<false>(adler, null_mut(), buf, len)
+    adler32_copy_impl::<false>(adler, null_mut(), buf, len)
 }
