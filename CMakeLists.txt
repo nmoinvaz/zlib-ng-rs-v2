@@ -829,7 +829,6 @@ set(ZLIB_SRCS
 
 set(ZLIB_ALL_FALLBACK_SRCS
     arch/generic/adler32_c.rs
-    arch/generic/adler32_fold_c.rs
     arch/generic/chunkset_c.rs
     arch/generic/compare256_c.rs
     arch/generic/crc32_braid_c.rs
@@ -844,7 +843,6 @@ elseif(${ARCH} STREQUAL "x86_64" AND WITH_SSE2)
     # x86_64 always has SSE2, so let the SSE2 functions act as fallbacks.
     list(APPEND ZLIB_GENERIC_SRCS
         arch/generic/adler32_c.rs
-        arch/generic/adler32_fold_c.rs
         arch/generic/crc32_braid_c.rs
         arch/generic/crc32_fold_c.rs
     )

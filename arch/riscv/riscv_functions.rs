@@ -9,7 +9,7 @@
 #[cfg(feature = "riscv_rvv")]
 pub use crate::adler32_rvv::adler32_rvv;
 #[cfg(feature = "riscv_rvv")]
-pub use crate::adler32_rvv::adler32_fold_copy_rvv;
+pub use crate::adler32_rvv::adler32_copy_rvv;
 #[cfg(feature = "riscv_rvv")]
 pub use crate::chunkset_rvv::{chunkmemset_safe_rvv, inflate_fast_rvv};
 #[cfg(feature = "riscv_rvv")]
@@ -32,7 +32,7 @@ pub const native: crate::generic_functions::native_s = {
     #[cfg(all(feature = "riscv_rvv", target_feature = "v", any(target_os = "linux", target_os = "android")))]
     {
         ft.adler32 = adler32_rvv;
-        ft.adler32_fold_copy = adler32_fold_copy_rvv;
+        ft.adler32_copy = adler32_copy_rvv;
         ft.chunkmemset_safe = chunkmemset_safe_rvv;
         ft.compare256 = compare256_rvv;
         ft.inflate_fast = inflate_fast_rvv;
