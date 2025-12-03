@@ -208,7 +208,7 @@ macro_rules! bit_macros {
         macro_rules! DROPBITS {
             ($d n:expr) => {
                 $hold >>= $d n;
-                $bits -= ($d n) as c_uint;
+                $bits = ($bits as c_uint - ($d n) as c_uint) as _;
             };
         }
 
