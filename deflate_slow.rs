@@ -11,7 +11,7 @@ use crate::functable::*;
 use crate::insert_string_p::{quick_insert_string, quick_insert_string_roll};
 use crate::trees::*;
 use crate::zutil::*;
-use core::ffi::{c_int, c_uint};
+use core::ffi::{c_int, c_uchar, c_uint};
 
 /* ===========================================================================
  * Same as deflate_medium, but achieves better compression. We use a lazy
@@ -21,9 +21,11 @@ use core::ffi::{c_int, c_uint};
 pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
     let longest_match: match_func;
     let insert_string_func: insert_string_cb;
+    let window: *mut c_uchar = (*s).window;
     let mut bflush: c_int; /* set if current block must be flushed */
+    let level: c_int = (*s).level;
 
-    if (*s).level >= 9 {
+    if level >= 9 {
         longest_match = FUNCTABLE_FPTR!(longest_match_slow);
         insert_string_func = insert_string_roll;
     } else {
@@ -53,7 +55,7 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
          */
         let mut hash_head: Pos = 0;
         if LIKELY((*s).lookahead >= WANT_MIN_MATCH) {
-            if (*s).level >= 9 {
+            if level >= 9 {
                 hash_head = quick_insert_string_roll(s, (*s).strstart);
             } else {
                 hash_head = quick_insert_string(s, (*s).strstart);
@@ -122,7 +124,7 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
              * single literal. If there was a match but the current match
              * is longer, truncate the previous match to a single literal.
              */
-            bflush = zng_tr_tally_lit(s, *(*s).window.add((*s).strstart as usize - 1));
+            bflush = zng_tr_tally_lit(s, *window.add((*s).strstart as usize - 1));
             if UNLIKELY(bflush != 0) {
                 FLUSH_BLOCK_ONLY!(s, 0);
             }
@@ -144,7 +146,7 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
     }
     Assert!(flush != Z_NO_FLUSH, c"no flush?");
     if UNLIKELY((*s).match_available != 0) {
-        let _ = zng_tr_tally_lit(s, *(*s).window.add((*s).strstart as usize - 1));
+        let _ = zng_tr_tally_lit(s, *window.add((*s).strstart as usize - 1));
         (*s).match_available = 0;
     }
     (*s).insert = if (*s).strstart < STD_MIN_MATCH - 1 { (*s).strstart } else { STD_MIN_MATCH - 1 };
