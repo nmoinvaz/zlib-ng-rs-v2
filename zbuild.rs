@@ -86,6 +86,23 @@ pub fn UNLIKELY(x: bool) -> bool {
     x
 }
 
+/* Force the compiler to treat variable as modified. Empty asm statement with an "inout" operand prevents
+   the compiler from reordering or eliminating loads into the variable. This can help keep critical latency
+   chains in the hot path from being shortened or optimized away. The variable is 4 bytes wide. */
+macro_rules! Z_TOUCH {
+    ($var:ident) => {
+        #[cfg(any(target_arch = "x86_64", target_arch = "x86", target_arch = "aarch64"))]
+        {
+            let mut word: u32 = core::mem::transmute($var);
+            #[cfg(target_arch = "aarch64")]
+            core::arch::asm!("/* {0:w} */", inout(reg) word, options(pure, nomem, nostack, preserves_flags));
+            #[cfg(not(target_arch = "aarch64"))]
+            core::arch::asm!("/* {0:e} */", inout(reg) word, options(pure, nomem, nostack, preserves_flags));
+            $var = core::mem::transmute(word);
+        }
+    };
+}
+
 macro_rules! HINT_ALIGNED {
     ($p:expr, $n:expr) => {
         {
