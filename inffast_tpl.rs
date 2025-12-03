@@ -97,13 +97,13 @@ macro_rules! inffast_tpl {
                with (1<<bits)-1 to drop those excess bits so that, on function exit, we
                keep the invariant that (state->hold >> state->bits) == 0.
             */
-            let mut bits: c_uint;       /* local strm->bits */
+            let mut bits: u8;           /* local strm->bits */
             let mut hold: u64;          /* local strm->hold */
             let lmask: c_uint;          /* mask for first level of length codes */
             let dmask: c_uint;          /* mask for first level of distance codes */
             let lcode: *const code;     /* local strm->lencode */
             let dcode: *const code;     /* local strm->distcode */
-            let mut here: *const code;  /* retrieved table entry */
+            let mut here: code;         /* retrieved table entry */
             let mut op: c_uint;         /* code bits, operation, extra bits, or */
                                         /*  window position, window bytes to copy */
             let mut len: c_uint;        /* match length, unused bytes */
@@ -126,7 +126,7 @@ macro_rules! inffast_tpl {
             wnext = (*state).wnext;
             window = (*state).window;
             hold = (*state).hold;
-            bits = (*state).bits;
+            bits = (*state).bits as u8;
             lcode = (*state).lencode;
             dcode = (*state).distcode;
             lmask = (1 << (*state).lenbits) - 1;
@@ -139,7 +139,7 @@ macro_rules! inffast_tpl {
 
             macro_rules! REFILL {
                 () => {
-                    hold |= load_64_bits(r#in, bits);
+                    hold |= load_64_bits(r#in, bits as u32);
                     r#in = r#in.add(((63 ^ bits) >> 3) as usize);
                     bits |= 56;
                 };
@@ -149,42 +149,46 @@ macro_rules! inffast_tpl {
                input data or output space */
             'decode: loop {
                 REFILL!();
-                here = lcode.add((hold & lmask as u64) as usize);
-                if (*here).op == 0 {
-                    *out = (*here).val as c_uchar;
+                here = *lcode.add((hold & lmask as u64) as usize);
+                Z_TOUCH!(here);
+                if here.op == 0 {
+                    *out = here.val as c_uchar;
                     out = out.add(1);
-                    DROPBITS!((*here).bits);
-                    here = lcode.add((hold & lmask as u64) as usize);
-                    if (*here).op == 0 {
-                        *out = (*here).val as c_uchar;
+                    DROPBITS!(here.bits);
+                    here = *lcode.add((hold & lmask as u64) as usize);
+                    Z_TOUCH!(here);
+                    if here.op == 0 {
+                        *out = here.val as c_uchar;
                         out = out.add(1);
-                        DROPBITS!((*here).bits);
-                        here = lcode.add((hold & lmask as u64) as usize);
+                        DROPBITS!(here.bits);
+                        here = *lcode.add((hold & lmask as u64) as usize);
+                        Z_TOUCH!(here);
                     }
                 }
                 'dolen: loop {
-                    DROPBITS!((*here).bits);
-                    op = (*here).op as c_uint;
+                    DROPBITS!(here.bits);
+                    op = here.op as c_uint;
                     if op == 0 { /* literal */
-                        Tracecv!((*here).val >= 0x20 && (*here).val < 0x7f, "inflate:         literal '{}'\n", (*here).val as u8 as char);
-                        Tracecv!((*here).val < 0x20 || (*here).val >= 0x7f, "inflate:         literal 0x{:02x}\n", (*here).val);
-                        *out = (*here).val as c_uchar;
+                        Tracecv!(here.val >= 0x20 && here.val < 0x7f, "inflate:         literal '{}'\n", here.val as u8 as char);
+                        Tracecv!(here.val < 0x20 || here.val >= 0x7f, "inflate:         literal 0x{:02x}\n", here.val);
+                        *out = here.val as c_uchar;
                         out = out.add(1);
                     } else if op & 16 != 0 { /* length base */
-                        len = (*here).val as c_uint;
+                        len = here.val as c_uint;
                         op &= MAX_BITS as c_uint; /* number of extra bits */
                         len += BITS!(op) as c_uint;
                         DROPBITS!(op);
                         Tracevv!("inflate:         length {}\n", len);
-                        here = dcode.add((hold & dmask as u64) as usize);
-                        if bits < (MAX_BITS + MAX_DIST_EXTRA_BITS) as c_uint {
+                        here = *dcode.add((hold & dmask as u64) as usize);
+                        Z_TOUCH!(here);
+                        if bits < (MAX_BITS + MAX_DIST_EXTRA_BITS) as u8 {
                             REFILL!();
                         }
                         'dodist: loop {
-                            DROPBITS!((*here).bits);
-                            op = (*here).op as c_uint;
+                            DROPBITS!(here.bits);
+                            op = here.op as c_uint;
                             if op & 16 != 0 { /* distance base */
-                                dist = (*here).val as c_uint;
+                                dist = here.val as c_uint;
                                 op &= MAX_BITS as c_uint; /* number of extra bits */
                                 dist += BITS!(op) as c_uint;
                                 #[cfg(feature = "inflate_strict")]
@@ -295,7 +299,8 @@ macro_rules! inffast_tpl {
                                     }
                                 }
                             } else if op & 64 == 0 { /* 2nd level distance code */
-                                here = dcode.add((*here).val as usize + BITS!(op) as usize);
+                                here = *dcode.add(here.val as usize + BITS!(op) as usize);
+                                Z_TOUCH!(here);
                                 continue 'dodist;
                             } else {
                                 SET_BAD!(state, strm, c"invalid distance code");
@@ -304,7 +309,8 @@ macro_rules! inffast_tpl {
                             break;
                         }
                     } else if op & 64 == 0 { /* 2nd level length code */
-                        here = lcode.add((*here).val as usize + BITS!(op) as usize);
+                        here = *lcode.add(here.val as usize + BITS!(op) as usize);
+                        Z_TOUCH!(here);
                         continue 'dolen;
                     } else if op & 32 != 0 { /* end-of-block */
                         Tracevv!("inflate:         end of block\n");
@@ -322,9 +328,9 @@ macro_rules! inffast_tpl {
             }
 
             /* return unused bytes (on entry, bits < 8, so in won't go too far back) */
-            len = bits >> 3;
+            len = (bits >> 3) as c_uint;
             r#in = r#in.wrapping_sub(len as usize);
-            bits -= len << 3;
+            bits -= (len << 3) as u8;
             hold &= (1 << bits) - 1;
 
             /* update state and return */
@@ -343,7 +349,7 @@ macro_rules! inffast_tpl {
 
             Assert!(bits <= 32, c"Remaining bits greater than 32");
             (*state).hold = hold as u32 as u64;
-            (*state).bits = bits;
+            (*state).bits = bits as c_uint;
         }
     };
 }
