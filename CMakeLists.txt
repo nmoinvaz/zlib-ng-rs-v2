@@ -90,7 +90,7 @@ set(WITH_SANITIZER AUTO CACHE STRING "Enable sanitizer support")
 set_property(CACHE WITH_SANITIZER PROPERTY STRINGS "Memory" "Address" "Undefined" "Thread")
 
 if(BASEARCH_ARM_FOUND)
-    cmake_dependent_option(WITH_ARMV6 "Build with ARMv6 SIMD" ON "NOT ARCH MATCHES \"aarch64\"" OFF)
+    cmake_dependent_option(WITH_ARMV6 "Build with ARMv6 SIMD" ON ARCH_32BIT OFF)
     option(WITH_ARMV8 "Build with ARMv8 CRC32 intrinsics" ON)
     option(WITH_NEON "Build with NEON intrinsics" ON)
 
@@ -301,7 +301,7 @@ elseif(BASEARCH_LOONGARCH_FOUND)
     set(ARCHDIR "arch/loongarch")
 elseif(BASEARCH_X86_FOUND)
     set(ARCHDIR "arch/x86")
-    if(NOT ${ARCH} MATCHES "x86_64")
+    if(ARCH_32BIT)
         add_feature_info(SSE2 1 "Support the SSE2 instruction set")
     endif()
 else()
@@ -314,7 +314,7 @@ if(WITH_OPTIM)
     if(BASEARCH_ARM_FOUND)
         add_feature(arm_features)
         if(${CMAKE_SYSTEM_NAME} STREQUAL "Linux")
-            if("${ARCH}" MATCHES "aarch64")
+            if(ARCH_64BIT)
                 check_c_source_compiles(
                     "#include <sys/auxv.h>
                     int main() {
@@ -379,7 +379,7 @@ if(WITH_OPTIM)
         endif()
         if(${CMAKE_SYSTEM_NAME} STREQUAL "FreeBSD" OR
            ${CMAKE_SYSTEM_NAME} STREQUAL "OpenBSD")
-            if("${ARCH}" MATCHES "aarch64")
+            if(ARCH_64BIT)
                 check_c_source_compiles(
                     "#include <sys/auxv.h>
                     int main() {
@@ -517,7 +517,7 @@ if(WITH_OPTIM)
             if(HAVE_POWER8_INTRIN)
                 add_feature(power8_vsx)
                 set(POWER8_SRCS ${ARCHDIR}/adler32_power8.rs ${ARCHDIR}/chunkset_power8.rs ${ARCHDIR}/slide_hash_power8.rs)
-                if("${ARCH}" MATCHES "powerpc64(le)?")
+                if(ARCH_64BIT)
                     add_feature(power8_vsx_crc32)
                     list(APPEND POWER8_SRCS ${ARCHDIR}/crc32_power8.rs)
                 endif()
@@ -840,7 +840,7 @@ set(ZLIB_ALL_FALLBACK_SRCS
 if(WITH_ALL_FALLBACKS)
     list(APPEND ZLIB_GENERIC_SRCS ${ZLIB_ALL_FALLBACK_SRCS})
     add_feature(with_all_fallbacks)
-elseif(${ARCH} STREQUAL "x86_64" AND WITH_SSE2)
+elseif(BASEARCH_X86_FOUND AND ARCH_64BIT AND WITH_SSE2)
     # x86_64 always has SSE2, so let the SSE2 functions act as fallbacks.
     list(APPEND ZLIB_GENERIC_SRCS
         arch/generic/adler32_c.rs
