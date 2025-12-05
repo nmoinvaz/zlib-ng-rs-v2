@@ -40,7 +40,7 @@ endmacro()
 
 macro(check_pclmulqdq_intrinsics)
     # Check whether compiler supports PCLMULQDQ intrinsics
-    if(NOT (APPLE AND "${ARCH}" MATCHES "i386"))
+    if(NOT (APPLE AND ARCH_32BIT))
         # The pclmul code currently crashes on Mac in 32bit mode. Avoid for now.
         check_target_feature(pclmulqdq HAVE_PCLMULQDQ_INTRIN)
     else()
@@ -50,7 +50,7 @@ endmacro()
 
 macro(check_vpclmulqdq_intrinsics)
     # Check whether compiler supports VPCLMULQDQ intrinsics
-    if(NOT (APPLE AND "${ARCH}" MATCHES "i386"))
+    if(NOT (APPLE AND ARCH_32BIT))
         check_target_feature(vpclmulqdq,avx512f HAVE_VPCLMULQDQ_INTRIN)
     else()
         set(HAVE_VPCLMULQDQ_INTRIN OFF)
