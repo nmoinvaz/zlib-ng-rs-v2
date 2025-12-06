@@ -449,6 +449,10 @@ CARGOFLAGS="$CARGOFLAGS --features have_builtin_ctz"
 echo "Checking for __builtin_ctzll ... Yes." | tee -a configure.log
 CARGOFLAGS="$CARGOFLAGS --features have_builtin_ctzll"
 
+# Every target has reverse_bits().
+echo "Checking for __builtin_bitreverse16 ... Yes." | tee -a configure.log
+CARGOFLAGS="$CARGOFLAGS --features have_builtin_bitreverse16"
+
 check_avx2_intrinsics() {
   # Check whether compiler supports AVX2 intrinsics
   cat > ztest$$.rs <<EOF

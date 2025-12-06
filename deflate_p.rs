@@ -11,6 +11,7 @@ use crate::deflate::hooks::DEFLATE_NEED_CHECKSUM;
 use crate::deflate::*;
 #[cfg(feature = "s390_dfltcc_deflate")]
 use crate::dfltcc_deflate::{DEFLATE_NEED_CHECKSUM, dfltcc_can_deflate};
+use crate::fallback_builtins::bitreverse16;
 use crate::functable::*;
 use crate::trees::zng_tr_flush_bits;
 use crate::trees_tbl::*;
@@ -170,18 +171,13 @@ pub unsafe fn flush_pending_inline(strm: *mut z_stream) {
 /* ===========================================================================
  * Reverse the first len bits of a code using bit manipulation
  */
-#[inline]
+#[inline(always)]
 pub unsafe fn bi_reverse(
     code: c_uint, /* the value to invert */
     len: c_int,   /* its bit length */
 ) -> u16 {
     Assert!(len >= 1 && len <= 15, c"code length must be 1-15");
-    macro_rules! bitrev8 {
-        ($b:expr) => {
-            (((($b) as u8 as u64 * 0x80200802) & 0x0884422110).wrapping_mul(0x0101010101) >> 32) as u8
-        };
-    }
-    ((bitrev8!(code >> 8) as c_int | (bitrev8!(code) as c_int) << 8) >> (16 - len)) as u16
+    bitreverse16(code as u16) >> (16 - len)
 }
 
 /* ===========================================================================

@@ -248,6 +248,8 @@ add_feature(have_builtin_ctz)
 
 add_feature(have_builtin_ctzll)
 
+add_feature(have_builtin_bitreverse16)
+
 add_debug_feature(zlib_debug)
 
 #
