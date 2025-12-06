@@ -140,8 +140,7 @@ macro_rules! inffast_tpl {
             macro_rules! REFILL {
                 () => {
                     hold |= load_64_bits(r#in, bits);
-                    r#in = r#in.add(7);
-                    r#in = r#in.sub(((bits >> 3) & 7) as usize);
+                    r#in = r#in.add(((63 ^ bits) >> 3) as usize);
                     bits |= 56;
                 };
             }
