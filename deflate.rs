@@ -157,7 +157,6 @@ pub struct deflate_state {
 
     pub w_size: c_uint,         /* LZ77 window size (32K by default) */
     pub w_bits: c_uint,         /* log2(w_size)  (8..16) */
-    pub w_mask: c_uint,         /* w_size - 1 */
     pub lookahead: c_uint,      /* number of valid bytes ahead in window */
 
     pub high_water: c_uint,
@@ -420,6 +419,14 @@ pub(crate) use MAX_DIST;
 /* In order to simplify the code, particularly on 16 bit machines, match
  * distances are limited to MAX_DIST instead of WSIZE.
  */
+
+macro_rules! W_MASK {
+    ($s:expr) => {
+        ((*$s).w_size - 1)
+    };
+}
+pub(crate) use W_MASK;
+/* Window mask: w_size is always a power of 2, so w_mask = w_size - 1 */
 
 pub const WIN_INIT: c_uint = STD_MAX_MATCH;
 /* Number of bytes after end of data in window to initialize in order to avoid
@@ -851,7 +858,6 @@ pub unsafe extern "C" fn deflateInit2(
     (*s).gzhead = core::ptr::null_mut();
     (*s).w_bits = windowBits as c_uint;
     (*s).w_size = 1 << (*s).w_bits;
-    (*s).w_mask = (*s).w_size - 1;
 
     (*s).high_water = 0; /* nothing written to s->window yet */
 
