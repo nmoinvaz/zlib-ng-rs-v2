@@ -28,7 +28,7 @@ macro_rules! match_tpl {
         $(#[$attr])*
         pub unsafe fn $LONGEST_MATCH(s: *mut deflate_state, mut cur_match: Pos) -> u32 {
             let strstart: c_uint = (*s).strstart;
-            let wmask: c_uint = (*s).w_mask;
+            let wmask: c_uint = $crate::deflate::W_MASK!(s);
             let window: *mut c_uchar = (*s).window;
             let scan: *mut c_uchar = window.add(strstart as usize);
             let mut mbase_start: *mut c_uchar = window;
