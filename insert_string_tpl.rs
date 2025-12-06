@@ -63,7 +63,7 @@ macro_rules! insert_string_tpl {
 
             head = *(*s).head.add(hm as usize);
             if LIKELY(head as u32 != str) {
-                *(*s).prev.add((str & (*s).w_mask) as usize) = head;
+                *(*s).prev.add((str & W_MASK!(s)) as usize) = head;
                 *(*s).head.add(hm as usize) = str as Pos;
             }
             head
@@ -89,7 +89,7 @@ macro_rules! insert_string_tpl {
 
             head = *(*s).head.add(hm as usize);
             if LIKELY(head as u32 != str) {
-                *(*s).prev.add((str & (*s).w_mask) as usize) = head;
+                *(*s).prev.add((str & W_MASK!(s)) as usize) = head;
                 *(*s).head.add(hm as usize) = str as Pos;
             }
             head
@@ -111,7 +111,7 @@ macro_rules! insert_string_tpl {
             /* Local pointers to avoid indirection */
             let headp: *mut Pos = (*s).head;
             let prevp: *mut Pos = (*s).prev;
-            let w_mask: c_uint = (*s).w_mask;
+            let w_mask: c_uint = W_MASK!(s);
 
             let mut idx: Pos = str as Pos;
             while strstart < strend {
