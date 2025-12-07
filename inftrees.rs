@@ -8,6 +8,7 @@
    subject to change. Applications should only use zlib.rs.
  */
 
+use crate::fallback_builtins::bitreverse16;
 use crate::zutil::{LIKELY, MAX_BITS, UNLIKELY};
 use core::ffi::{c_int, c_uchar, c_uint};
 use codetype::*;
@@ -113,6 +114,7 @@ pub unsafe fn zng_inflate_table(
     let mut drop: c_uint;         /* code bits to drop for sub-table */
     let mut left: c_int;          /* number of prefix codes available */
     let mut used: c_uint;         /* code entries in table used */
+    let mut rhuff: u16;           /* Reversed huffman code */
     let mut huff: c_uint;         /* Huffman code */
     let mut incr: c_uint;         /* for incrementing code, index */
     let mut fill: c_uint;         /* index for replicating entries */
@@ -288,6 +290,7 @@ pub unsafe fn zng_inflate_table(
     }
 
     /* initialize state for loop */
+    rhuff = 0;            /* starting code, reversed */
     huff = 0;             /* starting code */
     sym = 0;              /* starting code symbol */
     len = min;            /* starting code length */
@@ -333,16 +336,8 @@ pub unsafe fn zng_inflate_table(
         }
 
         /* backwards increment the len-bit code huff */
-        incr = 1 << (len - 1);
-        while huff & incr != 0 {
-            incr >>= 1;
-        }
-        if incr != 0 {
-            huff &= incr - 1;
-            huff += incr;
-        } else {
-            huff = 0;
-        }
+        rhuff = rhuff.wrapping_add((0x8000_u32 >> (len - 1)) as u16);
+        huff = bitreverse16(rhuff) as c_uint;
 
         /* go to next symbol, update count, len */
         sym += 1;
