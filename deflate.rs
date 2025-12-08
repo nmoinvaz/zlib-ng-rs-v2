@@ -156,7 +156,6 @@ pub struct deflate_state {
                 /* used by deflate.rs: */
 
     pub w_size: c_uint,         /* LZ77 window size (32K by default) */
-    pub w_bits: c_uint,         /* log2(w_size)  (8..16) */
     pub lookahead: c_uint,      /* number of valid bytes ahead in window */
 
     pub high_water: c_uint,
@@ -427,6 +426,41 @@ macro_rules! W_MASK {
 }
 pub(crate) use W_MASK;
 /* Window mask: w_size is always a power of 2, so w_mask = w_size - 1 */
+
+#[cfg(feature = "have_builtin_ctz")]
+macro_rules! W_BITS {
+    ($s:expr) => {
+        (*$s).w_size.trailing_zeros()
+    };
+}
+#[cfg(not(feature = "have_builtin_ctz"))]
+/* Fallback for w_size which is always a power of 2 between 256 and 32768 */
+#[inline]
+pub unsafe fn compute_w_bits(w_size: c_uint) -> c_uint {
+    /* Switch ordered by likelihood - most common first (MAX_WBITS=15 -> 32768) */
+    match w_size {
+        32768 => return 15, /* MAX_WBITS default */
+        16384 => return 14,
+        8192 => return 13,
+        4096 => return 12,
+        2048 => return 11,
+        1024 => return 10,
+        512 => return 9,
+        256 => return 8,
+        _ => {}
+    }
+    Assert!(w_size >= 256 && w_size <= 32768, c"invalid w_size");
+    0
+}
+#[cfg(not(feature = "have_builtin_ctz"))]
+macro_rules! W_BITS {
+    ($s:expr) => {
+        $crate::deflate::compute_w_bits((*$s).w_size)
+    };
+}
+#[cfg(feature = "s390_dfltcc_deflate")]
+pub(crate) use W_BITS;
+/* Window bits: log2(w_size), computed from w_size since w_size is a power of 2 */
 
 pub const WIN_INIT: c_uint = STD_MAX_MATCH;
 /* Number of bytes after end of data in window to initialize in order to avoid
@@ -856,8 +890,7 @@ pub unsafe extern "C" fn deflateInit2(
 
     (*s).wrap = wrap;
     (*s).gzhead = core::ptr::null_mut();
-    (*s).w_bits = windowBits as c_uint;
-    (*s).w_size = 1 << (*s).w_bits;
+    (*s).w_size = 1 << windowBits;
 
     (*s).high_water = 0; /* nothing written to s->window yet */
 
@@ -1373,7 +1406,7 @@ pub unsafe extern "C" fn deflateBound(strm: *mut z_stream, sourceLen: c_ulong) -
 
     /* if not default parameters, return conservative bound */
     if DEFLATE_NEED_CONSERVATIVE_BOUND!(strm) || /* hook for IBM Z DFLTCC */
-        (*s).w_bits != MAX_WBITS as c_uint || HASH_BITS < 15 {
+        W_BITS!(s) != MAX_WBITS as c_uint || HASH_BITS < 15 {
         if (*s).level == 0 {
             /* upper bound for stored blocks with length 127 (memLevel == 1) --
                ~4% overhead plus a small constant */
@@ -1469,7 +1502,7 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: i32) -> i32 {
     }
     if (*s).status == INIT_STATE {
         /* zlib header */
-        let mut header: c_uint = (Z_DEFLATED as c_uint + (((*s).w_bits - 8) << 4)) << 8;
+        let mut header: c_uint = (Z_DEFLATED as c_uint + ((W_BITS!(s) - 8) << 4)) << 8;
         let level_flags: c_uint;
 
         if (*s).strategy >= Z_HUFFMAN_ONLY || (*s).level < 2 {
@@ -1772,7 +1805,7 @@ pub unsafe extern "C" fn deflateCopy(dest: *mut z_stream, source: *mut z_stream)
 
     copy_nonoverlapping(source as *const c_uchar, dest as *mut c_uchar, size_of::<z_stream>());
 
-    let alloc_bufs: *mut deflate_allocs = alloc_deflate(dest, (*ss).w_bits as c_int, (*ss).lit_bufsize as c_int);
+    let alloc_bufs: *mut deflate_allocs = alloc_deflate(dest, W_BITS!(ss) as c_int, (*ss).lit_bufsize as c_int);
     if alloc_bufs.is_null() {
         return Z_MEM_ERROR;
     }
