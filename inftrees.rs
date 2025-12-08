@@ -28,13 +28,13 @@ use codetype::*;
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct code {
-    pub op: c_uchar,   /* operation, extra bits, table bits */
     pub bits: c_uchar, /* bits in this part of the code */
+    pub op: c_uchar,   /* operation, extra bits, table bits */
     pub val: u16, /* offset in table or code value */
 }
 
-pub const fn code(op: c_uchar, bits: c_uchar, val: u16) -> code {
-    code { op, bits, val }
+pub const fn code(bits: c_uchar, op: c_uchar, val: u16) -> code {
+    code { bits, op, val }
 }
 
 /* op values as set by inflate_table():
