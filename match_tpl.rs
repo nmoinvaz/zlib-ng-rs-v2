@@ -27,16 +27,19 @@ macro_rules! match_tpl {
          */
         $(#[$attr])*
         pub unsafe fn $LONGEST_MATCH(s: *mut deflate_state, mut cur_match: Pos) -> u32 {
-            let strstart: c_uint = (*s).strstart;
             let wmask: c_uint = $crate::deflate::W_MASK!(s);
-            let window: *mut c_uchar = (*s).window;
-            let scan: *mut c_uchar = window.add(strstart as usize);
-            let mut mbase_start: *mut c_uchar = window;
-            let mut mbase_end: *mut c_uchar;
+            let strstart: c_uint = (*s).strstart;
+            let window: *const c_uchar = (*s).window;
             let prev: *const Pos = (*s).prev;
+            let head: *const Pos = (*s).head;
+            let scan: *const c_uchar;
+            let mut mbase_start: *const c_uchar = window;
+            let mut mbase_end: *const c_uchar;
             let (mut limit, limit_base): (Pos, Pos);
             let early_exit: bool;
-            let (mut chain_length, nice_match, mut best_len, mut offset): (u32, u32, u32, u32);
+            let mut chain_length: u32 = (*s).max_chain_length;
+            let nice_match: u32 = (*s).nice_match as u32;
+            let (mut best_len, mut offset): (u32, u32);
             let lookahead: u32 = (*s).lookahead;
             let mut match_offset: Pos = 0;
             let scan_start: u64;
@@ -68,6 +71,7 @@ macro_rules! match_tpl {
             /* The code is optimized for STD_MAX_MATCH-2 multiple of 16. */
             Assert!(STD_MAX_MATCH == 258, c"Code too clever");
 
+            scan = window.add(strstart as usize);
             best_len = if (*s).prev_length != 0 { (*s).prev_length } else { STD_MIN_MATCH - 1 };
 
             /* Calculate read offset which should only extend an extra byte
@@ -86,11 +90,9 @@ macro_rules! match_tpl {
             mbase_end = mbase_start.wrapping_add(offset as usize);
 
             /* Do not waste too much time if we already have a good match */
-            chain_length = (*s).max_chain_length;
             if best_len >= (*s).good_match {
                 chain_length >>= 2;
             }
-            nice_match = (*s).nice_match as u32;
 
             /* Stop when cur_match becomes <= limit. To simplify the code,
              * we prevent matches with the string of window index 0
@@ -114,7 +116,7 @@ macro_rules! match_tpl {
                     // use update_hash_roll for deflate_slow
                     hash = $crate::insert_string_p::update_hash_roll(hash, *scan.add(i as usize) as u32);
                     /* If we're starting with best_len >= 3, we can use offset search. */
-                    pos = *(*s).head.add(hash as usize);
+                    pos = *head.add(hash as usize);
                     if pos < cur_match {
                         match_offset = (i - 2) as Pos;
                         cur_match = pos;
@@ -179,10 +181,11 @@ macro_rules! match_tpl {
                     if len > lookahead {
                         return lookahead;
                     }
-                    best_len = len;
-                    if best_len >= nice_match {
-                        return best_len;
+                    if len >= nice_match {
+                        return len;
                     }
+
+                    best_len = len;
 
                     offset = best_len - 1;
                     if best_len as usize >= size_of::<u32>() {
@@ -196,9 +199,9 @@ macro_rules! match_tpl {
 
                     /* Look for a better string offset */
                     if $LONGEST_MATCH_SLOW && UNLIKELY(len > STD_MIN_MATCH && match_start + len < strstart) {
-                        let (mut pos, mut next_pos): (Pos, Pos);
+                        let scan_endstr: *const c_uchar;
                         let mut hash: u32;
-                        let scan_endstr: *mut c_uchar;
+                        let (mut pos, mut next_pos): (Pos, Pos);
 
                         /* Go back to offset 0 */
                         cur_match -= match_offset;
@@ -230,7 +233,7 @@ macro_rules! match_tpl {
                         hash = $crate::insert_string_p::update_hash_roll(hash, *scan_endstr.add(1) as u32);
                         hash = $crate::insert_string_p::update_hash_roll(hash, *scan_endstr.add(2) as u32);
 
-                        pos = *(*s).head.add(hash as usize);
+                        pos = *head.add(hash as usize);
                         if pos < cur_match {
                             match_offset = (len - (STD_MIN_MATCH + 1)) as Pos;
                             if pos <= limit_base + match_offset {
