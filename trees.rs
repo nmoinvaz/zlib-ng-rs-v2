@@ -296,7 +296,7 @@ unsafe fn build_tree(
         *depth.add(node as usize) = 0;
         (*s).opt_len = (*s).opt_len.wrapping_sub(1);
         if !stree.is_null() {
-            (*s).static_len = (*s).static_len.wrapping_sub((*stree.add(node as usize)).dl.len as c_ulong);
+            (*s).static_len = (*s).static_len.wrapping_sub((*stree.add(node as usize)).dl.len as c_uint);
         }
         /* node is 0 or 1 so it does not have extra bits */
     }
@@ -419,10 +419,10 @@ unsafe fn gen_bitlen(
             xbits = *extra.add((n - base) as usize);
         }
         f = (*tree.add(n as usize)).fc.freq;
-        (*s).opt_len = (*s).opt_len.wrapping_add(f as c_ulong * (bits + xbits as c_uint) as c_ulong);
+        (*s).opt_len = (*s).opt_len.wrapping_add(f as c_uint * (bits + xbits as c_uint) as c_uint);
         if !stree.is_null() {
             (*s).static_len = (*s).static_len
-                .wrapping_add(f as c_ulong * ((*stree.add(n as usize)).dl.len as c_int + xbits) as c_ulong);
+                .wrapping_add(f as c_uint * ((*stree.add(n as usize)).dl.len as c_int + xbits) as c_uint);
         }
     }
     if overflow == 0 {
@@ -466,9 +466,9 @@ unsafe fn gen_bitlen(
             }
             if (*tree.add(m as usize)).dl.len as c_uint != bits {
                 Tracev!("code {} bits {}->{}\n", m, (*tree.add(m as usize)).dl.len, bits);
-                (*s).opt_len = (*s).opt_len.wrapping_add((bits * (*tree.add(m as usize)).fc.freq as c_uint) as c_ulong);
+                (*s).opt_len = (*s).opt_len.wrapping_add((bits * (*tree.add(m as usize)).fc.freq as c_uint) as c_uint);
                 (*s).opt_len = (*s).opt_len
-                    .wrapping_sub(((*tree.add(m as usize)).dl.len as c_uint * (*tree.add(m as usize)).fc.freq as c_uint) as c_ulong);
+                    .wrapping_sub(((*tree.add(m as usize)).dl.len as c_uint * (*tree.add(m as usize)).fc.freq as c_uint) as c_uint);
                 (*tree.add(m as usize)).dl.len = bits as u16;
             }
             n -= 1;
@@ -689,7 +689,7 @@ unsafe fn build_bl_tree(s: *mut deflate_state) -> c_int {
         max_blindex -= 1;
     }
     /* Update opt_len to include the bit length tree and counts */
-    (*s).opt_len = (*s).opt_len.wrapping_add(3 * (max_blindex as c_ulong + 1) + 5 + 5 + 4);
+    (*s).opt_len = (*s).opt_len.wrapping_add(3 * (max_blindex as c_uint + 1) + 5 + 5 + 4);
     Tracev!("\ndyn trees: dyn {}, stat {}", (*s).opt_len, (*s).static_len);
 
     max_blindex
@@ -781,7 +781,7 @@ pub unsafe fn zng_tr_flush_block(
     stored_len: u32, /* length of input block */
     last: c_int,     /* one if this is the last block for a file */
 ) {
-    let (mut opt_lenb, static_lenb): (c_ulong, c_ulong); /* opt_len and static_len in bytes */
+    let (mut opt_lenb, static_lenb): (c_uint, c_uint); /* opt_len and static_len in bytes */
     let mut max_blindex: c_int = 0; /* index of last bit length code of non zero freq */
 
     /* Build the Huffman trees unless a stored block is forced */
@@ -827,11 +827,11 @@ pub unsafe fn zng_tr_flush_block(
 
     } else {
         Assert!(!buf.is_null(), c"lost buf");
-        static_lenb = stored_len as c_ulong + 5;
+        static_lenb = stored_len + 5;
         opt_lenb = static_lenb; /* force a stored block */
     }
 
-    if stored_len as c_ulong + 4 <= opt_lenb && !buf.is_null() {
+    if stored_len + 4 <= opt_lenb && !buf.is_null() {
         /* 4: two words for the lengths
          * The test buf != NULL is only necessary if LIT_BUFSIZE > WSIZE.
          * Otherwise we can't have processed more than WSIZE input bytes since
