@@ -12,7 +12,7 @@ use crate::insert_string_p::{insert_string_static, quick_insert_string, quick_in
 use crate::trees::*;
 use crate::zmemory::*;
 use crate::zutil::*;
-use core::ffi::c_int;
+use core::ffi::{c_int, c_uchar};
 
 /* ===========================================================================
  * Compress as much as possible from the input stream, return the current
@@ -22,6 +22,7 @@ use core::ffi::c_int;
  * matches. It is used only for the fast compression options.
  */
 pub unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
+    let window: *mut c_uchar = (*s).window;
     let mut bflush: c_int = 0; /* set if current block must be flushed */
     let mut match_len: u32 = 0;
 
@@ -47,7 +48,7 @@ pub unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
          * dictionary, and set hash_head to the head of the hash chain:
          */
         if (*s).lookahead >= WANT_MIN_MATCH {
-            let mut str_val: u32 = zng_memread_4((*s).window.add((*s).strstart as usize));
+            let mut str_val: u32 = zng_memread_4(window.add((*s).strstart as usize));
             if cfg!(not(target_endian = "little")) {
                 str_val = ZSWAP32!(str_val);
             }
@@ -67,7 +68,7 @@ pub unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
                 /* longest_match() sets match_start */
             }
         } else {
-            lc = *(*s).window.add((*s).strstart as usize);
+            lc = *window.add((*s).strstart as usize);
         }
 
         if match_len >= WANT_MIN_MATCH {
