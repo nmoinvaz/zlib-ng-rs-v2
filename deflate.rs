@@ -156,6 +156,7 @@ pub struct deflate_state {
                 /* used by deflate.rs: */
 
     pub w_size: c_uint,         /* LZ77 window size (32K by default) */
+    pub padding3: [c_uint; 2],
     pub lookahead: c_uint,      /* number of valid bytes ahead in window */
 
     pub high_water: c_uint,
