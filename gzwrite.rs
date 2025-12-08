@@ -428,7 +428,7 @@ unsafe fn gz_vacate(state: *mut gz_state) -> c_int {
     let strm: *mut z_stream;
 
     strm = &raw mut (*state).strm;
-    if ((*strm).next_in.wrapping_add((*strm).avail_in as usize) as isize).wrapping_sub((*state).r#in as isize) <= (*state).size as isize {
+    if (*strm).next_in.wrapping_add((*strm).avail_in as usize) <= (*state).r#in.add((*state).size as usize) as *const c_uchar {
         return 0;
     }
     let _ = gz_comp(state, Z_NO_FLUSH);
