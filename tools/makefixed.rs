@@ -84,7 +84,7 @@ unsafe fn makefixed() {
             print!("\n    ");
         }
         let this = *(*state).lencode.add(low as usize);
-        print!("code({},{},{})", if (low & 127) == 99 { 64 } else { this.op }, this.bits, this.val);
+        print!("code({},{},{})", this.bits, if (low & 127) == 99 { 64 } else { this.op }, this.val);
         low += 1;
         if low == size {
             break;
@@ -100,7 +100,7 @@ unsafe fn makefixed() {
             print!("\n    ");
         }
         let this = *(*state).distcode.add(low as usize);
-        print!("code({},{},{})", this.op, this.bits, this.val);
+        print!("code({},{},{})", this.bits, this.op, this.val);
         low += 1;
         if low == size {
             break;
