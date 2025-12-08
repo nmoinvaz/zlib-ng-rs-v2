@@ -142,7 +142,7 @@ unsafe fn dfltcc_can_deflate_with_params(strm: *mut z_stream, level: c_int, wind
 pub unsafe fn dfltcc_can_deflate(strm: *mut z_stream) -> bool {
     let state = (*strm).state as *mut deflate_state;
 
-    dfltcc_can_deflate_with_params(strm, (*state).level, (*state).w_bits, (*state).strategy, (*state).reproducible)
+    dfltcc_can_deflate_with_params(strm, (*state).level, W_BITS!(state), (*state).strategy, (*state).reproducible)
 }
 
 #[inline]
@@ -422,7 +422,7 @@ unsafe fn dfltcc_was_deflate_used(strm: *mut z_stream) -> bool {
 pub unsafe fn dfltcc_deflate_params(strm: *mut z_stream, level: c_int, strategy: c_int, flush: *mut c_int) -> c_int {
     let state = (*strm).state as *mut deflate_state;
     let could_deflate = dfltcc_can_deflate(strm);
-    let can_deflate = dfltcc_can_deflate_with_params(strm, level, (*state).w_bits, strategy, (*state).reproducible);
+    let can_deflate = dfltcc_can_deflate_with_params(strm, level, W_BITS!(state), strategy, (*state).reproducible);
 
     if can_deflate == could_deflate {
         /* We continue to work in the same mode - no changes needed */
