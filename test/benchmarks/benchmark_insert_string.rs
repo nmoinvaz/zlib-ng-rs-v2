@@ -26,7 +26,6 @@ impl Fixture for insert_string_base {
 
         // Set up window parameters
         (*s).w_size = MAX_WSIZE as _;
-        (*s).w_bits = 15;
         (*s).window_size = TEST_WINDOW_SIZE as _;
 
         // Allocate window
