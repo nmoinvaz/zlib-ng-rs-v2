@@ -84,6 +84,7 @@ pub(crate) use send_code;
 /* ===========================================================================
  * Flush the bit buffer and align the output on a byte boundary
  */
+#[inline]
 pub unsafe fn bi_windup(s: *mut deflate_state) {
     if (*s).bi_valid > 56 {
         put_uint64(s, (*s).bi_buf);
@@ -127,7 +128,6 @@ pub unsafe fn zng_emit_lit(s: *mut deflate_state, ltree: *const ct_data, c: c_ui
 /* ===========================================================================
  * Emit match distance/length code
  */
-#[inline]
 pub unsafe fn zng_emit_dist(s: *mut deflate_state, ltree: *const ct_data, dtree: *const ct_data, mut lc: u32, mut dist: u32) -> u32 {
     let c: u32;
     let mut extra: u32;
