@@ -36,6 +36,8 @@ const AT_HWCAP2: c_int = 26;
 const HWCAP_PMULL: c_ulong = 1 << 4;
 #[cfg(all(any(target_os = "linux", target_os = "android", target_os = "freebsd", target_os = "openbsd"), target_arch = "aarch64"))]
 const HWCAP_CRC32: c_ulong = 1 << 7;
+#[cfg(all(any(target_os = "linux", target_os = "android", target_os = "freebsd", target_os = "openbsd"), target_arch = "aarch64"))]
+const HWCAP_CPUID: c_ulong = 1 << 11;
 #[cfg(all(any(target_os = "linux", target_os = "android"), target_arch = "aarch64"))]
 const HWCAP_SHA3: c_ulong = 1 << 17;
 #[cfg(all(any(target_os = "linux", target_os = "android"), target_arch = "arm"))]
@@ -229,6 +231,11 @@ unsafe fn arm_has_eor3() -> c_int {
     {
         let mut hassha3: c_int = 0;
         let mut size: usize = size_of_val(&hassha3);
+        if sysctlbyname(c"hw.optional.arm.FEAT_SHA3".as_ptr(), &raw mut hassha3 as *mut c_void, &mut size, null_mut(), 0) == 0 && hassha3 == 1 {
+            return 1;
+        }
+        /* Fallback to legacy name for older macOS versions */
+        size = size_of_val(&hassha3);
         return (sysctlbyname(c"hw.optional.armv8_2_sha3".as_ptr(), &raw mut hassha3 as *mut c_void, &mut size, null_mut(), 0) == 0 &&
             hassha3 == 1) as c_int;
     }
@@ -282,12 +289,117 @@ unsafe fn arm_has_simd() -> c_int {
     return cfg!(feature = "arm_nocheck_simd") as c_int;
 }
 
+/* MIDR_EL1 bit field definitions */
+#[cfg(all(any(target_os = "linux", target_os = "android", target_os = "freebsd", target_os = "openbsd"), target_arch = "aarch64"))]
+fn MIDR_IMPLEMENTOR(midr: u64) -> u32 {
+    ((midr & (0xff << 24)) >> 24) as u32
+}
+#[cfg(all(any(target_os = "linux", target_os = "android", target_os = "freebsd", target_os = "openbsd"), target_arch = "aarch64"))]
+fn MIDR_PARTNUM(midr: u64) -> u32 {
+    ((midr & (0xfff << 4)) >> 4) as u32
+}
+
+/* ARM CPU Implementer IDs */
+#[cfg(all(any(target_os = "linux", target_os = "android", target_os = "freebsd", target_os = "openbsd"), target_arch = "aarch64"))]
+const ARM_IMPLEMENTER_ARM: u32 = 0x41;
+#[cfg(all(any(target_os = "linux", target_os = "android", target_os = "freebsd", target_os = "openbsd"), target_arch = "aarch64"))]
+const ARM_IMPLEMENTER_QUALCOMM: u32 = 0x51;
+#[cfg(all(any(target_os = "linux", target_os = "android", target_os = "freebsd", target_os = "openbsd"), target_arch = "aarch64"))]
+const ARM_IMPLEMENTER_APPLE: u32 = 0x61;
+
+/* ARM CPU Part Numbers */
+
+/* Cortex-X series - Multiple PMULL lanes */
+#[cfg(all(any(target_os = "linux", target_os = "android", target_os = "freebsd", target_os = "openbsd"), target_arch = "aarch64"))]
+const ARM_PART_CORTEX_X1: u32 = 0xd44;
+#[cfg(all(any(target_os = "linux", target_os = "android", target_os = "freebsd", target_os = "openbsd"), target_arch = "aarch64"))]
+const ARM_PART_CORTEX_X1C: u32 = 0xd4c;
+#[cfg(all(any(target_os = "linux", target_os = "android", target_os = "freebsd", target_os = "openbsd"), target_arch = "aarch64"))]
+const ARM_PART_CORTEX_X2: u32 = 0xd48;
+#[cfg(all(any(target_os = "linux", target_os = "android", target_os = "freebsd", target_os = "openbsd"), target_arch = "aarch64"))]
+const ARM_PART_CORTEX_X3: u32 = 0xd4e;
+#[cfg(all(any(target_os = "linux", target_os = "android", target_os = "freebsd", target_os = "openbsd"), target_arch = "aarch64"))]
+const ARM_PART_CORTEX_X4: u32 = 0xd82;
+#[cfg(all(any(target_os = "linux", target_os = "android", target_os = "freebsd", target_os = "openbsd"), target_arch = "aarch64"))]
+const ARM_PART_CORTEX_X925: u32 = 0xd85;
+
+/* Neoverse V/N2 series - Multiple PMULL lanes */
+#[cfg(all(any(target_os = "linux", target_os = "android", target_os = "freebsd", target_os = "openbsd"), target_arch = "aarch64"))]
+const ARM_PART_NEOVERSE_N2: u32 = 0xd49;
+#[cfg(all(any(target_os = "linux", target_os = "android", target_os = "freebsd", target_os = "openbsd"), target_arch = "aarch64"))]
+const ARM_PART_NEOVERSE_V1: u32 = 0xd40;
+#[cfg(all(any(target_os = "linux", target_os = "android", target_os = "freebsd", target_os = "openbsd"), target_arch = "aarch64"))]
+const ARM_PART_NEOVERSE_V2: u32 = 0xd4f;
+#[cfg(all(any(target_os = "linux", target_os = "android", target_os = "freebsd", target_os = "openbsd"), target_arch = "aarch64"))]
+const ARM_PART_NEOVERSE_V3: u32 = 0xd8e;
+
+/* Snapdragon X Elite/Plus - Custom core */
+#[cfg(all(any(target_os = "linux", target_os = "android", target_os = "freebsd", target_os = "openbsd"), target_arch = "aarch64"))]
+const QUALCOMM_PART_ORYON: u32 = 0x001;
+
+/* Determine if CPU has fast PMULL (multiple execution units) */
+#[inline]
+unsafe fn arm_cpu_has_fast_pmull() -> c_int {
+    /* On macOS, all Apple Silicon has fast PMULL */
+    #[cfg(target_vendor = "apple")]
+    return 1;
+    #[cfg(all(any(target_os = "linux", target_os = "android", target_os = "freebsd", target_os = "openbsd"), target_arch = "aarch64"))]
+    {
+        /* We have to support the CPUID feature in HWCAP */
+        #[cfg(any(target_os = "linux", target_os = "android"))]
+        if getauxval(AT_HWCAP) & HWCAP_CPUID == 0 {
+            return 0;
+        }
+        #[cfg(any(target_os = "freebsd", target_os = "openbsd"))]
+        {
+            let mut hwcap: c_ulong = 0;
+            elf_aux_info(AT_HWCAP, &raw mut hwcap as *mut c_void, size_of_val(&hwcap) as c_int);
+            if hwcap & HWCAP_CPUID == 0 {
+                return 0;
+            }
+        }
+        let midr: u64;
+        core::arch::asm!("mrs {}, midr_el1", out(reg) midr);
+
+        let implementer: u32 = MIDR_IMPLEMENTOR(midr);
+        let part: u32 = MIDR_PARTNUM(midr);
+
+        if implementer == ARM_IMPLEMENTER_APPLE {
+            /* All Apple Silicon (M1+) have fast PMULL */
+            return 1;
+        } else if implementer == ARM_IMPLEMENTER_ARM {
+            /* ARM Cortex-X and Neoverse V/N2 series have multi-lane PMULL */
+            match part {
+                ARM_PART_CORTEX_X1 |
+                ARM_PART_CORTEX_X1C |
+                ARM_PART_CORTEX_X2 |
+                ARM_PART_CORTEX_X3 |
+                ARM_PART_CORTEX_X4 |
+                ARM_PART_CORTEX_X925 |
+                ARM_PART_NEOVERSE_N2 |
+                ARM_PART_NEOVERSE_V1 |
+                ARM_PART_NEOVERSE_V2 |
+                ARM_PART_NEOVERSE_V3 => return 1,
+                _ => {}
+            }
+        } else if implementer == ARM_IMPLEMENTER_QUALCOMM {
+            /* Qualcomm Oryon (Snapdragon X Elite/Plus) has fast PMULL */
+            if part == QUALCOMM_PART_ORYON {
+                return 1;
+            }
+        }
+    }
+    #[cfg(not(target_vendor = "apple"))]
+    0
+}
+
 pub struct arm_cpu_features {
     pub has_simd: c_int,
     pub has_neon: c_int,
     pub has_crc32: c_int,
     pub has_pmull: c_int,
     pub has_eor3: c_int,
+    pub has_fast_pmull: c_int,
 }
 
 pub unsafe fn arm_check_features(features: *mut arm_cpu_features) {
@@ -304,4 +416,5 @@ pub unsafe fn arm_check_features(features: *mut arm_cpu_features) {
     (*features).has_crc32 = arm_has_crc32();
     (*features).has_pmull = arm_has_pmull();
     (*features).has_eor3 = arm_has_eor3();
+    (*features).has_fast_pmull = ((*features).has_pmull != 0 && arm_cpu_has_fast_pmull() != 0) as c_int;
 }
