@@ -26,7 +26,7 @@ use crate::trees_emit::*;
 use crate::trees_tbl::*;
 use crate::zmemory::*;
 use crate::zutil::*;
-use core::ffi::{c_int, c_uint};
+use core::ffi::{c_int, c_uchar, c_uint};
 
 macro_rules! QUICK_START_BLOCK {
     ($s:expr, $last:expr) => {
@@ -51,7 +51,9 @@ macro_rules! QUICK_END_BLOCK {
 }
 
 pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state {
+    let window: *mut c_uchar;
     let last: c_uint = if flush == Z_FINISH { 1 } else { 0 };
+
     if UNLIKELY(last != 0 && (*s).block_open != 2) {
         /* Emit end of previous block */
         QUICK_END_BLOCK!(s, 0);
@@ -62,6 +64,8 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
            input data is given an empty block will not be written */
         QUICK_START_BLOCK!(s, last);
     }
+
+    window = (*s).window;
 
     'main: loop {
         let lc: u8;
@@ -95,7 +99,7 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
             }
 
             if LIKELY((*s).lookahead >= WANT_MIN_MATCH) {
-                let mut str_val: u32 = zng_memread_4((*s).window.add((*s).strstart as usize));
+                let mut str_val: u32 = zng_memread_4(window.add((*s).strstart as usize));
                 if cfg!(not(target_endian = "little")) {
                     str_val = ZSWAP32!(str_val);
                 }
@@ -104,14 +108,14 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
                 lc = str_val as u8;
 
                 if dist <= MAX_DIST!(s) as i64 && dist > 0 {
-                    let match_start: *const u8 = (*s).window.add(hash_head as usize);
+                    let match_start: *const u8 = window.add(hash_head as usize);
                     let mut match_val: u32 = zng_memread_4(match_start);
                     if cfg!(not(target_endian = "little")) {
                         match_val = ZSWAP32!(match_val);
                     }
 
                     if str_val == match_val {
-                        let str_start: *const u8 = (*s).window.add((*s).strstart as usize);
+                        let str_start: *const u8 = window.add((*s).strstart as usize);
                         let mut match_len: u32 = FUNCTABLE_CALL!(compare256)(str_start.add(2), match_start.add(2)) + 2;
 
                         if match_len >= WANT_MIN_MATCH {
@@ -132,7 +136,7 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
                     }
                 }
             } else {
-                lc = *(*s).window.add((*s).strstart as usize);
+                lc = *window.add((*s).strstart as usize);
             }
             zng_tr_emit_lit(s, &raw const static_ltree as *const ct_data, lc as c_uint);
             (*s).strstart += 1;
