@@ -1890,7 +1890,9 @@ unsafe fn lm_init(s: *mut deflate_state) {
  *    option -- not supported here).
  */
 pub unsafe fn fill_window(s: *mut deflate_state) {
+    let strm: *mut z_stream = (*s).strm;
     let insert_string_func: insert_string_cb;
+    let window: *mut c_uchar = (*s).window;
     let mut n: c_uint;
     let mut more: c_uint; /* Amount of free space at the end of the window. */
     let wsize: c_uint = (*s).w_size;
@@ -1912,7 +1914,7 @@ pub unsafe fn fill_window(s: *mut deflate_state) {
          */
         if (*s).strstart >= wsize + MAX_DIST!(s) {
 
-            copy_nonoverlapping((*s).window.add(wsize as usize), (*s).window, wsize as usize);
+            copy_nonoverlapping(window.add(wsize as usize), window, wsize as usize);
             if (*s).match_start >= wsize {
                 (*s).match_start -= wsize;
             } else {
@@ -1928,7 +1930,7 @@ pub unsafe fn fill_window(s: *mut deflate_state) {
             FUNCTABLE_CALL!(slide_hash)(s);
             more += wsize;
         }
-        if (*(*s).strm).avail_in == 0 {
+        if (*strm).avail_in == 0 {
             break;
         }
 
@@ -1946,8 +1948,8 @@ pub unsafe fn fill_window(s: *mut deflate_state) {
         Assert!(more >= 2, c"more < 2");
 
         n = read_buf(
-            (*s).strm,
-            (*s).window.add((*s).strstart as usize + (*s).lookahead as usize),
+            strm,
+            window.add((*s).strstart as usize + (*s).lookahead as usize),
             more,
         );
         (*s).lookahead += n;
@@ -1956,7 +1958,7 @@ pub unsafe fn fill_window(s: *mut deflate_state) {
         if (*s).lookahead + (*s).insert >= STD_MIN_MATCH {
             let str: c_uint = (*s).strstart - (*s).insert;
             if UNLIKELY(level >= 9) {
-                (*s).ins_h = update_hash_roll(*(*s).window.add(str as usize) as u32, *(*s).window.add(str as usize + 1) as u32);
+                (*s).ins_h = update_hash_roll(*window.add(str as usize) as u32, *window.add(str as usize + 1) as u32);
             } else if str >= 1 {
                 quick_insert_string(s, str + 2 - STD_MIN_MATCH);
             }
@@ -1972,7 +1974,7 @@ pub unsafe fn fill_window(s: *mut deflate_state) {
         /* If the whole input has less than STD_MIN_MATCH bytes, ins_h is garbage,
          * but this is not important since only literal bytes will be emitted.
          */
-        if !((*s).lookahead < MIN_LOOKAHEAD && (*(*s).strm).avail_in != 0) {
+        if !((*s).lookahead < MIN_LOOKAHEAD && (*strm).avail_in != 0) {
             break;
         }
     }
@@ -1996,7 +1998,7 @@ pub unsafe fn fill_window(s: *mut deflate_state) {
             if init > WIN_INIT {
                 init = WIN_INIT;
             }
-            write_bytes((*s).window.add(curr as usize), 0, init as usize);
+            write_bytes(window.add(curr as usize), 0, init as usize);
             (*s).high_water = curr + init;
         } else if (*s).high_water < curr + WIN_INIT {
             /* High water mark at or above current data, but below current data
@@ -2007,7 +2009,7 @@ pub unsafe fn fill_window(s: *mut deflate_state) {
             if init > (*s).window_size - (*s).high_water {
                 init = (*s).window_size - (*s).high_water;
             }
-            write_bytes((*s).window.add((*s).high_water as usize), 0, init as usize);
+            write_bytes(window.add((*s).high_water as usize), 0, init as usize);
             (*s).high_water += init;
         }
     }
