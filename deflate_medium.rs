@@ -103,10 +103,11 @@ unsafe fn insert_match(s: *mut deflate_state, mut r#match: r#match) {
 }
 
 unsafe fn fizzle_matches(s: *mut deflate_state, current: &mut r#match, next: &mut r#match) {
-    let limit: Pos;
+    let window: *mut c_uchar;
     let (mut r#match, mut orig): (*mut c_uchar, *mut c_uchar);
-    let mut changed: c_int = 0;
     let (mut c, mut n): (r#match, r#match);
+    let mut changed: c_int = 0;
+    let limit: Pos;
     /* step zero: sanity checks */
 
     if current.match_length <= 1 {
@@ -121,8 +122,10 @@ unsafe fn fizzle_matches(s: *mut deflate_state, current: &mut r#match, next: &mu
         return;
     }
 
-    r#match = (*s).window.wrapping_sub(current.match_length as usize).wrapping_add(1 + next.match_start as usize);
-    orig = (*s).window.wrapping_sub(current.match_length as usize).wrapping_add(1 + next.strstart as usize);
+    window = (*s).window;
+
+    r#match = window.wrapping_sub(current.match_length as usize).wrapping_add(1 + next.match_start as usize);
+    orig = window.wrapping_sub(current.match_length as usize).wrapping_add(1 + next.strstart as usize);
 
     /* quick exit check.. if this fails then don't bother with anything else */
     if LIKELY(*r#match != *orig) {
@@ -135,8 +138,8 @@ unsafe fn fizzle_matches(s: *mut deflate_state, current: &mut r#match, next: &mu
     /* step one: try to move the "next" match to the left as much as possible */
     limit = if next.strstart as c_uint > MAX_DIST!(s) { (next.strstart as c_uint - MAX_DIST!(s)) as Pos } else { 0 };
 
-    r#match = (*s).window.add(n.match_start as usize).wrapping_sub(1);
-    orig = (*s).window.add(n.strstart as usize).wrapping_sub(1);
+    r#match = window.add(n.match_start as usize).wrapping_sub(1);
+    orig = window.add(n.strstart as usize).wrapping_sub(1);
 
     while *r#match == *orig {
         if UNLIKELY(c.match_length < 1) {
