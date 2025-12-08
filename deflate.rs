@@ -217,16 +217,12 @@ pub struct deflate_state {
      * than this value. This mechanism is used only for compression levels >= 4.
      */
 
-    pub level: c_int,    /* compression level (1..9) */
-    pub strategy: c_int, /* favor or force Huffman coding*/
-
-    pub good_match: c_uint,
-    /* Use a faster search when the previous match is longer than this */
-
-    pub nice_match: c_int, /* Stop searching when current match exceeds this */
-
-    #[cfg(all(target_env = "msvc", any(target_arch = "x86", target_arch = "arm")))]
-    pub padding: [c_int; 2],
+    pub level: c_int,       /* compression level (1..9) */
+    pub strategy: c_int,    /* favor or force Huffman coding*/
+    pub good_match: c_uint, /* Use a faster search when the previous match is longer than this */
+    pub nice_match: c_int,  /* Stop searching when current match exceeds this */
+    pub matches: c_uint,    /* number of string matches in current block */
+    pub insert: c_uint,     /* bytes at end of window left to insert */
 
     pub crc_align: align16,
     pub crc_fold: crc32_fold,
@@ -287,14 +283,8 @@ pub struct deflate_state {
     pub sym_next: c_uint,      /* running index in symbol buffer */
     pub sym_end: c_uint,       /* symbol table full when sym_next reaches this */
 
-    pub opt_len: c_ulong,    /* bit length of current block with optimal trees */
-    pub static_len: c_ulong, /* bit length of current block with static trees */
-    pub matches: c_uint,     /* number of string matches in current block */
-    pub insert: c_uint,      /* bytes at end of window left to insert */
-
-    /* compressed_len and bits_sent are only used if zlib_debug is defined */
-    pub compressed_len: c_ulong, /* total bit length of compressed file mod 2^32 */
-    pub bits_sent: c_ulong,      /* bit length of compressed data sent mod 2^32 */
+    pub opt_len: c_uint,    /* bit length of current block with optimal trees */
+    pub static_len: c_uint, /* bit length of current block with static trees */
 
     pub alloc_bufs: *mut deflate_allocs,
 
@@ -307,10 +297,14 @@ pub struct deflate_state {
     pub bi_valid: i32,
     /* Number of valid bits in bi_buf.  All bits above the last valid bit are always zero. */
 
+    /* compressed_len and bits_sent are only used if zlib_debug is defined */
+    #[cfg(feature = "zlib_debug")]
+    pub compressed_len: c_ulong, /* total bit length of compressed file mod 2^32 */
+    #[cfg(feature = "zlib_debug")]
+    pub bits_sent: c_ulong,      /* bit length of compressed data sent mod 2^32 */
+
     /* Reserved for future use and alignment purposes */
     pub reserved: [i32; 19],
-    #[cfg(all(target_env = "msvc", any(target_arch = "x86", target_arch = "arm")))]
-    pub padding2: [i32; 4],
 }
 
 impl deflate_state {
