@@ -57,11 +57,11 @@ macro_rules! match_tpl {
 
             macro_rules! BREAK_MATCHING {
                 () => {
-                    if best_len < (*s).lookahead {
+                    if best_len < lookahead {
                         return best_len;
                     }
 
-                    return (*s).lookahead;
+                    return lookahead;
                 };
             }
 
