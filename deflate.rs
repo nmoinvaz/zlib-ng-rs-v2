@@ -136,6 +136,7 @@ pub struct deflate_allocs {
 
 #[repr(C, align(64))]
 pub struct deflate_state {
+                /* Cacheline 0 */
     pub strm: *mut z_stream,    /* pointer back to this zlib stream */
     pub pending_buf: *mut c_uchar, /* output still pending */
     pub pending_out: *mut c_uchar, /* next pending byte to output to the stream */
@@ -153,11 +154,14 @@ pub struct deflate_state {
      * This is set to 1 if there is an active block, or 0 if the block was just closed.
      */
 
-                /* used by deflate.rs: */
+                /* Cacheline 1 */
 
-    pub w_size: c_uint,         /* LZ77 window size (32K by default) */
-    pub padding3: [c_uint; 2],
     pub lookahead: c_uint,      /* number of valid bytes ahead in window */
+    pub strstart: c_uint,       /* start of string to insert */
+    pub w_size: c_uint,         /* LZ77 window size (32K by default) */
+
+    pub block_start: c_int,     /* Window position at the beginning of the current output block.
+                                 * Gets negative when the window is moved backwards. */
 
     pub high_water: c_uint,
     /* High water mark offset in window for initialized bytes -- bytes above
@@ -191,15 +195,12 @@ pub struct deflate_state {
 
     pub ins_h: u32, /* hash index of string to be inserted */
 
-    pub block_start: c_int,
-    /* Window position at the beginning of the current output block. Gets
-     * negative when the window is moved backwards.
-     */
-
     pub match_length: c_uint,   /* length of best match */
-    pub prev_match: u32,        /* previous match */
     pub match_available: c_int, /* set if previous match exists */
-    pub strstart: c_uint,       /* start of string to insert */
+    pub prev_match: u32,        /* previous match (used by deflate_slow) */
+
+                /* Cacheline 2 */
+
     pub match_start: c_uint,    /* start of matching string */
 
     pub prev_length: c_uint,
@@ -224,6 +225,17 @@ pub struct deflate_state {
     pub matches: c_uint,    /* number of string matches in current block */
     pub insert: c_uint,     /* bytes at end of window left to insert */
 
+    pub bi_buf: u64,            /* Output buffer.
+                                 * Bits are inserted starting at the bottom (least significant bits). */
+    pub bi_valid: i32,          /* Number of valid bits in bi_buf.
+                                 * All bits above the last valid bit are always zero. */
+
+    pub heap_len: c_int,        /* number of elements in the heap */
+    pub heap_max: c_int,        /* element of largest frequency */
+
+    pub padding1: [i32; 1],
+
+                /* Cacheline 3 */
     pub crc_align: align16,
     pub crc_fold: crc32_fold,
 
@@ -241,8 +253,6 @@ pub struct deflate_state {
     /* number of codes at each bit length for an optimal tree */
 
     pub heap: [c_int; 2 * L_CODES + 1], /* heap used to build the Huffman trees */
-    pub heap_len: c_int,                /* number of elements in the heap */
-    pub heap_max: c_int,                /* element of largest frequency */
     /* The sons of heap[n] are heap[2*n] and heap[2*n+1]. heap[0] is not used.
      * The same heap array is used to build all trees.
      */
@@ -290,12 +300,6 @@ pub struct deflate_state {
 
     #[cfg(feature = "s390_dfltcc_deflate")]
     pub arch: arch_deflate_state, /* architecture-specific extensions */
-
-    pub bi_buf: u64,
-    /* Output buffer. bits are inserted starting at the bottom (least significant bits). */
-
-    pub bi_valid: i32,
-    /* Number of valid bits in bi_buf.  All bits above the last valid bit are always zero. */
 
     /* compressed_len and bits_sent are only used if zlib_debug is defined */
     #[cfg(feature = "zlib_debug")]
