@@ -129,7 +129,7 @@ pub unsafe extern "C" fn inflateBack(
     let mut have: c_uint;       /* available input */
     let mut left: c_uint;       /* available output */
     let mut hold: u64;          /* bit buffer */
-    let mut bits: c_uint;       /* bits in bit buffer */
+    let mut bits: u8;           /* bits in bit buffer */
     let mut copy: c_uint;       /* number of stored or match bytes to copy */
     let mut from: *mut c_uchar; /* where to copy match bytes from */
     let mut here: code;         /* current decoding table entry */
@@ -316,7 +316,7 @@ pub unsafe extern "C" fn inflateBack(
                 while (*state).have < (*state).nlen + (*state).ndist {
                     loop {
                         here = *(*state).lencode.add(BITS!((*state).lenbits) as usize);
-                        if here.bits as c_uint <= bits {
+                        if here.bits <= bits {
                             break;
                         }
                         PULLBYTE!();
@@ -412,7 +412,7 @@ pub unsafe extern "C" fn inflateBack(
                 /* get a literal, length, or end-of-block code */
                 loop {
                     here = *(*state).lencode.add(BITS!((*state).lenbits) as usize);
-                    if here.bits as c_uint <= bits {
+                    if here.bits <= bits {
                         break;
                     }
                     PULLBYTE!();
@@ -422,7 +422,7 @@ pub unsafe extern "C" fn inflateBack(
                     loop {
                         here = *(*state).lencode.add(last.val as usize +
                                                      (BITS!(last.bits + last.op) >> last.bits) as usize);
-                        if last.bits as c_uint + here.bits as c_uint <= bits {
+                        if last.bits + here.bits <= bits {
                             break;
                         }
                         PULLBYTE!();
@@ -469,7 +469,7 @@ pub unsafe extern "C" fn inflateBack(
                 /* get distance code */
                 loop {
                     here = *(*state).distcode.add(BITS!((*state).distbits) as usize);
-                    if here.bits as c_uint <= bits {
+                    if here.bits <= bits {
                         break;
                     }
                     PULLBYTE!();
@@ -479,7 +479,7 @@ pub unsafe extern "C" fn inflateBack(
                     loop {
                         here = *(*state).distcode.add(last.val as usize +
                                                       (BITS!(last.bits + last.op) >> last.bits) as usize);
-                        if last.bits as c_uint + here.bits as c_uint <= bits {
+                        if last.bits + here.bits <= bits {
                             break;
                         }
                         PULLBYTE!();
