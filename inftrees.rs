@@ -10,6 +10,12 @@
 
 use crate::fallback_builtins::bitreverse16;
 use crate::zutil::{LIKELY, MAX_BITS, UNLIKELY};
+#[cfg(all(target_arch = "aarch64", target_feature = "neon"))]
+use core::arch::aarch64::*;
+#[cfg(all(target_arch = "x86", target_feature = "sse2"))]
+use core::arch::x86::*;
+#[cfg(all(target_arch = "x86_64", target_feature = "sse2"))]
+use core::arch::x86_64::*;
 use core::ffi::{c_int, c_uchar, c_uint};
 use codetype::*;
 
@@ -84,6 +90,87 @@ pub static inflate_copyright: [u8; 47] = *b" inflate 1.3.1 Copyright 1995-2024 M
   include such an acknowledgment, I would appreciate that you keep this
   copyright string in the executable of your product.
  */
+
+#[repr(C, align(32))]
+struct aligned32<T>(T);
+
+/* Count number of codes for each code length. */
+#[inline]
+unsafe fn count_lengths(lens: *mut u16, codes: c_int, count: *mut u16) {
+    #[allow(dead_code)]
+    static one: aligned32<[u8; 32]> = aligned32([
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    ]);
+
+    #[cfg(all(target_arch = "aarch64", target_feature = "neon"))]
+    {
+        let mut s1: uint8x16_t = vdupq_n_u8(0);
+        let mut s2: uint8x16_t = vdupq_n_u8(0);
+
+        let p: *const u8 = (&raw const one.0 as *const u8).add(16);
+        if codes & 1 != 0 {
+            s1 = vld1q_u8(p.sub(*lens as usize));
+        }
+        let mut sym: c_int = codes & 1;
+        while sym < codes {
+            s1 = vaddq_u8(s1, vld1q_u8(p.sub(*lens.add(sym as usize) as usize)));
+            s2 = vaddq_u8(s2, vld1q_u8(p.sub(*lens.add(sym as usize + 1) as usize)));
+            sym += 2;
+        }
+
+        vst1q_u16(count, vaddl_u8(vget_low_u8(s1), vget_low_u8(s2)));
+        vst1q_u16(count.add(8), vaddl_u8(vget_high_u8(s1), vget_high_u8(s2)));
+    }
+    #[cfg(target_feature = "sse2")]
+    {
+        let mut s1: __m128i = _mm_setzero_si128();
+        let mut s2: __m128i = _mm_setzero_si128();
+
+        let p: *const u8 = (&raw const one.0 as *const u8).add(16);
+        if codes & 1 != 0 {
+            s1 = _mm_loadu_si128(p.sub(*lens as usize) as *const __m128i);
+        }
+        let mut sym: c_int = codes & 1;
+        while sym < codes {
+            s1 = _mm_add_epi8(s1, _mm_loadu_si128(p.sub(*lens.add(sym as usize) as usize) as *const __m128i)); // vaddq_u8
+            s2 = _mm_add_epi8(s2, _mm_loadu_si128(p.sub(*lens.add(sym as usize + 1) as usize) as *const __m128i));
+            sym += 2;
+        }
+
+        #[cfg(target_feature = "avx2")]
+        {
+            let w1: __m256i = _mm256_cvtepu8_epi16(s1);
+            let w2: __m256i = _mm256_cvtepu8_epi16(s2);
+            let sum: __m256i = _mm256_add_epi16(w1, w2);
+
+            _mm256_storeu_si256(count as *mut __m256i, sum);
+        }
+        #[cfg(not(target_feature = "avx2"))]
+        {
+            let zero: __m128i = _mm_setzero_si128();
+
+            let s1_lo: __m128i = _mm_unpacklo_epi8(s1, zero);
+            let s2_lo: __m128i = _mm_unpacklo_epi8(s2, zero);
+            let sum_lo: __m128i = _mm_add_epi16(s1_lo, s2_lo);
+            _mm_storeu_si128(count as *mut __m128i, sum_lo);
+
+            let s1_hi: __m128i = _mm_unpackhi_epi8(s1, zero);
+            let s2_hi: __m128i = _mm_unpackhi_epi8(s2, zero);
+            let sum_hi: __m128i = _mm_add_epi16(s1_hi, s2_hi);
+            _mm_storeu_si128(count.add(8) as *mut __m128i, sum_hi);
+        }
+    }
+    #[cfg(not(any(all(target_arch = "aarch64", target_feature = "neon"), target_feature = "sse2")))]
+    {
+        for len in 0..=MAX_BITS {
+            *count.add(len) = 0;
+        }
+        for sym in 0..codes {
+            *count.add(*lens.add(sym as usize) as usize) += 1;
+        }
+    }
+}
 
 /*
    Build a set of tables to decode the provided canonical Huffman code.
@@ -174,12 +261,7 @@ pub unsafe fn zng_inflate_table(
      */
 
     /* accumulate lengths for codes (assumes lens[] all in 0..MAXBITS) */
-    for len in 0..=MAX_BITS {
-        count[len] = 0;
-    }
-    for sym in 0..codes {
-        count[*lens.add(sym as usize) as usize] += 1;
-    }
+    count_lengths(lens, codes as c_int, count.as_mut_ptr());
 
     /* bound code lengths, force root to be within code lengths */
     root = *bits;
