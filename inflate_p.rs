@@ -157,7 +157,7 @@ macro_rules! state_macros {
                 $next = (*$strm).next_in;
                 $have = (*$strm).avail_in;
                 $hold = (*$state).hold;
-                $bits = (*$state).bits;
+                $bits = (*$state).bits as _;
             };
         }
 
@@ -169,7 +169,7 @@ macro_rules! state_macros {
                 (*$strm).next_in = $next;
                 (*$strm).avail_in = $have;
                 (*$state).hold = $hold;
-                (*$state).bits = $bits;
+                (*$state).bits = $bits as c_uint;
             };
         }
     };
@@ -191,7 +191,7 @@ macro_rules! bit_macros {
            not enough available input to do that, then return from inflate()/inflateBack(). */
         macro_rules! NEEDBITS {
             ($d n:expr) => {
-                while $bits < ($d n) as c_uint {
+                while $bits < ($d n) as _ {
                     PULLBYTE!();
                 }
             };
