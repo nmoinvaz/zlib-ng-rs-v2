@@ -16,12 +16,7 @@ pub unsafe fn crc32_vpclmulqdq(crc: u32, buf: *const u8, len: usize) -> u32 {
         return crc32_small(crc, buf, len);
     }
 
-    #[repr(C, align(16))]
-    struct aligned(crc32_fold);
-    let mut crc_state: aligned = core::mem::zeroed();
-    crc32_fold_reset(&mut crc_state.0);
-    crc32_fold_copy::<false>(&mut crc_state.0, null_mut(), buf, len, crc);
-    crc32_fold_final(&mut crc_state.0)
+    crc32_copy_impl::<false>(crc, null_mut(), buf, len)
 }
 
 #[target_feature(enable = "pclmulqdq,sse4.2,avx512f,avx512dq,avx512bw,avx512vl,vpclmulqdq")]
@@ -32,10 +27,5 @@ pub unsafe fn crc32_copy_vpclmulqdq(crc: u32, dst: *mut u8, src: *const u8, len:
         return crc32_small_copy(crc, dst, src, len);
     }
 
-    #[repr(C, align(16))]
-    struct aligned(crc32_fold);
-    let mut crc_state: aligned = core::mem::zeroed();
-    crc32_fold_reset(&mut crc_state.0);
-    crc32_fold_copy::<true>(&mut crc_state.0, dst, src, len, crc);
-    crc32_fold_final(&mut crc_state.0)
+    crc32_copy_impl::<true>(crc, dst, src, len)
 }
