@@ -53,7 +53,7 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
         /* Insert the string window[strstart .. strstart+2] in the
          * dictionary, and set hash_head to the head of the hash chain:
          */
-        let mut hash_head: Pos = 0;
+        let mut hash_head: u32 = 0;
         if LIKELY((*s).lookahead >= WANT_MIN_MATCH) {
             if level >= 9 {
                 hash_head = quick_insert_string_roll(s, (*s).strstart);
@@ -64,7 +64,7 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
 
         /* Find the longest match, discarding those <= prev_length.
          */
-        (*s).prev_match = (*s).match_start as Pos;
+        (*s).prev_match = (*s).match_start;
         let mut match_len: u32 = STD_MIN_MATCH - 1;
         let dist: i64 = (*s).strstart as i64 - hash_head as i64;
 
@@ -73,7 +73,7 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
              * of window index 0 (in particular we have to avoid a match
              * of the string with itself at the start of the input file).
              */
-            match_len = longest_match(s, hash_head as u32);
+            match_len = longest_match(s, hash_head);
             /* longest_match() sets match_start */
 
             if match_len <= 5 && (*s).strategy == Z_FILTERED {
@@ -91,9 +91,9 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
             /* Do not insert strings in hash table beyond this. */
 
             Assert!(((*s).strstart - 1) <= u16::MAX as u32, c"strstart-1 should fit in uint16_t");
-            check_match(s, ((*s).strstart - 1) as Pos, (*s).prev_match, (*s).prev_length as c_int);
+            check_match(s, (*s).strstart - 1, (*s).prev_match, (*s).prev_length as c_int);
 
-            bflush = zng_tr_tally_dist(s, ((*s).strstart - 1).wrapping_sub((*s).prev_match as c_uint), (*s).prev_length - STD_MIN_MATCH);
+            bflush = zng_tr_tally_dist(s, ((*s).strstart - 1).wrapping_sub((*s).prev_match), (*s).prev_length - STD_MIN_MATCH);
 
             /* Insert in hash table all strings up to the end of the match.
              * strstart-1 and strstart are already inserted. If there is not
