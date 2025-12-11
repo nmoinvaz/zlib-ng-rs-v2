@@ -12,7 +12,7 @@ use z::zutil_p::*;
 const MAX_WSIZE: usize = 32768;
 const TEST_WINDOW_SIZE: usize = MAX_WSIZE * 2;
 
-type quick_insert_string_cb = unsafe fn(s: *mut deflate_state, str: u32) -> Pos;
+type quick_insert_string_cb = unsafe fn(s: *mut deflate_state, str: u32) -> u32;
 
 // Base with common setup/teardown for both insert_string benchmarks
 struct insert_string_base {
@@ -144,7 +144,7 @@ impl quick_insert_string_bench {
             || {
                 // Benchmark quick_insert_string (single insertions)
                 for i in 0..count {
-                    let result: Pos = quick_insert_func(s, start_pos + i);
+                    let result: u32 = quick_insert_func(s, start_pos + i);
                     black_box(result);
                 }
             },
