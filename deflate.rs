@@ -197,7 +197,7 @@ pub struct deflate_state {
      */
 
     pub match_length: c_uint,   /* length of best match */
-    pub prev_match: Pos,        /* previous match */
+    pub prev_match: u32,        /* previous match */
     pub match_available: c_int, /* set if previous match exists */
     pub strstart: c_uint,       /* start of string to insert */
     pub match_start: c_uint,    /* start of matching string */
