@@ -1,4 +1,4 @@
-/* crc32_fold_pclmulqdq_tpl.rs -- Compute the CRC32 using a parallelized folding
+/* crc32_pclmulqdq_tpl.rs -- Compute the CRC32 using a parallelized folding
  * approach with the PCLMULQDQ and VPCMULQDQ instructions.
  *
  * A white paper describing this algorithm can be found at:
@@ -37,13 +37,13 @@ macro_rules! XOR_INITIAL512 {
 pub(crate) use XOR_INITIAL512;
 
 /* The first argument says whether the module also folds with VPCLMULQDQ. */
-macro_rules! crc32_fold_pclmulqdq_tpl {
+macro_rules! crc32_pclmulqdq_tpl {
     ($X86_VPCLMULQDQ:tt, [$(#[$target:meta])*]) => {
         use crate::crc32_braid_p::CRC_DO1;
         use crate::crc32_braid_tbl::crc_table;
         #[cfg($X86_VPCLMULQDQ)]
-        use crate::crc32_fold_pclmulqdq_tpl::XOR_INITIAL512;
-        use crate::crc32_fold_pclmulqdq_tpl::{ONCE, XOR_INITIAL128};
+        use crate::crc32_pclmulqdq_tpl::XOR_INITIAL512;
+        use crate::crc32_pclmulqdq_tpl::{ONCE, XOR_INITIAL128};
         #[cfg(target_arch = "x86")]
         use core::arch::x86::*;
         #[cfg(target_arch = "x86_64")]
@@ -983,4 +983,4 @@ macro_rules! crc32_fold_pclmulqdq_tpl {
         }
     };
 }
-pub(crate) use crc32_fold_pclmulqdq_tpl;
+pub(crate) use crc32_pclmulqdq_tpl;
