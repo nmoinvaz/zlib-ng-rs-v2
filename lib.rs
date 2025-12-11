@@ -165,15 +165,15 @@ mod crc32_constants;
 #[cfg(feature = "loongarch_crc")]
 #[path = "arch/loongarch/crc32_la.rs"]
 mod crc32_la;
+#[cfg(feature = "x86_pclmulqdq_crc")]
+#[path = "arch/x86/crc32_pclmulqdq_tpl.rs"]
+mod crc32_pclmulqdq_tpl;
 #[cfg(feature = "power8_vsx_crc32")]
 #[path = "arch/power/crc32_power8.rs"]
 mod crc32_power8;
 #[cfg(feature = "s390_crc32_vx")]
 #[path = "arch/s390/crc32-vx.rs"]
 mod crc32_vx;
-#[cfg(feature = "x86_pclmulqdq_crc")]
-#[path = "arch/x86/crc32_fold_pclmulqdq_tpl.rs"]
-mod crc32_fold_pclmulqdq_tpl;
 #[cfg(feature = "x86_pclmulqdq_crc")]
 #[path = "arch/x86/crc32_pclmulqdq.rs"]
 mod crc32_pclmulqdq;
