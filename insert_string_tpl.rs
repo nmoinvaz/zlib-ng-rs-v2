@@ -52,18 +52,17 @@ macro_rules! insert_string_tpl {
          * Return the previous length of the hash chain.
          */
         #[inline(always)]
-        pub unsafe fn $QUICK_INSERT_VALUE(s: *mut deflate_state, str: u32, val: u32) -> Pos {
-            let hm: u32;
-            let head: Pos;
+        pub unsafe fn $QUICK_INSERT_VALUE(s: *mut deflate_state, str: u32, val: u32) -> u32 {
+            let (hm, head): (u32, u32);
 
             HASH_CALC_VAR_INIT!(h);
             HASH_CALC!(HASH_CALC_VAR!(s, h), val);
             HASH_CALC_VAR!(s, h) &= HASH_CALC_MASK;
             hm = HASH_CALC_VAR!(s, h);
 
-            head = *(*s).head.add(hm as usize);
-            if LIKELY(head as u32 != str) {
-                *(*s).prev.add((str & W_MASK!(s)) as usize) = head;
+            head = *(*s).head.add(hm as usize) as u32;
+            if LIKELY(head != str) {
+                *(*s).prev.add((str & W_MASK!(s)) as usize) = head as Pos;
                 *(*s).head.add(hm as usize) = str as Pos;
             }
             head
@@ -75,11 +74,10 @@ macro_rules! insert_string_tpl {
          * the previous length of the hash chain.
          */
         #[inline(always)]
-        pub unsafe fn $QUICK_INSERT_STRING(s: *mut deflate_state, str: u32) -> Pos {
+        pub unsafe fn $QUICK_INSERT_STRING(s: *mut deflate_state, str: u32) -> u32 {
             let strstart: *mut u8 = (*s).window.add(str as usize + HASH_CALC_OFFSET);
             let mut val: u32 = 0;
-            let hm: u32;
-            let head: Pos;
+            let (hm, head): (u32, u32);
 
             HASH_CALC_VAR_INIT!(h);
             HASH_CALC_READ!(val, strstart);
@@ -87,9 +85,9 @@ macro_rules! insert_string_tpl {
             HASH_CALC_VAR!(s, h) &= HASH_CALC_MASK;
             hm = HASH_CALC_VAR!(s, h);
 
-            head = *(*s).head.add(hm as usize);
-            if LIKELY(head as u32 != str) {
-                *(*s).prev.add((str & W_MASK!(s)) as usize) = head;
+            head = *(*s).head.add(hm as usize) as u32;
+            if LIKELY(head != str) {
+                *(*s).prev.add((str & W_MASK!(s)) as usize) = head as Pos;
                 *(*s).head.add(hm as usize) = str as Pos;
             }
             head
@@ -113,10 +111,10 @@ macro_rules! insert_string_tpl {
             let prevp: *mut Pos = (*s).prev;
             let w_mask: c_uint = W_MASK!(s);
 
-            let mut idx: Pos = str as Pos;
+            let mut idx: u32 = str;
             while strstart < strend {
                 let mut val: u32 = 0;
-                let hm: u32;
+                let (hm, head): (u32, u32);
 
                 HASH_CALC_VAR_INIT!(h);
                 HASH_CALC_READ!(val, strstart);
@@ -124,10 +122,10 @@ macro_rules! insert_string_tpl {
                 HASH_CALC_VAR!(s, h) &= HASH_CALC_MASK;
                 hm = HASH_CALC_VAR!(s, h);
 
-                let head: Pos = *headp.add(hm as usize);
+                head = *headp.add(hm as usize) as u32;
                 if LIKELY(head != idx) {
-                    *prevp.add((idx as c_uint & w_mask) as usize) = head;
-                    *headp.add(hm as usize) = idx;
+                    *prevp.add((idx & w_mask) as usize) = head as Pos;
+                    *headp.add(hm as usize) = idx as Pos;
                 }
                 idx += 1;
                 strstart = strstart.add(1);

@@ -52,7 +52,7 @@ pub unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
             if cfg!(not(target_endian = "little")) {
                 str_val = ZSWAP32!(str_val);
             }
-            let hash_head: Pos = quick_insert_value(s, (*s).strstart, str_val);
+            let hash_head: u32 = quick_insert_value(s, (*s).strstart, str_val);
             let dist: i64 = (*s).strstart as i64 - hash_head as i64;
             lc = str_val as u8;
 
@@ -64,7 +64,7 @@ pub unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
                  * of window index 0 (in particular we have to avoid a match
                  * of the string with itself at the start of the input file).
                  */
-                match_len = FUNCTABLE_CALL!(longest_match)(s, hash_head as u32);
+                match_len = FUNCTABLE_CALL!(longest_match)(s, hash_head);
                 /* longest_match() sets match_start */
             }
         } else {
@@ -74,7 +74,7 @@ pub unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
         if match_len >= WANT_MIN_MATCH {
             Assert!((*s).strstart <= u16::MAX as u32, c"strstart should fit in uint16_t");
             Assert!((*s).match_start <= u16::MAX as u32, c"match_start should fit in uint16_t");
-            check_match(s, (*s).strstart as Pos, (*s).match_start as Pos, match_len as c_int);
+            check_match(s, (*s).strstart, (*s).match_start, match_len as c_int);
 
             bflush = zng_tr_tally_dist(s, (*s).strstart - (*s).match_start, match_len - STD_MIN_MATCH);
 

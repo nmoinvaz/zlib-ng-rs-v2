@@ -103,7 +103,7 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
                 if cfg!(not(target_endian = "little")) {
                     str_val = ZSWAP32!(str_val);
                 }
-                let hash_head: Pos = quick_insert_value(s, (*s).strstart, str_val);
+                let hash_head: u32 = quick_insert_value(s, (*s).strstart, str_val);
                 let dist: i64 = (*s).strstart as i64 - hash_head as i64;
                 lc = str_val as u8;
 
@@ -125,7 +125,7 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
 
                             Assert!(match_len <= STD_MAX_MATCH, c"match too long");
                             Assert!((*s).strstart <= u16::MAX as u32, c"strstart should fit in uint16_t");
-                            check_match(s, (*s).strstart as Pos, hash_head, match_len as c_int);
+                            check_match(s, (*s).strstart, hash_head, match_len as c_int);
 
                             zng_tr_emit_dist(s, &raw const static_ltree as *const ct_data, &raw const static_dtree as *const ct_data,
                                              match_len - STD_MIN_MATCH, dist as u32);
