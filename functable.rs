@@ -39,8 +39,8 @@ pub struct functable_s {
     pub crc32_fold_final: unsafe fn(crc: *mut crc32_fold) -> u32,
     pub crc32_fold_reset: unsafe fn(crc: *mut crc32_fold) -> u32,
     pub inflate_fast: unsafe fn(strm: *mut z_stream, start: u32),
-    pub longest_match: unsafe fn(s: *mut deflate_state, cur_match: Pos) -> u32,
-    pub longest_match_slow: unsafe fn(s: *mut deflate_state, cur_match: Pos) -> u32,
+    pub longest_match: unsafe fn(s: *mut deflate_state, cur_match: u32) -> u32,
+    pub longest_match_slow: unsafe fn(s: *mut deflate_state, cur_match: u32) -> u32,
     pub slide_hash: unsafe fn(s: *mut deflate_state),
 }
 
@@ -482,13 +482,13 @@ unsafe fn inflate_fast_stub(strm: *mut z_stream, start: u32) {
 }
 
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
-unsafe fn longest_match_stub(s: *mut deflate_state, cur_match: Pos) -> u32 {
+unsafe fn longest_match_stub(s: *mut deflate_state, cur_match: u32) -> u32 {
     FUNCTABLE_INIT_ABORT!();
     (functable.longest_match)(s, cur_match)
 }
 
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
-unsafe fn longest_match_slow_stub(s: *mut deflate_state, cur_match: Pos) -> u32 {
+unsafe fn longest_match_slow_stub(s: *mut deflate_state, cur_match: u32) -> u32 {
     FUNCTABLE_INIT_ABORT!();
     (functable.longest_match_slow)(s, cur_match)
 }
