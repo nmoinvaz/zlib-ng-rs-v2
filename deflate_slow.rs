@@ -73,7 +73,7 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
              * of window index 0 (in particular we have to avoid a match
              * of the string with itself at the start of the input file).
              */
-            match_len = longest_match(s, hash_head);
+            match_len = longest_match(s, hash_head as u32);
             /* longest_match() sets match_start */
 
             if match_len <= 5 && (*s).strategy == Z_FILTERED {

@@ -26,7 +26,7 @@ macro_rules! match_tpl {
          * matches once a match has already been found.
          */
         $(#[$attr])*
-        pub unsafe fn $LONGEST_MATCH(s: *mut deflate_state, mut cur_match: Pos) -> u32 {
+        pub unsafe fn $LONGEST_MATCH(s: *mut deflate_state, mut cur_match: u32) -> u32 {
             let wmask: c_uint = $crate::deflate::W_MASK!(s);
             let strstart: c_uint = (*s).strstart;
             let window: *const c_uchar = (*s).window;
@@ -35,13 +35,13 @@ macro_rules! match_tpl {
             let scan: *const c_uchar;
             let mut mbase_start: *const c_uchar = window;
             let mut mbase_end: *const c_uchar;
-            let (mut limit, limit_base): (Pos, Pos);
+            let (mut limit, limit_base): (u32, u32);
             let early_exit: bool;
             let mut chain_length: u32 = (*s).max_chain_length;
             let nice_match: u32 = (*s).nice_match as u32;
             let (mut best_len, mut offset): (u32, u32);
             let lookahead: u32 = (*s).lookahead;
-            let mut match_offset: Pos = 0;
+            let mut match_offset: u32 = 0;
             let scan_start: u64;
             let mut scan_end: u64;
 
@@ -49,7 +49,7 @@ macro_rules! match_tpl {
                 () => {
                     chain_length = chain_length.wrapping_sub(1);
                     if chain_length != 0 {
-                        cur_match = *prev.add((cur_match as c_uint & wmask) as usize);
+                        cur_match = *prev.add((cur_match & wmask) as usize) as u32;
                         if cur_match > limit {
                             continue;
                         }
@@ -97,12 +97,12 @@ macro_rules! match_tpl {
             /* Stop when cur_match becomes <= limit. To simplify the code,
              * we prevent matches with the string of window index 0
              */
-            limit = if strstart > MAX_DIST!(s) { (strstart - MAX_DIST!(s)) as Pos } else { 0 };
+            limit = if strstart > MAX_DIST!(s) { strstart - MAX_DIST!(s) } else { 0 };
             limit_base = limit;
             if $LONGEST_MATCH_SLOW && best_len >= STD_MIN_MATCH {
                 /* We're continuing search (lazy evaluation). */
                 let mut hash: u32;
-                let mut pos: Pos;
+                let mut pos: u32;
 
                 /* Find a most distant chain starting from scan with index=1 (index=0 corresponds
                  * to cur_match). We cannot use s->prev[strstart+1,...] immediately, because
@@ -116,9 +116,9 @@ macro_rules! match_tpl {
                     // use update_hash_roll for deflate_slow
                     hash = $crate::insert_string_p::update_hash_roll(hash, *scan.add(i as usize) as u32);
                     /* If we're starting with best_len >= 3, we can use offset search. */
-                    pos = *head.add(hash as usize);
+                    pos = *head.add(hash as usize) as u32;
                     if pos < cur_match {
-                        match_offset = (i - 2) as Pos;
+                        match_offset = i - 2;
                         cur_match = pos;
                     }
                 }
@@ -134,7 +134,7 @@ macro_rules! match_tpl {
             early_exit = !$LONGEST_MATCH_SLOW && (*s).level < EARLY_EXIT_TRIGGER_LEVEL;
             Assert!(strstart <= (*s).window_size - MIN_LOOKAHEAD, c"need lookahead");
             loop {
-                if cur_match as c_uint >= strstart {
+                if cur_match >= strstart {
                     break;
                 }
 
@@ -174,7 +174,7 @@ macro_rules! match_tpl {
                 Assert!(scan.add(len as usize) <= window.add((*s).window_size as usize - 1), c"wild scan");
 
                 if len > best_len {
-                    let match_start: u32 = (cur_match - match_offset) as u32;
+                    let match_start: u32 = cur_match - match_offset;
                     (*s).match_start = match_start;
 
                     /* Do not look for matches beyond the end of the input. */
@@ -201,21 +201,21 @@ macro_rules! match_tpl {
                     if $LONGEST_MATCH_SLOW && UNLIKELY(len > STD_MIN_MATCH && match_start + len < strstart) {
                         let scan_endstr: *const c_uchar;
                         let mut hash: u32;
-                        let (mut pos, mut next_pos): (Pos, Pos);
+                        let (mut pos, mut next_pos): (u32, u32);
 
                         /* Go back to offset 0 */
                         cur_match -= match_offset;
                         match_offset = 0;
                         next_pos = cur_match;
                         for i in 0..=len - STD_MIN_MATCH {
-                            pos = *prev.add(((cur_match as c_uint + i) & wmask) as usize);
+                            pos = *prev.add(((cur_match + i) & wmask) as usize) as u32;
                             if pos < next_pos {
                                 /* Hash chain is more distant, use it */
-                                if pos as u32 <= limit_base as u32 + i {
+                                if pos <= limit_base + i {
                                     BREAK_MATCHING!();
                                 }
                                 next_pos = pos;
-                                match_offset = i as Pos;
+                                match_offset = i;
                             }
                         }
                         /* Switch cur_match to next_pos chain */
@@ -233,9 +233,9 @@ macro_rules! match_tpl {
                         hash = $crate::insert_string_p::update_hash_roll(hash, *scan_endstr.add(1) as u32);
                         hash = $crate::insert_string_p::update_hash_roll(hash, *scan_endstr.add(2) as u32);
 
-                        pos = *head.add(hash as usize);
+                        pos = *head.add(hash as usize) as u32;
                         if pos < cur_match {
-                            match_offset = (len - (STD_MIN_MATCH + 1)) as Pos;
+                            match_offset = len - (STD_MIN_MATCH + 1);
                             if pos <= limit_base + match_offset {
                                 BREAK_MATCHING!();
                             }
