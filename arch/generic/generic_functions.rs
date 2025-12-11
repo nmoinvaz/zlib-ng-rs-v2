@@ -3,8 +3,6 @@
  */
 
 use crate::crc32::crc32_fold;
-#[cfg(feature = "disable_runtime_cpu_detection")]
-use crate::deflate::Pos;
 use crate::deflate::deflate_state;
 #[cfg(feature = "disable_runtime_cpu_detection")]
 use crate::zlib::z_stream;
@@ -50,8 +48,8 @@ pub struct native_s {
     pub crc32_fold_final: unsafe fn(crc: *mut crc32_fold) -> u32,
     pub crc32_fold_reset: unsafe fn(crc: *mut crc32_fold) -> u32,
     pub inflate_fast: unsafe fn(strm: *mut z_stream, start: u32),
-    pub longest_match: unsafe fn(s: *mut deflate_state, cur_match: Pos) -> u32,
-    pub longest_match_slow: unsafe fn(s: *mut deflate_state, cur_match: Pos) -> u32,
+    pub longest_match: unsafe fn(s: *mut deflate_state, cur_match: u32) -> u32,
+    pub longest_match_slow: unsafe fn(s: *mut deflate_state, cur_match: u32) -> u32,
     pub slide_hash: unsafe fn(s: *mut deflate_state),
 }
 

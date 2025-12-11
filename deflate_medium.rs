@@ -238,7 +238,7 @@ pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state
                  * of window index 0 (in particular we have to avoid a match
                  * of the string with itself at the start of the input file).
                  */
-                current_match.match_length = FUNCTABLE_CALL!(longest_match)(s, hash_head) as u16;
+                current_match.match_length = FUNCTABLE_CALL!(longest_match)(s, hash_head as u32) as u16;
                 current_match.match_start = (*s).match_start as u16;
                 if UNLIKELY((current_match.match_length as c_uint) < WANT_MIN_MATCH) {
                     current_match.match_length = 1;
@@ -275,7 +275,7 @@ pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state
                  * of window index 0 (in particular we have to avoid a match
                  * of the string with itself at the start of the input file).
                  */
-                next_match.match_length = FUNCTABLE_CALL!(longest_match)(s, hash_head) as u16;
+                next_match.match_length = FUNCTABLE_CALL!(longest_match)(s, hash_head as u32) as u16;
                 next_match.match_start = (*s).match_start as u16;
                 if UNLIKELY(next_match.match_start >= next_match.strstart) {
                     /* this can happen due to some restarts */
