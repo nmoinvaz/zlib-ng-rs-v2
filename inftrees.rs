@@ -91,16 +91,30 @@ pub static inflate_copyright: [u8; 47] = *b" inflate 1.3.1 Copyright 1995-2024 M
   copyright string in the executable of your product.
  */
 
-#[repr(C, align(32))]
-struct aligned32<T>(T);
+#[repr(C, align(16))]
+struct aligned16<T>(T);
 
 /* Count number of codes for each code length. */
 #[inline]
 unsafe fn count_lengths(lens: *mut u16, codes: c_int, count: *mut u16) {
     #[allow(dead_code)]
-    static one: aligned32<[u8; 32]> = aligned32([
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    static one: aligned16<[u8; 256]> = aligned16([
         1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1,
     ]);
 
     #[cfg(all(target_arch = "aarch64", target_feature = "neon"))]
@@ -108,14 +122,14 @@ unsafe fn count_lengths(lens: *mut u16, codes: c_int, count: *mut u16) {
         let mut s1: uint8x16_t = vdupq_n_u8(0);
         let mut s2: uint8x16_t = vdupq_n_u8(0);
 
-        let p: *const u8 = (&raw const one.0 as *const u8).add(16);
+        let p: *const u8 = &raw const one.0 as *const u8;
         if codes & 1 != 0 {
-            s1 = vld1q_u8(p.sub(*lens as usize));
+            s1 = vld1q_u8(p.add(16 * *lens as usize));
         }
         let mut sym: c_int = codes & 1;
         while sym < codes {
-            s1 = vaddq_u8(s1, vld1q_u8(p.sub(*lens.add(sym as usize) as usize)));
-            s2 = vaddq_u8(s2, vld1q_u8(p.sub(*lens.add(sym as usize + 1) as usize)));
+            s1 = vaddq_u8(s1, vld1q_u8(p.add(16 * *lens.add(sym as usize) as usize)));
+            s2 = vaddq_u8(s2, vld1q_u8(p.add(16 * *lens.add(sym as usize + 1) as usize)));
             sym += 2;
         }
 
@@ -127,14 +141,14 @@ unsafe fn count_lengths(lens: *mut u16, codes: c_int, count: *mut u16) {
         let mut s1: __m128i = _mm_setzero_si128();
         let mut s2: __m128i = _mm_setzero_si128();
 
-        let p: *const u8 = (&raw const one.0 as *const u8).add(16);
+        let p: *const u8 = &raw const one.0 as *const u8;
         if codes & 1 != 0 {
-            s1 = _mm_loadu_si128(p.sub(*lens as usize) as *const __m128i);
+            s1 = _mm_load_si128(p.add(16 * *lens as usize) as *const __m128i);
         }
         let mut sym: c_int = codes & 1;
         while sym < codes {
-            s1 = _mm_add_epi8(s1, _mm_loadu_si128(p.sub(*lens.add(sym as usize) as usize) as *const __m128i)); // vaddq_u8
-            s2 = _mm_add_epi8(s2, _mm_loadu_si128(p.sub(*lens.add(sym as usize + 1) as usize) as *const __m128i));
+            s1 = _mm_add_epi8(s1, _mm_load_si128(p.add(16 * *lens.add(sym as usize) as usize) as *const __m128i)); // vaddq_u8
+            s2 = _mm_add_epi8(s2, _mm_load_si128(p.add(16 * *lens.add(sym as usize + 1) as usize) as *const __m128i));
             sym += 2;
         }
 
