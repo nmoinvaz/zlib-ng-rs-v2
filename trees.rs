@@ -491,20 +491,20 @@ pub unsafe fn gen_codes(
     bl_count: *mut u16, /* number of codes at each bit length */
 ) {
     let mut next_code: [u16; MAX_BITS + 1] = [0; MAX_BITS + 1]; /* next code value for each bit length */
-    let mut code: c_uint = 0; /* running code value */
+    let mut code: u16 = 0; /* running code value */
 
     /* The distribution counts are first used to generate the code values
      * without bit reversal.
      */
     for bits in 1..=MAX_BITS {
-        code = (code + *bl_count.add(bits - 1) as c_uint) << 1;
-        next_code[bits] = code as u16;
+        code = ((code as c_uint + *bl_count.add(bits - 1) as c_uint) << 1) as u16;
+        next_code[bits] = code;
     }
     /* Check that the bit counts in bl_count are consistent. The last code
      * must be all ones.
      */
     Assert!(
-        code + *bl_count.add(MAX_BITS) as c_uint - 1 == (1 << MAX_BITS) - 1,
+        code as c_uint + *bl_count.add(MAX_BITS) as c_uint - 1 == (1 << MAX_BITS) - 1,
         c"inconsistent bit counts"
     );
     Tracev!("\ngen_codes: max_code {} ", max_code);
@@ -515,7 +515,7 @@ pub unsafe fn gen_codes(
             continue;
         }
         /* Now reverse the bits */
-        (*tree.add(n as usize)).fc.code = bi_reverse(next_code[len as usize] as c_uint, len);
+        (*tree.add(n as usize)).fc.code = bi_reverse(next_code[len as usize], len);
         next_code[len as usize] = next_code[len as usize].wrapping_add(1);
 
         Tracecv!(
