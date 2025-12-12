@@ -173,11 +173,11 @@ pub unsafe fn flush_pending_inline(strm: *mut z_stream) {
  */
 #[inline(always)]
 pub unsafe fn bi_reverse(
-    code: c_uint, /* the value to invert */
-    len: c_int,   /* its bit length */
+    code: u16,  /* the value to invert */
+    len: c_int, /* its bit length */
 ) -> u16 {
     Assert!(len >= 1 && len <= 15, c"code length must be 1-15");
-    bitreverse16(code as u16) >> (16 - len)
+    bitreverse16(code) >> (16 - len)
 }
 
 /* ===========================================================================
