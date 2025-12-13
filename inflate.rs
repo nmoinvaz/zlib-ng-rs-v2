@@ -654,7 +654,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
     let mut have: c_uint;       /* available input */
     let mut left: c_uint;       /* available output */
     let mut hold: u64;          /* bit buffer */
-    let mut bits: c_uint;       /* bits in bit buffer */
+    let mut bits: bits_t;       /* bits in bit buffer */
     let mut r#in: u32;          /* save starting available input */
     let mut out: u32;           /* save starting available output */
     let mut copy: c_uint;       /* number of stored or match bytes to copy */
@@ -1085,7 +1085,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                 while (*state).have < (*state).nlen + (*state).ndist {
                     loop {
                         here = *(*state).lencode.add(BITS!((*state).lenbits) as usize);
-                        if here.bits as c_uint <= bits {
+                        if here.bits as bits_t <= bits {
                             break;
                         }
                         PULLBYTE!();
@@ -1188,7 +1188,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                 /* get a literal, length, or end-of-block code */
                 loop {
                     here = *(*state).lencode.add(BITS!((*state).lenbits) as usize);
-                    if here.bits as c_uint <= bits {
+                    if here.bits as bits_t <= bits {
                         break;
                     }
                     PULLBYTE!();
@@ -1198,7 +1198,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                     loop {
                         here = *(*state).lencode.add(last.val as usize +
                                                      (BITS!(last.bits + last.op) >> last.bits) as usize);
-                        if last.bits as c_uint + here.bits as c_uint <= bits {
+                        if last.bits as bits_t + here.bits as bits_t <= bits {
                             break;
                         }
                         PULLBYTE!();
@@ -1254,7 +1254,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                 /* get distance code */
                 loop {
                     here = *(*state).distcode.add(BITS!((*state).distbits) as usize);
-                    if here.bits as c_uint <= bits {
+                    if here.bits as bits_t <= bits {
                         break;
                     }
                     PULLBYTE!();
@@ -1264,7 +1264,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                     loop {
                         here = *(*state).distcode.add(last.val as usize +
                                                       (BITS!(last.bits + last.op) >> last.bits) as usize);
-                        if last.bits as c_uint + here.bits as c_uint <= bits {
+                        if last.bits as bits_t + here.bits as bits_t <= bits {
                             break;
                         }
                         PULLBYTE!();
