@@ -97,7 +97,7 @@ macro_rules! inffast_tpl {
                with (1<<bits)-1 to drop those excess bits so that, on function exit, we
                keep the invariant that (state->hold >> state->bits) == 0.
             */
-            let mut bits: u8;           /* local strm->bits */
+            let mut bits: bits_t;       /* local strm->bits */
             let mut hold: u64;          /* local strm->hold */
             let lmask: c_uint;          /* mask for first level of length codes */
             let dmask: c_uint;          /* mask for first level of distance codes */
@@ -126,7 +126,7 @@ macro_rules! inffast_tpl {
             wnext = (*state).wnext;
             window = (*state).window;
             hold = (*state).hold;
-            bits = (*state).bits as u8;
+            bits = (*state).bits as bits_t;
             lcode = (*state).lencode;
             dcode = (*state).distcode;
             lmask = (1 << (*state).lenbits) - 1;
@@ -181,7 +181,7 @@ macro_rules! inffast_tpl {
                         Tracevv!("inflate:         length {}\n", len);
                         here = *dcode.add((hold & dmask as u64) as usize);
                         Z_TOUCH!(here);
-                        if bits < (MAX_BITS + MAX_DIST_EXTRA_BITS) as u8 {
+                        if bits < (MAX_BITS + MAX_DIST_EXTRA_BITS) as bits_t {
                             REFILL!();
                         }
                         'dodist: loop {
@@ -330,7 +330,7 @@ macro_rules! inffast_tpl {
             /* return unused bytes (on entry, bits < 8, so in won't go too far back) */
             len = (bits >> 3) as c_uint;
             r#in = r#in.wrapping_sub(len as usize);
-            bits -= (len << 3) as u8;
+            bits -= (len << 3) as bits_t;
             hold &= (1 << bits) - 1;
 
             /* update state and return */

@@ -4,6 +4,8 @@
 
 use crate::zmemory::*;
 use core::ptr::copy_nonoverlapping;
+#[cfg(not(any(target_arch = "x86_64", target_arch = "x86")))]
+use core::ffi::c_uint;
 
 /* Architecture-specific hooks. */
 #[cfg(feature = "s390_dfltcc_inflate")]
@@ -146,6 +148,12 @@ macro_rules! CRC4 {
 #[cfg(not(feature = "no_gzip"))]
 pub(crate) use CRC4;
 
+/* Compiler optimization for bit accumulator on x86 architectures */
+#[cfg(any(target_arch = "x86_64", target_arch = "x86"))]
+pub type bits_t = u8;
+#[cfg(not(any(target_arch = "x86_64", target_arch = "x86")))]
+pub type bits_t = c_uint;
+
 /* Defines LOAD!() and RESTORE!() for the local variables of a function. */
 macro_rules! state_macros {
     ($strm:ident, $state:ident, $next:ident, $put:ident, $have:ident, $left:ident, $hold:ident, $bits:ident) => {
@@ -157,7 +165,7 @@ macro_rules! state_macros {
                 $next = (*$strm).next_in;
                 $have = (*$strm).avail_in;
                 $hold = (*$state).hold;
-                $bits = (*$state).bits as _;
+                $bits = (*$state).bits as bits_t;
             };
         }
 
@@ -191,7 +199,7 @@ macro_rules! bit_macros {
            not enough available input to do that, then return from inflate()/inflateBack(). */
         macro_rules! NEEDBITS {
             ($d n:expr) => {
-                while $bits < ($d n) as _ {
+                while $bits < ($d n) as bits_t {
                     PULLBYTE!();
                 }
             };
@@ -208,7 +216,7 @@ macro_rules! bit_macros {
         macro_rules! DROPBITS {
             ($d n:expr) => {
                 $hold >>= $d n;
-                $bits = ($bits as c_uint - ($d n) as c_uint) as _;
+                $bits -= ($d n) as bits_t;
             };
         }
 
