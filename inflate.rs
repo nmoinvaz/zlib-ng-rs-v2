@@ -10,7 +10,7 @@
 
 #[cfg(not(feature = "no_gzip"))]
 use crate::crc32::crc32;
-use crate::crc32::{align16, crc32_fold};
+use crate::crc32::align16;
 use crate::functable::*;
 use crate::inffixed_tbl::*;
 use crate::inflate_p::*;
@@ -145,8 +145,8 @@ pub struct inflate_state {
 
     #[cfg(all(target_env = "msvc", any(target_arch = "x86", target_arch = "arm")))]
     pub padding: [u32; 1],
-    pub crc_align: align16,
-    pub crc_fold: crc32_fold,
+    pub padding4_align: align16,
+    pub padding4: [u8; 68],
 
     pub lens: [u16; 320],       /* temporary storage for code lengths */
     pub work: [u16; 288],       /* work area for code table building */

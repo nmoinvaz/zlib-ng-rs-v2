@@ -8,7 +8,7 @@
    subject to change. Applications should only use zlib.rs.
  */
 
-use crate::crc32::{align16, crc32_fold};
+use crate::crc32::align16;
 use crate::deflate_fast::deflate_fast;
 use crate::deflate_huff::deflate_huff;
 #[cfg(not(feature = "no_medium_strategy"))]
@@ -236,8 +236,8 @@ pub struct deflate_state {
     pub padding1: [i32; 1],
 
                 /* Cacheline 3 */
-    pub crc_align: align16,
-    pub crc_fold: crc32_fold,
+    pub padding4_align: align16,
+    pub padding4: [u8; 68],
 
                 /* used by trees.rs: */
 

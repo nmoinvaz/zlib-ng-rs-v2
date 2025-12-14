@@ -19,22 +19,12 @@ use core::ffi::c_uchar;
 #[cfg(feature = "zlib_compat")]
 use core::ffi::{c_uint, c_ulong};
 
-/* size_of::<__m128i>() * (4 folds) */
-pub const CRC32_FOLD_BUFFER_SIZE: usize = 16 * 4;
-
 /* Size thresholds for Chorba algorithm variants */
 pub const CHORBA_LARGE_THRESHOLD: usize = size_of::<z_word_t>() * 64 * 1024;
 pub const CHORBA_MEDIUM_UPPER_THRESHOLD: usize = 32768;
 pub const CHORBA_MEDIUM_LOWER_THRESHOLD: usize = 8192;
 pub const CHORBA_SMALL_THRESHOLD_64BIT: usize = 72;
 pub const CHORBA_SMALL_THRESHOLD: usize = if OPTIMAL_CMP == 64 { 72 } else { 80 };
-
-#[repr(C)]
-#[derive(Clone, Copy)]
-pub struct crc32_fold {
-    pub fold: [u8; CRC32_FOLD_BUFFER_SIZE],
-    pub value: u32,
-}
 
 /* a field of this type aligns the field after it to 16 bytes */
 #[repr(C, align(16))]
