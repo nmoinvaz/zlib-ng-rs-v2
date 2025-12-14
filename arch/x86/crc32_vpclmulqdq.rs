@@ -10,22 +10,10 @@ crc32_pclmulqdq_tpl!(true, [#[target_feature(enable = "pclmulqdq,sse4.2,avx512f,
 
 #[target_feature(enable = "pclmulqdq,sse4.2,avx512f,avx512dq,avx512bw,avx512vl,vpclmulqdq")]
 pub unsafe fn crc32_vpclmulqdq(crc: u32, buf: *const u8, len: usize) -> u32 {
-    /* For lens smaller than ~12, crc32_small method is faster.
-     * But there are also minimum requirements for the pclmul functions due to alignment */
-    if len < 16 {
-        return crc32_small(crc, buf, len);
-    }
-
     crc32_copy_impl::<false>(crc, null_mut(), buf, len)
 }
 
 #[target_feature(enable = "pclmulqdq,sse4.2,avx512f,avx512dq,avx512bw,avx512vl,vpclmulqdq")]
 pub unsafe fn crc32_copy_vpclmulqdq(crc: u32, dst: *mut u8, src: *const u8, len: usize) -> u32 {
-    /* For lens smaller than ~12, crc32_small method is faster.
-     * But there are also minimum requirements for the pclmul functions due to alignment */
-    if len < 16 {
-        return crc32_small_copy(crc, dst, src, len);
-    }
-
     crc32_copy_impl::<true>(crc, dst, src, len)
 }
