@@ -320,7 +320,7 @@ pub unsafe fn dfltcc_deflate(strm: *mut z_stream, flush: c_int, result: *mut blo
         if (*state).wrap == 1 {
             (*param).cv = (*strm).adler as u32;
         } else if (*state).wrap == 2 {
-            (*param).cv = ZSWAP32!((*state).crc_fold.value);
+            (*param).cv = ZSWAP32!((*strm).adler as u32);
         }
 
         /* When opening a block, choose a Huffman-Table Type */
@@ -360,7 +360,7 @@ pub unsafe fn dfltcc_deflate(strm: *mut z_stream, flush: c_int, result: *mut blo
         if (*state).wrap == 1 {
             (*strm).adler = (*param).cv as _;
         } else if (*state).wrap == 2 {
-            (*state).crc_fold.value = ZSWAP32!((*param).cv);
+            (*strm).adler = ZSWAP32!((*param).cv) as _;
         }
 
         /* Unmask the input data */
