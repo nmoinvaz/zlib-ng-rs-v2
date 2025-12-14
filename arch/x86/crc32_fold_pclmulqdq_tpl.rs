@@ -39,7 +39,6 @@ pub(crate) use XOR_INITIAL512;
 /* The first argument says whether the module also folds with VPCLMULQDQ. */
 macro_rules! crc32_fold_pclmulqdq_tpl {
     ($X86_VPCLMULQDQ:tt, [$(#[$target:meta])*]) => {
-        use crate::crc32::crc32_fold;
         use crate::crc32_braid_p::CRC_DO1;
         use crate::crc32_braid_tbl::crc_table;
         #[cfg($X86_VPCLMULQDQ)]
@@ -56,6 +55,15 @@ macro_rules! crc32_fold_pclmulqdq_tpl {
         struct aligned32<T>(T);
         #[repr(C, align(16))]
         struct aligned16<T>(T);
+
+        /* size_of::<__m128i>() * (4 folds) */
+        const CRC32_FOLD_BUFFER_SIZE: usize = 16 * 4;
+
+        #[repr(C)]
+        struct crc32_fold {
+            fold: [u8; CRC32_FOLD_BUFFER_SIZE],
+            value: u32,
+        }
 
         static crc_k: aligned16<[c_uint; 12]> = aligned16([
             0xccaa009e, 0x00000000, /* rk1 */
