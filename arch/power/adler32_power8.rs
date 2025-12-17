@@ -40,6 +40,7 @@ use crate::adler32_p::*;
 use crate::zbuild::*;
 use core::arch::asm;
 use core::ffi::{c_int, c_uchar};
+use core::ptr::null_mut;
 
 type vector = [u32; 4];
 
@@ -128,7 +129,7 @@ pub unsafe fn adler32_power8(adler: u32, mut buf: *const u8, mut len: usize) -> 
 
     /* in case user likes doing a byte at a time, keep it fast */
     if UNLIKELY(len == 1) {
-        return adler32_len_1(s1, buf, s2);
+        return adler32_copy_len_1::<false>(s1, null_mut(), buf, s2);
     }
 
     /* If buffer is empty or len=0 we need to return adler initial value.  */
@@ -138,7 +139,7 @@ pub unsafe fn adler32_power8(adler: u32, mut buf: *const u8, mut len: usize) -> 
 
     /* This is faster than VSX code for len < 64.  */
     if len < 64 {
-        return adler32_len_64(s1, buf, len, s2);
+        return adler32_copy_len_64::<false>(s1, null_mut(), buf, len, s2);
     }
 
     /* Use POWER VSX instructions for len >= 64. */
@@ -192,5 +193,5 @@ pub unsafe fn adler32_power8(adler: u32, mut buf: *const u8, mut len: usize) -> 
     s2 = vs2[0] % BASE;
 
     /* Process tail (len < 16).  */
-    adler32_len_16(s1, buf, len, s2)
+    adler32_copy_len_16::<false>(s1, null_mut(), buf, len, s2)
 }
