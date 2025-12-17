@@ -20,7 +20,7 @@ pub unsafe fn adler32_copy_sse42(adler: u32, mut dst: *mut u8, mut src: *const u
     adler0 = adler & 0xffff;
 
     if len < 16 {
-        return adler32_copy_len_16(adler0, src, dst, len, adler1);
+        return adler32_copy_len_16::<true>(adler0, dst, src, len, adler1);
     }
 
     let (mut vbuf, mut vbuf_0): (__m128i, __m128i);
@@ -111,7 +111,7 @@ pub unsafe fn adler32_copy_sse42(adler: u32, mut dst: *mut u8, mut src: *const u
 
     /* If this is true, there's fewer than 16 elements remaining */
     if len != 0 {
-        return adler32_copy_len_16(adler0, src, dst, len, adler1);
+        return adler32_copy_len_16::<true>(adler0, dst, src, len, adler1);
     }
 
     adler0 | (adler1 << 16)
