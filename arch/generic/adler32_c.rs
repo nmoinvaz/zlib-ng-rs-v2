@@ -7,7 +7,7 @@ use crate::adler32_p::*;
 use crate::functable::FUNCTABLE_CALL;
 use crate::zutil::*;
 use core::ffi::c_uint;
-use core::ptr::copy_nonoverlapping;
+use core::ptr::{copy_nonoverlapping, null_mut};
 
 pub unsafe fn adler32_c(mut adler: u32, mut buf: *const u8, mut len: usize) -> u32 {
     let mut sum2: u32;
@@ -19,7 +19,7 @@ pub unsafe fn adler32_c(mut adler: u32, mut buf: *const u8, mut len: usize) -> u
 
     /* in case user likes doing a byte at a time, keep it fast */
     if UNLIKELY(len == 1) {
-        return adler32_len_1(adler, buf, sum2);
+        return adler32_copy_len_1::<false>(adler, null_mut(), buf, sum2);
     }
 
     /* initial Adler-32 value (deferred check for len == 1 speed) */
@@ -29,7 +29,7 @@ pub unsafe fn adler32_c(mut adler: u32, mut buf: *const u8, mut len: usize) -> u
 
     /* in case short lengths are provided, keep it somewhat fast */
     if UNLIKELY(len < 16) {
-        return adler32_len_16(adler, buf, len, sum2);
+        return adler32_copy_len_16::<false>(adler, null_mut(), buf, len, sum2);
     }
 
     /* do length NMAX blocks -- requires just one modulo operation */
@@ -64,7 +64,7 @@ pub unsafe fn adler32_c(mut adler: u32, mut buf: *const u8, mut len: usize) -> u
     }
 
     /* do remaining bytes (less than NMAX, still just one modulo) */
-    adler32_len_64(adler, buf, len, sum2)
+    adler32_copy_len_64::<false>(adler, null_mut(), buf, len, sum2)
 }
 
 pub unsafe fn adler32_copy_c(mut adler: u32, dst: *mut u8, src: *const u8, len: usize) -> u32 {

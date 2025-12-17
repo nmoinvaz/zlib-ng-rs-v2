@@ -6,7 +6,7 @@
 
 use crate::adler32_p::*;
 use core::arch::asm;
-use core::ptr::{copy_nonoverlapping, null_mut};
+use core::ptr::null_mut;
 
 #[inline]
 unsafe fn adler32_copy_impl<const COPY: bool>(mut adler: u32, mut dst: *mut u8, mut src: *const u8, len: usize) -> u32 {
@@ -16,10 +16,7 @@ unsafe fn adler32_copy_impl<const COPY: bool>(mut adler: u32, mut dst: *mut u8, 
 
     /* in case user likes doing a byte at a time, keep it fast */
     if len == 1 {
-        if COPY {
-            *dst = *src;
-        }
-        return adler32_len_1(adler, src, sum2);
+        return adler32_copy_len_1::<COPY>(adler, dst, src, sum2);
     }
 
     /* initial Adler-32 value (deferred check for len == 1 speed) */
@@ -29,10 +26,7 @@ unsafe fn adler32_copy_impl<const COPY: bool>(mut adler: u32, mut dst: *mut u8, 
 
     /* in case short lengths are provided, keep it somewhat fast */
     if len < 16 {
-        if COPY {
-            copy_nonoverlapping(src, dst, len);
-        }
-        return adler32_len_16(adler, src, len, sum2);
+        return adler32_copy_len_16::<COPY>(adler, dst, src, len, sum2);
     }
 
     let mut left: usize = len;
