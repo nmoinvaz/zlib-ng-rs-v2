@@ -6,6 +6,7 @@
  */
 
 use core::ffi::c_uint;
+use core::ptr::{copy_nonoverlapping, null_mut};
 
 pub const BASE: u32 = 65521; /* largest prime smaller than 65536 */
 pub const NMAX: c_uint = 5552;
@@ -33,8 +34,12 @@ macro_rules! ADLER_DO16 {
 pub(crate) use {ADLER_DO1, ADLER_DO2, ADLER_DO4, ADLER_DO8, ADLER_DO16};
 
 #[inline]
-pub unsafe fn adler32_len_1(mut adler: u32, buf: *const u8, mut sum2: u32) -> u32 {
-    adler += *buf as u32;
+pub unsafe fn adler32_copy_len_1<const COPY: bool>(mut adler: u32, dst: *mut u8, buf: *const u8, mut sum2: u32) -> u32 {
+    let c: u8 = *buf;
+    if COPY {
+        *dst = c;
+    }
+    adler += c as u32;
     adler %= BASE;
     sum2 += adler;
     sum2 %= BASE;
@@ -42,11 +47,16 @@ pub unsafe fn adler32_len_1(mut adler: u32, buf: *const u8, mut sum2: u32) -> u3
 }
 
 #[inline]
-pub unsafe fn adler32_len_16(mut adler: u32, mut buf: *const u8, mut len: usize, mut sum2: u32) -> u32 {
+pub unsafe fn adler32_copy_len_16<const COPY: bool>(mut adler: u32, mut dst: *mut u8, mut buf: *const u8, mut len: usize, mut sum2: u32) -> u32 {
     while len != 0 {
         len -= 1;
-        adler += *buf as u32;
+        let c: u8 = *buf;
         buf = buf.add(1);
+        if COPY {
+            *dst = c;
+            dst = dst.add(1);
+        }
+        adler += c as u32;
         sum2 += adler;
     }
     adler %= BASE;
@@ -56,23 +66,9 @@ pub unsafe fn adler32_len_16(mut adler: u32, mut buf: *const u8, mut len: usize,
 }
 
 #[inline]
-pub unsafe fn adler32_copy_len_16(mut adler: u32, mut buf: *const u8, mut dst: *mut u8, mut len: usize, mut sum2: u32) -> u32 {
-    while len != 0 {
-        len -= 1;
-        *dst = *buf;
-        buf = buf.add(1);
-        adler += *dst as u32;
-        dst = dst.add(1);
-        sum2 += adler;
-    }
-    adler %= BASE;
-    sum2 %= BASE; /* only added so many BASE's */
-    /* return recombined sums */
-    adler | (sum2 << 16)
-}
-
-#[inline]
-pub unsafe fn adler32_len_64(mut adler: u32, mut buf: *const u8, mut len: usize, mut sum2: u32) -> u32 {
+pub unsafe fn adler32_copy_len_64<const COPY: bool>(mut adler: u32, dst: *mut u8, mut buf: *const u8, mut len: usize, mut sum2: u32) -> u32 {
+    let src: *const u8 = buf;
+    let src_len: usize = len;
     #[cfg(feature = "unroll_more")]
     while len >= 16 {
         len -= 16;
@@ -86,5 +82,9 @@ pub unsafe fn adler32_len_64(mut adler: u32, mut buf: *const u8, mut len: usize,
         buf = buf.add(8);
     }
     /* Process tail (len < 16).  */
-    adler32_len_16(adler, buf, len, sum2)
+    adler = adler32_copy_len_16::<false>(adler, null_mut(), buf, len, sum2);
+    if COPY {
+        copy_nonoverlapping(src, dst, src_len);
+    }
+    adler
 }
