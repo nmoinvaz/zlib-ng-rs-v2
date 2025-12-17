@@ -13,6 +13,7 @@ use crate::zbuild::*;
 use core::arch::x86::*;
 #[cfg(target_arch = "x86_64")]
 use core::arch::x86_64::*;
+use core::ptr::null_mut;
 
 #[target_feature(enable = "ssse3")]
 pub unsafe fn adler32_ssse3(mut adler: u32, mut buf: *const u8, mut len: usize) -> u32 {
@@ -24,7 +25,7 @@ pub unsafe fn adler32_ssse3(mut adler: u32, mut buf: *const u8, mut len: usize) 
 
     /* in case user likes doing a byte at a time, keep it fast */
     if UNLIKELY(len == 1) {
-        return adler32_len_1(adler, buf, sum2);
+        return adler32_copy_len_1::<false>(adler, null_mut(), buf, sum2);
     }
 
     /* initial Adler-32 value (deferred check for len == 1 speed) */
@@ -34,7 +35,7 @@ pub unsafe fn adler32_ssse3(mut adler: u32, mut buf: *const u8, mut len: usize) 
 
     /* in case short lengths are provided, keep it somewhat fast */
     if UNLIKELY(len < 16) {
-        return adler32_len_16(adler, buf, len, sum2);
+        return adler32_copy_len_16::<false>(adler, null_mut(), buf, len, sum2);
     }
 
     let dot2v: __m128i = _mm_setr_epi8(32, 31, 30, 29, 28, 27, 26, 25, 24, 23, 22, 21, 20, 19, 18, 17);
@@ -160,5 +161,5 @@ pub unsafe fn adler32_ssse3(mut adler: u32, mut buf: *const u8, mut len: usize) 
     }
 
     /* Process tail (len < 16).  */
-    adler32_len_16(adler, buf, len, sum2)
+    adler32_copy_len_16::<false>(adler, null_mut(), buf, len, sum2)
 }

@@ -404,10 +404,7 @@ unsafe fn adler32_copy_impl<const COPY: bool>(mut adler: u32, dst: *mut u8, src:
 
     /* in case user likes doing a byte at a time, keep it fast */
     if len == 1 {
-        if COPY {
-            *dst = *src;
-        }
-        return adler32_len_1(adler, src, sum2);
+        return adler32_copy_len_1::<COPY>(adler, dst, src, sum2);
     }
 
     /* initial Adler-32 value (deferred check for len == 1 speed) */
@@ -417,11 +414,7 @@ unsafe fn adler32_copy_impl<const COPY: bool>(mut adler: u32, dst: *mut u8, src:
 
     /* in case short lengths are provided, keep it somewhat fast */
     if len < 16 {
-        if COPY {
-            return adler32_copy_len_16(adler, src, dst, len, sum2);
-        } else {
-            return adler32_len_16(adler, src, len, sum2);
-        }
+        return adler32_copy_len_16::<COPY>(adler, dst, src, len, sum2);
     }
 
     let mut pair: [u32; 2] = [0; 2];

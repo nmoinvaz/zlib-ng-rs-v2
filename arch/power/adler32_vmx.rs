@@ -9,6 +9,7 @@ use crate::adler32_p::*;
 use crate::zbuild::*;
 use core::arch::asm;
 use core::ffi::{c_int, c_uint};
+use core::ptr::null_mut;
 
 #[repr(align(16))]
 struct aligned16<T>(T);
@@ -170,7 +171,7 @@ pub unsafe fn adler32_vmx(mut adler: u32, buf: *const u8, len: usize) -> u32 {
 
     /* in case user likes doing a byte at a time, keep it fast */
     if UNLIKELY(len == 1) {
-        return adler32_len_1(adler, buf, sum2);
+        return adler32_copy_len_1::<false>(adler, null_mut(), buf, sum2);
     }
 
     /* initial Adler-32 value (deferred check for len == 1 speed) */
@@ -180,7 +181,7 @@ pub unsafe fn adler32_vmx(mut adler: u32, buf: *const u8, len: usize) -> u32 {
 
     /* in case short lengths are provided, keep it somewhat fast */
     if UNLIKELY(len < 16) {
-        return adler32_len_16(adler, buf, len, sum2);
+        return adler32_copy_len_16::<false>(adler, null_mut(), buf, len, sum2);
     }
 
     // Align buffer
