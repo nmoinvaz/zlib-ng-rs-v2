@@ -195,6 +195,7 @@ unsafe fn init_functable() -> c_int {
     #[cfg(feature = "x86_ssse3")]
     if cf.x86.has_ssse3 != 0 {
         ft.adler32 = adler32_ssse3;
+        ft.adler32_copy = adler32_copy_ssse3;
         ft.chunkmemset_safe = chunkmemset_safe_ssse3;
         ft.inflate_fast = inflate_fast_ssse3;
     }
