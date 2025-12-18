@@ -9,6 +9,7 @@
  */
 
 use crate::adler32_p::*;
+use crate::zbuild::UNLIKELY;
 use crate::arch_functions::{adler32_copy_lsx, adler32_lsx};
 use crate::lasxintrin_ext::*;
 use core::arch::asm;
@@ -47,10 +48,10 @@ static dot2v: [i8; 32] = [32, 31, 30, 29, 28, 27, 26, 25, 24, 23, 22, 21, 20, 19
 #[inline]
 #[target_feature(enable = "lasx")]
 unsafe fn adler32_copy_impl<const COPY: bool>(mut adler: u32, mut dst: *mut u8, mut src: *const u8, mut len: usize) -> u32 {
-    if src.is_null() {
+    if UNLIKELY(src.is_null()) {
         return 1;
     }
-    if len == 0 {
+    if UNLIKELY(len == 0) {
         return adler;
     }
 

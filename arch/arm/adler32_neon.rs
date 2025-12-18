@@ -7,6 +7,7 @@
  */
 
 use crate::adler32_p::*;
+use crate::zbuild::UNLIKELY;
 #[cfg(any(target_arch = "aarch64", target_arch = "arm64ec"))]
 use crate::neon_intrins::*;
 use core::ffi::{c_int, c_uint};
@@ -403,17 +404,17 @@ unsafe fn adler32_copy_impl<const COPY: bool>(mut adler: u32, dst: *mut u8, src:
     adler &= 0xffff;
 
     /* in case user likes doing a byte at a time, keep it fast */
-    if len == 1 {
+    if UNLIKELY(len == 1) {
         return adler32_copy_len_1::<COPY>(adler, dst, src, sum2);
     }
 
     /* initial Adler-32 value (deferred check for len == 1 speed) */
-    if src.is_null() {
+    if UNLIKELY(src.is_null()) {
         return 1;
     }
 
     /* in case short lengths are provided, keep it somewhat fast */
-    if len < 16 {
+    if UNLIKELY(len < 16) {
         return adler32_copy_len_16::<COPY>(adler, dst, src, len, sum2);
     }
 
