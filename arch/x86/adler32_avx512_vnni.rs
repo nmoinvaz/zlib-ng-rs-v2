@@ -117,6 +117,7 @@ pub unsafe fn adler32_avx512_vnni(mut adler: u32, mut src: *const u8, mut len: u
     }
 }
 
+/* Use 256-bit vectors when copying because 512-bit variant is slower. */
 #[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,avx512vnni,bmi2")]
 pub unsafe fn adler32_copy_avx512_vnni(mut adler: u32, mut dst: *mut u8, mut src: *const u8, mut len: usize) -> u32 {
     if UNLIKELY(src.is_null()) {
