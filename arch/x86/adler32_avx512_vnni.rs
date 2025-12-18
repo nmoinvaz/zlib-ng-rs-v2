@@ -10,6 +10,7 @@
 use crate::adler32_avx2_p::*;
 use crate::adler32_avx512_p::*;
 use crate::adler32_p::*;
+use crate::zbuild::UNLIKELY;
 use crate::arch_functions::{adler32_avx2, adler32_ssse3};
 #[cfg(target_arch = "x86")]
 use core::arch::x86::*;
@@ -19,10 +20,10 @@ use core::ffi::c_ulong;
 
 #[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,avx512vnni,bmi2")]
 pub unsafe fn adler32_avx512_vnni(mut adler: u32, mut src: *const u8, mut len: usize) -> u32 {
-    if src.is_null() {
+    if UNLIKELY(src.is_null()) {
         return 1;
     }
-    if len == 0 {
+    if UNLIKELY(len == 0) {
         return adler;
     }
 
@@ -118,10 +119,10 @@ pub unsafe fn adler32_avx512_vnni(mut adler: u32, mut src: *const u8, mut len: u
 
 #[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,avx512vnni,bmi2")]
 pub unsafe fn adler32_copy_avx512_vnni(mut adler: u32, mut dst: *mut u8, mut src: *const u8, mut len: usize) -> u32 {
-    if src.is_null() {
+    if UNLIKELY(src.is_null()) {
         return 1;
     }
-    if len == 0 {
+    if UNLIKELY(len == 0) {
         return adler;
     }
 

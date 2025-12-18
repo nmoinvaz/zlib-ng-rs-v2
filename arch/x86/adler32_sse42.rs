@@ -7,6 +7,7 @@
  */
 
 use crate::adler32_p::*;
+use crate::zbuild::UNLIKELY;
 use crate::adler32_ssse3_p::*;
 #[cfg(target_arch = "x86")]
 use core::arch::x86::*;
@@ -19,7 +20,7 @@ pub unsafe fn adler32_copy_sse42(adler: u32, mut dst: *mut u8, mut src: *const u
     adler1 = (adler >> 16) & 0xffff;
     adler0 = adler & 0xffff;
 
-    if len < 16 {
+    if UNLIKELY(len < 16) {
         return adler32_copy_len_16::<true>(adler0, dst, src, len, adler1);
     }
 
