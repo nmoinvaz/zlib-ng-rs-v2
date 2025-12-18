@@ -13,10 +13,11 @@ use crate::zbuild::*;
 use core::arch::x86::*;
 #[cfg(target_arch = "x86_64")]
 use core::arch::x86_64::*;
-use core::ptr::null_mut;
+use core::ptr::{copy_nonoverlapping, null_mut};
 
+#[inline]
 #[target_feature(enable = "ssse3")]
-pub unsafe fn adler32_ssse3(mut adler: u32, mut buf: *const u8, mut len: usize) -> u32 {
+unsafe fn adler32_impl(mut adler: u32, mut buf: *const u8, mut len: usize) -> u32 {
     let mut sum2: u32;
 
      /* split Adler-32 into component sums */
@@ -162,4 +163,17 @@ pub unsafe fn adler32_ssse3(mut adler: u32, mut buf: *const u8, mut len: usize) 
 
     /* Process tail (len < 16).  */
     adler32_copy_len_16::<false>(adler, null_mut(), buf, len, sum2)
+}
+
+#[target_feature(enable = "ssse3")]
+pub unsafe fn adler32_ssse3(adler: u32, buf: *const u8, len: usize) -> u32 {
+    adler32_impl(adler, buf, len)
+}
+
+/* SSSE3 unaligned stores have a huge penalty, so we use memcpy. */
+#[target_feature(enable = "ssse3")]
+pub unsafe fn adler32_copy_ssse3(mut adler: u32, dst: *mut u8, src: *const u8, len: usize) -> u32 {
+    adler = adler32_impl(adler, src, len);
+    copy_nonoverlapping(src, dst, len);
+    adler
 }

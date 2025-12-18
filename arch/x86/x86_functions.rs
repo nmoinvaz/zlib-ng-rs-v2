@@ -16,7 +16,7 @@ pub use crate::slide_hash_sse2::slide_hash_sse2;
 #[cfg(feature = "x86_sse2")]
 pub use crate::chorba_sse2::{chorba_small_nondestructive_sse2, crc32_chorba_sse2, crc32_copy_chorba_sse2};
 #[cfg(feature = "x86_ssse3")]
-pub use crate::adler32_ssse3::adler32_ssse3;
+pub use crate::adler32_ssse3::{adler32_copy_ssse3, adler32_ssse3};
 #[cfg(feature = "x86_ssse3")]
 pub use crate::chunkset_ssse3::{chunkmemset_safe_ssse3, inflate_fast_ssse3};
 #[cfg(feature = "x86_sse41")]
@@ -80,6 +80,7 @@ pub const native: crate::generic_functions::native_s = {
     #[cfg(all(feature = "x86_ssse3", target_feature = "ssse3"))]
     {
         ft.adler32 = adler32_ssse3;
+        ft.adler32_copy = adler32_copy_ssse3;
         ft.chunkmemset_safe = chunkmemset_safe_ssse3;
         ft.inflate_fast = inflate_fast_ssse3;
     }
