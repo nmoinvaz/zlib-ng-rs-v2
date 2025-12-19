@@ -373,3 +373,10 @@ pub unsafe fn crc32_chorba_sse41(crc: u32, buf: *const u8, mut len: usize) -> u3
     /* Return the CRC, post-conditioned. */
     c ^ 0xffffffff
 }
+
+#[target_feature(enable = "sse4.1")]
+pub unsafe fn crc32_copy_chorba_sse41(mut crc: u32, dst: *mut u8, src: *const u8, len: usize) -> u32 {
+    crc = crc32_chorba_sse41(crc, src, len);
+    copy_nonoverlapping(src, dst, len);
+    crc
+}

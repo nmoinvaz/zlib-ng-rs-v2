@@ -3,7 +3,6 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-use crate::crc32::crc32_fold;
 use crate::zbuild::UNLIKELY;
 use core::arch::asm;
 use core::ptr::copy_nonoverlapping;
@@ -86,13 +85,8 @@ pub unsafe fn crc32_loongarch64(crc: u32, mut buf: *const u8, mut len: usize) ->
     c
 }
 
-/* Note: Based on generic crc32_fold_* implementation with functable call replaced by direct call. */
-pub unsafe fn crc32_fold_copy_loongarch64(crc: *mut crc32_fold, dst: *mut u8, src: *const u8, len: usize) {
-    (*crc).value = crc32_loongarch64((*crc).value, src, len);
+pub unsafe fn crc32_copy_loongarch64(mut crc: u32, dst: *mut u8, src: *const u8, len: usize) -> u32 {
+    crc = crc32_loongarch64(crc, src, len);
     copy_nonoverlapping(src, dst, len);
-}
-
-pub unsafe fn crc32_fold_loongarch64(crc: *mut crc32_fold, src: *const u8, len: usize, init_crc: u32) {
-    Z_UNUSED!(init_crc);
-    (*crc).value = crc32_loongarch64((*crc).value, src, len);
+    crc
 }

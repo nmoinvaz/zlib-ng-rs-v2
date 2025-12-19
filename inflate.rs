@@ -176,7 +176,8 @@ unsafe fn inf_chksum_cpy(strm: *mut z_stream, dst: *mut u8, src: *const u8, copy
     }
     let state: *mut inflate_state = (*strm).state as *mut inflate_state;
     if cfg!(not(feature = "no_gzip")) && (*state).flags != 0 {
-        FUNCTABLE_CALL!(crc32_fold_copy)(&mut (*state).crc_fold, dst, src, copy as usize);
+        (*state).check = FUNCTABLE_CALL!(crc32_copy)((*state).check as u32, dst, src, copy as usize) as c_ulong;
+        (*strm).adler = (*state).check as _;
     } else {
         (*state).check = FUNCTABLE_CALL!(adler32_copy)((*state).check as u32, dst, src, copy as usize) as c_ulong;
         (*strm).adler = (*state).check as _;
@@ -187,7 +188,8 @@ unsafe fn inf_chksum_cpy(strm: *mut z_stream, dst: *mut u8, src: *const u8, copy
 unsafe fn inf_chksum(strm: *mut z_stream, src: *const u8, len: u32) {
     let state: *mut inflate_state = (*strm).state as *mut inflate_state;
     if cfg!(not(feature = "no_gzip")) && (*state).flags != 0 {
-        FUNCTABLE_CALL!(crc32_fold)(&mut (*state).crc_fold, src, len as usize, 0);
+        (*state).check = FUNCTABLE_CALL!(crc32)((*state).check as u32, src, len as usize) as c_ulong;
+        (*strm).adler = (*state).check as _;
     } else {
         (*state).check = FUNCTABLE_CALL!(adler32)((*state).check as u32, src, len as usize) as c_ulong;
         (*strm).adler = (*state).check as _;
@@ -932,7 +934,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                 }
                 /* compute crc32 checksum if not in raw mode */
                 if (*state).wrap & 4 != 0 && (*state).flags != 0 {
-                    (*state).check = FUNCTABLE_CALL!(crc32_fold_reset)(&mut (*state).crc_fold) as c_ulong;
+                    (*state).check = CRC32_INITIAL_VALUE as c_ulong;
                     (*strm).adler = (*state).check as _;
                 }
                 (*state).mode = TYPE;
@@ -1382,11 +1384,6 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                     if INFLATE_NEED_CHECKSUM!(strm) && (*state).wrap & 4 != 0 {
                         if out != 0 {
                             inf_chksum(strm, put.sub(out as usize), out);
-                        }
-                        #[cfg(not(feature = "no_gzip"))]
-                        if (*state).flags != 0 {
-                            (*state).check = FUNCTABLE_CALL!(crc32_fold_final)(&mut (*state).crc_fold) as c_ulong;
-                            (*strm).adler = (*state).check as _;
                         }
                     }
                     out = left;

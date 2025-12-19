@@ -15,6 +15,7 @@
 use crate::arch_functions::crc32_braid;
 use core::arch::asm;
 use core::ffi::c_uchar;
+use core::ptr::copy_nonoverlapping;
 
 /* The intrinsics of core::arch::s390x are not stable yet. A vector is the number that its register holds. */
 type uv16qi = u128;
@@ -242,5 +243,11 @@ pub unsafe fn crc32_s390_vx(mut crc: u32, mut buf: *const c_uchar, mut len: usiz
         crc = crc32_braid(crc, buf.add(aligned), remaining);
     }
 
+    crc
+}
+
+pub unsafe fn crc32_copy_s390_vx(mut crc: u32, dst: *mut u8, src: *const u8, len: usize) -> u32 {
+    crc = crc32_s390_vx(crc, src, len);
+    copy_nonoverlapping(src, dst, len);
     crc
 }
