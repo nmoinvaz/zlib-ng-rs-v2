@@ -1471,3 +1471,9 @@ pub unsafe fn crc32_chorba(crc: u32, buf: *const u8, mut len: usize) -> u32 {
     /* Return the CRC, post-conditioned. */
     c ^ 0xffffffff
 }
+
+pub unsafe fn crc32_copy_chorba(mut crc: u32, dst: *mut u8, src: *const u8, len: usize) -> u32 {
+    crc = crc32_chorba(crc, src, len);
+    copy_nonoverlapping(src, dst, len);
+    crc
+}

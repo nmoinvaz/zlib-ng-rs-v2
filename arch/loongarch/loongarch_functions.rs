@@ -6,7 +6,7 @@
  */
 
 #[cfg(feature = "loongarch_crc")]
-pub use crate::crc32_la::{crc32_fold_copy_loongarch64, crc32_fold_loongarch64, crc32_loongarch64};
+pub use crate::crc32_la::{crc32_loongarch64, crc32_copy_loongarch64};
 
 #[cfg(feature = "loongarch_lsx")]
 pub use crate::adler32_lsx::{adler32_copy_lsx, adler32_lsx};
@@ -34,8 +34,7 @@ pub const native: crate::generic_functions::native_s = {
     #[cfg(feature = "loongarch_crc")]
     {
         ft.crc32 = crc32_loongarch64;
-        ft.crc32_fold = crc32_fold_loongarch64;
-        ft.crc32_fold_copy = crc32_fold_copy_loongarch64;
+        ft.crc32_copy = crc32_copy_loongarch64;
     }
     #[cfg(all(feature = "loongarch_lsx", target_feature = "lsx"))]
     {
