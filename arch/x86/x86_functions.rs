@@ -14,13 +14,13 @@ pub use crate::compare256_sse2::longest_match_slow_sse2;
 #[cfg(feature = "x86_sse2")]
 pub use crate::slide_hash_sse2::slide_hash_sse2;
 #[cfg(feature = "x86_sse2")]
-pub use crate::chorba_sse2::{chorba_small_nondestructive_sse2, crc32_chorba_sse2};
+pub use crate::chorba_sse2::{chorba_small_nondestructive_sse2, crc32_chorba_sse2, crc32_copy_chorba_sse2};
 #[cfg(feature = "x86_ssse3")]
 pub use crate::adler32_ssse3::adler32_ssse3;
 #[cfg(feature = "x86_ssse3")]
 pub use crate::chunkset_ssse3::{chunkmemset_safe_ssse3, inflate_fast_ssse3};
 #[cfg(feature = "x86_sse41")]
-pub use crate::chorba_sse41::crc32_chorba_sse41;
+pub use crate::chorba_sse41::{crc32_chorba_sse41, crc32_copy_chorba_sse41};
 #[cfg(feature = "x86_sse42")]
 pub use crate::adler32_sse42::adler32_copy_sse42;
 #[cfg(feature = "x86_avx2")]
@@ -54,9 +54,9 @@ pub use crate::adler32_avx512_vnni::adler32_avx512_vnni;
 #[cfg(feature = "x86_avx512vnni")]
 pub use crate::adler32_avx512_vnni::adler32_copy_avx512_vnni;
 #[cfg(feature = "x86_pclmulqdq_crc")]
-pub use crate::crc32_pclmulqdq::{crc32_fold_pclmulqdq, crc32_fold_pclmulqdq_copy, crc32_fold_pclmulqdq_final, crc32_fold_pclmulqdq_reset, crc32_pclmulqdq};
+pub use crate::crc32_pclmulqdq::{crc32_copy_pclmulqdq, crc32_pclmulqdq};
 #[cfg(feature = "x86_vpclmulqdq_crc")]
-pub use crate::crc32_vpclmulqdq::{crc32_fold_vpclmulqdq, crc32_fold_vpclmulqdq_copy, crc32_fold_vpclmulqdq_final, crc32_fold_vpclmulqdq_reset, crc32_vpclmulqdq};
+pub use crate::crc32_vpclmulqdq::{crc32_copy_vpclmulqdq, crc32_vpclmulqdq};
 
 #[cfg(feature = "disable_runtime_cpu_detection")]
 pub const native: crate::generic_functions::native_s = {
@@ -87,6 +87,7 @@ pub const native: crate::generic_functions::native_s = {
     #[cfg(all(feature = "x86_sse41", target_feature = "sse4.1"))]
     {
         ft.crc32 = crc32_chorba_sse41;
+        ft.crc32_copy = crc32_copy_chorba_sse41;
     }
     // X86 - SSE4.2
     #[cfg(all(feature = "x86_sse42", target_feature = "sse4.2"))]
@@ -97,10 +98,7 @@ pub const native: crate::generic_functions::native_s = {
     #[cfg(all(feature = "x86_pclmulqdq_crc", target_feature = "pclmulqdq"))]
     {
         ft.crc32 = crc32_pclmulqdq;
-        ft.crc32_fold = crc32_fold_pclmulqdq;
-        ft.crc32_fold_copy = crc32_fold_pclmulqdq_copy;
-        ft.crc32_fold_final = crc32_fold_pclmulqdq_final;
-        ft.crc32_fold_reset = crc32_fold_pclmulqdq_reset;
+        ft.crc32_copy = crc32_copy_pclmulqdq;
     }
     // X86 - AVX2
     #[cfg(all(feature = "x86_avx2", target_feature = "avx2"))]
@@ -140,10 +138,7 @@ pub const native: crate::generic_functions::native_s = {
         #[cfg(all(target_feature = "pclmulqdq", target_feature = "avx512f", target_feature = "vpclmulqdq"))]
         {
             ft.crc32 = crc32_vpclmulqdq;
-            ft.crc32_fold = crc32_fold_vpclmulqdq;
-            ft.crc32_fold_copy = crc32_fold_vpclmulqdq_copy;
-            ft.crc32_fold_final = crc32_fold_vpclmulqdq_final;
-            ft.crc32_fold_reset = crc32_fold_vpclmulqdq_reset;
+            ft.crc32_copy = crc32_copy_vpclmulqdq;
         }
     }
     ft

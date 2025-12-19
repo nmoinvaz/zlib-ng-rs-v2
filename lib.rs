@@ -162,8 +162,6 @@ mod crc32_chorba_c;
 #[cfg(feature = "power8_vsx_crc32")]
 #[path = "arch/power/crc32_constants.rs"]
 mod crc32_constants;
-#[path = "arch/generic/crc32_fold_c.rs"]
-pub mod crc32_fold_c;
 #[cfg(feature = "loongarch_crc")]
 #[path = "arch/loongarch/crc32_la.rs"]
 mod crc32_la;

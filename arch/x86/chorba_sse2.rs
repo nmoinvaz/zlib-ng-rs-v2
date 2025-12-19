@@ -13,6 +13,7 @@ use crate::x86_intrins::*;
 use core::arch::x86::*;
 #[cfg(target_arch = "x86_64")]
 use core::arch::x86_64::*;
+use core::ptr::copy_nonoverlapping;
 
 #[repr(align(16))]
 struct aligned16<T>(T);
@@ -911,4 +912,11 @@ pub unsafe fn crc32_chorba_sse2(crc: u32, buf: *const u8, mut len: usize) -> u32
 
     /* Return the CRC, post-conditioned. */
     c ^ 0xffffffff
+}
+
+#[target_feature(enable = "sse2")]
+pub unsafe fn crc32_copy_chorba_sse2(mut crc: u32, dst: *mut u8, src: *const u8, len: usize) -> u32 {
+    crc = crc32_chorba_sse2(crc, src, len);
+    copy_nonoverlapping(src, dst, len);
+    crc
 }

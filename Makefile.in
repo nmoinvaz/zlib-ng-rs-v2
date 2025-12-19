@@ -124,7 +124,6 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	crc32_braid_comb_p.rs \
 	crc32_braid_p.rs \
 	crc32_braid_tbl.rs \
-	arch/generic/crc32_fold_c.rs \
 	arch/arm/crc32_armv8.rs \
 	arch/power/crc32_constants.rs \
 	arch/power/crc32_power8.rs \
