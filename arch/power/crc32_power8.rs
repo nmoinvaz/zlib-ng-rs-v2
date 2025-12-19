@@ -30,6 +30,7 @@ use crate::crc32_braid_tbl::crc_table;
 use crate::power_intrins::*;
 use core::arch::asm;
 use core::ffi::{c_uchar, c_uint, c_ulong};
+use core::ptr::copy_nonoverlapping;
 
 const MAX_SIZE: c_ulong = 32768;
 const VMX_ALIGN: c_ulong = 16;
@@ -80,6 +81,12 @@ pub unsafe fn crc32_power8(mut crc: u32, mut p: *const c_uchar, _len: usize) -> 
 
     crc ^= 0xffffffff;
 
+    crc
+}
+
+pub unsafe fn crc32_copy_power8(mut crc: u32, dst: *mut u8, src: *const u8, len: usize) -> u32 {
+    crc = crc32_power8(crc, src, len);
+    copy_nonoverlapping(src, dst, len);
     crc
 }
 

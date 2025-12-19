@@ -502,6 +502,20 @@ macro_rules! crc32_fold_pclmulqdq_tpl {
         }
 
         #[inline]
+        unsafe fn crc32_small_copy(crc: u32, mut dst: *mut u8, mut buf: *const u8, mut len: usize) -> u32 {
+            let mut c: u32 = !crc & 0xffffffff;
+
+            while len != 0 {
+                len -= 1;
+                *dst = *buf;
+                dst = dst.add(1);
+                CRC_DO1!(c, buf);
+            }
+
+            c ^ 0xffffffff
+        }
+
+        #[inline]
         $(#[$target])*
         unsafe fn crc32_fold_load(fold: *const __m128i, fold0: &mut __m128i, fold1: &mut __m128i, fold2: &mut __m128i, fold3: &mut __m128i) {
             *fold0 = _mm_load_si128(fold);
