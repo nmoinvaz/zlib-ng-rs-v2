@@ -1152,7 +1152,7 @@ pub unsafe extern "C" fn deflateResetKeep(strm: *mut z_stream) -> i32 {
     };
 
     if cfg!(not(feature = "no_gzip")) && (*s).wrap == 2 {
-        (*strm).adler = FUNCTABLE_CALL!(crc32_fold_reset)(&mut (*s).crc_fold) as _;
+        (*strm).adler = CRC32_INITIAL_VALUE as _;
     } else {
         (*strm).adler = ADLER32_INITIAL_VALUE as _;
     }
@@ -1539,7 +1539,7 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: i32) -> i32 {
     {
         if (*s).status == GZIP_STATE {
             /* gzip header */
-            FUNCTABLE_CALL!(crc32_fold_reset)(&mut (*s).crc_fold);
+            (*strm).adler = CRC32_INITIAL_VALUE as _;
             put_byte!(s, 31);
             put_byte!(s, 139);
             put_byte!(s, 8);
@@ -1672,7 +1672,7 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: i32) -> i32 {
                     }
                 }
                 put_short(s, (*strm).adler as u16);
-                FUNCTABLE_CALL!(crc32_fold_reset)(&mut (*s).crc_fold);
+                (*strm).adler = CRC32_INITIAL_VALUE as _;
             }
             (*s).status = BUSY_STATE;
 
@@ -1750,8 +1750,6 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: i32) -> i32 {
 
     /* Write the trailer */
     if cfg!(not(feature = "no_gzip")) && (*s).wrap == 2 {
-        (*strm).adler = FUNCTABLE_CALL!(crc32_fold_final)(&mut (*s).crc_fold) as _;
-
         put_uint32(s, (*strm).adler as u32);
         put_uint32(s, (*strm).total_in as u32);
     } else if (*s).wrap == 1 {

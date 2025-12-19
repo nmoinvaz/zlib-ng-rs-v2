@@ -18,8 +18,8 @@ mod test_compress_dual;
 mod test_cpu_features;
 #[cfg(not(feature = "test_stock_zlib"))] /* crc32_armv8(), etc */
 mod test_crc32;
-#[cfg(not(feature = "test_stock_zlib"))] /* crc32_fold_copy implementations */
-mod test_crc32_fold_copy;
+#[cfg(not(feature = "test_stock_zlib"))] /* crc32_copy implementations */
+mod test_crc32_copy;
 #[path = "test_cve-2003-0107.rs"]
 mod test_cve_2003_0107;
 mod test_deflate_bound;
