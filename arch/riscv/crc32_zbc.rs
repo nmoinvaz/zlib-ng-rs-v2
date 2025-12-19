@@ -6,6 +6,7 @@
 
 use crate::arch_functions::crc32_braid;
 use core::arch::asm;
+use core::ptr::copy_nonoverlapping;
 
 const CLMUL_MIN_LEN: usize = 16; // Minimum size of buffer for _crc32_clmul
 const CLMUL_CHUNK_LEN: usize = 16; // Length of chunk for clmul
@@ -93,4 +94,10 @@ pub unsafe fn crc32_riscv64_zbc(mut crc: u32, mut buf: *const u8, mut len: usize
     crc ^= 0xFFFFFFFF;
     crc = crc32_clmul_impl(crc as u64, buf, len as u64);
     crc ^ 0xFFFFFFFF
+}
+
+pub unsafe fn crc32_copy_riscv64_zbc(mut crc: u32, dst: *mut u8, src: *const u8, len: usize) -> u32 {
+    crc = crc32_riscv64_zbc(crc, src, len);
+    copy_nonoverlapping(src, dst, len);
+    crc
 }

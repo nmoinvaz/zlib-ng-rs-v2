@@ -833,7 +833,6 @@ set(ZLIB_ALL_FALLBACK_SRCS
     arch/generic/chunkset_c.rs
     arch/generic/compare256_c.rs
     arch/generic/crc32_braid_c.rs
-    arch/generic/crc32_fold_c.rs
     arch/generic/slide_hash_c.rs
 )
 
@@ -845,7 +844,6 @@ elseif(BASEARCH_X86_FOUND AND ARCH_64BIT AND WITH_SSE2)
     list(APPEND ZLIB_GENERIC_SRCS
         arch/generic/adler32_c.rs
         arch/generic/crc32_braid_c.rs
-        arch/generic/crc32_fold_c.rs
     )
 else()
     list(APPEND ZLIB_GENERIC_SRCS ${ZLIB_ALL_FALLBACK_SRCS})
