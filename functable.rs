@@ -13,8 +13,6 @@ use crate::arch_functions::*;
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
 use crate::cpu_features::*;
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
-use crate::crc32::crc32_fold;
-#[cfg(not(feature = "disable_runtime_cpu_detection"))]
 use crate::deflate::*;
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
 use crate::zlib::{Z_OK, z_stream};
@@ -34,10 +32,7 @@ pub struct functable_s {
     pub chunkmemset_safe: unsafe fn(out: *mut u8, from: *mut u8, len: c_uint, left: c_uint) -> *mut u8,
     pub compare256: unsafe fn(src0: *const u8, src1: *const u8) -> u32,
     pub crc32: unsafe fn(crc: u32, buf: *const u8, len: usize) -> u32,
-    pub crc32_fold: unsafe fn(crc: *mut crc32_fold, src: *const u8, len: usize, init_crc: u32),
-    pub crc32_fold_copy: unsafe fn(crc: *mut crc32_fold, dst: *mut u8, src: *const u8, len: usize),
-    pub crc32_fold_final: unsafe fn(crc: *mut crc32_fold) -> u32,
-    pub crc32_fold_reset: unsafe fn(crc: *mut crc32_fold) -> u32,
+    pub crc32_copy: unsafe fn(crc: u32, dst: *mut u8, src: *const u8, len: usize) -> u32,
     pub inflate_fast: unsafe fn(strm: *mut z_stream, start: u32),
     pub longest_match: unsafe fn(s: *mut deflate_state, cur_match: u32) -> u32,
     pub longest_match_slow: unsafe fn(s: *mut deflate_state, cur_match: u32) -> u32,
@@ -149,10 +144,7 @@ unsafe fn init_functable() -> c_int {
         ft.adler32 = adler32_c;
         ft.adler32_copy = adler32_copy_c;
         ft.crc32 = crc32_braid;
-        ft.crc32_fold = crc32_fold_c;
-        ft.crc32_fold_copy = crc32_fold_copy_c;
-        ft.crc32_fold_final = crc32_fold_final_c;
-        ft.crc32_fold_reset = crc32_fold_reset_c;
+        ft.crc32_copy = crc32_copy_braid;
         #[cfg(not(any(feature = "have_builtin_ctz", target_env = "msvc")))]
         {
             ft.longest_match = longest_match_c;
@@ -166,10 +158,7 @@ unsafe fn init_functable() -> c_int {
         ft.adler32_copy = adler32_copy_c;
         ft.chunkmemset_safe = chunkmemset_safe_c;
         ft.crc32 = crc32_braid;
-        ft.crc32_fold = crc32_fold_c;
-        ft.crc32_fold_copy = crc32_fold_copy_c;
-        ft.crc32_fold_final = crc32_fold_final_c;
-        ft.crc32_fold_reset = crc32_fold_reset_c;
+        ft.crc32_copy = crc32_copy_braid;
         ft.inflate_fast = inflate_fast_c;
         ft.slide_hash = slide_hash_c;
         ft.longest_match = longest_match_c;
@@ -184,6 +173,7 @@ unsafe fn init_functable() -> c_int {
     #[cfg(not(feature = "without_chorba"))]
     {
         ft.crc32 = crc32_chorba;
+        ft.crc32_copy = crc32_copy_chorba;
     }
 
     // X86 - SSE2
@@ -191,6 +181,7 @@ unsafe fn init_functable() -> c_int {
     if cfg!(target_arch = "x86_64") || cf.x86.has_sse2 != 0 {
         ft.chunkmemset_safe = chunkmemset_safe_sse2;
         ft.crc32 = crc32_chorba_sse2;
+        ft.crc32_copy = crc32_copy_chorba_sse2;
         ft.inflate_fast = inflate_fast_sse2;
         ft.slide_hash = slide_hash_sse2;
         #[cfg(any(feature = "have_builtin_ctz", target_env = "msvc"))]
@@ -212,6 +203,7 @@ unsafe fn init_functable() -> c_int {
     #[cfg(feature = "x86_sse41")]
     if cf.x86.has_sse41 != 0 {
         ft.crc32 = crc32_chorba_sse41;
+        ft.crc32_copy = crc32_copy_chorba_sse41;
     }
 
     // X86 - SSE4.2
@@ -223,10 +215,7 @@ unsafe fn init_functable() -> c_int {
     #[cfg(feature = "x86_pclmulqdq_crc")]
     if cf.x86.has_pclmulqdq != 0 {
         ft.crc32 = crc32_pclmulqdq;
-        ft.crc32_fold = crc32_fold_pclmulqdq;
-        ft.crc32_fold_copy = crc32_fold_pclmulqdq_copy;
-        ft.crc32_fold_final = crc32_fold_pclmulqdq_final;
-        ft.crc32_fold_reset = crc32_fold_pclmulqdq_reset;
+        ft.crc32_copy = crc32_copy_pclmulqdq;
     }
     // X86 - AVX
     /* BMI2 support is all but implicit with AVX2 but let's sanity check this just in case. Enabling BMI2 allows for
@@ -270,10 +259,7 @@ unsafe fn init_functable() -> c_int {
     #[cfg(feature = "x86_vpclmulqdq_crc")]
     if cf.x86.has_pclmulqdq != 0 && cf.x86.has_avx512_common != 0 && cf.x86.has_vpclmulqdq != 0 {
         ft.crc32 = crc32_vpclmulqdq;
-        ft.crc32_fold = crc32_fold_vpclmulqdq;
-        ft.crc32_fold_copy = crc32_fold_vpclmulqdq_copy;
-        ft.crc32_fold_final = crc32_fold_vpclmulqdq_final;
-        ft.crc32_fold_reset = crc32_fold_vpclmulqdq_reset;
+        ft.crc32_copy = crc32_copy_vpclmulqdq;
     }
 
     // ARM - SIMD
@@ -300,8 +286,7 @@ unsafe fn init_functable() -> c_int {
     #[cfg(feature = "arm_crc32")]
     if cf.arm.has_crc32 != 0 {
         ft.crc32 = crc32_armv8;
-        ft.crc32_fold = crc32_fold_armv8;
-        ft.crc32_fold_copy = crc32_fold_copy_armv8;
+        ft.crc32_copy = crc32_copy_armv8;
     }
 
     // Power - VMX
@@ -321,6 +306,7 @@ unsafe fn init_functable() -> c_int {
     #[cfg(feature = "power8_vsx_crc32")]
     if cf.power.has_arch_2_07 != 0 {
         ft.crc32 = crc32_power8;
+        ft.crc32_copy = crc32_copy_power8;
     }
     // Power9
     #[cfg(feature = "power9")]
@@ -347,20 +333,21 @@ unsafe fn init_functable() -> c_int {
     #[cfg(feature = "riscv_crc32_zbc")]
     if cf.riscv.has_zbc != 0 {
         ft.crc32 = crc32_riscv64_zbc;
+        ft.crc32_copy = crc32_copy_riscv64_zbc;
     }
 
     // S390
     #[cfg(feature = "s390_crc32_vx")]
     if cf.s390.has_vx != 0 {
         ft.crc32 = crc32_s390_vx;
+        ft.crc32_copy = crc32_copy_s390_vx;
     }
 
     // LOONGARCH
     #[cfg(feature = "loongarch_crc")]
     if cf.loongarch.has_crc != 0 {
         ft.crc32 = crc32_loongarch64;
-        ft.crc32_fold = crc32_fold_loongarch64;
-        ft.crc32_fold_copy = crc32_fold_copy_loongarch64;
+        ft.crc32_copy = crc32_copy_loongarch64;
     }
     #[cfg(feature = "loongarch_lsx")]
     if cf.loongarch.has_lsx != 0 {
@@ -400,10 +387,7 @@ unsafe fn init_functable() -> c_int {
     FUNCTABLE_VERIFY_ASSIGN!(ft, chunkmemset_safe);
     FUNCTABLE_VERIFY_ASSIGN!(ft, compare256);
     FUNCTABLE_VERIFY_ASSIGN!(ft, crc32);
-    FUNCTABLE_VERIFY_ASSIGN!(ft, crc32_fold);
-    FUNCTABLE_VERIFY_ASSIGN!(ft, crc32_fold_copy);
-    FUNCTABLE_VERIFY_ASSIGN!(ft, crc32_fold_final);
-    FUNCTABLE_VERIFY_ASSIGN!(ft, crc32_fold_reset);
+    FUNCTABLE_VERIFY_ASSIGN!(ft, crc32_copy);
     FUNCTABLE_VERIFY_ASSIGN!(ft, inflate_fast);
     FUNCTABLE_VERIFY_ASSIGN!(ft, longest_match);
     FUNCTABLE_VERIFY_ASSIGN!(ft, longest_match_slow);
@@ -452,27 +436,9 @@ unsafe fn crc32_stub(crc: u32, buf: *const u8, len: usize) -> u32 {
 }
 
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
-unsafe fn crc32_fold_stub(crc: *mut crc32_fold, src: *const u8, len: usize, init_crc: u32) {
+unsafe fn crc32_copy_stub(crc: u32, dst: *mut u8, src: *const u8, len: usize) -> u32 {
     FUNCTABLE_INIT_ABORT!();
-    (functable.crc32_fold)(crc, src, len, init_crc);
-}
-
-#[cfg(not(feature = "disable_runtime_cpu_detection"))]
-unsafe fn crc32_fold_copy_stub(crc: *mut crc32_fold, dst: *mut u8, src: *const u8, len: usize) {
-    FUNCTABLE_INIT_ABORT!();
-    (functable.crc32_fold_copy)(crc, dst, src, len);
-}
-
-#[cfg(not(feature = "disable_runtime_cpu_detection"))]
-unsafe fn crc32_fold_final_stub(crc: *mut crc32_fold) -> u32 {
-    FUNCTABLE_INIT_ABORT!();
-    (functable.crc32_fold_final)(crc)
-}
-
-#[cfg(not(feature = "disable_runtime_cpu_detection"))]
-unsafe fn crc32_fold_reset_stub(crc: *mut crc32_fold) -> u32 {
-    FUNCTABLE_INIT_ABORT!();
-    (functable.crc32_fold_reset)(crc)
+    (functable.crc32_copy)(crc, dst, src, len)
 }
 
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
@@ -508,10 +474,7 @@ const functable_init: functable_s = functable_s {
     chunkmemset_safe: chunkmemset_safe_stub,
     compare256: compare256_stub,
     crc32: crc32_stub,
-    crc32_fold: crc32_fold_stub,
-    crc32_fold_copy: crc32_fold_copy_stub,
-    crc32_fold_final: crc32_fold_final_stub,
-    crc32_fold_reset: crc32_fold_reset_stub,
+    crc32_copy: crc32_copy_stub,
     inflate_fast: inflate_fast_stub,
     longest_match: longest_match_stub,
     longest_match_slow: longest_match_slow_stub,
