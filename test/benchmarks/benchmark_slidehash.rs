@@ -37,7 +37,7 @@ impl Fixture for slide_hash {
      *
      * @param state Benchmark-provided state object from Google Benchmark (supplied by the framework).
      */
-    unsafe fn new(state: &State) -> Self {
+    unsafe fn new(_: &State) -> Self {
         let l0 = zng_alloc_aligned((HASH_SIZE as usize * size_of::<u16>()) as u32, 64) as *mut u16;
 
         for i in 0..HASH_SIZE as usize {
@@ -56,7 +56,7 @@ impl Fixture for slide_hash {
         slide_hash { l0, l1, s_g: s }
     }
 
-    unsafe fn tear_down(&mut self, state: &State) {
+    unsafe fn tear_down(&mut self, _: &State) {
         zng_free_aligned(self.l0 as _);
         zng_free_aligned(self.l1 as _);
         free(self.s_g as _);

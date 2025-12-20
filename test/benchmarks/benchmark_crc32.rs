@@ -24,7 +24,7 @@ struct crc32 {
 }
 
 impl Fixture for crc32 {
-    unsafe fn new(state: &State) -> Self {
+    unsafe fn new(_: &State) -> Self {
         let random_ints = zng_alloc(MAX_RANDOM_INTS_SIZE) as *mut u32;
         assert!(!random_ints.is_null());
 
@@ -34,7 +34,7 @@ impl Fixture for crc32 {
         crc32 { random_ints }
     }
 
-    unsafe fn tear_down(&mut self, state: &State) {
+    unsafe fn tear_down(&mut self, _: &State) {
         zng_free(self.random_ints as _);
     }
 }
