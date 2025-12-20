@@ -20,7 +20,7 @@ impl png_decode {
         init_compressible(img_bytes, width * height);
     }
 
-    unsafe fn new(state: &State) -> Self {
+    unsafe fn new(_: &State) -> Self {
         let mut this = png_decode { inpng: [png_dat { buf: null_mut(), len: 0, buf_rem: 0 }; 10], output_img_buf: null_mut() };
         this.output_img_buf = malloc(IMWIDTH * IMHEIGHT * 3) as *mut u8;
         debug_assert!(!this.output_img_buf.is_null());
@@ -44,7 +44,7 @@ impl png_decode {
         });
     }
 
-    unsafe fn tear_down(&mut self, state: &State) {
+    unsafe fn tear_down(&mut self, _: &State) {
         free(self.output_img_buf as *mut c_void);
         for i in 0..10 {
             free(self.inpng[i].buf as *mut c_void);
@@ -58,7 +58,7 @@ struct png_decode_realistic {
 }
 
 impl png_decode_realistic {
-    unsafe fn new(state: &State) -> Self {
+    unsafe fn new(_: &State) -> Self {
         let mut this = png_decode_realistic {
             base: png_decode { inpng: [png_dat { buf: null_mut(), len: 0, buf_rem: 0 }; 10], output_img_buf: null_mut() },
             test_files_found: false,
