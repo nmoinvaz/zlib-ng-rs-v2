@@ -23,7 +23,7 @@ struct compare256 {
 }
 
 impl Fixture for compare256 {
-    unsafe fn new(state: &State) -> Self {
+    unsafe fn new(_: &State) -> Self {
         let str1 = zng_alloc(MAX_COMPARE_SIZE) as *mut u8;
         assert!(!str1.is_null());
         str1.write_bytes(b'a', MAX_COMPARE_SIZE);
@@ -34,7 +34,7 @@ impl Fixture for compare256 {
         compare256 { str1, str2 }
     }
 
-    unsafe fn tear_down(&mut self, state: &State) {
+    unsafe fn tear_down(&mut self, _: &State) {
         zng_free(self.str1 as _);
         zng_free(self.str2 as _);
     }

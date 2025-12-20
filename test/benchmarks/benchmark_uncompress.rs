@@ -24,7 +24,7 @@ struct uncompress_bench {
 }
 
 impl Fixture for uncompress_bench {
-    unsafe fn new(state: &State) -> Self {
+    unsafe fn new(_: &State) -> Self {
         let sizes: [i64; NUM_TESTS] = [1, 64, 1024, 16384, 128 * 1024, 1024 * 1024];
         let mut compressed_buff: [*mut u8; NUM_TESTS] = [null_mut(); NUM_TESTS];
         let mut compressed_sizes: [z_uintmax_t; NUM_TESTS] = [0; NUM_TESTS];
@@ -60,7 +60,7 @@ impl Fixture for uncompress_bench {
         uncompress_bench { maxlen, inbuff, outbuff, compressed_buff, compressed_sizes, sizes }
     }
 
-    unsafe fn tear_down(&mut self, state: &State) {
+    unsafe fn tear_down(&mut self, _: &State) {
         zng_free(self.inbuff as _);
         zng_free(self.outbuff as _);
 
