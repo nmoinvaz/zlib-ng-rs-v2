@@ -50,7 +50,7 @@ impl Fixture for insert_string_base {
         insert_string_base { s }
     }
 
-    unsafe fn tear_down(&mut self, state: &State) {
+    unsafe fn tear_down(&mut self, _: &State) {
         zng_free((*self.s).window as _);
         zng_free((*self.s).head as _);
         zng_free((*self.s).prev as _);

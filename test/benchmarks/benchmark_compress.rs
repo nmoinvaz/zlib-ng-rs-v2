@@ -19,7 +19,7 @@ struct compress_bench {
 }
 
 impl Fixture for compress_bench {
-    unsafe fn new(state: &State) -> Self {
+    unsafe fn new(_: &State) -> Self {
         let teststr: [u8; 42] = *b"Hello hello World broken Test tast mello.\0";
         let maxlen = MAX_SIZE as z_uintmax_t;
 
@@ -37,7 +37,7 @@ impl Fixture for compress_bench {
         compress_bench { maxlen, inbuff, outbuff }
     }
 
-    unsafe fn tear_down(&mut self, state: &State) {
+    unsafe fn tear_down(&mut self, _: &State) {
         zng_free(self.inbuff as _);
         zng_free(self.outbuff as _);
     }
