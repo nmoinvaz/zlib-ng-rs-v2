@@ -6,27 +6,27 @@
 /* The intrinsics of core::arch::loongarch64 are not stable yet, so these give the text for asm!.
  * They take the numbers of the vector registers and can change every register but the inputs. */
 
-macro_rules! lasx_zextsi128_si256 {
-    ($out:literal, $in:literal) => {
-        concat!("xvldi $xr", $out, ", 0\n", "xvpermi.q $xr", $out, ", $xr", $in, ", 0x20")
+macro_rules! lasx_zext_128 {
+    ($dest:literal, $src:literal) => {
+        concat!("xvldi $xr", $dest, ", 0\n", "xvpermi.q $xr", $dest, ", $xr", $src, ", 0x30")
     };
 }
-pub(crate) use lasx_zextsi128_si256;
+pub(crate) use lasx_zext_128;
 
-/* Unlike the others this leaves its result in the register of $inhi. */
-macro_rules! lasx_set_si128 {
-    ($inhi:literal, $inlo:literal) => {
-        concat!("xvpermi.q $xr", $inhi, ", $xr", $inlo, ", 0x20")
+/* Unlike the others this leaves its result in the register of $lo. */
+macro_rules! __lasx_concat_128 {
+    ($lo:literal, $hi:literal) => {
+        concat!("xvpermi.q $xr", $lo, ", $xr", $hi, ", 0x02")
     };
 }
-pub(crate) use lasx_set_si128;
+pub(crate) use __lasx_concat_128;
 
-macro_rules! lasx_broadcastsi128_si256 {
+macro_rules! lasx_broadcast_128 {
     ($in:literal) => {
-        lasx_set_si128!($in, $in)
+        __lasx_concat_128!($in, $in)
     };
 }
-pub(crate) use lasx_broadcastsi128_si256;
+pub(crate) use lasx_broadcast_128;
 
 macro_rules! lasx_sad_bu {
     ($dst:literal, $a:literal, $b:literal) => {
