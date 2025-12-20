@@ -19,7 +19,7 @@ impl png_encode {
         init_compressible(img_bytes, width * height);
     }
 
-    unsafe fn new(state: &State) -> Self {
+    unsafe fn new(_: &State) -> Self {
         let mut this = png_encode { outpng: png_dat { buf: null_mut(), len: 0, buf_rem: 0 }, input_img_buf: null_mut() };
         this.input_img_buf = malloc(IMWIDTH * IMHEIGHT * 3) as *mut u8;
         this.outpng.buf = malloc(IMWIDTH * IMHEIGHT * 3) as *mut u8;
@@ -45,7 +45,7 @@ impl png_encode {
         });
     }
 
-    unsafe fn tear_down(&mut self, state: &State) {
+    unsafe fn tear_down(&mut self, _: &State) {
         free(self.input_img_buf as *mut c_void);
         free(self.outpng.buf as *mut c_void);
     }
