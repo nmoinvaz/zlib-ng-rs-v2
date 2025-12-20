@@ -52,7 +52,7 @@ struct crc32_fc {
 }
 
 impl Fixture for crc32_fc {
-    unsafe fn new(state: &State) -> Self {
+    unsafe fn new(_: &State) -> Self {
         let testdata = malloc(BUFSIZE) as *mut u32;
         let dstbuf = malloc(BUFSIZE) as *mut u8;
         assert!(!testdata.is_null() && !dstbuf.is_null());
@@ -63,7 +63,7 @@ impl Fixture for crc32_fc {
         crc32_fc { testdata, dstbuf, crc: 0 }
     }
 
-    unsafe fn tear_down(&mut self, state: &State) {
+    unsafe fn tear_down(&mut self, _: &State) {
         free(self.testdata as _);
         free(self.dstbuf as _);
     }
