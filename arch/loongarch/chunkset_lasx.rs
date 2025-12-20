@@ -43,7 +43,7 @@ unsafe fn chunkmemset_8(from: *mut u8, chunk: &mut chunk_t) {
 unsafe fn chunkmemset_16(from: *mut u8, chunk: &mut chunk_t) {
     asm!(
         "vld $vr0, {from}, 0",
-        lasx_broadcastsi128_si256!(0),
+        lasx_broadcast_128!(0),
         "xvst $xr0, {chunk}, 0",
         from = in(reg) from,
         chunk = in(reg) chunk,
@@ -82,7 +82,7 @@ unsafe fn GET_CHUNK_MAG(buf: *mut u8, chunk_rem: &mut u32, dist: u32) -> chunk_t
         asm!(
             "xvld $xr3, {perm}, 0",
             "vld $vr0, {buf}, 0",
-            lasx_set_si128!(0, 0),
+            __lasx_concat_128!(0, 0),
             lasx_shuffle_b!(0, 0, 3, 1, 2),
             "xvst $xr0, {ret}, 0",
             buf = in(reg) buf,
@@ -103,8 +103,8 @@ unsafe fn GET_CHUNK_MAG(buf: *mut u8, chunk_rem: &mut u32, dist: u32) -> chunk_t
             /* Since we can't wrap twice, we can simply keep the later half exactly how it is instead of having to _also_
              * shuffle those values */
             "vbitsel.v $vr1, $vr1, $vr4, $vr3",
-            lasx_set_si128!(1, 0),
-            "xvst $xr1, {ret}, 0",
+            __lasx_concat_128!(0, 1),
+            "xvst $xr0, {ret}, 0",
             buf = in(reg) buf,
             perm = in(reg) permute_table_idx,
             ret = in(reg) &raw mut ret_vec,
@@ -136,7 +136,7 @@ unsafe fn halfchunk2whole(chunk: &mut halfchunk_t) -> chunk_t {
      * unlikely to be actually written or read from */
     asm!(
         "vld $vr0, {chunk}, 0",
-        lasx_zextsi128_si256!(1, 0),
+        lasx_zext_128!(1, 0),
         "xvst $xr1, {whole}, 0",
         chunk = in(reg) chunk,
         whole = in(reg) &raw mut whole,
