@@ -28,7 +28,7 @@ struct adler32_copy {
 }
 
 impl Fixture for adler32_copy {
-    unsafe fn new(state: &State) -> Self {
+    unsafe fn new(_: &State) -> Self {
         /* Control the alignment so that we have the best case scenario for loads. With
          * AVX512, unaligned loads can mean we're crossing a cacheline boundary at every load.
          * And while this is a realistic scenario, it makes it difficult to compare benchmark
@@ -46,7 +46,7 @@ impl Fixture for adler32_copy {
         adler32_copy { random_ints_src, random_ints_dst }
     }
 
-    unsafe fn tear_down(&mut self, state: &State) {
+    unsafe fn tear_down(&mut self, _: &State) {
         zng_free(self.random_ints_src as _);
         zng_free(self.random_ints_dst as _);
     }
