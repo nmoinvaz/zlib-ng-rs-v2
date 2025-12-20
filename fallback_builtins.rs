@@ -39,14 +39,22 @@ pub unsafe fn ctzll(value: u64) -> u32 {
 pub fn bitreverse16(value: u16) -> u16 {
     value.reverse_bits()
 }
-#[cfg(not(feature = "have_builtin_bitreverse16"))]
+#[cfg(all(not(feature = "have_builtin_bitreverse16"), target_arch = "loongarch64"))]
+/* LoongArch bit reversal for 16-bit values */
+#[inline(always)]
+pub fn bitreverse16(value: u16) -> u16 {
+    let res: u32;
+    unsafe { core::arch::asm!("bitrev.w {0}, {1}", out(reg) res, in(reg) value as u32, options(pure, nomem, nostack)) };
+    (res >> 16) as u16
+}
+#[cfg(all(not(feature = "have_builtin_bitreverse16"), not(target_arch = "loongarch64")))]
 /* Bit reversal for 8-bit values using multiplication method */
 macro_rules! bitrev8 {
     ($value:expr) => {
         (((($value) as u8 as u64 * 0x80200802) & 0x0884422110).wrapping_mul(0x0101010101) >> 32) as u8
     };
 }
-#[cfg(not(feature = "have_builtin_bitreverse16"))]
+#[cfg(all(not(feature = "have_builtin_bitreverse16"), not(target_arch = "loongarch64")))]
 /* General purpose bit reversal for 16-bit values */
 #[inline(always)]
 pub fn bitreverse16(value: u16) -> u16 {
