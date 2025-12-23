@@ -115,13 +115,9 @@ unsafe fn GET_CHUNK_MAG(buf: *mut u8, chunk_rem: &mut u32, dist: u32) -> chunk_t
      * loads to avoid an out of bounds read on the heap */
 
     if dist < 16 {
-        let permute_xform: __m256i =
-            _mm256_setr_epi8(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-                             16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16);
-        let mut perm_vec: __m256i = _mm256_load_si256(permute_table_idx as *const __m256i);
+        let perm_vec: __m256i = _mm256_load_si256(permute_table_idx as *const __m256i);
         let load_mask: halfmask_t = gen_half_mask(dist);
         let ret_vec0: __m128i = _mm_maskz_loadu_epi8(load_mask, buf as *const i8);
-        perm_vec = _mm256_add_epi8(perm_vec, permute_xform);
         ret_vec = _mm256_inserti128_si256(_mm256_castsi128_si256(ret_vec0), ret_vec0, 1);
         ret_vec = _mm256_shuffle_epi8(ret_vec, perm_vec);
     } else {
