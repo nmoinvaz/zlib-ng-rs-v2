@@ -34,6 +34,7 @@ macro_rules! crc32_pclmulqdq_tpl {
         #[repr(C, align(16))]
         struct aligned16<T>(T);
 
+        #[inline]
         $(#[$target])*
         unsafe fn fold_1(
             xmm_crc0: &mut __m128i,
@@ -63,6 +64,7 @@ macro_rules! crc32_pclmulqdq_tpl {
             *xmm_crc3 = _mm_castps_si128(ps_res);
         }
 
+        #[inline]
         $(#[$target])*
         unsafe fn fold_2(
             xmm_crc0: &mut __m128i,
@@ -104,6 +106,7 @@ macro_rules! crc32_pclmulqdq_tpl {
             *xmm_crc3 = _mm_castps_si128(ps_res31);
         }
 
+        #[inline]
         $(#[$target])*
         unsafe fn fold_3(
             xmm_crc0: &mut __m128i,
@@ -151,6 +154,7 @@ macro_rules! crc32_pclmulqdq_tpl {
             *xmm_crc3 = _mm_castps_si128(ps_res32);
         }
 
+        #[inline]
         $(#[$target])*
         unsafe fn fold_4(
             xmm_crc0: &mut __m128i,
@@ -212,6 +216,7 @@ macro_rules! crc32_pclmulqdq_tpl {
             *xmm_crc3 = _mm_castps_si128(ps_res3);
         }
 
+        #[inline]
         $(#[$target])*
         unsafe fn fold_12(
             xmm_crc0: &mut __m128i,
@@ -274,6 +279,7 @@ macro_rules! crc32_pclmulqdq_tpl {
         }
 
         #[cfg($X86_VPCLMULQDQ)]
+        #[inline]
         #[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,vpclmulqdq")]
         unsafe fn fold_16(zmm_crc0: &mut __m512i, zmm_crc1: &mut __m512i, zmm_crc2: &mut __m512i, zmm_crc3: &mut __m512i,
             zmm_t0: &__m512i, zmm_t1: &__m512i, zmm_t2: &__m512i, zmm_t3: &__m512i) {
@@ -314,6 +320,7 @@ macro_rules! crc32_pclmulqdq_tpl {
             0x0201008f,0x06050403,0x0a090807,0x0e0d0c0b  /* shl  1 (16 -15)/shr15*/
         ]);
 
+        #[inline]
         $(#[$target])*
         unsafe fn partial_fold(
             len: usize,
