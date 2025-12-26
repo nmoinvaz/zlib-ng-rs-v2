@@ -5,7 +5,7 @@
  */
 
 #[cfg(feature = "ppc_vmx")]
-pub use crate::adler32_vmx::adler32_vmx;
+pub use crate::adler32_vmx::{adler32_copy_vmx, adler32_vmx};
 #[cfg(feature = "ppc_vmx")]
 pub use crate::slide_hash_vmx::slide_hash_vmx;
 #[cfg(feature = "power8_vsx")]
@@ -31,6 +31,7 @@ pub const native: crate::generic_functions::native_s = {
     #[cfg(all(feature = "ppc_vmx", target_feature = "altivec"))]
     {
         ft.adler32 = adler32_vmx;
+        ft.adler32_copy = adler32_copy_vmx;
         ft.slide_hash = slide_hash_vmx;
     }
     // Power8 - VSX
