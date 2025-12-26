@@ -40,7 +40,7 @@ use crate::adler32_p::*;
 use crate::zbuild::*;
 use core::arch::asm;
 use core::ffi::{c_int, c_uchar};
-use core::ptr::null_mut;
+use core::ptr::{copy_nonoverlapping, null_mut};
 
 type vector = [u32; 4];
 
@@ -123,7 +123,8 @@ unsafe fn vec_sum_chunks(
     buf
 }
 
-pub unsafe fn adler32_power8(adler: u32, mut buf: *const u8, mut len: usize) -> u32 {
+#[inline]
+unsafe fn adler32_impl(adler: u32, mut buf: *const u8, mut len: usize) -> u32 {
     let mut s1: u32 = adler & 0xffff;
     let mut s2: u32 = (adler >> 16) & 0xffff;
 
@@ -194,4 +195,15 @@ pub unsafe fn adler32_power8(adler: u32, mut buf: *const u8, mut len: usize) -> 
 
     /* Process tail (len < 16).  */
     adler32_copy_len_16::<false>(s1, null_mut(), buf, len, s2)
+}
+
+pub unsafe fn adler32_power8(adler: u32, buf: *const u8, len: usize) -> u32 {
+    adler32_impl(adler, buf, len)
+}
+
+/* VSX/VMX stores can have higher latency than optimized memcpy on POWER8+ */
+pub unsafe fn adler32_copy_power8(mut adler: u32, dst: *mut u8, buf: *const u8, len: usize) -> u32 {
+    adler = adler32_impl(adler, buf, len);
+    copy_nonoverlapping(buf, dst, len);
+    adler
 }
