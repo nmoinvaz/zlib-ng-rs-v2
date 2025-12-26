@@ -17,35 +17,11 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-macro_rules! XOR_INITIAL128 {
-    ($where:ident, $crc:expr) => {
-        if $crc != 0 {
-            $where = _mm_xor_si128($where, _mm_cvtsi32_si128($crc as i32));
-            $crc = 0;
-        }
-    };
-}
-pub(crate) use XOR_INITIAL128;
-#[cfg(feature = "x86_vpclmulqdq_crc")]
-macro_rules! XOR_INITIAL512 {
-    ($where:ident, $crc:expr) => {
-        if $crc != 0 {
-            $where = _mm512_xor_si512($where, _mm512_zextsi128_si512(_mm_cvtsi32_si128($crc as i32)));
-            $crc = 0;
-        }
-    };
-}
-#[cfg(feature = "x86_vpclmulqdq_crc")]
-pub(crate) use XOR_INITIAL512;
-
 /* The first argument says whether the module also folds with VPCLMULQDQ. */
 macro_rules! crc32_pclmulqdq_tpl {
     ($X86_VPCLMULQDQ:tt, [$(#[$target:meta])*]) => {
         use crate::crc32_braid_p::CRC_DO1;
         use crate::crc32_braid_tbl::crc_table;
-        use crate::crc32_pclmulqdq_tpl::XOR_INITIAL128;
-        #[cfg($X86_VPCLMULQDQ)]
-        use crate::crc32_pclmulqdq_tpl::XOR_INITIAL512;
         #[cfg(target_arch = "x86")]
         use core::arch::x86::*;
         #[cfg(target_arch = "x86_64")]
@@ -317,7 +293,7 @@ macro_rules! crc32_pclmulqdq_tpl {
         #[cfg($X86_VPCLMULQDQ)]
         #[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,vpclmulqdq")]
         unsafe fn fold_16<const COPY: bool>(xmm_crc0: &mut __m128i, xmm_crc1: &mut __m128i, xmm_crc2: &mut __m128i, xmm_crc3: &mut __m128i,
-            mut dst: *mut u8, mut src: *const u8, mut len: usize, crc: &mut u32) -> usize {
+            mut dst: *mut u8, mut src: *const u8, mut len: usize) -> usize {
             let (mut zmm_t0, mut zmm_t1, mut zmm_t2, mut zmm_t3): (__m512i, __m512i, __m512i, __m512i);
             let (mut zmm_crc0, mut zmm_crc1, mut zmm_crc2, mut zmm_crc3): (__m512i, __m512i, __m512i, __m512i);
             let (mut z0, mut z1, mut z2, mut z3): (__m512i, __m512i, __m512i, __m512i);
@@ -341,8 +317,6 @@ macro_rules! crc32_pclmulqdq_tpl {
                 _mm512_storeu_si512((dst as *mut __m512i).add(3), zmm_crc3);
                 dst = dst.add(256);
             }
-
-            XOR_INITIAL512!(zmm_t0, *crc);
 
             // already have intermediate CRC in xmm registers fold4 with 4 xmm_crc to get zmm_crc0
             zmm_crc0 = _mm512_inserti32x4(zmm_crc0, *xmm_crc0, 0);
@@ -572,7 +546,6 @@ macro_rules! crc32_pclmulqdq_tpl {
         }
 
         #[inline]
-        #[allow(unused_assignments)]
         $(#[$target])*
         unsafe fn crc32_copy_impl<const COPY: bool>(mut crc: u32, mut dst: *mut u8, mut src: *const u8, mut len: usize) -> u32 {
             let mut copy_len: usize = len;
@@ -605,9 +578,23 @@ macro_rules! crc32_pclmulqdq_tpl {
             let mut xmm_crc2: __m128i = _mm_setzero_si128();
             let mut xmm_crc3: __m128i = _mm_setzero_si128();
 
+            if crc != 0 {
+                // Process the first 16 bytes and handle initial CRC
+                len -= 16;
+                xmm_t0 = _mm_load_si128(src as *const __m128i);
+                src = src.add(16);
+                if COPY {
+                    _mm_storeu_si128(dst as *mut __m128i, xmm_t0);
+                    dst = dst.add(16);
+                }
+                xmm_t0 = _mm_xor_si128(xmm_t0, _mm_cvtsi32_si128(crc as i32));
+                fold_1(&mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3);
+                xmm_crc3 = _mm_xor_si128(xmm_crc3, xmm_t0);
+            }
+
             #[cfg($X86_VPCLMULQDQ)]
             if len >= 256 {
-                let n: usize = fold_16::<COPY>(&mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3, dst, src, len, &mut crc);
+                let n: usize = fold_16::<COPY>(&mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3, dst, src, len);
                 len -= n;
                 src = src.add(n);
                 if COPY {
@@ -622,8 +609,7 @@ macro_rules! crc32_pclmulqdq_tpl {
              * 24, 25, 27, 28, 30, 31, 32 - this is detailed in the paper
              * as "generator_64_bits_unrolled_8" */
             while (!COPY || cfg!(any($X86_VPCLMULQDQ, target_feature = "avx512vl"))) && len >= 512 + 64 + 16 * 8 {
-                #[allow(unused_mut)]
-                let mut chorba8: __m128i = _mm_load_si128(src as *const __m128i);
+                let chorba8: __m128i = _mm_load_si128(src as *const __m128i);
                 let chorba7: __m128i = _mm_load_si128((src as *const __m128i).add(1));
                 let chorba6: __m128i = _mm_load_si128((src as *const __m128i).add(2));
                 let chorba5: __m128i = _mm_load_si128((src as *const __m128i).add(3));
@@ -642,7 +628,6 @@ macro_rules! crc32_pclmulqdq_tpl {
                     _mm_storeu_si128((dst as *mut __m128i).add(7), chorba1);
                     dst = dst.add(16 * 8);
                 }
-                XOR_INITIAL128!(chorba8, crc);
 
                 chorba2 = _mm_xor_si128(chorba2, chorba8);
                 chorba1 = _mm_xor_si128(chorba1, chorba7);
@@ -850,7 +835,6 @@ macro_rules! crc32_pclmulqdq_tpl {
                     _mm_storeu_si128((dst as *mut __m128i).add(3), xmm_t3);
                     dst = dst.add(64);
                 }
-                XOR_INITIAL128!(xmm_t0, crc);
 
                 xmm_crc0 = _mm_xor_si128(xmm_crc0, xmm_t0);
                 xmm_crc1 = _mm_xor_si128(xmm_crc1, xmm_t1);
@@ -874,7 +858,6 @@ macro_rules! crc32_pclmulqdq_tpl {
                     _mm_storeu_si128((dst as *mut __m128i).add(2), xmm_t2);
                     dst = dst.add(48);
                 }
-                XOR_INITIAL128!(xmm_t0, crc);
                 fold_3(&mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3);
 
                 xmm_crc1 = _mm_xor_si128(xmm_crc1, xmm_t0);
@@ -891,7 +874,6 @@ macro_rules! crc32_pclmulqdq_tpl {
                     _mm_storeu_si128((dst as *mut __m128i).add(1), xmm_t1);
                     dst = dst.add(32);
                 }
-                XOR_INITIAL128!(xmm_t0, crc);
                 fold_2(&mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3);
 
                 xmm_crc2 = _mm_xor_si128(xmm_crc2, xmm_t0);
@@ -904,7 +886,6 @@ macro_rules! crc32_pclmulqdq_tpl {
                     _mm_storeu_si128(dst as *mut __m128i, xmm_t0);
                     dst = dst.add(16);
                 }
-                XOR_INITIAL128!(xmm_t0, crc);
                 fold_1(&mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3);
 
                 xmm_crc3 = _mm_xor_si128(xmm_crc3, xmm_t0);
