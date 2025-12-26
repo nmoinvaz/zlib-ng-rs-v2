@@ -34,23 +34,6 @@ macro_rules! crc32_pclmulqdq_tpl {
         #[repr(C, align(16))]
         struct aligned16<T>(T);
 
-        static crc_k: aligned16<[c_uint; 12]> = aligned16([
-            0xccaa009e, 0x00000000, /* rk1 */
-            0x751997d0, 0x00000001, /* rk2 */
-            0xccaa009e, 0x00000000, /* rk5 */
-            0x63cd6124, 0x00000001, /* rk6 */
-            0xf7011640, 0x00000001, /* rk7 */
-            0xdb710640, 0x00000001  /* rk8 */
-        ]);
-
-        static crc_mask: aligned16<[c_uint; 4]> = aligned16([
-            0xFFFFFFFF, 0xFFFFFFFF, 0x00000000, 0x00000000
-        ]);
-
-        static crc_mask2: aligned16<[c_uint; 4]> = aligned16([
-            0x00000000, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF
-        ]);
-
         $(#[$target])*
         unsafe fn fold_1(
             xmm_crc0: &mut __m128i,
@@ -409,67 +392,38 @@ macro_rules! crc32_pclmulqdq_tpl {
         #[inline]
         $(#[$target])*
         unsafe fn fold_final(xmm_crc0: &mut __m128i, xmm_crc1: &mut __m128i, xmm_crc2: &mut __m128i, xmm_crc3: &mut __m128i) -> u32 {
-            let xmm_mask: __m128i = _mm_load_si128(&raw const crc_mask.0 as *const __m128i);
-            let xmm_mask2: __m128i = _mm_load_si128(&raw const crc_mask2.0 as *const __m128i);
-            let x_tmp0: __m128i;
-            let x_tmp1: __m128i;
+            let mut x_tmp0: __m128i;
+            let mut x_tmp1: __m128i;
             let x_tmp2: __m128i;
-            let mut crc_fold: __m128i;
+            let k12: __m128i = _mm_set_epi32(0x00000001, 0x751997d0, 0x00000000, 0xccaa009e_u32 as i32);
+            let barrett_k: __m128i = _mm_set_epi32(0x00000001, 0xdb710640_u32 as i32, 0xb4e5b025_u32 as i32, 0xf7011641_u32 as i32);
             let crc: u32;
 
-            /*
-             * k1
-             */
-            crc_fold = _mm_load_si128(&raw const crc_k.0 as *const __m128i);
-
-            x_tmp0 = _mm_clmulepi64_si128::<0x10>(*xmm_crc0, crc_fold);
-            *xmm_crc0 = _mm_clmulepi64_si128::<0x01>(*xmm_crc0, crc_fold);
+            /* Fold 4x128-bit into a single 128-bit value using k1/k2 constants */
+            x_tmp0 = _mm_clmulepi64_si128::<0x10>(*xmm_crc0, k12);
+            *xmm_crc0 = _mm_clmulepi64_si128::<0x01>(*xmm_crc0, k12);
             *xmm_crc1 = _mm_xor_si128(*xmm_crc1, x_tmp0);
             *xmm_crc1 = _mm_xor_si128(*xmm_crc1, *xmm_crc0);
 
-            x_tmp1 = _mm_clmulepi64_si128::<0x10>(*xmm_crc1, crc_fold);
-            *xmm_crc1 = _mm_clmulepi64_si128::<0x01>(*xmm_crc1, crc_fold);
+            x_tmp1 = _mm_clmulepi64_si128::<0x10>(*xmm_crc1, k12);
+            *xmm_crc1 = _mm_clmulepi64_si128::<0x01>(*xmm_crc1, k12);
             *xmm_crc2 = _mm_xor_si128(*xmm_crc2, x_tmp1);
             *xmm_crc2 = _mm_xor_si128(*xmm_crc2, *xmm_crc1);
 
-            x_tmp2 = _mm_clmulepi64_si128::<0x10>(*xmm_crc2, crc_fold);
-            *xmm_crc2 = _mm_clmulepi64_si128::<0x01>(*xmm_crc2, crc_fold);
+            x_tmp2 = _mm_clmulepi64_si128::<0x10>(*xmm_crc2, k12);
+            *xmm_crc2 = _mm_clmulepi64_si128::<0x01>(*xmm_crc2, k12);
             *xmm_crc3 = _mm_xor_si128(*xmm_crc3, x_tmp2);
             *xmm_crc3 = _mm_xor_si128(*xmm_crc3, *xmm_crc2);
 
-            /*
-             * k5
-             */
-            crc_fold = _mm_load_si128((&raw const crc_k.0 as *const c_uint).add(4) as *const __m128i);
+            /* Reduce 128-bits to 32-bits using two-stage Barrett reduction */
+            x_tmp0 = _mm_clmulepi64_si128::<0x00>(*xmm_crc3, barrett_k);
+            x_tmp1 = _mm_clmulepi64_si128::<0x10>(x_tmp0, barrett_k);
+            x_tmp1 = _mm_and_si128(x_tmp1, _mm_setr_epi32(0, 0, !0, 0));
+            x_tmp0 = _mm_xor_si128(x_tmp1, *xmm_crc3);
+            x_tmp0 = _mm_clmulepi64_si128::<0x01>(x_tmp0, barrett_k);
+            x_tmp0 = _mm_clmulepi64_si128::<0x10>(x_tmp0, barrett_k);
 
-            *xmm_crc0 = *xmm_crc3;
-            *xmm_crc3 = _mm_clmulepi64_si128::<0x00>(*xmm_crc3, crc_fold);
-            *xmm_crc0 = _mm_srli_si128::<8>(*xmm_crc0);
-            *xmm_crc3 = _mm_xor_si128(*xmm_crc3, *xmm_crc0);
-
-            *xmm_crc0 = *xmm_crc3;
-            *xmm_crc3 = _mm_slli_si128::<4>(*xmm_crc3);
-            *xmm_crc3 = _mm_clmulepi64_si128::<0x10>(*xmm_crc3, crc_fold);
-            *xmm_crc3 = _mm_xor_si128(*xmm_crc3, *xmm_crc0);
-            *xmm_crc3 = _mm_and_si128(*xmm_crc3, xmm_mask2);
-
-            /*
-             * k7
-             */
-            *xmm_crc1 = *xmm_crc3;
-            *xmm_crc2 = *xmm_crc3;
-            crc_fold = _mm_load_si128((&raw const crc_k.0 as *const c_uint).add(8) as *const __m128i);
-
-            *xmm_crc3 = _mm_clmulepi64_si128::<0x00>(*xmm_crc3, crc_fold);
-            *xmm_crc3 = _mm_xor_si128(*xmm_crc3, *xmm_crc2);
-            *xmm_crc3 = _mm_and_si128(*xmm_crc3, xmm_mask);
-
-            *xmm_crc2 = *xmm_crc3;
-            *xmm_crc3 = _mm_clmulepi64_si128::<0x10>(*xmm_crc3, crc_fold);
-            *xmm_crc3 = _mm_xor_si128(*xmm_crc3, *xmm_crc2);
-            *xmm_crc3 = _mm_xor_si128(*xmm_crc3, *xmm_crc1);
-
-            crc = _mm_extract_epi32::<2>(*xmm_crc3) as u32;
+            crc = _mm_extract_epi32::<2>(x_tmp0) as u32;
 
             !crc
         }
