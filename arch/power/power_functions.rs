@@ -9,7 +9,7 @@ pub use crate::adler32_vmx::{adler32_copy_vmx, adler32_vmx};
 #[cfg(feature = "ppc_vmx")]
 pub use crate::slide_hash_vmx::slide_hash_vmx;
 #[cfg(feature = "power8_vsx")]
-pub use crate::adler32_power8::adler32_power8;
+pub use crate::adler32_power8::{adler32_copy_power8, adler32_power8};
 #[cfg(feature = "power8_vsx")]
 pub use crate::chunkset_power8::{chunkmemset_safe_power8, inflate_fast_power8};
 #[cfg(feature = "power8_vsx_crc32")]
@@ -38,6 +38,7 @@ pub const native: crate::generic_functions::native_s = {
     #[cfg(all(feature = "power8_vsx", target_feature = "power8-vector", target_feature = "vsx"))]
     {
         ft.adler32 = adler32_power8;
+        ft.adler32_copy = adler32_copy_power8;
         ft.chunkmemset_safe = chunkmemset_safe_power8;
         ft.inflate_fast = inflate_fast_power8;
         ft.slide_hash = slide_hash_power8;

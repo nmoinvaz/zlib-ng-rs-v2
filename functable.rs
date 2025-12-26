@@ -301,6 +301,7 @@ unsafe fn init_functable() -> c_int {
     #[cfg(feature = "power8_vsx")]
     if cf.power.has_arch_2_07 != 0 {
         ft.adler32 = adler32_power8;
+        ft.adler32_copy = adler32_copy_power8;
         ft.chunkmemset_safe = chunkmemset_safe_power8;
         ft.inflate_fast = inflate_fast_power8;
         ft.slide_hash = slide_hash_power8;
