@@ -293,6 +293,7 @@ unsafe fn init_functable() -> c_int {
     #[cfg(feature = "ppc_vmx")]
     if cf.power.has_altivec != 0 {
         ft.adler32 = adler32_vmx;
+        ft.adler32_copy = adler32_copy_vmx;
         ft.slide_hash = slide_hash_vmx;
     }
     // Power8 - VSX

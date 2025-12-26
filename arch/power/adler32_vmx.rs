@@ -9,7 +9,7 @@ use crate::adler32_p::*;
 use crate::zbuild::*;
 use core::arch::asm;
 use core::ffi::{c_int, c_uint};
-use core::ptr::null_mut;
+use core::ptr::{copy_nonoverlapping, null_mut};
 
 #[repr(align(16))]
 struct aligned16<T>(T);
@@ -154,7 +154,8 @@ unsafe fn vmx_accum32(s: &mut aligned16<[u32; 16]>, mut buf: *const u8, len: usi
     );
 }
 
-pub unsafe fn adler32_vmx(mut adler: u32, buf: *const u8, len: usize) -> u32 {
+#[inline]
+unsafe fn adler32_impl(mut adler: u32, buf: *const u8, len: usize) -> u32 {
     let sum2: u32;
     let mut pair: aligned16<[u32; 16]> = aligned16([0; 16]);
     let mut n: c_int = NMAX as c_int;
@@ -224,4 +225,15 @@ pub unsafe fn adler32_vmx(mut adler: u32, buf: *const u8, len: usize) -> u32 {
 
     /* D = B * 65536 + A, see: https://en.wikipedia.org/wiki/Adler-32. */
     (pair.0[1] << 16) | pair.0[0]
+}
+
+pub unsafe fn adler32_vmx(adler: u32, buf: *const u8, len: usize) -> u32 {
+    adler32_impl(adler, buf, len)
+}
+
+/* VMX stores can have higher latency than optimized memcpy */
+pub unsafe fn adler32_copy_vmx(mut adler: u32, dst: *mut u8, src: *const u8, len: usize) -> u32 {
+    adler = adler32_impl(adler, src, len);
+    copy_nonoverlapping(src, dst, len);
+    adler
 }
