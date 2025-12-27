@@ -40,6 +40,28 @@ macro_rules! lasx_sad_bu {
 }
 pub(crate) use lasx_sad_bu;
 
+/* Uses the register $t for a part of the result. */
+macro_rules! lasx_maddubs_w_h {
+    ($dst:literal, $a:literal, $b:literal, $t:literal) => {
+        concat!(
+            "xvmulwod.h.bu.b $xr", $dst, ", $xr", $a, ", $xr", $b, "\n",
+            "xvmulwev.h.bu.b $xr", $t, ", $xr", $a, ", $xr", $b, "\n",
+            "xvsadd.h $xr", $dst, ", $xr", $dst, ", $xr", $t,
+        )
+    };
+}
+pub(crate) use lasx_maddubs_w_h;
+
+macro_rules! lasx_madd_w_h {
+    ($dst:literal, $a:literal, $b:literal) => {
+        concat!(
+            "xvmulwev.w.h $xr", $dst, ", $xr", $a, ", $xr", $b, "\n",
+            "xvmaddwod.w.h $xr", $dst, ", $xr", $a, ", $xr", $b,
+        )
+    };
+}
+pub(crate) use lasx_madd_w_h;
+
 macro_rules! lasx_movemask_b {
     ($res:literal, $v:literal, $t:literal, $tmp:literal) => {
         concat!(
