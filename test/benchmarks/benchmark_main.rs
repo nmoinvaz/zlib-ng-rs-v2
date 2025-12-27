@@ -31,6 +31,7 @@ mod benchmark_compare256_rle;
 mod benchmark_compress;
 mod benchmark_crc32;
 mod benchmark_crc32_copy;
+mod benchmark_inflate;
 mod benchmark_insert_string;
 #[cfg(feature = "with_benchmark_apps")]
 mod benchmark_png_decode;
@@ -40,10 +41,12 @@ mod benchmark_png_encode;
 mod benchmark_png_shared;
 mod benchmark_slidehash;
 mod benchmark_uncompress;
+mod compressible_data_p;
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
 #[path = "../test_cpu_features.rs"]
 mod test_cpu_features;
 
+use std::cell::Cell;
 use std::time::{Duration, Instant};
 
 /* --benchmark_min_time=<seconds> sets how long each benchmark runs */
@@ -59,7 +62,7 @@ pub struct State {
     args: Vec<i64>,
     iterations: u64,
     elapsed: Duration,
-    error: Option<&'static str>,
+    error: Cell<Option<&'static str>>,
 }
 
 impl State {
@@ -71,14 +74,14 @@ impl State {
         self.args[index]
     }
 
-    pub fn skip_with_error(&mut self, msg: &'static str) {
-        self.error = Some(msg);
+    pub fn skip_with_error(&self, msg: &'static str) {
+        self.error.set(Some(msg));
     }
 
     /* Runs the body until it took long enough to be timed. */
     pub fn iterate(&mut self, mut body: impl FnMut()) {
         let mut n: u64 = 1;
-        while self.error.is_none() {
+        while self.error.get().is_none() {
             let start = Instant::now();
             for _ in 0..n {
                 body();
@@ -95,7 +98,7 @@ impl State {
     /* Runs the setup before each run of the body and times only the body. */
     pub fn iterate_with_setup(&mut self, mut setup: impl FnMut(), mut body: impl FnMut()) {
         let begin = Instant::now();
-        while self.error.is_none() {
+        while self.error.get().is_none() {
             setup();
             let start = Instant::now();
             body();
@@ -180,6 +183,7 @@ fn main() {
     benchmark_compress::register(&mut list);
     benchmark_crc32::register(&mut list);
     benchmark_crc32_copy::register(&mut list);
+    benchmark_inflate::register(&mut list);
     benchmark_insert_string::register(&mut list);
     #[cfg(feature = "with_benchmark_apps")]
     {
@@ -200,9 +204,9 @@ fn main() {
                 continue;
             }
             for _ in 0..repetitions {
-                let mut state = State { args: args.clone(), iterations: 0, elapsed: Duration::ZERO, error: None };
+                let mut state = State { args: args.clone(), iterations: 0, elapsed: Duration::ZERO, error: Cell::new(None) };
                 unsafe { (b.func)(&mut state) };
-                match state.error {
+                match state.error.get() {
                     Some(msg) => println!("{:<40} ERROR OCCURRED: '{}'", name, msg),
                     None => println!("{:<40} {:>12.2} ns {:>12}", name, state.elapsed.as_nanos() as f64 / state.iterations as f64, state.iterations),
                 }
