@@ -1,45 +1,53 @@
 /* benchmark_compress.rs -- benchmark compress()
- * Copyright (C) 2024 Hans Kristian Rosbach
+ * Copyright (C) 2024-2025 Hans Kristian Rosbach
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
+use crate::compressible_data_p::gen_compressible_data;
 use crate::{Benchmark, Fixture, State};
+use std::ffi::{c_int, c_void};
 use std::hint::black_box;
-use std::ptr::copy_nonoverlapping;
+use std::process::abort;
+use std::ptr::null_mut;
 use z::zbuild::z_uintmax_t;
 use z::zlib::*;
-use z::zutil_p::*;
+
+unsafe extern "C" {
+    fn malloc(size: usize) -> *mut c_void;
+    fn free(ptr: *mut c_void);
+}
 
 const MAX_SIZE: usize = 32 * 1024;
 
 struct compress_bench {
-    maxlen: z_uintmax_t,
     inbuff: *mut u8,
     outbuff: *mut u8,
 }
 
 impl Fixture for compress_bench {
-    unsafe fn new(_: &State) -> Self {
-        let teststr: [u8; 42] = *b"Hello hello World broken Test tast mello.\0";
-        let maxlen = MAX_SIZE as z_uintmax_t;
-
-        let inbuff = zng_alloc(MAX_SIZE + 1) as *mut u8;
-        assert!(!inbuff.is_null());
-
-        let outbuff = zng_alloc(MAX_SIZE + 1) as *mut u8;
-        assert!(!outbuff.is_null());
-
-        let mut pos = 0;
-        for _ in (0..MAX_SIZE - 42).step_by(42) {
-            copy_nonoverlapping(teststr.as_ptr(), inbuff.add(pos), teststr.len());
-            pos += teststr.len() - 1;
+    unsafe fn new(state: &State) -> Self {
+        let mut this = compress_bench { inbuff: null_mut(), outbuff: null_mut() };
+        this.outbuff = malloc(MAX_SIZE + 16) as *mut u8;
+        if this.outbuff.is_null() {
+            state.skip_with_error("malloc failed");
+            return this;
         }
-        compress_bench { maxlen, inbuff, outbuff }
+
+        // Initialize input buffer with highly compressible data, interspersed
+        // with small amounts of random data and 3-byte matches.
+        this.inbuff = gen_compressible_data(MAX_SIZE as c_int);
+        if this.inbuff.is_null() {
+            free(this.outbuff as _);
+            this.outbuff = null_mut();
+            state.skip_with_error("gen_compressible_data() failed");
+            return this;
+        }
+        this
     }
 
     unsafe fn tear_down(&mut self, _: &State) {
-        zng_free(self.inbuff as _);
-        zng_free(self.outbuff as _);
+        free(self.inbuff as _);
+        free(self.outbuff as _);
     }
 }
 
@@ -48,7 +56,14 @@ impl compress_bench {
         let mut err = 0;
         let len = state.range() as z_uintmax_t;
 
-        state.iterate(|| err = compress(self.outbuff, &mut self.maxlen, self.inbuff, len));
+        state.iterate(|| {
+            let mut compressed_size = (MAX_SIZE + 16) as z_uintmax_t;
+            err = compress(self.outbuff, &mut compressed_size, self.inbuff, len);
+            if err != Z_OK {
+                eprintln!("compress() failed with error {}", err);
+                abort();
+            }
+        });
 
         black_box(err);
     }
