@@ -9,6 +9,7 @@ set(PROGRAM_SRCS
     benchmark_crc32.rs
     benchmark_crc32_copy.rs
     benchmark_insert_string.rs
+    benchmark_inflate.rs
     benchmark_slidehash.rs
     benchmark_uncompress.rs
 )
