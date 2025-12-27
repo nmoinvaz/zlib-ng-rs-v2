@@ -42,8 +42,10 @@ macro_rules! partial_hsum256 {
     };
 }
 
-static dot2v: [i8; 32] = [32, 31, 30, 29, 28, 27, 26, 25, 24, 23, 22, 21, 20, 19, 18, 17, 16, 15,
-                          14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1];
+static dot2v: [i8; 32] = [64, 63, 62, 61, 60, 59, 58, 57, 56, 55, 54, 53, 52, 51, 50, 49, 48, 47,
+                          46, 45, 44, 43, 42, 41, 40, 39, 38, 37, 36, 35, 34, 33];
+static dot2v_0: [i8; 32] = [32, 31, 30, 29, 28, 27, 26, 25, 24, 23, 22, 21, 20, 19, 18, 17, 16, 15,
+                            14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1];
 
 #[inline]
 #[target_feature(enable = "lasx")]
@@ -75,14 +77,12 @@ unsafe fn adler32_copy_impl<const COPY: bool>(mut adler: u32, mut dst: *mut u8, 
             k -= k % 32;
             len -= k;
 
-            /*
-               vs1 = adler + sum(c[i])
-               vs2 = sum2 + 32 vs1 + sum( (32-i+1) c[i] )
-            */
-            /* x0 is zero, x1 is dot2v, x3 is dot3v, x4 is vs1, x5 is vs2, x6 is vs3, x8 is vs1_0 and x9 is vbuf */
+            /* x0 is zero, x1 is dot2v, x2 is dot2v_0, x3 is dot3v, x4 is vs1, x5 is vs2, x6 is vs3, x7 is vs2_0, x8 is vs1_0,
+             * x9 is vbuf and x10 is vbuf_0 */
             asm!(
                 "xvldi $xr0, 0",
                 "xvld $xr1, {dot2v}, 0",
+                "xvld $xr2, {dot2v_0}, 0",
                 "xvrepli.h $xr3, 1",
                 "xvori.b $xr4, $xr0, 0",
                 "xvinsgr2vr.w $xr4, {adler0}, 0",
@@ -90,7 +90,44 @@ unsafe fn adler32_copy_impl<const COPY: bool>(mut adler: u32, mut dst: *mut u8, 
                 "xvinsgr2vr.w $xr5, {adler1}, 0",
                 "xvori.b $xr8, $xr4, 0",
                 "xvldi $xr6, 0",
+                "xvori.b $xr7, $xr6, 0",
+                "bltu {k}, {t64}, 3f",
                 "2:",
+                "xvld $xr9, {src}, 0",
+                "xvld $xr10, {src}, 32",
+                "addi.d {src}, {src}, 64",
+                "addi.d {k}, {k}, -64",
+                lasx_sad_bu!(11, 9, 0),
+                lasx_sad_bu!(12, 10, 0),
+                ".if {COPY}",
+                "xvst $xr9, {dst}, 0",
+                "xvst $xr10, {dst}, 32",
+                "addi.d {dst}, {dst}, 64",
+                ".endif",
+                "xvadd.w $xr4, $xr4, $xr11",
+                "xvadd.w $xr6, $xr6, $xr8",
+                lasx_maddubs_w_h!(13, 9, 1, 16), // sum 32 uint8s to 16 shorts
+                lasx_maddubs_w_h!(14, 10, 2, 16), // sum 32 uint8s to 16 shorts
+                lasx_madd_w_h!(15, 13, 3), // sum 16 shorts to 8 uint32s
+                lasx_madd_w_h!(16, 14, 3), // sum 16 shorts to 8 uint32s
+                "xvadd.w $xr4, $xr12, $xr4",
+                "xvadd.w $xr5, $xr15, $xr5",
+                "xvadd.w $xr7, $xr16, $xr7",
+                "xvori.b $xr8, $xr4, 0",
+                "bgeu {k}, {t64}, 2b",
+                "3:",
+
+                "xvadd.w $xr5, $xr7, $xr5",
+                "xvslli.w $xr6, $xr6, 6",
+                "xvadd.w $xr5, $xr6, $xr5",
+                "xvldi $xr6, 0",
+
+                "bltu {k}, {t}, 5f",
+                /*
+                   vs1 = adler + sum(c[i])
+                   vs2 = sum2 + 32 vs1 + sum( (32-i+1) c[i] )
+                */
+                "4:",
                 "xvld $xr9, {src}, 0",
                 "addi.d {src}, {src}, 32",
                 "addi.d {k}, {k}, -32",
@@ -101,14 +138,12 @@ unsafe fn adler32_copy_impl<const COPY: bool>(mut adler: u32, mut dst: *mut u8, 
                 ".endif",
                 "xvadd.w $xr4, $xr4, $xr11",
                 "xvadd.w $xr6, $xr6, $xr8",
-                "xvmulwod.h.bu.b $xr12, $xr9, $xr1",
-                "xvmulwev.h.bu.b $xr13, $xr9, $xr1",
-                "xvsadd.h $xr12, $xr12, $xr13", // sum 32 uint8s to 16 shorts
-                "xvmulwev.w.h $xr13, $xr12, $xr3",
-                "xvmaddwod.w.h $xr13, $xr12, $xr3", // sum 16 shorts to 8 uint32s
+                lasx_maddubs_w_h!(12, 9, 2, 13), // sum 32 uint8s to 16 shorts
+                lasx_madd_w_h!(13, 12, 3), // sum 16 shorts to 8 uint32s
                 "xvadd.w $xr5, $xr13, $xr5",
                 "xvori.b $xr8, $xr4, 0",
-                "bgeu {k}, {t}, 2b",
+                "bgeu {k}, {t}, 4b",
+                "5:",
 
                 /* Defer the multiplication with 32 to outside of the loop */
                 "xvslli.w $xr6, $xr6, 5",
@@ -117,14 +152,17 @@ unsafe fn adler32_copy_impl<const COPY: bool>(mut adler: u32, mut dst: *mut u8, 
                 hsum256!("{adler1}", 5, 11, 12),
                 COPY = const COPY as i32,
                 dot2v = in(reg) &dot2v,
+                dot2v_0 = in(reg) &dot2v_0,
                 adler0 = inout(reg) adler0,
                 adler1 = inout(reg) adler1,
                 src = inout(reg) src,
                 dst = inout(reg) dst,
                 k = inout(reg) k => _,
                 t = in(reg) 32usize,
-                out("$xr0") _, out("$xr1") _, out("$xr3") _, out("$xr4") _, out("$xr5") _, out("$xr6") _, out("$xr8") _,
-                out("$xr9") _, out("$xr11") _, out("$xr12") _, out("$xr13") _,
+                t64 = in(reg) 64usize,
+                out("$xr0") _, out("$xr1") _, out("$xr2") _, out("$xr3") _, out("$xr4") _, out("$xr5") _, out("$xr6") _, out("$xr7") _,
+                out("$xr8") _, out("$xr9") _, out("$xr10") _, out("$xr11") _, out("$xr12") _, out("$xr13") _, out("$xr14") _,
+                out("$xr15") _, out("$xr16") _,
                 options(nostack),
             );
 
