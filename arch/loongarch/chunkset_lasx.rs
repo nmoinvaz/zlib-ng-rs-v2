@@ -80,12 +80,8 @@ unsafe fn GET_CHUNK_MAG(buf: *mut u8, chunk_rem: &mut u32, dist: u32) -> chunk_t
          * broadcasting the first vector register to both halves. This is _marginally_ faster than doing two separate
          * shuffles and combining the halves later */
         asm!(
-            "vrepli.b $vr1, 16",
-            "vrepli.b $vr2, 0",
-            lasx_set_si128!(1, 2), /* permute_xform */
             "xvld $xr3, {perm}, 0",
             "vld $vr0, {buf}, 0",
-            "xvadd.b $xr3, $xr3, $xr1",
             lasx_set_si128!(0, 0),
             lasx_shuffle_b!(0, 0, 3, 1, 2),
             "xvst $xr0, {ret}, 0",
