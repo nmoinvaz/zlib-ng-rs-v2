@@ -289,6 +289,12 @@ unsafe fn init_functable() -> c_int {
         ft.crc32 = crc32_armv8;
         ft.crc32_copy = crc32_copy_armv8;
     }
+    // ARM - PMULL EOR3
+    #[cfg(feature = "arm_pmull_eor3")]
+    if cf.arm.has_crc32 != 0 && cf.arm.has_pmull != 0 && cf.arm.has_eor3 != 0 {
+        ft.crc32 = crc32_armv8_pmull_eor3;
+        ft.crc32_copy = crc32_copy_armv8_pmull_eor3;
+    }
 
     // Power - VMX
     #[cfg(feature = "ppc_vmx")]
