@@ -151,22 +151,22 @@ macro_rules! inffast_tpl {
                 REFILL!();
                 here = *lcode.add((hold & lmask as u64) as usize);
                 Z_TOUCH!(here);
+                DROPBITS!(here.bits);
                 if here.op == 0 {
                     *out = here.val as c_uchar;
                     out = out.add(1);
-                    DROPBITS!(here.bits);
                     here = *lcode.add((hold & lmask as u64) as usize);
                     Z_TOUCH!(here);
+                    DROPBITS!(here.bits);
                     if here.op == 0 {
                         *out = here.val as c_uchar;
                         out = out.add(1);
-                        DROPBITS!(here.bits);
                         here = *lcode.add((hold & lmask as u64) as usize);
                         Z_TOUCH!(here);
+                        DROPBITS!(here.bits);
                     }
                 }
                 'dolen: loop {
-                    DROPBITS!(here.bits);
                     op = here.op as c_uint;
                     if op == 0 { /* literal */
                         Tracecv!(here.val >= 0x20 && here.val < 0x7f, "inflate:         literal '{}'\n", here.val as u8 as char);
@@ -311,6 +311,7 @@ macro_rules! inffast_tpl {
                     } else if op & 64 == 0 { /* 2nd level length code */
                         here = *lcode.add(here.val as usize + BITS!(op) as usize);
                         Z_TOUCH!(here);
+                        DROPBITS!(here.bits);
                         continue 'dolen;
                     } else if op & 32 != 0 { /* end-of-block */
                         Tracevv!("inflate:         end of block\n");
