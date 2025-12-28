@@ -11,7 +11,7 @@ use core::ffi::c_void;
 use core::ffi::c_char;
 #[cfg(all(any(target_os = "linux", target_os = "android"), target_arch = "arm"))]
 use core::ffi::CStr;
-#[cfg(any(target_vendor = "apple", all(target_os = "openbsd", target_arch = "aarch64", not(feature = "arm_auxv_has_crc32"))))]
+#[cfg(any(target_vendor = "apple", all(target_os = "openbsd", target_arch = "aarch64")))]
 use core::ptr::null_mut;
 
 #[cfg(any(target_os = "linux", target_os = "android"))]
@@ -32,8 +32,12 @@ const AT_HWCAP2: c_ulong = 26;
 const AT_HWCAP: c_int = 25;
 #[cfg(any(target_os = "freebsd", target_os = "openbsd"))]
 const AT_HWCAP2: c_int = 26;
+#[cfg(all(any(target_os = "linux", target_os = "android"), target_arch = "aarch64"))]
+const HWCAP_PMULL: c_ulong = 1 << 4;
 #[cfg(all(any(target_os = "linux", target_os = "android", target_os = "freebsd", target_os = "openbsd"), target_arch = "aarch64"))]
 const HWCAP_CRC32: c_ulong = 1 << 7;
+#[cfg(all(any(target_os = "linux", target_os = "android"), target_arch = "aarch64"))]
+const HWCAP_SHA3: c_ulong = 1 << 17;
 #[cfg(all(any(target_os = "linux", target_os = "android"), target_arch = "arm"))]
 const HWCAP_ARM_NEON: c_ulong = 1 << 12;
 #[cfg(all(any(target_os = "linux", target_os = "android", target_os = "freebsd", target_os = "openbsd"), target_arch = "arm"))]
@@ -47,6 +51,18 @@ const ID_AA64ISAR0_CRC32_BASE: u64 = 1 << 16;
 fn ID_AA64ISAR0_CRC32_VAL(x: u64) -> u64 {
     x & (0xf << 16)
 }
+#[cfg(all(target_os = "freebsd", target_arch = "aarch64"))]
+const ID_AA64ISAR0_AES_BASE: u64 = 1 << 4;
+#[cfg(all(target_os = "freebsd", target_arch = "aarch64"))]
+fn ID_AA64ISAR0_AES_VAL(x: u64) -> u64 {
+    x & (0xf << 4)
+}
+#[cfg(all(target_os = "freebsd", target_arch = "aarch64"))]
+const ID_AA64ISAR0_SHA3_BASE: u64 = 1 << 32;
+#[cfg(all(target_os = "freebsd", target_arch = "aarch64"))]
+fn ID_AA64ISAR0_SHA3_VAL(x: u64) -> u64 {
+    x & (0xf << 32)
+}
 
 #[cfg(all(target_os = "openbsd", target_arch = "aarch64"))]
 const CTL_MACHDEP: c_int = 7;
@@ -57,6 +73,18 @@ const ID_AA64ISAR0_CRC32_BASE: u64 = 1 << 16;
 #[cfg(all(target_os = "openbsd", target_arch = "aarch64"))]
 fn ID_AA64ISAR0_CRC32(x: u64) -> u64 {
     x & (0xf << 16)
+}
+#[cfg(all(target_os = "openbsd", target_arch = "aarch64"))]
+const ID_AA64ISAR0_AES_BASE: u64 = 1 << 4;
+#[cfg(all(target_os = "openbsd", target_arch = "aarch64"))]
+fn ID_AA64ISAR0_AES(x: u64) -> u64 {
+    x & (0xf << 4)
+}
+#[cfg(all(target_os = "openbsd", target_arch = "aarch64"))]
+const ID_AA64ISAR0_SHA3_IMPL: u64 = 1 << 32;
+#[cfg(all(target_os = "openbsd", target_arch = "aarch64"))]
+fn ID_AA64ISAR0_SHA3(x: u64) -> u64 {
+    x & (0xf << 32)
 }
 #[cfg(all(target_os = "openbsd", target_arch = "aarch64"))]
 unsafe extern "C" {
@@ -72,6 +100,8 @@ unsafe extern "C" {
 unsafe extern "system" {
     fn IsProcessorFeaturePresent(ProcessorFeature: u32) -> c_int;
 }
+#[cfg(windows)]
+const PF_ARM_V8_CRYPTO_INSTRUCTIONS_AVAILABLE: u32 = 30;
 #[cfg(windows)]
 const PF_ARM_V8_CRC32_INSTRUCTIONS_AVAILABLE: u32 = 31;
 
@@ -125,6 +155,93 @@ unsafe fn arm_has_crc32() -> c_int {
     return cfg!(feature = "arm_nocheck_crc32") as c_int;
 }
 
+unsafe fn arm_has_pmull() -> c_int {
+    #[cfg(all(any(target_os = "linux", target_os = "android"), target_arch = "aarch64"))]
+    return (getauxval(AT_HWCAP) & HWCAP_PMULL != 0) as c_int;
+    #[cfg(all(any(target_os = "linux", target_os = "android"), not(target_arch = "aarch64")))]
+    return 0;
+    #[cfg(all(target_os = "freebsd", target_arch = "aarch64"))]
+    {
+        /* Check for AES feature as PMULL is part of crypto extension */
+        let id_aa64isar0_el1: u64;
+        core::arch::asm!("mrs {}, id_aa64isar0_el1", out(reg) id_aa64isar0_el1);
+        return (std::env::var_os("QEMU_EMULATING").is_none() &&
+            ID_AA64ISAR0_AES_VAL(id_aa64isar0_el1) >= ID_AA64ISAR0_AES_BASE) as c_int;
+    }
+    #[cfg(all(target_os = "openbsd", target_arch = "aarch64"))]
+    {
+        let mut haspmull: c_int = 0;
+        let isar0_mib: [c_int; 2] = [CTL_MACHDEP, CPU_ID_AA64ISAR0];
+        let mut isar0: u64 = 0;
+        let mut len: usize = size_of_val(&isar0);
+        if sysctl(isar0_mib.as_ptr(), 2, &raw mut isar0 as *mut c_void, &mut len, null_mut(), 0) != -1 {
+            if ID_AA64ISAR0_AES(isar0) >= ID_AA64ISAR0_AES_BASE {
+                haspmull = 1;
+            }
+        }
+        return haspmull;
+    }
+    #[cfg(all(target_vendor = "apple", target_arch = "aarch64"))]
+    {
+        let mut haspmull: c_int = 0;
+        let mut size: usize = size_of_val(&haspmull);
+        return (sysctlbyname(c"hw.optional.arm.FEAT_PMULL".as_ptr(), &raw mut haspmull as *mut c_void, &mut size, null_mut(), 0) == 0 &&
+            haspmull == 1) as c_int;
+    }
+    #[cfg(all(target_vendor = "apple", not(target_arch = "aarch64")))]
+    return 0;
+    /* Windows checks for crypto/AES support */
+    #[cfg(windows)]
+    return IsProcessorFeaturePresent(PF_ARM_V8_CRYPTO_INSTRUCTIONS_AVAILABLE);
+    /* Compile-time check */
+    #[cfg(not(any(target_os = "linux", target_os = "android", all(any(target_os = "freebsd", target_os = "openbsd"), target_arch = "aarch64"), target_vendor = "apple", windows)))]
+    return cfg!(target_feature = "aes") as c_int;
+}
+
+unsafe fn arm_has_eor3() -> c_int {
+    #[cfg(all(any(target_os = "linux", target_os = "android"), target_arch = "aarch64"))]
+    return (getauxval(AT_HWCAP) & HWCAP_SHA3 != 0) as c_int;
+    #[cfg(all(any(target_os = "linux", target_os = "android"), not(target_arch = "aarch64")))]
+    return 0;
+    #[cfg(all(target_os = "freebsd", target_arch = "aarch64"))]
+    {
+        /* FreeBSD: check for SHA3 in id_aa64isar0_el1 */
+        let id_aa64isar0_el1: u64;
+        core::arch::asm!("mrs {}, id_aa64isar0_el1", out(reg) id_aa64isar0_el1);
+        return (std::env::var_os("QEMU_EMULATING").is_none() &&
+            ID_AA64ISAR0_SHA3_VAL(id_aa64isar0_el1) >= ID_AA64ISAR0_SHA3_BASE) as c_int;
+    }
+    #[cfg(all(target_os = "openbsd", target_arch = "aarch64"))]
+    {
+        let mut haseor3: c_int = 0;
+        let isar0_mib: [c_int; 2] = [CTL_MACHDEP, CPU_ID_AA64ISAR0];
+        let mut isar0: u64 = 0;
+        let mut len: usize = size_of_val(&isar0);
+        if sysctl(isar0_mib.as_ptr(), 2, &raw mut isar0 as *mut c_void, &mut len, null_mut(), 0) != -1 {
+            if ID_AA64ISAR0_SHA3(isar0) >= ID_AA64ISAR0_SHA3_IMPL {
+                haseor3 = 1;
+            }
+        }
+        return haseor3;
+    }
+    /* All Apple Silicon (M1+) has SHA3/EOR3 support */
+    #[cfg(all(target_vendor = "apple", target_arch = "aarch64"))]
+    {
+        let mut hassha3: c_int = 0;
+        let mut size: usize = size_of_val(&hassha3);
+        return (sysctlbyname(c"hw.optional.armv8_2_sha3".as_ptr(), &raw mut hassha3 as *mut c_void, &mut size, null_mut(), 0) == 0 &&
+            hassha3 == 1) as c_int;
+    }
+    #[cfg(all(target_vendor = "apple", not(target_arch = "aarch64")))]
+    return 0;
+    /* Windows: No direct API for SHA3, return 0 for now */
+    #[cfg(windows)]
+    return 0;
+    /* Compile-time check */
+    #[cfg(not(any(target_os = "linux", target_os = "android", all(any(target_os = "freebsd", target_os = "openbsd"), target_arch = "aarch64"), target_vendor = "apple", windows)))]
+    return cfg!(target_feature = "sha3") as c_int;
+}
+
 /* AArch64 has neon. */
 #[cfg(not(any(target_arch = "aarch64", target_arch = "arm64ec")))]
 #[inline]
@@ -169,6 +286,8 @@ pub struct arm_cpu_features {
     pub has_simd: c_int,
     pub has_neon: c_int,
     pub has_crc32: c_int,
+    pub has_pmull: c_int,
+    pub has_eor3: c_int,
 }
 
 pub unsafe fn arm_check_features(features: *mut arm_cpu_features) {
@@ -183,4 +302,6 @@ pub unsafe fn arm_check_features(features: *mut arm_cpu_features) {
         (*features).has_neon = arm_has_neon();
     }
     (*features).has_crc32 = arm_has_crc32();
+    (*features).has_pmull = arm_has_pmull();
+    (*features).has_eor3 = arm_has_eor3();
 }

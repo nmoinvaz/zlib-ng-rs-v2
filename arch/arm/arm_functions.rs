@@ -16,6 +16,8 @@ pub use crate::compare256_neon::longest_match_slow_neon;
 pub use crate::slide_hash_neon::slide_hash_neon;
 #[cfg(feature = "arm_crc32")]
 pub use crate::crc32_armv8::{crc32_armv8, crc32_copy_armv8};
+#[cfg(feature = "arm_pmull_eor3")]
+pub use crate::crc32_armv8_pmull_eor3::{crc32_armv8_pmull_eor3, crc32_copy_armv8_pmull_eor3};
 #[cfg(feature = "arm_simd")]
 pub use crate::slide_hash_armv6::slide_hash_armv6;
 
@@ -48,6 +50,12 @@ pub const native: crate::generic_functions::native_s = {
     {
         ft.crc32 = crc32_armv8;
         ft.crc32_copy = crc32_copy_armv8;
+    }
+    // ARM - PMULL EOR3
+    #[cfg(all(feature = "arm_pmull_eor3", target_feature = "crc", target_feature = "aes", target_feature = "sha3"))]
+    {
+        ft.crc32 = crc32_armv8_pmull_eor3;
+        ft.crc32_copy = crc32_copy_armv8_pmull_eor3;
     }
     ft
 };
