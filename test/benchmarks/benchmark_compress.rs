@@ -17,7 +17,7 @@ unsafe extern "C" {
     fn free(ptr: *mut c_void);
 }
 
-const MAX_SIZE: usize = 32 * 1024;
+const MAX_SIZE: usize = 64 * 1024;
 
 struct compress_bench {
     inbuff: *mut u8,
@@ -71,7 +71,7 @@ impl compress_bench {
 
 macro_rules! BENCHMARK_COMPRESS {
     ($list:expr, $name:ident) => {
-        BENCHMARK_F!($list, compress_bench, $name, (), true, vec![1, 8, 16, 32, 64, 512, 4 << 10, 32 << 10])
+        BENCHMARK_F!($list, compress_bench, $name, (), true, vec![1, 16, 48, 256, 1 << 10, 4 << 10, 16 << 10, 64 << 10])
     };
 }
 
