@@ -148,6 +148,9 @@ pub mod crc32;
 #[cfg(feature = "arm_crc32")]
 #[path = "arch/arm/crc32_armv8.rs"]
 mod crc32_armv8;
+#[cfg(feature = "arm_pmull_eor3")]
+#[path = "arch/arm/crc32_armv8_pmull_eor3.rs"]
+mod crc32_armv8_pmull_eor3;
 #[path = "arch/generic/crc32_braid_c.rs"]
 mod crc32_braid_c;
 mod crc32_braid_comb;
