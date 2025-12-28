@@ -71,6 +71,8 @@ pub fn register(list: &mut Vec<Benchmark>) {
         BENCHMARK_CRC32!(list, chorba_sse41, crc32_chorba_sse41, test_cpu_features.x86.has_sse41);
         #[cfg(feature = "arm_crc32")]
         BENCHMARK_CRC32!(list, armv8, crc32_armv8, test_cpu_features.arm.has_crc32);
+        #[cfg(feature = "arm_pmull_eor3")]
+        BENCHMARK_CRC32!(list, armv8_pmull_eor3, crc32_armv8_pmull_eor3, (test_cpu_features.arm.has_crc32 != 0 && test_cpu_features.arm.has_pmull != 0 && test_cpu_features.arm.has_eor3 != 0) as i32);
         #[cfg(feature = "riscv_crc32_zbc")]
         BENCHMARK_CRC32!(list, riscv, crc32_riscv64_zbc, test_cpu_features.riscv.has_zbc);
         #[cfg(feature = "power8_vsx_crc32")]

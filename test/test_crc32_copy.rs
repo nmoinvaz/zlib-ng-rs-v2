@@ -66,6 +66,9 @@ TEST_CRC32_COPY!(chorba_sse41, crc32_copy_chorba_sse41, test_cpu_features.x86.ha
 #[cfg(feature = "arm_crc32")]
 TEST_CRC32_COPY!(armv8, crc32_copy_armv8, test_cpu_features.arm.has_crc32);
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
+#[cfg(feature = "arm_pmull_eor3")]
+TEST_CRC32_COPY!(armv8_pmull_eor3, crc32_copy_armv8_pmull_eor3, (test_cpu_features.arm.has_crc32 != 0 && test_cpu_features.arm.has_pmull != 0 && test_cpu_features.arm.has_eor3 != 0) as i32);
+#[cfg(not(feature = "disable_runtime_cpu_detection"))]
 #[cfg(feature = "loongarch_crc")]
 TEST_CRC32_COPY!(loongarch, crc32_copy_loongarch64, test_cpu_features.loongarch.has_crc);
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
