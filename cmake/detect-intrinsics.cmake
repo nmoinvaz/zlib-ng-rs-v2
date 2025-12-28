@@ -8,6 +8,11 @@ macro(check_armv8_compiler_flag)
     check_target_feature(crc HAVE_ARMV8_INTRIN)
 endmacro()
 
+macro(check_armv8_pmull_eor3_compiler_flag)
+    # Check whether compiler supports ARMv8 PMULL + EOR3 intrinsics
+    check_target_feature(aes,sha3 HAVE_ARMV8_PMULL_EOR3_INTRIN)
+endmacro()
+
 macro(check_armv6_compiler_flag)
     # Check whether compiler supports ARMv6 inline asm
     check_target_feature(v6 HAVE_ARMV6_INLINE_ASM)
