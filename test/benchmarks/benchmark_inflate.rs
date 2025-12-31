@@ -46,7 +46,7 @@ impl Fixture for inflate {
 
         // Initialize input buffer with highly compressible data, interspersed
         // with small amounts of random data and 3-byte matches.
-        this.inbuff = gen_compressible_data(MAX_SIZE as c_int);
+        this.inbuff = gen_compressible_data(MAX_SIZE);
         if this.inbuff.is_null() {
             free(this.outbuff as _);
             this.outbuff = null_mut();
