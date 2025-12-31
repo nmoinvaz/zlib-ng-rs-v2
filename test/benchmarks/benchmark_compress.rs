@@ -5,7 +5,7 @@
 
 use crate::compressible_data_p::gen_compressible_data;
 use crate::{Benchmark, Fixture, State};
-use std::ffi::{c_int, c_void};
+use std::ffi::c_void;
 use std::hint::black_box;
 use std::process::abort;
 use std::ptr::null_mut;
@@ -35,7 +35,7 @@ impl Fixture for compress_bench {
 
         // Initialize input buffer with highly compressible data, interspersed
         // with small amounts of random data and 3-byte matches.
-        this.inbuff = gen_compressible_data(MAX_SIZE as c_int);
+        this.inbuff = gen_compressible_data(MAX_SIZE);
         if this.inbuff.is_null() {
             free(this.outbuff as _);
             this.outbuff = null_mut();

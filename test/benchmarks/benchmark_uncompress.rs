@@ -5,7 +5,7 @@
 
 use crate::compressible_data_p::gen_compressible_data;
 use crate::{Benchmark, Fixture, State};
-use std::ffi::{c_int, c_void};
+use std::ffi::c_void;
 use std::process::abort;
 use std::ptr::null_mut;
 use z::zbuild::z_uintmax_t;
@@ -45,7 +45,7 @@ impl Fixture for uncompress_bench {
 
         // Initialize input buffer with highly compressible data, interspersed
         // with small amounts of random data and 3-byte matches.
-        this.inbuff = gen_compressible_data(MAX_SIZE as c_int);
+        this.inbuff = gen_compressible_data(MAX_SIZE);
         if this.inbuff.is_null() {
             free(this.outbuff as _);
             this.outbuff = null_mut();
