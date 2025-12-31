@@ -79,10 +79,8 @@ pub fn register(list: &mut Vec<Benchmark>) {
         BENCHMARK_CRC32!(list, power8, crc32_power8, test_cpu_features.power.has_arch_2_07);
         #[cfg(feature = "s390_crc32_vx")]
         BENCHMARK_CRC32!(list, vx, crc32_s390_vx, test_cpu_features.s390.has_vx);
-        /* CRC32 fold does a memory copy while hashing */
         #[cfg(feature = "x86_pclmulqdq_crc")]
         BENCHMARK_CRC32!(list, pclmulqdq, crc32_pclmulqdq, test_cpu_features.x86.has_pclmulqdq);
-        /* CRC32 fold does a memory copy while hashing */
         #[cfg(feature = "x86_vpclmulqdq_crc")]
         BENCHMARK_CRC32!(list, vpclmulqdq, crc32_vpclmulqdq, (test_cpu_features.x86.has_pclmulqdq != 0 && test_cpu_features.x86.has_avx512_common != 0 && test_cpu_features.x86.has_vpclmulqdq != 0) as i32);
         #[cfg(feature = "loongarch_crc")]
