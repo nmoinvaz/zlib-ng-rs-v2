@@ -154,7 +154,7 @@ unsafe fn vmx_accum32(s: &mut aligned16<[u32; 16]>, mut buf: *const u8, len: usi
     );
 }
 
-#[inline]
+#[inline(always)]
 unsafe fn adler32_impl(mut adler: u32, buf: *const u8, len: usize) -> u32 {
     let sum2: u32;
     let mut pair: aligned16<[u32; 16]> = aligned16([0; 16]);
