@@ -123,7 +123,7 @@ unsafe fn vec_sum_chunks(
     buf
 }
 
-#[inline]
+#[inline(always)]
 unsafe fn adler32_impl(adler: u32, mut buf: *const u8, mut len: usize) -> u32 {
     let mut s1: u32 = adler & 0xffff;
     let mut s2: u32 = (adler >> 16) & 0xffff;
