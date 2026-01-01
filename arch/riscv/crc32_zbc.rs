@@ -32,7 +32,7 @@ unsafe fn clmulh(a: u64, b: u64) -> u64 {
     res
 }
 
-#[inline]
+#[inline(always)]
 unsafe fn crc32_clmul_impl(crc: u64, buf: *const u8, mut len: u64) -> u32 {
     let mut buf64: *const u64 = buf as *const u64;
     let mut low: u64 = buf64.read_unaligned() ^ crc;
