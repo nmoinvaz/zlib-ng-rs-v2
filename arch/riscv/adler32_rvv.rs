@@ -9,7 +9,7 @@ use crate::zbuild::UNLIKELY;
 use core::arch::asm;
 use core::ptr::null_mut;
 
-#[inline]
+#[inline(always)]
 unsafe fn adler32_copy_impl<const COPY: bool>(mut adler: u32, mut dst: *mut u8, mut src: *const u8, len: usize) -> u32 {
     /* split Adler-32 into component sums */
     let mut sum2: u32 = (adler >> 16) & 0xffff;
