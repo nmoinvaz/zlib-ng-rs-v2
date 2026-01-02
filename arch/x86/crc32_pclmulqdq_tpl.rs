@@ -281,7 +281,7 @@ macro_rules! crc32_pclmulqdq_tpl {
             let mut x_tmp0: __m128i = _mm_clmulepi64_si128::<0x00>(*xmm_crc3, barrett_k);
             let mut x_tmp1: __m128i = _mm_clmulepi64_si128::<0x10>(x_tmp0, barrett_k);
 
-            x_tmp1 = _mm_and_si128(x_tmp1, _mm_setr_epi32(0, 0, !0, 0));
+            x_tmp1 = _mm_blend_epi16::<0xcf>(x_tmp1, _mm_setzero_si128());
             x_tmp0 = _mm_xor_si128(x_tmp1, *xmm_crc3);
 
             let x_res_a: __m128i = _mm_clmulepi64_si128::<0x01>(x_tmp0, barrett_k);
