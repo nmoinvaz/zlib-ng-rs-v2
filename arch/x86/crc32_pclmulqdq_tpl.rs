@@ -260,7 +260,7 @@ macro_rules! crc32_pclmulqdq_tpl {
 
         #[inline]
         $(#[$target])*
-        fn fold_final(xmm_crc0: &mut __m128i, xmm_crc1: &mut __m128i, xmm_crc2: &mut __m128i, xmm_crc3: &mut __m128i) -> u32 {
+        unsafe fn fold_final(xmm_crc0: &mut __m128i, xmm_crc1: &mut __m128i, xmm_crc2: &mut __m128i, xmm_crc3: &mut __m128i) -> u32 {
             let k12: __m128i = _mm_set_epi32(0x00000001, 0x751997d0, 0x00000000, 0xccaa009e_u32 as i32);
             let barrett_k: __m128i = _mm_set_epi32(0x00000001, 0xdb710640_u32 as i32, 0xb4e5b025_u32 as i32, 0xf7011641_u32 as i32);
 
@@ -281,7 +281,7 @@ macro_rules! crc32_pclmulqdq_tpl {
             let mut x_tmp0: __m128i = _mm_clmulepi64_si128::<0x00>(*xmm_crc3, barrett_k);
             let mut x_tmp1: __m128i = _mm_clmulepi64_si128::<0x10>(x_tmp0, barrett_k);
 
-            x_tmp1 = _mm_and_si128(x_tmp1, _mm_setr_epi32(0, 0, !0, 0));
+            x_tmp1 = _mm_blend_epi16::<0xcf>(x_tmp1, _mm_setzero_si128());
             x_tmp0 = _mm_xor_si128(x_tmp1, *xmm_crc3);
 
             let x_res_a: __m128i = _mm_clmulepi64_si128::<0x01>(x_tmp0, barrett_k);
