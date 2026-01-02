@@ -26,11 +26,9 @@ macro_rules! crc32_pclmulqdq_tpl {
         use core::arch::x86::*;
         #[cfg(target_arch = "x86_64")]
         use core::arch::x86_64::*;
-        use core::ffi::{c_uchar, c_uint};
+        use core::ffi::c_uchar;
         use core::ptr::copy_nonoverlapping;
 
-        #[repr(C, align(32))]
-        struct aligned32<T>(T);
         #[repr(C, align(16))]
         struct aligned16<T>(T);
 
@@ -175,24 +173,6 @@ macro_rules! crc32_pclmulqdq_tpl {
             *zmm_crc3 = _mm512_ternarylogic_epi32(z_low3, z_high3, zmm_t3, 0x96);
         }
 
-        static pshufb_shf_table: aligned32<[c_uint; 60]> = aligned32([
-            0x84838281,0x88878685,0x8c8b8a89,0x008f8e8d, /* shl 15 (16 - 1)/shr1 */
-            0x85848382,0x89888786,0x8d8c8b8a,0x01008f8e, /* shl 14 (16 - 3)/shr2 */
-            0x86858483,0x8a898887,0x8e8d8c8b,0x0201008f, /* shl 13 (16 - 4)/shr3 */
-            0x87868584,0x8b8a8988,0x8f8e8d8c,0x03020100, /* shl 12 (16 - 4)/shr4 */
-            0x88878685,0x8c8b8a89,0x008f8e8d,0x04030201, /* shl 11 (16 - 5)/shr5 */
-            0x89888786,0x8d8c8b8a,0x01008f8e,0x05040302, /* shl 10 (16 - 6)/shr6 */
-            0x8a898887,0x8e8d8c8b,0x0201008f,0x06050403, /* shl  9 (16 - 7)/shr7 */
-            0x8b8a8988,0x8f8e8d8c,0x03020100,0x07060504, /* shl  8 (16 - 8)/shr8 */
-            0x8c8b8a89,0x008f8e8d,0x04030201,0x08070605, /* shl  7 (16 - 9)/shr9 */
-            0x8d8c8b8a,0x01008f8e,0x05040302,0x09080706, /* shl  6 (16 -10)/shr10*/
-            0x8e8d8c8b,0x0201008f,0x06050403,0x0a090807, /* shl  5 (16 -11)/shr11*/
-            0x8f8e8d8c,0x03020100,0x07060504,0x0b0a0908, /* shl  4 (16 -12)/shr12*/
-            0x008f8e8d,0x04030201,0x08070605,0x0c0b0a09, /* shl  3 (16 -13)/shr13*/
-            0x01008f8e,0x05040302,0x09080706,0x0d0c0b0a, /* shl  2 (16 -14)/shr14*/
-            0x0201008f,0x06050403,0x0a090807,0x0e0d0c0b  /* shl  1 (16 -15)/shr15*/
-        ]);
-
         #[inline]
         $(#[$target])*
         unsafe fn partial_fold(
@@ -205,6 +185,7 @@ macro_rules! crc32_pclmulqdq_tpl {
             xmm_fold4: __m128i,
         ) {
             let xmm_mask3: __m128i = _mm_set1_epi32(0x80808080_u32 as i32);
+            let xmm_seq: __m128i = _mm_setr_epi8(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15);
 
             let xmm_shl: __m128i;
             let xmm_shr: __m128i;
@@ -214,7 +195,7 @@ macro_rules! crc32_pclmulqdq_tpl {
             let mut xmm_a0_0: __m128i;
             let xmm_a0_1: __m128i;
 
-            xmm_shl = _mm_load_si128((&raw const pshufb_shf_table.0 as *const c_uint).add(4 * (len - 1)) as *const __m128i);
+            xmm_shl = _mm_add_epi8(xmm_seq, _mm_set1_epi8(len.wrapping_sub(16) as i8));
             xmm_shr = _mm_xor_si128(xmm_shl, xmm_mask3);
 
             xmm_a0_0 = _mm_shuffle_epi8(*xmm_crc0, xmm_shl);
