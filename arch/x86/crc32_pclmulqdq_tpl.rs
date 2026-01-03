@@ -382,7 +382,8 @@ macro_rules! crc32_pclmulqdq_tpl {
              * the stream at the following offsets: 6, 9, 10, 16, 20, 22,
              * 24, 25, 27, 28, 30, 31, 32 - this is detailed in the paper
              * as "generator_64_bits_unrolled_8" */
-            while (!COPY || cfg!(any($X86_VPCLMULQDQ, target_feature = "avx512vl"))) && len >= 512 + 64 + 16 * 8 {
+            #[cfg(not($X86_VPCLMULQDQ))]
+            while (!COPY || cfg!(target_feature = "avx512vl")) && len >= 512 + 64 + 16 * 8 {
                 let chorba8: __m128i = _mm_load_si128(src as *const __m128i);
                 let chorba7: __m128i = _mm_load_si128((src as *const __m128i).add(1));
                 let chorba6: __m128i = _mm_load_si128((src as *const __m128i).add(2));
