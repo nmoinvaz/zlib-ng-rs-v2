@@ -1445,7 +1445,7 @@ pub unsafe fn crc32_chorba_small_nondestructive_32bit(mut crc: u32, buf: *const 
 
 pub unsafe fn crc32_chorba(crc: u32, buf: *const u8, mut len: usize) -> u32 {
     let aligned_buf: *const u64;
-    let mut c: u32 = !crc & 0xffffffff;
+    let mut c: u32 = !crc;
     let align_diff: usize = ALIGN_DIFF!(buf, 8);
 
     if len > align_diff + CHORBA_SMALL_THRESHOLD {
@@ -1469,7 +1469,7 @@ pub unsafe fn crc32_chorba(crc: u32, buf: *const u8, mut len: usize) -> u32 {
     }
 
     /* Return the CRC, post-conditioned. */
-    c ^ 0xffffffff
+    !c
 }
 
 pub unsafe fn crc32_copy_chorba(mut crc: u32, dst: *mut u8, src: *const u8, len: usize) -> u32 {

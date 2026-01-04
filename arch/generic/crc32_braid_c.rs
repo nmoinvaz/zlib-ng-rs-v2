@@ -129,17 +129,11 @@ pub unsafe fn crc32_braid_internal(mut c: u32, mut buf: *const u8, mut len: usiz
         CRC_DO1!(c, buf);
     }
 
-    /* Return the CRC, post-conditioned. */
     c
 }
 
-pub unsafe fn crc32_braid(mut crc: u32, buf: *const u8, len: usize) -> u32 {
-    crc = !crc & 0xffffffff;
-
-    crc = crc32_braid_internal(crc, buf, len);
-
-    /* Return the CRC, post-conditioned. */
-    crc ^ 0xffffffff
+pub unsafe fn crc32_braid(crc: u32, buf: *const u8, len: usize) -> u32 {
+    !crc32_braid_internal(!crc, buf, len)
 }
 
 pub unsafe fn crc32_copy_braid(mut crc: u32, dst: *mut u8, src: *const u8, len: usize) -> u32 {
