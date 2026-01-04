@@ -121,6 +121,13 @@ macro_rules! HINT_ALIGNED_4096 {
     ($p:expr) => { HINT_ALIGNED!($p, 4096) };
 }
 
+/* Number of bytes needed to align ptr to the next alignment boundary */
+macro_rules! ALIGN_DIFF {
+    ($ptr:expr, $align:expr) => {
+        ($align as usize - ($ptr as usize & ($align as usize - 1))) & ($align as usize - 1)
+    };
+}
+
 /* PADSZ returns needed bytes to pad bpos to pad size
  * PAD_NN calculates pad size and adds it to bpos, returning the result.
  * All take an integer as bpos input, PADSZ also a pointer.
