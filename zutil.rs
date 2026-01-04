@@ -230,7 +230,8 @@ pub unsafe extern "C" fn zcfree(opaque: *mut c_void, ptr: *mut c_void) {
 pub unsafe fn zng_alloc_aligned(size: c_uint, align: c_uint) -> *mut c_void {
     let mut return_ptr: usize;
     let original_ptr: usize;
-    let (alloc_size, align_diff): (u32, u32);
+    let align_diff: usize;
+    let alloc_size: u32;
     let ptr: *mut c_void;
 
     /* Allocate enough memory for proper alignment and to store the original memory pointer */
@@ -241,9 +242,9 @@ pub unsafe fn zng_alloc_aligned(size: c_uint, align: c_uint) -> *mut c_void {
     }
 
     /* Calculate return pointer address with space enough to store original pointer */
-    align_diff = align - (ptr as usize % align as usize) as u32;
-    return_ptr = ptr as usize + align_diff as usize;
-    if (align_diff as usize) < size_of::<*mut c_void>() {
+    align_diff = ALIGN_DIFF!(ptr, align);
+    return_ptr = ptr as usize + align_diff;
+    if align_diff < size_of::<*mut c_void>() {
         return_ptr += align as usize;
     }
 

@@ -64,7 +64,7 @@ pub unsafe fn crc32_power8(mut crc: u32, mut p: *const c_uchar, _len: usize) -> 
         }
 
         if p as c_ulong & VMX_ALIGN_MASK != 0 {
-            prealign = (VMX_ALIGN - (p as c_ulong & VMX_ALIGN_MASK)) as c_uint;
+            prealign = ALIGN_DIFF!(p, VMX_ALIGN) as c_uint;
             crc = crc32_align(crc, p, prealign as c_ulong);
             len -= prealign as c_ulong;
             p = p.add(prealign as usize);
