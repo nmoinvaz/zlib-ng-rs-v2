@@ -884,7 +884,7 @@ pub unsafe fn chorba_small_nondestructive_sse2(mut crc: u32, buf: *const u64, le
 #[target_feature(enable = "sse2")]
 pub unsafe fn crc32_chorba_sse2(crc: u32, buf: *const u8, mut len: usize) -> u32 {
     let aligned_buf: *const u64;
-    let mut c: u32 = !crc & 0xffffffff;
+    let mut c: u32 = !crc;
     let align_diff: usize = ALIGN_DIFF!(buf, 16);
 
     if len > align_diff + CHORBA_SMALL_THRESHOLD_64BIT {
@@ -911,7 +911,7 @@ pub unsafe fn crc32_chorba_sse2(crc: u32, buf: *const u8, mut len: usize) -> u32
     }
 
     /* Return the CRC, post-conditioned. */
-    c ^ 0xffffffff
+    !c
 }
 
 #[target_feature(enable = "sse2")]
