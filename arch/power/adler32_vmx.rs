@@ -160,7 +160,6 @@ unsafe fn adler32_impl(mut adler: u32, buf: *const u8, len: usize) -> u32 {
     let mut pair: aligned16<[u32; 16]> = aligned16([0; 16]);
     let mut n: c_int = NMAX as c_int;
     let mut done: c_uint = 0;
-    let mut i: c_uint;
 
     /* Split Adler-32 into component sums, it can be supplied by
      * the caller sites (e.g. in a PNG file).
@@ -186,34 +185,28 @@ unsafe fn adler32_impl(mut adler: u32, buf: *const u8, len: usize) -> u32 {
     }
 
     // Align buffer
-    let mut al: c_uint = 0;
-    if buf as usize & 0xf != 0 {
-        al = 16 - (buf as usize & 0xf) as c_uint;
-        if al as usize > len {
-            al = len as c_uint;
-        }
-        vmx_handle_head_or_tail(&mut pair.0, buf, al as usize);
-
-        done += al;
+    let align_len: usize = MIN!(ALIGN_DIFF!(buf, 16), len);
+    if align_len != 0 {
+        vmx_handle_head_or_tail(&mut pair.0, buf, align_len);
+        done += align_len as c_uint;
         /* Rather than rebasing, we can reduce the max sums for the
          * first round only */
-        n -= al as c_int;
+        n -= align_len as c_int;
     }
-    i = al;
-    while (i as usize) < len {
-        let remaining: c_int = (len - i as usize) as c_int;
-        n = MIN!(remaining, if i == al { n } else { NMAX as c_int });
-
+    let mut i: usize = align_len;
+    while i < len {
+        let remaining: c_int = (len - i) as c_int;
+        n = MIN!(remaining, if i == align_len { n } else { NMAX as c_int });
         if n < 16 {
             break;
         }
 
-        vmx_accum32(&mut pair, buf.add(i as usize), n as usize / 16);
+        vmx_accum32(&mut pair, buf.add(i), n as usize / 16);
         pair.0[0] %= BASE;
         pair.0[1] %= BASE;
 
         done = done.wrapping_add((n / 16) as c_uint * 16);
-        i = i.wrapping_add(n as c_uint);
+        i += n as usize;
     }
 
     /* Handle the tail elements. */

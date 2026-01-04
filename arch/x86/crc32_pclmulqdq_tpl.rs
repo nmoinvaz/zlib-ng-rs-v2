@@ -441,11 +441,11 @@ macro_rules! crc32_pclmulqdq_tpl {
             let mut copy_len: usize = len;
             if len >= 16 {
                 /* Calculate 16-byte alignment offset */
-                let algn_diff: c_uint = ((16 - (src as usize & 0xF)) & 0xF) as c_uint;
+                let align_diff: usize = ALIGN_DIFF!(src, 16);
 
                 /* If total length is less than (alignment bytes + 16), use the faster small method.
                  * Handles both initially small buffers and cases where alignment would leave < 16 bytes */
-                copy_len = if len < algn_diff as usize + 16 { len } else { algn_diff as usize };
+                copy_len = if len < align_diff + 16 { len } else { align_diff };
             }
 
             if copy_len > 0 {

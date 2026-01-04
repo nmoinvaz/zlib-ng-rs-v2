@@ -885,14 +885,14 @@ pub unsafe fn chorba_small_nondestructive_sse2(mut crc: u32, buf: *const u64, le
 pub unsafe fn crc32_chorba_sse2(crc: u32, buf: *const u8, mut len: usize) -> u32 {
     let aligned_buf: *const u64;
     let mut c: u32 = !crc & 0xffffffff;
-    let algn_diff: usize = 16_usize.wrapping_sub(buf as usize & 15) & 15;
+    let align_diff: usize = ALIGN_DIFF!(buf, 16);
 
-    if len > algn_diff + CHORBA_SMALL_THRESHOLD_64BIT {
-        if algn_diff != 0 {
-            c = crc32_braid_internal(c, buf, algn_diff);
-            len -= algn_diff;
+    if len > align_diff + CHORBA_SMALL_THRESHOLD_64BIT {
+        if align_diff != 0 {
+            c = crc32_braid_internal(c, buf, align_diff);
+            len -= align_diff;
         }
-        aligned_buf = buf.add(algn_diff) as *const u64;
+        aligned_buf = buf.add(align_diff) as *const u64;
         #[cfg(not(feature = "without_chorba"))]
         let large: bool = len > CHORBA_LARGE_THRESHOLD;
         #[cfg(feature = "without_chorba")]
