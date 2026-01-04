@@ -382,7 +382,7 @@ macro_rules! crc32_pclmulqdq_tpl {
 
         #[inline]
         unsafe fn crc32_copy_small<const COPY: bool>(crc: u32, mut dst: *mut u8, mut buf: *const u8, mut len: usize) -> u32 {
-            let mut c: u32 = !crc & 0xffffffff;
+            let mut c: u32 = !crc;
 
             while len != 0 {
                 len -= 1;
@@ -393,7 +393,7 @@ macro_rules! crc32_pclmulqdq_tpl {
                 CRC_DO1!(c, buf);
             }
 
-            c ^ 0xffffffff
+            !c
         }
 
         #[inline]
