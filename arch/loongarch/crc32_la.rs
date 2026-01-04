@@ -23,12 +23,7 @@ crc_w!(__crc_w_w_w, "crc.w.w.w", u32);
 crc_w!(__crc_w_d_w, "crc.w.d.w", u64);
 
 pub unsafe fn crc32_loongarch64(crc: u32, mut buf: *const u8, mut len: usize) -> u32 {
-    let mut c: u32;
-    let mut buf2: u16;
-    let mut buf4: u32;
-    let mut buf8: u64;
-
-    c = !crc;
+    let mut c: u32 = !crc;
 
     if UNLIKELY(len == 1) {
         c = __crc_w_b_w(*buf as i8, c);
@@ -44,36 +39,31 @@ pub unsafe fn crc32_loongarch64(crc: u32, mut buf: *const u8, mut len: usize) ->
         }
 
         if len >= size_of::<u16>() && (buf as usize & (size_of::<u32>() - 1)) != 0 {
-            buf2 = *(buf as *const u16);
-            c = __crc_w_h_w(buf2, c);
+            c = __crc_w_h_w(*(buf as *const u16), c);
             buf = buf.add(size_of::<u16>());
             len -= size_of::<u16>();
         }
 
         if len >= size_of::<u32>() && (buf as usize & (size_of::<u64>() - 1)) != 0 {
-            buf4 = *(buf as *const u32);
-            c = __crc_w_w_w(buf4, c);
+            c = __crc_w_w_w(*(buf as *const u32), c);
             buf = buf.add(size_of::<u32>());
             len -= size_of::<u32>();
         }
     }
 
     while len >= size_of::<u64>() {
-        buf8 = *(buf as *const u64);
-        c = __crc_w_d_w(buf8, c);
+        c = __crc_w_d_w(*(buf as *const u64), c);
         buf = buf.add(size_of::<u64>());
         len -= size_of::<u64>();
     }
 
     if len & size_of::<u32>() != 0 {
-        buf4 = *(buf as *const u32);
-        c = __crc_w_w_w(buf4, c);
+        c = __crc_w_w_w(*(buf as *const u32), c);
         buf = buf.add(size_of::<u32>());
     }
 
     if len & size_of::<u16>() != 0 {
-        buf2 = *(buf as *const u16);
-        c = __crc_w_h_w(buf2, c);
+        c = __crc_w_h_w(*(buf as *const u16), c);
         buf = buf.add(size_of::<u16>());
     }
 
