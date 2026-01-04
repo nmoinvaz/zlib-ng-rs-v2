@@ -31,43 +31,44 @@ pub unsafe fn crc32_loongarch64(crc: u32, mut buf: *const u8, mut len: usize) ->
         return c;
     }
 
-    if buf as usize & (size_of::<u64>() - 1) != 0 {
-        if len != 0 && (buf as usize & 1) != 0 {
+    let align_diff: usize = ALIGN_DIFF!(buf, 8);
+    if align_diff != 0 {
+        if len != 0 && (align_diff & 1) != 0 {
             c = __crc_w_b_w(*buf as i8, c);
             buf = buf.add(1);
             len -= 1;
         }
 
-        if len >= size_of::<u16>() && (buf as usize & (size_of::<u32>() - 1)) != 0 {
+        if len >= 2 && (align_diff & 2) != 0 {
             c = __crc_w_h_w(*(buf as *const u16), c);
-            buf = buf.add(size_of::<u16>());
-            len -= size_of::<u16>();
+            buf = buf.add(2);
+            len -= 2;
         }
 
-        if len >= size_of::<u32>() && (buf as usize & (size_of::<u64>() - 1)) != 0 {
+        if len >= 4 && (align_diff & 4) != 0 {
             c = __crc_w_w_w(*(buf as *const u32), c);
-            buf = buf.add(size_of::<u32>());
-            len -= size_of::<u32>();
+            buf = buf.add(4);
+            len -= 4;
         }
     }
 
-    while len >= size_of::<u64>() {
+    while len >= 8 {
         c = __crc_w_d_w(*(buf as *const u64), c);
-        buf = buf.add(size_of::<u64>());
-        len -= size_of::<u64>();
+        buf = buf.add(8);
+        len -= 8;
     }
 
-    if len & size_of::<u32>() != 0 {
+    if len & 4 != 0 {
         c = __crc_w_w_w(*(buf as *const u32), c);
-        buf = buf.add(size_of::<u32>());
+        buf = buf.add(4);
     }
 
-    if len & size_of::<u16>() != 0 {
+    if len & 2 != 0 {
         c = __crc_w_h_w(*(buf as *const u16), c);
-        buf = buf.add(size_of::<u16>());
+        buf = buf.add(2);
     }
 
-    if len & size_of::<u8>() != 0 {
+    if len & 1 != 0 {
         c = __crc_w_b_w(*buf as i8, c);
     }
 
