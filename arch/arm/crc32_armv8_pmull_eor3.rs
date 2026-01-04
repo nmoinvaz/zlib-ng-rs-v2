@@ -86,29 +86,30 @@ pub unsafe fn crc32_armv8_pmull_eor3(crc: u32, mut buf: *const u8, mut len: usiz
     }
 
     /* Align to 16-byte boundary for vector path */
-    if buf as usize & 15 != 0 {
-        if len != 0 && (buf as usize & 1) != 0 {
+    let align_diff: usize = ALIGN_DIFF!(buf, 16);
+    if align_diff != 0 {
+        if len != 0 && (align_diff & 1) != 0 {
             crc0 = __crc32b(crc0, *buf);
             buf = buf.add(1);
             len -= 1;
         }
 
-        if len >= size_of::<u16>() && (buf as usize & (size_of::<u32>() - 1)) != 0 {
+        if len >= 2 && (align_diff & 2) != 0 {
             crc0 = __crc32h(crc0, *(buf as *const u16));
-            buf = buf.add(size_of::<u16>());
-            len -= size_of::<u16>();
+            buf = buf.add(2);
+            len -= 2;
         }
 
-        if len >= size_of::<u32>() && (buf as usize & (size_of::<u64>() - 1)) != 0 {
+        if len >= 4 && (align_diff & 4) != 0 {
             crc0 = __crc32w(crc0, *(buf as *const u32));
-            buf = buf.add(size_of::<u32>());
-            len -= size_of::<u32>();
+            buf = buf.add(4);
+            len -= 4;
         }
 
-        if len >= size_of::<u64>() && (buf as usize & size_of::<u64>()) != 0 {
+        if len >= 8 && (align_diff & 8) != 0 {
             crc0 = __crc32d(crc0, *(buf as *const u64));
-            buf = buf.add(size_of::<u64>());
-            len -= size_of::<u64>();
+            buf = buf.add(8);
+            len -= 8;
         }
     }
 
@@ -308,23 +309,23 @@ pub unsafe fn crc32_armv8_pmull_eor3(crc: u32, mut buf: *const u8, mut len: usiz
     }
 
     /* Process remaining bytes */
-    while len >= size_of::<u64>() {
+    while len >= 8 {
         crc0 = __crc32d(crc0, *(buf as *const u64));
-        buf = buf.add(size_of::<u64>());
-        len -= size_of::<u64>();
+        buf = buf.add(8);
+        len -= 8;
     }
 
-    if len & size_of::<u32>() != 0 {
+    if len & 4 != 0 {
         crc0 = __crc32w(crc0, *(buf as *const u32));
-        buf = buf.add(size_of::<u32>());
+        buf = buf.add(4);
     }
 
-    if len & size_of::<u16>() != 0 {
+    if len & 2 != 0 {
         crc0 = __crc32h(crc0, *(buf as *const u16));
-        buf = buf.add(size_of::<u16>());
+        buf = buf.add(2);
     }
 
-    if len & size_of::<u8>() != 0 {
+    if len & 1 != 0 {
         crc0 = __crc32b(crc0, *buf);
     }
 
