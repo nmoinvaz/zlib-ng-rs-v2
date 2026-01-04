@@ -237,7 +237,7 @@ pub unsafe fn crc32_s390_vx(mut crc: u32, mut buf: *const c_uchar, mut len: usiz
     aligned = len & !VX_ALIGN_MASK;
     remaining = len & VX_ALIGN_MASK;
 
-    crc = crc32_le_vgfm_16(crc ^ 0xffffffff, buf, aligned) ^ 0xffffffff;
+    crc = !crc32_le_vgfm_16(!crc, buf, aligned);
 
     if remaining != 0 {
         crc = crc32_braid(crc, buf.add(aligned), remaining);
