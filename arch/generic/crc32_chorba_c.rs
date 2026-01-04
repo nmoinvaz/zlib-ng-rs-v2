@@ -1446,14 +1446,14 @@ pub unsafe fn crc32_chorba_small_nondestructive_32bit(mut crc: u32, buf: *const 
 pub unsafe fn crc32_chorba(crc: u32, buf: *const u8, mut len: usize) -> u32 {
     let aligned_buf: *const u64;
     let mut c: u32 = !crc & 0xffffffff;
-    let algn_diff: usize = 8_usize.wrapping_sub(buf as usize & 7) & 7;
+    let align_diff: usize = ALIGN_DIFF!(buf, 8);
 
-    if len > algn_diff + CHORBA_SMALL_THRESHOLD {
-        if algn_diff != 0 {
-            c = crc32_braid_internal(c, buf, algn_diff);
-            len -= algn_diff;
+    if len > align_diff + CHORBA_SMALL_THRESHOLD {
+        if align_diff != 0 {
+            c = crc32_braid_internal(c, buf, align_diff);
+            len -= align_diff;
         }
-        aligned_buf = buf.add(algn_diff) as *const u64;
+        aligned_buf = buf.add(align_diff) as *const u64;
         if len > CHORBA_LARGE_THRESHOLD {
             c = crc32_chorba_118960_nondestructive(c, aligned_buf as *const z_word_t, len);
         } else if OPTIMAL_CMP == 64 && len > CHORBA_MEDIUM_LOWER_THRESHOLD && len <= CHORBA_MEDIUM_UPPER_THRESHOLD {

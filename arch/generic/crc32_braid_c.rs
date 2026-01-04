@@ -65,8 +65,10 @@ pub unsafe fn crc32_braid_internal(mut c: u32, mut buf: *const u8, mut len: usiz
         let mut words: *const z_word_t;
 
         /* Compute the CRC up to a z_word_t boundary. */
-        while len != 0 && buf as usize & (BRAID_W - 1) != 0 {
-            len -= 1;
+        let mut align_diff: usize = MIN!(ALIGN_DIFF!(buf, BRAID_W), len);
+        len -= align_diff;
+        while align_diff != 0 {
+            align_diff -= 1;
             CRC_DO1!(c, buf);
         }
 
