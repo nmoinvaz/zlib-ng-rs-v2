@@ -498,8 +498,7 @@ pub unsafe fn crc32_chorba_118960_nondestructive(mut crc: u32, input: *const z_w
 }
 
 /* Implement Chorba algorithm from https://arxiv.org/abs/2412.16398 */
-pub unsafe fn crc32_chorba_32768_nondestructive(mut crc: u32, buf: *const u64, len: usize) -> u32 {
-    let input: *const u64 = buf;
+pub unsafe fn crc32_chorba_32768_nondestructive(mut crc: u32, input: *const u64, len: usize) -> u32 {
     let mut bitbuffer: [u64; 32768 / size_of::<u64>()] = [0; 32768 / size_of::<u64>()];
     bitbuffer[0] = if cfg!(target_endian = "little") { crc as u64 } else { ZSWAP64!(crc as u64) };
 
@@ -662,8 +661,7 @@ pub unsafe fn crc32_chorba_32768_nondestructive(mut crc: u32, buf: *const u64, l
 }
 
 /* Implement Chorba algorithm from https://arxiv.org/abs/2412.16398 */
-pub unsafe fn crc32_chorba_small_nondestructive(mut crc: u32, buf: *const u64, len: usize) -> u32 {
-    let input: *const u64 = buf;
+pub unsafe fn crc32_chorba_small_nondestructive(mut crc: u32, input: *const u64, len: usize) -> u32 {
     let mut r#final: [u64; 9] = [0; 9];
     let mut next1: u64 = crc as u64;
     crc = 0;
@@ -1230,8 +1228,7 @@ pub unsafe fn crc32_chorba_small_nondestructive(mut crc: u32, buf: *const u64, l
     crc
 }
 
-pub unsafe fn crc32_chorba_small_nondestructive_32bit(mut crc: u32, buf: *const u32, len: usize) -> u32 {
-    let input: *const u32 = buf;
+pub unsafe fn crc32_chorba_small_nondestructive_32bit(mut crc: u32, input: *const u32, len: usize) -> u32 {
     let mut r#final: [u32; 20] = [0; 20];
 
     let mut next1: u32 = crc;
