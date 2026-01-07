@@ -1,5 +1,11 @@
-use crate::test_adler32::adler32_test;
 use std::ptr::null;
+
+pub struct adler32_test {
+    pub adler: u32,
+    pub buf: *const u8,
+    pub len: u32,
+    pub expect: u32,
+}
 
 static long_string: [u8; 5552] = [
     b'q',b'j',b'd',b'w',b'q',b'4',b'8',b'm',b'B',b'u',b'k',b'J',b'V',b'U',b'z',b'V',b'V',b'f',b'M',b'j',b'i',b'q',b'S',b'W',b'L',b'5',b'G',b'n',b'F',b'S',b'P',b'Q',
