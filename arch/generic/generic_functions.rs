@@ -9,6 +9,7 @@ use crate::zlib::z_stream;
 use core::ffi::c_uint;
 
 pub type adler32_func = unsafe fn(adler: u32, buf: *const u8, len: usize) -> u32;
+pub type adler32_copy_func = unsafe fn(adler: u32, dst: *mut u8, src: *const u8, len: usize) -> u32;
 pub type compare256_func = unsafe fn(src0: *const u8, src1: *const u8) -> u32;
 pub type crc32_func = unsafe fn(crc: u32, buf: *const u8, len: usize) -> u32;
 pub type crc32_copy_func = unsafe fn(crc: u32, dst: *mut u8, src: *const u8, len: usize) -> u32;
