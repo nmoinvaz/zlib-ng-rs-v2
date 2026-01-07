@@ -112,6 +112,7 @@ if(WITH_GTEST)
     if(NOT TEST_STOCK_ZLIB)
         list(APPEND TEST_SRCS
             test_adler32.rs             # adler32_neon(), etc
+            test_adler32_copy.rs        # adler32_copy implementations
             test_compare256.rs          # compare256_neon(), etc
             test_compare256_rle.rs      # compare256_rle(), etc
             test_crc32.rs               # crc32_armv8(), etc

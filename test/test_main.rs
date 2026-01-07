@@ -8,6 +8,8 @@ mod adler32_test_strings_p;
 mod crc32_test_strings_p;
 #[cfg(not(feature = "test_stock_zlib"))] /* adler32_neon(), etc */
 mod test_adler32;
+#[cfg(not(feature = "test_stock_zlib"))] /* adler32_copy implementations */
+mod test_adler32_copy;
 #[cfg(not(feature = "test_stock_zlib"))] /* compare256_neon(), etc */
 mod test_compare256;
 #[cfg(not(feature = "test_stock_zlib"))] /* compare256_rle(), etc */
