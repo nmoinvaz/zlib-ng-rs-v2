@@ -10,13 +10,6 @@ use crate::adler32_test_strings_p::*;
 use crate::test_cpu_features::*;
 use z::arch_functions::*;
 
-pub struct adler32_test {
-    pub adler: u32,
-    pub buf: *const u8,
-    pub len: u32,
-    pub expect: u32,
-}
-
 unsafe fn hash(param: &adler32_test, adler32: adler32_func) {
     let adler: u32 = adler32(param.adler, param.buf, param.len as usize);
     assert_eq!(adler, param.expect);
