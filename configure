@@ -202,8 +202,11 @@ case "$CARGOFLAGS" in
   case $RUST_ARCH in
     i386 | i486 | i586 | i686 | amd64 | x86_64) ARCH=$RUST_ARCH;;
     aarch64 | aarch64_be) ARCH=aarch64;;
+    mips | mipsel) ARCH=mips;;
+    mips64 | mips64el) ARCH=mips64;;
     powerpc | powerpc64 | powerpc64le) ARCH=$RUST_ARCH;;
     riscv64*) ARCH=riscv64;;
+    s390x) ARCH=s390x;;
     loongarch64) ARCH=loongarch64;;
     arm*)
       if test $ARCH = armv8l; then
