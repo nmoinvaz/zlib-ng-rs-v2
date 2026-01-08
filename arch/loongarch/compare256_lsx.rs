@@ -35,11 +35,6 @@ unsafe fn cmp_mask(src0: *const u8, src1: *const u8) -> c_uint {
 #[inline]
 #[target_feature(enable = "lsx")]
 unsafe fn compare256_lsx_static(mut src0: *const u8, mut src1: *const u8) -> u32 {
-    let mut len: u32 = 0;
-    let align_offset: c_int = (src0 as usize & 15) as c_int;
-    let end0: *const u8 = src0.add(256);
-    let end1: *const u8 = src1.add(256);
-
     /* Do the first load unaligned, than all subsequent ones we have at least
      * one aligned load. Sadly aligning both loads is probably unrealistic */
     let mut mask: c_uint = cmp_mask(src0, src1);
@@ -48,18 +43,20 @@ unsafe fn compare256_lsx_static(mut src0: *const u8, mut src1: *const u8) -> u32
      * since a lot of those uops are shared and fused */
     if mask != 0xFFFF {
         let match_byte: u32 = ctz(!mask) as u32;
-        return len + match_byte;
+        return match_byte;
     }
 
+    let last0: *const u8 = src0.add(240);
+    let last1: *const u8 = src1.add(240);
+
+    let align_offset: c_int = (src0 as usize & 15) as c_int;
     let align_adv: c_int = 16 - align_offset;
-    len += align_adv as u32;
+    let mut len: u32 = align_adv as u32;
+
     src0 = src0.add(align_adv as usize);
     src1 = src1.add(align_adv as usize);
 
-    /* Do a flooring division (should just be a shift right) */
-    let num_iter: c_int = ((256 - len) / 16) as c_int;
-
-    for _ in 0..num_iter {
+    for _ in 0..15 {
         mask = cmp_mask(src0, src1);
 
         /* Compiler _may_ turn this branch into a ptest + movemask,
@@ -75,15 +72,11 @@ unsafe fn compare256_lsx_static(mut src0: *const u8, mut src1: *const u8) -> u32
     }
 
     if align_offset != 0 {
-        src0 = end0.sub(16);
-        src1 = end1.sub(16);
-        len = 256 - 16;
-
-        mask = cmp_mask(src0, src1);
+        mask = cmp_mask(last0, last1);
 
         if mask != 0xFFFF {
             let match_byte: u32 = ctz(!mask) as u32;
-            return len + match_byte;
+            return 240 + match_byte;
         }
     }
 
