@@ -143,7 +143,7 @@ pub struct inflate_state {
     pub have: u32,              /* number of code lengths in lens[] */
     pub next: *mut code,        /* next available space in codes[] */
 
-    #[cfg(all(target_env = "msvc", any(target_arch = "x86", target_arch = "arm")))]
+    #[cfg(target_pointer_width = "32")]
     pub padding: [u32; 1],
     pub padding4_align: align16,
     pub padding4: [u8; 68],
@@ -160,7 +160,7 @@ pub struct inflate_state {
     pub sane: c_int,            /* if false, allow invalid distance too far */
     #[cfg(feature = "s390_dfltcc_inflate")]
     pub arch: arch_inflate_state, /* architecture-specific extensions */
-    #[cfg(all(target_env = "msvc", any(target_arch = "x86", target_arch = "arm")))]
+    #[cfg(target_pointer_width = "32")]
     pub padding2: [c_int; 8],
 }
 

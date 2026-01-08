@@ -43,11 +43,11 @@ pub use crate::adler32_avx512::adler32_avx512;
 pub use crate::adler32_avx512::adler32_copy_avx512;
 #[cfg(feature = "x86_avx512")]
 pub use crate::chunkset_avx512::{chunkmemset_safe_avx512, inflate_fast_avx512};
-#[cfg(all(feature = "x86_avx512", any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64"))))]
+#[cfg(all(feature = "x86_avx512", any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_pointer_width = "64"))))]
 pub use crate::compare256_avx512::compare256_avx512;
-#[cfg(all(feature = "x86_avx512", any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64"))))]
+#[cfg(all(feature = "x86_avx512", any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_pointer_width = "64"))))]
 pub use crate::compare256_avx512::longest_match_avx512;
-#[cfg(all(feature = "x86_avx512", any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64"))))]
+#[cfg(all(feature = "x86_avx512", any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_pointer_width = "64"))))]
 pub use crate::compare256_avx512::longest_match_slow_avx512;
 #[cfg(feature = "x86_avx512vnni")]
 pub use crate::adler32_avx512_vnni::adler32_avx512_vnni;
@@ -123,7 +123,7 @@ pub const native: crate::generic_functions::native_s = {
         ft.adler32_copy = adler32_copy_avx512;
         ft.chunkmemset_safe = chunkmemset_safe_avx512;
         ft.inflate_fast = inflate_fast_avx512;
-        #[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64")))]
+        #[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_pointer_width = "64")))]
         {
             ft.compare256 = compare256_avx512;
             ft.longest_match = longest_match_avx512;
