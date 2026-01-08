@@ -19,7 +19,7 @@ unsafe fn crc32_copy_test(copyfunc: crc32_copy_func, params: &hash_test) {
         return;
     }
 
-    let crc: u32 = copyfunc(params.crc, dstbuf.as_mut_ptr(), params.buf, params.len as usize);
+    let crc: u32 = copyfunc(params.initial_crc, dstbuf.as_mut_ptr(), params.buf, params.len as usize);
 
     assert_eq!(crc, params.expect_crc);
     assert!(std::slice::from_raw_parts(params.buf, params.len as usize) == &dstbuf[..params.len as usize]);
