@@ -17,9 +17,9 @@ unsafe fn hash(param: &hash_test, crc32: crc32_func) {
     let mut crc: u32 = 0;
     if !param.buf.is_null() {
         if param.len != 0 {
-            crc = crc32(param.crc, param.buf, param.len as usize);
+            crc = crc32(param.initial_crc, param.buf, param.len as usize);
         } else {
-            crc = param.crc;
+            crc = param.initial_crc;
         }
     }
     assert_eq!(crc, param.expect_crc);
