@@ -17,10 +17,6 @@ use core::ffi::{c_int, c_uchar, c_uint};
 #[inline]
 #[target_feature(enable = "sse2")]
 unsafe fn compare256_sse2_static(mut src0: *const u8, mut src1: *const u8) -> u32 {
-    let mut len: u32 = 0;
-    let align_offset: c_int = (src0 as usize & 15) as c_int;
-    let end0: *const u8 = src0.add(256);
-    let end1: *const u8 = src1.add(256);
     let (mut xmm_src0, mut xmm_src1, mut xmm_cmp): (__m128i, __m128i, __m128i);
 
     /* Do the first load unaligned, than all subsequent ones we have at least
@@ -35,18 +31,20 @@ unsafe fn compare256_sse2_static(mut src0: *const u8, mut src1: *const u8) -> u3
      * since a lot of those uops are shared and fused */
     if mask != 0xFFFF {
         let match_byte: u32 = ctz(!mask) as u32;
-        return len + match_byte;
+        return match_byte;
     }
 
+    let last0: *const u8 = src0.add(240);
+    let last1: *const u8 = src1.add(240);
+
+    let align_offset: c_int = (src0 as usize & 15) as c_int;
     let align_adv: c_int = 16 - align_offset;
-    len += align_adv as u32;
+    let mut len: u32 = align_adv as u32;
+
     src0 = src0.add(align_adv as usize);
     src1 = src1.add(align_adv as usize);
 
-    /* Do a flooring division (should just be a shift right) */
-    let num_iter: c_int = ((256 - len) / 16) as c_int;
-
-    for _ in 0..num_iter {
+    for _ in 0..15 {
         xmm_src0 = _mm_load_si128(src0 as *const __m128i);
         xmm_src1 = _mm_loadu_si128(src1 as *const __m128i);
         xmm_cmp = _mm_cmpeq_epi8(xmm_src0, xmm_src1);
@@ -66,19 +64,15 @@ unsafe fn compare256_sse2_static(mut src0: *const u8, mut src1: *const u8) -> u3
     }
 
     if align_offset != 0 {
-        src0 = end0.sub(16);
-        src1 = end1.sub(16);
-        len = 256 - 16;
-
-        xmm_src0 = _mm_loadu_si128(src0 as *const __m128i);
-        xmm_src1 = _mm_loadu_si128(src1 as *const __m128i);
+        xmm_src0 = _mm_loadu_si128(last0 as *const __m128i);
+        xmm_src1 = _mm_loadu_si128(last1 as *const __m128i);
         xmm_cmp = _mm_cmpeq_epi8(xmm_src0, xmm_src1);
 
         mask = _mm_movemask_epi8(xmm_cmp) as c_uint;
 
         if mask != 0xFFFF {
             let match_byte: u32 = ctz(!mask) as u32;
-            return len + match_byte;
+            return 240 + match_byte;
         }
     }
 
