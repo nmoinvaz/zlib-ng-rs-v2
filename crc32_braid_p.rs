@@ -2,14 +2,14 @@
 pub const BRAID_N: usize = 5;
 
 /* Define BRAID_W and the associated z_word_t type. */
-#[cfg(any(target_arch = "x86_64", target_arch = "aarch64", target_arch = "powerpc64", target_arch = "loongarch64"))]
+#[cfg(target_pointer_width = "64")]
 mod word {
     pub const BRAID_W: usize = 8;
     pub type z_word_t = u64;
     pub use crate::crc32_braid_tbl::n5w8::{crc_braid_big_table, crc_braid_table};
     pub use crate::crc32_braid_tbl::w8::crc_big_table;
 }
-#[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64", target_arch = "powerpc64", target_arch = "loongarch64")))]
+#[cfg(not(target_pointer_width = "64"))]
 mod word {
     pub const BRAID_W: usize = 4;
     pub type z_word_t = u32;
