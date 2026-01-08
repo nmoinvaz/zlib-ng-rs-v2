@@ -32,11 +32,9 @@ pub unsafe fn adler32_copy_sse42(adler: u32, mut dst: *mut u8, mut src: *const u
     let dot2v: __m128i = _mm_setr_epi8(32, 31, 30, 29, 28, 27, 26, 25, 24, 23, 22, 21, 20, 19, 18, 17);
     let dot2v_0: __m128i = _mm_setr_epi8(16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1);
     let dot3v: __m128i = _mm_set1_epi16(1);
-    let mut k: usize;
 
     while len >= 16 {
-        k = MIN!(len, NMAX as usize);
-        k -= k % 16;
+        let mut k: usize = ALIGN_DOWN!(MIN!(len, NMAX as usize), 16);
         len -= k;
 
         vs1 = _mm_cvtsi32_si128(adler0 as i32);

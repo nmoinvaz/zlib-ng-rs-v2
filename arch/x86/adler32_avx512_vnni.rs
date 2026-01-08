@@ -43,8 +43,7 @@ pub unsafe fn adler32_avx512_vnni(mut adler: u32, mut src: *const u8, mut len: u
         while len >= 64 {
             vs1 = _mm512_zextsi128_si512(_mm_cvtsi32_si128(adler0 as i32));
             vs2 = _mm512_zextsi128_si512(_mm_cvtsi32_si128(adler1 as i32));
-            let mut k: usize = MIN!(len, NMAX as usize);
-            k -= k % 64;
+            let mut k: usize = ALIGN_DOWN!(MIN!(len, NMAX as usize), 64);
             len -= k;
             let mut vs1_0: __m512i = vs1;
             let mut vs3: __m512i = _mm512_setzero_si512();
@@ -135,9 +134,9 @@ pub unsafe fn adler32_copy_avx512_vnni(mut adler: u32, mut dst: *mut u8, mut src
         while len >= 32 {
             vs1 = _mm256_zextsi128_si256(_mm_cvtsi32_si128(adler0 as i32));
             vs2 = _mm256_zextsi128_si256(_mm_cvtsi32_si128(adler1 as i32));
-            let mut k: usize = MIN!(len, NMAX as usize);
-            k -= k % 32;
+            let mut k: usize = ALIGN_DOWN!(MIN!(len, NMAX as usize), 32);
             len -= k;
+
             let mut vs1_0: __m256i = vs1;
             let mut vs3: __m256i = _mm256_setzero_si256();
             /* We might get a tad bit more ILP here if we sum to a second register in the loop */
