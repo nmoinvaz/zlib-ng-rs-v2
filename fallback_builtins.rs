@@ -19,7 +19,7 @@ pub unsafe fn ctz(value: u32) -> u32 {
 
 /* This is not a general purpose replacement for __builtin_ctzll. The function expects that value is != 0
  */
-#[cfg(all(target_env = "msvc", target_arch = "x86_64"))]
+#[cfg(all(target_env = "msvc", target_pointer_width = "64"))]
 #[inline(always)]
 pub unsafe fn ctzll(value: u64) -> u32 {
     Assert!(value != 0, c"Invalid input value: 0");

@@ -5,7 +5,7 @@
 
 #[cfg(any(feature = "have_builtin_ctz", target_env = "msvc"))]
 use crate::fallback_builtins::ctz;
-#[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64")))]
+#[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_pointer_width = "64")))]
 use crate::fallback_builtins::ctzll;
 use crate::zmemory::*;
 
@@ -133,7 +133,7 @@ pub unsafe fn compare256_rle_32(src0: *const u8, mut src1: *const u8) -> u32 {
 }
 
 /* 64-bit integer comparison */
-#[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64")))]
+#[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_pointer_width = "64")))]
 #[inline]
 pub unsafe fn compare256_rle_64(src0: *const u8, mut src1: *const u8) -> u32 {
     let src0_cmp32: u32;

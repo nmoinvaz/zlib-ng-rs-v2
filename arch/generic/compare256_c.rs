@@ -16,9 +16,9 @@ unsafe fn COMPARE256(src0: *const u8, src1: *const u8) -> u32 {
     if OPTIMAL_CMP == 8 {
         return compare256_8(src0, src1);
     }
-    #[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64")))]
+    #[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_pointer_width = "64")))]
     return compare256_64(src0, src1);
-    #[cfg(all(any(feature = "have_builtin_ctz", target_env = "msvc"), not(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64")))))]
+    #[cfg(all(any(feature = "have_builtin_ctz", target_env = "msvc"), not(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_pointer_width = "64")))))]
     return compare256_32(src0, src1);
     #[cfg(not(any(feature = "have_builtin_ctz", feature = "have_builtin_ctzll", target_env = "msvc")))]
     compare256_16(src0, src1)
