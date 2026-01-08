@@ -172,6 +172,20 @@ macro_rules! ALIGN_DIFF {
     };
 }
 
+/* Round up value to the nearest multiple of align (align must be power of 2) */
+macro_rules! ALIGN_UP {
+    ($value:expr, $align:expr) => {
+        ($value + ($align - 1)) & !($align - 1)
+    };
+}
+
+/* Round down value to the nearest multiple of align (align must be power of 2) */
+macro_rules! ALIGN_DOWN {
+    ($value:expr, $align:expr) => {
+        $value & !($align - 1)
+    };
+}
+
 /* PADSZ returns needed bytes to pad bpos to pad size
  * PAD_NN calculates pad size and adds it to bpos, returning the result.
  * All take an integer as bpos input, PADSZ also a pointer.
