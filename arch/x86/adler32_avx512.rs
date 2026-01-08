@@ -41,7 +41,6 @@ unsafe fn adler32_copy_impl<const COPY: bool>(mut adler: u32, mut dst: *mut u8, 
                                              56, 57, 58, 59, 60, 61, 62, 63, 64);
         let dot3v: __m512i = _mm512_set1_epi16(1);
         let zero: __m512i = _mm512_setzero_si512();
-        let mut k: usize;
 
         while len >= 64 {
             let mut vs1: __m512i = _mm512_zextsi128_si512(_mm_cvtsi32_si128(adler0 as i32));
@@ -49,8 +48,7 @@ unsafe fn adler32_copy_impl<const COPY: bool>(mut adler: u32, mut dst: *mut u8, 
             vs1_0 = vs1;
             vs3 = _mm512_setzero_si512();
 
-            k = MIN!(len, NMAX as usize);
-            k -= k % 64;
+            let mut k: usize = ALIGN_DOWN!(MIN!(len, NMAX as usize), 64);
             len -= k;
 
             while k >= 64 {

@@ -86,8 +86,7 @@ pub unsafe fn adler32_ssse3(mut adler: u32, mut buf: *const u8, mut len: usize) 
             let mut vs2_0: __m128i = _mm_setzero_si128();
             vs1_0 = vs1;
 
-            k = if len < max_iters { len } else { max_iters };
-            k -= k % 16;
+            k = ALIGN_DOWN!(MIN!(len, max_iters), 16);
             len -= k;
 
             while k >= 32 {

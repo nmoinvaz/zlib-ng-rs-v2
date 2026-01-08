@@ -65,8 +65,7 @@ unsafe fn adler32_copy_impl<const COPY: bool>(mut adler: u32, mut dst: *mut u8, 
         }
 
         while len >= 32 {
-            let mut k: usize = MIN!(len, NMAX as usize);
-            k -= k % 32;
+            let k: usize = ALIGN_DOWN!(MIN!(len, NMAX as usize), 32);
             len -= k;
 
             /* x0 is zero, x1 is dot2v, x2 is dot2v_0, x3 is dot3v, x4 is vs1, x5 is vs2, x6 is vs3, x7 is vs2_0, x8 is vs1_0,
