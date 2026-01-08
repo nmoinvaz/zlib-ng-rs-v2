@@ -66,11 +66,11 @@ pub unsafe fn crc32_power8(mut crc: u32, mut p: *const c_uchar, _len: usize) -> 
             p = p.add(prealign as usize);
         }
 
-        crc = __crc32_vpmsum(crc, p, len & !VMX_ALIGN_MASK);
+        crc = __crc32_vpmsum(crc, p, ALIGN_DOWN!(len, VMX_ALIGN));
 
         tail = (len & VMX_ALIGN_MASK) as c_uint;
         if tail != 0 {
-            p = p.add((len & !VMX_ALIGN_MASK) as usize);
+            p = p.add(ALIGN_DOWN!(len, VMX_ALIGN) as usize);
             crc = crc32_align(crc, p, tail as c_ulong);
         }
     }

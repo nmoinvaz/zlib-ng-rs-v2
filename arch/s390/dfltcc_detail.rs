@@ -132,12 +132,6 @@ pub unsafe fn dfltcc(
     (cc >> 28) & 3
 }
 
-macro_rules! ALIGN_UP {
-    ($p:expr, $size:expr) => {
-        ($p as usize + ($size - 1)) & !($size - 1)
-    };
-}
-
 #[inline]
 pub unsafe fn dfltcc_reset_state(dfltcc_state: *mut dfltcc_state) {
     /* Initialize available functions */
@@ -156,7 +150,7 @@ pub unsafe fn dfltcc_reset_state(dfltcc_state: *mut dfltcc_state) {
 
 #[inline]
 pub unsafe fn dfltcc_copy_state(dst: *mut c_void, src: *const c_void, size: c_uint, extension_size: c_uint) {
-    copy_nonoverlapping(src as *const u8, dst as *mut u8, ALIGN_UP!(size, 8) + extension_size as usize);
+    copy_nonoverlapping(src as *const u8, dst as *mut u8, ALIGN_UP!(size as usize, 8) + extension_size as usize);
 }
 
 #[inline]
