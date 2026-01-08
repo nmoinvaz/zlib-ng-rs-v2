@@ -19,7 +19,7 @@ unsafe fn adler32_copy_test(copyfunc: adler32_copy_func, params: &hash_test) {
         return;
     }
 
-    let adler: u32 = copyfunc(params.adler, dstbuf.as_mut_ptr(), params.buf, params.len as usize);
+    let adler: u32 = copyfunc(params.initial_adler, dstbuf.as_mut_ptr(), params.buf, params.len as usize);
 
     assert_eq!(adler, params.expect_adler);
     assert!(std::slice::from_raw_parts(params.buf, params.len as usize) == &dstbuf[..params.len as usize]);

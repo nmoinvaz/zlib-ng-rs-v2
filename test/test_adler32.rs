@@ -11,7 +11,7 @@ use crate::test_cpu_features::*;
 use z::arch_functions::*;
 
 unsafe fn hash(param: &hash_test, adler32: adler32_func) {
-    let adler: u32 = adler32(param.adler, param.buf, param.len as usize);
+    let adler: u32 = adler32(param.initial_adler, param.buf, param.len as usize);
     assert_eq!(adler, param.expect_adler);
 }
 
