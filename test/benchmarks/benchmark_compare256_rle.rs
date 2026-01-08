@@ -57,6 +57,6 @@ pub fn register(list: &mut Vec<Benchmark>) {
     BENCHMARK_COMPARE256_RLE!(list, _16, compare256_rle_16, 1);
     #[cfg(any(feature = "have_builtin_ctz", target_env = "msvc"))]
     BENCHMARK_COMPARE256_RLE!(list, _32, compare256_rle_32, 1);
-    #[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64")))]
+    #[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_pointer_width = "64")))]
     BENCHMARK_COMPARE256_RLE!(list, _64, compare256_rle_64, 1);
 }

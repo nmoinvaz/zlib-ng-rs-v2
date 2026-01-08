@@ -206,9 +206,9 @@ macro_rules! Tracecv {
  *       separate unaligned intrinsics to utilize safe unaligned access, without
  *       utilizing unaligned pointers that are known to have undefined behavior.
  */
-pub const OPTIMAL_CMP: u32 = if cfg!(any(target_arch = "x86_64", target_arch = "aarch64", target_arch = "arm64ec", target_arch = "powerpc64")) {
+pub const OPTIMAL_CMP: u32 = if cfg!(target_pointer_width = "64") {
     64
-} else if cfg!(any(target_arch = "x86", target_arch = "arm", target_arch = "powerpc")) {
+} else if cfg!(target_pointer_width = "32") {
     32
 } else {
     16
