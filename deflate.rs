@@ -478,7 +478,7 @@ macro_rules! cmpr_bits_add {
 }
 #[cfg(feature = "zlib_debug")]
 macro_rules! cmpr_bits_align {
-    ($s:expr) => { (*$s).compressed_len = ((*$s).compressed_len + 7) & !7 };
+    ($s:expr) => { (*$s).compressed_len = ALIGN_UP!((*$s).compressed_len, 8) };
 }
 #[cfg(feature = "zlib_debug")]
 macro_rules! sent_bits_add {
@@ -486,7 +486,7 @@ macro_rules! sent_bits_add {
 }
 #[cfg(feature = "zlib_debug")]
 macro_rules! sent_bits_align {
-    ($s:expr) => { (*$s).bits_sent = ((*$s).bits_sent + 7) & !7 };
+    ($s:expr) => { (*$s).bits_sent = ALIGN_UP!((*$s).bits_sent, 8) };
 }
 #[cfg(not(feature = "zlib_debug"))]
 macro_rules! cmpr_bits_add {
