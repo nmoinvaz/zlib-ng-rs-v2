@@ -244,7 +244,7 @@ unsafe fn init_functable() -> c_int {
         ft.adler32_copy = adler32_copy_avx512;
         ft.chunkmemset_safe = chunkmemset_safe_avx512;
         ft.inflate_fast = inflate_fast_avx512;
-        #[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_arch = "x86_64")))]
+        #[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_pointer_width = "64")))]
         {
             ft.compare256 = compare256_avx512;
             ft.longest_match = longest_match_avx512;
