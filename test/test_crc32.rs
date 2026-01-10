@@ -5,24 +5,24 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-use crate::crc32_test_strings_p::*;
+use crate::hash_test_strings_p::*;
 #[allow(unused_imports)]
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
 use crate::test_cpu_features::*;
-use std::ffi::{c_ulong, c_void};
+use std::ffi::c_void;
 use z::arch_functions::*;
 use z::zutil_p::*;
 
-unsafe fn hash(param: &crc32_test, crc32: crc32_func) {
+unsafe fn hash(param: &hash_test, crc32: crc32_func) {
     let mut crc: u32 = 0;
     if !param.buf.is_null() {
         if param.len != 0 {
-            crc = crc32(param.crc as u32, param.buf, param.len as usize);
+            crc = crc32(param.crc, param.buf, param.len as usize);
         } else {
-            crc = param.crc as u32;
+            crc = param.crc;
         }
     }
-    assert_eq!(crc as c_ulong, param.expect);
+    assert_eq!(crc, param.expect_crc);
 }
 
 /* Specifically to test where we had dodgy alignment in the ARMv8 CRC32
@@ -56,7 +56,7 @@ macro_rules! TEST_CRC32 {
                 if $support_flag == 0 {
                     return;
                 }
-                for param in crc32_tests {
+                for param in hash_tests {
                     hash(param, $func);
                 }
             }

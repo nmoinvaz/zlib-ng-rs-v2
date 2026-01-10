@@ -3,30 +3,26 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-use crate::crc32_test_strings_p::*;
+use crate::hash_test_strings_p::*;
 #[allow(unused_imports)]
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
 use crate::test_cpu_features::*;
-use std::ffi::c_ulong;
 use z::arch_functions::*;
 
-const BUFSIZE: usize = 615336;
-
 /* Ensure that crc32 copy functions returns the correct crc and copies the data */
-unsafe fn crc32_copy_test(copyfunc: crc32_copy_func, params: &crc32_test) {
-    let mut dstbuf: [u8; BUFSIZE] = [0; BUFSIZE];
-    let crc: u32;
+unsafe fn crc32_copy_test(copyfunc: crc32_copy_func, params: &hash_test) {
+    let mut dstbuf: Vec<u8> = vec![0; HASH_TEST_MAX_LENGTH];
 
-    assert!(params.len <= BUFSIZE);
+    assert!(params.len as usize <= HASH_TEST_MAX_LENGTH);
 
     if params.buf.is_null() {
         return;
     }
 
-    crc = copyfunc(params.crc as u32, dstbuf.as_mut_ptr(), params.buf, params.len);
+    let crc: u32 = copyfunc(params.crc, dstbuf.as_mut_ptr(), params.buf, params.len as usize);
 
-    assert_eq!(crc as c_ulong, params.expect);
-    assert!(std::slice::from_raw_parts(params.buf, params.len) == &dstbuf[..params.len]);
+    assert_eq!(crc, params.expect_crc);
+    assert!(std::slice::from_raw_parts(params.buf, params.len as usize) == &dstbuf[..params.len as usize]);
 }
 
 macro_rules! TEST_CRC32_COPY {
@@ -37,7 +33,7 @@ macro_rules! TEST_CRC32_COPY {
                 if $support_flag == 0 {
                     return;
                 }
-                for param in crc32_tests {
+                for param in hash_tests {
                     crc32_copy_test($copyfunc, param);
                 }
             }

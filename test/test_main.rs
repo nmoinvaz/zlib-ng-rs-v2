@@ -3,9 +3,7 @@
 #![allow(non_upper_case_globals, non_camel_case_types, unused_unsafe)]
 
 #[cfg(not(feature = "test_stock_zlib"))]
-mod adler32_test_strings_p;
-#[cfg(not(feature = "test_stock_zlib"))]
-mod crc32_test_strings_p;
+mod hash_test_strings_p;
 #[cfg(not(feature = "test_stock_zlib"))] /* adler32_neon(), etc */
 mod test_adler32;
 #[cfg(not(feature = "test_stock_zlib"))] /* adler32_copy implementations */
