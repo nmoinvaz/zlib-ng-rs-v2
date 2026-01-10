@@ -4,15 +4,15 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-use crate::adler32_test_strings_p::*;
+use crate::hash_test_strings_p::*;
 #[allow(unused_imports)]
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
 use crate::test_cpu_features::*;
 use z::arch_functions::*;
 
-unsafe fn hash(param: &adler32_test, adler32: adler32_func) {
+unsafe fn hash(param: &hash_test, adler32: adler32_func) {
     let adler: u32 = adler32(param.adler, param.buf, param.len as usize);
-    assert_eq!(adler, param.expect);
+    assert_eq!(adler, param.expect_adler);
 }
 
 macro_rules! TEST_ADLER32 {
@@ -23,7 +23,7 @@ macro_rules! TEST_ADLER32 {
                 if $support_flag == 0 {
                     return;
                 }
-                for param in tests {
+                for param in hash_tests {
                     hash(param, $func);
                 }
             }
