@@ -936,13 +936,6 @@ pub unsafe extern "C" fn deflateInit2(
 
     (*s).pending_buf_size = (*s).lit_bufsize * 4;
 
-    if (*s).window.is_null() || (*s).prev.is_null() || (*s).head.is_null() || (*s).pending_buf.is_null() {
-        (*s).status = FINISH_STATE;
-        (*strm).msg = ERR_MSG!(Z_MEM_ERROR);
-        deflateEnd(strm);
-        return Z_MEM_ERROR;
-    }
-
     #[cfg(not(feature = "no_lit_mem"))]
     {
         (*s).d_buf = (*s).pending_buf.add(((*s).lit_bufsize << 1) as usize) as *mut u16;
