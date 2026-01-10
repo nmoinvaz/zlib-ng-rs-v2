@@ -3,28 +3,25 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-use crate::adler32_test_strings_p::*;
+use crate::hash_test_strings_p::*;
 #[allow(unused_imports)]
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
 use crate::test_cpu_features::*;
 use z::arch_functions::*;
 
-const BUFSIZE: usize = 615336;
-
 /* Ensure that adler32 copy functions returns the correct adler and copies the data */
-unsafe fn adler32_copy_test(copyfunc: adler32_copy_func, params: &adler32_test) {
-    let mut dstbuf: [u8; BUFSIZE] = [0; BUFSIZE];
-    let adler: u32;
+unsafe fn adler32_copy_test(copyfunc: adler32_copy_func, params: &hash_test) {
+    let mut dstbuf: Vec<u8> = vec![0; HASH_TEST_MAX_LENGTH];
 
-    assert!(params.len as usize <= BUFSIZE);
+    assert!(params.len as usize <= HASH_TEST_MAX_LENGTH);
 
     if params.buf.is_null() {
         return;
     }
 
-    adler = copyfunc(params.adler, dstbuf.as_mut_ptr(), params.buf, params.len as usize);
+    let adler: u32 = copyfunc(params.adler, dstbuf.as_mut_ptr(), params.buf, params.len as usize);
 
-    assert_eq!(adler, params.expect);
+    assert_eq!(adler, params.expect_adler);
     assert!(std::slice::from_raw_parts(params.buf, params.len as usize) == &dstbuf[..params.len as usize]);
 }
 
@@ -36,7 +33,7 @@ macro_rules! TEST_ADLER32_COPY {
                 if $support_flag == 0 {
                     return;
                 }
-                for param in tests {
+                for param in hash_tests {
                     adler32_copy_test($copyfunc, param);
                 }
             }
