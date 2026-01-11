@@ -26,6 +26,7 @@ macro_rules! crc32_pclmulqdq_tpl {
         use core::arch::x86::*;
         #[cfg(target_arch = "x86_64")]
         use core::arch::x86_64::*;
+        #[cfg(not(any($X86_VPCLMULQDQ, all(target_feature = "avx512bw", target_feature = "avx512vl"))))]
         use core::ptr::copy_nonoverlapping;
 
         #[cfg($X86_VPCLMULQDQ)]
@@ -601,12 +602,22 @@ macro_rules! crc32_pclmulqdq_tpl {
                 xmm_crc3 = _mm_shuffle_epi8(xmm_crc3, xmm_shr);
 
                 /* Insert the partial input into crc3 */
+                #[cfg(any($X86_VPCLMULQDQ, all(target_feature = "avx512bw", target_feature = "avx512vl")))]
+                let k: __mmask16 = ((1 << len) - 1) as __mmask16;
+                #[cfg(any($X86_VPCLMULQDQ, all(target_feature = "avx512bw", target_feature = "avx512vl")))]
+                let xmm_crc_part: __m128i = _mm_maskz_loadu_epi8(k, src as *const i8);
+                #[cfg(any($X86_VPCLMULQDQ, all(target_feature = "avx512bw", target_feature = "avx512vl")))]
+                if COPY {
+                    _mm_mask_storeu_epi8(dst as *mut i8, k, xmm_crc_part);
+                }
+                #[cfg(not(any($X86_VPCLMULQDQ, all(target_feature = "avx512bw", target_feature = "avx512vl"))))]
                 let mut xmm_crc_part: __m128i = _mm_setzero_si128();
+                #[cfg(not(any($X86_VPCLMULQDQ, all(target_feature = "avx512bw", target_feature = "avx512vl"))))]
                 copy_nonoverlapping(src, &raw mut xmm_crc_part as *mut u8, len);
+                #[cfg(not(any($X86_VPCLMULQDQ, all(target_feature = "avx512bw", target_feature = "avx512vl"))))]
                 if COPY {
                     copy_nonoverlapping(src, dst, len);
                 }
-
                 let part_aligned: __m128i = _mm_shuffle_epi8(xmm_crc_part, xmm_shl);
                 xmm_crc3 = _mm_xor_si128(xmm_crc3, part_aligned);
 
