@@ -20,7 +20,7 @@
 use crate::crc32_pclmulqdq_tpl::crc32_pclmulqdq_tpl;
 use core::ptr::null_mut;
 
-crc32_pclmulqdq_tpl!(false, [#[target_feature(enable = "pclmulqdq,sse4.2")]]);
+crc32_pclmulqdq_tpl!($, false, [#[target_feature(enable = "pclmulqdq,sse4.2")]]);
 
 #[target_feature(enable = "pclmulqdq,sse4.2")]
 pub unsafe fn crc32_pclmulqdq(crc: u32, buf: *const u8, len: usize) -> u32 {
