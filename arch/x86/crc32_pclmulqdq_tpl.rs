@@ -26,11 +26,7 @@ macro_rules! crc32_pclmulqdq_tpl {
         use core::arch::x86::*;
         #[cfg(target_arch = "x86_64")]
         use core::arch::x86_64::*;
-        use core::ffi::c_uchar;
         use core::ptr::copy_nonoverlapping;
-
-        #[repr(C, align(16))]
-        struct aligned16<T>(T);
 
         #[cfg($X86_VPCLMULQDQ)]
         macro_rules! mm_xor3_si128 {
@@ -174,70 +170,6 @@ macro_rules! crc32_pclmulqdq_tpl {
         }
 
         #[inline]
-        $(#[$target])*
-        unsafe fn fold_final(
-            len: usize,
-            xmm_crc0: &mut __m128i,
-            xmm_crc1: &mut __m128i,
-            xmm_crc2: &mut __m128i,
-            xmm_crc3: &mut __m128i,
-            xmm_crc_part: &mut __m128i,
-        ) -> u32 {
-            let k12: __m128i = _mm_set_epi32(0x00000001, 0x751997d0, 0x00000000, 0xccaa009e_u32 as i32);
-            let barrett_k: __m128i = _mm_set_epi32(0x00000001, 0xdb710640_u32 as i32, 0xb4e5b025_u32 as i32, 0xf7011641_u32 as i32);
-
-            /* Fold 4x128-bit into a single 128-bit value using k1/k2 constants */
-            let x_low0: __m128i = _mm_clmulepi64_si128::<0x01>(*xmm_crc0, k12);
-            let x_high0: __m128i = _mm_clmulepi64_si128::<0x10>(*xmm_crc0, k12);
-            *xmm_crc1 = mm_xor3_si128!(*xmm_crc1, x_low0, x_high0);
-
-            let x_low1: __m128i = _mm_clmulepi64_si128::<0x01>(*xmm_crc1, k12);
-            let x_high1: __m128i = _mm_clmulepi64_si128::<0x10>(*xmm_crc1, k12);
-            *xmm_crc2 = mm_xor3_si128!(*xmm_crc2, x_low1, x_high1);
-
-            let x_low2: __m128i = _mm_clmulepi64_si128::<0x01>(*xmm_crc2, k12);
-            let x_high2: __m128i = _mm_clmulepi64_si128::<0x10>(*xmm_crc2, k12);
-            *xmm_crc3 = mm_xor3_si128!(*xmm_crc3, x_low2, x_high2);
-
-            /* Fold remaining bytes into the 128-bit state */
-            if len != 0 {
-                let xmm_mask3: __m128i = _mm_set1_epi32(0x80808080_u32 as i32);
-                let xmm_seq: __m128i = _mm_setr_epi8(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15);
-
-                /* Create masks to shift bytes for partial input */
-                let xmm_shl: __m128i = _mm_add_epi8(xmm_seq, _mm_set1_epi8((len as i8).wrapping_sub(16)));
-                let xmm_shr: __m128i = _mm_xor_si128(xmm_shl, xmm_mask3);
-
-                /* Shift out bytes from crc3 to make space for new data */
-                let xmm_overflow: __m128i = _mm_shuffle_epi8(*xmm_crc3, xmm_shl);
-                *xmm_crc3 = _mm_shuffle_epi8(*xmm_crc3, xmm_shr);
-
-                /* Insert the partial input into crc3 */
-                let part_aligned: __m128i = _mm_shuffle_epi8(*xmm_crc_part, xmm_shl);
-                *xmm_crc3 = _mm_xor_si128(*xmm_crc3, part_aligned);
-
-                /* Fold the bytes that were shifted out back into crc3 */
-                let ovf_low: __m128i = _mm_clmulepi64_si128::<0x01>(xmm_overflow, k12);
-                let ovf_high: __m128i = _mm_clmulepi64_si128::<0x10>(xmm_overflow, k12);
-                *xmm_crc3 = mm_xor3_si128!(*xmm_crc3, ovf_low, ovf_high);
-            }
-
-            /* Reduce 128-bits to 32-bits using two-stage Barrett reduction */
-            let mut x_tmp0: __m128i = _mm_clmulepi64_si128::<0x00>(*xmm_crc3, barrett_k);
-            let mut x_tmp1: __m128i = _mm_clmulepi64_si128::<0x10>(x_tmp0, barrett_k);
-
-            x_tmp1 = _mm_blend_epi16::<0xcf>(x_tmp1, _mm_setzero_si128());
-            x_tmp0 = _mm_xor_si128(x_tmp1, *xmm_crc3);
-
-            let x_res_a: __m128i = _mm_clmulepi64_si128::<0x01>(x_tmp0, barrett_k);
-            let x_res_b: __m128i = _mm_clmulepi64_si128::<0x10>(x_res_a, barrett_k);
-
-            let crc: u32 = _mm_extract_epi32::<2>(x_res_b) as u32;
-
-            !crc
-        }
-
-        #[inline]
         unsafe fn crc32_copy_small<const COPY: bool>(crc: u32, mut dst: *mut u8, mut buf: *const u8, mut len: usize) -> u32 {
             let mut c: u32 = !crc;
 
@@ -282,7 +214,6 @@ macro_rules! crc32_pclmulqdq_tpl {
             let xmm_fold4: __m128i = _mm_set_epi32(0x00000001, 0x54442bd4, 0x00000001, 0xc6e41596_u32 as i32);
 
             let (mut xmm_t0, mut xmm_t1, mut xmm_t2, mut xmm_t3): (__m128i, __m128i, __m128i, __m128i);
-            let mut xmm_crc_part: __m128i = _mm_setzero_si128();
             let mut xmm_crc0: __m128i = _mm_cvtsi32_si128(0x9db42487_u32 as i32);
             let mut xmm_crc1: __m128i = _mm_setzero_si128();
             let mut xmm_crc2: __m128i = _mm_setzero_si128();
@@ -640,16 +571,64 @@ macro_rules! crc32_pclmulqdq_tpl {
                 xmm_crc3 = _mm_xor_si128(xmm_crc3, xmm_t0);
             }
 
+            let k12: __m128i = _mm_set_epi32(0x00000001, 0x751997d0, 0x00000000, 0xccaa009e_u32 as i32);
+            let barrett_k: __m128i = _mm_set_epi32(0x00000001, 0xdb710640_u32 as i32, 0xb4e5b025_u32 as i32, 0xf7011641_u32 as i32);
+
+            /* Fold 4x128-bit into a single 128-bit value using k1/k2 constants */
+            let x_low0: __m128i = _mm_clmulepi64_si128::<0x01>(xmm_crc0, k12);
+            let x_high0: __m128i = _mm_clmulepi64_si128::<0x10>(xmm_crc0, k12);
+            xmm_crc1 = mm_xor3_si128!(xmm_crc1, x_low0, x_high0);
+
+            let x_low1: __m128i = _mm_clmulepi64_si128::<0x01>(xmm_crc1, k12);
+            let x_high1: __m128i = _mm_clmulepi64_si128::<0x10>(xmm_crc1, k12);
+            xmm_crc2 = mm_xor3_si128!(xmm_crc2, x_low1, x_high1);
+
+            let x_low2: __m128i = _mm_clmulepi64_si128::<0x01>(xmm_crc2, k12);
+            let x_high2: __m128i = _mm_clmulepi64_si128::<0x10>(xmm_crc2, k12);
+            xmm_crc3 = mm_xor3_si128!(xmm_crc3, x_low2, x_high2);
+
+            /* Fold remaining bytes into the 128-bit state */
             if len != 0 {
+                let xmm_mask3: __m128i = _mm_set1_epi32(0x80808080_u32 as i32);
+                let xmm_seq: __m128i = _mm_setr_epi8(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15);
+
+                /* Create masks to shift bytes for partial input */
+                let xmm_shl: __m128i = _mm_add_epi8(xmm_seq, _mm_set1_epi8((len as i8).wrapping_sub(16)));
+                let xmm_shr: __m128i = _mm_xor_si128(xmm_shl, xmm_mask3);
+
+                /* Shift out bytes from crc3 to make space for new data */
+                let xmm_overflow: __m128i = _mm_shuffle_epi8(xmm_crc3, xmm_shl);
+                xmm_crc3 = _mm_shuffle_epi8(xmm_crc3, xmm_shr);
+
+                /* Insert the partial input into crc3 */
+                let mut xmm_crc_part: __m128i = _mm_setzero_si128();
                 copy_nonoverlapping(src, &raw mut xmm_crc_part as *mut u8, len);
                 if COPY {
-                    let mut partial_buf = aligned16([0 as c_uchar; 16]);
-                    _mm_storeu_si128(&raw mut partial_buf.0 as *mut __m128i, xmm_crc_part);
-                    copy_nonoverlapping(&raw const partial_buf.0 as *const c_uchar, dst, len);
+                    copy_nonoverlapping(src, dst, len);
                 }
+
+                let part_aligned: __m128i = _mm_shuffle_epi8(xmm_crc_part, xmm_shl);
+                xmm_crc3 = _mm_xor_si128(xmm_crc3, part_aligned);
+
+                /* Fold the bytes that were shifted out back into crc3 */
+                let ovf_low: __m128i = _mm_clmulepi64_si128::<0x01>(xmm_overflow, k12);
+                let ovf_high: __m128i = _mm_clmulepi64_si128::<0x10>(xmm_overflow, k12);
+                xmm_crc3 = mm_xor3_si128!(xmm_crc3, ovf_low, ovf_high);
             }
 
-            fold_final(len, &mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3, &mut xmm_crc_part)
+            /* Reduce 128-bits to 32-bits using two-stage Barrett reduction */
+            let mut x_tmp0: __m128i = _mm_clmulepi64_si128::<0x00>(xmm_crc3, barrett_k);
+            let mut x_tmp1: __m128i = _mm_clmulepi64_si128::<0x10>(x_tmp0, barrett_k);
+
+            x_tmp1 = _mm_blend_epi16::<0xcf>(x_tmp1, _mm_setzero_si128());
+            x_tmp0 = _mm_xor_si128(x_tmp1, xmm_crc3);
+
+            let x_res_a: __m128i = _mm_clmulepi64_si128::<0x01>(x_tmp0, barrett_k);
+            let x_res_b: __m128i = _mm_clmulepi64_si128::<0x10>(x_res_a, barrett_k);
+
+            crc = _mm_extract_epi32::<2>(x_res_b) as u32;
+
+            !crc
         }
     };
 }
