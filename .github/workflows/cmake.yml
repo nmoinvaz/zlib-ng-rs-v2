@@ -59,8 +59,8 @@ jobs:
             build-src-dir: ../${{ github.event.repository.name }}
             # Build with readonly project directory require CMake 3.19+
             readonly-project-dir: true
-            codecov: ubuntu_gcc_osb
             cflags: -O3
+            # Skipping codecov to allow -O3
 
           - name: Ubuntu GCC OSB add_subdirectory
             os: ubuntu-latest
@@ -69,14 +69,15 @@ jobs:
             build-dir: ../build
             build-src-dir: ../${{ github.event.repository.name }}/test/add-subdirectory-project
             readonly-project-dir: true
+            codecov: ubuntu_gcc_osb
 
           - name: Ubuntu GCC -O1 UBSAN
             os: ubuntu-latest
             compiler: gcc
             cxx-compiler: g++
             cmake-args: -DWITH_SANITIZER=Undefined
-            codecov: ubuntu_gcc_o1
             cflags: -O1
+            # Skipping codecov to allow -O1
 
           - name: Ubuntu GCC 32-bit
             os: ubuntu-latest
@@ -92,12 +93,14 @@ jobs:
             compiler: gcc
             cxx-compiler: g++
             cmake-args: -DCMAKE_C_STANDARD=17 -DCMAKE_Rust_FLAGS='--cfg feature=\"use_mmap\"'
+            codecov: ubuntu_gcc_c17_mmap
 
           - name: Ubuntu GCC C23 REDUCED_MEM
             os: ubuntu-latest
             compiler: gcc
             cxx-compiler: g++
             cmake-args: -DCMAKE_C_STANDARD=23 -DWITH_REDUCED_MEM=ON
+            codecov: ubuntu_gcc_c23_reduced_mem
 
           - name: Ubuntu GCC No Chorba
             os: ubuntu-latest
@@ -160,8 +163,8 @@ jobs:
             compiler: gcc
             cxx-compiler: g++
             cmake-args: -DZLIB_COMPAT=ON -DWITH_NEW_STRATEGIES=OFF -DWITH_OPTIM=OFF -DWITH_SANITIZER=Address
-            codecov: ubuntu_gcc_compat_no_opt
             cflags: -DNOT_TWEAK_COMPILER
+            codecov: ubuntu_gcc_compat_no_opt
 
           - name: Ubuntu GCC ARM SF ASAN
             os: ubuntu-24.04
@@ -261,6 +264,7 @@ jobs:
             rust-target: powerpc64-unknown-linux-gnu
             cmake-args: -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-powerpc64-clang.cmake
             packages: qemu-user clang binutils-powerpc64-linux-gnu libgcc-11-dev-ppc64-cross libc-dev-ppc64-cross libstdc++-11-dev-ppc64-cross
+            # Codecov disabled for clang on power9, errors
 
           - name: Ubuntu GCC PPC64LE
             os: ubuntu-24.04
@@ -290,6 +294,7 @@ jobs:
             rust-target: powerpc64le-unknown-linux-gnu
             cmake-args: -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-powerpc64le-clang.cmake
             packages: qemu-user crossbuild-essential-ppc64el
+            # Codecov disabled for clang on power9, errors
 
           - name: Ubuntu GCC RISC-V
             os: ubuntu-24.04
@@ -303,6 +308,7 @@ jobs:
             rust-target: riscv64gc-unknown-linux-gnu
             cmake-args: -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-riscv-clang.cmake
             packages: qemu-user crossbuild-essential-riscv64
+            # Codecov disabled for clang on riscv, errors
 
           - name: Ubuntu GCC 14 LoongArch64
             os: ubuntu-latest
@@ -410,7 +416,7 @@ jobs:
             cxx-compiler: clang++-15
             cmake-args: -DCMAKE_LINKER_TYPE=LLD
             packages: clang-15 lld
-            codecov: ubuntu_clang
+            # Codecov disabled for clang-15, errors
 
           - name: Ubuntu Clang C17 MMAP
             os: ubuntu-latest
@@ -489,6 +495,7 @@ jobs:
             rust-target: wasm32-unknown-emscripten
             chost: wasm32
             cmake-args: -DCMAKE_TOOLCHAIN_FILE=${EMSDK}/upstream/emscripten/cmake/Modules/Platform/Emscripten.cmake -DCMAKE_C_COMPILER_TARGET=wasm32 -DCMAKE_Rust_COMPILER_TARGET=wasm32-unknown-emscripten -DCMAKE_CROSSCOMPILING_EMULATOR=${EMSDK_NODE} -DZLIB_COMPAT=ON
+            # codecov disabled for wasm
 
           - name: Windows MSVC 2022 v143 Win32
             os: windows-latest
@@ -496,24 +503,28 @@ jobs:
             msvc-arch: amd64_x86
             compiler: cl
             cmake-args: -G Ninja -DCMAKE_Rust_COMPILER_TARGET=i686-pc-windows-msvc
+            # codecov disabled for msvc
 
           - name: Windows MSVC 2022 v143 Win64
             os: windows-latest
             msvc-arch: amd64
             compiler: cl
             cmake-args: -G Ninja
+            # codecov disabled for msvc
 
           - name: Windows MSVC 2022 v143 Win64 Native Instructions (AVX)
             os: windows-latest
             msvc-arch: amd64
             compiler: cl
             cmake-args: -G Ninja -DWITH_NATIVE_INSTRUCTIONS=ON -DNATIVE_ARCH_OVERRIDE="-C target-feature=+avx,+pclmulqdq"
+            # codecov disabled for msvc
 
           - name: Windows MSVC 2022 v143 Win64 C17
             os: windows-latest
             msvc-arch: amd64
             compiler: cl
             cmake-args: -G Ninja -DCMAKE_C_STANDARD=17
+            # codecov disabled for msvc
 
           - name: Windows MSVC 2022 v142 Win32
             os: windows-2022
@@ -522,6 +533,7 @@ jobs:
             msvc-toolset: '14.29'
             compiler: cl
             cmake-args: -G Ninja -DCMAKE_Rust_COMPILER_TARGET=i686-pc-windows-msvc
+            # codecov disabled for msvc
 
           - name: Windows MSVC 2022 v142 Win64
             os: windows-2022
@@ -529,6 +541,7 @@ jobs:
             msvc-toolset: '14.29'
             compiler: cl
             cmake-args: -G Ninja
+            # codecov disabled for msvc
 
           - name: Windows MSVC 2022 v141 Win32
             os: windows-2022
@@ -537,6 +550,7 @@ jobs:
             msvc-toolset: '14.16'
             compiler: cl
             cmake-args: -G Ninja -DCMAKE_Rust_COMPILER_TARGET=i686-pc-windows-msvc
+            # codecov disabled for msvc
 
           - name: Windows MSVC 2022 v141 Win64
             os: windows-2022
@@ -544,6 +558,7 @@ jobs:
             msvc-toolset: '14.16'
             compiler: cl
             cmake-args: -G Ninja
+            # codecov disabled for msvc
 
           - name: Windows MSVC 2022 v140 Win32
             os: windows-2022
@@ -553,6 +568,7 @@ jobs:
             msvc-toolset: '14.0'
             compiler: cl
             cmake-args: -G Ninja -DCMAKE_Rust_COMPILER_TARGET=i686-pc-windows-msvc -DCMAKE_SYSTEM_VERSION=10.0.14393.0
+            # codecov disabled for msvc
 
           - name: Windows MSVC 2022 v140 Win64
             os: windows-2022
@@ -561,6 +577,7 @@ jobs:
             msvc-toolset: '14.0'
             compiler: cl
             cmake-args: -G Ninja -DCMAKE_SYSTEM_VERSION=10.0.14393.0
+            # codecov disabled for msvc
 
           - name: Windows MSVC ARM No Test
             os: windows-2022
@@ -570,6 +587,7 @@ jobs:
             msvc-sdk: 10.0.22621.0
             compiler: cl
             cmake-args: -G Ninja -DCMAKE_Rust_COMPILER_TARGET=thumbv7a-pc-windows-msvc -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_SYSTEM_PROCESSOR=ARM -DBUILD_TESTING=OFF
+            # codecov disabled for msvc
 
           - name: Windows MSVC ARM64 No Test
             os: windows-latest
@@ -577,6 +595,7 @@ jobs:
             msvc-arch: amd64_arm64
             compiler: cl
             cmake-args: -G Ninja -DCMAKE_Rust_COMPILER_TARGET=aarch64-pc-windows-msvc -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_SYSTEM_PROCESSOR=ARM64
+            # codecov disabled for msvc
 
           - name: Windows ClangCl Win32
             os: windows-latest
@@ -584,18 +603,21 @@ jobs:
             msvc-arch: amd64_x86
             compiler: clang-cl
             cmake-args: -G Ninja -DCMAKE_Rust_COMPILER_TARGET=i686-pc-windows-msvc -DCMAKE_C_FLAGS=-m32
+            # codecov disabled for clangcl
 
           - name: Windows ClangCl Win64
             os: windows-latest
             msvc-arch: amd64
             compiler: clang-cl
             cmake-args: -G Ninja
+            # codecov disabled for clangcl
 
           - name: Windows ClangCl Win64 Native Instructions (AVX)
             os: windows-latest
             msvc-arch: amd64
             compiler: clang-cl
             cmake-args: -G Ninja -DWITH_NATIVE_INSTRUCTIONS=ON -DNATIVE_ARCH_OVERRIDE="-C target-feature=+avx,+pclmulqdq"
+            # codecov disabled for clangcl
 
           - name: Windows GCC
             os: windows-latest
@@ -624,13 +646,14 @@ jobs:
             cxx-compiler: clang++
             cmake-args: -DCMAKE_OSX_DEPLOYMENT_TARGET=10.10 -DWITH_BENCHMARKS=ON
             ldflags: -ld_classic
+            codecov: macos_clang_intel
 
           - name: macOS Clang (Intel) ASAN
             os: macos-15-intel
             compiler: clang
             cxx-compiler: clang++
             cmake-args: -DWITH_SANITIZER=Address
-            codecov: macos_clang
+            codecov: macos_clang_intel_asan
 
           - name: macOS GCC (Intel) UBSAN
             os: macos-15-intel
@@ -638,7 +661,7 @@ jobs:
             cxx-compiler: g++-13
             cmake-args: -DWITH_SANITIZER=Undefined
             packages: gcc@13
-            codecov: macos_gcc
+            codecov: macos_gcc_intel_ubsan
 
           - name: macOS Clang (Intel) Native Instructions
             os: macos-15-intel
@@ -660,13 +683,14 @@ jobs:
             cxx-compiler: g++-13
             cmake-args: -DWITH_SANITIZER=Undefined
             packages: gcc@13
-            codecov: macos_gcc_arm64
+            codecov: macos_gcc_arm64_ubsan
 
           - name: macOS Clang (ARM64) Native Instructions
             os: macos-latest
             compiler: clang
             cxx-compiler: clang++
             cmake-args: -DWITH_NATIVE_INSTRUCTIONS=ON
+            codecov: macos_clang_arm64_native
 
     steps:
     - name: Checkout repository
