@@ -6,7 +6,7 @@
 use crate::crc32_pclmulqdq_tpl::crc32_pclmulqdq_tpl;
 use core::ptr::null_mut;
 
-crc32_pclmulqdq_tpl!(true, [#[target_feature(enable = "pclmulqdq,sse4.2,avx512f,avx512dq,avx512bw,avx512vl,vpclmulqdq")]]);
+crc32_pclmulqdq_tpl!($, true, [#[target_feature(enable = "pclmulqdq,sse4.2,avx512f,avx512dq,avx512bw,avx512vl,vpclmulqdq")]]);
 
 #[target_feature(enable = "pclmulqdq,sse4.2,avx512f,avx512dq,avx512bw,avx512vl,vpclmulqdq")]
 pub unsafe fn crc32_vpclmulqdq(crc: u32, buf: *const u8, len: usize) -> u32 {
