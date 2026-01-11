@@ -32,7 +32,7 @@ unsafe fn adler32_copy_impl<const COPY: bool>(mut adler: u32, mut dst: *mut u8, 
     loop {
         if len < 64 {
             /* This handles the remaining copies, just call normal adler checksum after this */
-            if COPY {
+            if COPY && len != 0 {
                 let storemask: __mmask64 = 0xFFFFFFFFFFFFFFFF >> (64 - len);
                 let copy_vec: __m512i = _mm512_maskz_loadu_epi8(storemask, src as *const i8);
                 _mm512_mask_storeu_epi8(dst as *mut i8, storemask, copy_vec);
