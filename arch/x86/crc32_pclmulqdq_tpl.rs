@@ -32,7 +32,7 @@ macro_rules! crc32_pclmulqdq_tpl {
         #[cfg($X86_VPCLMULQDQ)]
         macro_rules! mm_xor3_si128 {
             ($d a:expr, $d b:expr, $d c:expr) => {
-                _mm_ternarylogic_epi32::<0x96>($d a, $d b, $d c)
+                _mm_ternarylogic_epi64::<0x96>($d a, $d b, $d c)
             };
         }
         #[cfg(not($X86_VPCLMULQDQ))]
@@ -164,10 +164,10 @@ macro_rules! crc32_pclmulqdq_tpl {
             let z_low3: __m512i = _mm512_clmulepi64_epi128(*zmm_crc3, zmm_fold16, 0x01);
             let z_high3: __m512i = _mm512_clmulepi64_epi128(*zmm_crc3, zmm_fold16, 0x10);
 
-            *zmm_crc0 = _mm512_ternarylogic_epi32(z_low0, z_high0, zmm_t0, 0x96);
-            *zmm_crc1 = _mm512_ternarylogic_epi32(z_low1, z_high1, zmm_t1, 0x96);
-            *zmm_crc2 = _mm512_ternarylogic_epi32(z_low2, z_high2, zmm_t2, 0x96);
-            *zmm_crc3 = _mm512_ternarylogic_epi32(z_low3, z_high3, zmm_t3, 0x96);
+            *zmm_crc0 = _mm512_ternarylogic_epi64(z_low0, z_high0, zmm_t0, 0x96);
+            *zmm_crc1 = _mm512_ternarylogic_epi64(z_low1, z_high1, zmm_t1, 0x96);
+            *zmm_crc2 = _mm512_ternarylogic_epi64(z_low2, z_high2, zmm_t2, 0x96);
+            *zmm_crc3 = _mm512_ternarylogic_epi64(z_low3, z_high3, zmm_t3, 0x96);
         }
 
         #[inline]
@@ -262,13 +262,13 @@ macro_rules! crc32_pclmulqdq_tpl {
 
                 // Fold existing xmm state into first 64 bytes
                 zmm_t0 = _mm512_castsi128_si512(xmm_crc0);
-                zmm_t0 = _mm512_inserti32x4(zmm_t0, xmm_crc1, 1);
-                zmm_t0 = _mm512_inserti32x4(zmm_t0, xmm_crc2, 2);
-                zmm_t0 = _mm512_inserti32x4(zmm_t0, xmm_crc3, 3);
+                zmm_t0 = _mm512_inserti64x2(zmm_t0, xmm_crc1, 1);
+                zmm_t0 = _mm512_inserti64x2(zmm_t0, xmm_crc2, 2);
+                zmm_t0 = _mm512_inserti64x2(zmm_t0, xmm_crc3, 3);
 
                 z_low0 = _mm512_clmulepi64_epi128(zmm_t0, zmm_fold4, 0x01);
                 z_high0 = _mm512_clmulepi64_epi128(zmm_t0, zmm_fold4, 0x10);
-                zmm_crc0 = _mm512_ternarylogic_epi32(zmm_crc0, z_low0, z_high0, 0x96);
+                zmm_crc0 = _mm512_ternarylogic_epi64(zmm_crc0, z_low0, z_high0, 0x96);
 
                 while len >= 256 {
                     len -= 256;
@@ -291,21 +291,21 @@ macro_rules! crc32_pclmulqdq_tpl {
                 // zmm_crc[0,1,2,3] -> zmm_crc0
                 z_low0 = _mm512_clmulepi64_epi128(zmm_crc0, zmm_fold4, 0x01);
                 z_high0 = _mm512_clmulepi64_epi128(zmm_crc0, zmm_fold4, 0x10);
-                zmm_crc0 = _mm512_ternarylogic_epi32(z_low0, z_high0, zmm_crc1, 0x96);
+                zmm_crc0 = _mm512_ternarylogic_epi64(z_low0, z_high0, zmm_crc1, 0x96);
 
                 z_low0 = _mm512_clmulepi64_epi128(zmm_crc0, zmm_fold4, 0x01);
                 z_high0 = _mm512_clmulepi64_epi128(zmm_crc0, zmm_fold4, 0x10);
-                zmm_crc0 = _mm512_ternarylogic_epi32(z_low0, z_high0, zmm_crc2, 0x96);
+                zmm_crc0 = _mm512_ternarylogic_epi64(z_low0, z_high0, zmm_crc2, 0x96);
 
                 z_low0 = _mm512_clmulepi64_epi128(zmm_crc0, zmm_fold4, 0x01);
                 z_high0 = _mm512_clmulepi64_epi128(zmm_crc0, zmm_fold4, 0x10);
-                zmm_crc0 = _mm512_ternarylogic_epi32(z_low0, z_high0, zmm_crc3, 0x96);
+                zmm_crc0 = _mm512_ternarylogic_epi64(z_low0, z_high0, zmm_crc3, 0x96);
 
                 // zmm_crc0 -> xmm_crc[0, 1, 2, 3]
-                xmm_crc0 = _mm512_extracti32x4_epi32(zmm_crc0, 0);
-                xmm_crc1 = _mm512_extracti32x4_epi32(zmm_crc0, 1);
-                xmm_crc2 = _mm512_extracti32x4_epi32(zmm_crc0, 2);
-                xmm_crc3 = _mm512_extracti32x4_epi32(zmm_crc0, 3);
+                xmm_crc0 = _mm512_extracti64x2_epi64(zmm_crc0, 0);
+                xmm_crc1 = _mm512_extracti64x2_epi64(zmm_crc0, 1);
+                xmm_crc2 = _mm512_extracti64x2_epi64(zmm_crc0, 2);
+                xmm_crc3 = _mm512_extracti64x2_epi64(zmm_crc0, 3);
             }
 
             /* Implement Chorba algorithm from https://arxiv.org/abs/2412.16398
