@@ -14,14 +14,7 @@ use z::arch_functions::*;
 use z::zutil_p::*;
 
 unsafe fn hash(param: &hash_test, crc32: crc32_func) {
-    let mut crc: u32 = 0;
-    if !param.buf.is_null() {
-        if param.len != 0 {
-            crc = crc32(param.initial_crc, param.buf, param.len as usize);
-        } else {
-            crc = param.initial_crc;
-        }
-    }
+    let crc: u32 = crc32(param.initial_crc, param.buf, param.len as usize);
     assert_eq!(crc, param.expect_crc);
 }
 
@@ -30,11 +23,7 @@ unsafe fn hash(param: &hash_test, crc32: crc32_func) {
  * that work with unaligned access */
 unsafe fn hash_align(param: i32, crc32: crc32_func) {
     let buf: *mut u8 = zng_alloc(size_of::<u8>() * (128 + param as usize)) as *mut u8;
-    if !buf.is_null() {
-        let _ = crc32(0, buf.add(param as usize), 128);
-    } else {
-        panic!();
-    }
+    let _ = crc32(0, buf.add(param as usize), 128);
     zng_free(buf as *mut c_void);
 }
 

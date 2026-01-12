@@ -51,10 +51,6 @@ pub unsafe fn crc32_power8(mut crc: u32, mut p: *const c_uchar, _len: usize) -> 
 
     let mut len: c_ulong = _len as c_ulong;
 
-    if p.is_null() {
-        return 0;
-    }
-
     crc ^= 0xffffffff;
 
     'out: {
