@@ -394,7 +394,8 @@ echo >> configure.log
 
 case "$LDSHAREDFLAGS" in
 *ldshared*)
-  sed < $SRCDIR/tools/ldshared.in -e "s#@MAP@#$SRCDIR/zlib${SUFFIX}.map#" -e "s#@CC@#${linker-${CC-cc}}#" > ldshared-gcc
+  sed < $SRCDIR/zlib${SUFFIX}.map.in -e "s/@ZLIB_SYMBOL_PREFIX@/$symbol_prefix/g" -e "s/@WIDE@/#/g" > zlib${SUFFIX}.map
+  sed < $SRCDIR/tools/ldshared.in -e "s#@MAP@#$BUILDDIR/zlib${SUFFIX}.map#" -e "s#@CC@#${linker-${CC-cc}}#" > ldshared-gcc
   chmod +x ldshared-gcc;;
 esac
 
