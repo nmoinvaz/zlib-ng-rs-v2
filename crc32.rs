@@ -15,6 +15,7 @@ use crate::crc32_braid_p::z_word_t;
 use crate::zbuild::OPTIMAL_CMP;
 use crate::crc32_braid_tbl::crc_table;
 use crate::functable::FUNCTABLE_CALL;
+use crate::zutil::CRC32_INITIAL_VALUE;
 use core::ffi::c_uchar;
 #[cfg(feature = "zlib_compat")]
 use core::ffi::{c_uint, c_ulong};
@@ -43,28 +44,32 @@ pub unsafe extern "C" fn get_crc_table() -> *const u32 {
 #[unsafe(export_name = SYMBOL!("crc32_z"))]
 pub unsafe extern "C" fn crc32_z(crc: c_ulong, buf: *const c_uchar, len: usize) -> c_ulong {
     if buf.is_null() {
-        return 0;
+        return CRC32_INITIAL_VALUE as c_ulong;
     }
-
     FUNCTABLE_CALL!(crc32)(crc as u32, buf, len) as c_ulong
 }
 #[cfg(not(feature = "zlib_compat"))]
 #[unsafe(export_name = SYMBOL!("zng_crc32_z"))]
 pub unsafe extern "C" fn crc32_z(crc: u32, buf: *const c_uchar, len: usize) -> u32 {
     if buf.is_null() {
-        return 0;
+        return CRC32_INITIAL_VALUE;
     }
-
     FUNCTABLE_CALL!(crc32)(crc, buf, len)
 }
 
 #[cfg(feature = "zlib_compat")]
 #[unsafe(export_name = SYMBOL!("crc32"))]
 pub unsafe extern "C" fn crc32(crc: c_ulong, buf: *const c_uchar, len: c_uint) -> c_ulong {
+    if buf.is_null() {
+        return CRC32_INITIAL_VALUE as c_ulong;
+    }
     crc32_z(crc as u32 as c_ulong, buf, len as usize)
 }
 #[cfg(not(feature = "zlib_compat"))]
 #[unsafe(export_name = SYMBOL!("zng_crc32"))]
 pub unsafe extern "C" fn crc32(crc: u32, buf: *const c_uchar, len: u32) -> u32 {
+    if buf.is_null() {
+        return CRC32_INITIAL_VALUE;
+    }
     crc32_z(crc, buf, len as usize)
 }

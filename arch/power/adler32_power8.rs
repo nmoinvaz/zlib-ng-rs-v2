@@ -133,11 +133,6 @@ unsafe fn adler32_impl(adler: u32, mut buf: *const u8, mut len: usize) -> u32 {
         return adler32_copy_len_1::<false>(s1, null_mut(), buf, s2);
     }
 
-    /* If buffer is empty or len=0 we need to return adler initial value.  */
-    if UNLIKELY(buf.is_null()) {
-        return 1;
-    }
-
     /* This is faster than VSX code for len < 64.  */
     if len < 64 {
         return adler32_copy_len_64::<false>(s1, null_mut(), buf, len, s2);
