@@ -15,10 +15,6 @@ unsafe fn crc32_copy_test(copyfunc: crc32_copy_func, params: &hash_test) {
 
     assert!(params.len as usize <= HASH_TEST_MAX_LENGTH);
 
-    if params.buf.is_null() {
-        return;
-    }
-
     let crc: u32 = copyfunc(params.initial_crc, dstbuf.as_mut_ptr(), params.buf, params.len as usize);
 
     assert_eq!(crc, params.expect_crc);

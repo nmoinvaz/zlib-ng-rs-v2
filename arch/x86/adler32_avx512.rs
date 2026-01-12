@@ -8,7 +8,6 @@
 
 use crate::adler32_avx512_p::*;
 use crate::adler32_p::*;
-use crate::zbuild::UNLIKELY;
 use crate::arch_functions::adler32_avx2;
 #[cfg(target_arch = "x86")]
 use core::arch::x86::*;
@@ -18,13 +17,6 @@ use core::arch::x86_64::*;
 #[inline]
 #[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi2")]
 unsafe fn adler32_copy_impl<const COPY: bool>(mut adler: u32, mut dst: *mut u8, mut src: *const u8, mut len: usize) -> u32 {
-    if UNLIKELY(src.is_null()) {
-        return 1;
-    }
-    if UNLIKELY(len == 0) {
-        return adler;
-    }
-
     let (mut adler0, mut adler1): (u32, u32);
     adler1 = (adler >> 16) & 0xffff;
     adler0 = adler & 0xffff;

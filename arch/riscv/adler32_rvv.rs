@@ -20,11 +20,6 @@ unsafe fn adler32_copy_impl<const COPY: bool>(mut adler: u32, mut dst: *mut u8, 
         return adler32_copy_len_1::<COPY>(adler, dst, src, sum2);
     }
 
-    /* initial Adler-32 value (deferred check for len == 1 speed) */
-    if UNLIKELY(src.is_null()) {
-        return 1;
-    }
-
     /* in case short lengths are provided, keep it somewhat fast */
     if UNLIKELY(len < 16) {
         return adler32_copy_len_16::<COPY>(adler, dst, src, len, sum2);
