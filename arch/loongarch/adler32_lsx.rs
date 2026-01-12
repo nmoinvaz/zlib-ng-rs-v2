@@ -8,7 +8,6 @@
  */
 
 use crate::adler32_p::*;
-use crate::zbuild::UNLIKELY;
 use crate::lsxintrin_ext::*;
 use core::arch::asm;
 use core::ptr::null_mut;
@@ -54,13 +53,6 @@ static dot2v_0: [i8; 16] = [16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 
 #[inline]
 #[target_feature(enable = "lsx")]
 unsafe fn adler32_copy_impl<const COPY: bool>(adler: u32, mut dst: *mut u8, mut src: *const u8, mut len: usize) -> u32 {
-    if UNLIKELY(src.is_null()) {
-        return 1;
-    }
-    if UNLIKELY(len == 0) {
-        return adler;
-    }
-
     let (mut adler0, mut adler1): (u32, u32);
     adler1 = (adler >> 16) & 0xffff;
     adler0 = adler & 0xffff;
