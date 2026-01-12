@@ -29,11 +29,6 @@ unsafe fn adler32_impl(mut adler: u32, mut buf: *const u8, mut len: usize) -> u3
         return adler32_copy_len_1::<false>(adler, null_mut(), buf, sum2);
     }
 
-    /* initial Adler-32 value (deferred check for len == 1 speed) */
-    if UNLIKELY(buf.is_null()) {
-        return 1;
-    }
-
     /* in case short lengths are provided, keep it somewhat fast */
     if UNLIKELY(len < 16) {
         return adler32_copy_len_16::<false>(adler, null_mut(), buf, len, sum2);

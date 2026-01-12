@@ -1,5 +1,3 @@
-use std::ptr::null;
-
 pub const HASH_TEST_MAX_LENGTH: usize = 615336;
 
 #[repr(align(16))]
@@ -208,14 +206,6 @@ pub struct hash_test {
 }
 
 pub const hash_tests: &[hash_test] = &[
-    hash_test { len: 0, buf: null(), initial_adler: 0x0, expect_adler: 0x1, initial_crc: 0x0, expect_crc: 0x0 },
-    hash_test { len: 0, buf: null(), initial_adler: 0xffffffff, expect_adler: 0x1, initial_crc: 0xffffffff, expect_crc: 0x0 },
-    hash_test { len: 255, buf: null(), initial_adler: 0x0, expect_adler: 0x1, initial_crc: 0x0, expect_crc: 0x0 }, /* BZ 174799. */
-    hash_test { len: 256, buf: null(), initial_adler: 0x0, expect_adler: 0x1, initial_crc: 0x0, expect_crc: 0x0 },
-    hash_test { len: 257, buf: null(), initial_adler: 0x0, expect_adler: 0x1, initial_crc: 0x0, expect_crc: 0x0 },
-    hash_test { len: 32767, buf: null(), initial_adler: 0x0, expect_adler: 0x1, initial_crc: 0x0, expect_crc: 0x0 },
-    hash_test { len: 32768, buf: null(), initial_adler: 0x0, expect_adler: 0x1, initial_crc: 0x0, expect_crc: 0x0 },
-    hash_test { len: 32769, buf: null(), initial_adler: 0x0, expect_adler: 0x1, initial_crc: 0x0, expect_crc: 0x0 },
     hash_test { len: 0, buf: c"".as_ptr() as *const u8, initial_adler: 0x1, expect_adler: 0x1, initial_crc: 0x0, expect_crc: 0x0 },
     hash_test { len: 1, buf: c"".as_ptr() as *const u8, initial_adler: 0x1, expect_adler: 0x10001, initial_crc: 0x0, expect_crc: 0xd202ef8d },
     hash_test { len: 0, buf: c"".as_ptr() as *const u8, initial_adler: 0xffffffff, expect_adler: 0x000e000e, initial_crc: 0xffffffff, expect_crc: 0xffffffff },
@@ -291,7 +281,6 @@ pub const hash_tests: &[hash_test] = &[
     hash_test { len: 100, buf: c"r*Fd}ef+5RJQ;+W=4jTR9)R*p!B;]Ed7tkrLi;88U7g@3v!5pk2X6D)vt,.@N8c]@yyEcKi[vwUu@.Ppm@C6%Mv*3Nw}Y,58_aH)".as_ptr() as *const u8, initial_adler: 0x1, expect_adler: 0xfbdb1e96, initial_crc: 0x0, expect_crc: 0xeaa52777 },
     hash_test { len: 100, buf: c"h{bcmdC+a;t+Cf{6Y_dFq-{X4Yu&7uNfVDh?q&_u.UWJU],-GiH7ADzb7-V.Q%4=+v!$L9W+T=bP]$_:]Vyg}A.ygD.r;h-D]m%&".as_ptr() as *const u8, initial_adler: 0x1, expect_adler: 0x47a61ec8, initial_crc: 0x0, expect_crc: 0xcd472048 },
     hash_test { len: 5552, buf: long_string.as_ptr(), initial_adler: 0x1, expect_adler: 0x8b81718f, initial_crc: 0x0, expect_crc: 0x426fa73b },
-    hash_test { len: 0, buf: null(), initial_adler: 0x7a30360d, expect_adler: 0x1, initial_crc: 0x0, expect_crc: 0x0 },
     hash_test { len: 6, buf: c"abacus".as_ptr() as *const u8, initial_adler: 0x1, expect_adler: 0x8400270, initial_crc: 0x7a30360d, expect_crc: 0xf8655a84 },
     hash_test { len: 1, buf: c"".as_ptr() as *const u8, initial_adler: 0x6fd767ee, expect_adler: 0xd7c567ee, initial_crc: 0x6fd767ee, expect_crc: 0x95dff795 },
     hash_test { len: 1, buf: c"a".as_ptr() as *const u8, initial_adler: 0xefeb7589, expect_adler: 0x65e475ea, initial_crc: 0x0, expect_crc: 0xe8b7be43 },
