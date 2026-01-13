@@ -86,6 +86,13 @@ pub fn UNLIKELY(x: bool) -> bool {
     x
 }
 
+/* Hint to compiler that a block of code is unreachable, typically in a switch default condition */
+macro_rules! Z_UNREACHABLE {
+    () => {
+        core::hint::unreachable_unchecked()
+    };
+}
+
 /* Force the compiler to treat variable as modified. Empty asm statement with an "inout" operand prevents
    the compiler from reordering or eliminating loads into the variable. This can help keep critical latency
    chains in the hot path from being shortened or optimized away. The variable is 4 bytes wide. */
