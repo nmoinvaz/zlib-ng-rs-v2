@@ -188,7 +188,7 @@ unsafe fn arm_has_pmull() -> c_int {
             has_pmull = (ID_AA64ISAR0_AES(isar0) >= ID_AA64ISAR0_AES_BASE) as c_int;
         }
     }
-    #[cfg(all(target_vendor = "apple", target_arch = "aarch64"))]
+    #[cfg(target_vendor = "apple")]
     {
         let mut has_feat: c_int = 0;
         let mut size: usize = size_of_val(&has_feat);
@@ -233,7 +233,7 @@ unsafe fn arm_has_eor3() -> c_int {
         }
     }
     /* All Apple Silicon (M1+) has SHA3/EOR3 support */
-    #[cfg(all(target_vendor = "apple", target_arch = "aarch64"))]
+    #[cfg(target_vendor = "apple")]
     {
         let mut has_feat: c_int = 0;
         let mut size: usize = size_of_val(&has_feat);
@@ -384,7 +384,7 @@ unsafe fn arm_cpu_has_fast_pmull() -> c_int {
     {
         has_fast_pmull = 1;
     }
-    #[cfg(all(target_arch = "aarch64", not(any(target_vendor = "apple", target_env = "msvc"))))]
+    #[cfg(all(target_arch = "aarch64", not(any(target_vendor = "apple", windows))))]
     {
         /* We have to support the CPUID feature in HWCAP */
         #[cfg(any(target_os = "linux", target_os = "android"))]
