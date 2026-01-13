@@ -177,8 +177,10 @@ macro_rules! match_tpl {
                     let match_start: u32 = cur_match - match_offset;
                     (*s).match_start = match_start;
 
-                    /* Do not look for matches beyond the end of the input. */
-                    if len > lookahead {
+                    /* Do not look for better matches if the current match reaches
+                     * or exceeds the end of the input.
+                     */
+                    if len >= lookahead {
                         return lookahead;
                     }
                     if len >= nice_match {
