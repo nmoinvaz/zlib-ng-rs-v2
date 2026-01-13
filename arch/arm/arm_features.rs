@@ -254,15 +254,15 @@ unsafe fn arm_has_eor3() -> c_int {
 unsafe fn arm_has_neon() -> c_int {
     #[allow(unused_mut)]
     let mut has_neon: c_int = 0;
-    #[cfg(all(any(target_os = "freebsd", target_os = "openbsd"), feature = "arm_auxv_has_neon"))]
+    #[cfg(any(target_os = "linux", target_os = "android"))]
+    {
+        has_neon = (getauxval(AT_HWCAP) & HWCAP_ARM_NEON != 0) as c_int;
+    }
+    #[cfg(any(target_os = "freebsd", target_os = "openbsd"))]
     {
         let mut hwcap: c_ulong = 0;
         elf_aux_info(AT_HWCAP, &raw mut hwcap as *mut c_void, size_of_val(&hwcap) as c_int);
         has_neon = (hwcap & HWCAP_NEON != 0) as c_int;
-    }
-    #[cfg(all(any(target_os = "linux", target_os = "android"), feature = "arm_auxv_has_neon"))]
-    {
-        has_neon = (getauxval(AT_HWCAP) & HWCAP_ARM_NEON != 0) as c_int;
     }
     #[cfg(target_vendor = "apple")]
     {
