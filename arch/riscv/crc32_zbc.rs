@@ -91,9 +91,9 @@ pub unsafe fn crc32_riscv64_zbc(mut crc: u32, mut buf: *const u8, mut len: usize
         buf = buf.add(unaligned_length as usize);
         len -= unaligned_length as usize;
     }
-    crc ^= 0xFFFFFFFF;
-    crc = crc32_clmul_impl(crc as u64, buf, len as u64);
-    crc ^ 0xFFFFFFFF
+
+    crc = crc32_clmul_impl(!crc as u64, buf, len as u64);
+    !crc
 }
 
 pub unsafe fn crc32_copy_riscv64_zbc(mut crc: u32, dst: *mut u8, src: *const u8, len: usize) -> u32 {
