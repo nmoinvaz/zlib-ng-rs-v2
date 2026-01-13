@@ -27,6 +27,8 @@ mod test_cve_2003_0107;
 mod test_deflate_bound;
 mod test_deflate_concurrency;
 mod test_deflate_copy;
+#[cfg(not(feature = "test_stock_zlib"))] /* deterministic output after deflateReset */
+mod test_deflate_deterministic;
 mod test_deflate_dict;
 mod test_deflate_hash_head_0;
 mod test_deflate_header;
