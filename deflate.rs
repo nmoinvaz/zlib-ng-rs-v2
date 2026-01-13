@@ -1391,9 +1391,7 @@ pub unsafe extern "C" fn deflateBound(strm: *mut z_stream, sourceLen: c_ulong) -
                 }
             }
         }
-        _ => {                              /* for compiler happiness */
-            wraplen = ZLIB_WRAPLEN as c_ulong;
-        }
+        _ => Z_UNREACHABLE!(),                              /* for compiler happiness */
     }
 
     /* if not default parameters, return conservative bound */
