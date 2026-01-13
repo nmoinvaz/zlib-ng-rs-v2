@@ -7,7 +7,7 @@ use core::ffi::c_int;
 use core::ffi::c_ulong;
 #[cfg(any(target_vendor = "apple", target_os = "freebsd", target_os = "openbsd"))]
 use core::ffi::c_void;
-#[cfg(target_vendor = "apple")]
+#[cfg(any(target_vendor = "apple", all(any(target_os = "linux", target_os = "android"), target_arch = "arm")))]
 use core::ffi::c_char;
 #[cfg(all(any(target_os = "linux", target_os = "android"), target_arch = "arm"))]
 use core::ffi::CStr;
@@ -291,10 +291,13 @@ unsafe fn arm_has_simd() -> c_int {
     let mut has_simd: c_int = 0;
     #[cfg(any(target_os = "linux", target_os = "android"))]
     {
-        let platform: &[u8] = CStr::from_ptr(getauxval(AT_PLATFORM) as *const _).to_bytes();
-        has_simd = (platform.starts_with(b"v6l") ||
-            platform.starts_with(b"v7l") ||
-            platform.starts_with(b"v8l")) as c_int;
+        let platform: *const c_char = getauxval(AT_PLATFORM) as *const c_char;
+        if !platform.is_null() {
+            let platform: &[u8] = CStr::from_ptr(platform).to_bytes();
+            has_simd = (platform.starts_with(b"v6l") ||
+                platform.starts_with(b"v7l") ||
+                platform.starts_with(b"v8l")) as c_int;
+        }
     }
     #[cfg(all(feature = "arm_nocheck_simd", not(any(target_os = "linux", target_os = "android"))))]
     {
