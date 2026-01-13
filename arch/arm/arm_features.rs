@@ -106,6 +106,8 @@ unsafe extern "system" {
 const PF_ARM_V8_CRYPTO_INSTRUCTIONS_AVAILABLE: u32 = 30;
 #[cfg(windows)]
 const PF_ARM_V8_CRC32_INSTRUCTIONS_AVAILABLE: u32 = 31;
+#[cfg(windows)]
+const PF_ARM_SHA3_INSTRUCTIONS_AVAILABLE: u32 = 64;
 
 unsafe fn arm_has_crc32() -> c_int {
     #[allow(unused_mut)]
@@ -240,8 +242,12 @@ unsafe fn arm_has_eor3() -> c_int {
                 has_feat == 1) as c_int;
         }
     }
+    #[cfg(windows)]
+    {
+        has_eor3 = IsProcessorFeaturePresent(PF_ARM_SHA3_INSTRUCTIONS_AVAILABLE);
+    }
     /* Compile-time check */
-    #[cfg(all(target_feature = "sha3", not(any(target_os = "linux", target_os = "android", target_os = "freebsd", target_os = "openbsd", target_vendor = "apple"))))]
+    #[cfg(all(target_feature = "sha3", not(any(target_os = "linux", target_os = "android", target_os = "freebsd", target_os = "openbsd", target_vendor = "apple", windows))))]
     {
         has_eor3 = 1;
     }
