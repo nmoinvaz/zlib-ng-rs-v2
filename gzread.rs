@@ -249,7 +249,7 @@ unsafe fn gz_fetch(state: *mut gz_state) -> c_int {
                     return -1;
                 }
             }
-            _ => return -1, // Can't happen
+            _ => Z_UNREACHABLE!(), // Can't happen
         }
         if (*state).x.have != 0 || ((*state).eof != 0 && (*strm).avail_in == 0) {
             break;
