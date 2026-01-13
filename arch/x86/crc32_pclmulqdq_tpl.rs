@@ -30,17 +30,30 @@ macro_rules! crc32_pclmulqdq_tpl {
         use core::ptr::copy_nonoverlapping;
 
         #[cfg($X86_VPCLMULQDQ)]
-        macro_rules! mm_xor3_epi64 {
-            ($d a:expr, $d b:expr, $d c:expr) => {
-                _mm_ternarylogic_epi64::<0x96>($d a, $d b, $d c)
-            };
-        }
-        #[cfg($X86_VPCLMULQDQ)]
         macro_rules! mm512_xor3_epi64 {
             ($d a:expr, $d b:expr, $d c:expr) => {
                 _mm512_ternarylogic_epi64::<0x96>($d a, $d b, $d c)
             };
         }
+        #[cfg($X86_VPCLMULQDQ)]
+        macro_rules! mm512_inserti64x2 {
+            ($d a:expr, $d b:expr, $d imm:expr) => {
+                _mm512_inserti64x2::<$d imm>($d a, $d b)
+            };
+        }
+        #[cfg($X86_VPCLMULQDQ)]
+        macro_rules! mm512_extracti64x2 {
+            ($d a:expr, $d imm:expr) => {
+                _mm512_extracti64x2_epi64::<$d imm>($d a)
+            };
+        }
+        #[cfg($X86_VPCLMULQDQ)]
+        macro_rules! mm_xor3_epi64 {
+            ($d a:expr, $d b:expr, $d c:expr) => {
+                _mm_ternarylogic_epi64::<0x96>($d a, $d b, $d c)
+            };
+        }
+
         #[cfg(not($X86_VPCLMULQDQ))]
         macro_rules! mm_xor3_epi64 {
             ($d a:expr, $d b:expr, $d c:expr) => {
@@ -268,9 +281,9 @@ macro_rules! crc32_pclmulqdq_tpl {
 
                 // Fold existing xmm state into first 64 bytes
                 zmm_t0 = _mm512_castsi128_si512(xmm_crc0);
-                zmm_t0 = _mm512_inserti64x2(zmm_t0, xmm_crc1, 1);
-                zmm_t0 = _mm512_inserti64x2(zmm_t0, xmm_crc2, 2);
-                zmm_t0 = _mm512_inserti64x2(zmm_t0, xmm_crc3, 3);
+                zmm_t0 = mm512_inserti64x2!(zmm_t0, xmm_crc1, 1);
+                zmm_t0 = mm512_inserti64x2!(zmm_t0, xmm_crc2, 2);
+                zmm_t0 = mm512_inserti64x2!(zmm_t0, xmm_crc3, 3);
 
                 z_low0 = _mm512_clmulepi64_epi128(zmm_t0, zmm_fold4, 0x01);
                 z_high0 = _mm512_clmulepi64_epi128(zmm_t0, zmm_fold4, 0x10);
@@ -308,10 +321,10 @@ macro_rules! crc32_pclmulqdq_tpl {
                 zmm_crc0 = mm512_xor3_epi64!(z_low0, z_high0, zmm_crc3);
 
                 // zmm_crc0 -> xmm_crc[0, 1, 2, 3]
-                xmm_crc0 = _mm512_extracti64x2_epi64(zmm_crc0, 0);
-                xmm_crc1 = _mm512_extracti64x2_epi64(zmm_crc0, 1);
-                xmm_crc2 = _mm512_extracti64x2_epi64(zmm_crc0, 2);
-                xmm_crc3 = _mm512_extracti64x2_epi64(zmm_crc0, 3);
+                xmm_crc0 = mm512_extracti64x2!(zmm_crc0, 0);
+                xmm_crc1 = mm512_extracti64x2!(zmm_crc0, 1);
+                xmm_crc2 = mm512_extracti64x2!(zmm_crc0, 2);
+                xmm_crc3 = mm512_extracti64x2!(zmm_crc0, 3);
             }
 
             /* Implement Chorba algorithm from https://arxiv.org/abs/2412.16398
