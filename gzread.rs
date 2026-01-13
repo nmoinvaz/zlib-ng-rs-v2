@@ -223,6 +223,7 @@ unsafe fn gz_decomp(state: *mut gz_state) -> c_int {
    end of the input file has been reached and all data has been processed.  */
 unsafe fn gz_fetch(state: *mut gz_state) -> c_int {
     let strm: *mut z_stream = &raw mut (*state).strm;
+    Assert!((*state).x.have == 0, c"Invalid state->x.have");
 
     loop {
         match (*state).how {
@@ -248,7 +249,7 @@ unsafe fn gz_fetch(state: *mut gz_state) -> c_int {
                     return -1;
                 }
             }
-            _ => {}
+            _ => return -1, // Can't happen
         }
         if (*state).x.have != 0 || ((*state).eof != 0 && (*strm).avail_in == 0) {
             break;
