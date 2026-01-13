@@ -34,7 +34,7 @@ const AT_HWCAP: c_int = 25;
 const AT_HWCAP2: c_int = 26;
 #[cfg(all(any(target_os = "linux", target_os = "android"), target_arch = "aarch64"))]
 const HWCAP_PMULL: c_ulong = 1 << 4;
-#[cfg(all(any(target_os = "linux", target_os = "android", target_os = "freebsd", target_os = "openbsd"), target_arch = "aarch64"))]
+#[cfg(all(any(target_os = "linux", target_os = "android"), target_arch = "aarch64"))]
 const HWCAP_CRC32: c_ulong = 1 << 7;
 #[cfg(all(any(target_os = "linux", target_os = "android", target_os = "freebsd", target_os = "openbsd"), target_arch = "aarch64"))]
 const HWCAP_CPUID: c_ulong = 1 << 11;
@@ -110,34 +110,22 @@ const PF_ARM_V8_CRC32_INSTRUCTIONS_AVAILABLE: u32 = 31;
 unsafe fn arm_has_crc32() -> c_int {
     #[allow(unused_mut)]
     let mut has_crc32: c_int = 0;
-    #[cfg(all(any(target_os = "freebsd", target_os = "openbsd"), feature = "arm_auxv_has_crc32", target_arch = "aarch64"))]
-    {
-        let mut hwcap: c_ulong = 0;
-        elf_aux_info(AT_HWCAP, &raw mut hwcap as *mut c_void, size_of_val(&hwcap) as c_int);
-        has_crc32 = (hwcap & HWCAP_CRC32 != 0) as c_int;
-    }
-    #[cfg(all(any(target_os = "freebsd", target_os = "openbsd"), feature = "arm_auxv_has_crc32", target_arch = "arm"))]
-    {
-        let mut hwcap2: c_ulong = 0;
-        elf_aux_info(AT_HWCAP2, &raw mut hwcap2 as *mut c_void, size_of_val(&hwcap2) as c_int);
-        has_crc32 = (hwcap2 & HWCAP2_CRC32 != 0) as c_int;
-    }
-    #[cfg(all(any(target_os = "linux", target_os = "android"), feature = "arm_auxv_has_crc32", target_arch = "aarch64"))]
+    #[cfg(all(any(target_os = "linux", target_os = "android"), target_arch = "aarch64"))]
     {
         has_crc32 = (getauxval(AT_HWCAP) & HWCAP_CRC32 != 0) as c_int;
     }
-    #[cfg(all(any(target_os = "linux", target_os = "android"), feature = "arm_auxv_has_crc32", target_arch = "arm"))]
+    #[cfg(all(any(target_os = "linux", target_os = "android"), target_arch = "arm"))]
     {
         has_crc32 = (getauxval(AT_HWCAP2) & HWCAP2_CRC32 != 0) as c_int;
     }
-    #[cfg(all(target_os = "freebsd", target_arch = "aarch64", not(feature = "arm_auxv_has_crc32")))]
+    #[cfg(all(target_os = "freebsd", target_arch = "aarch64"))]
     {
         let id_aa64isar0_el1: u64;
         core::arch::asm!("mrs {}, id_aa64isar0_el1", out(reg) id_aa64isar0_el1);
         has_crc32 = (std::env::var_os("QEMU_EMULATING").is_none() &&
             ID_AA64ISAR0_CRC32_VAL(id_aa64isar0_el1) >= ID_AA64ISAR0_CRC32_BASE) as c_int;
     }
-    #[cfg(all(target_os = "openbsd", target_arch = "aarch64", not(feature = "arm_auxv_has_crc32")))]
+    #[cfg(all(target_os = "openbsd", target_arch = "aarch64"))]
     {
         let isar0_mib: [c_int; 2] = [CTL_MACHDEP, CPU_ID_AA64ISAR0];
         let mut isar0: u64 = 0;
@@ -145,6 +133,12 @@ unsafe fn arm_has_crc32() -> c_int {
         if sysctl(isar0_mib.as_ptr(), 2, &raw mut isar0 as *mut c_void, &mut len, null_mut(), 0) != -1 {
             has_crc32 = (ID_AA64ISAR0_CRC32(isar0) >= ID_AA64ISAR0_CRC32_BASE) as c_int;
         }
+    }
+    #[cfg(all(any(target_os = "freebsd", target_os = "openbsd"), target_arch = "arm"))]
+    {
+        let mut hwcap2: c_ulong = 0;
+        elf_aux_info(AT_HWCAP2, &raw mut hwcap2 as *mut c_void, size_of_val(&hwcap2) as c_int);
+        has_crc32 = (hwcap2 & HWCAP2_CRC32 != 0) as c_int;
     }
     #[cfg(target_vendor = "apple")]
     {
@@ -157,7 +151,7 @@ unsafe fn arm_has_crc32() -> c_int {
     {
         has_crc32 = IsProcessorFeaturePresent(PF_ARM_V8_CRC32_INSTRUCTIONS_AVAILABLE);
     }
-    #[cfg(all(feature = "arm_nocheck_crc32", not(any(all(any(target_os = "linux", target_os = "android", target_os = "freebsd", target_os = "openbsd"), feature = "arm_auxv_has_crc32"), all(target_os = "freebsd", target_arch = "aarch64"), all(target_os = "openbsd", target_arch = "aarch64"), target_vendor = "apple", windows))))]
+    #[cfg(all(feature = "arm_nocheck_crc32", not(any(target_os = "linux", target_os = "android", target_os = "freebsd", target_os = "openbsd", target_vendor = "apple", windows))))]
     {
         has_crc32 = 1;
     }
