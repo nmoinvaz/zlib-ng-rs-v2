@@ -195,7 +195,7 @@ unsafe fn arm_has_pmull() -> c_int {
         has_pmull = IsProcessorFeaturePresent(PF_ARM_V8_CRYPTO_INSTRUCTIONS_AVAILABLE);
     }
     /* Compile-time check */
-    #[cfg(all(target_feature = "aes", not(any(target_os = "linux", target_os = "android", all(any(target_os = "freebsd", target_os = "openbsd"), target_arch = "aarch64"), target_vendor = "apple", windows))))]
+    #[cfg(all(target_feature = "aes", not(any(target_os = "linux", target_os = "android", target_os = "freebsd", target_os = "openbsd", target_vendor = "apple", windows))))]
     {
         has_pmull = 1;
     }
@@ -241,7 +241,7 @@ unsafe fn arm_has_eor3() -> c_int {
         }
     }
     /* Compile-time check */
-    #[cfg(all(target_feature = "sha3", not(any(target_os = "linux", target_os = "android", all(any(target_os = "freebsd", target_os = "openbsd"), target_arch = "aarch64"), target_vendor = "apple"))))]
+    #[cfg(all(target_feature = "sha3", not(any(target_os = "linux", target_os = "android", target_os = "freebsd", target_os = "openbsd", target_vendor = "apple"))))]
     {
         has_eor3 = 1;
     }
