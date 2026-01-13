@@ -30,32 +30,32 @@ macro_rules! crc32_pclmulqdq_tpl {
         use core::ptr::copy_nonoverlapping;
 
         #[cfg($X86_VPCLMULQDQ)]
-        macro_rules! mm512_xor3_epi64 {
+        macro_rules! z512_xor3_epi64 {
             ($d a:expr, $d b:expr, $d c:expr) => {
                 _mm512_ternarylogic_epi64::<0x96>($d a, $d b, $d c)
             };
         }
         #[cfg($X86_VPCLMULQDQ)]
-        macro_rules! mm512_inserti64x2 {
+        macro_rules! z512_inserti64x2 {
             ($d a:expr, $d b:expr, $d imm:expr) => {
                 _mm512_inserti64x2::<$d imm>($d a, $d b)
             };
         }
         #[cfg($X86_VPCLMULQDQ)]
-        macro_rules! mm512_extracti64x2 {
+        macro_rules! z512_extracti64x2 {
             ($d a:expr, $d imm:expr) => {
                 _mm512_extracti64x2_epi64::<$d imm>($d a)
             };
         }
         #[cfg($X86_VPCLMULQDQ)]
-        macro_rules! mm_xor3_epi64 {
+        macro_rules! z128_xor3_epi64 {
             ($d a:expr, $d b:expr, $d c:expr) => {
                 _mm_ternarylogic_epi64::<0x96>($d a, $d b, $d c)
             };
         }
 
         #[cfg(not($X86_VPCLMULQDQ))]
-        macro_rules! mm_xor3_epi64 {
+        macro_rules! z128_xor3_epi64 {
             ($d a:expr, $d b:expr, $d c:expr) => {
                 _mm_xor_si128(_mm_xor_si128($d a, $d b), $d c)
             };
@@ -183,10 +183,10 @@ macro_rules! crc32_pclmulqdq_tpl {
             let z_low3: __m512i = _mm512_clmulepi64_epi128(*zmm_crc3, zmm_fold16, 0x01);
             let z_high3: __m512i = _mm512_clmulepi64_epi128(*zmm_crc3, zmm_fold16, 0x10);
 
-            *zmm_crc0 = mm512_xor3_epi64!(z_low0, z_high0, zmm_t0);
-            *zmm_crc1 = mm512_xor3_epi64!(z_low1, z_high1, zmm_t1);
-            *zmm_crc2 = mm512_xor3_epi64!(z_low2, z_high2, zmm_t2);
-            *zmm_crc3 = mm512_xor3_epi64!(z_low3, z_high3, zmm_t3);
+            *zmm_crc0 = z512_xor3_epi64!(z_low0, z_high0, zmm_t0);
+            *zmm_crc1 = z512_xor3_epi64!(z_low1, z_high1, zmm_t1);
+            *zmm_crc2 = z512_xor3_epi64!(z_low2, z_high2, zmm_t2);
+            *zmm_crc3 = z512_xor3_epi64!(z_low3, z_high3, zmm_t3);
         }
 
         #[inline]
@@ -250,8 +250,7 @@ macro_rules! crc32_pclmulqdq_tpl {
                     _mm_storeu_si128(dst as *mut __m128i, xmm_t0);
                     dst = dst.add(16);
                 }
-                xmm_t0 = _mm_xor_si128(xmm_t0, _mm_cvtsi32_si128(crc as i32));
-                xmm_crc3 = _mm_xor_si128(xmm_crc3, xmm_t0);
+                xmm_crc3 = z128_xor3_epi64!(xmm_crc3, xmm_t0, _mm_cvtsi32_si128(crc as i32));
             }
 
             #[cfg($X86_VPCLMULQDQ)]
@@ -281,13 +280,13 @@ macro_rules! crc32_pclmulqdq_tpl {
 
                 // Fold existing xmm state into first 64 bytes
                 zmm_t0 = _mm512_castsi128_si512(xmm_crc0);
-                zmm_t0 = mm512_inserti64x2!(zmm_t0, xmm_crc1, 1);
-                zmm_t0 = mm512_inserti64x2!(zmm_t0, xmm_crc2, 2);
-                zmm_t0 = mm512_inserti64x2!(zmm_t0, xmm_crc3, 3);
+                zmm_t0 = z512_inserti64x2!(zmm_t0, xmm_crc1, 1);
+                zmm_t0 = z512_inserti64x2!(zmm_t0, xmm_crc2, 2);
+                zmm_t0 = z512_inserti64x2!(zmm_t0, xmm_crc3, 3);
 
                 z_low0 = _mm512_clmulepi64_epi128(zmm_t0, zmm_fold4, 0x01);
                 z_high0 = _mm512_clmulepi64_epi128(zmm_t0, zmm_fold4, 0x10);
-                zmm_crc0 = mm512_xor3_epi64!(zmm_crc0, z_low0, z_high0);
+                zmm_crc0 = z512_xor3_epi64!(zmm_crc0, z_low0, z_high0);
 
                 while len >= 256 {
                     len -= 256;
@@ -310,21 +309,21 @@ macro_rules! crc32_pclmulqdq_tpl {
                 // zmm_crc[0,1,2,3] -> zmm_crc0
                 z_low0 = _mm512_clmulepi64_epi128(zmm_crc0, zmm_fold4, 0x01);
                 z_high0 = _mm512_clmulepi64_epi128(zmm_crc0, zmm_fold4, 0x10);
-                zmm_crc0 = mm512_xor3_epi64!(z_low0, z_high0, zmm_crc1);
+                zmm_crc0 = z512_xor3_epi64!(z_low0, z_high0, zmm_crc1);
 
                 z_low0 = _mm512_clmulepi64_epi128(zmm_crc0, zmm_fold4, 0x01);
                 z_high0 = _mm512_clmulepi64_epi128(zmm_crc0, zmm_fold4, 0x10);
-                zmm_crc0 = mm512_xor3_epi64!(z_low0, z_high0, zmm_crc2);
+                zmm_crc0 = z512_xor3_epi64!(z_low0, z_high0, zmm_crc2);
 
                 z_low0 = _mm512_clmulepi64_epi128(zmm_crc0, zmm_fold4, 0x01);
                 z_high0 = _mm512_clmulepi64_epi128(zmm_crc0, zmm_fold4, 0x10);
-                zmm_crc0 = mm512_xor3_epi64!(z_low0, z_high0, zmm_crc3);
+                zmm_crc0 = z512_xor3_epi64!(z_low0, z_high0, zmm_crc3);
 
                 // zmm_crc0 -> xmm_crc[0, 1, 2, 3]
-                xmm_crc0 = mm512_extracti64x2!(zmm_crc0, 0);
-                xmm_crc1 = mm512_extracti64x2!(zmm_crc0, 1);
-                xmm_crc2 = mm512_extracti64x2!(zmm_crc0, 2);
-                xmm_crc3 = mm512_extracti64x2!(zmm_crc0, 3);
+                xmm_crc0 = z512_extracti64x2!(zmm_crc0, 0);
+                xmm_crc1 = z512_extracti64x2!(zmm_crc0, 1);
+                xmm_crc2 = z512_extracti64x2!(zmm_crc0, 2);
+                xmm_crc3 = z512_extracti64x2!(zmm_crc0, 3);
             }
 
             /* Implement Chorba algorithm from https://arxiv.org/abs/2412.16398
@@ -374,10 +373,10 @@ macro_rules! crc32_pclmulqdq_tpl {
                     dst = dst.add(64);
                 }
 
-                xmm_crc0 = mm_xor3_epi64!(xmm_t0, chorba6, xmm_crc0);
-                xmm_crc1 = _mm_xor_si128(mm_xor3_epi64!(xmm_t1, chorba5, chorba8), xmm_crc1);
-                xmm_crc2 = mm_xor3_epi64!(mm_xor3_epi64!(xmm_t2, chorba4, chorba8), chorba7, xmm_crc2);
-                xmm_crc3 = mm_xor3_epi64!(mm_xor3_epi64!(xmm_t3, chorba3, chorba7), chorba6, xmm_crc3);
+                xmm_crc0 = z128_xor3_epi64!(xmm_t0, chorba6, xmm_crc0);
+                xmm_crc1 = _mm_xor_si128(z128_xor3_epi64!(xmm_t1, chorba5, chorba8), xmm_crc1);
+                xmm_crc2 = z128_xor3_epi64!(z128_xor3_epi64!(xmm_t2, chorba4, chorba8), chorba7, xmm_crc2);
+                xmm_crc3 = z128_xor3_epi64!(z128_xor3_epi64!(xmm_t3, chorba3, chorba7), chorba6, xmm_crc3);
 
                 xmm_t0 = _mm_load_si128((src as *const __m128i).add(4));
                 xmm_t1 = _mm_load_si128((src as *const __m128i).add(5));
@@ -393,10 +392,10 @@ macro_rules! crc32_pclmulqdq_tpl {
                     dst = dst.add(64);
                 }
 
-                xmm_crc0 = mm_xor3_epi64!(mm_xor3_epi64!(xmm_t0, chorba2, chorba6), chorba5, xmm_crc0);
-                xmm_crc1 = mm_xor3_epi64!(mm_xor3_epi64!(xmm_t1, chorba1, chorba4), chorba5, xmm_crc1);
-                xmm_crc2 = _mm_xor_si128(mm_xor3_epi64!(xmm_t2, chorba3, chorba4), xmm_crc2);
-                xmm_crc3 = _mm_xor_si128(mm_xor3_epi64!(xmm_t3, chorba2, chorba3), xmm_crc3);
+                xmm_crc0 = z128_xor3_epi64!(z128_xor3_epi64!(xmm_t0, chorba2, chorba6), chorba5, xmm_crc0);
+                xmm_crc1 = z128_xor3_epi64!(z128_xor3_epi64!(xmm_t1, chorba1, chorba4), chorba5, xmm_crc1);
+                xmm_crc2 = _mm_xor_si128(z128_xor3_epi64!(xmm_t2, chorba3, chorba4), xmm_crc2);
+                xmm_crc3 = _mm_xor_si128(z128_xor3_epi64!(xmm_t3, chorba2, chorba3), xmm_crc3);
 
                 xmm_t0 = _mm_load_si128((src as *const __m128i).add(8));
                 xmm_t1 = _mm_load_si128((src as *const __m128i).add(9));
@@ -412,10 +411,10 @@ macro_rules! crc32_pclmulqdq_tpl {
                     dst = dst.add(64);
                 }
 
-                xmm_crc0 = mm_xor3_epi64!(mm_xor3_epi64!(xmm_t0, chorba1, chorba2), chorba8, xmm_crc0);
-                xmm_crc1 = _mm_xor_si128(mm_xor3_epi64!(xmm_t1, chorba1, chorba7), xmm_crc1);
-                xmm_crc2 = mm_xor3_epi64!(xmm_t2, chorba6, xmm_crc2);
-                xmm_crc3 = mm_xor3_epi64!(xmm_t3, chorba5, xmm_crc3);
+                xmm_crc0 = z128_xor3_epi64!(z128_xor3_epi64!(xmm_t0, chorba1, chorba2), chorba8, xmm_crc0);
+                xmm_crc1 = _mm_xor_si128(z128_xor3_epi64!(xmm_t1, chorba1, chorba7), xmm_crc1);
+                xmm_crc2 = z128_xor3_epi64!(xmm_t2, chorba6, xmm_crc2);
+                xmm_crc3 = z128_xor3_epi64!(xmm_t3, chorba5, xmm_crc3);
 
                 xmm_t0 = _mm_load_si128((src as *const __m128i).add(12));
                 xmm_t1 = _mm_load_si128((src as *const __m128i).add(13));
@@ -431,10 +430,10 @@ macro_rules! crc32_pclmulqdq_tpl {
                     dst = dst.add(64);
                 }
 
-                xmm_crc0 = _mm_xor_si128(mm_xor3_epi64!(xmm_t0, chorba4, chorba8), xmm_crc0);
-                xmm_crc1 = mm_xor3_epi64!(mm_xor3_epi64!(xmm_t1, chorba3, chorba8), chorba7, xmm_crc1);
-                xmm_crc2 = _mm_xor_si128(mm_xor3_epi64!(mm_xor3_epi64!(xmm_t2, chorba2, chorba8), chorba7, chorba6), xmm_crc2);
-                xmm_crc3 = _mm_xor_si128(mm_xor3_epi64!(mm_xor3_epi64!(xmm_t3, chorba1, chorba7), chorba6, chorba5), xmm_crc3);
+                xmm_crc0 = _mm_xor_si128(z128_xor3_epi64!(xmm_t0, chorba4, chorba8), xmm_crc0);
+                xmm_crc1 = z128_xor3_epi64!(z128_xor3_epi64!(xmm_t1, chorba3, chorba8), chorba7, xmm_crc1);
+                xmm_crc2 = _mm_xor_si128(z128_xor3_epi64!(z128_xor3_epi64!(xmm_t2, chorba2, chorba8), chorba7, chorba6), xmm_crc2);
+                xmm_crc3 = _mm_xor_si128(z128_xor3_epi64!(z128_xor3_epi64!(xmm_t3, chorba1, chorba7), chorba6, chorba5), xmm_crc3);
 
                 xmm_t0 = _mm_load_si128((src as *const __m128i).add(16));
                 xmm_t1 = _mm_load_si128((src as *const __m128i).add(17));
@@ -450,10 +449,10 @@ macro_rules! crc32_pclmulqdq_tpl {
                     dst = dst.add(64);
                 }
 
-                xmm_crc0 = _mm_xor_si128(mm_xor3_epi64!(mm_xor3_epi64!(xmm_t0, chorba4, chorba8), chorba6, chorba5), xmm_crc0);
-                xmm_crc1 = mm_xor3_epi64!(mm_xor3_epi64!(mm_xor3_epi64!(xmm_t1, chorba3, chorba4), chorba8, chorba7), chorba5, xmm_crc1);
-                xmm_crc2 = mm_xor3_epi64!(mm_xor3_epi64!(mm_xor3_epi64!(xmm_t2, chorba2, chorba3), chorba4, chorba7), chorba6, xmm_crc2);
-                xmm_crc3 = _mm_xor_si128(mm_xor3_epi64!(mm_xor3_epi64!(mm_xor3_epi64!(xmm_t3, chorba1, chorba2), chorba3, chorba8), chorba6, chorba5), xmm_crc3);
+                xmm_crc0 = _mm_xor_si128(z128_xor3_epi64!(z128_xor3_epi64!(xmm_t0, chorba4, chorba8), chorba6, chorba5), xmm_crc0);
+                xmm_crc1 = z128_xor3_epi64!(z128_xor3_epi64!(z128_xor3_epi64!(xmm_t1, chorba3, chorba4), chorba8, chorba7), chorba5, xmm_crc1);
+                xmm_crc2 = z128_xor3_epi64!(z128_xor3_epi64!(z128_xor3_epi64!(xmm_t2, chorba2, chorba3), chorba4, chorba7), chorba6, xmm_crc2);
+                xmm_crc3 = _mm_xor_si128(z128_xor3_epi64!(z128_xor3_epi64!(z128_xor3_epi64!(xmm_t3, chorba1, chorba2), chorba3, chorba8), chorba6, chorba5), xmm_crc3);
 
                 xmm_t0 = _mm_load_si128((src as *const __m128i).add(20));
                 xmm_t1 = _mm_load_si128((src as *const __m128i).add(21));
@@ -469,10 +468,10 @@ macro_rules! crc32_pclmulqdq_tpl {
                     dst = dst.add(64);
                 }
 
-                xmm_crc0 = _mm_xor_si128(mm_xor3_epi64!(mm_xor3_epi64!(mm_xor3_epi64!(xmm_t0, chorba1, chorba2), chorba4, chorba8), chorba7, chorba5), xmm_crc0);
-                xmm_crc1 = mm_xor3_epi64!(mm_xor3_epi64!(mm_xor3_epi64!(xmm_t1, chorba1, chorba3), chorba4, chorba7), chorba6, xmm_crc1);
-                xmm_crc2 = mm_xor3_epi64!(mm_xor3_epi64!(mm_xor3_epi64!(xmm_t2, chorba2, chorba3), chorba8, chorba6), chorba5, xmm_crc2);
-                xmm_crc3 = _mm_xor_si128(mm_xor3_epi64!(mm_xor3_epi64!(mm_xor3_epi64!(xmm_t3, chorba1, chorba2), chorba4, chorba8), chorba7, chorba5), xmm_crc3);
+                xmm_crc0 = _mm_xor_si128(z128_xor3_epi64!(z128_xor3_epi64!(z128_xor3_epi64!(xmm_t0, chorba1, chorba2), chorba4, chorba8), chorba7, chorba5), xmm_crc0);
+                xmm_crc1 = z128_xor3_epi64!(z128_xor3_epi64!(z128_xor3_epi64!(xmm_t1, chorba1, chorba3), chorba4, chorba7), chorba6, xmm_crc1);
+                xmm_crc2 = z128_xor3_epi64!(z128_xor3_epi64!(z128_xor3_epi64!(xmm_t2, chorba2, chorba3), chorba8, chorba6), chorba5, xmm_crc2);
+                xmm_crc3 = _mm_xor_si128(z128_xor3_epi64!(z128_xor3_epi64!(z128_xor3_epi64!(xmm_t3, chorba1, chorba2), chorba4, chorba8), chorba7, chorba5), xmm_crc3);
 
                 xmm_t0 = _mm_load_si128((src as *const __m128i).add(24));
                 xmm_t1 = _mm_load_si128((src as *const __m128i).add(25));
@@ -488,10 +487,10 @@ macro_rules! crc32_pclmulqdq_tpl {
                     dst = dst.add(64);
                 }
 
-                xmm_crc0 = _mm_xor_si128(mm_xor3_epi64!(mm_xor3_epi64!(mm_xor3_epi64!(xmm_t0, chorba1, chorba3), chorba4, chorba8), chorba7, chorba6), xmm_crc0);
-                xmm_crc1 = mm_xor3_epi64!(mm_xor3_epi64!(mm_xor3_epi64!(xmm_t1, chorba2, chorba3), chorba7, chorba6), chorba5, xmm_crc1);
-                xmm_crc2 = mm_xor3_epi64!(mm_xor3_epi64!(mm_xor3_epi64!(xmm_t2, chorba1, chorba2), chorba4, chorba6), chorba5, xmm_crc2);
-                xmm_crc3 = _mm_xor_si128(mm_xor3_epi64!(mm_xor3_epi64!(xmm_t3, chorba1, chorba3), chorba4, chorba5), xmm_crc3);
+                xmm_crc0 = _mm_xor_si128(z128_xor3_epi64!(z128_xor3_epi64!(z128_xor3_epi64!(xmm_t0, chorba1, chorba3), chorba4, chorba8), chorba7, chorba6), xmm_crc0);
+                xmm_crc1 = z128_xor3_epi64!(z128_xor3_epi64!(z128_xor3_epi64!(xmm_t1, chorba2, chorba3), chorba7, chorba6), chorba5, xmm_crc1);
+                xmm_crc2 = z128_xor3_epi64!(z128_xor3_epi64!(z128_xor3_epi64!(xmm_t2, chorba1, chorba2), chorba4, chorba6), chorba5, xmm_crc2);
+                xmm_crc3 = _mm_xor_si128(z128_xor3_epi64!(z128_xor3_epi64!(xmm_t3, chorba1, chorba3), chorba4, chorba5), xmm_crc3);
 
                 xmm_t0 = _mm_load_si128((src as *const __m128i).add(28));
                 xmm_t1 = _mm_load_si128((src as *const __m128i).add(29));
@@ -507,10 +506,10 @@ macro_rules! crc32_pclmulqdq_tpl {
                     dst = dst.add(64);
                 }
 
-                xmm_crc0 = mm_xor3_epi64!(mm_xor3_epi64!(xmm_t0, chorba2, chorba3), chorba4, xmm_crc0);
-                xmm_crc1 = mm_xor3_epi64!(mm_xor3_epi64!(xmm_t1, chorba1, chorba2), chorba3, xmm_crc1);
-                xmm_crc2 = _mm_xor_si128(mm_xor3_epi64!(xmm_t2, chorba1, chorba2), xmm_crc2);
-                xmm_crc3 = mm_xor3_epi64!(xmm_t3, chorba1, xmm_crc3);
+                xmm_crc0 = z128_xor3_epi64!(z128_xor3_epi64!(xmm_t0, chorba2, chorba3), chorba4, xmm_crc0);
+                xmm_crc1 = z128_xor3_epi64!(z128_xor3_epi64!(xmm_t1, chorba1, chorba2), chorba3, xmm_crc1);
+                xmm_crc2 = _mm_xor_si128(z128_xor3_epi64!(xmm_t2, chorba1, chorba2), xmm_crc2);
+                xmm_crc3 = z128_xor3_epi64!(xmm_t3, chorba1, xmm_crc3);
 
                 len -= 512;
                 src = src.add(512);
@@ -597,15 +596,15 @@ macro_rules! crc32_pclmulqdq_tpl {
             /* Fold 4x128-bit into a single 128-bit value using k1/k2 constants */
             let x_low0: __m128i = _mm_clmulepi64_si128::<0x01>(xmm_crc0, k12);
             let x_high0: __m128i = _mm_clmulepi64_si128::<0x10>(xmm_crc0, k12);
-            xmm_crc1 = mm_xor3_epi64!(xmm_crc1, x_low0, x_high0);
+            xmm_crc1 = z128_xor3_epi64!(xmm_crc1, x_low0, x_high0);
 
             let x_low1: __m128i = _mm_clmulepi64_si128::<0x01>(xmm_crc1, k12);
             let x_high1: __m128i = _mm_clmulepi64_si128::<0x10>(xmm_crc1, k12);
-            xmm_crc2 = mm_xor3_epi64!(xmm_crc2, x_low1, x_high1);
+            xmm_crc2 = z128_xor3_epi64!(xmm_crc2, x_low1, x_high1);
 
             let x_low2: __m128i = _mm_clmulepi64_si128::<0x01>(xmm_crc2, k12);
             let x_high2: __m128i = _mm_clmulepi64_si128::<0x10>(xmm_crc2, k12);
-            xmm_crc3 = mm_xor3_epi64!(xmm_crc3, x_low2, x_high2);
+            xmm_crc3 = z128_xor3_epi64!(xmm_crc3, x_low2, x_high2);
 
             /* Fold remaining bytes into the 128-bit state */
             if len != 0 {
@@ -643,7 +642,7 @@ macro_rules! crc32_pclmulqdq_tpl {
                 /* Fold the bytes that were shifted out back into crc3 */
                 let ovf_low: __m128i = _mm_clmulepi64_si128::<0x01>(xmm_overflow, k12);
                 let ovf_high: __m128i = _mm_clmulepi64_si128::<0x10>(xmm_overflow, k12);
-                xmm_crc3 = mm_xor3_epi64!(xmm_crc3, ovf_low, ovf_high);
+                xmm_crc3 = z128_xor3_epi64!(xmm_crc3, ovf_low, ovf_high);
             }
 
             /* Reduce 128-bits to 32-bits using two-stage Barrett reduction */
