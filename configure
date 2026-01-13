@@ -1199,48 +1199,6 @@ arm* | aarch64)
   if test $without_optimizations -eq 0; then
     CARGOFLAGS="$CARGOFLAGS --features arm_features"
 
-    if test $LINUX -eq 1; then
-      if test "$ARCH" != "aarch64"; then
-        cat > ztest$$.rs <<EOF
-use std::ffi::c_ulong;
-const HWCAP_ARM_NEON: c_ulong = 1 << 12;
-unsafe extern "C" {
-    fn getauxval(t: c_ulong) -> c_ulong;
-}
-fn main() {
-    std::process::exit((unsafe { getauxval(16) } & HWCAP_ARM_NEON != 0) as i32);
-}
-EOF
-        if try ${RUSTC-rustc} ztest$$.rs; then
-          CARGOFLAGS="$CARGOFLAGS --features arm_auxv_has_neon"
-        else
-          echo "Neither HWCAP_ARM_NEON or HWCAP_NEON present in sys/auxv.h; cannot detect support at runtime." | tee -a configure.log
-        fi
-      fi
-    fi
-
-    if test $FREEBSD -eq 1 -o $OPENBSD -eq 1; then
-      if test "$ARCH" != "aarch64"; then
-        cat > ztest$$.rs <<EOF
-use std::ffi::{c_int, c_ulong};
-const HWCAP_NEON: c_ulong = 1 << 12;
-unsafe extern "C" {
-    fn elf_aux_info(aux: c_int, buf: *mut c_ulong, buflen: c_int) -> c_int;
-}
-fn main() {
-    let mut hwcap: c_ulong = 0;
-    unsafe { elf_aux_info(25, &mut hwcap, size_of::<c_ulong>() as c_int) };
-    std::process::exit((hwcap & HWCAP_NEON != 0) as i32);
-}
-EOF
-        if try ${RUSTC-rustc} ztest$$.rs; then
-          CARGOFLAGS="$CARGOFLAGS --features arm_auxv_has_neon"
-        else
-          echo "HWCAP_NEON not present in sys/auxv.h; cannot detect support at runtime." | tee -a configure.log
-        fi
-      fi
-    fi
-
     if test $buildneon -eq 1; then
       check_neon_compiler_flag
 
