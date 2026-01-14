@@ -4,10 +4,11 @@
  */
 
 use crate::{Benchmark, Fixture, State};
+use std::ffi::c_uint;
 use std::hint::black_box;
 use z::deflate::*;
 use z::insert_string_p::*;
-use z::zutil_p::*;
+use z::zutil::{zng_alloc_aligned, zng_free_aligned};
 
 const MAX_WSIZE: usize = 32768;
 const TEST_WINDOW_SIZE: usize = MAX_WSIZE * 2;
@@ -21,7 +22,7 @@ struct insert_string_base {
 
 impl Fixture for insert_string_base {
     unsafe fn new(state: &State) -> Self {
-        let s = zng_alloc(size_of::<deflate_state>()) as *mut deflate_state;
+        let s = zng_alloc_aligned(size_of::<deflate_state>() as c_uint, 64) as *mut deflate_state;
         s.write_bytes(0, 1);
 
         // Set up window parameters
@@ -29,11 +30,11 @@ impl Fixture for insert_string_base {
         (*s).window_size = TEST_WINDOW_SIZE as _;
 
         // Allocate window
-        (*s).window = zng_alloc(TEST_WINDOW_SIZE) as *mut u8;
+        (*s).window = zng_alloc_aligned(TEST_WINDOW_SIZE as c_uint, 64) as *mut u8;
 
         // Allocate hash tables
-        (*s).head = zng_alloc(HASH_SIZE as usize * size_of::<Pos>()) as *mut Pos;
-        (*s).prev = zng_alloc(MAX_WSIZE * size_of::<Pos>()) as *mut Pos;
+        (*s).head = zng_alloc_aligned((HASH_SIZE as usize * size_of::<Pos>()) as c_uint, 64) as *mut Pos;
+        (*s).prev = zng_alloc_aligned((MAX_WSIZE * size_of::<Pos>()) as c_uint, 64) as *mut Pos;
 
         // Initialize hash tables
         (*s).head.write_bytes(0, HASH_SIZE as usize);
@@ -51,10 +52,10 @@ impl Fixture for insert_string_base {
     }
 
     unsafe fn tear_down(&mut self, _: &State) {
-        zng_free((*self.s).window as _);
-        zng_free((*self.s).head as _);
-        zng_free((*self.s).prev as _);
-        zng_free(self.s as _);
+        zng_free_aligned((*self.s).window as _);
+        zng_free_aligned((*self.s).head as _);
+        zng_free_aligned((*self.s).prev as _);
+        zng_free_aligned(self.s as _);
     }
 }
 
