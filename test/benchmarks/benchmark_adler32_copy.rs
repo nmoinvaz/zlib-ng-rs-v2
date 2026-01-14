@@ -6,76 +6,98 @@
 #[allow(unused_imports)]
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
 use crate::test_cpu_features::*;
-use crate::{Benchmark, Fixture, State, range};
-use std::ffi::{c_int, c_uchar};
+use crate::{Benchmark, Fixture, State};
+use std::ffi::c_int;
 use std::hint::black_box;
 use std::ptr::copy_nonoverlapping;
 use z::arch_functions::*;
-use z::zutil_p::*;
+use z::zutil::{zng_alloc_aligned, zng_free_aligned};
 
-const MAX_RANDOM_INTS: usize = 1024 * 1024;
-const MAX_RANDOM_INTS_SIZE: usize = MAX_RANDOM_INTS * size_of::<u32>();
-
-type adler32_cpy_func = unsafe fn(adler: u32, dst: *mut c_uchar, buf: *const u8, len: usize) -> u32;
+// Hash copy functions are used on strm->next_in buffers, we process
+// 512-32k sizes (x2 for initial fill) at a time if enough data is available.
+const BUFSIZE: usize = 65536 + 64;
 
 unsafe extern "C" {
     fn rand() -> c_int;
 }
 
 struct adler32_copy {
-    random_ints_src: *mut u32,
-    random_ints_dst: *mut u32,
+    testdata: *mut u32,
+    dstbuf: *mut u8,
 }
 
 impl Fixture for adler32_copy {
-    unsafe fn new(_: &State) -> Self {
-        /* Control the alignment so that we have the best case scenario for loads. With
-         * AVX512, unaligned loads can mean we're crossing a cacheline boundary at every load.
-         * And while this is a realistic scenario, it makes it difficult to compare benchmark
-         * to benchmark because one allocation could have been aligned perfectly for the loads
-         * while the subsequent one happened to not be. This is not to be advantageous to AVX512
-         * (indeed, all lesser SIMD implementations benefit from this aligned allocation), but to
-         * control the _consistency_ of the results */
-        let random_ints_src = zng_alloc(MAX_RANDOM_INTS_SIZE) as *mut u32;
-        let random_ints_dst = zng_alloc(MAX_RANDOM_INTS_SIZE) as *mut u32;
-        assert!(!random_ints_src.is_null() && !random_ints_dst.is_null());
-
-        for i in 0..MAX_RANDOM_INTS {
-            *random_ints_src.add(i) = rand() as u32;
+    unsafe fn new(state: &State) -> Self {
+        let testdata = zng_alloc_aligned(BUFSIZE as _, 64) as *mut u32;
+        let dstbuf = zng_alloc_aligned(BUFSIZE as _, 64) as *mut u8;
+        if testdata.is_null() || dstbuf.is_null() {
+            state.skip_with_error("malloc failed");
+            return adler32_copy { testdata, dstbuf };
         }
-        adler32_copy { random_ints_src, random_ints_dst }
+
+        for i in 0..BUFSIZE / size_of::<u32>() {
+            *testdata.add(i) = rand() as u32;
+        }
+        adler32_copy { testdata, dstbuf }
     }
 
     unsafe fn tear_down(&mut self, _: &State) {
-        zng_free(self.random_ints_src as _);
-        zng_free(self.random_ints_dst as _);
+        zng_free_aligned(self.testdata as _);
+        zng_free_aligned(self.dstbuf as _);
     }
 }
 
 impl adler32_copy {
-    unsafe fn bench(&mut self, state: &mut State, adler32_func: adler32_cpy_func) {
+    // Benchmark Adler32_copy, with rolling buffer misalignment for consistent results
+    unsafe fn bench(&mut self, state: &mut State, adler32_copy: adler32_copy_func, DO_ALIGNED: c_int) {
+        let mut misalign: usize = 0;
         let mut hash: u32 = 0;
         let len = state.range() as usize;
 
-        state.iterate(|| hash = adler32_func(hash, self.random_ints_dst as *mut c_uchar, self.random_ints_src as *const c_uchar, len));
+        state.iterate(|| {
+            hash = adler32_copy(hash, self.dstbuf.add(misalign), (self.testdata as *const u8).add(misalign), len);
+            if misalign >= 63 {
+                misalign = 0;
+            } else {
+                misalign += if DO_ALIGNED != 0 { 16 } else { 1 };
+            }
+        });
 
+        // Prevent the result from being optimized away
         black_box(hash);
     }
 }
 
-macro_rules! BENCHMARK_ADLER32_COPY {
-    ($list:expr, $name:ident, $fptr:expr, $support_flag:expr) => {
-        BENCHMARK_F!($list, adler32_copy, $name, $fptr, $support_flag != 0, range(8, 8192, MAX_RANDOM_INTS_SIZE as i64))
+// Misaligned
+macro_rules! BENCHMARK_ADLER32_COPY_MISALIGNED {
+    ($list:expr, $name:ident, $copyfunc:expr, $support_flag:expr) => {
+        BENCHMARK_F!($list, adler32_copy, $name, "", ($copyfunc, 0), $support_flag != 0, vec![32, 512, 8 << 10, 32 << 10, 64 << 10])
     };
 }
 
+// Aligned
+macro_rules! BENCHMARK_ADLER32_COPY_ALIGNED {
+    ($list:expr, $name:ident, $copyfunc:expr, $support_flag:expr) => {
+        BENCHMARK_F!($list, adler32_copy, $name, "_aligned", ($copyfunc, 1), $support_flag != 0, vec![32, 512, 8 << 10, 32 << 10, 64 << 10])
+    };
+}
+
+// Queue both misaligned and aligned for each benchmark
+macro_rules! BENCHMARK_ADLER32_COPY {
+    ($list:expr, $name:ident, $copyfunc:expr, $support_flag:expr) => {
+        BENCHMARK_ADLER32_COPY_MISALIGNED!($list, $name, $copyfunc, $support_flag);
+        BENCHMARK_ADLER32_COPY_ALIGNED!($list, $name, $copyfunc, $support_flag);
+    };
+}
+
+// Adler32 + memcpy benchmark for reference
 macro_rules! BENCHMARK_ADLER32_BASELINE_COPY {
-    ($list:expr, $name:ident, $fptr:expr, $support_flag:expr) => {{
-        unsafe fn copy(init_sum: u32, dst: *mut c_uchar, buf: *const u8, len: usize) -> u32 {
+    ($list:expr, $name:ident, $copyfunc:expr, $support_flag:expr) => {{
+        unsafe fn copy(init_sum: u32, dst: *mut u8, buf: *const u8, len: usize) -> u32 {
             copy_nonoverlapping(buf, dst, len);
-            $fptr(init_sum, buf, len)
+            $copyfunc(init_sum, buf, len)
         }
-        BENCHMARK_ADLER32_COPY!($list, $name, copy, $support_flag)
+        BENCHMARK_F!($list, adler32_copy, $name, "", (copy, 1), $support_flag != 0, vec![3, 16, 48, 192, 512, 4 << 10, 16 << 10, 32 << 10, 64 << 10])
     }};
 }
 
