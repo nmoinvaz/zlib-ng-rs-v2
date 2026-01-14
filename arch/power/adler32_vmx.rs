@@ -15,14 +15,14 @@ use core::ptr::{copy_nonoverlapping, null_mut};
 struct aligned16<T>(T);
 
 #[inline]
-unsafe fn vmx_handle_head_or_tail(pair: &mut [u32; 16], buf: *const u8, len: usize) {
+unsafe fn vmx_handle_head_or_tail(pair: &mut [u32; 4], buf: *const u8, len: usize) {
     for i in 0..len {
         pair[0] += *buf.add(i as usize) as u32;
         pair[1] += pair[0];
     }
 }
 
-unsafe fn vmx_accum32(s: &mut aligned16<[u32; 16]>, mut buf: *const u8, len: usize) {
+unsafe fn vmx_accum32(s: &mut aligned16<[u32; 4]>, mut buf: *const u8, len: usize) {
     /* Different taps for the separable components of sums */
     static t0: aligned16<[u8; 16]> = aligned16([64, 63, 62, 61, 60, 59, 58, 57, 56, 55, 54, 53, 52, 51, 50, 49]);
     static t1: aligned16<[u8; 16]> = aligned16([48, 47, 46, 45, 44, 43, 42, 41, 40, 39, 38, 37, 36, 35, 34, 33]);
@@ -156,18 +156,9 @@ unsafe fn vmx_accum32(s: &mut aligned16<[u32; 16]>, mut buf: *const u8, len: usi
 
 #[inline(always)]
 unsafe fn adler32_impl(mut adler: u32, buf: *const u8, len: usize) -> u32 {
-    let sum2: u32;
-    let mut pair: aligned16<[u32; 16]> = aligned16([0; 16]);
-    let mut n: c_int = NMAX as c_int;
-    let mut done: c_uint = 0;
-
-    /* Split Adler-32 into component sums, it can be supplied by
-     * the caller sites (e.g. in a PNG file).
-     */
-    sum2 = (adler >> 16) & 0xffff;
+    /* Split Adler-32 into component sums */
+    let sum2: u32 = (adler >> 16) & 0xffff;
     adler &= 0xffff;
-    pair.0[0] = adler;
-    pair.0[1] = sum2;
 
     /* in case user likes doing a byte at a time, keep it fast */
     if UNLIKELY(len == 1) {
@@ -179,7 +170,11 @@ unsafe fn adler32_impl(mut adler: u32, buf: *const u8, len: usize) -> u32 {
         return adler32_copy_len_16::<false>(adler, null_mut(), buf, len, sum2);
     }
 
+    let mut pair: aligned16<[u32; 4]> = aligned16([adler, sum2, 0, 0]);
+
     // Align buffer
+    let mut n: c_int = NMAX as c_int;
+    let mut done: c_uint = 0;
     let align_len: usize = MIN!(ALIGN_DIFF!(buf, 16), len);
     if align_len != 0 {
         vmx_handle_head_or_tail(&mut pair.0, buf, align_len);
