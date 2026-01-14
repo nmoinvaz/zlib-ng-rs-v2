@@ -6,18 +6,21 @@
 /* Defines a benchmark that is skipped when the CPU does not support it. */
 #[macro_export]
 macro_rules! BENCHMARK_F {
-    ($list:expr, $fixture:ident, $name:ident, $fptr:expr, $support_flag:expr, $range:expr) => {{
+    ($list:expr, $fixture:ident, $name:ident, $fptr:expr, $support_flag:expr, $range:expr) => {
+        BENCHMARK_F!($list, $fixture, $name, "", ($fptr), $support_flag, $range)
+    };
+    ($list:expr, $fixture:ident, $name:ident, $suffix:literal, ($($arg:expr),*), $support_flag:expr, $range:expr) => {{
         unsafe fn $name(state: &mut $crate::State) {
             let mut fixture = <$fixture as $crate::Fixture>::new(state);
             #[allow(unused_unsafe)]
             if !unsafe { $support_flag } {
                 state.skip_with_error(concat!("CPU does not support ", stringify!($name)));
             }
-            fixture.bench(state, $fptr);
+            fixture.bench(state, $($arg),*);
             $crate::Fixture::tear_down(&mut fixture, state);
         }
         $list.push($crate::Benchmark {
-            name: concat!(stringify!($fixture), "/", stringify!($name)),
+            name: concat!(stringify!($fixture), "/", stringify!($name), $suffix),
             args: $range.into(),
             func: $name,
         });
