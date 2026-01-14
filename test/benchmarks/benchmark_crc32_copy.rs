@@ -7,16 +7,17 @@
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
 use crate::test_cpu_features::*;
 use crate::{Benchmark, Fixture, State};
-use std::ffi::{c_int, c_void};
+use std::ffi::c_int;
 use std::hint::black_box;
 use z::arch_functions::*;
+use z::zutil::{zng_alloc_aligned, zng_free_aligned};
 
-const BUFSIZE: usize = 32768 + 16 + 16;
+// Hash copy functions are used on strm->next_in buffers, we process
+// 512-32k sizes (x2 for initial fill) at a time if enough data is available.
+const BUFSIZE: usize = 65536 + 64;
 
 unsafe extern "C" {
     fn rand() -> c_int;
-    fn malloc(size: usize) -> *mut c_void;
-    fn free(ptr: *mut c_void);
 }
 
 struct crc32_copy {
@@ -25,10 +26,13 @@ struct crc32_copy {
 }
 
 impl Fixture for crc32_copy {
-    unsafe fn new(_: &State) -> Self {
-        let testdata = malloc(BUFSIZE) as *mut u32;
-        let dstbuf = malloc(BUFSIZE) as *mut u8;
-        assert!(!testdata.is_null() && !dstbuf.is_null());
+    unsafe fn new(state: &State) -> Self {
+        let testdata = zng_alloc_aligned(BUFSIZE as _, 64) as *mut u32;
+        let dstbuf = zng_alloc_aligned(BUFSIZE as _, 64) as *mut u8;
+        if testdata.is_null() || dstbuf.is_null() {
+            state.skip_with_error("malloc failed");
+            return crc32_copy { testdata, dstbuf };
+        }
 
         for i in 0..BUFSIZE / size_of::<u32>() {
             *testdata.add(i) = rand() as u32;
@@ -37,34 +41,51 @@ impl Fixture for crc32_copy {
     }
 
     unsafe fn tear_down(&mut self, _: &State) {
-        free(self.testdata as _);
-        free(self.dstbuf as _);
+        zng_free_aligned(self.testdata as _);
+        zng_free_aligned(self.dstbuf as _);
     }
 }
 
 impl crc32_copy {
-    unsafe fn bench(&mut self, state: &mut State, crc32_copy: crc32_copy_func) {
+    // Benchmark CRC32_copy, with rolling buffer misalignment for consistent results
+    unsafe fn bench(&mut self, state: &mut State, crc32_copy: crc32_copy_func, DO_ALIGNED: c_int) {
         let mut misalign: usize = 0;
-        let mut crc: u32 = 0;
-
-        // Benchmark the CRC32 copy operation
+        let mut hash: u32 = 0;
         let len = state.range() as usize;
+
         state.iterate(|| {
-            crc = crc32_copy(crc, self.dstbuf.add(misalign), (self.testdata as *const u8).add(misalign), len);
-            misalign += 1;
-            if misalign > 14 {
+            hash = crc32_copy(hash, self.dstbuf.add(misalign), (self.testdata as *const u8).add(misalign), len);
+            if misalign >= 63 {
                 misalign = 0;
+            } else {
+                misalign += if DO_ALIGNED != 0 { 16 } else { 1 };
             }
         });
 
         // Prevent the result from being optimized away
-        black_box(crc);
+        black_box(hash);
     }
 }
 
+// Misaligned
+macro_rules! BENCHMARK_CRC32_COPY_MISALIGNED {
+    ($list:expr, $name:ident, $copyfunc:expr, $support_flag:expr) => {
+        BENCHMARK_F!($list, crc32_copy, $name, "", ($copyfunc, 0), $support_flag != 0, vec![32, 512, 8 << 10, 32 << 10, 64 << 10])
+    };
+}
+
+// Aligned
+macro_rules! BENCHMARK_CRC32_COPY_ALIGNED {
+    ($list:expr, $name:ident, $copyfunc:expr, $support_flag:expr) => {
+        BENCHMARK_F!($list, crc32_copy, $name, "_aligned", ($copyfunc, 1), $support_flag != 0, vec![16, 32, 64, 512])
+    };
+}
+
+// Queue both misaligned and aligned for each benchmark
 macro_rules! BENCHMARK_CRC32_COPY {
     ($list:expr, $name:ident, $copyfunc:expr, $support_flag:expr) => {
-        BENCHMARK_F!($list, crc32_copy, $name, $copyfunc, $support_flag != 0, vec![16, 48, 192, 512, 4 << 10, 16 << 10, 32 << 10])
+        BENCHMARK_CRC32_COPY_MISALIGNED!($list, $name, $copyfunc, $support_flag);
+        BENCHMARK_CRC32_COPY_ALIGNED!($list, $name, $copyfunc, $support_flag);
     };
 }
 
