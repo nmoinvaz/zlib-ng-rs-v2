@@ -20,7 +20,7 @@ unsafe extern "C" {
 const MAX_SIZE: usize = 1024 * 1024;
 const NUM_TESTS: usize = 6;
 
-struct inflate {
+struct inflate_bench {
     inbuff: *mut u8,
     outbuff: *mut u8,
     compressed_buff: [*mut u8; NUM_TESTS],
@@ -28,10 +28,10 @@ struct inflate {
     sizes: [u32; NUM_TESTS],
 }
 
-impl Fixture for inflate {
+impl Fixture for inflate_bench {
     unsafe fn new(state: &State) -> Self {
         let mut err: c_int;
-        let mut this = inflate {
+        let mut this = inflate_bench {
             inbuff: null_mut(),
             outbuff: null_mut(),
             compressed_buff: [null_mut(); NUM_TESTS],
@@ -109,7 +109,7 @@ impl Fixture for inflate {
     }
 }
 
-impl inflate {
+impl inflate_bench {
     unsafe fn bench(&mut self, state: &mut State, _: ()) {
         let mut err: c_int;
         let mut index = 0;
@@ -166,7 +166,7 @@ impl inflate {
 
 macro_rules! BENCHMARK_INFLATE {
     ($list:expr, $name:ident) => {
-        BENCHMARK_F!($list, inflate, $name, (), true, vec![1, 64, 1024, 16 << 10, 128 << 10, 1024 << 10])
+        BENCHMARK_F!($list, inflate_bench, $name, (), true, vec![1, 64, 1024, 16 << 10, 128 << 10, 1024 << 10])
     };
 }
 
