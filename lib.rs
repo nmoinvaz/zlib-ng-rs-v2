@@ -168,6 +168,7 @@ mod crc32_constants;
 #[cfg(feature = "loongarch_crc")]
 #[path = "arch/loongarch/crc32_la.rs"]
 mod crc32_la;
+mod crc32_p;
 #[cfg(feature = "x86_pclmulqdq_crc")]
 #[path = "arch/x86/crc32_pclmulqdq_tpl.rs"]
 mod crc32_pclmulqdq_tpl;
