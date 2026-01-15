@@ -20,8 +20,7 @@
 /* The first argument is a dollar sign. The second says whether the module also folds with VPCLMULQDQ. */
 macro_rules! crc32_pclmulqdq_tpl {
     ($d:tt, $X86_VPCLMULQDQ:tt, [$(#[$target:meta])*]) => {
-        use crate::crc32_braid_p::CRC_DO1;
-        use crate::crc32_braid_tbl::crc_table;
+        use crate::crc32_p::crc32_copy_small;
         #[cfg(target_arch = "x86")]
         use core::arch::x86::*;
         #[cfg(target_arch = "x86_64")]
@@ -190,22 +189,6 @@ macro_rules! crc32_pclmulqdq_tpl {
         }
 
         #[inline]
-        unsafe fn crc32_copy_small<const COPY: bool>(crc: u32, mut dst: *mut u8, mut buf: *const u8, mut len: usize) -> u32 {
-            let mut c: u32 = !crc;
-
-            while len != 0 {
-                len -= 1;
-                if COPY {
-                    *dst = *buf;
-                    dst = dst.add(1);
-                }
-                CRC_DO1!(c, buf);
-            }
-
-            !c
-        }
-
-        #[inline]
         $(#[$target])*
         unsafe fn crc32_copy_impl<const COPY: bool>(mut crc: u32, mut dst: *mut u8, mut src: *const u8, mut len: usize) -> u32 {
             let mut copy_len: usize = len;
@@ -219,7 +202,7 @@ macro_rules! crc32_pclmulqdq_tpl {
             }
 
             if copy_len > 0 {
-                crc = crc32_copy_small::<COPY>(crc, dst, src, copy_len);
+                crc = crc32_copy_small::<COPY>(!crc, dst, src, copy_len);
                 src = src.add(copy_len);
                 len -= copy_len;
                 if COPY {
