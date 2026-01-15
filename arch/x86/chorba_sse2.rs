@@ -1,4 +1,4 @@
-use crate::arch_functions::crc32_braid_internal;
+use crate::arch_functions::crc32_braid;
 #[cfg(not(feature = "without_chorba"))]
 use crate::arch_functions::crc32_chorba_118960_nondestructive;
 #[cfg(not(feature = "without_chorba"))]
@@ -35,10 +35,9 @@ macro_rules! NEXT_ROUND {
 }
 
 #[target_feature(enable = "sse2")]
-pub unsafe fn chorba_small_nondestructive_sse2(mut crc: u32, buf: *const u64, len: usize) -> u32 {
-    let input: *const u64 = buf;
+pub unsafe fn chorba_small_nondestructive_sse2(mut crc: u32, input: *const u64, len: usize) -> u32 {
     let r#final = &mut aligned16([0 as u64; 9]).0;
-    let mut next1: u64 = crc as u64;
+    let mut next1: u64 = !crc as u64;
     crc = 0;
     let mut next2: u64 = 0;
     let mut next3: u64 = 0;
@@ -878,40 +877,26 @@ pub unsafe fn chorba_small_nondestructive_sse2(mut crc: u32, buf: *const u64, le
         final_bytes = final_bytes.add(1);
     }
 
-    crc
+    !crc
 }
 
 #[target_feature(enable = "sse2")]
-pub unsafe fn crc32_chorba_sse2(crc: u32, buf: *const u8, mut len: usize) -> u32 {
-    let aligned_buf: *const u64;
-    let mut c: u32 = !crc;
+pub unsafe fn crc32_chorba_sse2(mut crc: u32, mut buf: *const u8, mut len: usize) -> u32 {
     let align_diff: usize = ALIGN_DIFF!(buf, 16);
-
-    if len > align_diff + CHORBA_SMALL_THRESHOLD_64BIT {
-        if align_diff != 0 {
-            c = crc32_braid_internal(c, buf, align_diff);
-            len -= align_diff;
-        }
-        aligned_buf = buf.add(align_diff) as *const u64;
-        #[cfg(not(feature = "without_chorba"))]
-        let large: bool = len > CHORBA_LARGE_THRESHOLD;
-        #[cfg(feature = "without_chorba")]
-        let large: bool = false;
-        if large {
-            #[cfg(not(feature = "without_chorba"))]
-            {
-                c = crc32_chorba_118960_nondestructive(c, aligned_buf as *const z_word_t, len);
-            }
-        } else {
-            c = chorba_small_nondestructive_sse2(c, aligned_buf, len);
-        }
-    } else {
-        // Process too short lengths using crc32_braid
-        c = crc32_braid_internal(c, buf, len);
+    if len <= align_diff + CHORBA_SMALL_THRESHOLD_64BIT {
+        return crc32_braid(crc, buf, len);
     }
 
-    /* Return the CRC, post-conditioned. */
-    !c
+    if align_diff != 0 {
+        crc = crc32_braid(crc, buf, align_diff);
+        len -= align_diff;
+        buf = buf.add(align_diff);
+    }
+    #[cfg(not(feature = "without_chorba"))]
+    if len > CHORBA_LARGE_THRESHOLD {
+        return crc32_chorba_118960_nondestructive(crc, buf as *const z_word_t, len);
+    }
+    chorba_small_nondestructive_sse2(crc, buf as *const u64, len)
 }
 
 #[target_feature(enable = "sse2")]
