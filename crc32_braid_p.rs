@@ -27,18 +27,7 @@ pub use crc_braid_table as BRAID_TABLE;
 #[cfg(target_endian = "big")]
 pub use crc_braid_big_table as BRAID_TABLE;
 
-macro_rules! CRC_DO1 {
-    ($c:ident, $buf:ident) => {
-        $c = crc_table[(($c ^ *$buf as u32) & 0xff) as usize] ^ ($c >> 8);
-        $buf = $buf.add(1);
-    };
-}
-macro_rules! CRC_DO8 {
-    ($c:ident, $buf:ident) => {
-        CRC_DO1!($c, $buf); CRC_DO1!($c, $buf); CRC_DO1!($c, $buf); CRC_DO1!($c, $buf); CRC_DO1!($c, $buf); CRC_DO1!($c, $buf); CRC_DO1!($c, $buf); CRC_DO1!($c, $buf);
-    };
-}
-pub(crate) use {CRC_DO1, CRC_DO8, Z_WORD_FROM_LE};
+pub(crate) use Z_WORD_FROM_LE;
 
 /* CRC polynomial. */
 pub const POLY: u32 = 0xedb88320; /* p(x) reflected, with x^32 implied */
