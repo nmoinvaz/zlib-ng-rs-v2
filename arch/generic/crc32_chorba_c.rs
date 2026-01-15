@@ -1,4 +1,4 @@
-use crate::arch_functions::crc32_braid_internal;
+use crate::arch_functions::crc32_braid;
 use crate::crc32::*;
 use crate::crc32_braid_p::{Z_WORD_FROM_LE, z_word_t};
 use crate::crc32_braid_tbl::crc_table;
@@ -39,7 +39,7 @@ pub unsafe fn crc32_chorba_118960_nondestructive(mut crc: u32, input: *const z_w
 
     let mut i: usize = 0;
 
-    let mut next1: z_word_t = Z_WORD_FROM_LE!(crc as z_word_t);
+    let mut next1: z_word_t = Z_WORD_FROM_LE!(!crc as z_word_t);
 
     let mut next2: z_word_t = 0;
     let mut next3: z_word_t = 0;
@@ -478,13 +478,13 @@ pub unsafe fn crc32_chorba_118960_nondestructive(mut crc: u32, input: *const z_w
 
     #[cfg(target_os = "emscripten")]
     zng_free(bitbuffer.as_mut_ptr() as _);
-    crc
+    !crc
 }
 
 /* Implement Chorba algorithm from https://arxiv.org/abs/2412.16398 */
 pub unsafe fn crc32_chorba_32768_nondestructive(mut crc: u32, input: *const u64, len: usize) -> u32 {
     let mut bitbuffer: [u64; 32768 / size_of::<u64>()] = [0; 32768 / size_of::<u64>()];
-    bitbuffer[0] = Z_U64_TO_LE!(crc as u64);
+    bitbuffer[0] = Z_U64_TO_LE!(!crc as u64);
 
     crc = 0;
 
@@ -625,13 +625,13 @@ pub unsafe fn crc32_chorba_32768_nondestructive(mut crc: u32, input: *const u64,
         crc = crc_table[((crc ^ *final_bytes.add(j) as u32 ^ *bitbufferbytes.add(j + i) as u32) & 0xff) as usize] ^ (crc >> 8);
     }
 
-    crc
+    !crc
 }
 
 /* Implement Chorba algorithm from https://arxiv.org/abs/2412.16398 */
 pub unsafe fn crc32_chorba_small_nondestructive(mut crc: u32, input: *const u64, len: usize) -> u32 {
     let mut r#final: [u64; 9] = [0; 9];
-    let mut next1: u64 = crc as u64;
+    let mut next1: u64 = !crc as u64;
     crc = 0;
     let mut next2: u64 = 0;
     let mut next3: u64 = 0;
@@ -1058,15 +1058,13 @@ pub unsafe fn crc32_chorba_small_nondestructive(mut crc: u32, input: *const u64,
     r#final[3] ^= Z_U64_TO_LE!(next4);
     r#final[4] ^= Z_U64_TO_LE!(next5);
 
-    crc = crc32_braid_internal(crc, r#final.as_ptr() as *const u8, len - i);
-
-    crc
+    crc32_braid(!crc, r#final.as_ptr() as *const u8, len - i)
 }
 
 pub unsafe fn crc32_chorba_small_nondestructive_32bit(mut crc: u32, input: *const u32, len: usize) -> u32 {
     let mut r#final: [u32; 20] = [0; 20];
 
-    let mut next1: u32 = crc;
+    let mut next1: u32 = !crc;
     crc = 0;
     let mut next2: u32 = 0;
     let mut next3: u32 = 0;
@@ -1231,38 +1229,31 @@ pub unsafe fn crc32_chorba_small_nondestructive_32bit(mut crc: u32, input: *cons
     r#final[8] ^= Z_U32_TO_LE!(next9);
     r#final[9] ^= Z_U32_TO_LE!(next10);
 
-    crc = crc32_braid_internal(crc, r#final.as_ptr() as *const u8, len - i);
-
-    crc
+    crc32_braid(!crc, r#final.as_ptr() as *const u8, len - i)
 }
 
-pub unsafe fn crc32_chorba(crc: u32, buf: *const u8, mut len: usize) -> u32 {
-    let aligned_buf: *const u64;
-    let mut c: u32 = !crc;
+pub unsafe fn crc32_chorba(mut crc: u32, mut buf: *const u8, mut len: usize) -> u32 {
     let align_diff: usize = ALIGN_DIFF!(buf, 8);
-
-    if len > align_diff + CHORBA_SMALL_THRESHOLD {
-        if align_diff != 0 {
-            c = crc32_braid_internal(c, buf, align_diff);
-            len -= align_diff;
-        }
-        aligned_buf = buf.add(align_diff) as *const u64;
-        if len > CHORBA_LARGE_THRESHOLD {
-            c = crc32_chorba_118960_nondestructive(c, aligned_buf as *const z_word_t, len);
-        } else if OPTIMAL_CMP == 64 && len > CHORBA_MEDIUM_LOWER_THRESHOLD && len <= CHORBA_MEDIUM_UPPER_THRESHOLD {
-            c = crc32_chorba_32768_nondestructive(c, aligned_buf, len);
-        } else if OPTIMAL_CMP == 64 {
-            c = crc32_chorba_small_nondestructive(c, aligned_buf, len);
-        } else {
-            c = crc32_chorba_small_nondestructive_32bit(c, aligned_buf as *const u32, len);
-        }
-    } else {
-        // Process too short lengths using crc32_braid
-        c = crc32_braid_internal(c, buf, len);
+    if len <= align_diff + CHORBA_SMALL_THRESHOLD {
+        return crc32_braid(crc, buf, len);
     }
 
-    /* Return the CRC, post-conditioned. */
-    !c
+    if align_diff != 0 {
+        crc = crc32_braid(crc, buf, align_diff);
+        len -= align_diff;
+        buf = buf.add(align_diff);
+    }
+    if len > CHORBA_LARGE_THRESHOLD {
+        return crc32_chorba_118960_nondestructive(crc, buf as *const z_word_t, len);
+    }
+    if OPTIMAL_CMP == 64 {
+        if len > CHORBA_MEDIUM_LOWER_THRESHOLD && len <= CHORBA_MEDIUM_UPPER_THRESHOLD {
+            return crc32_chorba_32768_nondestructive(crc, buf as *const u64, len);
+        }
+        crc32_chorba_small_nondestructive(crc, buf as *const u64, len)
+    } else {
+        crc32_chorba_small_nondestructive_32bit(crc, buf as *const u32, len)
+    }
 }
 
 pub unsafe fn crc32_copy_chorba(mut crc: u32, dst: *mut u8, src: *const u8, len: usize) -> u32 {

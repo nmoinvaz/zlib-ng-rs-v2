@@ -60,7 +60,9 @@ unsafe fn crc_word(mut data: z_word_t) -> z_word_t {
 }
 
 /* ========================================================================= */
-pub unsafe fn crc32_braid_internal(mut c: u32, mut buf: *const u8, mut len: usize) -> u32 {
+pub unsafe fn crc32_braid(mut crc: u32, mut buf: *const u8, mut len: usize) -> u32 {
+    crc = !crc;
+
     /* If provided enough bytes, do a braided CRC calculation. */
     if len >= BRAID_N * BRAID_W + BRAID_W - 1 {
         let mut blks: usize;
@@ -69,7 +71,7 @@ pub unsafe fn crc32_braid_internal(mut c: u32, mut buf: *const u8, mut len: usiz
         /* Compute the CRC up to a z_word_t boundary. */
         let align_diff: usize = MIN!(ALIGN_DIFF!(buf, BRAID_W), len);
         if align_diff != 0 {
-            c = crc32_copy_small::<{ BRAID_W - 1 }, false>(c, null_mut(), buf, align_diff);
+            crc = crc32_copy_small::<{ BRAID_W - 1 }, false>(crc, null_mut(), buf, align_diff);
             len -= align_diff;
             buf = buf.add(align_diff);
         }
@@ -79,12 +81,12 @@ pub unsafe fn crc32_braid_internal(mut c: u32, mut buf: *const u8, mut len: usiz
         len -= blks * (BRAID_N * BRAID_W);
         words = buf as *const z_word_t;
 
-        let mut crc: [z_word_t; BRAID_N];
+        let mut crcs: [z_word_t; BRAID_N];
         let mut word: [z_word_t; BRAID_N] = [0; BRAID_N];
         let mut comb: z_word_t;
         /* Initialize the CRC for each braid. */
-        crc = [0; BRAID_N];
-        crc[0] = Z_WORD_FROM_LE!(c as z_word_t);
+        crcs = [0; BRAID_N];
+        crcs[0] = Z_WORD_FROM_LE!(crc as z_word_t);
         /* Process the first blks-1 blocks, computing the CRCs on each braid independently. */
         loop {
             blks -= 1;
@@ -93,40 +95,36 @@ pub unsafe fn crc32_braid_internal(mut c: u32, mut buf: *const u8, mut len: usiz
             }
             /* Load the word for each braid into registers. */
             for n in 0..BRAID_N {
-                word[n] = crc[n] ^ *words.add(n);
+                word[n] = crcs[n] ^ *words.add(n);
             }
             words = words.add(BRAID_N);
 
             /* Compute and update the CRC for each word. The loop should get unrolled. */
             for n in 0..BRAID_N {
-                crc[n] = BRAID_TABLE[0][(word[n] & 0xff) as usize] as z_word_t;
+                crcs[n] = BRAID_TABLE[0][(word[n] & 0xff) as usize] as z_word_t;
             }
             for k in 1..BRAID_W {
                 for n in 0..BRAID_N {
-                    crc[n] ^= BRAID_TABLE[k][((word[n] >> (k << 3)) & 0xff) as usize] as z_word_t;
+                    crcs[n] ^= BRAID_TABLE[k][((word[n] >> (k << 3)) & 0xff) as usize] as z_word_t;
                 }
             }
         }
 
         /* Process the last block, combining the CRCs of the BRAID_N braids at the same time. */
-        comb = crc_word(crc[0] ^ *words) as z_word_t;
+        comb = crc_word(crcs[0] ^ *words) as z_word_t;
         for n in 1..BRAID_N {
-            comb = crc_word(crc[n] ^ *words.add(n) ^ comb) as z_word_t;
+            comb = crc_word(crcs[n] ^ *words.add(n) ^ comb) as z_word_t;
         }
         words = words.add(BRAID_N);
         Assert!(comb as u64 <= u32::MAX as u64, c"comb should fit in uint32_t");
-        c = Z_WORD_FROM_LE!(comb) as u32;
+        crc = Z_WORD_FROM_LE!(comb) as u32;
 
         /* Update the pointer to the remaining bytes to process. */
         buf = words as *const c_uchar;
     }
 
     /* Complete the computation of the CRC on any remaining bytes. */
-    crc32_copy_small::<{ BRAID_N * BRAID_W - 1 }, false>(c, null_mut(), buf, len)
-}
-
-pub unsafe fn crc32_braid(crc: u32, buf: *const u8, len: usize) -> u32 {
-    !crc32_braid_internal(!crc, buf, len)
+    !crc32_copy_small::<{ BRAID_N * BRAID_W - 1 }, false>(crc, null_mut(), buf, len)
 }
 
 pub unsafe fn crc32_copy_braid(mut crc: u32, dst: *mut u8, src: *const u8, len: usize) -> u32 {

@@ -1,4 +1,4 @@
-use crate::arch_functions::{chorba_small_nondestructive_sse2, crc32_braid_internal};
+use crate::arch_functions::{chorba_small_nondestructive_sse2, crc32_braid};
 #[cfg(not(feature = "without_chorba"))]
 use crate::arch_functions::crc32_chorba_118960_nondestructive;
 #[cfg(not(feature = "without_chorba"))]
@@ -77,8 +77,7 @@ macro_rules! READ4_WITHXOR {
 
 #[inline]
 #[target_feature(enable = "sse4.1")]
-unsafe fn crc32_chorba_32768_nondestructive_sse41(mut crc: u32, buf: *const u64, len: usize) -> u32 {
-    let input: *const u64 = buf;
+unsafe fn crc32_chorba_32768_nondestructive_sse41(mut crc: u32, input: *const u64, len: usize) -> u32 {
     let mut bitbuffer = aligned16([0 as u64; 32768 / size_of::<u64>()]);
     let bitbuffer: *mut u64 = bitbuffer.0.as_mut_ptr();
     let bitbuffer_v: *mut __m128i = bitbuffer as *mut __m128i;
@@ -116,7 +115,7 @@ unsafe fn crc32_chorba_32768_nondestructive_sse41(mut crc: u32, buf: *const u64,
     }
 
     /* We need to mix this in */
-    let init_crc: __m128i = _mm_cvtsi64_si128(crc as i64);
+    let init_crc: __m128i = _mm_cvtsi64_si128(!crc as i64);
     crc = 0;
 
     let mut i: usize = 0;
@@ -336,42 +335,29 @@ unsafe fn crc32_chorba_32768_nondestructive_sse41(mut crc: u32, buf: *const u64,
     for j in 0..len - i {
         crc = crc_table[((crc ^ *final_bytes.add(j) as u32 ^ *bitbufferbytes.add(j + i) as u32) & 0xff) as usize] ^ (crc >> 8);
     }
-    crc
+    !crc
 }
 
 #[target_feature(enable = "sse4.1")]
-pub unsafe fn crc32_chorba_sse41(crc: u32, buf: *const u8, mut len: usize) -> u32 {
-    let aligned_buf: *const u64;
-    let mut c: u32 = !crc;
+pub unsafe fn crc32_chorba_sse41(mut crc: u32, mut buf: *const u8, mut len: usize) -> u32 {
     let align_diff: usize = ALIGN_DIFF!(buf, 16);
-
-    if len > align_diff + CHORBA_SMALL_THRESHOLD_64BIT {
-        if align_diff != 0 {
-            c = crc32_braid_internal(c, buf, align_diff);
-            len -= align_diff;
-        }
-        aligned_buf = buf.add(align_diff) as *const u64;
-        #[cfg(not(feature = "without_chorba"))]
-        let large: bool = len > CHORBA_LARGE_THRESHOLD;
-        #[cfg(feature = "without_chorba")]
-        let large: bool = false;
-        if large {
-            #[cfg(not(feature = "without_chorba"))]
-            {
-                c = crc32_chorba_118960_nondestructive(c, aligned_buf as *const z_word_t, len);
-            }
-        } else if len > CHORBA_MEDIUM_LOWER_THRESHOLD && len <= CHORBA_MEDIUM_UPPER_THRESHOLD {
-            c = crc32_chorba_32768_nondestructive_sse41(c, aligned_buf, len);
-        } else {
-            c = chorba_small_nondestructive_sse2(c, aligned_buf, len);
-        }
-    } else {
-        // Process too short lengths using crc32_braid
-        c = crc32_braid_internal(c, buf, len);
+    if len <= align_diff + CHORBA_SMALL_THRESHOLD_64BIT {
+        return crc32_braid(crc, buf, len);
     }
 
-    /* Return the CRC, post-conditioned. */
-    !c
+    if align_diff != 0 {
+        crc = crc32_braid(crc, buf, align_diff);
+        len -= align_diff;
+        buf = buf.add(align_diff);
+    }
+    #[cfg(not(feature = "without_chorba"))]
+    if len > CHORBA_LARGE_THRESHOLD {
+        return crc32_chorba_118960_nondestructive(crc, buf as *const z_word_t, len);
+    }
+    if len > CHORBA_MEDIUM_LOWER_THRESHOLD && len <= CHORBA_MEDIUM_UPPER_THRESHOLD {
+        return crc32_chorba_32768_nondestructive_sse41(crc, buf as *const u64, len);
+    }
+    chorba_small_nondestructive_sse2(crc, buf as *const u64, len)
 }
 
 #[target_feature(enable = "sse4.1")]
