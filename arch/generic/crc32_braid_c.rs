@@ -9,8 +9,9 @@
 
 use crate::crc32_braid_p::*;
 use crate::crc32_braid_tbl::crc_table;
+use crate::crc32_p::*;
 use core::ffi::c_uchar;
-use core::ptr::copy_nonoverlapping;
+use core::ptr::{copy_nonoverlapping, null_mut};
 
 /*
   A CRC of a message is computed on BRAID_N braids of words in the message, where
@@ -124,12 +125,7 @@ pub unsafe fn crc32_braid_internal(mut c: u32, mut buf: *const u8, mut len: usiz
         len -= 8;
         CRC_DO8!(c, buf);
     }
-    while len != 0 {
-        len -= 1;
-        CRC_DO1!(c, buf);
-    }
-
-    c
+    crc32_copy_small::<false>(c, null_mut(), buf, len)
 }
 
 pub unsafe fn crc32_braid(crc: u32, buf: *const u8, len: usize) -> u32 {
