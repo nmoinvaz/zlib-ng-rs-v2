@@ -121,10 +121,6 @@ pub unsafe fn crc32_braid_internal(mut c: u32, mut buf: *const u8, mut len: usiz
     }
 
     /* Complete the computation of the CRC on any remaining bytes. */
-    while len >= 8 {
-        len -= 8;
-        CRC_DO8!(c, buf);
-    }
     crc32_copy_small::<false>(c, null_mut(), buf, len)
 }
 
