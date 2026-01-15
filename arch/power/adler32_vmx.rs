@@ -154,8 +154,7 @@ unsafe fn vmx_accum32(s: &mut aligned16<[u32; 4]>, mut buf: *const u8, len: usiz
     );
 }
 
-#[inline(always)]
-unsafe fn adler32_impl(mut adler: u32, buf: *const u8, len: usize) -> u32 {
+pub unsafe fn adler32_vmx(mut adler: u32, buf: *const u8, len: usize) -> u32 {
     /* Split Adler-32 into component sums */
     let sum2: u32 = (adler >> 16) & 0xffff;
     adler &= 0xffff;
@@ -210,13 +209,9 @@ unsafe fn adler32_impl(mut adler: u32, buf: *const u8, len: usize) -> u32 {
     (pair.0[1] << 16) | pair.0[0]
 }
 
-pub unsafe fn adler32_vmx(adler: u32, buf: *const u8, len: usize) -> u32 {
-    adler32_impl(adler, buf, len)
-}
-
 /* VMX stores can have higher latency than optimized memcpy */
 pub unsafe fn adler32_copy_vmx(mut adler: u32, dst: *mut u8, src: *const u8, len: usize) -> u32 {
-    adler = adler32_impl(adler, src, len);
+    adler = adler32_vmx(adler, src, len);
     copy_nonoverlapping(src, dst, len);
     adler
 }
