@@ -664,8 +664,6 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
     let mut last: code;         /* parent table entry */
     let mut len: c_uint;        /* length to copy for repeats, bits to drop */
     let mut ret: i32;           /* return code */
-    #[cfg(not(feature = "no_gzip"))]
-    let mut hbuf: [c_uchar; 4] = [0; 4]; /* buffer for gzip header crc calculation */
     static order: [u16; 19] = /* permutation of code lengths */
         [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15];
 
@@ -713,7 +711,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                             (*state).wbits = MAX_WBITS as c_uint;
                         }
                         (*state).check = CRC32_INITIAL_VALUE as c_ulong;
-                        CRC2!(hbuf, (*state).check, hold);
+                        CRC2!((*state).check, hold);
                         INITBITS!();
                         (*state).mode = FLAGS;
                         continue;
@@ -768,7 +766,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                     (*(*state).head).text = ((hold >> 8) & 1) as c_int;
                 }
                 if (*state).flags & 0x0200 != 0 && (*state).wrap & 4 != 0 {
-                    CRC2!(hbuf, (*state).check, hold);
+                    CRC2!((*state).check, hold);
                 }
                 INITBITS!();
                 (*state).mode = TIME;
@@ -781,7 +779,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                     (*(*state).head).time = hold as c_uint as c_ulong;
                 }
                 if (*state).flags & 0x0200 != 0 && (*state).wrap & 4 != 0 {
-                    CRC4!(hbuf, (*state).check, hold);
+                    CRC4!((*state).check, hold);
                 }
                 INITBITS!();
                 (*state).mode = OS;
@@ -795,7 +793,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                     (*(*state).head).os = (hold >> 8) as c_int;
                 }
                 if (*state).flags & 0x0200 != 0 && (*state).wrap & 4 != 0 {
-                    CRC2!(hbuf, (*state).check, hold);
+                    CRC2!((*state).check, hold);
                 }
                 INITBITS!();
                 (*state).mode = EXLEN;
@@ -810,7 +808,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                         (*(*state).head).extra_len = hold as u16 as c_uint;
                     }
                     if (*state).flags & 0x0200 != 0 && (*state).wrap & 4 != 0 {
-                        CRC2!(hbuf, (*state).check, hold);
+                        CRC2!((*state).check, hold);
                     }
                     INITBITS!();
                 } else if !(*state).head.is_null() {

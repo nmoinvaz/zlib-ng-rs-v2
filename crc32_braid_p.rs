@@ -18,16 +18,12 @@ mod word {
 }
 pub use word::*;
 
-#[cfg(target_endian = "little")]
-macro_rules! ZSWAPWORD {
-    ($word:expr) => { $word };
+macro_rules! Z_WORD_FROM_LE {
+    ($word:expr) => { z_word_t::from_le($word) };
 }
+
 #[cfg(target_endian = "little")]
 pub use crc_braid_table as BRAID_TABLE;
-#[cfg(target_endian = "big")]
-macro_rules! ZSWAPWORD {
-    ($word:expr) => { z_word_t::swap_bytes($word) };
-}
 #[cfg(target_endian = "big")]
 pub use crc_braid_big_table as BRAID_TABLE;
 
@@ -42,7 +38,7 @@ macro_rules! CRC_DO8 {
         CRC_DO1!($c, $buf); CRC_DO1!($c, $buf); CRC_DO1!($c, $buf); CRC_DO1!($c, $buf); CRC_DO1!($c, $buf); CRC_DO1!($c, $buf); CRC_DO1!($c, $buf); CRC_DO1!($c, $buf);
     };
 }
-pub(crate) use {CRC_DO1, CRC_DO8, ZSWAPWORD};
+pub(crate) use {CRC_DO1, CRC_DO8, Z_WORD_FROM_LE};
 
 /* CRC polynomial. */
 pub const POLY: u32 = 0xedb88320; /* p(x) reflected, with x^32 implied */
