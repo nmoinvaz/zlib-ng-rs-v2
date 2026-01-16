@@ -434,8 +434,7 @@ pub unsafe extern "C" fn inflateBack(
 
                 /* process literal */
                 if here.op == 0 {
-                    Tracecv!(here.val >= 0x20 && here.val < 0x7f, "inflate:         literal '{}'\n", here.val as u8 as char);
-                    Tracecv!(here.val < 0x20 || here.val >= 0x7f, "inflate:         literal 0x{:02x}\n", here.val);
+                    TRACE_LITERAL!(here.val);
                     ROOM!();
                     *put = (*state).length as c_uchar;
                     put = put.add(1);
@@ -446,7 +445,7 @@ pub unsafe extern "C" fn inflateBack(
 
                 /* process end of block */
                 if here.op & 32 != 0 {
-                    Tracevv!("inflate:         end of block\n");
+                    TRACE_END_OF_BLOCK!();
                     (*state).mode = TYPE;
                     continue;
                 }
@@ -464,7 +463,7 @@ pub unsafe extern "C" fn inflateBack(
                     (*state).length += BITS!((*state).extra) as u32;
                     DROPBITS!((*state).extra);
                 }
-                Tracevv!("inflate:         length {}\n", (*state).length);
+                TRACE_LENGTH!((*state).length);
 
                 /* get distance code */
                 loop {
@@ -505,7 +504,7 @@ pub unsafe extern "C" fn inflateBack(
                     SET_BAD!(state, strm, c"invalid distance too far back");
                     continue;
                 }
-                Tracevv!("inflate:         distance {}\n", (*state).offset);
+                TRACE_DISTANCE!((*state).offset);
 
                 /* copy match from window to output */
                 loop {
