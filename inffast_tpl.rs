@@ -153,12 +153,14 @@ macro_rules! inffast_tpl {
                 Z_TOUCH!(here);
                 DROPBITS!(here.bits);
                 if here.op == 0 {
+                    TRACE_LITERAL!(here.val);
                     *out = here.val as c_uchar;
                     out = out.add(1);
                     here = *lcode.add((hold & lmask as u64) as usize);
                     Z_TOUCH!(here);
                     DROPBITS!(here.bits);
                     if here.op == 0 {
+                        TRACE_LITERAL!(here.val);
                         *out = here.val as c_uchar;
                         out = out.add(1);
                         here = *lcode.add((hold & lmask as u64) as usize);
@@ -169,8 +171,7 @@ macro_rules! inffast_tpl {
                 'dolen: loop {
                     op = here.op as c_uint;
                     if op == 0 { /* literal */
-                        Tracecv!(here.val >= 0x20 && here.val < 0x7f, "inflate:         literal '{}'\n", here.val as u8 as char);
-                        Tracecv!(here.val < 0x20 || here.val >= 0x7f, "inflate:         literal 0x{:02x}\n", here.val);
+                        TRACE_LITERAL!(here.val);
                         *out = here.val as c_uchar;
                         out = out.add(1);
                     } else if op & 16 != 0 { /* length base */
@@ -178,7 +179,7 @@ macro_rules! inffast_tpl {
                         op &= MAX_BITS as c_uint; /* number of extra bits */
                         len += BITS!(op) as c_uint;
                         DROPBITS!(op);
-                        Tracevv!("inflate:         length {}\n", len);
+                        TRACE_LENGTH!(len);
                         here = *dcode.add((hold & dmask as u64) as usize);
                         Z_TOUCH!(here);
                         if bits < (MAX_BITS + MAX_DIST_EXTRA_BITS) as bits_t {
@@ -197,7 +198,7 @@ macro_rules! inffast_tpl {
                                     break 'decode;
                                 }
                                 DROPBITS!(op);
-                                Tracevv!("inflate:         distance {}\n", dist);
+                                TRACE_DISTANCE!(dist);
                                 op = out.offset_from(beg) as c_uint; /* max distance in output */
                                 if dist > op { /* see if copy from window */
                                     op = dist - op; /* distance back in window */
@@ -314,7 +315,7 @@ macro_rules! inffast_tpl {
                         DROPBITS!(here.bits);
                         continue 'dolen;
                     } else if op & 32 != 0 { /* end-of-block */
-                        Tracevv!("inflate:         end of block\n");
+                        TRACE_END_OF_BLOCK!();
                         (*state).mode = TYPE;
                         break 'decode;
                     } else {
