@@ -21,10 +21,7 @@
 
 macro_rules! HASH_CALC_READ {
     ($val:ident, $strstart:expr) => {
-        $val = $crate::zmemory::zng_memread_4($strstart);
-        if cfg!(not(target_endian = "little")) {
-            $val = ZSWAP32!($val);
-        }
+        $val = Z_U32_FROM_LE!($crate::zmemory::zng_memread_4($strstart));
     };
 }
 pub(crate) use HASH_CALC_READ;

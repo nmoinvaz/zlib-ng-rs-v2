@@ -65,6 +65,43 @@ macro_rules! ZSWAP64 {
     };
 }
 
+macro_rules! Z_U16_TO_LE {
+    ($x:expr) => { u16::to_le($x) };
+}
+macro_rules! Z_U32_TO_LE {
+    ($x:expr) => { u32::to_le($x) };
+}
+macro_rules! Z_U64_TO_LE {
+    ($x:expr) => { u64::to_le($x) };
+}
+macro_rules! Z_U16_FROM_LE {
+    ($x:expr) => { u16::from_le($x) };
+}
+macro_rules! Z_U32_FROM_LE {
+    ($x:expr) => { u32::from_le($x) };
+}
+macro_rules! Z_U64_FROM_LE {
+    ($x:expr) => { u64::from_le($x) };
+}
+macro_rules! Z_U16_TO_BE {
+    ($x:expr) => { u16::to_be($x) };
+}
+macro_rules! Z_U32_TO_BE {
+    ($x:expr) => { u32::to_be($x) };
+}
+macro_rules! Z_U64_TO_BE {
+    ($x:expr) => { u64::to_be($x) };
+}
+macro_rules! Z_U16_FROM_BE {
+    ($x:expr) => { u16::from_be($x) };
+}
+macro_rules! Z_U32_FROM_BE {
+    ($x:expr) => { u32::from_be($x) };
+}
+macro_rules! Z_U64_FROM_BE {
+    ($x:expr) => { u64::from_be($x) };
+}
+
 #[cold]
 fn cold() {}
 
