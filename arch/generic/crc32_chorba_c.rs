@@ -1,6 +1,6 @@
 use crate::arch_functions::crc32_braid_internal;
 use crate::crc32::*;
-use crate::crc32_braid_p::{ZSWAPWORD, z_word_t};
+use crate::crc32_braid_p::{Z_WORD_FROM_LE, z_word_t};
 use crate::crc32_braid_tbl::crc_table;
 use crate::zbuild::OPTIMAL_CMP;
 #[cfg(target_os = "emscripten")]
@@ -39,7 +39,7 @@ pub unsafe fn crc32_chorba_118960_nondestructive(mut crc: u32, input: *const z_w
 
     let mut i: usize = 0;
 
-    let mut next1: z_word_t = if cfg!(target_endian = "little") { crc as z_word_t } else { ZSWAPWORD!(crc as z_word_t) };
+    let mut next1: z_word_t = Z_WORD_FROM_LE!(crc as z_word_t);
 
     let mut next2: z_word_t = 0;
     let mut next3: z_word_t = 0;
@@ -420,12 +420,8 @@ pub unsafe fn crc32_chorba_118960_nondestructive(mut crc: u32, input: *const z_w
 
         in1 = *inputqwords.add(i / size_of::<u64>()) ^ *bitbufferqwords.add((i / size_of::<u64>()) % bitbuffersizeqwords);
         in2 = *inputqwords.add(i / size_of::<u64>() + 1) ^ *bitbufferqwords.add((i / size_of::<u64>() + 1) % bitbuffersizeqwords);
-        if cfg!(target_endian = "big") {
-            in1 = ZSWAP64!(in1);
-            in2 = ZSWAP64!(in2);
-        }
-        in1 ^= next1_64;
-        in2 ^= next2_64;
+        in1 = Z_U64_FROM_LE!(in1) ^ next1_64;
+        in2 = Z_U64_FROM_LE!(in2) ^ next2_64;
 
         a1 = (in1 << 17) ^ (in1 << 55);
         a2 = (in1 >> 47) ^ (in1 >> 9) ^ (in1 << 19);
@@ -439,12 +435,8 @@ pub unsafe fn crc32_chorba_118960_nondestructive(mut crc: u32, input: *const z_w
 
         in3 = *inputqwords.add(i / size_of::<u64>() + 2) ^ *bitbufferqwords.add((i / size_of::<u64>() + 2) % bitbuffersizeqwords);
         in4 = *inputqwords.add(i / size_of::<u64>() + 3) ^ *bitbufferqwords.add((i / size_of::<u64>() + 3) % bitbuffersizeqwords);
-        if cfg!(target_endian = "big") {
-            in3 = ZSWAP64!(in3);
-            in4 = ZSWAP64!(in4);
-        }
-        in3 ^= next3_64 ^ a1;
-        in4 ^= next4_64 ^ a2 ^ b1;
+        in3 = Z_U64_FROM_LE!(in3) ^ next3_64 ^ a1;
+        in4 = Z_U64_FROM_LE!(in4) ^ next4_64 ^ a2 ^ b1;
 
         c1 = (in3 << 17) ^ (in3 << 55);
         c2 = (in3 >> 47) ^ (in3 >> 9) ^ (in3 << 19);
@@ -470,20 +462,12 @@ pub unsafe fn crc32_chorba_118960_nondestructive(mut crc: u32, input: *const z_w
         i += 32;
     }
 
-    if cfg!(target_endian = "big") {
-        next1_64 = ZSWAP64!(next1_64);
-        next2_64 = ZSWAP64!(next2_64);
-        next3_64 = ZSWAP64!(next3_64);
-        next4_64 = ZSWAP64!(next4_64);
-        next5_64 = ZSWAP64!(next5_64);
-    }
-
     copy_nonoverlapping(inputqwords.add(i / size_of::<u64>()) as *const u8, r#final.as_mut_ptr() as *mut u8, len - i);
-    r#final[0] ^= next1_64;
-    r#final[1] ^= next2_64;
-    r#final[2] ^= next3_64;
-    r#final[3] ^= next4_64;
-    r#final[4] ^= next5_64;
+    r#final[0] ^= Z_U64_TO_LE!(next1_64);
+    r#final[1] ^= Z_U64_TO_LE!(next2_64);
+    r#final[2] ^= Z_U64_TO_LE!(next3_64);
+    r#final[3] ^= Z_U64_TO_LE!(next4_64);
+    r#final[4] ^= Z_U64_TO_LE!(next5_64);
 
     let final_bytes: *const u8 = r#final.as_ptr() as *const u8;
     let bitbufferbytes: *const u8 = bitbuffer.as_ptr() as *const u8;
@@ -500,7 +484,7 @@ pub unsafe fn crc32_chorba_118960_nondestructive(mut crc: u32, input: *const z_w
 /* Implement Chorba algorithm from https://arxiv.org/abs/2412.16398 */
 pub unsafe fn crc32_chorba_32768_nondestructive(mut crc: u32, input: *const u64, len: usize) -> u32 {
     let mut bitbuffer: [u64; 32768 / size_of::<u64>()] = [0; 32768 / size_of::<u64>()];
-    bitbuffer[0] = if cfg!(target_endian = "little") { crc as u64 } else { ZSWAP64!(crc as u64) };
+    bitbuffer[0] = Z_U64_TO_LE!(crc as u64);
 
     crc = 0;
 
@@ -585,12 +569,8 @@ pub unsafe fn crc32_chorba_32768_nondestructive(mut crc: u32, input: *const u64,
 
         in1 = *input.add(i / size_of::<z_word_t>()) ^ bitbuffer[i / size_of::<u64>()];
         in2 = *input.add((i + 8) / size_of::<z_word_t>()) ^ bitbuffer[i / size_of::<u64>() + 1];
-        if cfg!(target_endian = "big") {
-            in1 = ZSWAP64!(in1);
-            in2 = ZSWAP64!(in2);
-        }
-        in1 ^= next1_64;
-        in2 ^= next2_64;
+        in1 = Z_U64_FROM_LE!(in1) ^ next1_64;
+        in2 = Z_U64_FROM_LE!(in2) ^ next2_64;
 
         a1 = (in1 << 17) ^ (in1 << 55);
         a2 = (in1 >> 47) ^ (in1 >> 9) ^ (in1 << 19);
@@ -604,12 +584,8 @@ pub unsafe fn crc32_chorba_32768_nondestructive(mut crc: u32, input: *const u64,
 
         in3 = *input.add((i + 16) / size_of::<z_word_t>()) ^ bitbuffer[i / size_of::<u64>() + 2];
         in4 = *input.add((i + 24) / size_of::<z_word_t>()) ^ bitbuffer[i / size_of::<u64>() + 3];
-        if cfg!(target_endian = "big") {
-            in3 = ZSWAP64!(in3);
-            in4 = ZSWAP64!(in4);
-        }
-        in3 ^= next3_64 ^ a1;
-        in4 ^= next4_64 ^ a2 ^ b1;
+        in3 = Z_U64_FROM_LE!(in3) ^ next3_64 ^ a1;
+        in4 = Z_U64_FROM_LE!(in4) ^ next4_64 ^ a2 ^ b1;
 
         c1 = (in3 << 17) ^ (in3 << 55);
         c2 = (in3 >> 47) ^ (in3 >> 9) ^ (in3 << 19);
@@ -635,20 +611,12 @@ pub unsafe fn crc32_chorba_32768_nondestructive(mut crc: u32, input: *const u64,
         i += 32;
     }
 
-    if cfg!(target_endian = "big") {
-        next1_64 = ZSWAP64!(next1_64);
-        next2_64 = ZSWAP64!(next2_64);
-        next3_64 = ZSWAP64!(next3_64);
-        next4_64 = ZSWAP64!(next4_64);
-        next5_64 = ZSWAP64!(next5_64);
-    }
-
     copy_nonoverlapping(input.add(i / size_of::<u64>()) as *const u8, r#final.as_mut_ptr() as *mut u8, len - i);
-    r#final[0] ^= next1_64;
-    r#final[1] ^= next2_64;
-    r#final[2] ^= next3_64;
-    r#final[3] ^= next4_64;
-    r#final[4] ^= next5_64;
+    r#final[0] ^= Z_U64_TO_LE!(next1_64);
+    r#final[1] ^= Z_U64_TO_LE!(next2_64);
+    r#final[2] ^= Z_U64_TO_LE!(next3_64);
+    r#final[3] ^= Z_U64_TO_LE!(next4_64);
+    r#final[4] ^= Z_U64_TO_LE!(next5_64);
 
     let final_bytes: *const u8 = r#final.as_ptr() as *const u8;
     let bitbufferbytes: *const u8 = bitbuffer.as_ptr() as *const u8;
@@ -689,42 +657,19 @@ pub unsafe fn crc32_chorba_small_nondestructive(mut crc: u32, input: *const u64,
         let mut out4: u64;
         let mut out5: u64;
 
-        let mut chorba1: u64 = *input.add(i / size_of::<u64>());
-        let mut chorba2: u64 = *input.add(i / size_of::<u64>() + 1);
-        let mut chorba3: u64 = *input.add(i / size_of::<u64>() + 2);
-        let mut chorba4: u64 = *input.add(i / size_of::<u64>() + 3);
-        let mut chorba5: u64 = *input.add(i / size_of::<u64>() + 4);
-        let mut chorba6: u64 = *input.add(i / size_of::<u64>() + 5);
-        let mut chorba7: u64 = *input.add(i / size_of::<u64>() + 6);
-        let mut chorba8: u64 = *input.add(i / size_of::<u64>() + 7);
-        if cfg!(target_endian = "big") {
-            chorba1 = ZSWAP64!(chorba1);
-            chorba2 = ZSWAP64!(chorba2);
-            chorba3 = ZSWAP64!(chorba3);
-            chorba4 = ZSWAP64!(chorba4);
-            chorba5 = ZSWAP64!(chorba5);
-            chorba6 = ZSWAP64!(chorba6);
-            chorba7 = ZSWAP64!(chorba7);
-            chorba8 = ZSWAP64!(chorba8);
-        }
-        chorba1 ^= next1;
-        chorba2 ^= next2;
-        chorba3 ^= next3;
-        chorba4 ^= next4;
-        chorba5 ^= next5;
-        chorba7 ^= chorba1;
-        chorba8 ^= chorba2;
+        let chorba1: u64 = Z_U64_FROM_LE!(*input.add(i / size_of::<u64>())) ^ next1;
+        let chorba2: u64 = Z_U64_FROM_LE!(*input.add(i / size_of::<u64>() + 1)) ^ next2;
+        let chorba3: u64 = Z_U64_FROM_LE!(*input.add(i / size_of::<u64>() + 2)) ^ next3;
+        let chorba4: u64 = Z_U64_FROM_LE!(*input.add(i / size_of::<u64>() + 3)) ^ next4;
+        let chorba5: u64 = Z_U64_FROM_LE!(*input.add(i / size_of::<u64>() + 4)) ^ next5;
+        let chorba6: u64 = Z_U64_FROM_LE!(*input.add(i / size_of::<u64>() + 5));
+        let chorba7: u64 = Z_U64_FROM_LE!(*input.add(i / size_of::<u64>() + 6)) ^ chorba1;
+        let chorba8: u64 = Z_U64_FROM_LE!(*input.add(i / size_of::<u64>() + 7)) ^ chorba2;
         i += 8 * 8;
 
         /* 0-3 */
-        in1 = *input.add(i / size_of::<u64>());
-        in2 = *input.add(i / size_of::<u64>() + 1);
-        if cfg!(target_endian = "big") {
-            in1 = ZSWAP64!(in1);
-            in2 = ZSWAP64!(in2);
-        }
-        in1 ^= chorba3;
-        in2 ^= chorba4 ^ chorba1;
+        in1 = Z_U64_FROM_LE!(*input.add(i / size_of::<u64>())) ^ chorba3;
+        in2 = Z_U64_FROM_LE!(*input.add(i / size_of::<u64>() + 1)) ^ chorba4 ^ chorba1;
 
         a1 = (in1 << 17) ^ (in1 << 55);
         a2 = (in1 >> 47) ^ (in1 >> 9) ^ (in1 << 19);
@@ -736,14 +681,8 @@ pub unsafe fn crc32_chorba_small_nondestructive(mut crc: u32, input: *const u64,
         b3 = (in2 >> 45) ^ (in2 << 44);
         b4 = in2 >> 20;
 
-        in3 = *input.add(i / size_of::<u64>() + 2);
-        in4 = *input.add(i / size_of::<u64>() + 3);
-        if cfg!(target_endian = "big") {
-            in3 = ZSWAP64!(in3);
-            in4 = ZSWAP64!(in4);
-        }
-        in3 ^= a1 ^ chorba5 ^ chorba2 ^ chorba1;
-        in4 ^= a2 ^ b1 ^ chorba6 ^ chorba3 ^ chorba2;
+        in3 = Z_U64_FROM_LE!(*input.add(i / size_of::<u64>() + 2)) ^ a1 ^ chorba5 ^ chorba2 ^ chorba1;
+        in4 = Z_U64_FROM_LE!(*input.add(i / size_of::<u64>() + 3)) ^ a2 ^ b1 ^ chorba6 ^ chorba3 ^ chorba2;
 
         c1 = (in3 << 17) ^ (in3 << 55);
         c2 = (in3 >> 47) ^ (in3 >> 9) ^ (in3 << 19);
@@ -770,14 +709,8 @@ pub unsafe fn crc32_chorba_small_nondestructive(mut crc: u32, input: *const u64,
         i += 32;
 
         /* 4-7 */
-        in1 = *input.add(i / size_of::<u64>());
-        in2 = *input.add(i / size_of::<u64>() + 1);
-        if cfg!(target_endian = "big") {
-            in1 = ZSWAP64!(in1);
-            in2 = ZSWAP64!(in2);
-        }
-        in1 ^= next1 ^ chorba7 ^ chorba4 ^ chorba3;
-        in2 ^= next2 ^ chorba8 ^ chorba5 ^ chorba4;
+        in1 = Z_U64_FROM_LE!(*input.add(i / size_of::<u64>())) ^ next1 ^ chorba7 ^ chorba4 ^ chorba3;
+        in2 = Z_U64_FROM_LE!(*input.add(i / size_of::<u64>() + 1)) ^ next2 ^ chorba8 ^ chorba5 ^ chorba4;
 
         a1 = (in1 << 17) ^ (in1 << 55);
         a2 = (in1 >> 47) ^ (in1 >> 9) ^ (in1 << 19);
@@ -789,14 +722,8 @@ pub unsafe fn crc32_chorba_small_nondestructive(mut crc: u32, input: *const u64,
         b3 = (in2 >> 45) ^ (in2 << 44);
         b4 = in2 >> 20;
 
-        in3 = *input.add(i / size_of::<u64>() + 2);
-        in4 = *input.add(i / size_of::<u64>() + 3);
-        if cfg!(target_endian = "big") {
-            in3 = ZSWAP64!(in3);
-            in4 = ZSWAP64!(in4);
-        }
-        in3 ^= next3 ^ a1 ^ chorba6 ^ chorba5;
-        in4 ^= next4 ^ a2 ^ b1 ^ chorba7 ^ chorba6;
+        in3 = Z_U64_FROM_LE!(*input.add(i / size_of::<u64>() + 2)) ^ next3 ^ a1 ^ chorba6 ^ chorba5;
+        in4 = Z_U64_FROM_LE!(*input.add(i / size_of::<u64>() + 3)) ^ next4 ^ a2 ^ b1 ^ chorba7 ^ chorba6;
 
         c1 = (in3 << 17) ^ (in3 << 55);
         c2 = (in3 >> 47) ^ (in3 >> 9) ^ (in3 << 19);
@@ -823,14 +750,8 @@ pub unsafe fn crc32_chorba_small_nondestructive(mut crc: u32, input: *const u64,
         i += 32;
 
         /* 8-11 */
-        in1 = *input.add(i / size_of::<u64>());
-        in2 = *input.add(i / size_of::<u64>() + 1);
-        if cfg!(target_endian = "big") {
-            in1 = ZSWAP64!(in1);
-            in2 = ZSWAP64!(in2);
-        }
-        in1 ^= next1 ^ chorba8 ^ chorba7 ^ chorba1;
-        in2 ^= next2 ^ chorba8 ^ chorba2;
+        in1 = Z_U64_FROM_LE!(*input.add(i / size_of::<u64>())) ^ next1 ^ chorba8 ^ chorba7 ^ chorba1;
+        in2 = Z_U64_FROM_LE!(*input.add(i / size_of::<u64>() + 1)) ^ next2 ^ chorba8 ^ chorba2;
 
         a1 = (in1 << 17) ^ (in1 << 55);
         a2 = (in1 >> 47) ^ (in1 >> 9) ^ (in1 << 19);
@@ -842,14 +763,8 @@ pub unsafe fn crc32_chorba_small_nondestructive(mut crc: u32, input: *const u64,
         b3 = (in2 >> 45) ^ (in2 << 44);
         b4 = in2 >> 20;
 
-        in3 = *input.add(i / size_of::<u64>() + 2);
-        in4 = *input.add(i / size_of::<u64>() + 3);
-        if cfg!(target_endian = "big") {
-            in3 = ZSWAP64!(in3);
-            in4 = ZSWAP64!(in4);
-        }
-        in3 ^= next3 ^ a1 ^ chorba3;
-        in4 ^= next4 ^ a2 ^ b1 ^ chorba4;
+        in3 = Z_U64_FROM_LE!(*input.add(i / size_of::<u64>() + 2)) ^ next3 ^ a1 ^ chorba3;
+        in4 = Z_U64_FROM_LE!(*input.add(i / size_of::<u64>() + 3)) ^ next4 ^ a2 ^ b1 ^ chorba4;
 
         c1 = (in3 << 17) ^ (in3 << 55);
         c2 = (in3 >> 47) ^ (in3 >> 9) ^ (in3 << 19);
@@ -876,14 +791,8 @@ pub unsafe fn crc32_chorba_small_nondestructive(mut crc: u32, input: *const u64,
         i += 32;
 
         /* 12-15 */
-        in1 = *input.add(i / size_of::<u64>());
-        in2 = *input.add(i / size_of::<u64>() + 1);
-        if cfg!(target_endian = "big") {
-            in1 = ZSWAP64!(in1);
-            in2 = ZSWAP64!(in2);
-        }
-        in1 ^= next1 ^ chorba5 ^ chorba1;
-        in2 ^= next2 ^ chorba6 ^ chorba2 ^ chorba1;
+        in1 = Z_U64_FROM_LE!(*input.add(i / size_of::<u64>())) ^ next1 ^ chorba5 ^ chorba1;
+        in2 = Z_U64_FROM_LE!(*input.add(i / size_of::<u64>() + 1)) ^ next2 ^ chorba6 ^ chorba2 ^ chorba1;
 
         a1 = (in1 << 17) ^ (in1 << 55);
         a2 = (in1 >> 47) ^ (in1 >> 9) ^ (in1 << 19);
@@ -895,14 +804,8 @@ pub unsafe fn crc32_chorba_small_nondestructive(mut crc: u32, input: *const u64,
         b3 = (in2 >> 45) ^ (in2 << 44);
         b4 = in2 >> 20;
 
-        in3 = *input.add(i / size_of::<u64>() + 2);
-        in4 = *input.add(i / size_of::<u64>() + 3);
-        if cfg!(target_endian = "big") {
-            in3 = ZSWAP64!(in3);
-            in4 = ZSWAP64!(in4);
-        }
-        in3 ^= next3 ^ a1 ^ chorba7 ^ chorba3 ^ chorba2 ^ chorba1;
-        in4 ^= next4 ^ a2 ^ b1 ^ chorba8 ^ chorba4 ^ chorba3 ^ chorba2;
+        in3 = Z_U64_FROM_LE!(*input.add(i / size_of::<u64>() + 2)) ^ next3 ^ a1 ^ chorba7 ^ chorba3 ^ chorba2 ^ chorba1;
+        in4 = Z_U64_FROM_LE!(*input.add(i / size_of::<u64>() + 3)) ^ next4 ^ a2 ^ b1 ^ chorba8 ^ chorba4 ^ chorba3 ^ chorba2;
 
         c1 = (in3 << 17) ^ (in3 << 55);
         c2 = (in3 >> 47) ^ (in3 >> 9) ^ (in3 << 19);
@@ -929,14 +832,8 @@ pub unsafe fn crc32_chorba_small_nondestructive(mut crc: u32, input: *const u64,
         i += 32;
 
         /* 16-19 */
-        in1 = *input.add(i / size_of::<u64>());
-        in2 = *input.add(i / size_of::<u64>() + 1);
-        if cfg!(target_endian = "big") {
-            in1 = ZSWAP64!(in1);
-            in2 = ZSWAP64!(in2);
-        }
-        in1 ^= next1 ^ chorba5 ^ chorba4 ^ chorba3 ^ chorba1;
-        in2 ^= next2 ^ chorba6 ^ chorba5 ^ chorba4 ^ chorba1 ^ chorba2;
+        in1 = Z_U64_FROM_LE!(*input.add(i / size_of::<u64>())) ^ next1 ^ chorba5 ^ chorba4 ^ chorba3 ^ chorba1;
+        in2 = Z_U64_FROM_LE!(*input.add(i / size_of::<u64>() + 1)) ^ next2 ^ chorba6 ^ chorba5 ^ chorba4 ^ chorba1 ^ chorba2;
 
         a1 = (in1 << 17) ^ (in1 << 55);
         a2 = (in1 >> 47) ^ (in1 >> 9) ^ (in1 << 19);
@@ -948,14 +845,8 @@ pub unsafe fn crc32_chorba_small_nondestructive(mut crc: u32, input: *const u64,
         b3 = (in2 >> 45) ^ (in2 << 44);
         b4 = in2 >> 20;
 
-        in3 = *input.add(i / size_of::<u64>() + 2);
-        in4 = *input.add(i / size_of::<u64>() + 3);
-        if cfg!(target_endian = "big") {
-            in3 = ZSWAP64!(in3);
-            in4 = ZSWAP64!(in4);
-        }
-        in3 ^= next3 ^ a1 ^ chorba7 ^ chorba6 ^ chorba5 ^ chorba2 ^ chorba3;
-        in4 ^= next4 ^ a2 ^ b1 ^ chorba8 ^ chorba7 ^ chorba6 ^ chorba3 ^ chorba4 ^ chorba1;
+        in3 = Z_U64_FROM_LE!(*input.add(i / size_of::<u64>() + 2)) ^ next3 ^ a1 ^ chorba7 ^ chorba6 ^ chorba5 ^ chorba2 ^ chorba3;
+        in4 = Z_U64_FROM_LE!(*input.add(i / size_of::<u64>() + 3)) ^ next4 ^ a2 ^ b1 ^ chorba8 ^ chorba7 ^ chorba6 ^ chorba3 ^ chorba4 ^ chorba1;
 
         c1 = (in3 << 17) ^ (in3 << 55);
         c2 = (in3 >> 47) ^ (in3 >> 9) ^ (in3 << 19);
@@ -982,14 +873,8 @@ pub unsafe fn crc32_chorba_small_nondestructive(mut crc: u32, input: *const u64,
         i += 32;
 
         /* 20-23 */
-        in1 = *input.add(i / size_of::<u64>());
-        in2 = *input.add(i / size_of::<u64>() + 1);
-        if cfg!(target_endian = "big") {
-            in1 = ZSWAP64!(in1);
-            in2 = ZSWAP64!(in2);
-        }
-        in1 ^= next1 ^ chorba8 ^ chorba7 ^ chorba4 ^ chorba5 ^ chorba2 ^ chorba1;
-        in2 ^= next2 ^ chorba8 ^ chorba5 ^ chorba6 ^ chorba3 ^ chorba2;
+        in1 = Z_U64_FROM_LE!(*input.add(i / size_of::<u64>())) ^ next1 ^ chorba8 ^ chorba7 ^ chorba4 ^ chorba5 ^ chorba2 ^ chorba1;
+        in2 = Z_U64_FROM_LE!(*input.add(i / size_of::<u64>() + 1)) ^ next2 ^ chorba8 ^ chorba5 ^ chorba6 ^ chorba3 ^ chorba2;
 
         a1 = (in1 << 17) ^ (in1 << 55);
         a2 = (in1 >> 47) ^ (in1 >> 9) ^ (in1 << 19);
@@ -1001,14 +886,8 @@ pub unsafe fn crc32_chorba_small_nondestructive(mut crc: u32, input: *const u64,
         b3 = (in2 >> 45) ^ (in2 << 44);
         b4 = in2 >> 20;
 
-        in3 = *input.add(i / size_of::<u64>() + 2);
-        in4 = *input.add(i / size_of::<u64>() + 3);
-        if cfg!(target_endian = "big") {
-            in3 = ZSWAP64!(in3);
-            in4 = ZSWAP64!(in4);
-        }
-        in3 ^= next3 ^ a1 ^ chorba7 ^ chorba6 ^ chorba4 ^ chorba3 ^ chorba1;
-        in4 ^= next4 ^ a2 ^ b1 ^ chorba8 ^ chorba7 ^ chorba5 ^ chorba4 ^ chorba2 ^ chorba1;
+        in3 = Z_U64_FROM_LE!(*input.add(i / size_of::<u64>() + 2)) ^ next3 ^ a1 ^ chorba7 ^ chorba6 ^ chorba4 ^ chorba3 ^ chorba1;
+        in4 = Z_U64_FROM_LE!(*input.add(i / size_of::<u64>() + 3)) ^ next4 ^ a2 ^ b1 ^ chorba8 ^ chorba7 ^ chorba5 ^ chorba4 ^ chorba2 ^ chorba1;
 
         c1 = (in3 << 17) ^ (in3 << 55);
         c2 = (in3 >> 47) ^ (in3 >> 9) ^ (in3 << 19);
@@ -1035,14 +914,8 @@ pub unsafe fn crc32_chorba_small_nondestructive(mut crc: u32, input: *const u64,
         i += 32;
 
         /* 24-27 */
-        in1 = *input.add(i / size_of::<u64>());
-        in2 = *input.add(i / size_of::<u64>() + 1);
-        if cfg!(target_endian = "big") {
-            in1 = ZSWAP64!(in1);
-            in2 = ZSWAP64!(in2);
-        }
-        in1 ^= next1 ^ chorba8 ^ chorba6 ^ chorba5 ^ chorba3 ^ chorba2 ^ chorba1;
-        in2 ^= next2 ^ chorba7 ^ chorba6 ^ chorba4 ^ chorba3 ^ chorba2;
+        in1 = Z_U64_FROM_LE!(*input.add(i / size_of::<u64>())) ^ next1 ^ chorba8 ^ chorba6 ^ chorba5 ^ chorba3 ^ chorba2 ^ chorba1;
+        in2 = Z_U64_FROM_LE!(*input.add(i / size_of::<u64>() + 1)) ^ next2 ^ chorba7 ^ chorba6 ^ chorba4 ^ chorba3 ^ chorba2;
 
         a1 = (in1 << 17) ^ (in1 << 55);
         a2 = (in1 >> 47) ^ (in1 >> 9) ^ (in1 << 19);
@@ -1054,14 +927,8 @@ pub unsafe fn crc32_chorba_small_nondestructive(mut crc: u32, input: *const u64,
         b3 = (in2 >> 45) ^ (in2 << 44);
         b4 = in2 >> 20;
 
-        in3 = *input.add(i / size_of::<u64>() + 2);
-        in4 = *input.add(i / size_of::<u64>() + 3);
-        if cfg!(target_endian = "big") {
-            in3 = ZSWAP64!(in3);
-            in4 = ZSWAP64!(in4);
-        }
-        in3 ^= next3 ^ a1 ^ chorba8 ^ chorba7 ^ chorba5 ^ chorba4 ^ chorba3;
-        in4 ^= next4 ^ a2 ^ b1 ^ chorba8 ^ chorba6 ^ chorba5 ^ chorba4;
+        in3 = Z_U64_FROM_LE!(*input.add(i / size_of::<u64>() + 2)) ^ next3 ^ a1 ^ chorba8 ^ chorba7 ^ chorba5 ^ chorba4 ^ chorba3;
+        in4 = Z_U64_FROM_LE!(*input.add(i / size_of::<u64>() + 3)) ^ next4 ^ a2 ^ b1 ^ chorba8 ^ chorba6 ^ chorba5 ^ chorba4;
 
         c1 = (in3 << 17) ^ (in3 << 55);
         c2 = (in3 >> 47) ^ (in3 >> 9) ^ (in3 << 19);
@@ -1088,14 +955,8 @@ pub unsafe fn crc32_chorba_small_nondestructive(mut crc: u32, input: *const u64,
         i += 32;
 
         /* 28-31 */
-        in1 = *input.add(i / size_of::<u64>());
-        in2 = *input.add(i / size_of::<u64>() + 1);
-        if cfg!(target_endian = "big") {
-            in1 = ZSWAP64!(in1);
-            in2 = ZSWAP64!(in2);
-        }
-        in1 ^= next1 ^ chorba7 ^ chorba6 ^ chorba5;
-        in2 ^= next2 ^ chorba8 ^ chorba7 ^ chorba6;
+        in1 = Z_U64_FROM_LE!(*input.add(i / size_of::<u64>())) ^ next1 ^ chorba7 ^ chorba6 ^ chorba5;
+        in2 = Z_U64_FROM_LE!(*input.add(i / size_of::<u64>() + 1)) ^ next2 ^ chorba8 ^ chorba7 ^ chorba6;
 
         a1 = (in1 << 17) ^ (in1 << 55);
         a2 = (in1 >> 47) ^ (in1 >> 9) ^ (in1 << 19);
@@ -1107,14 +968,8 @@ pub unsafe fn crc32_chorba_small_nondestructive(mut crc: u32, input: *const u64,
         b3 = (in2 >> 45) ^ (in2 << 44);
         b4 = in2 >> 20;
 
-        in3 = *input.add(i / size_of::<u64>() + 2);
-        in4 = *input.add(i / size_of::<u64>() + 3);
-        if cfg!(target_endian = "big") {
-            in3 = ZSWAP64!(in3);
-            in4 = ZSWAP64!(in4);
-        }
-        in3 ^= next3 ^ a1 ^ chorba8 ^ chorba7;
-        in4 ^= next4 ^ a2 ^ b1 ^ chorba8;
+        in3 = Z_U64_FROM_LE!(*input.add(i / size_of::<u64>() + 2)) ^ next3 ^ a1 ^ chorba8 ^ chorba7;
+        in4 = Z_U64_FROM_LE!(*input.add(i / size_of::<u64>() + 3)) ^ next4 ^ a2 ^ b1 ^ chorba8;
 
         c1 = (in3 << 17) ^ (in3 << 55);
         c2 = (in3 >> 47) ^ (in3 >> 9) ^ (in3 << 19);
@@ -1141,10 +996,10 @@ pub unsafe fn crc32_chorba_small_nondestructive(mut crc: u32, input: *const u64,
     }
 
     while (i + 40 + 32) < len {
-        let mut in1: u64;
-        let mut in2: u64;
-        let mut in3: u64;
-        let mut in4: u64;
+        let in1: u64;
+        let in2: u64;
+        let in3: u64;
+        let in4: u64;
         let (a1, a2, a3, a4);
         let (b1, b2, b3, b4);
         let (c1, c2, c3, c4);
@@ -1156,14 +1011,8 @@ pub unsafe fn crc32_chorba_small_nondestructive(mut crc: u32, input: *const u64,
         let out4: u64;
         let out5: u64;
 
-        in1 = *input.add(i / size_of::<u64>());
-        in2 = *input.add(i / size_of::<u64>() + 1);
-        if cfg!(target_endian = "big") {
-            in1 = ZSWAP64!(in1);
-            in2 = ZSWAP64!(in2);
-        }
-        in1 ^= next1;
-        in2 ^= next2;
+        in1 = Z_U64_FROM_LE!(*input.add(i / size_of::<u64>())) ^ next1;
+        in2 = Z_U64_FROM_LE!(*input.add(i / size_of::<u64>() + 1)) ^ next2;
 
         a1 = (in1 << 17) ^ (in1 << 55);
         a2 = (in1 >> 47) ^ (in1 >> 9) ^ (in1 << 19);
@@ -1175,14 +1024,8 @@ pub unsafe fn crc32_chorba_small_nondestructive(mut crc: u32, input: *const u64,
         b3 = (in2 >> 45) ^ (in2 << 44);
         b4 = in2 >> 20;
 
-        in3 = *input.add(i / size_of::<u64>() + 2);
-        in4 = *input.add(i / size_of::<u64>() + 3);
-        if cfg!(target_endian = "big") {
-            in3 = ZSWAP64!(in3);
-            in4 = ZSWAP64!(in4);
-        }
-        in3 ^= next3 ^ a1;
-        in4 ^= next4 ^ a2 ^ b1;
+        in3 = Z_U64_FROM_LE!(*input.add(i / size_of::<u64>() + 2)) ^ next3 ^ a1;
+        in4 = Z_U64_FROM_LE!(*input.add(i / size_of::<u64>() + 3)) ^ next4 ^ a2 ^ b1;
 
         c1 = (in3 << 17) ^ (in3 << 55);
         c2 = (in3 >> 47) ^ (in3 >> 9) ^ (in3 << 19);
@@ -1208,20 +1051,12 @@ pub unsafe fn crc32_chorba_small_nondestructive(mut crc: u32, input: *const u64,
         i += 32;
     }
 
-    if cfg!(target_endian = "big") {
-        next1 = ZSWAP64!(next1);
-        next2 = ZSWAP64!(next2);
-        next3 = ZSWAP64!(next3);
-        next4 = ZSWAP64!(next4);
-        next5 = ZSWAP64!(next5);
-    }
-
     copy_nonoverlapping(input.add(i / size_of::<u64>()) as *const u8, r#final.as_mut_ptr() as *mut u8, len - i);
-    r#final[0] ^= next1;
-    r#final[1] ^= next2;
-    r#final[2] ^= next3;
-    r#final[3] ^= next4;
-    r#final[4] ^= next5;
+    r#final[0] ^= Z_U64_TO_LE!(next1);
+    r#final[1] ^= Z_U64_TO_LE!(next2);
+    r#final[2] ^= Z_U64_TO_LE!(next3);
+    r#final[3] ^= Z_U64_TO_LE!(next4);
+    r#final[4] ^= Z_U64_TO_LE!(next5);
 
     crc = crc32_braid_internal(crc, r#final.as_ptr() as *const u8, len - i);
 
@@ -1245,16 +1080,16 @@ pub unsafe fn crc32_chorba_small_nondestructive_32bit(mut crc: u32, input: *cons
 
     let mut i: usize = 0;
     while i + 80 < len {
-        let mut in1: u32;
-        let mut in2: u32;
-        let mut in3: u32;
-        let mut in4: u32;
-        let mut in5: u32;
-        let mut in6: u32;
-        let mut in7: u32;
-        let mut in8: u32;
-        let mut in9: u32;
-        let mut in10: u32;
+        let in1: u32;
+        let in2: u32;
+        let in3: u32;
+        let in4: u32;
+        let in5: u32;
+        let in6: u32;
+        let in7: u32;
+        let in8: u32;
+        let in9: u32;
+        let in10: u32;
 
         let (a1, a2, a3, a4, a6, a7);
         let (b1, b2, b3, b4, b6, b7);
@@ -1278,20 +1113,10 @@ pub unsafe fn crc32_chorba_small_nondestructive_32bit(mut crc: u32, input: *cons
         let out9: u32;
         let out10: u32;
 
-        in1 = *input.add(i / size_of::<u32>() + 0);
-        in2 = *input.add(i / size_of::<u32>() + 1);
-        in3 = *input.add(i / size_of::<u32>() + 2);
-        in4 = *input.add(i / size_of::<u32>() + 3);
-        if cfg!(target_endian = "big") {
-            in1 = ZSWAP32!(in1);
-            in2 = ZSWAP32!(in2);
-            in3 = ZSWAP32!(in3);
-            in4 = ZSWAP32!(in4);
-        }
-        in1 ^= next1;
-        in2 ^= next2;
-        in3 ^= next3;
-        in4 ^= next4;
+        in1 = Z_U32_FROM_LE!(*input.add(i / size_of::<u32>() + 0)) ^ next1;
+        in2 = Z_U32_FROM_LE!(*input.add(i / size_of::<u32>() + 1)) ^ next2;
+        in3 = Z_U32_FROM_LE!(*input.add(i / size_of::<u32>() + 2)) ^ next3;
+        in4 = Z_U32_FROM_LE!(*input.add(i / size_of::<u32>() + 3)) ^ next4;
 
         a1 = in1 << 17;
         a2 = (in1 >> 15) ^ (in1 << 23);
@@ -1321,20 +1146,10 @@ pub unsafe fn crc32_chorba_small_nondestructive_32bit(mut crc: u32, input: *cons
         d6 = in4 << 12;
         d7 = in4 >> 20;
 
-        in5 = *input.add(i / size_of::<u32>() + 4);
-        in6 = *input.add(i / size_of::<u32>() + 5);
-        in7 = *input.add(i / size_of::<u32>() + 6);
-        in8 = *input.add(i / size_of::<u32>() + 7);
-        if cfg!(target_endian = "big") {
-            in5 = ZSWAP32!(in5);
-            in6 = ZSWAP32!(in6);
-            in7 = ZSWAP32!(in7);
-            in8 = ZSWAP32!(in8);
-        }
-        in5 ^= next5 ^ a1;
-        in6 ^= next6 ^ a2 ^ b1;
-        in7 ^= next7 ^ a3 ^ b2 ^ c1;
-        in8 ^= next8 ^ a4 ^ b3 ^ c2 ^ d1;
+        in5 = Z_U32_FROM_LE!(*input.add(i / size_of::<u32>() + 4)) ^ next5 ^ a1;
+        in6 = Z_U32_FROM_LE!(*input.add(i / size_of::<u32>() + 5)) ^ next6 ^ a2 ^ b1;
+        in7 = Z_U32_FROM_LE!(*input.add(i / size_of::<u32>() + 6)) ^ next7 ^ a3 ^ b2 ^ c1;
+        in8 = Z_U32_FROM_LE!(*input.add(i / size_of::<u32>() + 7)) ^ next8 ^ a4 ^ b3 ^ c2 ^ d1;
 
         e1 = in5 << 17;
         e2 = (in5 >> 15) ^ (in5 << 23);
@@ -1364,14 +1179,8 @@ pub unsafe fn crc32_chorba_small_nondestructive_32bit(mut crc: u32, input: *cons
         h6 = in8 << 12;
         h7 = in8 >> 20;
 
-        in9 = *input.add(i / size_of::<u32>() + 8);
-        in10 = *input.add(i / size_of::<u32>() + 9);
-        if cfg!(target_endian = "big") {
-            in9 = ZSWAP32!(in9);
-            in10 = ZSWAP32!(in10);
-        }
-        in9 ^= next9 ^ b4 ^ c3 ^ d2 ^ e1;
-        in10 ^= next10 ^ a6 ^ c4 ^ d3 ^ e2 ^ f1;
+        in9 = Z_U32_FROM_LE!(*input.add(i / size_of::<u32>() + 8)) ^ next9 ^ b4 ^ c3 ^ d2 ^ e1;
+        in10 = Z_U32_FROM_LE!(*input.add(i / size_of::<u32>() + 9)) ^ next10 ^ a6 ^ c4 ^ d3 ^ e2 ^ f1;
 
         i1 = in9 << 17;
         i2 = (in9 >> 15) ^ (in9 << 23);
@@ -1410,30 +1219,17 @@ pub unsafe fn crc32_chorba_small_nondestructive_32bit(mut crc: u32, input: *cons
         next10 = out10;
         i += 40;
     }
-    if cfg!(target_endian = "big") {
-        next1 = ZSWAP32!(next1);
-        next2 = ZSWAP32!(next2);
-        next3 = ZSWAP32!(next3);
-        next4 = ZSWAP32!(next4);
-        next5 = ZSWAP32!(next5);
-        next6 = ZSWAP32!(next6);
-        next7 = ZSWAP32!(next7);
-        next8 = ZSWAP32!(next8);
-        next9 = ZSWAP32!(next9);
-        next10 = ZSWAP32!(next10);
-    }
-
     copy_nonoverlapping(input.add(i / size_of::<u32>()) as *const u8, r#final.as_mut_ptr() as *mut u8, len - i);
-    r#final[0] ^= next1;
-    r#final[1] ^= next2;
-    r#final[2] ^= next3;
-    r#final[3] ^= next4;
-    r#final[4] ^= next5;
-    r#final[5] ^= next6;
-    r#final[6] ^= next7;
-    r#final[7] ^= next8;
-    r#final[8] ^= next9;
-    r#final[9] ^= next10;
+    r#final[0] ^= Z_U32_TO_LE!(next1);
+    r#final[1] ^= Z_U32_TO_LE!(next2);
+    r#final[2] ^= Z_U32_TO_LE!(next3);
+    r#final[3] ^= Z_U32_TO_LE!(next4);
+    r#final[4] ^= Z_U32_TO_LE!(next5);
+    r#final[5] ^= Z_U32_TO_LE!(next6);
+    r#final[6] ^= Z_U32_TO_LE!(next7);
+    r#final[7] ^= Z_U32_TO_LE!(next8);
+    r#final[8] ^= Z_U32_TO_LE!(next9);
+    r#final[9] ^= Z_U32_TO_LE!(next10);
 
     crc = crc32_braid_internal(crc, r#final.as_ptr() as *const u8, len - i);
 

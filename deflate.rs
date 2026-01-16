@@ -348,8 +348,7 @@ pub(crate) use put_byte;
  */
 #[inline]
 pub unsafe fn put_short(s: *mut deflate_state, w: u16) {
-    #[cfg(target_endian = "big")]
-    let w: u16 = ZSWAP16!(w);
+    let w: u16 = Z_U16_TO_LE!(w);
     zng_memwrite_2((*s).pending_buf.add((*s).pending as usize), w);
     (*s).pending += 2;
 }
@@ -360,8 +359,7 @@ pub unsafe fn put_short(s: *mut deflate_state, w: u16) {
  */
 #[inline]
 pub unsafe fn put_short_msb(s: *mut deflate_state, w: u16) {
-    #[cfg(target_endian = "little")]
-    let w: u16 = ZSWAP16!(w);
+    let w: u16 = Z_U16_TO_BE!(w);
     zng_memwrite_2((*s).pending_buf.add((*s).pending as usize), w);
     (*s).pending += 2;
 }
@@ -372,8 +370,7 @@ pub unsafe fn put_short_msb(s: *mut deflate_state, w: u16) {
  */
 #[inline]
 pub unsafe fn put_uint32(s: *mut deflate_state, dw: u32) {
-    #[cfg(target_endian = "big")]
-    let dw: u32 = ZSWAP32!(dw);
+    let dw: u32 = Z_U32_TO_LE!(dw);
     zng_memwrite_4((*s).pending_buf.add((*s).pending as usize), dw);
     (*s).pending += 4;
 }
@@ -384,8 +381,7 @@ pub unsafe fn put_uint32(s: *mut deflate_state, dw: u32) {
  */
 #[inline]
 pub unsafe fn put_uint32_msb(s: *mut deflate_state, dw: u32) {
-    #[cfg(target_endian = "little")]
-    let dw: u32 = ZSWAP32!(dw);
+    let dw: u32 = Z_U32_TO_BE!(dw);
     zng_memwrite_4((*s).pending_buf.add((*s).pending as usize), dw);
     (*s).pending += 4;
 }
@@ -396,8 +392,7 @@ pub unsafe fn put_uint32_msb(s: *mut deflate_state, dw: u32) {
  */
 #[inline]
 pub unsafe fn put_uint64(s: *mut deflate_state, lld: u64) {
-    #[cfg(target_endian = "big")]
-    let lld: u64 = ZSWAP64!(lld);
+    let lld: u64 = Z_U64_TO_LE!(lld);
     zng_memwrite_8((*s).pending_buf.add((*s).pending as usize), lld);
     (*s).pending += 8;
 }
