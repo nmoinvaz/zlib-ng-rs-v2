@@ -152,6 +152,7 @@ macro_rules! inffast_tpl {
                 here = *lcode.add((hold & lmask as u64) as usize);
                 Z_TOUCH!(here);
                 DROPBITS!(here.bits);
+                let mut dolen: bool = false;
                 if here.op == 0 {
                     TRACE_LITERAL!(here.val);
                     *out = here.val as c_uchar;
@@ -165,16 +166,21 @@ macro_rules! inffast_tpl {
                         out = out.add(1);
                         here = *lcode.add((hold & lmask as u64) as usize);
                         Z_TOUCH!(here);
-                        DROPBITS!(here.bits);
+                        dolen = true;
                     }
                 }
                 'dolen: loop {
+                    if dolen {
+                        DROPBITS!(here.bits);
+                        if here.op == 0 {
+                            TRACE_LITERAL!(here.val);
+                            *out = here.val as c_uchar;
+                            out = out.add(1);
+                            break;
+                        }
+                    }
                     op = here.op as c_uint;
-                    if op == 0 { /* literal */
-                        TRACE_LITERAL!(here.val);
-                        *out = here.val as c_uchar;
-                        out = out.add(1);
-                    } else if op & 16 != 0 { /* length base */
+                    if op & 16 != 0 { /* length base */
                         len = here.val as c_uint;
                         op &= MAX_BITS as c_uint; /* number of extra bits */
                         len += BITS!(op) as c_uint;
@@ -312,7 +318,7 @@ macro_rules! inffast_tpl {
                     } else if op & 64 == 0 { /* 2nd level length code */
                         here = *lcode.add(here.val as usize + BITS!(op) as usize);
                         Z_TOUCH!(here);
-                        DROPBITS!(here.bits);
+                        dolen = true;
                         continue 'dolen;
                     } else if op & 32 != 0 { /* end-of-block */
                         TRACE_END_OF_BLOCK!();
