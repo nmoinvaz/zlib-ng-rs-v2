@@ -1212,15 +1212,14 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
 
                 /* process literal */
                 if here.op == 0 {
-                    Tracecv!(here.val >= 0x20 && here.val < 0x7f, "inflate:         literal '{}'\n", here.val as u8 as char);
-                    Tracecv!(here.val < 0x20 || here.val >= 0x7f, "inflate:         literal 0x{:02x}\n", here.val);
+                    TRACE_LITERAL!(here.val);
                     (*state).mode = LIT;
                     continue;
                 }
 
                 /* process end of block */
                 if here.op & 32 != 0 {
-                    Tracevv!("inflate:         end of block\n");
+                    TRACE_END_OF_BLOCK!();
                     (*state).back = -1;
                     (*state).mode = TYPE;
                     continue;
@@ -1245,7 +1244,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                     DROPBITS!((*state).extra);
                     (*state).back += (*state).extra as c_int;
                 }
-                Tracevv!("inflate:         length {}\n", (*state).length);
+                TRACE_LENGTH!((*state).length);
                 (*state).was = (*state).length;
                 (*state).mode = DIST;
             }
@@ -1296,7 +1295,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                     SET_BAD!(state, strm, c"invalid distance too far back");
                     continue;
                 }
-                Tracevv!("inflate:         distance {}\n", (*state).offset);
+                TRACE_DISTANCE!((*state).offset);
                 (*state).mode = MATCH;
             }
 

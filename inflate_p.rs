@@ -236,6 +236,30 @@ macro_rules! SET_BAD {
 }
 pub(crate) use SET_BAD;
 
+/* Trace macros for debugging */
+macro_rules! TRACE_LITERAL {
+    ($val:expr) => {
+        Tracecv!($val >= 0x20 && $val < 0x7f, "inflate:         literal '{}'\n", $val as u8 as char);
+        Tracecv!($val < 0x20 || $val >= 0x7f, "inflate:         literal 0x{:02x}\n", $val);
+    };
+}
+macro_rules! TRACE_LENGTH {
+    ($len:expr) => {
+        Tracevv!("inflate:         length {}\n", $len);
+    };
+}
+macro_rules! TRACE_DISTANCE {
+    ($dist:expr) => {
+        Tracevv!("inflate:         distance {}\n", $dist);
+    };
+}
+macro_rules! TRACE_END_OF_BLOCK {
+    () => {
+        Tracevv!("inflate:         end of block\n");
+    };
+}
+pub(crate) use {TRACE_DISTANCE, TRACE_END_OF_BLOCK, TRACE_LENGTH, TRACE_LITERAL};
+
 pub const INFLATE_FAST_MIN_HAVE: u32 = 15;
 pub const INFLATE_FAST_MIN_LEFT: u32 = 260;
 
