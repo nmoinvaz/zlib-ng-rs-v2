@@ -82,7 +82,7 @@ pub unsafe fn crc32_braid_internal(mut c: u32, mut buf: *const u8, mut len: usiz
         let mut comb: z_word_t;
         /* Initialize the CRC for each braid. */
         crc = [0; BRAID_N];
-        crc[0] = ZSWAPWORD!(c as z_word_t);
+        crc[0] = Z_WORD_FROM_LE!(c as z_word_t);
         /* Process the first blks-1 blocks, computing the CRCs on each braid independently. */
         loop {
             blks -= 1;
@@ -113,7 +113,7 @@ pub unsafe fn crc32_braid_internal(mut c: u32, mut buf: *const u8, mut len: usiz
         }
         words = words.add(BRAID_N);
         Assert!(comb as u64 <= u32::MAX as u64, c"comb should fit in uint32_t");
-        c = ZSWAPWORD!(comb) as u32;
+        c = Z_WORD_FROM_LE!(comb) as u32;
 
         /* Update the pointer to the remaining bytes to process. */
         buf = words as *const c_uchar;

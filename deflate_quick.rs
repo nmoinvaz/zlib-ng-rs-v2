@@ -99,20 +99,14 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
             }
 
             if LIKELY((*s).lookahead >= WANT_MIN_MATCH) {
-                let mut str_val: u32 = zng_memread_4(window.add((*s).strstart as usize));
-                if cfg!(not(target_endian = "little")) {
-                    str_val = ZSWAP32!(str_val);
-                }
+                let str_val: u32 = Z_U32_FROM_LE!(zng_memread_4(window.add((*s).strstart as usize)));
                 let hash_head: u32 = quick_insert_value(s, (*s).strstart, str_val);
                 let dist: i64 = (*s).strstart as i64 - hash_head as i64;
                 lc = str_val as u8;
 
                 if dist <= MAX_DIST!(s) as i64 && dist > 0 {
                     let match_start: *const u8 = window.add(hash_head as usize);
-                    let mut match_val: u32 = zng_memread_4(match_start);
-                    if cfg!(not(target_endian = "little")) {
-                        match_val = ZSWAP32!(match_val);
-                    }
+                    let match_val: u32 = Z_U32_FROM_LE!(zng_memread_4(match_start));
 
                     if str_val == match_val {
                         let str_start: *const u8 = window.add((*s).strstart as usize);
