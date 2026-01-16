@@ -126,10 +126,9 @@ pub(crate) use UPDATE;
 /* check macros for header crc */
 #[cfg(not(feature = "no_gzip"))]
 macro_rules! CRC2 {
-    ($hbuf:ident, $check:expr, $word:expr) => {
-        $hbuf[0] = ($word) as c_uchar;
-        $hbuf[1] = (($word) >> 8) as c_uchar;
-        $check = crc32($check as _, $hbuf.as_ptr(), 2) as c_ulong;
+    ($check:expr, $word:expr) => {
+        let tmp: u16 = Z_U16_TO_LE!(($word) as u16);
+        $check = crc32($check as _, &raw const tmp as *const c_uchar, 2) as c_ulong;
     };
 }
 #[cfg(not(feature = "no_gzip"))]
@@ -137,12 +136,9 @@ pub(crate) use CRC2;
 
 #[cfg(not(feature = "no_gzip"))]
 macro_rules! CRC4 {
-    ($hbuf:ident, $check:expr, $word:expr) => {
-        $hbuf[0] = ($word) as c_uchar;
-        $hbuf[1] = (($word) >> 8) as c_uchar;
-        $hbuf[2] = (($word) >> 16) as c_uchar;
-        $hbuf[3] = (($word) >> 24) as c_uchar;
-        $check = crc32($check as _, $hbuf.as_ptr(), 4) as c_ulong;
+    ($check:expr, $word:expr) => {
+        let tmp: u32 = Z_U32_TO_LE!(($word) as u32);
+        $check = crc32($check as _, &raw const tmp as *const c_uchar, 4) as c_ulong;
     };
 }
 #[cfg(not(feature = "no_gzip"))]
@@ -247,12 +243,7 @@ pub const INFLATE_FAST_MIN_LEFT: u32 = 260;
 #[inline(always)]
 pub unsafe fn load_64_bits(r#in: *const u8, bits: u32) -> u64 {
     let chunk: u64 = zng_memread_8(r#in);
-
-    if cfg!(target_endian = "little") {
-        chunk << bits
-    } else {
-        ZSWAP64!(chunk) << bits
-    }
+    Z_U64_FROM_LE!(chunk) << bits
 }
 
 /* Behave like chunkcopy, but avoid writing beyond of legal output. */
