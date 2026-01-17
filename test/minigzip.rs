@@ -81,30 +81,34 @@ unsafe fn gz_compress_mmap(r#in: &impl Input, out: gzFile) -> c_int {
     }
     const PROT_READ: c_int = 1;
     const MAP_SHARED: c_int = 1;
-    let len: c_int;
+    const MAP_FAILED: voidp = -1_isize as voidp;
     let ifd = r#in.as_fd();
     let buf: voidp;     /* mmap'ed buffer for the entire input file */
     let buf_len: usize; /* length of the input file */
+    let len: usize;
+    let st_size: u64;
 
     /* Determine the size of the file, needed for mmap: */
-    buf_len = match ifd.try_clone_to_owned().and_then(|fd| File::from(fd).metadata()) {
-        Ok(sb) => sb.len() as usize,
+    st_size = match ifd.try_clone_to_owned().and_then(|fd| File::from(fd).metadata()) {
+        Ok(sb) => sb.len(),
         Err(_) => return Z_ERRNO,
     };
-    if buf_len == 0 {
+    /* Check size_t overflow */
+    if st_size == 0 || st_size > isize::MAX as u64 {
         return Z_ERRNO;
     }
+    buf_len = st_size as usize;
 
     /* Now do the actual mmap: */
     buf = mmap(null_mut(), buf_len, PROT_READ, MAP_SHARED, ifd.as_raw_fd(), 0);
-    if buf as isize == -1 {
+    if buf == MAP_FAILED {
         return Z_ERRNO;
     }
 
     /* Compress the whole file at once: */
-    len = gzwrite(out, buf, buf_len as c_uint);
+    len = gzfwrite(buf, 1, buf_len, out);
 
-    if len != buf_len as c_int {
+    if len != buf_len {
         gz_fatal(out);
     }
 
