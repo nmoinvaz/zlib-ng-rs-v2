@@ -18,6 +18,8 @@ else()
         set(ARCH ${CMAKE_MATCH_1})
     endif()
 
+    # Find archfound tag, and extract the arch word into ARCH variable
+    string(REGEX REPLACE ".*archfound ([a-zA-Z0-9_]+).*" "\\1" ARCH "${RAWOUTPUT}")
     if(NOT ARCH)
         set(ARCH unknown)
     endif()
