@@ -11,18 +11,13 @@ elseif(EMSCRIPTEN)
 elseif(CMAKE_CROSSCOMPILING)
     set(ARCH ${CMAKE_C_COMPILER_TARGET})
 else()
-    # Let preprocessor parse archdetect.c and raise an error containing the arch identifier
-    try_run(
-        run_result_unused
-        compile_result_unused
-        ${CMAKE_CURRENT_BINARY_DIR}
-        ${CMAKE_CURRENT_LIST_DIR}/detect-arch.c
-        COMPILE_OUTPUT_VARIABLE RAWOUTPUT
-        CMAKE_FLAGS CMAKE_OSX_ARCHITECTURES=${CMAKE_OSX_ARCHITECTURES}
-    )
+    # The Rust compiler knows the architecture of its target
+    separate_arguments(flags UNIX_COMMAND "${CMAKE_Rust_FLAGS}")
+    execute_process(COMMAND ${CMAKE_Rust_COMPILER} ${flags} --print cfg OUTPUT_VARIABLE RAWOUTPUT)
+    if(RAWOUTPUT MATCHES "target_arch=\"([a-zA-Z0-9_]+)\"")
+        set(ARCH ${CMAKE_MATCH_1})
+    endif()
 
-    # Find basearch tag, and extract the arch word into BASEARCH variable
-    string(REGEX REPLACE ".*archfound ([a-zA-Z0-9_]+).*" "\\1" ARCH "${RAWOUTPUT}")
     if(NOT ARCH)
         set(ARCH unknown)
     endif()
