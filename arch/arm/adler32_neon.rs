@@ -391,13 +391,6 @@ unsafe fn NEON_accum32(s: &mut [u32; 2], mut buf: *const u8, len: usize) {
     s[1] = s2acc + s3acc;
 }
 
-unsafe fn NEON_handle_tail(pair: &mut [u32; 2], buf: *const u8, len: usize) {
-    for i in 0..len {
-        pair[0] = pair[0].wrapping_add(*buf.add(i as usize) as u32);
-        pair[1] = pair[1].wrapping_add(pair[0]);
-    }
-}
-
 #[inline(always)]
 unsafe fn adler32_copy_impl<const COPY: bool>(mut adler: u32, dst: *mut u8, src: *const u8, len: usize) -> u32 {
     /* split Adler-32 into component sums */
@@ -406,12 +399,12 @@ unsafe fn adler32_copy_impl<const COPY: bool>(mut adler: u32, dst: *mut u8, src:
 
     /* in case user likes doing a byte at a time, keep it fast */
     if UNLIKELY(len == 1) {
-        return adler32_copy_len_1::<COPY>(adler, dst, src, sum2);
+        return adler32_copy_tail::<1, COPY>(adler, dst, src, 1, sum2, true);
     }
 
     /* in case short lengths are provided, keep it somewhat fast */
     if UNLIKELY(len < 16) {
-        return adler32_copy_len_16::<COPY>(adler, dst, src, len, sum2);
+        return adler32_copy_tail::<15, COPY>(adler, dst, src, len, sum2, true);
     }
 
     let mut pair: [u32; 2] = [0; 2];
@@ -442,20 +435,8 @@ unsafe fn adler32_copy_impl<const COPY: bool>(mut adler: u32, dst: *mut u8, src:
     let mut align_adj: c_uint = if align_offset != 0 { 32 - align_offset } else { 0 };
 
     if align_offset != 0 && len >= (16 + align_adj) as usize {
-        NEON_handle_tail(&mut pair, src, align_adj as usize);
-
-        if COPY {
-            let mut src_noalias: *const u8 = src;
-            let mut dst_noalias: *mut u8 = dst;
-            let mut cpy_len: c_uint = align_adj;
-
-            while cpy_len != 0 {
-                cpy_len -= 1;
-                *dst_noalias = *src_noalias;
-                dst_noalias = dst_noalias.add(1);
-                src_noalias = src_noalias.add(1);
-            }
-        }
+        let [sum1, sum2] = &mut pair;
+        adler32_copy_align::<31, COPY>(sum1, dst, src, align_adj as usize, sum2);
 
         n -= align_adj as c_int;
         done += align_adj;
@@ -486,25 +467,8 @@ unsafe fn adler32_copy_impl<const COPY: bool>(mut adler: u32, dst: *mut u8, src:
         done += actual_nsums as c_uint;
     }
 
-    /* Handle the tail elements. */
-    if (done as usize) < len {
-        NEON_handle_tail(&mut pair, src.add(done as usize), len - done as usize);
-        if COPY {
-            let mut src_noalias: *const u8 = src.add(done as usize);
-            let mut dst_noalias: *mut u8 = dst.add(done as usize);
-            while done as usize != len {
-                done += 1;
-                *dst_noalias = *src_noalias;
-                dst_noalias = dst_noalias.add(1);
-                src_noalias = src_noalias.add(1);
-            }
-        }
-        pair[0] %= BASE;
-        pair[1] %= BASE;
-    }
-
-    /* D = B * 65536 + A, see: https://en.wikipedia.org/wiki/Adler-32. */
-    (pair[1] << 16) | pair[0]
+    /* Process tail (len < 16).  */
+    adler32_copy_tail::<15, COPY>(pair[0], dst.wrapping_add(done as usize), src.add(done as usize), len - done as usize, pair[1], (done as usize) < len)
 }
 
 pub unsafe fn adler32_neon(adler: u32, src: *const u8, len: usize) -> u32 {
