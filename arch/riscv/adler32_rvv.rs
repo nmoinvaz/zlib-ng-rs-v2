@@ -17,12 +17,12 @@ unsafe fn adler32_copy_impl<const COPY: bool>(mut adler: u32, mut dst: *mut u8, 
 
     /* in case user likes doing a byte at a time, keep it fast */
     if UNLIKELY(len == 1) {
-        return adler32_copy_len_1::<COPY>(adler, dst, src, sum2);
+        return adler32_copy_tail::<1, COPY>(adler, dst, src, 1, sum2, true);
     }
 
     /* in case short lengths are provided, keep it somewhat fast */
     if UNLIKELY(len < 16) {
-        return adler32_copy_len_16::<COPY>(adler, dst, src, len, sum2);
+        return adler32_copy_tail::<15, COPY>(adler, dst, src, len, sum2, true);
     }
 
     let mut left: usize = len;
@@ -163,21 +163,8 @@ unsafe fn adler32_copy_impl<const COPY: bool>(mut adler: u32, mut dst: *mut u8, 
     sum2 %= BASE;
     adler %= BASE;
 
-    while left != 0 {
-        left -= 1;
-        if COPY {
-            *dst = *src;
-            dst = dst.add(1);
-        }
-        adler = adler.wrapping_add(*src as u32);
-        src = src.add(1);
-        sum2 = sum2.wrapping_add(adler);
-    }
-
-    sum2 %= BASE;
-    adler %= BASE;
-
-    adler | (sum2 << 16)
+    /* Process tail (left < 256). */
+    adler32_copy_tail::<255, COPY>(adler, dst, src, left, sum2, left != 0)
 }
 
 pub unsafe fn adler32_copy_rvv(adler: u32, dst: *mut u8, src: *const u8, len: usize) -> u32 {

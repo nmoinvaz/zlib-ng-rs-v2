@@ -14,14 +14,6 @@ use core::ptr::{copy_nonoverlapping, null_mut};
 #[repr(align(16))]
 struct aligned16<T>(T);
 
-#[inline]
-unsafe fn vmx_handle_head_or_tail(pair: &mut [u32; 4], buf: *const u8, len: usize) {
-    for i in 0..len {
-        pair[0] += *buf.add(i as usize) as u32;
-        pair[1] += pair[0];
-    }
-}
-
 unsafe fn vmx_accum32(s: &mut aligned16<[u32; 4]>, mut buf: *const u8, len: usize) {
     /* Different taps for the separable components of sums */
     static t0: aligned16<[u8; 16]> = aligned16([64, 63, 62, 61, 60, 59, 58, 57, 56, 55, 54, 53, 52, 51, 50, 49]);
@@ -161,12 +153,12 @@ pub unsafe fn adler32_vmx(mut adler: u32, buf: *const u8, len: usize) -> u32 {
 
     /* in case user likes doing a byte at a time, keep it fast */
     if UNLIKELY(len == 1) {
-        return adler32_copy_len_1::<false>(adler, null_mut(), buf, sum2);
+        return adler32_copy_tail::<1, false>(adler, null_mut(), buf, 1, sum2, true);
     }
 
     /* in case short lengths are provided, keep it somewhat fast */
     if UNLIKELY(len < 16) {
-        return adler32_copy_len_16::<false>(adler, null_mut(), buf, len, sum2);
+        return adler32_copy_tail::<15, false>(adler, null_mut(), buf, len, sum2, true);
     }
 
     let mut pair: aligned16<[u32; 4]> = aligned16([adler, sum2, 0, 0]);
@@ -176,7 +168,8 @@ pub unsafe fn adler32_vmx(mut adler: u32, buf: *const u8, len: usize) -> u32 {
     let mut done: c_uint = 0;
     let align_len: usize = MIN!(ALIGN_DIFF!(buf, 16), len);
     if align_len != 0 {
-        vmx_handle_head_or_tail(&mut pair.0, buf, align_len);
+        let [sum1, sum2, ..] = &mut pair.0;
+        adler32_copy_align::<15, false>(sum1, null_mut(), buf, align_len, sum2);
         done += align_len as c_uint;
         /* Rather than rebasing, we can reduce the max sums for the
          * first round only */
@@ -198,15 +191,8 @@ pub unsafe fn adler32_vmx(mut adler: u32, buf: *const u8, len: usize) -> u32 {
         i += n as usize;
     }
 
-    /* Handle the tail elements. */
-    if (done as usize) < len {
-        vmx_handle_head_or_tail(&mut pair.0, buf.add(done as usize), len - done as usize);
-        pair.0[0] %= BASE;
-        pair.0[1] %= BASE;
-    }
-
-    /* D = B * 65536 + A, see: https://en.wikipedia.org/wiki/Adler-32. */
-    (pair.0[1] << 16) | pair.0[0]
+    /* Process tail (len < 16).  */
+    adler32_copy_tail::<15, false>(pair.0[0], null_mut(), buf.add(done as usize), len - done as usize, pair.0[1], (done as usize) < len)
 }
 
 /* VMX stores can have higher latency than optimized memcpy */
