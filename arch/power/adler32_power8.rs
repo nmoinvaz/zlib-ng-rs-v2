@@ -130,12 +130,12 @@ unsafe fn adler32_impl(adler: u32, mut buf: *const u8, mut len: usize) -> u32 {
 
     /* in case user likes doing a byte at a time, keep it fast */
     if UNLIKELY(len == 1) {
-        return adler32_copy_len_1::<false>(s1, null_mut(), buf, s2);
+        return adler32_copy_tail::<1, false>(s1, null_mut(), buf, 1, s2, true);
     }
 
     /* This is faster than VSX code for len < 64.  */
     if len < 64 {
-        return adler32_copy_len_64::<false>(s1, null_mut(), buf, len, s2);
+        return adler32_copy_tail::<63, false>(s1, null_mut(), buf, len, s2, true);
     }
 
     /* Use POWER VSX instructions for len >= 64. */
@@ -189,7 +189,7 @@ unsafe fn adler32_impl(adler: u32, mut buf: *const u8, mut len: usize) -> u32 {
     s2 = vs2[0] % BASE;
 
     /* Process tail (len < 16).  */
-    adler32_copy_len_16::<false>(s1, null_mut(), buf, len, s2)
+    adler32_copy_tail::<15, false>(s1, null_mut(), buf, len, s2, len != 0)
 }
 
 pub unsafe fn adler32_power8(adler: u32, buf: *const u8, len: usize) -> u32 {
