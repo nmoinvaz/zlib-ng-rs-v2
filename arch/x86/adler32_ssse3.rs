@@ -23,12 +23,12 @@ pub unsafe fn adler32_ssse3(mut adler: u32, mut buf: *const u8, mut len: usize) 
 
     /* in case user likes doing a byte at a time, keep it fast */
     if UNLIKELY(len == 1) {
-        return adler32_copy_len_1::<false>(adler, null_mut(), buf, sum2);
+        return adler32_copy_tail::<1, false>(adler, null_mut(), buf, 1, sum2, true);
     }
 
     /* in case short lengths are provided, keep it somewhat fast */
     if UNLIKELY(len < 16) {
-        return adler32_copy_len_16::<false>(adler, null_mut(), buf, len, sum2);
+        return adler32_copy_tail::<15, false>(adler, null_mut(), buf, len, sum2, true);
     }
 
     let dot2v: __m128i = _mm_setr_epi8(32, 31, 30, 29, 28, 27, 26, 25, 24, 23, 22, 21, 20, 19, 18, 17);
@@ -65,14 +65,11 @@ pub unsafe fn adler32_ssse3(mut adler: u32, mut buf: *const u8, mut len: usize) 
             vs1_0 = vs1;
             unaligned_jmp = true;
         } else {
-            for _ in 0..align_offset {
-                adler += *buf as u32;
-                buf = buf.add(1);
-                sum2 += adler;
-            }
+            adler32_copy_align::<15, false>(&mut adler, null_mut(), buf, align_offset, &mut sum2);
 
             /* lop off the max number of sums based on the scalar sums done
              * above */
+            buf = buf.add(align_offset);
             len -= align_offset;
             max_iters -= align_offset;
         }
@@ -153,7 +150,7 @@ pub unsafe fn adler32_ssse3(mut adler: u32, mut buf: *const u8, mut len: usize) 
     }
 
     /* Process tail (len < 16).  */
-    adler32_copy_len_16::<false>(adler, null_mut(), buf, len, sum2)
+    adler32_copy_tail::<15, false>(adler, null_mut(), buf, len, sum2, len != 0)
 }
 
 /* SSSE3 unaligned stores have a huge penalty, so we use memcpy. */

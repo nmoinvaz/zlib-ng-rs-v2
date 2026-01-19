@@ -19,12 +19,12 @@ pub unsafe fn adler32_c(mut adler: u32, mut buf: *const u8, mut len: usize) -> u
 
     /* in case user likes doing a byte at a time, keep it fast */
     if UNLIKELY(len == 1) {
-        return adler32_copy_len_1::<false>(adler, null_mut(), buf, sum2);
+        return adler32_copy_tail::<1, false>(adler, null_mut(), buf, 1, sum2, true);
     }
 
     /* in case short lengths are provided, keep it somewhat fast */
     if UNLIKELY(len < 16) {
-        return adler32_copy_len_16::<false>(adler, null_mut(), buf, len, sum2);
+        return adler32_copy_tail::<15, false>(adler, null_mut(), buf, len, sum2, true);
     }
 
     /* do length NMAX blocks -- requires just one modulo operation */
@@ -59,7 +59,7 @@ pub unsafe fn adler32_c(mut adler: u32, mut buf: *const u8, mut len: usize) -> u
     }
 
     /* do remaining bytes (less than NMAX, still just one modulo) */
-    adler32_copy_len_64::<false>(adler, null_mut(), buf, len, sum2)
+    adler32_copy_tail::<{ NMAX as usize - 1 }, false>(adler, null_mut(), buf, len, sum2, len != 0)
 }
 
 pub unsafe fn adler32_copy_c(mut adler: u32, dst: *mut u8, src: *const u8, len: usize) -> u32 {

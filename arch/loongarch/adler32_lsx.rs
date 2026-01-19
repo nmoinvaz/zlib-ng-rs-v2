@@ -59,7 +59,7 @@ unsafe fn adler32_copy_impl<const COPY: bool>(adler: u32, mut dst: *mut u8, mut 
 
     loop {
         if len < 16 {
-            return adler32_copy_len_16::<COPY>(adler0, dst, src, len, adler1);
+            return adler32_copy_tail::<15, COPY>(adler0, dst, src, len, adler1, true);
         }
 
         let mut k: usize;
