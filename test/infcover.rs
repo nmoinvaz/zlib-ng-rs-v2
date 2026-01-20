@@ -6,6 +6,7 @@
 /* to use, do: ./configure --cover && make cover */
 use std::ffi::{CStr, c_int, c_uchar, c_uint, c_void};
 use std::ptr::{null, null_mut, write_bytes};
+use z::MIN;
 use z::zbuild::*;
 use z::zutil::*;
 
@@ -341,7 +342,7 @@ unsafe fn inf(hex: &str, what: &str, mut step: c_uint, win: c_int, len: c_uint, 
         assert!(ret == Z_OK);
         err = 9;                        /* don't care next time around */
         have += strm.avail_in;
-        strm.avail_in = if step > have { have } else { step };
+        strm.avail_in = MIN!(step, have);
         have -= strm.avail_in;
         if strm.avail_in == 0 {
             break;

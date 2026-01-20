@@ -28,6 +28,7 @@ pub type z_uintmax_t = core::ffi::c_ulong;
 pub type z_uintmax_t = usize;
 
 /* Minimum of a and b. */
+#[macro_export]
 macro_rules! MIN {
     ($a:expr, $b:expr) => {
         if $a > $b { $b } else { $a }
