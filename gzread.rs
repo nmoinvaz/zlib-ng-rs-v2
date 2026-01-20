@@ -605,7 +605,7 @@ pub unsafe extern "C" fn gzgets(file: gzFile, mut buf: *mut c_char, len: c_int) 
         }
 
         /* look for end-of-line in current output buffer */
-        n = if (*state).x.have > left { left } else { (*state).x.have };
+        n = MIN!((*state).x.have, left);
         eol = memchr((*state).x.next as *const c_void, b'\n' as c_int, n as usize) as *mut c_uchar;
         if !eol.is_null() {
             n = eol.offset_from((*state).x.next) as c_uint + 1;
