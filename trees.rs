@@ -884,6 +884,10 @@ unsafe fn compress_block(
     #[cfg(not(feature = "lit_mem"))]
     let sym_buf: *mut c_uchar = (*s).sym_buf;
 
+    /* Keep bi_buf and bi_valid in registers across the entire loop */
+    let mut bi_buf: u64 = (*s).bi_buf;
+    let mut bi_valid: u32 = (*s).bi_valid as u32;
+
     if sym_next != 0 {
         loop {
             #[cfg(feature = "lit_mem")]
@@ -905,9 +909,9 @@ unsafe fn compress_block(
                 sx += 3;
             }
             if dist == 0 {
-                zng_emit_lit(s, ltree, lc as c_uint);
+                zng_emit_lit(s, ltree, lc as c_uint, &mut bi_buf, &mut bi_valid);
             } else {
-                zng_emit_dist(s, ltree, dtree, lc as u32, dist);
+                zng_emit_dist(s, ltree, dtree, lc as u32, dist, &mut bi_buf, &mut bi_valid);
             } /* literal or match pair ? */
 
             /* Check for no overlay of pending_buf on needed symbols */
@@ -922,7 +926,11 @@ unsafe fn compress_block(
         }
     }
 
-    zng_emit_end_block(s, ltree, 0);
+    zng_emit_end_block(s, ltree, 0, &mut bi_buf, &mut bi_valid);
+
+    /* Write back to state */
+    (*s).bi_buf = bi_buf;
+    (*s).bi_valid = bi_valid as c_int;
 }
 
 /* ===========================================================================
