@@ -111,31 +111,21 @@ pub unsafe fn bi_windup(s: *mut deflate_state) {
  * Emit literal code
  */
 #[inline]
-pub unsafe fn zng_emit_lit(s: *mut deflate_state, ltree: *const ct_data, c: c_uint) -> u32 {
-    let mut bi_valid: u32 = (*s).bi_valid as u32;
-    let mut bi_buf: u64 = (*s).bi_buf;
-
-    send_code!(s, c, ltree, bi_buf, bi_valid);
-
-    (*s).bi_valid = bi_valid as c_int;
-    (*s).bi_buf = bi_buf;
-
+pub unsafe fn zng_emit_lit(s: *mut deflate_state, ltree: *const ct_data, c: c_uint, bi_buf: &mut u64, bi_valid: &mut u32) {
+    send_code!(s, c, ltree, *bi_buf, *bi_valid);
     Tracecv!(((c & 0xff) as u8).is_ascii_graphic(), " '{}' ", c as u8 as char);
-
-    (*ltree.add(c as usize)).dl.len as u32
 }
 
 /* ===========================================================================
  * Emit match distance/length code
  */
-pub unsafe fn zng_emit_dist(s: *mut deflate_state, ltree: *const ct_data, dtree: *const ct_data, mut lc: u32, mut dist: u32) -> u32 {
+#[inline]
+pub unsafe fn zng_emit_dist(s: *mut deflate_state, ltree: *const ct_data, dtree: *const ct_data, mut lc: u32, mut dist: u32, bi_buf: &mut u64, bi_valid: &mut u32) -> u32 {
     let c: u32;
     let mut extra: u32;
     let mut code: u8;
     let mut match_bits: u64;
     let mut match_bits_len: u32;
-    let mut bi_valid: u32 = (*s).bi_valid as u32;
-    let mut bi_buf: u64 = (*s).bi_buf;
 
     /* Send the length code, len is the match length - STD_MIN_MATCH */
     code = zng_length_code[lc as usize];
@@ -167,10 +157,7 @@ pub unsafe fn zng_emit_dist(s: *mut deflate_state, ltree: *const ct_data, dtree:
         match_bits_len += extra;
     }
 
-    send_bits!(s, match_bits, match_bits_len, bi_buf, bi_valid);
-
-    (*s).bi_valid = bi_valid as c_int;
-    (*s).bi_buf = bi_buf;
+    send_bits!(s, match_bits, match_bits_len, *bi_buf, *bi_valid);
 
     match_bits_len
 }
@@ -179,12 +166,8 @@ pub unsafe fn zng_emit_dist(s: *mut deflate_state, ltree: *const ct_data, dtree:
  * Emit end block
  */
 #[inline]
-pub unsafe fn zng_emit_end_block(s: *mut deflate_state, ltree: *const ct_data, last: c_int) {
-    let mut bi_valid: u32 = (*s).bi_valid as u32;
-    let mut bi_buf: u64 = (*s).bi_buf;
-    send_code!(s, END_BLOCK, ltree, bi_buf, bi_valid);
-    (*s).bi_valid = bi_valid as c_int;
-    (*s).bi_buf = bi_buf;
+pub unsafe fn zng_emit_end_block(s: *mut deflate_state, ltree: *const ct_data, last: c_int, bi_buf: &mut u64, bi_valid: &mut u32) {
+    send_code!(s, END_BLOCK, ltree, *bi_buf, *bi_valid);
     Tracev!("\n+++ Emit End Block: Last: {} Pending: {} Total Out: {}\n",
         last, (*s).pending, (*(*s).strm).total_out);
 }
@@ -194,7 +177,12 @@ pub unsafe fn zng_emit_end_block(s: *mut deflate_state, ltree: *const ct_data, l
  */
 #[inline]
 pub unsafe fn zng_tr_emit_lit(s: *mut deflate_state, ltree: *const ct_data, c: c_uint) {
-    cmpr_bits_add!(s, zng_emit_lit(s, ltree, c));
+    let mut bi_buf: u64 = (*s).bi_buf;
+    let mut bi_valid: u32 = (*s).bi_valid as u32;
+    zng_emit_lit(s, ltree, c, &mut bi_buf, &mut bi_valid);
+    (*s).bi_buf = bi_buf;
+    (*s).bi_valid = bi_valid as c_int;
+    cmpr_bits_add!(s, (*ltree.add(c as usize)).dl.len);
 }
 
 /* ===========================================================================
@@ -202,7 +190,12 @@ pub unsafe fn zng_tr_emit_lit(s: *mut deflate_state, ltree: *const ct_data, c: c
  */
 #[inline]
 pub unsafe fn zng_tr_emit_dist(s: *mut deflate_state, ltree: *const ct_data, dtree: *const ct_data, lc: u32, dist: u32) {
-    cmpr_bits_add!(s, zng_emit_dist(s, ltree, dtree, lc, dist));
+    let mut bi_buf: u64 = (*s).bi_buf;
+    let mut bi_valid: u32 = (*s).bi_valid as u32;
+    let bits: u32 = zng_emit_dist(s, ltree, dtree, lc, dist, &mut bi_buf, &mut bi_valid);
+    (*s).bi_buf = bi_buf;
+    (*s).bi_valid = bi_valid as c_int;
+    cmpr_bits_add!(s, bits);
 }
 
 /* ===========================================================================
@@ -234,7 +227,11 @@ pub unsafe fn zng_tr_emit_align(s: *mut deflate_state) {
  */
 #[inline]
 pub unsafe fn zng_tr_emit_end_block(s: *mut deflate_state, ltree: *const ct_data, last: c_int) {
-    zng_emit_end_block(s, ltree, last);
+    let mut bi_buf: u64 = (*s).bi_buf;
+    let mut bi_valid: u32 = (*s).bi_valid as u32;
+    zng_emit_end_block(s, ltree, last, &mut bi_buf, &mut bi_valid);
+    (*s).bi_buf = bi_buf;
+    (*s).bi_valid = bi_valid as c_int;
     cmpr_bits_add!(s, 7);
     if last != 0 {
         zng_tr_emit_align(s);
