@@ -206,37 +206,17 @@ macro_rules! inffast_tpl {
                                                 SET_BAD!(state, strm, c"invalid distance too far back");
                                                 break 'decode;
                                             }
-                                            if len <= op - whave {
-                                                loop {
-                                                    *out = 0;
-                                                    out = out.add(1);
-                                                    len -= 1;
-                                                    if len == 0 {
-                                                        break;
-                                                    }
-                                                }
+                                            let gap: c_uint = op - whave;
+                                            let zeros: c_uint = MIN!(len, gap);
+                                            core::ptr::write_bytes(out, 0, zeros as usize); /* fill missing bytes with zeros */
+                                            out = out.add(zeros as usize);
+                                            len -= zeros;
+                                            if len == 0 {
                                                 break 'dolen;
                                             }
-                                            len -= op - whave;
-                                            loop {
-                                                *out = 0;
-                                                out = out.add(1);
-                                                op -= 1;
-                                                if op <= whave {
-                                                    break;
-                                                }
-                                            }
-                                            if op == 0 {
-                                                from = out.wrapping_sub(dist as usize);
-                                                loop {
-                                                    *out = *from;
-                                                    out = out.add(1);
-                                                    from = from.add(1);
-                                                    len -= 1;
-                                                    if len == 0 {
-                                                        break;
-                                                    }
-                                                }
+                                            op = whave;
+                                            if op == 0 { /* copy from already-decoded output */
+                                                out = chunkcopy_safe(out, out.wrapping_sub(dist as usize), len as u64, safe);
                                                 break 'dolen;
                                             }
                                         }
