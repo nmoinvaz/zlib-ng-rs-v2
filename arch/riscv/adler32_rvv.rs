@@ -29,7 +29,7 @@ unsafe fn adler32_copy_impl<const COPY: bool>(mut adler: u32, mut dst: *mut u8, 
     let mut vl: usize;
     asm!(".option push", ".option arch, +v", "vsetvli {vl}, zero, e8, m1, ta, ma", ".option pop",
          vl = out(reg) vl, options(nomem, nostack));
-    vl = if vl > 256 { 256 } else { vl };
+    vl = MIN!(vl, 256);
 
     /*
      * We accumulate 8-bit data, and to prevent overflow, we have to use a 32-bit accumulator.
