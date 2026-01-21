@@ -164,14 +164,14 @@ jobs:
     - name: Display all coverage artifacts
       run: |
         ls -R *.info
-        echo "CODECOV_REPORTS=`ls -p *.info | grep -v / | tr '\n' ',' | sed 's/,$//g'`" >> $GITHUB_ENV
+        echo "COVERAGE_REPORTS=`ls -p *.info | grep -v / | tr '\n' ',' | sed 's/,$//g'`" >> $GITHUB_ENV
 
-    - name: Upload reports
+    - name: Upload reports to codecov
       uses: codecov/codecov-action@v5
       if: (env.CODECOV_TOKEN != '' || github.repository == 'zlib-ng/zlib-ng')
       with:
-        files: ${{ env.CODECOV_REPORTS }}
-        name: pigz-umbrella
+        files: ${{ env.COVERAGE_REPORTS }}
+        name: "pigz-umbrella-${{ github.event_name }}"
         verbose: true
         fail_ci_if_error: true
       env:
