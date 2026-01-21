@@ -10,7 +10,7 @@ macro_rules! chunkcopy_tpl {
            sizeof chunk_t bytes (or that they don't overlap at all or simply that
            the distance is less than the length of the copy).
 
-           Aside from better memory bus utilisation, this means that short copies
+           Aside from better memory bus utilization, this means that short copies
            (chunk_t bytes or fewer) will fall straight through the loop
            without iteration, which will hopefully make the branch prediction more
            reliable. */
