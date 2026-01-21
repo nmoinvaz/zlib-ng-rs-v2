@@ -75,24 +75,19 @@ pub unsafe fn check_match(s: *mut deflate_state, start: u32, r#match: u32, lengt
 #[inline]
 pub unsafe fn zng_tr_tally_lit(s: *mut deflate_state, c: c_uchar) -> c_int {
     /* c is the unmatched char */
+    let sym_next: c_uint = (*s).sym_next;
     #[cfg(not(feature = "no_lit_mem"))]
     {
-        *(*s).d_buf.add((*s).sym_next as usize) = 0;
-        let sym_next = (*s).sym_next;
-        (*s).sym_next += 1;
+        *(*s).d_buf.add(sym_next as usize) = 0;
         *(*s).l_buf.add(sym_next as usize) = c;
+        (*s).sym_next = sym_next + 1;
     }
     #[cfg(feature = "no_lit_mem")]
     {
-        let sym_next = (*s).sym_next;
-        (*s).sym_next += 1;
         *(*s).sym_buf.add(sym_next as usize) = 0;
-        let sym_next = (*s).sym_next;
-        (*s).sym_next += 1;
-        *(*s).sym_buf.add(sym_next as usize) = 0;
-        let sym_next = (*s).sym_next;
-        (*s).sym_next += 1;
-        *(*s).sym_buf.add(sym_next as usize) = c;
+        *(*s).sym_buf.add(sym_next as usize + 1) = 0;
+        *(*s).sym_buf.add(sym_next as usize + 2) = c;
+        (*s).sym_next = sym_next + 3;
     }
     (*s).dyn_ltree[c as usize].fc.freq += 1;
     Tracevv!("{}", c as char);
@@ -106,26 +101,21 @@ pub unsafe fn zng_tr_tally_dist(
     mut dist: u32, /* distance of matched string */
     len: u32,      /* match length-STD_MIN_MATCH */
 ) -> c_int {
+    let sym_next: c_uint = (*s).sym_next;
     #[cfg(not(feature = "no_lit_mem"))]
     {
         Assert!(dist <= u16::MAX as u32, c"dist should fit in uint16_t");
         Assert!(len <= u8::MAX as u32, c"len should fit in uint8_t");
-        *(*s).d_buf.add((*s).sym_next as usize) = dist as u16;
-        let sym_next = (*s).sym_next;
-        (*s).sym_next += 1;
+        *(*s).d_buf.add(sym_next as usize) = dist as u16;
         *(*s).l_buf.add(sym_next as usize) = len as c_uchar;
+        (*s).sym_next = sym_next + 1;
     }
     #[cfg(feature = "no_lit_mem")]
     {
-        let sym_next = (*s).sym_next;
-        (*s).sym_next += 1;
         *(*s).sym_buf.add(sym_next as usize) = dist as c_uchar;
-        let sym_next = (*s).sym_next;
-        (*s).sym_next += 1;
-        *(*s).sym_buf.add(sym_next as usize) = (dist >> 8) as c_uchar;
-        let sym_next = (*s).sym_next;
-        (*s).sym_next += 1;
-        *(*s).sym_buf.add(sym_next as usize) = len as c_uchar;
+        *(*s).sym_buf.add(sym_next as usize + 1) = (dist >> 8) as c_uchar;
+        *(*s).sym_buf.add(sym_next as usize + 2) = len as c_uchar;
+        (*s).sym_next = sym_next + 3;
     }
     (*s).matches += 1;
     dist = dist.wrapping_sub(1);
