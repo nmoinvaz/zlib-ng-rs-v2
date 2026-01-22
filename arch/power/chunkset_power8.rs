@@ -16,8 +16,6 @@ use core::ptr::copy_nonoverlapping;
 /* The intrinsics of core::arch::powerpc64 are not stable yet, so this leaves the vectors to the compiler. */
 type chunk_t = [u8; 16];
 
-const CHUNK_SIZE: usize = 16;
-
 #[inline(always)]
 unsafe fn chunkmemset_2(from: *mut u8, chunk: &mut chunk_t) {
     *chunk = transmute([zng_memread_2(from); 8]);

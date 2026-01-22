@@ -23,7 +23,7 @@ const CHUNK_SIZE: usize = 32;
 macro_rules! CHUNK_MEMSET_RVV_IMPL {
     ($from:ident, $chunk:ident, $elen:literal, $t:ty) => {
         let mut vl: usize;
-        let mut len: usize = CHUNK_SIZE / size_of::<$t>();
+        let mut len: usize = size_of_val($chunk) / size_of::<$t>();
         let val: $t = ($from as *const $t).read_unaligned();
         let mut chunk_p: *mut $t = $chunk as *mut chunk_t as *mut $t;
         loop {
@@ -74,12 +74,12 @@ unsafe fn chunkmemset_8(from: *mut u8, chunk: &mut chunk_t) {
 
 #[inline]
 unsafe fn loadchunk(s: *const u8, chunk: &mut chunk_t) {
-    copy_nonoverlapping(s, chunk.data.as_mut_ptr() as *mut u8, CHUNK_SIZE);
+    copy_nonoverlapping(s, chunk.data.as_mut_ptr() as *mut u8, size_of_val(chunk));
 }
 
 #[inline]
 unsafe fn storechunk(out: *mut u8, chunk: &mut chunk_t) {
-    copy_nonoverlapping(chunk.data.as_ptr() as *const u8, out, CHUNK_SIZE);
+    copy_nonoverlapping(chunk.data.as_ptr() as *const u8, out, size_of_val(chunk));
 }
 
 /*
