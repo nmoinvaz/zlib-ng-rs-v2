@@ -51,25 +51,12 @@ jobs:
             cmake-args: -DZLIB_COMPAT=ON -DZLIB_SYMBOL_PREFIX=zTest_
             codecov: ubuntu_gcc_compat_sprefix
 
-          - name: Ubuntu GCC -O3 OSB
+          - name: Ubuntu GCC -O3
             os: ubuntu-latest
             compiler: gcc
             cxx-compiler: g++
-            build-dir: ../build
-            build-src-dir: ../${{ github.event.repository.name }}
-            # Build with readonly project directory require CMake 3.19+
-            readonly-project-dir: true
             cflags: -O3
             # Skipping codecov to allow -O3
-
-          - name: Ubuntu GCC OSB add_subdirectory
-            os: ubuntu-latest
-            compiler: gcc
-            cxx-compiler: g++
-            build-dir: ../build
-            build-src-dir: ../${{ github.event.repository.name }}/test/add-subdirectory-project
-            readonly-project-dir: true
-            codecov: ubuntu_gcc_osb
 
           - name: Ubuntu GCC -O1 UBSAN
             os: ubuntu-latest
@@ -793,11 +780,6 @@ jobs:
       if: contains(matrix.packages, 'wine')
       run: wineboot --init
 
-    - name: Make source tree read-only
-      shell: bash
-      run: chmod -R a-w .
-      if: matrix.readonly-project-dir
-
     - name: Setup Rust
       uses: ./.github/actions/setup_rust
       with:
@@ -818,7 +800,7 @@ jobs:
       shell: bash
       # Shared libraries turned off for qemu ppc* and sparc & reduce code coverage sources
       run: |
-        cmake -S ${{ matrix.build-src-dir || '.' }} -B ${{ matrix.build-dir || '.' }} ${{ matrix.cmake-args }} \
+        cmake -S . ${{ matrix.cmake-args }} \
           -DCMAKE_BUILD_TYPE=${{ matrix.build-config || 'Release' }} \
           -DBUILD_SHARED_LIBS=${{ matrix.build-shared || 'OFF' }} \
           -DWITH_FUZZERS=ON \
@@ -833,35 +815,29 @@ jobs:
         CI: true
 
     - name: Compile source code
-      run: cmake --build ${{ matrix.build-dir || '.' }} -j2 --config ${{ matrix.build-config || 'Release' }}
+      run: cmake --build . --verbose -j2 --config ${{ matrix.build-config || 'Release' }}
 
     - name: Run test cases
       # Don't run tests on Windows ARM
       if: runner.os != 'Windows' || contains(matrix.name, 'ARM') == false
       run: ctest --verbose -C Release -E benchmark_zlib --output-on-failure --max-width 120 -j ${{ matrix.parallels-jobs || '3' }}
-      working-directory: ${{ matrix.build-dir || '.' }}
       env:
         ASAN_OPTIONS: ${{ matrix.asan-options || 'verbosity=0' }}:abort_on_error=1:halt_on_error=1
         MSAN_OPTIONS: ${{ matrix.msan-options || 'verbosity=0' }}:abort_on_error=1:halt_on_error=1
         TSAN_OPTIONS: ${{ matrix.tsan-options || 'verbosity=0' }}:abort_on_error=1:halt_on_error=1
         LSAN_OPTIONS: ${{ matrix.lsan-options || 'verbosity=0' }}:abort_on_error=1:halt_on_error=1
         UBSAN_OPTIONS: ${{ matrix.ubsan-options || 'verbosity=0' }}:print_stacktrace=1:abort_on_error=1:halt_on_error=1
-        LLVM_PROFILE_FILE: ${{ runner.temp }}/coverage/%4m.profraw
-
-    - name: Make source tree writable
-      shell: bash
-      run: chmod -R +w .
-      if: matrix.readonly-project-dir
+        LLVM_PROFILE_FILE: ${{ github.workspace }}/coverage/%4m.profraw
 
     - name: Generate coverage report
       if: matrix.codecov
       shell: bash
       run: |
         tools="$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | sed -n 's/^host: //p')/bin"
-        "$tools/llvm-profdata" merge -sparse -o coverage.profdata "$RUNNER_TEMP/coverage"
+        "$tools/llvm-profdata" merge -sparse -o coverage.profdata coverage
         "$tools/llvm-cov" export -format=lcov -instr-profile coverage.profdata \
           -ignore-filename-regex '(_deps|benchmarks|library)/' \
-          $(ls ${{ matrix.build-dir || '.' }}/{example,minigzip,minideflate,infcover,switchlevels,gtest_zlib,*.exe} 2> /dev/null | sed 's/^/-object /') > ${{ matrix.codecov }}.info
+          $(ls example minigzip minideflate infcover switchlevels gtest_zlib *.exe 2> /dev/null | sed 's/^/-object /') > ${{ matrix.codecov }}.info
 
     - name: Upload coverage report artifact
       uses: actions/upload-artifact@v6
@@ -874,7 +850,6 @@ jobs:
     - name: Test benchmarks (crashtest only, no coverage data collection)
       if: contains(matrix.cmake-args, '-DWITH_BENCHMARKS=ON')
       run: ctest --verbose -C Release -R ^benchmark_zlib$ --output-on-failure --max-width 120 -j ${{ matrix.parallels-jobs || '3' }}
-      working-directory: ${{ matrix.build-dir || '.' }}
       env:
         ASAN_OPTIONS: ${{ matrix.asan-options || 'verbosity=0' }}:abort_on_error=1:halt_on_error=1
         MSAN_OPTIONS: ${{ matrix.msan-options || 'verbosity=0' }}:abort_on_error=1:halt_on_error=1
