@@ -18,8 +18,6 @@ use core::ptr::{copy, copy_nonoverlapping};
  * RISC-V glibc would enable RVV optimized memcpy at runtime by IFUNC,
  * so we prefer using large size chunk and copy memory as much as possible.
  */
-const CHUNK_SIZE: usize = 32;
-
 macro_rules! CHUNK_MEMSET_RVV_IMPL {
     ($from:ident, $chunk:ident, $elen:literal, $t:ty) => {
         let mut vl: usize;
