@@ -62,10 +62,10 @@ impl adler32_copy {
             } else {
                 misalign += if DO_ALIGNED != 0 { 16 } else { 1 };
             }
-        });
 
-        // Prevent the result from being optimized away
-        black_box(hash);
+            // Prevent the result from being optimized away
+            black_box(hash);
+        });
     }
 }
 
