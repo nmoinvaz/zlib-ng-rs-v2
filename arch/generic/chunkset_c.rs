@@ -14,8 +14,6 @@ use core::ptr::copy_nonoverlapping;
 
 type chunk_t = u64;
 
-const CHUNK_SIZE: usize = 8;
-
 #[inline(always)]
 unsafe fn chunkmemset_4(from: *mut u8, chunk: &mut chunk_t) {
     let tmp: u32 = zng_memread_4(from);
