@@ -63,9 +63,10 @@ impl compress_bench {
                 eprintln!("compress() failed with error {}", err);
                 abort();
             }
-        });
 
-        black_box(err);
+            // Prevent the result from being optimized away
+            black_box(err);
+        });
     }
 }
 
