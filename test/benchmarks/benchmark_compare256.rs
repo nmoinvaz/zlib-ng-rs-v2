@@ -66,10 +66,10 @@ impl compare256 {
             } else {
                 misalign += 1;
             }
-        });
 
-        // Prevent the result from being optimized away
-        black_box(len);
+            // Prevent the result from being optimized away
+            black_box(len);
+        });
     }
 }
 
