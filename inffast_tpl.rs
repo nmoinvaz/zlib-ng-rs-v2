@@ -47,6 +47,8 @@ macro_rules! inffast_tpl {
          */
         $(#[$target])*
         pub unsafe fn $INFLATE_FAST(strm: *mut z_stream, start: u32) {
+            use $crate::zbuild::{LIKELY, UNLIKELY};
+
             /* start: inflate()'s starting value for strm->avail_out */
             let state: *mut inflate_state;
             let mut r#in: *const c_uchar; /* local strm->next_in */
@@ -147,7 +149,7 @@ macro_rules! inffast_tpl {
                 old = hold;
                 DROPBITS!(here.bits);
                 let mut dolen: bool = false;
-                if here.op == 0 {
+                if LIKELY(here.op == 0) {
                     TRACE_LITERAL!(here.val);
                     *out = here.val as c_uchar;
                     out = out.add(1);
@@ -155,7 +157,7 @@ macro_rules! inffast_tpl {
                     Z_TOUCH!(here);
                     old = hold;
                     DROPBITS!(here.bits);
-                    if here.op == 0 {
+                    if LIKELY(here.op == 0) {
                         TRACE_LITERAL!(here.val);
                         *out = here.val as c_uchar;
                         out = out.add(1);
@@ -168,7 +170,7 @@ macro_rules! inffast_tpl {
                     if dolen {
                         old = hold;
                         DROPBITS!(here.bits);
-                        if here.op == 0 {
+                        if LIKELY(here.op == 0) {
                             TRACE_LITERAL!(here.val);
                             *out = here.val as c_uchar;
                             out = out.add(1);
@@ -176,33 +178,33 @@ macro_rules! inffast_tpl {
                         }
                     }
                     op = here.op as c_uint;
-                    if op & 16 != 0 { /* length base */
+                    if LIKELY(op & 16 != 0) { /* length base */
                         len = here.val as c_uint + EXTRA_BITS!(old, here, op) as c_uint;
                         TRACE_LENGTH!(len);
                         here = *dcode.add((hold & dmask as u64) as usize);
                         Z_TOUCH!(here);
-                        if bits < (MAX_BITS + MAX_DIST_EXTRA_BITS) as bits_t {
+                        if UNLIKELY(bits < (MAX_BITS + MAX_DIST_EXTRA_BITS) as bits_t) {
                             REFILL!(r#in, hold, bits);
                         }
                         'dodist: loop {
                             old = hold;
                             DROPBITS!(here.bits);
                             op = here.op as c_uint;
-                            if op & 16 != 0 { /* distance base */
+                            if LIKELY(op & 16 != 0) { /* distance base */
                                 dist = here.val as c_uint + EXTRA_BITS!(old, here, op) as c_uint;
                                 #[cfg(feature = "inflate_strict")]
-                                if dist > (*state).dmax {
+                                if UNLIKELY(dist > (*state).dmax) {
                                     SET_BAD!(state, strm, c"invalid distance too far back");
                                     break 'decode;
                                 }
                                 TRACE_DISTANCE!(dist);
                                 op = out.offset_from(beg) as c_uint; /* max distance in output */
-                                if dist > op { /* see if copy from window */
+                                if UNLIKELY(dist > op) { /* see if copy from window */
                                     op = dist - op; /* distance back in window */
-                                    if op > whave {
+                                    if UNLIKELY(op > whave) {
                                         #[cfg(feature = "inflate_allow_invalid_distance_toofar_arrr")]
                                         {
-                                            if (*state).sane != 0 {
+                                            if LIKELY((*state).sane != 0) {
                                                 SET_BAD!(state, strm, c"invalid distance too far back");
                                                 break 'decode;
                                             }
@@ -211,11 +213,11 @@ macro_rules! inffast_tpl {
                                             core::ptr::write_bytes(out, 0, zeros as usize); /* fill missing bytes with zeros */
                                             out = out.add(zeros as usize);
                                             len -= zeros;
-                                            if len == 0 {
+                                            if UNLIKELY(len == 0) {
                                                 break 'dolen;
                                             }
                                             op = whave;
-                                            if op == 0 { /* copy from already-decoded output */
+                                            if UNLIKELY(op == 0) { /* copy from already-decoded output */
                                                 out = chunkcopy_safe(out, out.wrapping_sub(dist as usize), len as usize, safe);
                                                 break 'dolen;
                                             }
@@ -227,14 +229,14 @@ macro_rules! inffast_tpl {
                                         }
                                     }
                                     from = window;
-                                    if wnext == 0 { /* very common case */
+                                    if LIKELY(wnext == 0) { /* very common case */
                                         from = from.wrapping_add((wsize - op) as usize);
-                                    } else if wnext >= op { /* contiguous in window */
+                                    } else if LIKELY(wnext >= op) { /* contiguous in window */
                                         from = from.wrapping_add((wnext - op) as usize);
                                     } else { /* wrap around window */
                                         op -= wnext;
                                         from = from.wrapping_add((wsize - op) as usize);
-                                        if op < len { /* some from end of window */
+                                        if UNLIKELY(op < len) { /* some from end of window */
                                             len -= op;
                                             out = CHUNKCOPY_SAFE(out, from, op as usize, safe);
                                             from = window; /* more from start of window */
@@ -244,9 +246,9 @@ macro_rules! inffast_tpl {
                                              */
                                         }
                                     }
-                                    if op < len { /* still need some from output */
+                                    if UNLIKELY(op < len) { /* still need some from output */
                                         len -= op;
-                                        if !extra_safe {
+                                        if LIKELY(!extra_safe) {
                                             out = CHUNKCOPY_SAFE(out, from, op as usize, safe);
                                             out = $CHUNKUNROLL(out, &mut dist, &mut len);
                                             out = CHUNKCOPY_SAFE(out, out.wrapping_sub(dist as usize), len as usize, safe);
@@ -255,13 +257,13 @@ macro_rules! inffast_tpl {
                                             out = chunkcopy_safe(out, out.wrapping_sub(dist as usize), len as usize, safe);
                                         }
                                     } else {
-                                        if cfg!(not($HAVE_MASKED_READWRITE)) && extra_safe {
+                                        if cfg!(not($HAVE_MASKED_READWRITE)) && UNLIKELY(extra_safe) {
                                             out = chunkcopy_safe(out, from, len as usize, safe);
                                         } else {
                                             out = CHUNKCOPY_SAFE(out, from, len as usize, safe);
                                         }
                                     }
-                                } else if cfg!(not($HAVE_MASKED_READWRITE)) && extra_safe {
+                                } else if cfg!(not($HAVE_MASKED_READWRITE)) && UNLIKELY(extra_safe) {
                                     /* Whole reference is in range of current output. */
                                     out = chunkcopy_safe(out, out.wrapping_sub(dist as usize), len as usize, safe);
                                 } else {
@@ -270,13 +272,13 @@ macro_rules! inffast_tpl {
                                        so unroll and roundoff operations can write beyond `out+len` so long
                                        as they stay within 258 bytes of `out`.
                                     */
-                                    if dist >= len || dist as usize >= $CHUNKSIZE() {
+                                    if LIKELY(dist >= len || dist as usize >= $CHUNKSIZE()) {
                                         out = $CHUNKCOPY(out, out.wrapping_sub(dist as usize), len as usize);
                                     } else {
                                         out = $CHUNKMEMSET(out, out.wrapping_sub(dist as usize), len as usize);
                                     }
                                 }
-                            } else if op & 64 == 0 { /* 2nd level distance code */
+                            } else if UNLIKELY(op & 64 == 0) { /* 2nd level distance code */
                                 here = *dcode.add(here.val as usize + BITS!(op) as usize);
                                 Z_TOUCH!(here);
                                 continue 'dodist;
@@ -286,12 +288,12 @@ macro_rules! inffast_tpl {
                             }
                             break;
                         }
-                    } else if op & 64 == 0 { /* 2nd level length code */
+                    } else if UNLIKELY(op & 64 == 0) { /* 2nd level length code */
                         here = *lcode.add(here.val as usize + BITS!(op) as usize);
                         Z_TOUCH!(here);
                         dolen = true;
                         continue 'dolen;
-                    } else if op & 32 != 0 { /* end-of-block */
+                    } else if UNLIKELY(op & 32 != 0) { /* end-of-block */
                         TRACE_END_OF_BLOCK!();
                         (*state).mode = TYPE;
                         break 'decode;
