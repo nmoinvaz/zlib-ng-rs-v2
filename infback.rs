@@ -412,24 +412,25 @@ pub unsafe extern "C" fn inflateBack(
                 /* get a literal, length, or end-of-block code */
                 loop {
                     here = *(*state).lencode.add(BITS!((*state).lenbits) as usize);
-                    if here.bits as bits_t <= bits {
+                    if CODE_BITS!(here) <= bits as c_uint {
                         break;
                     }
                     PULLBYTE!();
                 }
                 if here.op != 0 && (here.op & 0xf0) == 0 {
                     last = here;
+                    let last_bits: c_uint = CODE_BITS!(last);
                     loop {
                         here = *(*state).lencode.add(last.val as usize +
-                                                     (BITS!(last.bits + last.op) >> last.bits) as usize);
-                        if last.bits as bits_t + here.bits as bits_t <= bits {
+                                                     (BITS!(last_bits + (last.op & 15) as c_uint) >> last_bits) as usize);
+                        if last_bits + CODE_BITS!(here) <= bits as c_uint {
                             break;
                         }
                         PULLBYTE!();
                     }
-                    DROPBITS!(last.bits);
+                    DROPBITS!(last_bits);
                 }
-                DROPBITS!(here.bits);
+                DROPBITS!(CODE_BITS!(here));
                 (*state).length = here.val as c_uint;
 
                 /* process literal */
@@ -457,7 +458,7 @@ pub unsafe extern "C" fn inflateBack(
                 }
 
                 /* length code -- get extra bits, if any */
-                (*state).extra = here.op as c_uint & MAX_BITS as c_uint;
+                (*state).extra = CODE_EXTRA!(here);
                 if (*state).extra != 0 {
                     NEEDBITS!((*state).extra);
                     (*state).length += BITS!((*state).extra) as u32;
@@ -468,30 +469,31 @@ pub unsafe extern "C" fn inflateBack(
                 /* get distance code */
                 loop {
                     here = *(*state).distcode.add(BITS!((*state).distbits) as usize);
-                    if here.bits as bits_t <= bits {
+                    if CODE_BITS!(here) <= bits as c_uint {
                         break;
                     }
                     PULLBYTE!();
                 }
                 if (here.op & 0xf0) == 0 {
                     last = here;
+                    let last_bits: c_uint = CODE_BITS!(last);
                     loop {
                         here = *(*state).distcode.add(last.val as usize +
-                                                      (BITS!(last.bits + last.op) >> last.bits) as usize);
-                        if last.bits as bits_t + here.bits as bits_t <= bits {
+                                                      (BITS!(last_bits + (last.op & 15) as c_uint) >> last_bits) as usize);
+                        if last_bits + CODE_BITS!(here) <= bits as c_uint {
                             break;
                         }
                         PULLBYTE!();
                     }
-                    DROPBITS!(last.bits);
+                    DROPBITS!(last_bits);
                 }
-                DROPBITS!(here.bits);
+                DROPBITS!(CODE_BITS!(here));
                 if here.op & 64 != 0 {
                     SET_BAD!(state, strm, c"invalid distance code");
                     continue;
                 }
                 (*state).offset = here.val as c_uint;
-                (*state).extra = here.op as c_uint & MAX_BITS as c_uint;
+                (*state).extra = CODE_EXTRA!(here);
 
                 /* get distance extra bits, if any */
                 if (*state).extra != 0 {
