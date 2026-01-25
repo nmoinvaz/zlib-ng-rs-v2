@@ -181,6 +181,16 @@ macro_rules! state_macros {
 pub(crate) use state_macros;
 
 /* Defines the macros for a bit accumulator in local variables. The first argument is a dollar sign. */
+/* Refill to have at least 56 bits in the bit accumulator */
+macro_rules! REFILL {
+    ($in:ident, $hold:ident, $bits:ident) => {
+        $hold |= load_64_bits($in, $bits as u32);
+        $in = $in.add(((63 ^ $bits) >> 3) as usize);
+        $bits |= 56;
+    };
+}
+pub(crate) use REFILL;
+
 macro_rules! bit_macros {
     ($d:tt, $hold:ident, $bits:ident) => {
         /* Clear the input bit accumulator */
@@ -195,7 +205,8 @@ macro_rules! bit_macros {
            not enough available input to do that, then return from inflate()/inflateBack(). */
         macro_rules! NEEDBITS {
             ($d n:expr) => {
-                while $bits < ($d n) as bits_t {
+                let u: c_uint = ($d n) as c_uint;
+                while $bits < u as bits_t {
                     PULLBYTE!();
                 }
             };
@@ -211,8 +222,9 @@ macro_rules! bit_macros {
         /* Remove n bits from the bit accumulator */
         macro_rules! DROPBITS {
             ($d n:expr) => {
-                $hold >>= $d n;
-                $bits -= ($d n) as bits_t;
+                let u: c_uint = ($d n) as c_uint;
+                $hold >>= u;
+                $bits -= u as bits_t;
             };
         }
 
@@ -235,6 +247,50 @@ macro_rules! SET_BAD {
     };
 }
 pub(crate) use SET_BAD;
+
+/* Huffman code table entry format for length/distance codes (op & 16 set):
+ *   bits = code_bits + extra_bits (combined for single-shift decode)
+ *   op   = 16 | code_bits
+ *   val  = base value
+ *
+ * For literals (op == 0): bits = code_bits, val = literal byte
+ */
+
+/* Extract code size from a Huffman table entry */
+macro_rules! CODE_BITS {
+    ($here:expr) => {
+        (if $here.op & 16 != 0 { $here.op & 15 } else { $here.bits }) as c_uint
+    };
+}
+
+/* Extract extra bits count from a length/distance code entry */
+macro_rules! CODE_EXTRA {
+    ($here:expr) => {
+        (if $here.op & 16 != 0 { $here.bits - ($here.op & 15) } else { 0 }) as c_uint
+    };
+}
+
+/* Extract extra bits value from saved bit accumulator */
+macro_rules! EXTRA_BITS {
+    ($old:expr, $here:expr, $op:expr) => {
+        ($old & ((1u64 << $here.bits) - 1)) >> ($op & MAX_BITS as c_uint)
+    };
+}
+
+/* Build combined op field: preserves extra if not len/dist, else combines with code_bits */
+macro_rules! COMBINE_OP {
+    ($extra:expr, $code_bits:expr) => {
+        (if $extra & 16 != 0 { $code_bits as c_uint | 16 } else { $extra }) as c_uchar
+    };
+}
+
+/* Build combined bits field: code_bits + extra_bits from extra's low nibble */
+macro_rules! COMBINE_BITS {
+    ($code_bits:expr, $extra:expr) => {
+        ($code_bits as c_uint + ($extra & 15)) as c_uchar
+    };
+}
+pub(crate) use {CODE_BITS, CODE_EXTRA, COMBINE_BITS, COMBINE_OP, EXTRA_BITS};
 
 /* Trace macros for debugging */
 macro_rules! TRACE_LITERAL {
