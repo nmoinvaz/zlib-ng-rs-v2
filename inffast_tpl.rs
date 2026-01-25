@@ -110,6 +110,7 @@ macro_rules! inffast_tpl {
             let mut from: *mut c_uchar; /* where to copy match from */
             let mut dist: c_uint;       /* match distance */
             let extra_safe: bool;       /* copy chunks safely in all cases */
+            let mut old: u64;           /* look-behind buffer for extra bits */
 
             bit_macros!($d, hold, bits);
 
@@ -137,20 +138,13 @@ macro_rules! inffast_tpl {
                window is overwritten then future matches with far distances will fail to copy correctly. */
             extra_safe = wsize != 0 && out >= window && out.wrapping_add(INFLATE_FAST_MIN_LEFT as usize) <= window.wrapping_add((*state).wbufsize as usize);
 
-            macro_rules! REFILL {
-                () => {
-                    hold |= load_64_bits(r#in, bits as u32);
-                    r#in = r#in.add(((63 ^ bits) >> 3) as usize);
-                    bits |= 56;
-                };
-            }
-
             /* decode literals and length/distances until end-of-block or not enough
                input data or output space */
             'decode: loop {
-                REFILL!();
+                REFILL!(r#in, hold, bits);
                 here = *lcode.add((hold & lmask as u64) as usize);
                 Z_TOUCH!(here);
+                old = hold;
                 DROPBITS!(here.bits);
                 let mut dolen: bool = false;
                 if here.op == 0 {
@@ -159,6 +153,7 @@ macro_rules! inffast_tpl {
                     out = out.add(1);
                     here = *lcode.add((hold & lmask as u64) as usize);
                     Z_TOUCH!(here);
+                    old = hold;
                     DROPBITS!(here.bits);
                     if here.op == 0 {
                         TRACE_LITERAL!(here.val);
@@ -171,6 +166,7 @@ macro_rules! inffast_tpl {
                 }
                 'dolen: loop {
                     if dolen {
+                        old = hold;
                         DROPBITS!(here.bits);
                         if here.op == 0 {
                             TRACE_LITERAL!(here.val);
@@ -181,29 +177,24 @@ macro_rules! inffast_tpl {
                     }
                     op = here.op as c_uint;
                     if op & 16 != 0 { /* length base */
-                        len = here.val as c_uint;
-                        op &= MAX_BITS as c_uint; /* number of extra bits */
-                        len += BITS!(op) as c_uint;
-                        DROPBITS!(op);
+                        len = here.val as c_uint + EXTRA_BITS!(old, here, op) as c_uint;
                         TRACE_LENGTH!(len);
                         here = *dcode.add((hold & dmask as u64) as usize);
                         Z_TOUCH!(here);
                         if bits < (MAX_BITS + MAX_DIST_EXTRA_BITS) as bits_t {
-                            REFILL!();
+                            REFILL!(r#in, hold, bits);
                         }
                         'dodist: loop {
+                            old = hold;
                             DROPBITS!(here.bits);
                             op = here.op as c_uint;
                             if op & 16 != 0 { /* distance base */
-                                dist = here.val as c_uint;
-                                op &= MAX_BITS as c_uint; /* number of extra bits */
-                                dist += BITS!(op) as c_uint;
+                                dist = here.val as c_uint + EXTRA_BITS!(old, here, op) as c_uint;
                                 #[cfg(feature = "inflate_strict")]
                                 if dist > (*state).dmax {
                                     SET_BAD!(state, strm, c"invalid distance too far back");
                                     break 'decode;
                                 }
-                                DROPBITS!(op);
                                 TRACE_DISTANCE!(dist);
                                 op = out.offset_from(beg) as c_uint; /* max distance in output */
                                 if dist > op { /* see if copy from window */

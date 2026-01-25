@@ -9,6 +9,7 @@
  */
 
 use crate::fallback_builtins::bitreverse16;
+use crate::inflate_p::{COMBINE_BITS, COMBINE_OP};
 use crate::zutil::{LIKELY, MAX_BITS, UNLIKELY};
 #[cfg(all(target_arch = "aarch64", target_feature = "neon"))]
 use core::arch::aarch64::*;
@@ -47,7 +48,7 @@ pub const fn code(bits: c_uchar, op: c_uchar, val: u16) -> code {
 /* op values as set by inflate_table():
     00000000 - literal
     0000tttt - table link, tttt != 0 is the number of table index bits
-    0001eeee - length or distance, eeee is the number of extra bits
+    0001eeee - length or distance, eeee is the number of non-extra bits
     01100000 - end of block
     01000000 - invalid code
  */
@@ -409,7 +410,9 @@ pub unsafe fn zng_inflate_table(
         here.bits = (len - drop) as c_uchar;
         let symbol = *work.add(sym as usize);
         if LIKELY(symbol as c_uint >= r#match) {
-            here.op = *extra.add((symbol as c_uint - r#match) as usize) as c_uchar;
+            let op: c_uint = *extra.add((symbol as c_uint - r#match) as usize) as c_uint;
+            here.op = COMBINE_OP!(op, here.bits);
+            here.bits = COMBINE_BITS!(here.bits, op);
             here.val = *base.add((symbol as c_uint - r#match) as usize);
         } else if symbol as c_uint + 1 < r#match {
             here.op = 0;

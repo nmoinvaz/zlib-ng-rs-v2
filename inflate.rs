@@ -663,6 +663,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
     let mut here: code;         /* current decoding table entry */
     let mut last: code;         /* parent table entry */
     let mut len: c_uint;        /* length to copy for repeats, bits to drop */
+    let mut code_bits: c_uint;  /* bits in current/parent code */
     let mut ret: i32;           /* return code */
     static order: [u16; 19] = /* permutation of code lengths */
         [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15];
@@ -1188,26 +1189,28 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                 /* get a literal, length, or end-of-block code */
                 loop {
                     here = *(*state).lencode.add(BITS!((*state).lenbits) as usize);
-                    if here.bits as bits_t <= bits {
+                    if CODE_BITS!(here) <= bits as c_uint {
                         break;
                     }
                     PULLBYTE!();
                 }
                 if here.op != 0 && (here.op & 0xf0) == 0 {
                     last = here;
+                    let last_bits: c_uint = CODE_BITS!(last);
                     loop {
                         here = *(*state).lencode.add(last.val as usize +
-                                                     (BITS!(last.bits + last.op) >> last.bits) as usize);
-                        if last.bits as bits_t + here.bits as bits_t <= bits {
+                                                     (BITS!(last_bits + (last.op & 15) as c_uint) >> last_bits) as usize);
+                        if last_bits + CODE_BITS!(here) <= bits as c_uint {
                             break;
                         }
                         PULLBYTE!();
                     }
-                    DROPBITS!(last.bits);
-                    (*state).back += last.bits as c_int;
+                    DROPBITS!(last_bits);
+                    (*state).back += last_bits as c_int;
                 }
-                DROPBITS!(here.bits);
-                (*state).back += here.bits as c_int;
+                code_bits = CODE_BITS!(here);
+                DROPBITS!(code_bits);
+                (*state).back += code_bits as c_int;
                 (*state).length = here.val as c_uint;
 
                 /* process literal */
@@ -1232,7 +1235,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                 }
 
                 /* length code */
-                (*state).extra = here.op as c_uint & MAX_BITS as c_uint;
+                (*state).extra = CODE_EXTRA!(here);
                 (*state).mode = LENEXT;
             }
 
@@ -1253,32 +1256,34 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                 /* get distance code */
                 loop {
                     here = *(*state).distcode.add(BITS!((*state).distbits) as usize);
-                    if here.bits as bits_t <= bits {
+                    if CODE_BITS!(here) <= bits as c_uint {
                         break;
                     }
                     PULLBYTE!();
                 }
                 if (here.op & 0xf0) == 0 {
                     last = here;
+                    let last_bits: c_uint = CODE_BITS!(last);
                     loop {
                         here = *(*state).distcode.add(last.val as usize +
-                                                      (BITS!(last.bits + last.op) >> last.bits) as usize);
-                        if last.bits as bits_t + here.bits as bits_t <= bits {
+                                                      (BITS!(last_bits + (last.op & 15) as c_uint) >> last_bits) as usize);
+                        if last_bits + CODE_BITS!(here) <= bits as c_uint {
                             break;
                         }
                         PULLBYTE!();
                     }
-                    DROPBITS!(last.bits);
-                    (*state).back += last.bits as c_int;
+                    DROPBITS!(last_bits);
+                    (*state).back += last_bits as c_int;
                 }
-                DROPBITS!(here.bits);
-                (*state).back += here.bits as c_int;
+                code_bits = CODE_BITS!(here);
+                DROPBITS!(code_bits);
+                (*state).back += code_bits as c_int;
                 if here.op & 64 != 0 {
                     SET_BAD!(state, strm, c"invalid distance code");
                     continue;
                 }
                 (*state).offset = here.val as c_uint;
-                (*state).extra = here.op as c_uint & MAX_BITS as c_uint;
+                (*state).extra = CODE_EXTRA!(here);
                 (*state).mode = DISTEXT;
             }
 
