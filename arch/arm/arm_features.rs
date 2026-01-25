@@ -389,8 +389,7 @@ unsafe fn arm_cpu_has_fast_pmull() -> c_int {
     }
     #[cfg(all(target_arch = "aarch64", not(any(target_vendor = "apple", windows))))]
     {
-        /* We have to support the CPUID feature in HWCAP */
-        #[cfg(any(target_os = "linux", target_os = "android"))]
+        /* We need CPUID feature to read MIDR register */
         if arm_has_cpuid() == 0 {
             return has_fast_pmull;
         }
