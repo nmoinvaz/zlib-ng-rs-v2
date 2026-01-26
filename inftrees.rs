@@ -8,7 +8,7 @@
    subject to change. Applications should only use zlib.rs.
  */
 
-use crate::fallback_builtins::bitreverse16;
+use crate::fallback_builtins::zng_bitreverse16;
 use crate::inflate_p::{COMBINE_BITS, COMBINE_OP};
 use crate::zutil::{LIKELY, MAX_BITS, UNLIKELY};
 #[cfg(all(target_arch = "aarch64", target_feature = "neon"))]
@@ -436,7 +436,7 @@ pub unsafe fn zng_inflate_table(
 
         /* backwards increment the len-bit code huff */
         rhuff = rhuff.wrapping_add((0x8000_u32 >> (len - 1)) as u16);
-        huff = bitreverse16(rhuff) as c_uint;
+        huff = zng_bitreverse16(rhuff) as c_uint;
 
         /* go to next symbol, update count, len */
         sym += 1;
