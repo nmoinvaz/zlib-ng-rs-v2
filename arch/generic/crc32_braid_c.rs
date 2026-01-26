@@ -8,8 +8,9 @@
  */
 
 use crate::crc32_braid_p::*;
+#[cfg(target_endian = "little")]
 use crate::crc32_braid_tbl::crc_table;
-use crate::crc32_p::*;
+use crate::crc32_p::crc32_copy_small;
 use core::ffi::c_uchar;
 use core::ptr::{copy_nonoverlapping, null_mut};
 
@@ -66,11 +67,11 @@ pub unsafe fn crc32_braid_internal(mut c: u32, mut buf: *const u8, mut len: usiz
         let mut words: *const z_word_t;
 
         /* Compute the CRC up to a z_word_t boundary. */
-        let mut align_diff: usize = MIN!(ALIGN_DIFF!(buf, BRAID_W), len);
-        len -= align_diff;
-        while align_diff != 0 {
-            align_diff -= 1;
-            CRC_DO1!(c, buf);
+        let align_diff: usize = MIN!(ALIGN_DIFF!(buf, BRAID_W), len);
+        if align_diff != 0 {
+            c = crc32_copy_small::<{ BRAID_W - 1 }, false>(c, null_mut(), buf, align_diff);
+            len -= align_diff;
+            buf = buf.add(align_diff);
         }
 
         /* Compute the CRC on as many BRAID_N z_word_t blocks as are available. */
@@ -121,7 +122,7 @@ pub unsafe fn crc32_braid_internal(mut c: u32, mut buf: *const u8, mut len: usiz
     }
 
     /* Complete the computation of the CRC on any remaining bytes. */
-    crc32_copy_small::<false>(c, null_mut(), buf, len)
+    crc32_copy_small::<{ BRAID_N * BRAID_W - 1 }, false>(c, null_mut(), buf, len)
 }
 
 pub unsafe fn crc32_braid(crc: u32, buf: *const u8, len: usize) -> u32 {
