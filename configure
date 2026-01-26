@@ -487,12 +487,6 @@ echo >> configure.log
 
 trap 'rm -f ztest$$.rs ztest$$ ztest$$.exe' 0
 
-# Every target has trailing_zeros().
-echo "Checking for __builtin_ctz ... Yes." | tee -a configure.log
-CARGOFLAGS="$CARGOFLAGS --features have_builtin_ctz"
-echo "Checking for __builtin_ctzll ... Yes." | tee -a configure.log
-CARGOFLAGS="$CARGOFLAGS --features have_builtin_ctzll"
-
 check_avx2_intrinsics() {
   # Check whether compiler supports AVX2 intrinsics
   cat > ztest$$.rs <<EOF
