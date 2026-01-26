@@ -243,11 +243,6 @@ elseif(WITH_SANITIZER STREQUAL "Undefined")
     add_undefined_sanitizer()
 endif()
 
-if(NOT MSVC)
-    add_feature(have_builtin_ctz)
-    add_feature(have_builtin_ctzll)
-endif()
-
 add_debug_feature(zlib_debug)
 
 #
