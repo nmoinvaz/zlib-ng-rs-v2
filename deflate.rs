@@ -421,35 +421,9 @@ macro_rules! W_MASK {
 pub(crate) use W_MASK;
 /* Window mask: w_size is always a power of 2, so w_mask = w_size - 1 */
 
-#[cfg(feature = "have_builtin_ctz")]
 macro_rules! W_BITS {
     ($s:expr) => {
-        (*$s).w_size.trailing_zeros()
-    };
-}
-#[cfg(not(feature = "have_builtin_ctz"))]
-/* Fallback for w_size which is always a power of 2 between 256 and 32768 */
-#[inline]
-pub unsafe fn compute_w_bits(w_size: c_uint) -> c_uint {
-    /* Switch ordered by likelihood - most common first (MAX_WBITS=15 -> 32768) */
-    match w_size {
-        32768 => return 15, /* MAX_WBITS default */
-        16384 => return 14,
-        8192 => return 13,
-        4096 => return 12,
-        2048 => return 11,
-        1024 => return 10,
-        512 => return 9,
-        256 => return 8,
-        _ => {}
-    }
-    Assert!(w_size >= 256 && w_size <= 32768, c"invalid w_size");
-    0
-}
-#[cfg(not(feature = "have_builtin_ctz"))]
-macro_rules! W_BITS {
-    ($s:expr) => {
-        $crate::deflate::compute_w_bits((*$s).w_size)
+        $crate::fallback_builtins::zng_ctz32((*$s).w_size)
     };
 }
 #[cfg(feature = "s390_dfltcc_deflate")]
