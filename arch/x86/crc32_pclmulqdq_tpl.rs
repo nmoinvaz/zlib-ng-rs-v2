@@ -202,7 +202,7 @@ macro_rules! crc32_pclmulqdq_tpl {
             }
 
             if copy_len > 0 {
-                crc = crc32_copy_small::<COPY>(!crc, dst, src, copy_len);
+                crc = !crc32_copy_small::<31, COPY>(!crc, dst, src, copy_len);
                 src = src.add(copy_len);
                 len -= copy_len;
                 if COPY {
