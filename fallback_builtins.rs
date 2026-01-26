@@ -38,21 +38,19 @@ pub unsafe fn zng_ctz64(value: u64) -> u32 {
     value.trailing_zeros()
 }
 
-#[cfg(not(target_env = "msvc"))]
 #[inline(always)]
-pub fn bitreverse16(value: u16) -> u16 {
-    value.reverse_bits()
-}
-#[cfg(target_env = "msvc")]
-/* Bit reversal for 8-bit values using multiplication method */
-macro_rules! bitrev8 {
-    ($value:expr) => {
-        (((($value) as u8 as u64 * 0x80200802) & 0x0884422110).wrapping_mul(0x0101010101) >> 32) as u8
-    };
-}
-#[cfg(target_env = "msvc")]
-/* General purpose bit reversal for 16-bit values */
-#[inline(always)]
-pub fn bitreverse16(value: u16) -> u16 {
-    bitrev8!(value >> 8) as u16 | (bitrev8!(value) as u16) << 8
+pub fn zng_bitreverse16(value: u16) -> u16 {
+    #[cfg(not(target_env = "msvc"))]
+    return value.reverse_bits();
+    #[cfg(target_env = "msvc")]
+    {
+        /* Bit reversal for 8-bit values using multiplication method */
+        macro_rules! bitrev8 {
+            ($value:expr) => {
+                (((($value) as u8 as u64 * 0x80200802) & 0x0884422110).wrapping_mul(0x0101010101) >> 32) as u8
+            };
+        }
+        /* General purpose bit reversal for 16-bit values */
+        bitrev8!(value >> 8) as u16 | (bitrev8!(value) as u16) << 8
+    }
 }
