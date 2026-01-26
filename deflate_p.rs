@@ -11,7 +11,7 @@ use crate::deflate::hooks::DEFLATE_NEED_CHECKSUM;
 use crate::deflate::*;
 #[cfg(feature = "s390_dfltcc_deflate")]
 use crate::dfltcc_deflate::{DEFLATE_NEED_CHECKSUM, dfltcc_can_deflate};
-use crate::fallback_builtins::bitreverse16;
+use crate::fallback_builtins::zng_bitreverse16;
 use crate::functable::*;
 use crate::trees::zng_tr_flush_bits;
 use crate::trees_tbl::*;
@@ -177,7 +177,7 @@ pub unsafe fn bi_reverse(
     len: c_int, /* its bit length */
 ) -> u16 {
     Assert!(len >= 1 && len <= 15, c"code length must be 1-15");
-    bitreverse16(code) >> (16 - len)
+    zng_bitreverse16(code) >> (16 - len)
 }
 
 /* ===========================================================================
