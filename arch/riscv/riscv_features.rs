@@ -24,13 +24,22 @@ pub struct riscv_cpu_features {
     pub has_zbc: c_int,
 }
 
-pub unsafe fn riscv_check_features_runtime(features: *mut riscv_cpu_features) {
+unsafe fn riscv_check_features_runtime_hwcap(features: *mut riscv_cpu_features) -> c_int {
     #[cfg(any(target_os = "linux", target_os = "android"))]
-    let hw_cap: c_ulong = getauxval(AT_HWCAP);
+    {
+        let hw_cap: c_ulong = getauxval(AT_HWCAP);
+
+        (*features).has_rvv = (hw_cap & ISA_V_HWCAP) as c_int;
+        (*features).has_zbc = (hw_cap & ISA_ZBC_HWCAP) as c_int;
+
+        1
+    }
     #[cfg(not(any(target_os = "linux", target_os = "android")))]
-    let hw_cap: c_ulong = 0;
-    (*features).has_rvv = (hw_cap & ISA_V_HWCAP) as c_int;
-    (*features).has_zbc = (hw_cap & ISA_ZBC_HWCAP) as c_int;
+    0
+}
+
+unsafe fn riscv_check_features_runtime(features: *mut riscv_cpu_features) {
+    riscv_check_features_runtime_hwcap(features);
 }
 
 pub unsafe fn riscv_check_features(features: *mut riscv_cpu_features) {
