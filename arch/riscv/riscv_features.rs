@@ -8,13 +8,33 @@
 
 use core::arch::asm;
 use core::ffi::{c_int, c_ulong};
+#[cfg(any(target_os = "linux", target_os = "android"))]
+use core::ffi::{c_long, c_uint};
+#[cfg(any(target_os = "linux", target_os = "android"))]
+use core::ptr::null_mut;
 
 #[cfg(any(target_os = "linux", target_os = "android"))]
 unsafe extern "C" {
     fn getauxval(r#type: c_ulong) -> c_ulong;
+    fn syscall(number: c_long, ...) -> c_long;
 }
 #[cfg(any(target_os = "linux", target_os = "android"))]
 const AT_HWCAP: c_ulong = 16;
+
+#[cfg(any(target_os = "linux", target_os = "android"))]
+#[repr(C)]
+struct riscv_hwprobe {
+    key: i64,
+    value: u64,
+}
+#[cfg(any(target_os = "linux", target_os = "android"))]
+const __NR_riscv_hwprobe: c_long = 258;
+#[cfg(any(target_os = "linux", target_os = "android"))]
+const RISCV_HWPROBE_KEY_IMA_EXT_0: i64 = 4;
+#[cfg(any(target_os = "linux", target_os = "android"))]
+const RISCV_HWPROBE_IMA_V: u64 = 1 << 2;
+#[cfg(any(target_os = "linux", target_os = "android"))]
+const RISCV_HWPROBE_EXT_ZBC: u64 = 1 << 7;
 
 const ISA_V_HWCAP: c_ulong = 1 << (b'v' - b'a');
 const ISA_ZBC_HWCAP: c_ulong = 1 << 29;
@@ -22,6 +42,37 @@ const ISA_ZBC_HWCAP: c_ulong = 1 << 29;
 pub struct riscv_cpu_features {
     pub has_rvv: c_int,
     pub has_zbc: c_int,
+}
+
+unsafe fn riscv_check_features_runtime_hwprobe(features: *mut riscv_cpu_features) -> c_int {
+    #[cfg(any(target_os = "linux", target_os = "android"))]
+    {
+        let mut probes: [riscv_hwprobe; 1] = [
+            riscv_hwprobe { key: RISCV_HWPROBE_KEY_IMA_EXT_0, value: 0 },
+        ];
+        let ret: c_int;
+
+        ret = syscall(__NR_riscv_hwprobe, probes.as_mut_ptr(), probes.len(), 0 as c_int, null_mut::<c_ulong>(), 0 as c_uint) as c_int;
+
+        if ret != 0 {
+            /* Kernel does not support hwprobe */
+            return 0;
+        }
+
+        for i in 0..probes.len() {
+            match probes[i].key {
+                RISCV_HWPROBE_KEY_IMA_EXT_0 => {
+                    (*features).has_rvv = (probes[i].value & RISCV_HWPROBE_IMA_V != 0) as c_int;
+                    (*features).has_zbc = (probes[i].value & RISCV_HWPROBE_EXT_ZBC != 0) as c_int;
+                }
+                _ => {}
+            }
+        }
+
+        1
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "android")))]
+    0
 }
 
 unsafe fn riscv_check_features_runtime_hwcap(features: *mut riscv_cpu_features) -> c_int {
@@ -39,6 +90,10 @@ unsafe fn riscv_check_features_runtime_hwcap(features: *mut riscv_cpu_features) 
 }
 
 unsafe fn riscv_check_features_runtime(features: *mut riscv_cpu_features) {
+    if riscv_check_features_runtime_hwprobe(features) != 0 {
+        return;
+    }
+
     riscv_check_features_runtime_hwcap(features);
 }
 
