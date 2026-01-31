@@ -19,17 +19,20 @@ use core::arch::x86_64::*;
 #[target_feature(enable = "avx2,bmi2")]
 unsafe fn slide_hash_chain(mut table: *mut Pos, mut entries: u32, wsize: __m256i) {
     table = table.add(entries as usize);
-    table = table.wrapping_sub(16);
+    table = table.wrapping_sub(32);
 
     loop {
-        let (value, result): (__m256i, __m256i);
+        let (value1, value2, result1, result2): (__m256i, __m256i, __m256i, __m256i);
 
-        value = _mm256_load_si256(table as *const __m256i);
-        result = _mm256_subs_epu16(value, wsize);
-        _mm256_store_si256(table as *mut __m256i, result);
+        value1 = _mm256_load_si256(table as *const __m256i);
+        value2 = _mm256_load_si256(table.add(16) as *const __m256i);
+        result1 = _mm256_subs_epu16(value1, wsize);
+        result2 = _mm256_subs_epu16(value2, wsize);
+        _mm256_store_si256(table as *mut __m256i, result1);
+        _mm256_store_si256(table.add(16) as *mut __m256i, result2);
 
-        table = table.wrapping_sub(16);
-        entries -= 16;
+        table = table.wrapping_sub(32);
+        entries -= 32;
         if entries == 0 {
             break;
         }
