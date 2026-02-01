@@ -83,8 +83,6 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	arch_functions.rs \
 	arch/arm/arm_features.rs \
 	arch/arm/arm_functions.rs \
-	arch/x86/chorba_sse2.rs \
-	arch/x86/chorba_sse41.rs \
 	arch/generic/chunk_128bit_perm_idx_lut.rs \
 	arch/generic/chunk_256bit_perm_idx_lut.rs \
 	arch/generic/chunk_permute_table.rs \
@@ -106,6 +104,8 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	arch/x86/compare256_avx512.rs \
 	arch/arm/compare256_neon.rs \
 	arch/arm/crc32_armv8_pmull_eor3.rs \
+	arch/x86/crc32_chorba_sse2.rs \
+	arch/x86/crc32_chorba_sse41.rs \
 	arch/loongarch/crc32_la.rs \
 	crc32_p.rs \
 	arch/x86/crc32_pclmulqdq_tpl.rs \
