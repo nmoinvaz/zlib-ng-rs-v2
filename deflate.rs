@@ -117,9 +117,12 @@ pub type Pos = u16;
 /* Type definitions for hash callbacks */
 pub type insert_string_cb = unsafe fn(s: *mut deflate_state, str: u32, count: u32);
 
-#[cfg(not(feature = "no_lit_mem"))]
+/* lit_mem uses separate distance/length buffers instead of the overlaid sym_buf.
+   This uses ~20% more memory but is 1-2% faster on platforms without fast unaligned
+   access. It is off by default, since OPTIMAL_CMP is at least 32 on every target. */
+#[cfg(feature = "lit_mem")]
 pub const LIT_BUFS: c_uint = 5;
-#[cfg(feature = "no_lit_mem")]
+#[cfg(not(feature = "lit_mem"))]
 pub const LIT_BUFS: c_uint = 4;
 
 /* Struct for memory allocation handling */
@@ -283,11 +286,11 @@ pub struct deflate_state {
 
     /* two buffers slightly increase the speed of deflate (order 1% to 2%) at
        the cost of a larger memory footprint */
-    #[cfg(not(feature = "no_lit_mem"))]
+    #[cfg(feature = "lit_mem")]
     pub d_buf: *mut u16, /* buffer for distances */
-    #[cfg(not(feature = "no_lit_mem"))]
+    #[cfg(feature = "lit_mem")]
     pub l_buf: *mut c_uchar, /* buffer for literals/lengths */
-    #[cfg(feature = "no_lit_mem")]
+    #[cfg(not(feature = "lit_mem"))]
     pub sym_buf: *mut c_uchar, /* buffer for distances and literals/lengths */
 
     pub sym_next: c_uint,      /* running index in symbol buffer */
@@ -710,7 +713,7 @@ pub unsafe fn alloc_deflate(strm: *mut z_stream, windowBits: c_int, lit_bufsize:
     let window_size: usize = DEFLATE_ADJUST_WINDOW_SIZE!((1 << windowBits) * 2);
     let prev_size: usize = (1 << windowBits) * size_of::<Pos>();
     let head_size: usize = HASH_SIZE as usize * size_of::<Pos>();
-    let pending_size: usize = lit_bufsize as usize * LIT_BUFS as usize;
+    let pending_size: usize = lit_bufsize as usize * LIT_BUFS as usize + 1;
     let state_size: usize = size_of::<deflate_state>();
     let alloc_size: usize = size_of::<deflate_allocs>();
 
@@ -905,13 +908,13 @@ pub unsafe extern "C" fn deflateInit2(
 
     (*s).pending_buf_size = (*s).lit_bufsize * 4;
 
-    #[cfg(not(feature = "no_lit_mem"))]
+    #[cfg(feature = "lit_mem")]
     {
         (*s).d_buf = (*s).pending_buf.add(((*s).lit_bufsize << 1) as usize) as *mut u16;
         (*s).l_buf = (*s).pending_buf.add(((*s).lit_bufsize << 2) as usize);
         (*s).sym_end = (*s).lit_bufsize - 1;
     }
-    #[cfg(feature = "no_lit_mem")]
+    #[cfg(not(feature = "lit_mem"))]
     {
         (*s).sym_buf = (*s).pending_buf.add((*s).lit_bufsize as usize);
         (*s).sym_end = ((*s).lit_bufsize - 1) * 3;
@@ -1178,12 +1181,12 @@ pub unsafe extern "C" fn deflatePrime(strm: *mut z_stream, mut bits: i32, value:
     }
     s = (*strm).state as *mut deflate_state;
 
-    #[cfg(not(feature = "no_lit_mem"))]
+    #[cfg(feature = "lit_mem")]
     if bits < 0 || bits > BIT_BUF_SIZE as c_int ||
         ((*s).d_buf as *mut c_uchar) < (*s).pending_out.wrapping_add((BIT_BUF_SIZE as usize + 7) >> 3) {
         return Z_BUF_ERROR;
     }
-    #[cfg(feature = "no_lit_mem")]
+    #[cfg(not(feature = "lit_mem"))]
     if bits < 0 || bits > BIT_BUF_SIZE as c_int || bits as usize > size_of_val(&value) << 3 ||
         (*s).sym_buf < (*s).pending_out.wrapping_add((BIT_BUF_SIZE as usize + 7) >> 3) {
         return Z_BUF_ERROR;
@@ -1791,12 +1794,12 @@ pub unsafe extern "C" fn deflateCopy(dest: *mut z_stream, source: *mut z_stream)
     copy_nonoverlapping((*ss).pending_buf, (*ds).pending_buf, ((*ds).lit_bufsize * LIT_BUFS) as usize);
 
     (*ds).pending_out = (*ds).pending_buf.offset((*ss).pending_out.offset_from((*ss).pending_buf));
-    #[cfg(not(feature = "no_lit_mem"))]
+    #[cfg(feature = "lit_mem")]
     {
         (*ds).d_buf = (*ds).pending_buf.add(((*ds).lit_bufsize << 1) as usize) as *mut u16;
         (*ds).l_buf = (*ds).pending_buf.add(((*ds).lit_bufsize << 2) as usize);
     }
-    #[cfg(feature = "no_lit_mem")]
+    #[cfg(not(feature = "lit_mem"))]
     {
         (*ds).sym_buf = (*ds).pending_buf.add((*ds).lit_bufsize as usize);
     }
