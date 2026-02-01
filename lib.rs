@@ -66,12 +66,6 @@ mod arm_features;
 #[cfg(feature = "arm_features")]
 #[path = "arch/arm/arm_functions.rs"]
 mod arm_functions;
-#[cfg(feature = "x86_sse2")]
-#[path = "arch/x86/chorba_sse2.rs"]
-mod chorba_sse2;
-#[cfg(feature = "x86_sse41")]
-#[path = "arch/x86/chorba_sse41.rs"]
-mod chorba_sse41;
 #[cfg(any(feature = "arm_neon", feature = "loongarch_lsx", feature = "x86_ssse3"))]
 #[path = "arch/generic/chunk_128bit_perm_idx_lut.rs"]
 mod chunk_128bit_perm_idx_lut;
@@ -162,6 +156,12 @@ mod crc32_braid_tbl;
 #[cfg(not(feature = "without_chorba"))]
 #[path = "arch/generic/crc32_chorba_c.rs"]
 mod crc32_chorba_c;
+#[cfg(feature = "x86_sse2")]
+#[path = "arch/x86/crc32_chorba_sse2.rs"]
+mod crc32_chorba_sse2;
+#[cfg(feature = "x86_sse41")]
+#[path = "arch/x86/crc32_chorba_sse41.rs"]
+mod crc32_chorba_sse41;
 #[cfg(feature = "power8_vsx_crc32")]
 #[path = "arch/power/crc32_constants.rs"]
 mod crc32_constants;
