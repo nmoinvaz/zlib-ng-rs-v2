@@ -14,13 +14,13 @@ pub use crate::compare256_sse2::longest_match_slow_sse2;
 #[cfg(feature = "x86_sse2")]
 pub use crate::slide_hash_sse2::slide_hash_sse2;
 #[cfg(feature = "x86_sse2")]
-pub use crate::chorba_sse2::{chorba_small_nondestructive_sse2, crc32_chorba_sse2, crc32_copy_chorba_sse2};
+pub use crate::crc32_chorba_sse2::{chorba_small_nondestructive_sse2, crc32_chorba_sse2, crc32_copy_chorba_sse2};
 #[cfg(feature = "x86_ssse3")]
 pub use crate::adler32_ssse3::{adler32_copy_ssse3, adler32_ssse3};
 #[cfg(feature = "x86_ssse3")]
 pub use crate::chunkset_ssse3::{chunkmemset_safe_ssse3, inflate_fast_ssse3};
 #[cfg(feature = "x86_sse41")]
-pub use crate::chorba_sse41::{crc32_chorba_sse41, crc32_copy_chorba_sse41};
+pub use crate::crc32_chorba_sse41::{crc32_chorba_sse41, crc32_copy_chorba_sse41};
 #[cfg(feature = "x86_sse42")]
 pub use crate::adler32_sse42::adler32_copy_sse42;
 #[cfg(feature = "x86_avx2")]
