@@ -34,6 +34,8 @@ use crate::deflate::*;
 use crate::deflate_p::*;
 use crate::trees_emit::*;
 use crate::trees_tbl::*;
+#[cfg(not(feature = "lit_mem"))]
+use crate::zmemory::*;
 use crate::zutil::*;
 use core::ffi::{c_int, c_uchar, c_uint, c_ulong};
 
@@ -877,27 +879,30 @@ unsafe fn compress_block(
 
     /* Local pointers to avoid indirection */
     let sym_next: c_uint = (*s).sym_next;
-    #[cfg(not(feature = "no_lit_mem"))]
+    #[cfg(feature = "lit_mem")]
     let (d_buf, l_buf): (*mut u16, *mut c_uchar) = ((*s).d_buf, (*s).l_buf);
-    #[cfg(feature = "no_lit_mem")]
+    #[cfg(not(feature = "lit_mem"))]
     let sym_buf: *mut c_uchar = (*s).sym_buf;
 
     if sym_next != 0 {
         loop {
-            #[cfg(not(feature = "no_lit_mem"))]
+            #[cfg(feature = "lit_mem")]
             {
                 dist = *d_buf.add(sx as usize) as c_uint;
                 lc = *l_buf.add(sx as usize) as c_int;
                 sx += 1;
             }
-            #[cfg(feature = "no_lit_mem")]
+            #[cfg(not(feature = "lit_mem"))]
             {
-                dist = *sym_buf.add(sx as usize) as c_uint & 0xff;
-                sx += 1;
-                dist += (*sym_buf.add(sx as usize) as c_uint & 0xff) << 8;
-                sx += 1;
-                lc = *sym_buf.add(sx as usize) as c_int;
-                sx += 1;
+                if OPTIMAL_CMP >= 32 {
+                    let val: u32 = Z_U32_FROM_LE!(zng_memread_4(sym_buf.add(sx as usize)));
+                    dist = val & 0xffff;
+                    lc = ((val >> 16) & 0xff) as c_int;
+                } else {
+                    dist = *sym_buf.add(sx as usize) as c_uint + ((*sym_buf.add(sx as usize + 1) as c_uint) << 8);
+                    lc = *sym_buf.add(sx as usize + 2) as c_int;
+                }
+                sx += 3;
             }
             if dist == 0 {
                 zng_emit_lit(s, ltree, lc as c_uint);
@@ -906,9 +911,9 @@ unsafe fn compress_block(
             } /* literal or match pair ? */
 
             /* Check for no overlay of pending_buf on needed symbols */
-            #[cfg(not(feature = "no_lit_mem"))]
+            #[cfg(feature = "lit_mem")]
             Assert!((*s).pending < 2 * ((*s).lit_bufsize + sx), c"pending_buf overflow");
-            #[cfg(feature = "no_lit_mem")]
+            #[cfg(not(feature = "lit_mem"))]
             Assert!((*s).pending < (*s).lit_bufsize + sx, c"pending_buf overflow");
 
             if !(sx < sym_next) {
