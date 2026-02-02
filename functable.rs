@@ -145,25 +145,19 @@ unsafe fn init_functable() -> c_int {
         ft.adler32_copy = adler32_copy_c;
         ft.crc32 = crc32_braid;
         ft.crc32_copy = crc32_copy_braid;
-        #[cfg(not(feature = "have_builtin_ctz"))]
-        {
-            ft.longest_match = longest_match_c;
-            ft.longest_match_slow = longest_match_slow_c;
-            ft.compare256 = compare256_c;
-        }
     }
     #[cfg(feature = "with_all_fallbacks")]
     {
         ft.adler32 = adler32_c;
         ft.adler32_copy = adler32_copy_c;
         ft.chunkmemset_safe = chunkmemset_safe_c;
+        ft.compare256 = compare256_c;
         ft.crc32 = crc32_braid;
         ft.crc32_copy = crc32_copy_braid;
         ft.inflate_fast = inflate_fast_c;
-        ft.slide_hash = slide_hash_c;
         ft.longest_match = longest_match_c;
         ft.longest_match_slow = longest_match_slow_c;
-        ft.compare256 = compare256_c;
+        ft.slide_hash = slide_hash_c;
     }
 
     // Select arch-optimized functions
@@ -180,16 +174,13 @@ unsafe fn init_functable() -> c_int {
     #[cfg(feature = "x86_sse2")]
     if cfg!(target_arch = "x86_64") || cf.x86.has_sse2 != 0 {
         ft.chunkmemset_safe = chunkmemset_safe_sse2;
+        ft.compare256 = compare256_sse2;
         ft.crc32 = crc32_chorba_sse2;
         ft.crc32_copy = crc32_copy_chorba_sse2;
         ft.inflate_fast = inflate_fast_sse2;
+        ft.longest_match = longest_match_sse2;
+        ft.longest_match_slow = longest_match_slow_sse2;
         ft.slide_hash = slide_hash_sse2;
-        #[cfg(feature = "have_builtin_ctz")]
-        {
-            ft.compare256 = compare256_sse2;
-            ft.longest_match = longest_match_sse2;
-            ft.longest_match_slow = longest_match_slow_sse2;
-        }
     }
     // X86 - SSSE3
     #[cfg(feature = "x86_ssse3")]
@@ -228,14 +219,11 @@ unsafe fn init_functable() -> c_int {
         ft.adler32 = adler32_avx2;
         ft.adler32_copy = adler32_copy_avx2;
         ft.chunkmemset_safe = chunkmemset_safe_avx2;
+        ft.compare256 = compare256_avx2;
         ft.inflate_fast = inflate_fast_avx2;
+        ft.longest_match = longest_match_avx2;
+        ft.longest_match_slow = longest_match_slow_avx2;
         ft.slide_hash = slide_hash_avx2;
-        #[cfg(feature = "have_builtin_ctz")]
-        {
-            ft.compare256 = compare256_avx2;
-            ft.longest_match = longest_match_avx2;
-            ft.longest_match_slow = longest_match_slow_avx2;
-        }
     }
     // X86 - AVX512 (F,DQ,BW,Vl)
     #[cfg(feature = "x86_avx512")]
@@ -243,13 +231,10 @@ unsafe fn init_functable() -> c_int {
         ft.adler32 = adler32_avx512;
         ft.adler32_copy = adler32_copy_avx512;
         ft.chunkmemset_safe = chunkmemset_safe_avx512;
+        ft.compare256 = compare256_avx512;
         ft.inflate_fast = inflate_fast_avx512;
-        #[cfg(feature = "have_builtin_ctzll")]
-        {
-            ft.compare256 = compare256_avx512;
-            ft.longest_match = longest_match_avx512;
-            ft.longest_match_slow = longest_match_slow_avx512;
-        }
+        ft.longest_match = longest_match_avx512;
+        ft.longest_match_slow = longest_match_slow_avx512;
     }
     #[cfg(feature = "x86_avx512vnni")]
     if cf.x86.has_avx512vnni != 0 {
@@ -274,14 +259,11 @@ unsafe fn init_functable() -> c_int {
         ft.adler32 = adler32_neon;
         ft.adler32_copy = adler32_copy_neon;
         ft.chunkmemset_safe = chunkmemset_safe_neon;
+        ft.compare256 = compare256_neon;
         ft.inflate_fast = inflate_fast_neon;
+        ft.longest_match = longest_match_neon;
+        ft.longest_match_slow = longest_match_slow_neon;
         ft.slide_hash = slide_hash_neon;
-        #[cfg(feature = "have_builtin_ctzll")]
-        {
-            ft.compare256 = compare256_neon;
-            ft.longest_match = longest_match_neon;
-            ft.longest_match_slow = longest_match_slow_neon;
-        }
     }
     // ARM - CRC32
     #[cfg(feature = "arm_crc32")]
@@ -362,29 +344,23 @@ unsafe fn init_functable() -> c_int {
     if cf.loongarch.has_lsx != 0 {
         ft.adler32 = adler32_lsx;
         ft.adler32_copy = adler32_copy_lsx;
-        ft.slide_hash = slide_hash_lsx;
-        #[cfg(feature = "have_builtin_ctz")]
-        {
-            ft.compare256 = compare256_lsx;
-            ft.longest_match = longest_match_lsx;
-            ft.longest_match_slow = longest_match_slow_lsx;
-        }
         ft.chunkmemset_safe = chunkmemset_safe_lsx;
+        ft.compare256 = compare256_lsx;
         ft.inflate_fast = inflate_fast_lsx;
+        ft.longest_match = longest_match_lsx;
+        ft.longest_match_slow = longest_match_slow_lsx;
+        ft.slide_hash = slide_hash_lsx;
     }
     #[cfg(feature = "loongarch_lasx")]
     if cf.loongarch.has_lasx != 0 {
         ft.adler32 = adler32_lasx;
         ft.adler32_copy = adler32_copy_lasx;
-        ft.slide_hash = slide_hash_lasx;
-        #[cfg(feature = "have_builtin_ctz")]
-        {
-            ft.compare256 = compare256_lasx;
-            ft.longest_match = longest_match_lasx;
-            ft.longest_match_slow = longest_match_slow_lasx;
-        }
         ft.chunkmemset_safe = chunkmemset_safe_lasx;
+        ft.compare256 = compare256_lasx;
         ft.inflate_fast = inflate_fast_lasx;
+        ft.longest_match = longest_match_lasx;
+        ft.longest_match_slow = longest_match_slow_lasx;
+        ft.slide_hash = slide_hash_lasx;
     }
 
     } // with_optim

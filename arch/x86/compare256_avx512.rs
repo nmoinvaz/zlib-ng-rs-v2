@@ -34,7 +34,7 @@ unsafe fn compare256_avx512_static(src0: *const u8, src1: *const u8) -> u32 {
     // 16 bytes
     xmm_src0_0 = _mm_loadu_si128(src0 as *const __m128i);
     xmm_src1_0 = _mm_loadu_si128(src1 as *const __m128i);
-    mask_0 = _mm_cmpeq_epu8_mask(xmm_src0_0, xmm_src1_0) as u32; // zero-extended to use ctz
+    mask_0 = _mm_cmpeq_epu8_mask(xmm_src0_0, xmm_src1_0) as u32;
     if mask_0 != 0x0000FFFF {
         return zng_ctz32(!mask_0); /* Invert bits so identical = 0 */
     }
