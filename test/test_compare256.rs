@@ -9,8 +9,6 @@ use crate::test_cpu_features::*;
 use std::ffi::c_uint;
 use std::ptr::{null_mut, write_bytes};
 use z::arch_functions::*;
-#[cfg(not(feature = "disable_runtime_cpu_detection"))]
-use z::compare256_p::*;
 #[allow(unused_imports)]
 use z::zbuild::*;
 use z::zutil::*;
@@ -67,26 +65,22 @@ macro_rules! TEST_COMPARE256 {
 TEST_COMPARE256!(native, z::arch_functions::native.compare256, 1);
 
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
+#[cfg(feature = "with_all_fallbacks")]
 TEST_COMPARE256!(_8, compare256_8, 1);
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
-TEST_COMPARE256!(_16, compare256_16, 1);
-#[cfg(not(feature = "disable_runtime_cpu_detection"))]
-#[cfg(feature = "have_builtin_ctz")]
-TEST_COMPARE256!(_32, compare256_32, 1);
-#[cfg(not(feature = "disable_runtime_cpu_detection"))]
-#[cfg(feature = "have_builtin_ctzll")]
+#[cfg(feature = "with_all_fallbacks")]
 TEST_COMPARE256!(_64, compare256_64, 1);
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
-#[cfg(all(feature = "x86_sse2", feature = "have_builtin_ctz"))]
+#[cfg(feature = "x86_sse2")]
 TEST_COMPARE256!(sse2, compare256_sse2, test_cpu_features.x86.has_sse2);
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
-#[cfg(all(feature = "x86_avx2", feature = "have_builtin_ctz"))]
+#[cfg(feature = "x86_avx2")]
 TEST_COMPARE256!(avx2, compare256_avx2, test_cpu_features.x86.has_avx2);
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
-#[cfg(all(feature = "x86_avx512", feature = "have_builtin_ctzll"))]
+#[cfg(feature = "x86_avx512")]
 TEST_COMPARE256!(avx512, compare256_avx512, test_cpu_features.x86.has_avx512_common);
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
-#[cfg(all(feature = "arm_neon", feature = "have_builtin_ctzll"))]
+#[cfg(feature = "arm_neon")]
 TEST_COMPARE256!(neon, compare256_neon, test_cpu_features.arm.has_neon);
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
 #[cfg(feature = "power9")]
@@ -95,8 +89,8 @@ TEST_COMPARE256!(power9, compare256_power9, test_cpu_features.power.has_arch_3_0
 #[cfg(feature = "riscv_rvv")]
 TEST_COMPARE256!(rvv, compare256_rvv, test_cpu_features.riscv.has_rvv);
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
-#[cfg(all(feature = "loongarch_lsx", feature = "have_builtin_ctz"))]
+#[cfg(feature = "loongarch_lsx")]
 TEST_COMPARE256!(lsx, compare256_lsx, test_cpu_features.loongarch.has_lsx);
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
-#[cfg(all(feature = "loongarch_lasx", feature = "have_builtin_ctz"))]
+#[cfg(feature = "loongarch_lasx")]
 TEST_COMPARE256!(lasx, compare256_lasx, test_cpu_features.loongarch.has_lasx);
