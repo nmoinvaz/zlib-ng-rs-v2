@@ -4,7 +4,7 @@
  */
 
 use crate::deflate::*;
-use crate::fallback_builtins::ctz;
+use crate::fallback_builtins::zng_ctz32;
 use crate::match_tpl::*;
 use crate::zmemory::*;
 use crate::zutil::*;
@@ -26,8 +26,7 @@ unsafe fn compare256_avx2_static(mut src0: *const u8, mut src1: *const u8) -> u3
         ymm_cmp = _mm256_cmpeq_epi8(ymm_src0, ymm_src1); /* non-identical bytes = 00, identical bytes = FF */
         let mut mask: c_uint = _mm256_movemask_epi8(ymm_cmp) as c_uint;
         if mask != 0xFFFFFFFF {
-            let match_byte: u32 = ctz(!mask) as u32; /* Invert bits so identical = 0 */
-            return len + match_byte;
+            return len + zng_ctz32(!mask); /* Invert bits so identical = 0 */
         }
 
         src0 = src0.add(32);
@@ -39,8 +38,7 @@ unsafe fn compare256_avx2_static(mut src0: *const u8, mut src1: *const u8) -> u3
         ymm_cmp = _mm256_cmpeq_epi8(ymm_src0, ymm_src1);
         mask = _mm256_movemask_epi8(ymm_cmp) as c_uint;
         if mask != 0xFFFFFFFF {
-            let match_byte: u32 = ctz(!mask) as u32;
-            return len + match_byte;
+            return len + zng_ctz32(!mask);
         }
 
         src0 = src0.add(32);
