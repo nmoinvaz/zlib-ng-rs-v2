@@ -5,11 +5,11 @@
 
 #[cfg(feature = "x86_sse2")]
 pub use crate::chunkset_sse2::{chunkmemset_safe_sse2, inflate_fast_sse2};
-#[cfg(all(feature = "x86_sse2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
+#[cfg(all(feature = "x86_sse2", feature = "have_builtin_ctz"))]
 pub use crate::compare256_sse2::compare256_sse2;
-#[cfg(all(feature = "x86_sse2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
+#[cfg(all(feature = "x86_sse2", feature = "have_builtin_ctz"))]
 pub use crate::compare256_sse2::longest_match_sse2;
-#[cfg(all(feature = "x86_sse2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
+#[cfg(all(feature = "x86_sse2", feature = "have_builtin_ctz"))]
 pub use crate::compare256_sse2::longest_match_slow_sse2;
 #[cfg(feature = "x86_sse2")]
 pub use crate::slide_hash_sse2::slide_hash_sse2;
@@ -29,11 +29,11 @@ pub use crate::adler32_avx2::adler32_avx2;
 pub use crate::adler32_avx2::adler32_copy_avx2;
 #[cfg(feature = "x86_avx2")]
 pub use crate::chunkset_avx2::{chunkmemset_safe_avx2, inflate_fast_avx2};
-#[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
+#[cfg(all(feature = "x86_avx2", feature = "have_builtin_ctz"))]
 pub use crate::compare256_avx2::compare256_avx2;
-#[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
+#[cfg(all(feature = "x86_avx2", feature = "have_builtin_ctz"))]
 pub use crate::compare256_avx2::longest_match_avx2;
-#[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
+#[cfg(all(feature = "x86_avx2", feature = "have_builtin_ctz"))]
 pub use crate::compare256_avx2::longest_match_slow_avx2;
 #[cfg(feature = "x86_avx2")]
 pub use crate::slide_hash_avx2::slide_hash_avx2;
@@ -43,11 +43,11 @@ pub use crate::adler32_avx512::adler32_avx512;
 pub use crate::adler32_avx512::adler32_copy_avx512;
 #[cfg(feature = "x86_avx512")]
 pub use crate::chunkset_avx512::{chunkmemset_safe_avx512, inflate_fast_avx512};
-#[cfg(all(feature = "x86_avx512", any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_pointer_width = "64"))))]
+#[cfg(all(feature = "x86_avx512", feature = "have_builtin_ctzll"))]
 pub use crate::compare256_avx512::compare256_avx512;
-#[cfg(all(feature = "x86_avx512", any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_pointer_width = "64"))))]
+#[cfg(all(feature = "x86_avx512", feature = "have_builtin_ctzll"))]
 pub use crate::compare256_avx512::longest_match_avx512;
-#[cfg(all(feature = "x86_avx512", any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_pointer_width = "64"))))]
+#[cfg(all(feature = "x86_avx512", feature = "have_builtin_ctzll"))]
 pub use crate::compare256_avx512::longest_match_slow_avx512;
 #[cfg(feature = "x86_avx512vnni")]
 pub use crate::adler32_avx512_vnni::adler32_avx512_vnni;
@@ -68,7 +68,7 @@ pub const native: crate::generic_functions::native_s = {
         ft.chunkmemset_safe = chunkmemset_safe_sse2;
         ft.inflate_fast = inflate_fast_sse2;
         ft.slide_hash = slide_hash_sse2;
-        #[cfg(any(feature = "have_builtin_ctz", target_env = "msvc"))]
+        #[cfg(feature = "have_builtin_ctz")]
         {
             ft.compare256 = compare256_sse2;
             ft.longest_match = longest_match_sse2;
@@ -109,7 +109,7 @@ pub const native: crate::generic_functions::native_s = {
         ft.chunkmemset_safe = chunkmemset_safe_avx2;
         ft.inflate_fast = inflate_fast_avx2;
         ft.slide_hash = slide_hash_avx2;
-        #[cfg(any(feature = "have_builtin_ctz", target_env = "msvc"))]
+        #[cfg(feature = "have_builtin_ctz")]
         {
             ft.compare256 = compare256_avx2;
             ft.longest_match = longest_match_avx2;
@@ -123,7 +123,7 @@ pub const native: crate::generic_functions::native_s = {
         ft.adler32_copy = adler32_copy_avx512;
         ft.chunkmemset_safe = chunkmemset_safe_avx512;
         ft.inflate_fast = inflate_fast_avx512;
-        #[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_pointer_width = "64")))]
+        #[cfg(feature = "have_builtin_ctzll")]
         {
             ft.compare256 = compare256_avx512;
             ft.longest_match = longest_match_avx512;

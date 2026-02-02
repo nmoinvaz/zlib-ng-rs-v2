@@ -71,19 +71,19 @@ TEST_COMPARE256!(_8, compare256_8, 1);
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
 TEST_COMPARE256!(_16, compare256_16, 1);
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
-#[cfg(any(feature = "have_builtin_ctz", target_env = "msvc"))]
+#[cfg(feature = "have_builtin_ctz")]
 TEST_COMPARE256!(_32, compare256_32, 1);
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
-#[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_pointer_width = "64")))]
+#[cfg(feature = "have_builtin_ctzll")]
 TEST_COMPARE256!(_64, compare256_64, 1);
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
-#[cfg(all(feature = "x86_sse2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
+#[cfg(all(feature = "x86_sse2", feature = "have_builtin_ctz"))]
 TEST_COMPARE256!(sse2, compare256_sse2, test_cpu_features.x86.has_sse2);
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
-#[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
+#[cfg(all(feature = "x86_avx2", feature = "have_builtin_ctz"))]
 TEST_COMPARE256!(avx2, compare256_avx2, test_cpu_features.x86.has_avx2);
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
-#[cfg(all(feature = "x86_avx512", any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_pointer_width = "64"))))]
+#[cfg(all(feature = "x86_avx512", feature = "have_builtin_ctzll"))]
 TEST_COMPARE256!(avx512, compare256_avx512, test_cpu_features.x86.has_avx512_common);
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
 #[cfg(all(feature = "arm_neon", feature = "have_builtin_ctzll"))]
