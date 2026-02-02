@@ -1,28 +1,31 @@
-/* This is not a general purpose replacement for __builtin_ctz. The function expects that value is != 0
- */
-#[cfg(target_env = "msvc")]
+/* Count trailing zeros (CTZ) functions with portable fallback.
+ *
+ * Predicate: Input must be non-zero. The result is undefined for zero input because
+ * BSF and TZCNT have different behavior for zero. TZCNT returns operand size for zero
+ * and BSF leaves destination undefined. */
+
 #[inline(always)]
-pub fn ctz(value: u32) -> u32 {
+pub fn zng_ctz32(value: u32) -> u32 {
     Assert!(value != 0, c"Invalid input value: 0");
-    value.trailing_zeros()
-}
-#[cfg(not(target_env = "msvc"))]
-#[inline(always)]
-pub fn ctz(value: u32) -> u32 {
     value.trailing_zeros()
 }
 
-/* This is not a general purpose replacement for __builtin_ctzll. The function expects that value is != 0
- */
-#[cfg(all(target_env = "msvc", target_pointer_width = "64"))]
 #[inline(always)]
-pub fn ctzll(value: u64) -> u32 {
+pub fn zng_ctz64(value: u64) -> u32 {
     Assert!(value != 0, c"Invalid input value: 0");
-    value.trailing_zeros()
-}
-#[cfg(not(target_env = "msvc"))]
-#[inline(always)]
-pub fn ctzll(value: u64) -> u32 {
+    #[cfg(all(target_env = "msvc", not(target_pointer_width = "64")))]
+    {
+        /* De Bruijn CTZ for 64-bit values */
+        static debruijn_ctz64: [u8; 64] = [
+            63, 0, 1, 52, 2, 6, 53, 26, 3, 37, 40, 7, 33, 54, 47, 27,
+            61, 4, 38, 45, 43, 41, 21, 8, 23, 34, 58, 55, 48, 17, 28, 10,
+            62, 51, 5, 25, 36, 39, 32, 46, 60, 44, 42, 20, 22, 57, 16, 9,
+            50, 24, 35, 31, 59, 19, 56, 15, 49, 30, 18, 14, 29, 13, 12, 11,
+        ];
+        let lsb: u64 = value & (!value).wrapping_add(1);
+        return debruijn_ctz64[(lsb.wrapping_mul(0x045FBAC7992A70DA) >> 58) as usize] as u32;
+    }
+    #[cfg(not(all(target_env = "msvc", not(target_pointer_width = "64"))))]
     value.trailing_zeros()
 }
 
