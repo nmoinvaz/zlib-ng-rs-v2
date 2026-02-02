@@ -6,12 +6,8 @@
 pub use crate::adler32_neon::{adler32_copy_neon, adler32_neon};
 #[cfg(feature = "arm_neon")]
 pub use crate::chunkset_neon::{chunkmemset_safe_neon, inflate_fast_neon};
-#[cfg(all(feature = "arm_neon", feature = "have_builtin_ctzll"))]
-pub use crate::compare256_neon::compare256_neon;
-#[cfg(all(feature = "arm_neon", feature = "have_builtin_ctzll"))]
-pub use crate::compare256_neon::longest_match_neon;
-#[cfg(all(feature = "arm_neon", feature = "have_builtin_ctzll"))]
-pub use crate::compare256_neon::longest_match_slow_neon;
+#[cfg(feature = "arm_neon")]
+pub use crate::compare256_neon::{compare256_neon, longest_match_neon, longest_match_slow_neon};
 #[cfg(feature = "arm_neon")]
 pub use crate::slide_hash_neon::slide_hash_neon;
 #[cfg(feature = "arm_crc32")]
@@ -36,14 +32,11 @@ pub const native: crate::generic_functions::native_s = {
         ft.adler32 = adler32_neon;
         ft.adler32_copy = adler32_copy_neon;
         ft.chunkmemset_safe = chunkmemset_safe_neon;
+        ft.compare256 = compare256_neon;
         ft.inflate_fast = inflate_fast_neon;
+        ft.longest_match = longest_match_neon;
+        ft.longest_match_slow = longest_match_slow_neon;
         ft.slide_hash = slide_hash_neon;
-        #[cfg(feature = "have_builtin_ctzll")]
-        {
-            ft.compare256 = compare256_neon;
-            ft.longest_match = longest_match_neon;
-            ft.longest_match_slow = longest_match_slow_neon;
-        }
     }
     // ARM - CRC32
     #[cfg(all(feature = "arm_crc32", target_feature = "crc"))]

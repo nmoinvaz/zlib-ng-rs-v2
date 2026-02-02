@@ -3,60 +3,44 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-#[cfg(feature = "have_builtin_ctz")]
-use crate::fallback_builtins::zng_ctz32;
-#[cfg(feature = "have_builtin_ctzll")]
 use crate::fallback_builtins::zng_ctz64;
 use crate::zmemory::*;
 
 pub type compare256_rle_func = unsafe fn(src0: *const u8, src1: *const u8) -> u32;
 
-/* 8-bit integer comparison */
+/* 8-bit RLE comparison for hardware without unaligned loads */
 #[inline]
 pub unsafe fn compare256_rle_8(src0: *const u8, mut src1: *const u8) -> u32 {
     let mut len: u32 = 0;
+    let val: u8 = *src0;
 
     loop {
-        if *src0 != *src1 {
+        if val != *src1 {
             return len;
         }
-        src1 = src1.add(1);
-        len += 1;
-        if *src0 != *src1 {
-            return len;
+        if val != *src1.add(1) {
+            return len + 1;
         }
-        src1 = src1.add(1);
-        len += 1;
-        if *src0 != *src1 {
-            return len;
+        if val != *src1.add(2) {
+            return len + 2;
         }
-        src1 = src1.add(1);
-        len += 1;
-        if *src0 != *src1 {
-            return len;
+        if val != *src1.add(3) {
+            return len + 3;
         }
-        src1 = src1.add(1);
-        len += 1;
-        if *src0 != *src1 {
-            return len;
+        if val != *src1.add(4) {
+            return len + 4;
         }
-        src1 = src1.add(1);
-        len += 1;
-        if *src0 != *src1 {
-            return len;
+        if val != *src1.add(5) {
+            return len + 5;
         }
-        src1 = src1.add(1);
-        len += 1;
-        if *src0 != *src1 {
-            return len;
+        if val != *src1.add(6) {
+            return len + 6;
         }
-        src1 = src1.add(1);
-        len += 1;
-        if *src0 != *src1 {
-            return len;
+        if val != *src1.add(7) {
+            return len + 7;
         }
-        src1 = src1.add(1);
-        len += 1;
+        src1 = src1.add(8);
+        len += 8;
         if len >= 256 {
             break;
         }
@@ -65,89 +49,23 @@ pub unsafe fn compare256_rle_8(src0: *const u8, mut src1: *const u8) -> u32 {
     256
 }
 
-/* 16-bit integer comparison */
-#[inline]
-pub unsafe fn compare256_rle_16(src0: *const u8, mut src1: *const u8) -> u32 {
-    let mut len: u32 = 0;
-    let src0_cmp: u16;
-
-    src0_cmp = zng_memread_2(src0);
-
-    loop {
-        if src0_cmp != zng_memread_2(src1) {
-            return len + (*src0 == *src1) as u32;
-        }
-        src1 = src1.add(2);
-        len += 2;
-        if src0_cmp != zng_memread_2(src1) {
-            return len + (*src0 == *src1) as u32;
-        }
-        src1 = src1.add(2);
-        len += 2;
-        if src0_cmp != zng_memread_2(src1) {
-            return len + (*src0 == *src1) as u32;
-        }
-        src1 = src1.add(2);
-        len += 2;
-        if src0_cmp != zng_memread_2(src1) {
-            return len + (*src0 == *src1) as u32;
-        }
-        src1 = src1.add(2);
-        len += 2;
-        if len >= 256 {
-            break;
-        }
-    }
-
-    256
-}
-
-/* 32-bit integer comparison */
-#[cfg(feature = "have_builtin_ctz")]
-#[inline]
-pub unsafe fn compare256_rle_32(src0: *const u8, mut src1: *const u8) -> u32 {
-    let sv: u32;
-    let mut len: u32 = 0;
-    let src0_cmp: u16;
-
-    src0_cmp = zng_memread_2(src0);
-    sv = ((src0_cmp as u32) << 16) | src0_cmp as u32;
-
-    loop {
-        let mv: u32 = zng_memread_4(src1);
-
-        let diff: u32 = sv ^ mv;
-        if diff != 0 {
-            return len + zng_ctz32(Z_U32_TO_LE!(diff)) / 8;
-        }
-
-        src1 = src1.add(4);
-        len += 4;
-        if len >= 256 {
-            break;
-        }
-    }
-
-    256
-}
-
-/* 64-bit integer comparison */
-#[cfg(feature = "have_builtin_ctzll")]
+/* 64-bit RLE comparison for hardware with unaligned loads */
 #[inline]
 pub unsafe fn compare256_rle_64(src0: *const u8, mut src1: *const u8) -> u32 {
     let src0_cmp32: u32;
     let mut len: u32 = 0;
     let src0_cmp: u16;
     let sv: u64;
+    let mut mv: u64;
+    let mut diff: u64;
 
     src0_cmp = zng_memread_2(src0);
     src0_cmp32 = ((src0_cmp as u32) << 16) | src0_cmp as u32;
     sv = ((src0_cmp32 as u64) << 32) | src0_cmp32 as u64;
 
     loop {
-        let mv: u64 = zng_memread_8(src1);
-
-        let diff: u64 = sv ^ mv;
+        mv = zng_memread_8(src1);
+        diff = sv ^ mv;
         if diff != 0 {
             return len + zng_ctz64(Z_U64_TO_LE!(diff)) / 8;
         }
