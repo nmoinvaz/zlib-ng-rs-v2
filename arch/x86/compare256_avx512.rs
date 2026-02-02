@@ -5,7 +5,7 @@
  */
 
 use crate::deflate::*;
-use crate::fallback_builtins::{ctz, ctzll};
+use crate::fallback_builtins::{zng_ctz32, zng_ctz64};
 use crate::match_tpl::*;
 use crate::zmemory::*;
 use crate::zutil::*;
@@ -36,8 +36,7 @@ unsafe fn compare256_avx512_static(src0: *const u8, src1: *const u8) -> u32 {
     xmm_src1_0 = _mm_loadu_si128(src1 as *const __m128i);
     mask_0 = _mm_cmpeq_epu8_mask(xmm_src0_0, xmm_src1_0) as u32; // zero-extended to use ctz
     if mask_0 != 0x0000FFFF {
-        let match_byte: u32 = ctz(!mask_0) as u32; /* Invert bits so identical = 0 */
-        return match_byte;
+        return zng_ctz32(!mask_0); /* Invert bits so identical = 0 */
     }
 
     // 64 bytes
@@ -45,8 +44,7 @@ unsafe fn compare256_avx512_static(src0: *const u8, src1: *const u8) -> u32 {
     zmm_src1_1 = _mm512_loadu_si512(src1.add(16) as *const __m512i);
     mask_1 = _mm512_cmpeq_epu8_mask(zmm_src0_1, zmm_src1_1);
     if mask_1 != 0xFFFFFFFFFFFFFFFF {
-        let match_byte: u32 = ctzll(!mask_1) as u32;
-        return 16 + match_byte;
+        return 16 + zng_ctz64(!mask_1);
     }
 
     // 64 bytes
@@ -54,8 +52,7 @@ unsafe fn compare256_avx512_static(src0: *const u8, src1: *const u8) -> u32 {
     zmm_src1_2 = _mm512_loadu_si512(src1.add(80) as *const __m512i);
     mask_2 = _mm512_cmpeq_epu8_mask(zmm_src0_2, zmm_src1_2);
     if mask_2 != 0xFFFFFFFFFFFFFFFF {
-        let match_byte: u32 = ctzll(!mask_2) as u32;
-        return 80 + match_byte;
+        return 80 + zng_ctz64(!mask_2);
     }
 
     // 64 bytes
@@ -63,8 +60,7 @@ unsafe fn compare256_avx512_static(src0: *const u8, src1: *const u8) -> u32 {
     zmm_src1_3 = _mm512_loadu_si512(src1.add(144) as *const __m512i);
     mask_3 = _mm512_cmpeq_epu8_mask(zmm_src0_3, zmm_src1_3);
     if mask_3 != 0xFFFFFFFFFFFFFFFF {
-        let match_byte: u32 = ctzll(!mask_3) as u32;
-        return 144 + match_byte;
+        return 144 + zng_ctz64(!mask_3);
     }
 
     // 64 bytes (overlaps the previous 16 bytes for fast tail processing)
@@ -72,8 +68,7 @@ unsafe fn compare256_avx512_static(src0: *const u8, src1: *const u8) -> u32 {
     zmm_src1_4 = _mm512_loadu_si512(src1.add(192) as *const __m512i);
     mask_4 = _mm512_cmpeq_epu8_mask(zmm_src0_4, zmm_src1_4);
     if mask_4 != 0xFFFFFFFFFFFFFFFF {
-        let match_byte: u32 = ctzll(!mask_4) as u32;
-        return 192 + match_byte;
+        return 192 + zng_ctz64(!mask_4);
     }
 
     256

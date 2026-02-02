@@ -145,7 +145,7 @@ unsafe fn init_functable() -> c_int {
         ft.adler32_copy = adler32_copy_c;
         ft.crc32 = crc32_braid;
         ft.crc32_copy = crc32_copy_braid;
-        #[cfg(not(any(feature = "have_builtin_ctz", target_env = "msvc")))]
+        #[cfg(not(feature = "have_builtin_ctz"))]
         {
             ft.longest_match = longest_match_c;
             ft.longest_match_slow = longest_match_slow_c;
@@ -184,7 +184,7 @@ unsafe fn init_functable() -> c_int {
         ft.crc32_copy = crc32_copy_chorba_sse2;
         ft.inflate_fast = inflate_fast_sse2;
         ft.slide_hash = slide_hash_sse2;
-        #[cfg(any(feature = "have_builtin_ctz", target_env = "msvc"))]
+        #[cfg(feature = "have_builtin_ctz")]
         {
             ft.compare256 = compare256_sse2;
             ft.longest_match = longest_match_sse2;
@@ -230,7 +230,7 @@ unsafe fn init_functable() -> c_int {
         ft.chunkmemset_safe = chunkmemset_safe_avx2;
         ft.inflate_fast = inflate_fast_avx2;
         ft.slide_hash = slide_hash_avx2;
-        #[cfg(any(feature = "have_builtin_ctz", target_env = "msvc"))]
+        #[cfg(feature = "have_builtin_ctz")]
         {
             ft.compare256 = compare256_avx2;
             ft.longest_match = longest_match_avx2;
@@ -244,7 +244,7 @@ unsafe fn init_functable() -> c_int {
         ft.adler32_copy = adler32_copy_avx512;
         ft.chunkmemset_safe = chunkmemset_safe_avx512;
         ft.inflate_fast = inflate_fast_avx512;
-        #[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_pointer_width = "64")))]
+        #[cfg(feature = "have_builtin_ctzll")]
         {
             ft.compare256 = compare256_avx512;
             ft.longest_match = longest_match_avx512;

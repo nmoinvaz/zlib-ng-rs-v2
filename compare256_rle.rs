@@ -3,10 +3,10 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-#[cfg(any(feature = "have_builtin_ctz", target_env = "msvc"))]
-use crate::fallback_builtins::ctz;
-#[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_pointer_width = "64")))]
-use crate::fallback_builtins::ctzll;
+#[cfg(feature = "have_builtin_ctz")]
+use crate::fallback_builtins::zng_ctz32;
+#[cfg(feature = "have_builtin_ctzll")]
+use crate::fallback_builtins::zng_ctz64;
 use crate::zmemory::*;
 
 pub type compare256_rle_func = unsafe fn(src0: *const u8, src1: *const u8) -> u32;
@@ -103,7 +103,7 @@ pub unsafe fn compare256_rle_16(src0: *const u8, mut src1: *const u8) -> u32 {
 }
 
 /* 32-bit integer comparison */
-#[cfg(any(feature = "have_builtin_ctz", target_env = "msvc"))]
+#[cfg(feature = "have_builtin_ctz")]
 #[inline]
 pub unsafe fn compare256_rle_32(src0: *const u8, mut src1: *const u8) -> u32 {
     let sv: u32;
@@ -118,8 +118,7 @@ pub unsafe fn compare256_rle_32(src0: *const u8, mut src1: *const u8) -> u32 {
 
         let diff: u32 = sv ^ mv;
         if diff != 0 {
-            let match_byte: u32 = if cfg!(target_endian = "little") { ctz(diff) / 8 } else { diff.leading_zeros() / 8 };
-            return len + match_byte;
+            return len + zng_ctz32(Z_U32_TO_LE!(diff)) / 8;
         }
 
         src1 = src1.add(4);
@@ -133,7 +132,7 @@ pub unsafe fn compare256_rle_32(src0: *const u8, mut src1: *const u8) -> u32 {
 }
 
 /* 64-bit integer comparison */
-#[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_pointer_width = "64")))]
+#[cfg(feature = "have_builtin_ctzll")]
 #[inline]
 pub unsafe fn compare256_rle_64(src0: *const u8, mut src1: *const u8) -> u32 {
     let src0_cmp32: u32;
@@ -150,8 +149,7 @@ pub unsafe fn compare256_rle_64(src0: *const u8, mut src1: *const u8) -> u32 {
 
         let diff: u64 = sv ^ mv;
         if diff != 0 {
-            let match_byte: u64 = if cfg!(target_endian = "little") { ctzll(diff) as u64 / 8 } else { diff.leading_zeros() as u64 / 8 };
-            return len + match_byte as u32;
+            return len + zng_ctz64(Z_U64_TO_LE!(diff)) / 8;
         }
 
         src1 = src1.add(8);
