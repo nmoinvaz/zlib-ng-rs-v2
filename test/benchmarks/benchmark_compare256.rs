@@ -10,8 +10,6 @@ use crate::{Benchmark, Fixture, State};
 use std::ffi::c_void;
 use std::hint::black_box;
 use z::arch_functions::*;
-#[cfg(not(feature = "disable_runtime_cpu_detection"))]
-use z::compare256_p::*;
 #[allow(unused_imports)]
 use z::zbuild::*;
 
@@ -84,27 +82,25 @@ pub fn register(list: &mut Vec<Benchmark>) {
     BENCHMARK_COMPARE256!(list, native, z::arch_functions::native.compare256, 1);
     #[cfg(not(feature = "disable_runtime_cpu_detection"))]
     {
+        #[cfg(feature = "with_all_fallbacks")]
         BENCHMARK_COMPARE256!(list, _8, compare256_8, 1);
-        BENCHMARK_COMPARE256!(list, _16, compare256_16, 1);
-        #[cfg(feature = "have_builtin_ctz")]
-        BENCHMARK_COMPARE256!(list, _32, compare256_32, 1);
-        #[cfg(feature = "have_builtin_ctzll")]
+        #[cfg(feature = "with_all_fallbacks")]
         BENCHMARK_COMPARE256!(list, _64, compare256_64, 1);
-        #[cfg(all(feature = "x86_sse2", feature = "have_builtin_ctz"))]
+        #[cfg(feature = "x86_sse2")]
         BENCHMARK_COMPARE256!(list, sse2, compare256_sse2, test_cpu_features.x86.has_sse2);
-        #[cfg(all(feature = "x86_avx2", feature = "have_builtin_ctz"))]
+        #[cfg(feature = "x86_avx2")]
         BENCHMARK_COMPARE256!(list, avx2, compare256_avx2, test_cpu_features.x86.has_avx2);
-        #[cfg(all(feature = "x86_avx512", feature = "have_builtin_ctzll"))]
+        #[cfg(feature = "x86_avx512")]
         BENCHMARK_COMPARE256!(list, avx512, compare256_avx512, test_cpu_features.x86.has_avx512_common);
-        #[cfg(all(feature = "arm_neon", feature = "have_builtin_ctzll"))]
+        #[cfg(feature = "arm_neon")]
         BENCHMARK_COMPARE256!(list, neon, compare256_neon, test_cpu_features.arm.has_neon);
         #[cfg(feature = "power9")]
         BENCHMARK_COMPARE256!(list, power9, compare256_power9, test_cpu_features.power.has_arch_3_00);
         #[cfg(feature = "riscv_rvv")]
         BENCHMARK_COMPARE256!(list, rvv, compare256_rvv, test_cpu_features.riscv.has_rvv);
-        #[cfg(all(feature = "loongarch_lsx", feature = "have_builtin_ctz"))]
+        #[cfg(feature = "loongarch_lsx")]
         BENCHMARK_COMPARE256!(list, lsx, compare256_lsx, test_cpu_features.loongarch.has_lsx);
-        #[cfg(all(feature = "loongarch_lasx", feature = "have_builtin_ctz"))]
+        #[cfg(feature = "loongarch_lasx")]
         BENCHMARK_COMPARE256!(list, lasx, compare256_lasx, test_cpu_features.loongarch.has_lasx);
     }
 }

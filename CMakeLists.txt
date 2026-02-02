@@ -679,7 +679,6 @@ set(ZLIB_PUBLIC_HDRS
 )
 set(ZLIB_PRIVATE_HDRS
     arch/generic/chunk_permute_table.rs
-    arch/generic/compare256_p.rs
     arch/generic/generic_functions.rs
     adler32_p.rs
     arch_functions.rs
