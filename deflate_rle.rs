@@ -14,15 +14,7 @@ use core::ffi::{c_int, c_uchar};
 
 #[inline]
 unsafe fn compare256_rle(src0: *const u8, src1: *const u8) -> u32 {
-    if OPTIMAL_CMP == 8 {
-        return compare256_rle_8(src0, src1);
-    }
-    #[cfg(feature = "have_builtin_ctzll")]
-    return compare256_rle_64(src0, src1);
-    #[cfg(all(feature = "have_builtin_ctz", not(feature = "have_builtin_ctzll")))]
-    return compare256_rle_32(src0, src1);
-    #[cfg(not(any(feature = "have_builtin_ctz", feature = "have_builtin_ctzll")))]
-    compare256_rle_16(src0, src1)
+    if OPTIMAL_CMP == 8 { compare256_rle_8(src0, src1) } else { compare256_rle_64(src0, src1) }
 }
 
 /* ===========================================================================

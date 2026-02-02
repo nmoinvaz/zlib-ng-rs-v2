@@ -19,6 +19,8 @@ pub use crate::adler32_c::{adler32_c, adler32_copy_c};
 
 pub use crate::chunkset_c::chunkmemset_safe_c;
 
+#[cfg(feature = "with_all_fallbacks")]
+pub use crate::compare256_c::{compare256_64, compare256_8};
 pub use crate::compare256_c::compare256_c;
 
 pub use crate::crc32_braid_c::{crc32_braid, crc32_copy_braid};

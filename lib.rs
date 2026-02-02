@@ -105,25 +105,23 @@ mod chunkset_sse2;
 #[path = "arch/x86/chunkset_ssse3.rs"]
 mod chunkset_ssse3;
 mod chunkset_tpl;
-#[cfg(all(feature = "x86_avx2", feature = "have_builtin_ctz"))]
+#[cfg(feature = "x86_avx2")]
 #[path = "arch/x86/compare256_avx2.rs"]
 mod compare256_avx2;
-#[cfg(all(feature = "x86_avx512", feature = "have_builtin_ctzll"))]
+#[cfg(feature = "x86_avx512")]
 #[path = "arch/x86/compare256_avx512.rs"]
 mod compare256_avx512;
 #[path = "arch/generic/compare256_c.rs"]
 mod compare256_c;
-#[cfg(all(feature = "loongarch_lasx", feature = "have_builtin_ctz"))]
+#[cfg(feature = "loongarch_lasx")]
 #[path = "arch/loongarch/compare256_lasx.rs"]
 mod compare256_lasx;
-#[cfg(all(feature = "loongarch_lsx", feature = "have_builtin_ctz"))]
+#[cfg(feature = "loongarch_lsx")]
 #[path = "arch/loongarch/compare256_lsx.rs"]
 mod compare256_lsx;
-#[cfg(all(feature = "arm_neon", feature = "have_builtin_ctzll"))]
+#[cfg(feature = "arm_neon")]
 #[path = "arch/arm/compare256_neon.rs"]
 mod compare256_neon;
-#[path = "arch/generic/compare256_p.rs"]
-pub mod compare256_p;
 #[cfg(feature = "power9")]
 #[path = "arch/power/compare256_power9.rs"]
 mod compare256_power9;
@@ -131,7 +129,7 @@ pub mod compare256_rle;
 #[cfg(feature = "riscv_rvv")]
 #[path = "arch/riscv/compare256_rvv.rs"]
 mod compare256_rvv;
-#[cfg(all(feature = "x86_sse2", feature = "have_builtin_ctz"))]
+#[cfg(feature = "x86_sse2")]
 #[path = "arch/x86/compare256_sse2.rs"]
 mod compare256_sse2;
 mod compress;

@@ -12,7 +12,7 @@ pub use crate::crc32_la::{crc32_loongarch64, crc32_copy_loongarch64};
 pub use crate::adler32_lsx::{adler32_copy_lsx, adler32_lsx};
 #[cfg(feature = "loongarch_lsx")]
 pub use crate::chunkset_lsx::{chunkmemset_safe_lsx, inflate_fast_lsx};
-#[cfg(all(feature = "loongarch_lsx", feature = "have_builtin_ctz"))]
+#[cfg(feature = "loongarch_lsx")]
 pub use crate::compare256_lsx::{compare256_lsx, longest_match_lsx, longest_match_slow_lsx};
 #[cfg(feature = "loongarch_lsx")]
 pub use crate::slide_hash_lsx::slide_hash_lsx;
@@ -21,7 +21,7 @@ pub use crate::slide_hash_lsx::slide_hash_lsx;
 pub use crate::adler32_lasx::{adler32_copy_lasx, adler32_lasx};
 #[cfg(feature = "loongarch_lasx")]
 pub use crate::chunkset_lasx::{chunkmemset_safe_lasx, inflate_fast_lasx};
-#[cfg(all(feature = "loongarch_lasx", feature = "have_builtin_ctz"))]
+#[cfg(feature = "loongarch_lasx")]
 pub use crate::compare256_lasx::{compare256_lasx, longest_match_lasx, longest_match_slow_lasx};
 #[cfg(feature = "loongarch_lasx")]
 pub use crate::slide_hash_lasx::slide_hash_lasx;
@@ -40,29 +40,23 @@ pub const native: crate::generic_functions::native_s = {
     {
         ft.adler32 = adler32_lsx;
         ft.adler32_copy = adler32_copy_lsx;
-        ft.slide_hash = slide_hash_lsx;
-        #[cfg(feature = "have_builtin_ctz")]
-        {
-            ft.compare256 = compare256_lsx;
-            ft.longest_match = longest_match_lsx;
-            ft.longest_match_slow = longest_match_slow_lsx;
-        }
         ft.chunkmemset_safe = chunkmemset_safe_lsx;
+        ft.compare256 = compare256_lsx;
         ft.inflate_fast = inflate_fast_lsx;
+        ft.longest_match = longest_match_lsx;
+        ft.longest_match_slow = longest_match_slow_lsx;
+        ft.slide_hash = slide_hash_lsx;
     }
     #[cfg(all(feature = "loongarch_lasx", target_feature = "lasx"))]
     {
         ft.adler32 = adler32_lasx;
         ft.adler32_copy = adler32_copy_lasx;
-        ft.slide_hash = slide_hash_lasx;
-        #[cfg(feature = "have_builtin_ctz")]
-        {
-            ft.compare256 = compare256_lasx;
-            ft.longest_match = longest_match_lasx;
-            ft.longest_match_slow = longest_match_slow_lasx;
-        }
         ft.chunkmemset_safe = chunkmemset_safe_lasx;
+        ft.compare256 = compare256_lasx;
         ft.inflate_fast = inflate_fast_lasx;
+        ft.longest_match = longest_match_lasx;
+        ft.longest_match_slow = longest_match_slow_lasx;
+        ft.slide_hash = slide_hash_lasx;
     }
     ft
 };
