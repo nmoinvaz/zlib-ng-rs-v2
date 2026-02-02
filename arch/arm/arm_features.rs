@@ -64,6 +64,10 @@ const PF_ARM_V8_CRC32_INSTRUCTIONS_AVAILABLE: u32 = 31;
 const PF_ARM_SHA3_INSTRUCTIONS_AVAILABLE: u32 = 64;
 
 unsafe fn arm_has_crc32() -> c_int {
+    /* Compile-time check */
+    if cfg!(target_feature = "crc") {
+        return 1;
+    }
     #[allow(unused_mut)]
     let mut has_crc32: c_int = 0;
     #[cfg(all(any(target_os = "linux", target_os = "android"), target_arch = "aarch64"))]
@@ -97,14 +101,14 @@ unsafe fn arm_has_crc32() -> c_int {
     {
         has_crc32 = IsProcessorFeaturePresent(PF_ARM_V8_CRC32_INSTRUCTIONS_AVAILABLE);
     }
-    #[cfg(all(feature = "arm_nocheck_crc32", not(any(target_os = "linux", target_os = "android", target_os = "freebsd", target_os = "openbsd", target_vendor = "apple", windows))))]
-    {
-        has_crc32 = 1;
-    }
     has_crc32
 }
 
 unsafe fn arm_has_pmull() -> c_int {
+    /* Compile-time check */
+    if cfg!(target_feature = "aes") {
+        return 1;
+    }
     #[allow(unused_mut)]
     let mut has_pmull: c_int = 0;
     #[cfg(all(any(target_os = "linux", target_os = "android"), target_arch = "aarch64"))]
@@ -129,15 +133,14 @@ unsafe fn arm_has_pmull() -> c_int {
     {
         has_pmull = IsProcessorFeaturePresent(PF_ARM_V8_CRYPTO_INSTRUCTIONS_AVAILABLE);
     }
-    /* Compile-time check */
-    #[cfg(all(target_feature = "aes", not(any(target_os = "linux", target_os = "android", target_os = "freebsd", target_os = "openbsd", target_vendor = "apple", windows))))]
-    {
-        has_pmull = 1;
-    }
     has_pmull
 }
 
 unsafe fn arm_has_eor3() -> c_int {
+    /* Compile-time check */
+    if cfg!(target_feature = "sha3") {
+        return 1;
+    }
     #[allow(unused_mut)]
     let mut has_eor3: c_int = 0;
     #[cfg(all(any(target_os = "linux", target_os = "android"), target_arch = "aarch64"))]
@@ -168,11 +171,6 @@ unsafe fn arm_has_eor3() -> c_int {
     {
         has_eor3 = IsProcessorFeaturePresent(PF_ARM_SHA3_INSTRUCTIONS_AVAILABLE);
     }
-    /* Compile-time check */
-    #[cfg(all(target_feature = "sha3", not(any(target_os = "linux", target_os = "android", target_os = "freebsd", target_os = "openbsd", target_vendor = "apple", windows))))]
-    {
-        has_eor3 = 1;
-    }
     has_eor3
 }
 
@@ -180,6 +178,10 @@ unsafe fn arm_has_eor3() -> c_int {
 #[cfg(not(any(target_arch = "aarch64", target_arch = "arm64ec")))]
 #[inline]
 unsafe fn arm_has_neon() -> c_int {
+    /* Compile-time check */
+    if cfg!(target_feature = "neon") {
+        return 1;
+    }
     #[allow(unused_mut)]
     let mut has_neon: c_int = 0;
     #[cfg(any(target_os = "linux", target_os = "android"))]
@@ -203,11 +205,6 @@ unsafe fn arm_has_neon() -> c_int {
     {
         has_neon = 1; /* Always supported */
     }
-
-    #[cfg(feature = "arm_nocheck_neon")]
-    {
-        has_neon = 1;
-    }
     has_neon
 }
 
@@ -215,6 +212,10 @@ unsafe fn arm_has_neon() -> c_int {
 #[cfg(not(any(target_arch = "aarch64", target_arch = "arm64ec")))]
 #[inline]
 unsafe fn arm_has_simd() -> c_int {
+    /* Compile-time check for ARMv6 SIMD */
+    if cfg!(all(target_feature = "v6", target_feature = "dsp")) {
+        return 1;
+    }
     #[allow(unused_mut)]
     let mut has_simd: c_int = 0;
     #[cfg(any(target_os = "linux", target_os = "android"))]
@@ -226,10 +227,6 @@ unsafe fn arm_has_simd() -> c_int {
                 platform.starts_with(b"v7l") ||
                 platform.starts_with(b"v8l")) as c_int;
         }
-    }
-    #[cfg(all(feature = "arm_nocheck_simd", not(any(target_os = "linux", target_os = "android"))))]
-    {
-        has_simd = 1;
     }
     has_simd
 }
