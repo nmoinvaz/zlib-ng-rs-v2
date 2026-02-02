@@ -5,7 +5,7 @@
  */
 
 use crate::deflate::*;
-use crate::fallback_builtins::ctz;
+use crate::fallback_builtins::zng_ctz32;
 use crate::lasxintrin_ext::*;
 use crate::match_tpl::*;
 use crate::zmemory::*;
@@ -41,8 +41,7 @@ unsafe fn compare256_lasx_static(mut src0: *const u8, mut src1: *const u8) -> u3
     loop {
         let mut mask: c_uint = cmp_mask(src0, src1);
         if mask != 0xFFFFFFFF {
-            let match_byte: u32 = ctz(!mask) as u32; /* Invert bits so identical = 0 */
-            return len + match_byte;
+            return len + zng_ctz32(!mask); /* Invert bits so identical = 0 */
         }
 
         src0 = src0.add(32);
@@ -51,8 +50,7 @@ unsafe fn compare256_lasx_static(mut src0: *const u8, mut src1: *const u8) -> u3
 
         mask = cmp_mask(src0, src1);
         if mask != 0xFFFFFFFF {
-            let match_byte: u32 = ctz(!mask) as u32;
-            return len + match_byte;
+            return len + zng_ctz32(!mask);
         }
 
         src0 = src0.add(32);

@@ -105,10 +105,10 @@ mod chunkset_sse2;
 #[path = "arch/x86/chunkset_ssse3.rs"]
 mod chunkset_ssse3;
 mod chunkset_tpl;
-#[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
+#[cfg(all(feature = "x86_avx2", feature = "have_builtin_ctz"))]
 #[path = "arch/x86/compare256_avx2.rs"]
 mod compare256_avx2;
-#[cfg(all(feature = "x86_avx512", any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_pointer_width = "64"))))]
+#[cfg(all(feature = "x86_avx512", feature = "have_builtin_ctzll"))]
 #[path = "arch/x86/compare256_avx512.rs"]
 mod compare256_avx512;
 #[path = "arch/generic/compare256_c.rs"]
@@ -131,7 +131,7 @@ pub mod compare256_rle;
 #[cfg(feature = "riscv_rvv")]
 #[path = "arch/riscv/compare256_rvv.rs"]
 mod compare256_rvv;
-#[cfg(all(feature = "x86_sse2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
+#[cfg(all(feature = "x86_sse2", feature = "have_builtin_ctz"))]
 #[path = "arch/x86/compare256_sse2.rs"]
 mod compare256_sse2;
 mod compress;

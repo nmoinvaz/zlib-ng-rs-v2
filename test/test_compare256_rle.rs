@@ -53,7 +53,7 @@ macro_rules! TEST_COMPARE256_RLE {
 
 TEST_COMPARE256_RLE!(_8, compare256_rle_8, 1);
 TEST_COMPARE256_RLE!(_16, compare256_rle_16, 1);
-#[cfg(any(feature = "have_builtin_ctz", target_env = "msvc"))]
+#[cfg(feature = "have_builtin_ctz")]
 TEST_COMPARE256_RLE!(_32, compare256_rle_32, 1);
-#[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_pointer_width = "64")))]
+#[cfg(feature = "have_builtin_ctzll")]
 TEST_COMPARE256_RLE!(_64, compare256_rle_64, 1);

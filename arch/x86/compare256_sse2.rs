@@ -4,7 +4,7 @@
  */
 
 use crate::deflate::*;
-use crate::fallback_builtins::ctz;
+use crate::fallback_builtins::zng_ctz32;
 use crate::match_tpl::*;
 use crate::zmemory::*;
 use crate::zutil::*;
@@ -30,8 +30,7 @@ unsafe fn compare256_sse2_static(mut src0: *const u8, mut src1: *const u8) -> u3
     /* Compiler _may_ turn this branch into a ptest + movemask,
      * since a lot of those uops are shared and fused */
     if mask != 0xFFFF {
-        let match_byte: u32 = ctz(!mask) as u32;
-        return match_byte;
+        return zng_ctz32(!mask);
     }
 
     let last0: *const u8 = src0.add(240);
@@ -54,8 +53,7 @@ unsafe fn compare256_sse2_static(mut src0: *const u8, mut src1: *const u8) -> u3
         /* Compiler _may_ turn this branch into a ptest + movemask,
          * since a lot of those uops are shared and fused */
         if mask != 0xFFFF {
-            let match_byte: u32 = ctz(!mask) as u32;
-            return len + match_byte;
+            return len + zng_ctz32(!mask);
         }
 
         len += 16;
@@ -71,8 +69,7 @@ unsafe fn compare256_sse2_static(mut src0: *const u8, mut src1: *const u8) -> u3
         mask = _mm_movemask_epi8(xmm_cmp) as c_uint;
 
         if mask != 0xFFFF {
-            let match_byte: u32 = ctz(!mask) as u32;
-            return 240 + match_byte;
+            return 240 + zng_ctz32(!mask);
         }
     }
 
