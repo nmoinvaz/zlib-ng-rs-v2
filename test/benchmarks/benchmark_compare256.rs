@@ -86,15 +86,15 @@ pub fn register(list: &mut Vec<Benchmark>) {
     {
         BENCHMARK_COMPARE256!(list, _8, compare256_8, 1);
         BENCHMARK_COMPARE256!(list, _16, compare256_16, 1);
-        #[cfg(any(feature = "have_builtin_ctz", target_env = "msvc"))]
+        #[cfg(feature = "have_builtin_ctz")]
         BENCHMARK_COMPARE256!(list, _32, compare256_32, 1);
-        #[cfg(any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_pointer_width = "64")))]
+        #[cfg(feature = "have_builtin_ctzll")]
         BENCHMARK_COMPARE256!(list, _64, compare256_64, 1);
-        #[cfg(all(feature = "x86_sse2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
+        #[cfg(all(feature = "x86_sse2", feature = "have_builtin_ctz"))]
         BENCHMARK_COMPARE256!(list, sse2, compare256_sse2, test_cpu_features.x86.has_sse2);
-        #[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
+        #[cfg(all(feature = "x86_avx2", feature = "have_builtin_ctz"))]
         BENCHMARK_COMPARE256!(list, avx2, compare256_avx2, test_cpu_features.x86.has_avx2);
-        #[cfg(all(feature = "x86_avx512", any(feature = "have_builtin_ctzll", all(target_env = "msvc", target_pointer_width = "64"))))]
+        #[cfg(all(feature = "x86_avx512", feature = "have_builtin_ctzll"))]
         BENCHMARK_COMPARE256!(list, avx512, compare256_avx512, test_cpu_features.x86.has_avx512_common);
         #[cfg(all(feature = "arm_neon", feature = "have_builtin_ctzll"))]
         BENCHMARK_COMPARE256!(list, neon, compare256_neon, test_cpu_features.arm.has_neon);
