@@ -59,6 +59,7 @@ pub const native: crate::generic_functions::native_s = {
         ft.longest_match = longest_match_sse2;
         ft.longest_match_slow = longest_match_slow_sse2;
         ft.crc32 = crc32_chorba_sse2;
+        ft.crc32_copy = crc32_copy_chorba_sse2;
         ft.slide_hash = slide_hash_sse2;
     }
     // X86 - SSSE3
