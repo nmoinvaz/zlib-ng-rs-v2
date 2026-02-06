@@ -66,16 +66,16 @@ pub unsafe fn chorba_small_nondestructive_sse2(mut crc: u32, input: *const u64, 
         uint64_t chorba8 = input[i / sizeof(uint64_t) + 7];
         */
 
-        let inputPtr: *const u64 = input.add(i / size_of::<u64>());
-        let mut inputPtr128: *const __m128i = inputPtr as *const __m128i;
-        let mut chorba12: __m128i = _mm_load_si128(inputPtr128);
-        inputPtr128 = inputPtr128.add(1);
-        let mut chorba34: __m128i = _mm_load_si128(inputPtr128);
-        inputPtr128 = inputPtr128.add(1);
-        let mut chorba56: __m128i = _mm_load_si128(inputPtr128);
-        inputPtr128 = inputPtr128.add(1);
-        let mut chorba78: __m128i = _mm_load_si128(inputPtr128);
-        inputPtr128 = inputPtr128.add(1);
+        let input_ptr: *const u64 = input.add(i / size_of::<u64>());
+        let mut input_ptr_128: *const __m128i = input_ptr as *const __m128i;
+        let mut chorba12: __m128i = _mm_load_si128(input_ptr_128);
+        input_ptr_128 = input_ptr_128.add(1);
+        let mut chorba34: __m128i = _mm_load_si128(input_ptr_128);
+        input_ptr_128 = input_ptr_128.add(1);
+        let mut chorba56: __m128i = _mm_load_si128(input_ptr_128);
+        input_ptr_128 = input_ptr_128.add(1);
+        let mut chorba78: __m128i = _mm_load_si128(input_ptr_128);
+        input_ptr_128 = input_ptr_128.add(1);
 
         chorba12 = _mm_xor_si128(chorba12, next12);
         chorba34 = _mm_xor_si128(chorba34, next34);
