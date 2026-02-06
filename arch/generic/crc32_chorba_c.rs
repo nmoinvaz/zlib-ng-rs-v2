@@ -8,9 +8,9 @@ use crate::zutil_p::*;
 use core::ptr::copy_nonoverlapping;
 
 /* Implement Chorba algorithm from https://arxiv.org/abs/2412.16398 */
-const bitbuffersizebytes: usize = 16 * 1024 * size_of::<z_word_t>();
-const bitbuffersizezwords: usize = bitbuffersizebytes / size_of::<z_word_t>();
-const bitbuffersizeqwords: usize = bitbuffersizebytes / size_of::<u64>();
+const bitbuffer_size_bytes: usize = 16 * 1024 * size_of::<z_word_t>();
+const bitbuffer_size_zwords: usize = bitbuffer_size_bytes / size_of::<z_word_t>();
+const bitbuffer_size_qwords: usize = bitbuffer_size_bytes / size_of::<u64>();
 
 #[repr(align(16))]
 struct aligned16<T>(T);
@@ -33,9 +33,9 @@ struct aligned16<T>(T);
  */
 pub unsafe fn crc32_chorba_118960_nondestructive(mut crc: u32, input: *const z_word_t, len: usize) -> u32 {
     #[cfg(target_os = "emscripten")]
-    let bitbuffer = &mut *(zng_alloc(bitbuffersizebytes) as *mut [z_word_t; bitbuffersizezwords]);
+    let bitbuffer = &mut *(zng_alloc(bitbuffer_size_bytes) as *mut [z_word_t; bitbuffer_size_zwords]);
     #[cfg(not(target_os = "emscripten"))]
-    let bitbuffer = &mut aligned16([0 as z_word_t; bitbuffersizezwords]).0;
+    let bitbuffer = &mut aligned16([0 as z_word_t; bitbuffer_size_zwords]).0;
 
     let mut i: usize = 0;
 
@@ -70,8 +70,8 @@ pub unsafe fn crc32_chorba_118960_nondestructive(mut crc: u32, input: *const z_w
         let (in9, in10, in11, in12, in13, in14, in15, in16);
         let (in17, in18, in19, in20, in21, in22, in23, in24);
         let (in25, in26, in27, in28, in29, in30, in31, in32);
-        let outoffset1: usize = ((i / size_of::<z_word_t>()) + 14848) % bitbuffersizezwords;
-        let outoffset2: usize = ((i / size_of::<z_word_t>()) + 14880) % bitbuffersizezwords;
+        let out_offset1: usize = ((i / size_of::<z_word_t>()) + 14848) % bitbuffer_size_zwords;
+        let out_offset2: usize = ((i / size_of::<z_word_t>()) + 14880) % bitbuffer_size_zwords;
 
         in1 = *input.add(i / size_of::<z_word_t>() + 0) ^ next1;
         in2 = *input.add(i / size_of::<z_word_t>() + 1) ^ next2;
@@ -129,38 +129,38 @@ pub unsafe fn crc32_chorba_118960_nondestructive(mut crc: u32, input: *const z_w
         next21 = in31;
         next22 = in32;
 
-        bitbuffer[outoffset1 + 22] = in1;
-        bitbuffer[outoffset1 + 23] = in2;
-        bitbuffer[outoffset1 + 24] = in3;
-        bitbuffer[outoffset1 + 25] = in4;
-        bitbuffer[outoffset1 + 26] = in5;
-        bitbuffer[outoffset1 + 27] = in6;
-        bitbuffer[outoffset1 + 28] = in7;
-        bitbuffer[outoffset1 + 29] = in8;
-        bitbuffer[outoffset1 + 30] = in9;
-        bitbuffer[outoffset1 + 31] = in10;
-        bitbuffer[outoffset2 + 0] = in11;
-        bitbuffer[outoffset2 + 1] = in12;
-        bitbuffer[outoffset2 + 2] = in13;
-        bitbuffer[outoffset2 + 3] = in14;
-        bitbuffer[outoffset2 + 4] = in15;
-        bitbuffer[outoffset2 + 5] = in16;
-        bitbuffer[outoffset2 + 6] = in17;
-        bitbuffer[outoffset2 + 7] = in18;
-        bitbuffer[outoffset2 + 8] = in19;
-        bitbuffer[outoffset2 + 9] = in20;
-        bitbuffer[outoffset2 + 10] = in21;
-        bitbuffer[outoffset2 + 11] = in22;
-        bitbuffer[outoffset2 + 12] = in23;
-        bitbuffer[outoffset2 + 13] = in24;
-        bitbuffer[outoffset2 + 14] = in25;
-        bitbuffer[outoffset2 + 15] = in26;
-        bitbuffer[outoffset2 + 16] = in27;
-        bitbuffer[outoffset2 + 17] = in28;
-        bitbuffer[outoffset2 + 18] = in29;
-        bitbuffer[outoffset2 + 19] = in30;
-        bitbuffer[outoffset2 + 20] = in31;
-        bitbuffer[outoffset2 + 21] = in32;
+        bitbuffer[out_offset1 + 22] = in1;
+        bitbuffer[out_offset1 + 23] = in2;
+        bitbuffer[out_offset1 + 24] = in3;
+        bitbuffer[out_offset1 + 25] = in4;
+        bitbuffer[out_offset1 + 26] = in5;
+        bitbuffer[out_offset1 + 27] = in6;
+        bitbuffer[out_offset1 + 28] = in7;
+        bitbuffer[out_offset1 + 29] = in8;
+        bitbuffer[out_offset1 + 30] = in9;
+        bitbuffer[out_offset1 + 31] = in10;
+        bitbuffer[out_offset2 + 0] = in11;
+        bitbuffer[out_offset2 + 1] = in12;
+        bitbuffer[out_offset2 + 2] = in13;
+        bitbuffer[out_offset2 + 3] = in14;
+        bitbuffer[out_offset2 + 4] = in15;
+        bitbuffer[out_offset2 + 5] = in16;
+        bitbuffer[out_offset2 + 6] = in17;
+        bitbuffer[out_offset2 + 7] = in18;
+        bitbuffer[out_offset2 + 8] = in19;
+        bitbuffer[out_offset2 + 9] = in20;
+        bitbuffer[out_offset2 + 10] = in21;
+        bitbuffer[out_offset2 + 11] = in22;
+        bitbuffer[out_offset2 + 12] = in23;
+        bitbuffer[out_offset2 + 13] = in24;
+        bitbuffer[out_offset2 + 14] = in25;
+        bitbuffer[out_offset2 + 15] = in26;
+        bitbuffer[out_offset2 + 16] = in27;
+        bitbuffer[out_offset2 + 17] = in28;
+        bitbuffer[out_offset2 + 18] = in29;
+        bitbuffer[out_offset2 + 19] = in30;
+        bitbuffer[out_offset2 + 20] = in31;
+        bitbuffer[out_offset2 + 21] = in32;
         i += 32 * size_of::<z_word_t>();
     }
 
@@ -170,9 +170,9 @@ pub unsafe fn crc32_chorba_118960_nondestructive(mut crc: u32, input: *const z_w
         let (in9, in10, in11, in12, in13, in14, in15, in16);
         let (in17, in18, in19, in20, in21, in22, in23, in24);
         let (in25, in26, in27, in28, in29, in30, in31, in32);
-        let inoffset: usize = (i / size_of::<z_word_t>()) % bitbuffersizezwords;
-        let outoffset1: usize = ((i / size_of::<z_word_t>()) + 14848) % bitbuffersizezwords;
-        let outoffset2: usize = ((i / size_of::<z_word_t>()) + 14880) % bitbuffersizezwords;
+        let in_offset: usize = (i / size_of::<z_word_t>()) % bitbuffer_size_zwords;
+        let out_offset1: usize = ((i / size_of::<z_word_t>()) + 14848) % bitbuffer_size_zwords;
+        let out_offset2: usize = ((i / size_of::<z_word_t>()) + 14880) % bitbuffer_size_zwords;
 
         in1 = *input.add(i / size_of::<z_word_t>() + 0) ^ next1;
         in2 = *input.add(i / size_of::<z_word_t>() + 1) ^ next2;
@@ -196,16 +196,16 @@ pub unsafe fn crc32_chorba_118960_nondestructive(mut crc: u32, input: *const z_w
         in20 = *input.add(i / size_of::<z_word_t>() + 19) ^ next20 ^ in9 ^ in13;
         in21 = *input.add(i / size_of::<z_word_t>() + 20) ^ next21 ^ in10 ^ in14;
         in22 = *input.add(i / size_of::<z_word_t>() + 21) ^ next22 ^ in11 ^ in15;
-        in23 = *input.add(i / size_of::<z_word_t>() + 22) ^ in1 ^ in12 ^ in16 ^ bitbuffer[inoffset + 22];
-        in24 = *input.add(i / size_of::<z_word_t>() + 23) ^ in2 ^ in13 ^ in17 ^ bitbuffer[inoffset + 23];
-        in25 = *input.add(i / size_of::<z_word_t>() + 24) ^ in3 ^ in14 ^ in18 ^ bitbuffer[inoffset + 24];
-        in26 = *input.add(i / size_of::<z_word_t>() + 25) ^ in4 ^ in15 ^ in19 ^ bitbuffer[inoffset + 25];
-        in27 = *input.add(i / size_of::<z_word_t>() + 26) ^ in5 ^ in16 ^ in20 ^ bitbuffer[inoffset + 26];
-        in28 = *input.add(i / size_of::<z_word_t>() + 27) ^ in6 ^ in17 ^ in21 ^ bitbuffer[inoffset + 27];
-        in29 = *input.add(i / size_of::<z_word_t>() + 28) ^ in7 ^ in18 ^ in22 ^ bitbuffer[inoffset + 28];
-        in30 = *input.add(i / size_of::<z_word_t>() + 29) ^ in8 ^ in19 ^ in23 ^ bitbuffer[inoffset + 29];
-        in31 = *input.add(i / size_of::<z_word_t>() + 30) ^ in9 ^ in20 ^ in24 ^ bitbuffer[inoffset + 30];
-        in32 = *input.add(i / size_of::<z_word_t>() + 31) ^ in10 ^ in21 ^ in25 ^ bitbuffer[inoffset + 31];
+        in23 = *input.add(i / size_of::<z_word_t>() + 22) ^ in1 ^ in12 ^ in16 ^ bitbuffer[in_offset + 22];
+        in24 = *input.add(i / size_of::<z_word_t>() + 23) ^ in2 ^ in13 ^ in17 ^ bitbuffer[in_offset + 23];
+        in25 = *input.add(i / size_of::<z_word_t>() + 24) ^ in3 ^ in14 ^ in18 ^ bitbuffer[in_offset + 24];
+        in26 = *input.add(i / size_of::<z_word_t>() + 25) ^ in4 ^ in15 ^ in19 ^ bitbuffer[in_offset + 25];
+        in27 = *input.add(i / size_of::<z_word_t>() + 26) ^ in5 ^ in16 ^ in20 ^ bitbuffer[in_offset + 26];
+        in28 = *input.add(i / size_of::<z_word_t>() + 27) ^ in6 ^ in17 ^ in21 ^ bitbuffer[in_offset + 27];
+        in29 = *input.add(i / size_of::<z_word_t>() + 28) ^ in7 ^ in18 ^ in22 ^ bitbuffer[in_offset + 28];
+        in30 = *input.add(i / size_of::<z_word_t>() + 29) ^ in8 ^ in19 ^ in23 ^ bitbuffer[in_offset + 29];
+        in31 = *input.add(i / size_of::<z_word_t>() + 30) ^ in9 ^ in20 ^ in24 ^ bitbuffer[in_offset + 30];
+        in32 = *input.add(i / size_of::<z_word_t>() + 31) ^ in10 ^ in21 ^ in25 ^ bitbuffer[in_offset + 31];
 
         next1 = in11 ^ in22 ^ in26;
         next2 = in12 ^ in23 ^ in27;
@@ -230,38 +230,38 @@ pub unsafe fn crc32_chorba_118960_nondestructive(mut crc: u32, input: *const z_w
         next21 = in31;
         next22 = in32;
 
-        bitbuffer[outoffset1 + 22] = in1;
-        bitbuffer[outoffset1 + 23] = in2;
-        bitbuffer[outoffset1 + 24] = in3;
-        bitbuffer[outoffset1 + 25] = in4;
-        bitbuffer[outoffset1 + 26] = in5;
-        bitbuffer[outoffset1 + 27] = in6;
-        bitbuffer[outoffset1 + 28] = in7;
-        bitbuffer[outoffset1 + 29] = in8;
-        bitbuffer[outoffset1 + 30] = in9;
-        bitbuffer[outoffset1 + 31] = in10;
-        bitbuffer[outoffset2 + 0] = in11;
-        bitbuffer[outoffset2 + 1] = in12;
-        bitbuffer[outoffset2 + 2] = in13;
-        bitbuffer[outoffset2 + 3] = in14;
-        bitbuffer[outoffset2 + 4] = in15;
-        bitbuffer[outoffset2 + 5] = in16;
-        bitbuffer[outoffset2 + 6] = in17;
-        bitbuffer[outoffset2 + 7] = in18;
-        bitbuffer[outoffset2 + 8] = in19;
-        bitbuffer[outoffset2 + 9] = in20;
-        bitbuffer[outoffset2 + 10] = in21;
-        bitbuffer[outoffset2 + 11] = in22;
-        bitbuffer[outoffset2 + 12] = in23;
-        bitbuffer[outoffset2 + 13] = in24;
-        bitbuffer[outoffset2 + 14] = in25;
-        bitbuffer[outoffset2 + 15] = in26;
-        bitbuffer[outoffset2 + 16] = in27;
-        bitbuffer[outoffset2 + 17] = in28;
-        bitbuffer[outoffset2 + 18] = in29;
-        bitbuffer[outoffset2 + 19] = in30;
-        bitbuffer[outoffset2 + 20] = in31;
-        bitbuffer[outoffset2 + 21] = in32;
+        bitbuffer[out_offset1 + 22] = in1;
+        bitbuffer[out_offset1 + 23] = in2;
+        bitbuffer[out_offset1 + 24] = in3;
+        bitbuffer[out_offset1 + 25] = in4;
+        bitbuffer[out_offset1 + 26] = in5;
+        bitbuffer[out_offset1 + 27] = in6;
+        bitbuffer[out_offset1 + 28] = in7;
+        bitbuffer[out_offset1 + 29] = in8;
+        bitbuffer[out_offset1 + 30] = in9;
+        bitbuffer[out_offset1 + 31] = in10;
+        bitbuffer[out_offset2 + 0] = in11;
+        bitbuffer[out_offset2 + 1] = in12;
+        bitbuffer[out_offset2 + 2] = in13;
+        bitbuffer[out_offset2 + 3] = in14;
+        bitbuffer[out_offset2 + 4] = in15;
+        bitbuffer[out_offset2 + 5] = in16;
+        bitbuffer[out_offset2 + 6] = in17;
+        bitbuffer[out_offset2 + 7] = in18;
+        bitbuffer[out_offset2 + 8] = in19;
+        bitbuffer[out_offset2 + 9] = in20;
+        bitbuffer[out_offset2 + 10] = in21;
+        bitbuffer[out_offset2 + 11] = in22;
+        bitbuffer[out_offset2 + 12] = in23;
+        bitbuffer[out_offset2 + 13] = in24;
+        bitbuffer[out_offset2 + 14] = in25;
+        bitbuffer[out_offset2 + 15] = in26;
+        bitbuffer[out_offset2 + 16] = in27;
+        bitbuffer[out_offset2 + 17] = in28;
+        bitbuffer[out_offset2 + 18] = in29;
+        bitbuffer[out_offset2 + 19] = in30;
+        bitbuffer[out_offset2 + 20] = in31;
+        bitbuffer[out_offset2 + 21] = in32;
         i += 32 * size_of::<z_word_t>();
     }
 
@@ -270,42 +270,42 @@ pub unsafe fn crc32_chorba_118960_nondestructive(mut crc: u32, input: *const z_w
         let (in9, in10, in11, in12, in13, in14, in15, in16);
         let (in17, in18, in19, in20, in21, in22, in23, in24);
         let (in25, in26, in27, in28, in29, in30, in31, in32);
-        let inoffset: usize = (i / size_of::<z_word_t>()) % bitbuffersizezwords;
-        let outoffset1: usize = ((i / size_of::<z_word_t>()) + 14848) % bitbuffersizezwords;
-        let outoffset2: usize = ((i / size_of::<z_word_t>()) + 14880) % bitbuffersizezwords;
+        let in_offset: usize = (i / size_of::<z_word_t>()) % bitbuffer_size_zwords;
+        let out_offset1: usize = ((i / size_of::<z_word_t>()) + 14848) % bitbuffer_size_zwords;
+        let out_offset2: usize = ((i / size_of::<z_word_t>()) + 14880) % bitbuffer_size_zwords;
 
-        in1 = *input.add(i / size_of::<z_word_t>() + 0) ^ next1 ^ bitbuffer[inoffset + 0];
-        in2 = *input.add(i / size_of::<z_word_t>() + 1) ^ next2 ^ bitbuffer[inoffset + 1];
-        in3 = *input.add(i / size_of::<z_word_t>() + 2) ^ next3 ^ bitbuffer[inoffset + 2];
-        in4 = *input.add(i / size_of::<z_word_t>() + 3) ^ next4 ^ bitbuffer[inoffset + 3];
-        in5 = *input.add(i / size_of::<z_word_t>() + 4) ^ next5 ^ bitbuffer[inoffset + 4];
-        in6 = *input.add(i / size_of::<z_word_t>() + 5) ^ next6 ^ bitbuffer[inoffset + 5];
-        in7 = *input.add(i / size_of::<z_word_t>() + 6) ^ next7 ^ bitbuffer[inoffset + 6];
-        in8 = *input.add(i / size_of::<z_word_t>() + 7) ^ next8 ^ in1 ^ bitbuffer[inoffset + 7];
-        in9 = *input.add(i / size_of::<z_word_t>() + 8) ^ next9 ^ in2 ^ bitbuffer[inoffset + 8];
-        in10 = *input.add(i / size_of::<z_word_t>() + 9) ^ next10 ^ in3 ^ bitbuffer[inoffset + 9];
-        in11 = *input.add(i / size_of::<z_word_t>() + 10) ^ next11 ^ in4 ^ bitbuffer[inoffset + 10];
-        in12 = *input.add(i / size_of::<z_word_t>() + 11) ^ next12 ^ in1 ^ in5 ^ bitbuffer[inoffset + 11];
-        in13 = *input.add(i / size_of::<z_word_t>() + 12) ^ next13 ^ in2 ^ in6 ^ bitbuffer[inoffset + 12];
-        in14 = *input.add(i / size_of::<z_word_t>() + 13) ^ next14 ^ in3 ^ in7 ^ bitbuffer[inoffset + 13];
-        in15 = *input.add(i / size_of::<z_word_t>() + 14) ^ next15 ^ in4 ^ in8 ^ bitbuffer[inoffset + 14];
-        in16 = *input.add(i / size_of::<z_word_t>() + 15) ^ next16 ^ in5 ^ in9 ^ bitbuffer[inoffset + 15];
-        in17 = *input.add(i / size_of::<z_word_t>() + 16) ^ next17 ^ in6 ^ in10 ^ bitbuffer[inoffset + 16];
-        in18 = *input.add(i / size_of::<z_word_t>() + 17) ^ next18 ^ in7 ^ in11 ^ bitbuffer[inoffset + 17];
-        in19 = *input.add(i / size_of::<z_word_t>() + 18) ^ next19 ^ in8 ^ in12 ^ bitbuffer[inoffset + 18];
-        in20 = *input.add(i / size_of::<z_word_t>() + 19) ^ next20 ^ in9 ^ in13 ^ bitbuffer[inoffset + 19];
-        in21 = *input.add(i / size_of::<z_word_t>() + 20) ^ next21 ^ in10 ^ in14 ^ bitbuffer[inoffset + 20];
-        in22 = *input.add(i / size_of::<z_word_t>() + 21) ^ next22 ^ in11 ^ in15 ^ bitbuffer[inoffset + 21];
-        in23 = *input.add(i / size_of::<z_word_t>() + 22) ^ in1 ^ in12 ^ in16 ^ bitbuffer[inoffset + 22];
-        in24 = *input.add(i / size_of::<z_word_t>() + 23) ^ in2 ^ in13 ^ in17 ^ bitbuffer[inoffset + 23];
-        in25 = *input.add(i / size_of::<z_word_t>() + 24) ^ in3 ^ in14 ^ in18 ^ bitbuffer[inoffset + 24];
-        in26 = *input.add(i / size_of::<z_word_t>() + 25) ^ in4 ^ in15 ^ in19 ^ bitbuffer[inoffset + 25];
-        in27 = *input.add(i / size_of::<z_word_t>() + 26) ^ in5 ^ in16 ^ in20 ^ bitbuffer[inoffset + 26];
-        in28 = *input.add(i / size_of::<z_word_t>() + 27) ^ in6 ^ in17 ^ in21 ^ bitbuffer[inoffset + 27];
-        in29 = *input.add(i / size_of::<z_word_t>() + 28) ^ in7 ^ in18 ^ in22 ^ bitbuffer[inoffset + 28];
-        in30 = *input.add(i / size_of::<z_word_t>() + 29) ^ in8 ^ in19 ^ in23 ^ bitbuffer[inoffset + 29];
-        in31 = *input.add(i / size_of::<z_word_t>() + 30) ^ in9 ^ in20 ^ in24 ^ bitbuffer[inoffset + 30];
-        in32 = *input.add(i / size_of::<z_word_t>() + 31) ^ in10 ^ in21 ^ in25 ^ bitbuffer[inoffset + 31];
+        in1 = *input.add(i / size_of::<z_word_t>() + 0) ^ next1 ^ bitbuffer[in_offset + 0];
+        in2 = *input.add(i / size_of::<z_word_t>() + 1) ^ next2 ^ bitbuffer[in_offset + 1];
+        in3 = *input.add(i / size_of::<z_word_t>() + 2) ^ next3 ^ bitbuffer[in_offset + 2];
+        in4 = *input.add(i / size_of::<z_word_t>() + 3) ^ next4 ^ bitbuffer[in_offset + 3];
+        in5 = *input.add(i / size_of::<z_word_t>() + 4) ^ next5 ^ bitbuffer[in_offset + 4];
+        in6 = *input.add(i / size_of::<z_word_t>() + 5) ^ next6 ^ bitbuffer[in_offset + 5];
+        in7 = *input.add(i / size_of::<z_word_t>() + 6) ^ next7 ^ bitbuffer[in_offset + 6];
+        in8 = *input.add(i / size_of::<z_word_t>() + 7) ^ next8 ^ in1 ^ bitbuffer[in_offset + 7];
+        in9 = *input.add(i / size_of::<z_word_t>() + 8) ^ next9 ^ in2 ^ bitbuffer[in_offset + 8];
+        in10 = *input.add(i / size_of::<z_word_t>() + 9) ^ next10 ^ in3 ^ bitbuffer[in_offset + 9];
+        in11 = *input.add(i / size_of::<z_word_t>() + 10) ^ next11 ^ in4 ^ bitbuffer[in_offset + 10];
+        in12 = *input.add(i / size_of::<z_word_t>() + 11) ^ next12 ^ in1 ^ in5 ^ bitbuffer[in_offset + 11];
+        in13 = *input.add(i / size_of::<z_word_t>() + 12) ^ next13 ^ in2 ^ in6 ^ bitbuffer[in_offset + 12];
+        in14 = *input.add(i / size_of::<z_word_t>() + 13) ^ next14 ^ in3 ^ in7 ^ bitbuffer[in_offset + 13];
+        in15 = *input.add(i / size_of::<z_word_t>() + 14) ^ next15 ^ in4 ^ in8 ^ bitbuffer[in_offset + 14];
+        in16 = *input.add(i / size_of::<z_word_t>() + 15) ^ next16 ^ in5 ^ in9 ^ bitbuffer[in_offset + 15];
+        in17 = *input.add(i / size_of::<z_word_t>() + 16) ^ next17 ^ in6 ^ in10 ^ bitbuffer[in_offset + 16];
+        in18 = *input.add(i / size_of::<z_word_t>() + 17) ^ next18 ^ in7 ^ in11 ^ bitbuffer[in_offset + 17];
+        in19 = *input.add(i / size_of::<z_word_t>() + 18) ^ next19 ^ in8 ^ in12 ^ bitbuffer[in_offset + 18];
+        in20 = *input.add(i / size_of::<z_word_t>() + 19) ^ next20 ^ in9 ^ in13 ^ bitbuffer[in_offset + 19];
+        in21 = *input.add(i / size_of::<z_word_t>() + 20) ^ next21 ^ in10 ^ in14 ^ bitbuffer[in_offset + 20];
+        in22 = *input.add(i / size_of::<z_word_t>() + 21) ^ next22 ^ in11 ^ in15 ^ bitbuffer[in_offset + 21];
+        in23 = *input.add(i / size_of::<z_word_t>() + 22) ^ in1 ^ in12 ^ in16 ^ bitbuffer[in_offset + 22];
+        in24 = *input.add(i / size_of::<z_word_t>() + 23) ^ in2 ^ in13 ^ in17 ^ bitbuffer[in_offset + 23];
+        in25 = *input.add(i / size_of::<z_word_t>() + 24) ^ in3 ^ in14 ^ in18 ^ bitbuffer[in_offset + 24];
+        in26 = *input.add(i / size_of::<z_word_t>() + 25) ^ in4 ^ in15 ^ in19 ^ bitbuffer[in_offset + 25];
+        in27 = *input.add(i / size_of::<z_word_t>() + 26) ^ in5 ^ in16 ^ in20 ^ bitbuffer[in_offset + 26];
+        in28 = *input.add(i / size_of::<z_word_t>() + 27) ^ in6 ^ in17 ^ in21 ^ bitbuffer[in_offset + 27];
+        in29 = *input.add(i / size_of::<z_word_t>() + 28) ^ in7 ^ in18 ^ in22 ^ bitbuffer[in_offset + 28];
+        in30 = *input.add(i / size_of::<z_word_t>() + 29) ^ in8 ^ in19 ^ in23 ^ bitbuffer[in_offset + 29];
+        in31 = *input.add(i / size_of::<z_word_t>() + 30) ^ in9 ^ in20 ^ in24 ^ bitbuffer[in_offset + 30];
+        in32 = *input.add(i / size_of::<z_word_t>() + 31) ^ in10 ^ in21 ^ in25 ^ bitbuffer[in_offset + 31];
 
         next1 = in11 ^ in22 ^ in26;
         next2 = in12 ^ in23 ^ in27;
@@ -330,66 +330,66 @@ pub unsafe fn crc32_chorba_118960_nondestructive(mut crc: u32, input: *const z_w
         next21 = in31;
         next22 = in32;
 
-        bitbuffer[outoffset1 + 22] = in1;
-        bitbuffer[outoffset1 + 23] = in2;
-        bitbuffer[outoffset1 + 24] = in3;
-        bitbuffer[outoffset1 + 25] = in4;
-        bitbuffer[outoffset1 + 26] = in5;
-        bitbuffer[outoffset1 + 27] = in6;
-        bitbuffer[outoffset1 + 28] = in7;
-        bitbuffer[outoffset1 + 29] = in8;
-        bitbuffer[outoffset1 + 30] = in9;
-        bitbuffer[outoffset1 + 31] = in10;
-        bitbuffer[outoffset2 + 0] = in11;
-        bitbuffer[outoffset2 + 1] = in12;
-        bitbuffer[outoffset2 + 2] = in13;
-        bitbuffer[outoffset2 + 3] = in14;
-        bitbuffer[outoffset2 + 4] = in15;
-        bitbuffer[outoffset2 + 5] = in16;
-        bitbuffer[outoffset2 + 6] = in17;
-        bitbuffer[outoffset2 + 7] = in18;
-        bitbuffer[outoffset2 + 8] = in19;
-        bitbuffer[outoffset2 + 9] = in20;
-        bitbuffer[outoffset2 + 10] = in21;
-        bitbuffer[outoffset2 + 11] = in22;
-        bitbuffer[outoffset2 + 12] = in23;
-        bitbuffer[outoffset2 + 13] = in24;
-        bitbuffer[outoffset2 + 14] = in25;
-        bitbuffer[outoffset2 + 15] = in26;
-        bitbuffer[outoffset2 + 16] = in27;
-        bitbuffer[outoffset2 + 17] = in28;
-        bitbuffer[outoffset2 + 18] = in29;
-        bitbuffer[outoffset2 + 19] = in30;
-        bitbuffer[outoffset2 + 20] = in31;
-        bitbuffer[outoffset2 + 21] = in32;
+        bitbuffer[out_offset1 + 22] = in1;
+        bitbuffer[out_offset1 + 23] = in2;
+        bitbuffer[out_offset1 + 24] = in3;
+        bitbuffer[out_offset1 + 25] = in4;
+        bitbuffer[out_offset1 + 26] = in5;
+        bitbuffer[out_offset1 + 27] = in6;
+        bitbuffer[out_offset1 + 28] = in7;
+        bitbuffer[out_offset1 + 29] = in8;
+        bitbuffer[out_offset1 + 30] = in9;
+        bitbuffer[out_offset1 + 31] = in10;
+        bitbuffer[out_offset2 + 0] = in11;
+        bitbuffer[out_offset2 + 1] = in12;
+        bitbuffer[out_offset2 + 2] = in13;
+        bitbuffer[out_offset2 + 3] = in14;
+        bitbuffer[out_offset2 + 4] = in15;
+        bitbuffer[out_offset2 + 5] = in16;
+        bitbuffer[out_offset2 + 6] = in17;
+        bitbuffer[out_offset2 + 7] = in18;
+        bitbuffer[out_offset2 + 8] = in19;
+        bitbuffer[out_offset2 + 9] = in20;
+        bitbuffer[out_offset2 + 10] = in21;
+        bitbuffer[out_offset2 + 11] = in22;
+        bitbuffer[out_offset2 + 12] = in23;
+        bitbuffer[out_offset2 + 13] = in24;
+        bitbuffer[out_offset2 + 14] = in25;
+        bitbuffer[out_offset2 + 15] = in26;
+        bitbuffer[out_offset2 + 16] = in27;
+        bitbuffer[out_offset2 + 17] = in28;
+        bitbuffer[out_offset2 + 18] = in29;
+        bitbuffer[out_offset2 + 19] = in30;
+        bitbuffer[out_offset2 + 20] = in31;
+        bitbuffer[out_offset2 + 21] = in32;
         i += 32 * size_of::<z_word_t>();
     }
 
-    bitbuffer[(i / size_of::<z_word_t>() + 0) % bitbuffersizezwords] ^= next1;
-    bitbuffer[(i / size_of::<z_word_t>() + 1) % bitbuffersizezwords] ^= next2;
-    bitbuffer[(i / size_of::<z_word_t>() + 2) % bitbuffersizezwords] ^= next3;
-    bitbuffer[(i / size_of::<z_word_t>() + 3) % bitbuffersizezwords] ^= next4;
-    bitbuffer[(i / size_of::<z_word_t>() + 4) % bitbuffersizezwords] ^= next5;
-    bitbuffer[(i / size_of::<z_word_t>() + 5) % bitbuffersizezwords] ^= next6;
-    bitbuffer[(i / size_of::<z_word_t>() + 6) % bitbuffersizezwords] ^= next7;
-    bitbuffer[(i / size_of::<z_word_t>() + 7) % bitbuffersizezwords] ^= next8;
-    bitbuffer[(i / size_of::<z_word_t>() + 8) % bitbuffersizezwords] ^= next9;
-    bitbuffer[(i / size_of::<z_word_t>() + 9) % bitbuffersizezwords] ^= next10;
-    bitbuffer[(i / size_of::<z_word_t>() + 10) % bitbuffersizezwords] ^= next11;
-    bitbuffer[(i / size_of::<z_word_t>() + 11) % bitbuffersizezwords] ^= next12;
-    bitbuffer[(i / size_of::<z_word_t>() + 12) % bitbuffersizezwords] ^= next13;
-    bitbuffer[(i / size_of::<z_word_t>() + 13) % bitbuffersizezwords] ^= next14;
-    bitbuffer[(i / size_of::<z_word_t>() + 14) % bitbuffersizezwords] ^= next15;
-    bitbuffer[(i / size_of::<z_word_t>() + 15) % bitbuffersizezwords] ^= next16;
-    bitbuffer[(i / size_of::<z_word_t>() + 16) % bitbuffersizezwords] ^= next17;
-    bitbuffer[(i / size_of::<z_word_t>() + 17) % bitbuffersizezwords] ^= next18;
-    bitbuffer[(i / size_of::<z_word_t>() + 18) % bitbuffersizezwords] ^= next19;
-    bitbuffer[(i / size_of::<z_word_t>() + 19) % bitbuffersizezwords] ^= next20;
-    bitbuffer[(i / size_of::<z_word_t>() + 20) % bitbuffersizezwords] ^= next21;
-    bitbuffer[(i / size_of::<z_word_t>() + 21) % bitbuffersizezwords] ^= next22;
+    bitbuffer[(i / size_of::<z_word_t>() + 0) % bitbuffer_size_zwords] ^= next1;
+    bitbuffer[(i / size_of::<z_word_t>() + 1) % bitbuffer_size_zwords] ^= next2;
+    bitbuffer[(i / size_of::<z_word_t>() + 2) % bitbuffer_size_zwords] ^= next3;
+    bitbuffer[(i / size_of::<z_word_t>() + 3) % bitbuffer_size_zwords] ^= next4;
+    bitbuffer[(i / size_of::<z_word_t>() + 4) % bitbuffer_size_zwords] ^= next5;
+    bitbuffer[(i / size_of::<z_word_t>() + 5) % bitbuffer_size_zwords] ^= next6;
+    bitbuffer[(i / size_of::<z_word_t>() + 6) % bitbuffer_size_zwords] ^= next7;
+    bitbuffer[(i / size_of::<z_word_t>() + 7) % bitbuffer_size_zwords] ^= next8;
+    bitbuffer[(i / size_of::<z_word_t>() + 8) % bitbuffer_size_zwords] ^= next9;
+    bitbuffer[(i / size_of::<z_word_t>() + 9) % bitbuffer_size_zwords] ^= next10;
+    bitbuffer[(i / size_of::<z_word_t>() + 10) % bitbuffer_size_zwords] ^= next11;
+    bitbuffer[(i / size_of::<z_word_t>() + 11) % bitbuffer_size_zwords] ^= next12;
+    bitbuffer[(i / size_of::<z_word_t>() + 12) % bitbuffer_size_zwords] ^= next13;
+    bitbuffer[(i / size_of::<z_word_t>() + 13) % bitbuffer_size_zwords] ^= next14;
+    bitbuffer[(i / size_of::<z_word_t>() + 14) % bitbuffer_size_zwords] ^= next15;
+    bitbuffer[(i / size_of::<z_word_t>() + 15) % bitbuffer_size_zwords] ^= next16;
+    bitbuffer[(i / size_of::<z_word_t>() + 16) % bitbuffer_size_zwords] ^= next17;
+    bitbuffer[(i / size_of::<z_word_t>() + 17) % bitbuffer_size_zwords] ^= next18;
+    bitbuffer[(i / size_of::<z_word_t>() + 18) % bitbuffer_size_zwords] ^= next19;
+    bitbuffer[(i / size_of::<z_word_t>() + 19) % bitbuffer_size_zwords] ^= next20;
+    bitbuffer[(i / size_of::<z_word_t>() + 20) % bitbuffer_size_zwords] ^= next21;
+    bitbuffer[(i / size_of::<z_word_t>() + 21) % bitbuffer_size_zwords] ^= next22;
 
     for j in 14870..14870 + 64 {
-        bitbuffer[(j + (i / size_of::<z_word_t>())) % bitbuffersizezwords] = 0;
+        bitbuffer[(j + (i / size_of::<z_word_t>())) % bitbuffer_size_zwords] = 0;
     }
 
     let mut next1_64: u64 = 0;
@@ -399,8 +399,8 @@ pub unsafe fn crc32_chorba_118960_nondestructive(mut crc: u32, input: *const z_w
     let mut next5_64: u64 = 0;
     let mut r#final: [u64; 9] = [0; 9];
 
-    let bitbufferqwords: *const u64 = bitbuffer.as_ptr() as *const u64;
-    let inputqwords: *const u64 = input as *const u64;
+    let bitbuffer_qwords: *const u64 = bitbuffer.as_ptr() as *const u64;
+    let input_qwords: *const u64 = input as *const u64;
 
     while i + 72 < len {
         let mut in1: u64;
@@ -418,8 +418,8 @@ pub unsafe fn crc32_chorba_118960_nondestructive(mut crc: u32, input: *const z_w
         let out4: u64;
         let out5: u64;
 
-        in1 = *inputqwords.add(i / size_of::<u64>()) ^ *bitbufferqwords.add((i / size_of::<u64>()) % bitbuffersizeqwords);
-        in2 = *inputqwords.add(i / size_of::<u64>() + 1) ^ *bitbufferqwords.add((i / size_of::<u64>() + 1) % bitbuffersizeqwords);
+        in1 = *input_qwords.add(i / size_of::<u64>()) ^ *bitbuffer_qwords.add((i / size_of::<u64>()) % bitbuffer_size_qwords);
+        in2 = *input_qwords.add(i / size_of::<u64>() + 1) ^ *bitbuffer_qwords.add((i / size_of::<u64>() + 1) % bitbuffer_size_qwords);
         in1 = Z_U64_FROM_LE!(in1) ^ next1_64;
         in2 = Z_U64_FROM_LE!(in2) ^ next2_64;
 
@@ -433,8 +433,8 @@ pub unsafe fn crc32_chorba_118960_nondestructive(mut crc: u32, input: *const z_w
         b3 = (in2 >> 45) ^ (in2 << 44);
         b4 = in2 >> 20;
 
-        in3 = *inputqwords.add(i / size_of::<u64>() + 2) ^ *bitbufferqwords.add((i / size_of::<u64>() + 2) % bitbuffersizeqwords);
-        in4 = *inputqwords.add(i / size_of::<u64>() + 3) ^ *bitbufferqwords.add((i / size_of::<u64>() + 3) % bitbuffersizeqwords);
+        in3 = *input_qwords.add(i / size_of::<u64>() + 2) ^ *bitbuffer_qwords.add((i / size_of::<u64>() + 2) % bitbuffer_size_qwords);
+        in4 = *input_qwords.add(i / size_of::<u64>() + 3) ^ *bitbuffer_qwords.add((i / size_of::<u64>() + 3) % bitbuffer_size_qwords);
         in3 = Z_U64_FROM_LE!(in3) ^ next3_64 ^ a1;
         in4 = Z_U64_FROM_LE!(in4) ^ next4_64 ^ a2 ^ b1;
 
@@ -462,7 +462,7 @@ pub unsafe fn crc32_chorba_118960_nondestructive(mut crc: u32, input: *const z_w
         i += 32;
     }
 
-    copy_nonoverlapping(inputqwords.add(i / size_of::<u64>()) as *const u8, r#final.as_mut_ptr() as *mut u8, len - i);
+    copy_nonoverlapping(input_qwords.add(i / size_of::<u64>()) as *const u8, r#final.as_mut_ptr() as *mut u8, len - i);
     r#final[0] ^= Z_U64_TO_LE!(next1_64);
     r#final[1] ^= Z_U64_TO_LE!(next2_64);
     r#final[2] ^= Z_U64_TO_LE!(next3_64);
@@ -470,10 +470,10 @@ pub unsafe fn crc32_chorba_118960_nondestructive(mut crc: u32, input: *const z_w
     r#final[4] ^= Z_U64_TO_LE!(next5_64);
 
     let final_bytes: *const u8 = r#final.as_ptr() as *const u8;
-    let bitbufferbytes: *const u8 = bitbuffer.as_ptr() as *const u8;
+    let bitbuffer_bytes: *const u8 = bitbuffer.as_ptr() as *const u8;
 
     for j in 0..len - i {
-        crc = crc_table[((crc ^ *final_bytes.add(j) as u32 ^ *bitbufferbytes.add((j + i) % bitbuffersizebytes) as u32) & 0xff) as usize] ^ (crc >> 8);
+        crc = crc_table[((crc ^ *final_bytes.add(j) as u32 ^ *bitbuffer_bytes.add((j + i) % bitbuffer_size_bytes) as u32) & 0xff) as usize] ^ (crc >> 8);
     }
 
     #[cfg(target_os = "emscripten")]
@@ -493,16 +493,16 @@ pub unsafe fn crc32_chorba_32768_nondestructive(mut crc: u32, input: *const u64,
     while i + 300 * 8 + 64 < len {
         let (in1, in2, in3, in4);
         let (in5, in6, in7, in8);
-        let inoffset: usize = i / 8;
+        let in_offset: usize = i / 8;
 
-        in1 = *input.add(i / size_of::<u64>() + 0) ^ bitbuffer[inoffset + 0];
-        in2 = *input.add(i / size_of::<u64>() + 1) ^ bitbuffer[inoffset + 1];
-        in3 = *input.add(i / size_of::<u64>() + 2) ^ bitbuffer[inoffset + 2];
-        in4 = *input.add(i / size_of::<u64>() + 3) ^ bitbuffer[inoffset + 3];
-        in5 = *input.add(i / size_of::<u64>() + 4) ^ bitbuffer[inoffset + 4];
-        in6 = *input.add(i / size_of::<u64>() + 5) ^ bitbuffer[inoffset + 5];
-        in7 = *input.add(i / size_of::<u64>() + 6) ^ bitbuffer[inoffset + 6];
-        in8 = *input.add(i / size_of::<u64>() + 7) ^ bitbuffer[inoffset + 7];
+        in1 = *input.add(i / size_of::<u64>() + 0) ^ bitbuffer[in_offset + 0];
+        in2 = *input.add(i / size_of::<u64>() + 1) ^ bitbuffer[in_offset + 1];
+        in3 = *input.add(i / size_of::<u64>() + 2) ^ bitbuffer[in_offset + 2];
+        in4 = *input.add(i / size_of::<u64>() + 3) ^ bitbuffer[in_offset + 3];
+        in5 = *input.add(i / size_of::<u64>() + 4) ^ bitbuffer[in_offset + 4];
+        in6 = *input.add(i / size_of::<u64>() + 5) ^ bitbuffer[in_offset + 5];
+        in7 = *input.add(i / size_of::<u64>() + 6) ^ bitbuffer[in_offset + 6];
+        in8 = *input.add(i / size_of::<u64>() + 7) ^ bitbuffer[in_offset + 7];
 
         // [0, 145, 183, 211]
 
@@ -619,10 +619,10 @@ pub unsafe fn crc32_chorba_32768_nondestructive(mut crc: u32, input: *const u64,
     r#final[4] ^= Z_U64_TO_LE!(next5_64);
 
     let final_bytes: *const u8 = r#final.as_ptr() as *const u8;
-    let bitbufferbytes: *const u8 = bitbuffer.as_ptr() as *const u8;
+    let bitbuffer_bytes: *const u8 = bitbuffer.as_ptr() as *const u8;
 
     for j in 0..len - i {
-        crc = crc_table[((crc ^ *final_bytes.add(j) as u32 ^ *bitbufferbytes.add(j + i) as u32) & 0xff) as usize] ^ (crc >> 8);
+        crc = crc_table[((crc ^ *final_bytes.add(j) as u32 ^ *bitbuffer_bytes.add(j + i) as u32) & 0xff) as usize] ^ (crc >> 8);
     }
 
     !crc
