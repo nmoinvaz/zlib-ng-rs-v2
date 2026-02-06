@@ -81,7 +81,7 @@ unsafe fn crc32_chorba_32768_nondestructive_sse41(mut crc: u32, input: *const u6
     let mut bitbuffer = aligned16([0 as u64; 32768 / size_of::<u64>()]);
     let bitbuffer: *mut u64 = bitbuffer.0.as_mut_ptr();
     let bitbuffer_v: *mut __m128i = bitbuffer as *mut __m128i;
-    let bitbufferbytes: *const u8 = bitbuffer as *const u8;
+    let bitbuffer_bytes: *const u8 = bitbuffer as *const u8;
     let z: __m128i = _mm_setzero_si128();
 
     let bitbuf128: *mut __m128i = bitbuffer_v.add(64);
@@ -333,7 +333,7 @@ unsafe fn crc32_chorba_32768_nondestructive_sse41(mut crc: u32, input: *const u6
     let final_bytes: *const u8 = r#final.as_ptr() as *const u8;
 
     for j in 0..len - i {
-        crc = crc_table[((crc ^ *final_bytes.add(j) as u32 ^ *bitbufferbytes.add(j + i) as u32) & 0xff) as usize] ^ (crc >> 8);
+        crc = crc_table[((crc ^ *final_bytes.add(j) as u32 ^ *bitbuffer_bytes.add(j + i) as u32) & 0xff) as usize] ^ (crc >> 8);
     }
     !crc
 }
