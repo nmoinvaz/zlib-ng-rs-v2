@@ -2,6 +2,8 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
+pub use crate::arm_natives::*;
+
 #[cfg(feature = "arm_neon")]
 pub use crate::adler32_neon::{adler32_copy_neon, adler32_neon};
 #[cfg(feature = "arm_neon")]
@@ -22,13 +24,13 @@ pub const native: crate::generic_functions::native_s = {
     #[allow(unused_mut)]
     let mut ft = crate::generic_functions::native;
     // ARM - SIMD
-    #[cfg(any(all(feature = "arm_simd", target_feature = "v6", target_feature = "dsp"), feature = "arm_nocheck_simd"))]
-    {
+    #[cfg(feature = "arm_simd")]
+    if ARM_SIMD_NATIVE {
         ft.slide_hash = slide_hash_armv6;
     }
     // ARM - NEON
-    #[cfg(any(all(feature = "arm_neon", target_feature = "neon"), feature = "arm_nocheck_neon"))]
-    {
+    #[cfg(feature = "arm_neon")]
+    if ARM_NEON_NATIVE {
         ft.adler32 = adler32_neon;
         ft.adler32_copy = adler32_copy_neon;
         ft.chunkmemset_safe = chunkmemset_safe_neon;
@@ -39,14 +41,14 @@ pub const native: crate::generic_functions::native_s = {
         ft.slide_hash = slide_hash_neon;
     }
     // ARM - CRC32
-    #[cfg(all(feature = "arm_crc32", target_feature = "crc"))]
-    {
+    #[cfg(feature = "arm_crc32")]
+    if ARM_CRC32_NATIVE {
         ft.crc32 = crc32_armv8;
         ft.crc32_copy = crc32_copy_armv8;
     }
     // ARM - PMULL EOR3
-    #[cfg(all(feature = "arm_pmull_eor3", target_feature = "crc", target_feature = "aes", target_feature = "sha3"))]
-    {
+    #[cfg(feature = "arm_pmull_eor3")]
+    if ARM_PMULL_EOR3_NATIVE {
         ft.crc32 = crc32_armv8_pmull_eor3;
         ft.crc32_copy = crc32_copy_armv8_pmull_eor3;
     }

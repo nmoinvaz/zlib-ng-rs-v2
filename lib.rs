@@ -66,6 +66,9 @@ mod arm_features;
 #[cfg(feature = "arm_features")]
 #[path = "arch/arm/arm_functions.rs"]
 mod arm_functions;
+#[cfg(feature = "arm_features")]
+#[path = "arch/arm/arm_natives.rs"]
+mod arm_natives;
 #[cfg(any(feature = "arm_neon", feature = "loongarch_lsx", feature = "x86_ssse3"))]
 #[path = "arch/generic/chunk_128bit_perm_idx_lut.rs"]
 mod chunk_128bit_perm_idx_lut;
@@ -242,6 +245,9 @@ mod loongarch_features;
 #[cfg(feature = "loongarch_features")]
 #[path = "arch/loongarch/loongarch_functions.rs"]
 mod loongarch_functions;
+#[cfg(feature = "loongarch_features")]
+#[path = "arch/loongarch/loongarch_natives.rs"]
+mod loongarch_natives;
 #[cfg(feature = "loongarch_lsx")]
 #[path = "arch/loongarch/lsxintrin_ext.rs"]
 mod lsxintrin_ext;
@@ -258,18 +264,27 @@ mod power_functions;
 #[cfg(feature = "power8_vsx_crc32")]
 #[path = "arch/power/power_intrins.rs"]
 mod power_intrins;
+#[cfg(any(feature = "ppc_features", feature = "power_features"))]
+#[path = "arch/power/power_natives.rs"]
+mod power_natives;
 #[cfg(all(feature = "riscv_features", not(feature = "disable_runtime_cpu_detection")))]
 #[path = "arch/riscv/riscv_features.rs"]
 mod riscv_features;
 #[cfg(feature = "riscv_features")]
 #[path = "arch/riscv/riscv_functions.rs"]
 mod riscv_functions;
+#[cfg(feature = "riscv_features")]
+#[path = "arch/riscv/riscv_natives.rs"]
+mod riscv_natives;
 #[cfg(all(feature = "s390_features", not(feature = "disable_runtime_cpu_detection")))]
 #[path = "arch/s390/s390_features.rs"]
 mod s390_features;
 #[cfg(feature = "s390_features")]
 #[path = "arch/s390/s390_functions.rs"]
 mod s390_functions;
+#[cfg(feature = "s390_features")]
+#[path = "arch/s390/s390_natives.rs"]
+mod s390_natives;
 #[cfg(feature = "arm_simd")]
 #[path = "arch/arm/slide_hash_armv6.rs"]
 mod slide_hash_armv6;
@@ -316,6 +331,9 @@ mod x86_functions;
 #[cfg(all(target_arch = "x86", feature = "x86_sse2"))]
 #[path = "arch/x86/x86_intrins.rs"]
 mod x86_intrins;
+#[cfg(feature = "x86_features")]
+#[path = "arch/x86/x86_natives.rs"]
+mod x86_natives;
 pub mod zconf;
 pub mod zlib;
 pub mod zmemory;
