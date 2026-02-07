@@ -3,6 +3,8 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
+pub use crate::x86_natives::*;
+
 #[cfg(feature = "x86_sse2")]
 pub use crate::chunkset_sse2::{chunkmemset_safe_sse2, inflate_fast_sse2};
 #[cfg(feature = "x86_sse2")]
@@ -51,8 +53,8 @@ pub const native: crate::generic_functions::native_s = {
     #[allow(unused_mut)]
     let mut ft = crate::generic_functions::native;
     // X86 - SSE2
-    #[cfg(any(all(feature = "x86_sse2", target_feature = "sse2"), target_arch = "x86_64"))]
-    {
+    #[cfg(feature = "x86_sse2")]
+    if X86_SSE2_NATIVE {
         ft.chunkmemset_safe = chunkmemset_safe_sse2;
         ft.compare256 = compare256_sse2;
         ft.inflate_fast = inflate_fast_sse2;
@@ -63,33 +65,33 @@ pub const native: crate::generic_functions::native_s = {
         ft.slide_hash = slide_hash_sse2;
     }
     // X86 - SSSE3
-    #[cfg(all(feature = "x86_ssse3", target_feature = "ssse3"))]
-    {
+    #[cfg(feature = "x86_ssse3")]
+    if X86_SSSE3_NATIVE {
         ft.adler32 = adler32_ssse3;
         ft.adler32_copy = adler32_copy_ssse3;
         ft.chunkmemset_safe = chunkmemset_safe_ssse3;
         ft.inflate_fast = inflate_fast_ssse3;
     }
     // X86 - SSE4.1
-    #[cfg(all(feature = "x86_sse41", target_feature = "sse4.1"))]
-    {
+    #[cfg(feature = "x86_sse41")]
+    if X86_SSE41_NATIVE {
         ft.crc32 = crc32_chorba_sse41;
         ft.crc32_copy = crc32_copy_chorba_sse41;
     }
     // X86 - SSE4.2
-    #[cfg(all(feature = "x86_sse42", target_feature = "sse4.2"))]
-    {
+    #[cfg(feature = "x86_sse42")]
+    if X86_SSE42_NATIVE {
         ft.adler32_copy = adler32_copy_sse42;
     }
     // X86 - PCLMUL
-    #[cfg(all(feature = "x86_pclmulqdq_crc", target_feature = "pclmulqdq"))]
-    {
+    #[cfg(feature = "x86_pclmulqdq_crc")]
+    if X86_PCLMULQDQ_NATIVE {
         ft.crc32 = crc32_pclmulqdq;
         ft.crc32_copy = crc32_copy_pclmulqdq;
     }
     // X86 - AVX2
-    #[cfg(all(feature = "x86_avx2", target_feature = "avx2"))]
-    {
+    #[cfg(feature = "x86_avx2")]
+    if X86_AVX2_NATIVE {
         ft.adler32 = adler32_avx2;
         ft.adler32_copy = adler32_copy_avx2;
         ft.chunkmemset_safe = chunkmemset_safe_avx2;
@@ -100,8 +102,8 @@ pub const native: crate::generic_functions::native_s = {
         ft.slide_hash = slide_hash_avx2;
     }
     // X86 - AVX512 (F,DQ,BW,Vl)
-    #[cfg(all(feature = "x86_avx512", target_feature = "avx512f", target_feature = "avx512dq", target_feature = "avx512bw", target_feature = "avx512vl"))]
-    {
+    #[cfg(feature = "x86_avx512")]
+    if X86_AVX512_NATIVE {
         ft.adler32 = adler32_avx512;
         ft.adler32_copy = adler32_copy_avx512;
         ft.chunkmemset_safe = chunkmemset_safe_avx512;
@@ -110,14 +112,14 @@ pub const native: crate::generic_functions::native_s = {
         ft.longest_match = longest_match_avx512;
         ft.longest_match_slow = longest_match_slow_avx512;
         // X86 - AVX512 (VNNI)
-        #[cfg(all(feature = "x86_avx512vnni", target_feature = "avx512vnni"))]
-        {
+        #[cfg(feature = "x86_avx512vnni")]
+        if X86_AVX512VNNI_NATIVE {
             ft.adler32 = adler32_avx512_vnni;
             ft.adler32_copy = adler32_copy_avx512_vnni;
         }
         // X86 - VPCLMULQDQ
-        #[cfg(all(target_feature = "pclmulqdq", target_feature = "avx512f", target_feature = "vpclmulqdq"))]
-        {
+        #[cfg(feature = "x86_vpclmulqdq_crc")]
+        if X86_VPCLMULQDQ_NATIVE {
             ft.crc32 = crc32_vpclmulqdq;
             ft.crc32_copy = crc32_copy_vpclmulqdq;
         }
