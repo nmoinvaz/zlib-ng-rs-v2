@@ -83,6 +83,7 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	arch_functions.rs \
 	arch/arm/arm_features.rs \
 	arch/arm/arm_functions.rs \
+	arch/arm/arm_natives.rs \
 	arch/generic/chunk_128bit_perm_idx_lut.rs \
 	arch/generic/chunk_256bit_perm_idx_lut.rs \
 	arch/generic/chunk_permute_table.rs \
@@ -112,6 +113,7 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	arch/loongarch/lasxintrin_ext.rs \
 	arch/loongarch/loongarch_features.rs \
 	arch/loongarch/loongarch_functions.rs \
+	arch/loongarch/loongarch_natives.rs \
 	arch/loongarch/lsxintrin_ext.rs \
 	arch/arm/neon_intrins.rs \
 	arch/power/compare256_power9.rs \
@@ -167,10 +169,13 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	arch/power/power_features.rs \
 	arch/power/power_functions.rs \
 	arch/power/power_intrins.rs \
+	arch/power/power_natives.rs \
 	arch/riscv/riscv_features.rs \
 	arch/riscv/riscv_functions.rs \
+	arch/riscv/riscv_natives.rs \
 	arch/s390/s390_features.rs \
 	arch/s390/s390_functions.rs \
+	arch/s390/s390_natives.rs \
 	arch/generic/slide_hash_c.rs \
 	arch/arm/acle_intrins.rs \
 	arch/arm/slide_hash_armv6.rs \
@@ -190,6 +195,7 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	arch/x86/x86_features.rs \
 	arch/x86/x86_functions.rs \
 	arch/x86/x86_intrins.rs \
+	arch/x86/x86_natives.rs \
 	zbuild.rs \
 	zconf.rs \
 	zlib.rs \

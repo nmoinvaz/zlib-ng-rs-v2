@@ -138,13 +138,61 @@ unsafe fn init_functable() -> c_int {
     ft.force_init = force_init_empty;
 
     // Set up generic code fallbacks
-    #[cfg(all(not(feature = "with_all_fallbacks"), target_arch = "x86_64", feature = "x86_sse2"))]
+    #[cfg(not(feature = "with_all_fallbacks"))]
     {
-        // x86_64 always has SSE2, so we can use SSE2 functions as fallbacks where available.
-        ft.adler32 = adler32_c;
-        ft.adler32_copy = adler32_copy_c;
-        ft.crc32 = crc32_braid;
-        ft.crc32_copy = crc32_copy_braid;
+        // Only use necessary generic functions when no suitable simd versions are available.
+        #[cfg(feature = "x86_features")]
+        if X86_SSE2_NATIVE {
+            // x86_64 always has SSE2
+            ft.adler32 = adler32_c;
+            ft.adler32_copy = adler32_copy_c;
+            ft.crc32 = crc32_braid;
+            ft.crc32_copy = crc32_copy_braid;
+        }
+        #[cfg(feature = "arm_features")]
+        if ARM_NEON_NATIVE {
+            if !ARM_CRC32_NATIVE {
+                ft.crc32 = crc32_braid;
+                ft.crc32_copy = crc32_copy_braid;
+            }
+        }
+        #[cfg(any(feature = "ppc_features", feature = "power_features"))]
+        if POWER8_VSX_NATIVE {
+            if !POWER9_NATIVE {
+                ft.compare256 = compare256_c;
+                ft.longest_match = longest_match_c;
+                ft.longest_match_slow = longest_match_slow_c;
+            }
+            if !POWER8_VSX_CRC32_NATIVE {
+                ft.crc32 = crc32_braid;
+                ft.crc32_copy = crc32_copy_braid;
+            }
+        }
+        #[cfg(feature = "loongarch_features")]
+        if LOONGARCH_LSX_NATIVE {
+            if cfg!(not(feature = "loongarch_crc")) {
+                ft.crc32 = crc32_braid;
+                ft.crc32_copy = crc32_copy_braid;
+            }
+        }
+        #[cfg(feature = "riscv_features")]
+        if RISCV_RVV_NATIVE {
+            if !RISCV_ZBC_NATIVE {
+                ft.crc32 = crc32_braid;
+                ft.crc32_copy = crc32_copy_braid;
+            }
+        }
+        #[cfg(feature = "s390_features")]
+        if S390_CRC32_VX_NATIVE {
+            ft.adler32 = adler32_c;
+            ft.adler32_copy = adler32_copy_c;
+            ft.chunkmemset_safe = chunkmemset_safe_c;
+            ft.compare256 = compare256_c;
+            ft.inflate_fast = inflate_fast_c;
+            ft.longest_match = longest_match_c;
+            ft.longest_match_slow = longest_match_slow_c;
+            ft.slide_hash = slide_hash_c;
+        }
     }
     #[cfg(feature = "with_all_fallbacks")]
     {
@@ -172,64 +220,74 @@ unsafe fn init_functable() -> c_int {
 
     // X86 - SSE2
     #[cfg(feature = "x86_sse2")]
-    if cfg!(target_arch = "x86_64") || cf.x86.has_sse2 != 0 {
-        ft.chunkmemset_safe = chunkmemset_safe_sse2;
-        ft.compare256 = compare256_sse2;
-        ft.crc32 = crc32_chorba_sse2;
-        ft.crc32_copy = crc32_copy_chorba_sse2;
-        ft.inflate_fast = inflate_fast_sse2;
-        ft.longest_match = longest_match_sse2;
-        ft.longest_match_slow = longest_match_slow_sse2;
-        ft.slide_hash = slide_hash_sse2;
+    if X86_SSE2_NATIVE || cf.x86.has_sse2 != 0 {
+        if !X86_AVX2_NATIVE {
+            ft.chunkmemset_safe = chunkmemset_safe_sse2;
+            ft.compare256 = compare256_sse2;
+            ft.inflate_fast = inflate_fast_sse2;
+            ft.longest_match = longest_match_sse2;
+            ft.longest_match_slow = longest_match_slow_sse2;
+            ft.slide_hash = slide_hash_sse2;
+        }
+        if !X86_PCLMULQDQ_NATIVE {
+            ft.crc32 = crc32_chorba_sse2;
+            ft.crc32_copy = crc32_copy_chorba_sse2;
+        }
     }
     // X86 - SSSE3
     #[cfg(feature = "x86_ssse3")]
-    if cf.x86.has_ssse3 != 0 {
+    if X86_SSSE3_NATIVE || cf.x86.has_ssse3 != 0 {
         ft.adler32 = adler32_ssse3;
         ft.adler32_copy = adler32_copy_ssse3;
-        ft.chunkmemset_safe = chunkmemset_safe_ssse3;
-        ft.inflate_fast = inflate_fast_ssse3;
+        if !X86_AVX2_NATIVE {
+            ft.chunkmemset_safe = chunkmemset_safe_ssse3;
+            ft.inflate_fast = inflate_fast_ssse3;
+        }
     }
 
     // X86 - SSE4.1
     #[cfg(feature = "x86_sse41")]
-    if cf.x86.has_sse41 != 0 {
+    if !X86_PCLMULQDQ_NATIVE && (X86_SSE41_NATIVE || cf.x86.has_sse41 != 0) {
         ft.crc32 = crc32_chorba_sse41;
         ft.crc32_copy = crc32_copy_chorba_sse41;
     }
 
     // X86 - SSE4.2
     #[cfg(feature = "x86_sse42")]
-    if cf.x86.has_sse42 != 0 {
+    if !X86_AVX512_NATIVE && (X86_SSE42_NATIVE || cf.x86.has_sse42 != 0) {
         ft.adler32_copy = adler32_copy_sse42;
     }
     // X86 - PCLMUL
     #[cfg(feature = "x86_pclmulqdq_crc")]
-    if cf.x86.has_pclmulqdq != 0 {
+    if !X86_VPCLMULQDQ_NATIVE && (X86_PCLMULQDQ_NATIVE || cf.x86.has_pclmulqdq != 0) {
         ft.crc32 = crc32_pclmulqdq;
         ft.crc32_copy = crc32_copy_pclmulqdq;
     }
-    // X86 - AVX
+    // X86 - AVX2
     /* BMI2 support is all but implicit with AVX2 but let's sanity check this just in case. Enabling BMI2 allows for
      * flagless shifts, resulting in fewer flag stalls for the pipeline, and allows us to set destination registers
      * for the shift results as an operand, eliminating several register-register moves when the original value needs
      * to remain intact. They also allow for a count operand that isn't the CL register, avoiding contention there */
     #[cfg(feature = "x86_avx2")]
-    if cf.x86.has_avx2 != 0 && cf.x86.has_bmi2 != 0 {
-        ft.adler32 = adler32_avx2;
-        ft.adler32_copy = adler32_copy_avx2;
-        ft.chunkmemset_safe = chunkmemset_safe_avx2;
-        ft.compare256 = compare256_avx2;
-        ft.inflate_fast = inflate_fast_avx2;
-        ft.longest_match = longest_match_avx2;
-        ft.longest_match_slow = longest_match_slow_avx2;
+    if X86_AVX2_NATIVE || (cf.x86.has_avx2 != 0 && cf.x86.has_bmi2 != 0) {
+        if !X86_AVX512_NATIVE {
+            ft.adler32 = adler32_avx2;
+            ft.adler32_copy = adler32_copy_avx2;
+            ft.chunkmemset_safe = chunkmemset_safe_avx2;
+            ft.compare256 = compare256_avx2;
+            ft.inflate_fast = inflate_fast_avx2;
+            ft.longest_match = longest_match_avx2;
+            ft.longest_match_slow = longest_match_slow_avx2;
+        }
         ft.slide_hash = slide_hash_avx2;
     }
     // X86 - AVX512 (F,DQ,BW,Vl)
     #[cfg(feature = "x86_avx512")]
-    if cf.x86.has_avx512_common != 0 {
-        ft.adler32 = adler32_avx512;
-        ft.adler32_copy = adler32_copy_avx512;
+    if X86_AVX512_NATIVE || cf.x86.has_avx512_common != 0 {
+        if !X86_AVX512VNNI_NATIVE {
+            ft.adler32 = adler32_avx512;
+            ft.adler32_copy = adler32_copy_avx512;
+        }
         ft.chunkmemset_safe = chunkmemset_safe_avx512;
         ft.compare256 = compare256_avx512;
         ft.inflate_fast = inflate_fast_avx512;
@@ -237,25 +295,25 @@ unsafe fn init_functable() -> c_int {
         ft.longest_match_slow = longest_match_slow_avx512;
     }
     #[cfg(feature = "x86_avx512vnni")]
-    if cf.x86.has_avx512vnni != 0 {
+    if X86_AVX512VNNI_NATIVE || cf.x86.has_avx512vnni != 0 {
         ft.adler32 = adler32_avx512_vnni;
         ft.adler32_copy = adler32_copy_avx512_vnni;
     }
     // X86 - VPCLMULQDQ
     #[cfg(feature = "x86_vpclmulqdq_crc")]
-    if cf.x86.has_pclmulqdq != 0 && cf.x86.has_avx512_common != 0 && cf.x86.has_vpclmulqdq != 0 {
+    if X86_VPCLMULQDQ_NATIVE || (cf.x86.has_pclmulqdq != 0 && cf.x86.has_avx512_common != 0 && cf.x86.has_vpclmulqdq != 0) {
         ft.crc32 = crc32_vpclmulqdq;
         ft.crc32_copy = crc32_copy_vpclmulqdq;
     }
 
     // ARM - SIMD
     #[cfg(feature = "arm_simd")]
-    if cfg!(feature = "arm_nocheck_simd") || cf.arm.has_simd != 0 {
+    if !ARM_NEON_NATIVE && (ARM_SIMD_NATIVE || cf.arm.has_simd != 0) {
         ft.slide_hash = slide_hash_armv6;
     }
     // ARM - NEON
     #[cfg(feature = "arm_neon")]
-    if cfg!(feature = "arm_nocheck_neon") || cf.arm.has_neon != 0 {
+    if ARM_NEON_NATIVE || cf.arm.has_neon != 0 {
         ft.adler32 = adler32_neon;
         ft.adler32_copy = adler32_copy_neon;
         ft.chunkmemset_safe = chunkmemset_safe_neon;
@@ -267,27 +325,27 @@ unsafe fn init_functable() -> c_int {
     }
     // ARM - CRC32
     #[cfg(feature = "arm_crc32")]
-    if cf.arm.has_crc32 != 0 {
+    if !ARM_PMULL_EOR3_NATIVE && (ARM_CRC32_NATIVE || cf.arm.has_crc32 != 0) {
         ft.crc32 = crc32_armv8;
         ft.crc32_copy = crc32_copy_armv8;
     }
     // ARM - PMULL EOR3
     #[cfg(feature = "arm_pmull_eor3")]
-    if cf.arm.has_crc32 != 0 && cf.arm.has_pmull != 0 && cf.arm.has_eor3 != 0 && cf.arm.has_fast_pmull != 0 {
+    if ARM_PMULL_EOR3_NATIVE || (cf.arm.has_crc32 != 0 && cf.arm.has_pmull != 0 && cf.arm.has_eor3 != 0 && cf.arm.has_fast_pmull != 0) {
         ft.crc32 = crc32_armv8_pmull_eor3;
         ft.crc32_copy = crc32_copy_armv8_pmull_eor3;
     }
 
     // Power - VMX
     #[cfg(feature = "ppc_vmx")]
-    if cf.power.has_altivec != 0 {
+    if PPC_VMX_NATIVE || cf.power.has_altivec != 0 {
         ft.adler32 = adler32_vmx;
         ft.adler32_copy = adler32_copy_vmx;
         ft.slide_hash = slide_hash_vmx;
     }
     // Power8 - VSX
     #[cfg(feature = "power8_vsx")]
-    if cf.power.has_arch_2_07 != 0 {
+    if POWER8_VSX_NATIVE || cf.power.has_arch_2_07 != 0 {
         ft.adler32 = adler32_power8;
         ft.adler32_copy = adler32_copy_power8;
         ft.chunkmemset_safe = chunkmemset_safe_power8;
@@ -295,13 +353,13 @@ unsafe fn init_functable() -> c_int {
         ft.slide_hash = slide_hash_power8;
     }
     #[cfg(feature = "power8_vsx_crc32")]
-    if cf.power.has_arch_2_07 != 0 {
+    if POWER8_VSX_CRC32_NATIVE || cf.power.has_arch_2_07 != 0 {
         ft.crc32 = crc32_power8;
         ft.crc32_copy = crc32_copy_power8;
     }
     // Power9
     #[cfg(feature = "power9")]
-    if cf.power.has_arch_3_00 != 0 {
+    if POWER9_NATIVE || cf.power.has_arch_3_00 != 0 {
         ft.compare256 = compare256_power9;
         ft.longest_match = longest_match_power9;
         ft.longest_match_slow = longest_match_slow_power9;
@@ -309,7 +367,7 @@ unsafe fn init_functable() -> c_int {
 
     // RISCV - RVV
     #[cfg(feature = "riscv_rvv")]
-    if cf.riscv.has_rvv != 0 {
+    if RISCV_RVV_NATIVE || cf.riscv.has_rvv != 0 {
         ft.adler32 = adler32_rvv;
         ft.adler32_copy = adler32_copy_rvv;
         ft.chunkmemset_safe = chunkmemset_safe_rvv;
@@ -322,26 +380,26 @@ unsafe fn init_functable() -> c_int {
 
     // RISCV - ZBC
     #[cfg(feature = "riscv_crc32_zbc")]
-    if cf.riscv.has_zbc != 0 {
+    if RISCV_ZBC_NATIVE || cf.riscv.has_zbc != 0 {
         ft.crc32 = crc32_riscv64_zbc;
         ft.crc32_copy = crc32_copy_riscv64_zbc;
     }
 
     // S390
     #[cfg(feature = "s390_crc32_vx")]
-    if cf.s390.has_vx != 0 {
+    if S390_CRC32_VX_NATIVE || cf.s390.has_vx != 0 {
         ft.crc32 = crc32_s390_vx;
         ft.crc32_copy = crc32_copy_s390_vx;
     }
 
     // LOONGARCH
     #[cfg(feature = "loongarch_crc")]
-    if cf.loongarch.has_crc != 0 {
+    if LOONGARCH_CRC_NATIVE || cf.loongarch.has_crc != 0 {
         ft.crc32 = crc32_loongarch64;
         ft.crc32_copy = crc32_copy_loongarch64;
     }
     #[cfg(feature = "loongarch_lsx")]
-    if cf.loongarch.has_lsx != 0 {
+    if !LOONGARCH_LASX_NATIVE && (LOONGARCH_LSX_NATIVE || cf.loongarch.has_lsx != 0) {
         ft.adler32 = adler32_lsx;
         ft.adler32_copy = adler32_copy_lsx;
         ft.chunkmemset_safe = chunkmemset_safe_lsx;
@@ -352,7 +410,7 @@ unsafe fn init_functable() -> c_int {
         ft.slide_hash = slide_hash_lsx;
     }
     #[cfg(feature = "loongarch_lasx")]
-    if cf.loongarch.has_lasx != 0 {
+    if LOONGARCH_LASX_NATIVE || cf.loongarch.has_lasx != 0 {
         ft.adler32 = adler32_lasx;
         ft.adler32_copy = adler32_copy_lasx;
         ft.chunkmemset_safe = chunkmemset_safe_lasx;

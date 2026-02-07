@@ -5,6 +5,8 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
+pub use crate::loongarch_natives::*;
+
 #[cfg(feature = "loongarch_crc")]
 pub use crate::crc32_la::{crc32_loongarch64, crc32_copy_loongarch64};
 
@@ -30,14 +32,14 @@ pub use crate::slide_hash_lasx::slide_hash_lasx;
 pub const native: crate::generic_functions::native_s = {
     #[allow(unused_mut)]
     let mut ft = crate::generic_functions::native;
-    // LOONGARCH - CRC32 - All known CPUs has crc instructions
+    // LOONGARCH - CRC32
     #[cfg(feature = "loongarch_crc")]
-    {
+    if LOONGARCH_CRC_NATIVE {
         ft.crc32 = crc32_loongarch64;
         ft.crc32_copy = crc32_copy_loongarch64;
     }
-    #[cfg(all(feature = "loongarch_lsx", target_feature = "lsx"))]
-    {
+    #[cfg(feature = "loongarch_lsx")]
+    if LOONGARCH_LSX_NATIVE {
         ft.adler32 = adler32_lsx;
         ft.adler32_copy = adler32_copy_lsx;
         ft.chunkmemset_safe = chunkmemset_safe_lsx;
@@ -47,8 +49,8 @@ pub const native: crate::generic_functions::native_s = {
         ft.longest_match_slow = longest_match_slow_lsx;
         ft.slide_hash = slide_hash_lsx;
     }
-    #[cfg(all(feature = "loongarch_lasx", target_feature = "lasx"))]
-    {
+    #[cfg(feature = "loongarch_lasx")]
+    if LOONGARCH_LASX_NATIVE {
         ft.adler32 = adler32_lasx;
         ft.adler32_copy = adler32_copy_lasx;
         ft.chunkmemset_safe = chunkmemset_safe_lasx;
