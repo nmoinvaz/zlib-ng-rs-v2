@@ -6,6 +6,8 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
+pub use crate::riscv_natives::*;
+
 #[cfg(feature = "riscv_rvv")]
 pub use crate::adler32_rvv::adler32_rvv;
 #[cfg(feature = "riscv_rvv")]
@@ -29,8 +31,8 @@ pub const native: crate::generic_functions::native_s = {
     #[allow(unused_mut)]
     let mut ft = crate::generic_functions::native;
     // RISCV - RVV
-    #[cfg(all(feature = "riscv_rvv", target_feature = "v", any(target_os = "linux", target_os = "android")))]
-    {
+    #[cfg(feature = "riscv_rvv")]
+    if RISCV_RVV_NATIVE {
         ft.adler32 = adler32_rvv;
         ft.adler32_copy = adler32_copy_rvv;
         ft.chunkmemset_safe = chunkmemset_safe_rvv;
@@ -40,10 +42,9 @@ pub const native: crate::generic_functions::native_s = {
         ft.longest_match_slow = longest_match_slow_rvv;
         ft.slide_hash = slide_hash_rvv;
     }
-
     // RISCV - CRC32
-    #[cfg(all(feature = "riscv_crc32_zbc", target_feature = "zbc"))]
-    {
+    #[cfg(feature = "riscv_crc32_zbc")]
+    if RISCV_ZBC_NATIVE {
         ft.crc32 = crc32_riscv64_zbc;
         ft.crc32_copy = crc32_copy_riscv64_zbc;
     }
