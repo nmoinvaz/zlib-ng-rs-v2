@@ -235,53 +235,54 @@ unsafe fn arm_has_simd() -> c_int {
 }
 
 /* MIDR_EL1 bit field definitions */
-#[cfg(all(target_arch = "aarch64", not(target_vendor = "apple")))]
+#[cfg(all(target_arch = "aarch64", not(any(target_vendor = "apple", windows))))]
 fn MIDR_IMPLEMENTOR(midr: u64) -> u32 {
     ((midr & (0xff << 24)) >> 24) as u32
 }
-#[cfg(all(target_arch = "aarch64", not(target_vendor = "apple")))]
+#[cfg(all(target_arch = "aarch64", not(any(target_vendor = "apple", windows))))]
 fn MIDR_PARTNUM(midr: u64) -> u32 {
     ((midr & (0xfff << 4)) >> 4) as u32
 }
 
 /* ARM CPU Implementer IDs */
-#[cfg(all(target_arch = "aarch64", not(target_vendor = "apple")))]
+#[cfg(all(target_arch = "aarch64", not(any(target_vendor = "apple", windows))))]
 const ARM_IMPLEMENTER_ARM: u32 = 0x41;
-#[cfg(all(target_arch = "aarch64", not(target_vendor = "apple")))]
+#[cfg(all(target_arch = "aarch64", not(any(target_vendor = "apple", windows))))]
 const ARM_IMPLEMENTER_QUALCOMM: u32 = 0x51;
-#[cfg(all(target_arch = "aarch64", not(target_vendor = "apple")))]
+#[cfg(all(target_arch = "aarch64", not(any(target_vendor = "apple", windows))))]
 const ARM_IMPLEMENTER_APPLE: u32 = 0x61;
 
 /* ARM CPU Part Numbers */
 
 /* Cortex-X series - Multiple PMULL lanes */
-#[cfg(all(target_arch = "aarch64", not(target_vendor = "apple")))]
+#[cfg(all(target_arch = "aarch64", not(any(target_vendor = "apple", windows))))]
 const ARM_PART_CORTEX_X1: u32 = 0xd44;
-#[cfg(all(target_arch = "aarch64", not(target_vendor = "apple")))]
+#[cfg(all(target_arch = "aarch64", not(any(target_vendor = "apple", windows))))]
 const ARM_PART_CORTEX_X1C: u32 = 0xd4c;
-#[cfg(all(target_arch = "aarch64", not(target_vendor = "apple")))]
+#[cfg(all(target_arch = "aarch64", not(any(target_vendor = "apple", windows))))]
 const ARM_PART_CORTEX_X2: u32 = 0xd48;
-#[cfg(all(target_arch = "aarch64", not(target_vendor = "apple")))]
+#[cfg(all(target_arch = "aarch64", not(any(target_vendor = "apple", windows))))]
 const ARM_PART_CORTEX_X3: u32 = 0xd4e;
-#[cfg(all(target_arch = "aarch64", not(target_vendor = "apple")))]
+#[cfg(all(target_arch = "aarch64", not(any(target_vendor = "apple", windows))))]
 const ARM_PART_CORTEX_X4: u32 = 0xd82;
-#[cfg(all(target_arch = "aarch64", not(target_vendor = "apple")))]
+#[cfg(all(target_arch = "aarch64", not(any(target_vendor = "apple", windows))))]
 const ARM_PART_CORTEX_X925: u32 = 0xd85;
 
 /* Neoverse V/N2 series - Multiple PMULL lanes */
-#[cfg(all(target_arch = "aarch64", not(target_vendor = "apple")))]
+#[cfg(all(target_arch = "aarch64", not(any(target_vendor = "apple", windows))))]
 const ARM_PART_NEOVERSE_N2: u32 = 0xd49;
-#[cfg(all(target_arch = "aarch64", not(target_vendor = "apple")))]
+#[cfg(all(target_arch = "aarch64", not(any(target_vendor = "apple", windows))))]
 const ARM_PART_NEOVERSE_V1: u32 = 0xd40;
-#[cfg(all(target_arch = "aarch64", not(target_vendor = "apple")))]
+#[cfg(all(target_arch = "aarch64", not(any(target_vendor = "apple", windows))))]
 const ARM_PART_NEOVERSE_V2: u32 = 0xd4f;
-#[cfg(all(target_arch = "aarch64", not(target_vendor = "apple")))]
+#[cfg(all(target_arch = "aarch64", not(any(target_vendor = "apple", windows))))]
 const ARM_PART_NEOVERSE_V3: u32 = 0xd8e;
 
 /* Snapdragon X Elite/Plus - Custom core */
-#[cfg(all(target_arch = "aarch64", not(target_vendor = "apple")))]
+#[cfg(all(target_arch = "aarch64", not(any(target_vendor = "apple", windows))))]
 const QUALCOMM_PART_ORYON: u32 = 0x001;
 
+#[cfg(all(target_arch = "aarch64", not(any(target_vendor = "apple", windows))))]
 #[inline]
 unsafe fn arm_has_cpuid() -> c_int {
     #[allow(unused_mut)]
