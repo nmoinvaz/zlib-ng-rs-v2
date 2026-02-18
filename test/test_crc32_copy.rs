@@ -67,6 +67,12 @@ TEST_CRC32_COPY!(loongarch, crc32_copy_loongarch64, test_cpu_features.loongarch.
 #[cfg(feature = "riscv_crc32_zbc")]
 TEST_CRC32_COPY!(riscv, crc32_copy_riscv64_zbc, test_cpu_features.riscv.has_zbc);
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
+#[cfg(feature = "power8_vsx_crc32")]
+TEST_CRC32_COPY!(power8, crc32_copy_power8, test_cpu_features.power.has_arch_2_07);
+#[cfg(not(feature = "disable_runtime_cpu_detection"))]
+#[cfg(feature = "s390_crc32_vx")]
+TEST_CRC32_COPY!(vx, crc32_copy_s390_vx, test_cpu_features.s390.has_vx);
+#[cfg(not(feature = "disable_runtime_cpu_detection"))]
 #[cfg(feature = "x86_pclmulqdq_crc")]
 TEST_CRC32_COPY!(pclmulqdq, crc32_copy_pclmulqdq, test_cpu_features.x86.has_pclmulqdq);
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
