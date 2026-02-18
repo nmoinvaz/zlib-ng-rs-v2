@@ -180,8 +180,7 @@ unsafe fn init_functable() -> c_int {
             ft.longest_match_roll = longest_match_roll_sse2;
             ft.slide_hash = slide_hash_sse2;
         }
-        #[cfg(not(feature = "without_chorba"))]
-        if !X86_PCLMULQDQ_NATIVE {
+        if CRC32_CHORBA_SSE_FALLBACK && !X86_SSE41_NATIVE && !X86_PCLMULQDQ_NATIVE {
             ft.crc32 = crc32_chorba_sse2;
             ft.crc32_copy = crc32_copy_chorba_sse2;
         }
@@ -200,8 +199,7 @@ unsafe fn init_functable() -> c_int {
     // X86 - SSE4.1
     #[cfg(feature = "x86_sse41")]
     if !X86_PCLMULQDQ_NATIVE && (X86_SSE41_NATIVE || cf.x86.has_sse41 != 0) {
-        #[cfg(not(feature = "without_chorba"))]
-        {
+        if CRC32_CHORBA_SSE_FALLBACK {
             ft.crc32 = crc32_chorba_sse41;
             ft.crc32_copy = crc32_copy_chorba_sse41;
         }
