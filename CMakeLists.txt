@@ -782,15 +782,12 @@ set(ZLIB_GENERIC_SRCS
     arch/generic/chunkset_c.rs
     arch/generic/compare256_c.rs
     arch/generic/crc32_braid_c.rs
+    arch/generic/crc32_chorba_c.rs
     arch/generic/slide_hash_c.rs
 )
 
 if(WITH_ALL_FALLBACKS)
     add_feature(with_all_fallbacks)
-endif()
-
-if(WITH_CRC32_CHORBA)
-    list(APPEND ZLIB_SRCS arch/generic/crc32_chorba_c.rs)
 endif()
 
 if(WITH_RUNTIME_CPU_DETECTION)

@@ -5,13 +5,16 @@
 
 pub use crate::x86_natives::*;
 
+pub const CRC32_BRAID_FALLBACK: bool = !X86_PCLMULQDQ_NATIVE;
+pub const CRC32_CHORBA_SSE_FALLBACK: bool = CRC32_BRAID_FALLBACK;
+
 #[cfg(feature = "x86_sse2")]
 pub use crate::chunkset_sse2::{chunkmemset_safe_sse2, inflate_fast_sse2};
 #[cfg(feature = "x86_sse2")]
 pub use crate::compare256_sse2::{compare256_sse2, longest_match_roll_sse2, longest_match_sse2};
 #[cfg(feature = "x86_sse2")]
 pub use crate::slide_hash_sse2::slide_hash_sse2;
-#[cfg(all(feature = "x86_sse2", not(feature = "without_chorba")))]
+#[cfg(feature = "x86_sse2")]
 pub use crate::crc32_chorba_sse2::{chorba_small_nondestructive_sse2, crc32_chorba_sse2, crc32_copy_chorba_sse2};
 
 pub const CHUNKSET_FALLBACK: bool = !X86_SSE2_NATIVE;
@@ -25,7 +28,7 @@ pub use crate::chunkset_ssse3::{chunkmemset_safe_ssse3, inflate_fast_ssse3};
 
 pub const ADLER32_FALLBACK: bool = !X86_SSSE3_NATIVE;
 
-#[cfg(all(feature = "x86_sse41", not(feature = "without_chorba")))]
+#[cfg(feature = "x86_sse41")]
 pub use crate::crc32_chorba_sse41::{crc32_chorba_sse41, crc32_copy_chorba_sse41};
 #[cfg(feature = "x86_sse42")]
 pub use crate::adler32_sse42::adler32_copy_sse42;
@@ -58,8 +61,6 @@ pub use crate::crc32_vpclmulqdq_avx2::{crc32_copy_vpclmulqdq_avx2, crc32_vpclmul
 #[cfg(feature = "x86_vpclmulqdq_avx512")]
 pub use crate::crc32_vpclmulqdq_avx512::{crc32_copy_vpclmulqdq_avx512, crc32_vpclmulqdq_avx512};
 
-pub const CRC32_BRAID_FALLBACK: bool = !X86_PCLMULQDQ_NATIVE;
-
 #[cfg(feature = "disable_runtime_cpu_detection")]
 pub const native: crate::generic_functions::native_s = {
     #[allow(unused_mut)]
@@ -72,8 +73,7 @@ pub const native: crate::generic_functions::native_s = {
         ft.inflate_fast = inflate_fast_sse2;
         ft.longest_match = longest_match_sse2;
         ft.longest_match_roll = longest_match_roll_sse2;
-        #[cfg(not(feature = "without_chorba"))]
-        {
+        if CRC32_CHORBA_SSE_FALLBACK {
             ft.crc32 = crc32_chorba_sse2;
             ft.crc32_copy = crc32_copy_chorba_sse2;
         }
@@ -90,8 +90,7 @@ pub const native: crate::generic_functions::native_s = {
     // X86 - SSE4.1
     #[cfg(feature = "x86_sse41")]
     if X86_SSE41_NATIVE {
-        #[cfg(not(feature = "without_chorba"))]
-        {
+        if CRC32_CHORBA_SSE_FALLBACK {
             ft.crc32 = crc32_chorba_sse41;
             ft.crc32_copy = crc32_copy_chorba_sse41;
         }
