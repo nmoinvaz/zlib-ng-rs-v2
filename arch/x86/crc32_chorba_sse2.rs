@@ -1,6 +1,8 @@
 use crate::arch_functions::crc32_braid;
 use crate::crc32_braid_tbl::crc_table;
 #[cfg(not(feature = "without_chorba"))]
+use crate::arch_functions::CRC32_CHORBA_FALLBACK;
+#[cfg(not(feature = "without_chorba"))]
 use crate::crc32_chorba_p::{CHORBA_LARGE_THRESHOLD, crc32_chorba_118960_nondestructive};
 use crate::crc32_chorba_p::CHORBA_SMALL_THRESHOLD_64BIT;
 #[cfg(target_arch = "x86")]
@@ -374,7 +376,7 @@ pub unsafe fn crc32_chorba_sse2(mut crc: u32, mut buf: *const u8, mut len: usize
         buf = buf.add(align_diff);
     }
     #[cfg(not(feature = "without_chorba"))]
-    if len > CHORBA_LARGE_THRESHOLD {
+    if CRC32_CHORBA_FALLBACK && len > CHORBA_LARGE_THRESHOLD {
         return crc32_chorba_118960_nondestructive(crc, buf, len);
     }
     chorba_small_nondestructive_sse2(crc, buf, len)
