@@ -1,5 +1,4 @@
 use crate::deflate::*;
-use crate::trees::*;
 use crate::trees_tbl::*;
 #[cfg(feature = "zlib_debug")]
 use crate::zutil::*;
@@ -123,6 +122,7 @@ pub unsafe fn zng_emit_lit(s: *mut deflate_state, ltree: *const ct_data, c: c_ui
 pub unsafe fn zng_emit_dist(s: *mut deflate_state, ltree: *const ct_data, dtree: *const ct_data, mut lc: u32, mut dist: u32, bi_buf: &mut u64, bi_valid: &mut u32) -> u32 {
     let c: u32;
     let mut extra: u32;
+    let mut lext: u32;
     let mut code: u8;
     let mut match_bits: u64;
     let mut match_bits_len: u32;
@@ -135,12 +135,12 @@ pub unsafe fn zng_emit_dist(s: *mut deflate_state, ltree: *const ct_data, dtree:
 
     match_bits = (*ltree.add(c as usize)).fc.code as u64;
     match_bits_len = (*ltree.add(c as usize)).dl.len as u32;
-    extra = extra_lbits[code as usize] as u32;
-    if extra != 0 {
-        lc -= base_length[code as usize] as u32;
-        match_bits |= (lc as u64) << match_bits_len;
-        match_bits_len += extra;
-    }
+    /* Get extra bits count and subtract base length from match length */
+    lext = lbase_extra[code as usize] as u32;
+    extra = lext >> 8;
+    lc -= lext & 0xff;
+    match_bits |= ((lc & ((1 << extra) - 1)) as u64) << match_bits_len;
+    match_bits_len += extra;
 
     dist -= 1; /* dist is now the match distance - 1 */
     code = d_code!(dist);
@@ -150,12 +150,12 @@ pub unsafe fn zng_emit_dist(s: *mut deflate_state, ltree: *const ct_data, dtree:
     /* Send the distance code */
     match_bits |= ((*dtree.add(code as usize)).fc.code as u64) << match_bits_len;
     match_bits_len += (*dtree.add(code as usize)).dl.len as u32;
-    extra = extra_dbits[code as usize] as u32;
-    if extra != 0 {
-        dist -= base_dist[code as usize] as u32;
-        match_bits |= (dist as u64) << match_bits_len;
-        match_bits_len += extra;
-    }
+    /* Get extra bits count and subtract base distance */
+    lext = dbase_extra[code as usize];
+    extra = lext >> 16;
+    dist -= lext & 0xffff;
+    match_bits |= ((dist & ((1 << extra) - 1)) as u64) << match_bits_len;
+    match_bits_len += extra;
 
     send_bits!(s, match_bits, match_bits_len, *bi_buf, *bi_valid);
 
