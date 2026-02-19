@@ -137,7 +137,7 @@ unsafe fn gen_trees_header() {
     print!("use crate::deflate::*;\n");
     print!("use crate::trees::{{DIST_CODE_LEN, ct}};\n");
     print!("use crate::zutil::{{STD_MAX_MATCH, STD_MIN_MATCH}};\n");
-    print!("use core::ffi::{{c_int, c_uchar}};\n\n");
+    print!("use core::ffi::c_uchar;\n\n");
 
     print!("pub static static_ltree: [ct_data; L_CODES + 2] = [\n");
     for i in 0..L_CODES + 2 {
@@ -159,14 +159,21 @@ unsafe fn gen_trees_header() {
         print!("{:2}{}", { length_code[i] }, SEPARATOR!(i, (STD_MAX_MATCH - STD_MIN_MATCH) as usize, 20));
     }
 
-    print!("\npub static base_length: [c_int; LENGTH_CODES] = [\n");
+    print!("\n/* Combined base + extra_bits tables for single-lookup optimization.\n");
+    print!(" * Length table: bits 0-7 = base_length, bits 8-11 = extra_lbits\n");
+    print!(" * Distance table: bits 0-15 = base_dist, bits 16-19 = extra_dbits\n");
+    print!(" */\n");
+    print!("const fn LBASE_EXTRA(base: u16, extra: u16) -> u16 {{ extra << 8 | base }}\n");
+    print!("const fn DBASE_EXTRA(base: u32, extra: u32) -> u32 {{ extra << 16 | base }}\n\n");
+
+    print!("pub static lbase_extra: [u16; LENGTH_CODES] = [\n");
     for i in 0..LENGTH_CODES {
-        print!("{:1}{}", { base_length[i] }, SEPARATOR!(i, LENGTH_CODES - 1, 20));
+        print!("LBASE_EXTRA({:3}, {}){}", { base_length[i] }, extra_lbits[i], SEPARATOR!(i, LENGTH_CODES - 1, 4));
     }
 
-    print!("\npub static base_dist: [c_int; D_CODES] = [\n");
+    print!("\npub static dbase_extra: [u32; D_CODES] = [\n");
     for i in 0..D_CODES {
-        print!("{:5}{}", { base_dist[i] }, SEPARATOR!(i, D_CODES - 1, 10));
+        print!("DBASE_EXTRA({:5}, {:2}){}", { base_dist[i] }, extra_dbits[i], SEPARATOR!(i, D_CODES - 1, 4));
     }
 }
 
