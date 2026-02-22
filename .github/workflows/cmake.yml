@@ -466,6 +466,13 @@ jobs:
             cmake-args: -DCMAKE_TOOLCHAIN_FILE=${EMSDK}/upstream/emscripten/cmake/Modules/Platform/Emscripten.cmake -DCMAKE_C_COMPILER_TARGET=wasm32 -DCMAKE_Rust_COMPILER_TARGET=wasm32-unknown-emscripten -DCMAKE_CROSSCOMPILING_EMULATOR=${EMSDK_NODE} -DZLIB_COMPAT=ON
             # codecov disabled for wasm
 
+          - name: Windows MSVC 2026 v145 Win64 C23
+            os: windows-2025-vs2026
+            msvc-arch: amd64
+            compiler: cl
+            cmake-args: -G Ninja -DCMAKE_C_STANDARD=23
+            # codecov disabled for msvc
+
           - name: Windows MSVC 2022 v143 Win32
             os: windows-latest
             rust-target: i686-pc-windows-msvc
