@@ -43,35 +43,32 @@ pub unsafe fn adler32_ssse3(mut adler: u32, mut buf: *const u8, mut len: usize) 
     /* If our buffer is unaligned (likely), make the determination whether
      * or not there's enough of a buffer to consume to make the scalar, aligning
      * additions worthwhile or if it's worth it to just eat the cost of an unaligned
-     * load. This is a pretty simple test, just test if 16 - the remainder + len is
-     * < 16 */
-    let mut max_iters: usize = NMAX as usize;
-    let rem: usize = buf as usize & 15;
-    let align_offset: usize = 16 - rem;
+     * load. This is a pretty simple test, just test if len < 32 */
+    let mut n: usize = NMAX as usize;
     let mut k: usize = 0;
     let mut unaligned_jmp: bool = false;
-    if rem != 0 {
-        if len < 16 + align_offset {
-            /* Let's eat the cost of this one unaligned load so that
-             * we don't completely skip over the vectorization. Doing
-             * 16 bytes at a time unaligned is better than 16 + <= 15
-             * sums */
-            vbuf = _mm_loadu_si128(buf as *const __m128i);
-            len -= 16;
-            buf = buf.add(16);
-            vs1 = _mm_cvtsi32_si128(adler as i32);
-            vs2 = _mm_cvtsi32_si128(sum2 as i32);
-            vs3 = _mm_setzero_si128();
-            vs1_0 = vs1;
-            unaligned_jmp = true;
-        } else {
-            adler32_copy_align::<15, false>(&mut adler, null_mut(), buf, align_offset, &mut sum2);
 
-            /* lop off the max number of sums based on the scalar sums done
-             * above */
-            buf = buf.add(align_offset);
-            len -= align_offset;
-            max_iters -= align_offset;
+    if len < 32 {
+        /* Let's eat the cost of this one unaligned load so that
+         * we don't completely skip over the vectorization. Doing
+         * 16 bytes at a time unaligned is better than 16 + <= 15
+         * sums */
+        vbuf = _mm_loadu_si128(buf as *const __m128i);
+        len -= 16;
+        buf = buf.add(16);
+        vs1 = _mm_cvtsi32_si128(adler as i32);
+        vs2 = _mm_cvtsi32_si128(sum2 as i32);
+        vs3 = _mm_setzero_si128();
+        vs1_0 = vs1;
+        unaligned_jmp = true;
+    } else {
+        let align_diff: usize = MIN!(ALIGN_DIFF!(buf, 16), len);
+        if align_diff != 0 {
+            adler32_copy_align::<15, false>(&mut adler, null_mut(), buf, align_diff, &mut sum2);
+
+            buf = buf.add(align_diff);
+            len -= align_diff;
+            n -= align_diff;
         }
     }
 
@@ -83,7 +80,7 @@ pub unsafe fn adler32_ssse3(mut adler: u32, mut buf: *const u8, mut len: usize) 
             let mut vs2_0: __m128i = _mm_setzero_si128();
             vs1_0 = vs1;
 
-            k = ALIGN_DOWN!(MIN!(len, max_iters), 16);
+            k = ALIGN_DOWN!(MIN!(len, n), 16);
             len -= k;
 
             while k >= 32 {
@@ -146,7 +143,7 @@ pub unsafe fn adler32_ssse3(mut adler: u32, mut buf: *const u8, mut len: usize) 
          * 0 and 2. This saves us some contention on the shuffle port(s) */
         adler = partial_hsum(vs1) % BASE;
         sum2 = hsum(vs2) % BASE;
-        max_iters = NMAX as usize;
+        n = NMAX as usize;
     }
 
     /* Process tail (len < 16).  */
