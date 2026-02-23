@@ -8,7 +8,6 @@
 use crate::adler32_p::*;
 use crate::zbuild::*;
 use core::arch::asm;
-use core::ffi::{c_int, c_uint};
 use core::ptr::{copy_nonoverlapping, null_mut};
 
 #[repr(align(16))]
@@ -146,7 +145,7 @@ unsafe fn vmx_accum32(s: &mut aligned16<[u32; 4]>, mut buf: *const u8, len: usiz
     );
 }
 
-pub unsafe fn adler32_vmx(mut adler: u32, buf: *const u8, len: usize) -> u32 {
+pub unsafe fn adler32_vmx(mut adler: u32, mut buf: *const u8, mut len: usize) -> u32 {
     /* Split Adler-32 into component sums */
     let sum2: u32 = (adler >> 16) & 0xffff;
     adler &= 0xffff;
@@ -164,35 +163,32 @@ pub unsafe fn adler32_vmx(mut adler: u32, buf: *const u8, len: usize) -> u32 {
     let mut pair: aligned16<[u32; 4]> = aligned16([adler, sum2, 0, 0]);
 
     // Align buffer
-    let mut n: c_int = NMAX as c_int;
-    let mut done: c_uint = 0;
-    let align_len: usize = MIN!(ALIGN_DIFF!(buf, 16), len);
-    if align_len != 0 {
+    let align_diff: usize = MIN!(ALIGN_DIFF!(buf, 16), len);
+    let mut n: usize = NMAX as usize;
+    if align_diff != 0 {
         let [sum1, sum2, ..] = &mut pair.0;
-        adler32_copy_align::<15, false>(sum1, null_mut(), buf, align_len, sum2);
-        done += align_len as c_uint;
-        /* Rather than rebasing, we can reduce the max sums for the
-         * first round only */
-        n -= align_len as c_int;
-    }
-    let mut i: usize = align_len;
-    while i < len {
-        let remaining: c_int = (len - i) as c_int;
-        n = MIN!(remaining, if i == align_len { n } else { NMAX as c_int });
-        if n < 16 {
-            break;
-        }
+        adler32_copy_align::<15, false>(sum1, null_mut(), buf, align_diff, sum2);
 
-        vmx_accum32(&mut pair, buf.add(i), n as usize / 16);
+        buf = buf.add(align_diff);
+        len -= align_diff;
+        n -= align_diff;
+    }
+
+    while len >= 16 {
+        n = MIN!(len, n);
+
+        vmx_accum32(&mut pair, buf, n / 16);
         pair.0[0] %= BASE;
         pair.0[1] %= BASE;
 
-        done = done.wrapping_add((n / 16) as c_uint * 16);
-        i += n as usize;
+        let k: usize = (n / 16) * 16;
+        buf = buf.add(k);
+        len -= k;
+        n = NMAX as usize;
     }
 
     /* Process tail (len < 16).  */
-    adler32_copy_tail::<15, false>(pair.0[0], null_mut(), buf.add(done as usize), len - done as usize, pair.0[1], (done as usize) < len)
+    adler32_copy_tail::<15, false>(pair.0[0], null_mut(), buf, len, pair.0[1], len != 0 || align_diff != 0)
 }
 
 /* VMX stores can have higher latency than optimized memcpy */
