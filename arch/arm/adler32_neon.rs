@@ -11,7 +11,7 @@ use crate::adler32_p::*;
 use crate::zbuild::UNLIKELY;
 #[cfg(any(target_arch = "aarch64", target_arch = "arm64ec"))]
 use crate::neon_intrins::*;
-use core::ffi::{c_int, c_uint};
+use core::ffi::c_int;
 use core::ptr::null_mut;
 
 #[repr(C, align(64))]
@@ -392,7 +392,7 @@ unsafe fn NEON_accum32(s: &mut [u32; 2], mut buf: *const u8, len: usize) {
 }
 
 #[inline(always)]
-unsafe fn adler32_copy_impl<const COPY: bool>(mut adler: u32, dst: *mut u8, src: *const u8, len: usize) -> u32 {
+unsafe fn adler32_copy_impl<const COPY: bool>(mut adler: u32, mut dst: *mut u8, mut src: *const u8, mut len: usize) -> u32 {
     /* split Adler-32 into component sums */
     let sum2: u32 = (adler >> 16) & 0xffff;
     adler &= 0xffff;
@@ -408,8 +408,6 @@ unsafe fn adler32_copy_impl<const COPY: bool>(mut adler: u32, dst: *mut u8, src:
     }
 
     let mut pair: [u32; 2] = [0; 2];
-    let mut n: c_int = NMAX as c_int;
-    let mut done: c_uint = 0;
 
     /* Split Adler-32 into component sums, it can be supplied by
      * the caller sites (e.g. in a PNG file).
@@ -430,46 +428,43 @@ unsafe fn adler32_copy_impl<const COPY: bool>(mut adler: u32, dst: *mut u8, src:
      * alignment, but it's unclear which other SIPs will benefit from it.
      * In the copying variant we use fallback to 4x loads and 4x stores,
      * as ld1x4 seems to block ILP when stores are in the mix */
-    let align_offset: c_uint = (src as usize & 31) as c_uint;
-    let mut align_adj: c_uint = if align_offset != 0 { 32 - align_offset } else { 0 };
-
-    if len < (16 + align_adj) as usize {
-        return adler32_copy_tail::<15, COPY>(pair[0], dst, src, len, pair[1], true);
-    } else if align_offset != 0 {
+    let align_diff: usize = MIN!(ALIGN_DIFF!(src, 32), len);
+    let mut n: usize = NMAX as usize;
+    if align_diff != 0 {
         let [sum1, sum2] = &mut pair;
-        adler32_copy_align::<31, COPY>(sum1, dst, src, align_adj as usize, sum2);
-
-        n -= align_adj as c_int;
-        done += align_adj;
-    } else {
-        /* If here, we failed the len criteria test, it wouldn't be
-         * worthwhile to do scalar aligning sums */
-        align_adj = 0;
-    }
-
-    while (done as usize) < len {
-        let remaining: c_int = (len - done as usize) as c_int;
-        n = MIN!(remaining, if done == align_adj { n } else { NMAX as c_int });
-
-        if n < 16 {
-            break;
-        }
+        adler32_copy_align::<31, COPY>(sum1, dst, src, align_diff, sum2);
 
         if COPY {
-            NEON_accum32_copy(&mut pair, dst.add(done as usize), src.add(done as usize), n as usize >> 4);
+            dst = dst.add(align_diff);
+        }
+        src = src.add(align_diff);
+        len -= align_diff;
+        n -= align_diff;
+    }
+
+    while len >= 16 {
+        n = MIN!(len, n);
+
+        if COPY {
+            NEON_accum32_copy(&mut pair, dst, src, n >> 4);
         } else {
-            NEON_accum32(&mut pair, src.add(done as usize), n as usize >> 4);
+            NEON_accum32(&mut pair, src, n >> 4);
         }
 
         pair[0] %= BASE;
         pair[1] %= BASE;
 
-        let actual_nsums: c_int = (n >> 4) << 4;
-        done += actual_nsums as c_uint;
+        let k: usize = (n >> 4) << 4;
+        src = src.add(k);
+        if COPY {
+            dst = dst.add(k);
+        }
+        len -= k;
+        n = NMAX as usize;
     }
 
     /* Process tail (len < 16).  */
-    adler32_copy_tail::<15, COPY>(pair[0], dst.wrapping_add(done as usize), src.add(done as usize), len - done as usize, pair[1], (done as usize) < len)
+    adler32_copy_tail::<15, COPY>(pair[0], dst, src, len, pair[1], len != 0 || align_diff != 0)
 }
 
 pub unsafe fn adler32_neon(adler: u32, src: *const u8, len: usize) -> u32 {
