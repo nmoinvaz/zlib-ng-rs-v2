@@ -77,28 +77,34 @@ unsafe fn crc_shift(crc: u32, nbytes: usize) -> uint64x2_t {
     clmul_scalar(crc, xnmodp(nbytes as u64 * 8 - 33))
 }
 
+#[inline]
 #[target_feature(enable = "crc,aes,sha3")]
-pub unsafe fn crc32_armv8_pmull_eor3(crc: u32, mut buf: *const u8, mut len: usize) -> u32 {
+unsafe fn crc32_copy_impl<const COPY: bool>(crc: u32, mut dst: *mut u8, mut src: *const u8, mut len: usize) -> u32 {
     let mut crc0: u32 = !crc;
-    let mut dst: *mut u8 = null_mut();
 
     if UNLIKELY(len == 1) {
-        crc0 = __crc32b(crc0, *buf);
+        if COPY {
+            *dst = *src;
+        }
+        crc0 = __crc32b(crc0, *src);
         return !crc0;
     }
 
     /* Align to 16-byte boundary for vector path */
-    let align_diff: usize = ALIGN_DIFF!(buf, 16);
+    let align_diff: usize = ALIGN_DIFF!(src, 16);
     if align_diff != 0 {
-        crc0 = crc32_armv8_align::<false>(crc0, &mut dst, &mut buf, &mut len, align_diff);
+        crc0 = crc32_armv8_align::<COPY>(crc0, &mut dst, &mut src, &mut len, align_diff);
     }
 
     /* 3-way scalar CRC + 9-way PMULL folding (192 bytes/iter) */
     if len >= 192 {
-        let end: *const u8 = buf.add(len);
         let blk: usize = len / 192; /* Number of 192-byte blocks */
         let klen: usize = blk * 16; /* Scalar stride per CRC lane */
-        let mut buf2: *const u8 = buf.add(klen * 3); /* Vector data starts after scalar lanes */
+        let end: *const u8 = src.add(len);
+        let mut src0: *const u8 = src;
+        let mut src1: *const u8 = src.add(klen);
+        let mut src2: *const u8 = src.add(klen * 2);
+        let mut srcv: *const u8 = src.add(klen * 3); /* Vector data starts after scalar lanes */
         let mut crc1: u32 = 0;
         let mut crc2: u32 = 0;
         let vc0: uint64x2_t;
@@ -107,23 +113,23 @@ pub unsafe fn crc32_armv8_pmull_eor3(crc: u32, mut buf: *const u8, mut len: usiz
         let vc: u64;
 
         /* Load first 9 vector chunks (144 bytes) */
-        let mut x0: uint64x2_t = vld1q_u64_ex!(buf2 as *const u64, 128);
+        let mut x0: uint64x2_t = vld1q_u64_ex!(srcv as *const u64, 128);
         let mut y0: uint64x2_t;
-        let mut x1: uint64x2_t = vld1q_u64_ex!(buf2.add(16) as *const u64, 128);
+        let mut x1: uint64x2_t = vld1q_u64_ex!(srcv.add(16) as *const u64, 128);
         let mut y1: uint64x2_t;
-        let mut x2: uint64x2_t = vld1q_u64_ex!(buf2.add(32) as *const u64, 128);
+        let mut x2: uint64x2_t = vld1q_u64_ex!(srcv.add(32) as *const u64, 128);
         let mut y2: uint64x2_t;
-        let mut x3: uint64x2_t = vld1q_u64_ex!(buf2.add(48) as *const u64, 128);
+        let mut x3: uint64x2_t = vld1q_u64_ex!(srcv.add(48) as *const u64, 128);
         let mut y3: uint64x2_t;
-        let mut x4: uint64x2_t = vld1q_u64_ex!(buf2.add(64) as *const u64, 128);
+        let mut x4: uint64x2_t = vld1q_u64_ex!(srcv.add(64) as *const u64, 128);
         let mut y4: uint64x2_t;
-        let mut x5: uint64x2_t = vld1q_u64_ex!(buf2.add(80) as *const u64, 128);
+        let mut x5: uint64x2_t = vld1q_u64_ex!(srcv.add(80) as *const u64, 128);
         let mut y5: uint64x2_t;
-        let mut x6: uint64x2_t = vld1q_u64_ex!(buf2.add(96) as *const u64, 128);
+        let mut x6: uint64x2_t = vld1q_u64_ex!(srcv.add(96) as *const u64, 128);
         let mut y6: uint64x2_t;
-        let mut x7: uint64x2_t = vld1q_u64_ex!(buf2.add(112) as *const u64, 128);
+        let mut x7: uint64x2_t = vld1q_u64_ex!(srcv.add(112) as *const u64, 128);
         let mut y7: uint64x2_t;
-        let mut x8: uint64x2_t = vld1q_u64_ex!(buf2.add(128) as *const u64, 128);
+        let mut x8: uint64x2_t = vld1q_u64_ex!(srcv.add(128) as *const u64, 128);
         let mut y8: uint64x2_t;
         let mut k: uint64x2_t;
         /* k = {x^144 mod P, x^144+64 mod P} for 144-byte fold */
@@ -131,13 +137,27 @@ pub unsafe fn crc32_armv8_pmull_eor3(crc: u32, mut buf: *const u8, mut len: usiz
             static k_: aligned16<[u64; 2]> = aligned16([0x26b70c3d, 0x3f41287a]);
             k = vld1q_u64_ex!(k_.0.as_ptr(), 128);
         }
-        buf2 = buf2.add(144);
+
+        /* Per-region dst pointers */
+        let mut dst0: *mut u8 = dst;
+        let mut dst1: *mut u8 = null_mut();
+        let mut dst2: *mut u8 = null_mut();
+        let mut dst_v: *mut u8 = null_mut();
+
+        if COPY {
+            dst1 = dst.add(klen);
+            dst2 = dst.add(klen * 2);
+            dst_v = dst.add(klen * 3);
+            copy_nonoverlapping(srcv, dst_v, 144);
+            dst_v = dst_v.add(144);
+        }
+        srcv = srcv.add(144);
 
         /* Fold 9 vectors + 3-way parallel scalar CRC */
         if blk > 1 {
             /* Only form a limit pointer when we have at least 2 blocks. */
-            let limit: *const u8 = buf.add(klen - 32);
-            while buf <= limit {
+            let limit: *const u8 = src0.add(klen - 32);
+            while src0 <= limit {
                 /* Fold all 9 vector lanes using PMULL */
                 y0 = clmul_lo(x0, k);
                 x0 = clmul_hi(x0, k);
@@ -159,25 +179,44 @@ pub unsafe fn crc32_armv8_pmull_eor3(crc: u32, mut buf: *const u8, mut len: usiz
                 x8 = clmul_hi(x8, k);
 
                 /* EOR3: combine hi*k, lo*k, and new data in one instruction */
-                x0 = veor3q_u64(x0, y0, vld1q_u64_ex!(buf2 as *const u64, 128));
-                x1 = veor3q_u64(x1, y1, vld1q_u64_ex!(buf2.add(16) as *const u64, 128));
-                x2 = veor3q_u64(x2, y2, vld1q_u64_ex!(buf2.add(32) as *const u64, 128));
-                x3 = veor3q_u64(x3, y3, vld1q_u64_ex!(buf2.add(48) as *const u64, 128));
-                x4 = veor3q_u64(x4, y4, vld1q_u64_ex!(buf2.add(64) as *const u64, 128));
-                x5 = veor3q_u64(x5, y5, vld1q_u64_ex!(buf2.add(80) as *const u64, 128));
-                x6 = veor3q_u64(x6, y6, vld1q_u64_ex!(buf2.add(96) as *const u64, 128));
-                x7 = veor3q_u64(x7, y7, vld1q_u64_ex!(buf2.add(112) as *const u64, 128));
-                x8 = veor3q_u64(x8, y8, vld1q_u64_ex!(buf2.add(128) as *const u64, 128));
+                x0 = veor3q_u64(x0, y0, vld1q_u64_ex!(srcv as *const u64, 128));
+                x1 = veor3q_u64(x1, y1, vld1q_u64_ex!(srcv.add(16) as *const u64, 128));
+                x2 = veor3q_u64(x2, y2, vld1q_u64_ex!(srcv.add(32) as *const u64, 128));
+                x3 = veor3q_u64(x3, y3, vld1q_u64_ex!(srcv.add(48) as *const u64, 128));
+                x4 = veor3q_u64(x4, y4, vld1q_u64_ex!(srcv.add(64) as *const u64, 128));
+                x5 = veor3q_u64(x5, y5, vld1q_u64_ex!(srcv.add(80) as *const u64, 128));
+                x6 = veor3q_u64(x6, y6, vld1q_u64_ex!(srcv.add(96) as *const u64, 128));
+                x7 = veor3q_u64(x7, y7, vld1q_u64_ex!(srcv.add(112) as *const u64, 128));
+                x8 = veor3q_u64(x8, y8, vld1q_u64_ex!(srcv.add(128) as *const u64, 128));
+
+                if COPY {
+                    copy_nonoverlapping(srcv, dst_v, 144);
+                    dst_v = dst_v.add(144);
+                }
 
                 /* 3-way parallel scalar CRC (16 bytes each) */
-                crc0 = __crc32d(crc0, *(buf as *const u64));
-                crc1 = __crc32d(crc1, *(buf.add(klen) as *const u64));
-                crc2 = __crc32d(crc2, *(buf.add(klen * 2) as *const u64));
-                crc0 = __crc32d(crc0, *(buf.add(8) as *const u64));
-                crc1 = __crc32d(crc1, *(buf.add(klen + 8) as *const u64));
-                crc2 = __crc32d(crc2, *(buf.add(klen * 2 + 8) as *const u64));
-                buf = buf.add(16);
-                buf2 = buf2.add(144);
+                if COPY {
+                    copy_nonoverlapping(src0, dst0, 16);
+                    dst0 = dst0.add(16);
+                }
+                crc0 = __crc32d(crc0, *(src0 as *const u64));
+                crc0 = __crc32d(crc0, *(src0.add(8) as *const u64));
+                if COPY {
+                    copy_nonoverlapping(src1, dst1, 16);
+                    dst1 = dst1.add(16);
+                }
+                crc1 = __crc32d(crc1, *(src1 as *const u64));
+                crc1 = __crc32d(crc1, *(src1.add(8) as *const u64));
+                if COPY {
+                    copy_nonoverlapping(src2, dst2, 16);
+                    dst2 = dst2.add(16);
+                }
+                crc2 = __crc32d(crc2, *(src2 as *const u64));
+                crc2 = __crc32d(crc2, *(src2.add(8) as *const u64));
+                src0 = src0.add(16);
+                src1 = src1.add(16);
+                src2 = src2.add(16);
+                srcv = srcv.add(144);
             }
         }
 
@@ -234,12 +273,21 @@ pub unsafe fn crc32_armv8_pmull_eor3(crc: u32, mut buf: *const u8, mut len: usiz
         x0 = veor3q_u64(x0, y0, x4);
 
         /* Process final scalar chunk */
-        crc0 = __crc32d(crc0, *(buf as *const u64));
-        crc1 = __crc32d(crc1, *(buf.add(klen) as *const u64));
-        crc2 = __crc32d(crc2, *(buf.add(klen * 2) as *const u64));
-        crc0 = __crc32d(crc0, *(buf.add(8) as *const u64));
-        crc1 = __crc32d(crc1, *(buf.add(klen + 8) as *const u64));
-        crc2 = __crc32d(crc2, *(buf.add(klen * 2 + 8) as *const u64));
+        if COPY {
+            copy_nonoverlapping(src0, dst0, 16);
+        }
+        crc0 = __crc32d(crc0, *(src0 as *const u64));
+        crc0 = __crc32d(crc0, *(src0.add(8) as *const u64));
+        if COPY {
+            copy_nonoverlapping(src1, dst1, 16);
+        }
+        crc1 = __crc32d(crc1, *(src1 as *const u64));
+        crc1 = __crc32d(crc1, *(src1.add(8) as *const u64));
+        if COPY {
+            copy_nonoverlapping(src2, dst2, 16);
+        }
+        crc2 = __crc32d(crc2, *(src2 as *const u64));
+        crc2 = __crc32d(crc2, *(src2.add(8) as *const u64));
 
         /* Shift and combine 3 scalar CRCs */
         vc0 = crc_shift(crc0, klen * 2 + blk * 144);
@@ -250,25 +298,54 @@ pub unsafe fn crc32_armv8_pmull_eor3(crc: u32, mut buf: *const u8, mut len: usiz
         /* Final reduction: 128-bit vector + scalar CRCs -> 32-bit */
         crc0 = __crc32d(0, vgetq_lane_u64::<0>(x0));
         crc0 = __crc32d(crc0, vc ^ vgetq_lane_u64::<1>(x0));
-        buf = buf2;
-        len = end.offset_from(buf) as usize;
+        if COPY {
+            dst = dst.add(blk * 192);
+        }
+        src = srcv;
+        len = end.offset_from(srcv) as usize;
     }
 
     /* 3-way scalar CRC (24 bytes/iter) */
     if len >= 80 {
         let klen: usize = ((len - 8) / 24) * 8; /* Stride for 3-way parallel */
+        let mut buf0: *const u8 = src;
+        let mut buf1: *const u8 = src.add(klen);
+        let mut buf2: *const u8 = src.add(klen * 2);
         let mut crc1: u32 = 0;
         let mut crc2: u32 = 0;
         let vc0: uint64x2_t;
         let vc1: uint64x2_t;
         let vc: u64;
 
+        /* Per-lane dst pointers */
+        let mut dst0: *mut u8 = dst;
+        let mut dst1: *mut u8 = null_mut();
+        let mut dst2: *mut u8 = null_mut();
+        if COPY {
+            dst1 = dst.add(klen);
+            dst2 = dst.add(klen * 2);
+        }
+
         /* 3-way parallel scalar CRC */
         loop {
-            crc0 = __crc32d(crc0, *(buf as *const u64));
-            crc1 = __crc32d(crc1, *(buf.add(klen) as *const u64));
-            crc2 = __crc32d(crc2, *(buf.add(klen * 2) as *const u64));
-            buf = buf.add(8);
+            if COPY {
+                copy_nonoverlapping(buf0, dst0, 8);
+                dst0 = dst0.add(8);
+            }
+            crc0 = __crc32d(crc0, *(buf0 as *const u64));
+            if COPY {
+                copy_nonoverlapping(buf1, dst1, 8);
+                dst1 = dst1.add(8);
+            }
+            crc1 = __crc32d(crc1, *(buf1 as *const u64));
+            if COPY {
+                copy_nonoverlapping(buf2, dst2, 8);
+                dst2 = dst2.add(8);
+            }
+            crc2 = __crc32d(crc2, *(buf2 as *const u64));
+            buf0 = buf0.add(8);
+            buf1 = buf1.add(8);
+            buf2 = buf2.add(8);
             len -= 24;
             if len < 32 {
                 break;
@@ -281,20 +358,28 @@ pub unsafe fn crc32_armv8_pmull_eor3(crc: u32, mut buf: *const u8, mut len: usiz
         vc = vgetq_lane_u64::<0>(veorq_u64(vc0, vc1));
 
         /* Process final 8 bytes with combined CRC */
-        buf = buf.add(klen * 2);
         crc0 = crc2;
-        crc0 = __crc32d(crc0, *(buf as *const u64) ^ vc);
-        buf = buf.add(8);
+        if COPY {
+            copy_nonoverlapping(buf2, dst2, 8);
+        }
+        crc0 = __crc32d(crc0, *(buf2 as *const u64) ^ vc);
+        src = buf2.add(8);
         len -= 8;
+        if COPY {
+            dst = dst2.add(8);
+        }
     }
 
     /* Process remaining bytes */
-    crc32_armv8_tail::<false>(crc0, null_mut(), buf, len)
+    crc32_armv8_tail::<COPY>(crc0, dst, src, len)
 }
 
 #[target_feature(enable = "crc,aes,sha3")]
-pub unsafe fn crc32_copy_armv8_pmull_eor3(mut crc: u32, dst: *mut u8, src: *const u8, len: usize) -> u32 {
-    crc = crc32_armv8_pmull_eor3(crc, src, len);
-    copy_nonoverlapping(src, dst, len);
-    crc
+pub unsafe fn crc32_armv8_pmull_eor3(crc: u32, buf: *const u8, len: usize) -> u32 {
+    crc32_copy_impl::<false>(crc, null_mut(), buf, len)
+}
+
+#[target_feature(enable = "crc,aes,sha3")]
+pub unsafe fn crc32_copy_armv8_pmull_eor3(crc: u32, dst: *mut u8, src: *const u8, len: usize) -> u32 {
+    crc32_copy_impl::<true>(crc, dst, src, len)
 }
