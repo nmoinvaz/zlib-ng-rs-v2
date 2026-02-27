@@ -33,6 +33,7 @@ mod benchmark_compare256_rle;
 mod benchmark_compress;
 mod benchmark_crc32;
 mod benchmark_crc32_copy;
+mod benchmark_deflate;
 mod benchmark_inflate;
 mod benchmark_insert_string;
 #[cfg(feature = "with_benchmark_apps")]
@@ -185,6 +186,7 @@ fn main() {
     benchmark_compress::register(&mut list);
     benchmark_crc32::register(&mut list);
     benchmark_crc32_copy::register(&mut list);
+    benchmark_deflate::register(&mut list);
     benchmark_inflate::register(&mut list);
     benchmark_insert_string::register(&mut list);
     #[cfg(feature = "with_benchmark_apps")]
