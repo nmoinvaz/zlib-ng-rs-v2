@@ -429,7 +429,7 @@ unsafe fn adler32_copy_impl<const COPY: bool>(mut adler: u32, mut dst: *mut u8, 
      * In the copying variant we use fallback to 4x loads and 4x stores,
      * as ld1x4 seems to block ILP when stores are in the mix */
     let align_diff: usize = MIN!(ALIGN_DIFF!(src, 32), len);
-    let mut n: usize = NMAX as usize;
+    let mut n: usize = NMAX_ALIGNED32 as usize;
     if align_diff != 0 {
         let [sum1, sum2] = &mut pair;
         adler32_copy_align::<31, COPY>(sum1, dst, src, align_diff, sum2);
@@ -439,7 +439,7 @@ unsafe fn adler32_copy_impl<const COPY: bool>(mut adler: u32, mut dst: *mut u8, 
         }
         src = src.add(align_diff);
         len -= align_diff;
-        n -= align_diff;
+        n = ALIGN_DOWN!(n - align_diff, 32);
     }
 
     while len >= 16 {
@@ -460,7 +460,7 @@ unsafe fn adler32_copy_impl<const COPY: bool>(mut adler: u32, mut dst: *mut u8, 
             dst = dst.add(k);
         }
         len -= k;
-        n = NMAX as usize;
+        n = NMAX_ALIGNED32 as usize;
     }
 
     /* Process tail (len < 16).  */
