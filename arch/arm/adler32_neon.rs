@@ -181,7 +181,7 @@ unsafe fn NEON_accum32(s: &mut [u32; 2], mut buf: *const u8, len: usize) {
     let mut rem: c_int = (len & 3) as c_int;
 
     for _ in 0..num_iter {
-        let d0_d3: uint8x16x4_t = vld1q_u8_x4_ex!(buf, 128);
+        let d0_d3: uint8x16x4_t = vld1q_u8_x4_ex!(buf, 256);
 
         /* Unfortunately it doesn't look like there's a direct sum 8 bit to 32
          * bit instruction, we'll have to make due summing to 16 bits first */
