@@ -7,7 +7,8 @@
  * Uses 3-way parallel scalar CRC + 9 PMULL vector lanes, processing 192 bytes/iter.
  */
 
-use crate::acle_intrins::{__crc32b, __crc32d, __crc32h, __crc32w};
+use crate::acle_intrins::{__crc32b, __crc32d, __crc32w};
+use crate::crc32_armv8_p::*;
 use crate::neon_intrins::*;
 use crate::zbuild::UNLIKELY;
 use core::ptr::copy_nonoverlapping;
@@ -88,29 +89,7 @@ pub unsafe fn crc32_armv8_pmull_eor3(crc: u32, mut buf: *const u8, mut len: usiz
     /* Align to 16-byte boundary for vector path */
     let align_diff: usize = ALIGN_DIFF!(buf, 16);
     if align_diff != 0 {
-        if len != 0 && (align_diff & 1) != 0 {
-            crc0 = __crc32b(crc0, *buf);
-            buf = buf.add(1);
-            len -= 1;
-        }
-
-        if len >= 2 && (align_diff & 2) != 0 {
-            crc0 = __crc32h(crc0, *(buf as *const u16));
-            buf = buf.add(2);
-            len -= 2;
-        }
-
-        if len >= 4 && (align_diff & 4) != 0 {
-            crc0 = __crc32w(crc0, *(buf as *const u32));
-            buf = buf.add(4);
-            len -= 4;
-        }
-
-        if len >= 8 && (align_diff & 8) != 0 {
-            crc0 = __crc32d(crc0, *(buf as *const u64));
-            buf = buf.add(8);
-            len -= 8;
-        }
+        crc0 = crc32_armv8_align(crc0, &mut buf, &mut len, align_diff);
     }
 
     /* 3-way scalar CRC + 9-way PMULL folding (192 bytes/iter) */
@@ -309,27 +288,7 @@ pub unsafe fn crc32_armv8_pmull_eor3(crc: u32, mut buf: *const u8, mut len: usiz
     }
 
     /* Process remaining bytes */
-    while len >= 8 {
-        crc0 = __crc32d(crc0, *(buf as *const u64));
-        buf = buf.add(8);
-        len -= 8;
-    }
-
-    if len & 4 != 0 {
-        crc0 = __crc32w(crc0, *(buf as *const u32));
-        buf = buf.add(4);
-    }
-
-    if len & 2 != 0 {
-        crc0 = __crc32h(crc0, *(buf as *const u16));
-        buf = buf.add(2);
-    }
-
-    if len & 1 != 0 {
-        crc0 = __crc32b(crc0, *buf);
-    }
-
-    !crc0
+    crc32_armv8_tail(crc0, buf, len)
 }
 
 #[target_feature(enable = "crc,aes,sha3")]
