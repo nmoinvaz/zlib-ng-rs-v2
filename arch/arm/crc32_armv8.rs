@@ -5,6 +5,7 @@
  */
 
 use crate::acle_intrins::*;
+use crate::crc32_armv8_p::*;
 use crate::zbuild::UNLIKELY;
 use core::ptr::copy_nonoverlapping;
 
@@ -14,53 +15,17 @@ pub unsafe fn crc32_armv8(crc: u32, mut buf: *const u8, mut len: usize) -> u32 {
 
     if UNLIKELY(len == 1) {
         c = __crc32b(c, *buf);
-        c = !c;
-        return c;
+        return !c;
     }
 
+    /* Align to 8-byte boundary for tail processing */
+    /* Align to 8-byte boundary for tail processing */
     let align_diff: usize = ALIGN_DIFF!(buf, 8);
     if align_diff != 0 {
-        if len != 0 && (align_diff & 1) != 0 {
-            c = __crc32b(c, *buf);
-            buf = buf.add(1);
-            len -= 1;
-        }
-
-        if len >= 2 && (align_diff & 2) != 0 {
-            c = __crc32h(c, *(buf as *const u16));
-            buf = buf.add(2);
-            len -= 2;
-        }
-
-        if len >= 4 && (align_diff & 4) != 0 {
-            c = __crc32w(c, *(buf as *const u32));
-            buf = buf.add(4);
-            len -= 4;
-        }
+        c = crc32_armv8_align(c, &mut buf, &mut len, align_diff);
     }
 
-    while len >= 8 {
-        c = __crc32d(c, *(buf as *const u64));
-        buf = buf.add(8);
-        len -= 8;
-    }
-
-    if len & 4 != 0 {
-        c = __crc32w(c, *(buf as *const u32));
-        buf = buf.add(4);
-    }
-
-    if len & 2 != 0 {
-        c = __crc32h(c, *(buf as *const u16));
-        buf = buf.add(2);
-    }
-
-    if len & 1 != 0 {
-        c = __crc32b(c, *buf);
-    }
-
-    c = !c;
-    c
+    crc32_armv8_tail(c, buf, len)
 }
 
 #[cfg_attr(target_arch = "aarch64", target_feature(enable = "crc"))]
