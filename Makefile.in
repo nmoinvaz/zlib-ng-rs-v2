@@ -103,6 +103,7 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	arch/x86/compare256_avx2.rs \
 	arch/x86/compare256_avx512.rs \
 	arch/arm/compare256_neon.rs \
+	arch/arm/crc32_armv8_p.rs \
 	arch/arm/crc32_armv8_pmull_eor3.rs \
 	crc32_chorba_p.rs \
 	arch/x86/crc32_chorba_sse2.rs \
