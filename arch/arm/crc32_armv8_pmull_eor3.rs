@@ -11,7 +11,7 @@ use crate::acle_intrins::{__crc32b, __crc32d, __crc32w};
 use crate::crc32_armv8_p::*;
 use crate::neon_intrins::*;
 use crate::zbuild::UNLIKELY;
-use core::ptr::copy_nonoverlapping;
+use core::ptr::{copy_nonoverlapping, null_mut};
 
 #[repr(C, align(16))]
 struct aligned16<T>(T);
@@ -80,6 +80,7 @@ unsafe fn crc_shift(crc: u32, nbytes: usize) -> uint64x2_t {
 #[target_feature(enable = "crc,aes,sha3")]
 pub unsafe fn crc32_armv8_pmull_eor3(crc: u32, mut buf: *const u8, mut len: usize) -> u32 {
     let mut crc0: u32 = !crc;
+    let mut dst: *mut u8 = null_mut();
 
     if UNLIKELY(len == 1) {
         crc0 = __crc32b(crc0, *buf);
@@ -89,7 +90,7 @@ pub unsafe fn crc32_armv8_pmull_eor3(crc: u32, mut buf: *const u8, mut len: usiz
     /* Align to 16-byte boundary for vector path */
     let align_diff: usize = ALIGN_DIFF!(buf, 16);
     if align_diff != 0 {
-        crc0 = crc32_armv8_align(crc0, &mut buf, &mut len, align_diff);
+        crc0 = crc32_armv8_align::<false>(crc0, &mut dst, &mut buf, &mut len, align_diff);
     }
 
     /* 3-way scalar CRC + 9-way PMULL folding (192 bytes/iter) */
@@ -288,7 +289,7 @@ pub unsafe fn crc32_armv8_pmull_eor3(crc: u32, mut buf: *const u8, mut len: usiz
     }
 
     /* Process remaining bytes */
-    crc32_armv8_tail(crc0, buf, len)
+    crc32_armv8_tail::<false>(crc0, null_mut(), buf, len)
 }
 
 #[target_feature(enable = "crc,aes,sha3")]
