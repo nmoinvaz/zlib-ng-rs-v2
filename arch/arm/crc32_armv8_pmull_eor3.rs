@@ -148,7 +148,15 @@ unsafe fn crc32_copy_impl<const COPY: bool>(crc: u32, mut dst: *mut u8, mut src:
             dst1 = dst.add(klen);
             dst2 = dst.add(klen * 2);
             dst_v = dst.add(klen * 3);
-            copy_nonoverlapping(srcv, dst_v, 144);
+            vst1q_u8(dst_v, vreinterpretq_u8_u64(x0));
+            vst1q_u8(dst_v.add(16), vreinterpretq_u8_u64(x1));
+            vst1q_u8(dst_v.add(32), vreinterpretq_u8_u64(x2));
+            vst1q_u8(dst_v.add(48), vreinterpretq_u8_u64(x3));
+            vst1q_u8(dst_v.add(64), vreinterpretq_u8_u64(x4));
+            vst1q_u8(dst_v.add(80), vreinterpretq_u8_u64(x5));
+            vst1q_u8(dst_v.add(96), vreinterpretq_u8_u64(x6));
+            vst1q_u8(dst_v.add(112), vreinterpretq_u8_u64(x7));
+            vst1q_u8(dst_v.add(128), vreinterpretq_u8_u64(x8));
             dst_v = dst_v.add(144);
         }
         srcv = srcv.add(144);
@@ -179,40 +187,65 @@ unsafe fn crc32_copy_impl<const COPY: bool>(crc: u32, mut dst: *mut u8, mut src:
                 x8 = clmul_hi(x8, k);
 
                 /* EOR3: combine hi*k, lo*k, and new data in one instruction */
-                x0 = veor3q_u64(x0, y0, vld1q_u64_ex!(srcv as *const u64, 128));
-                x1 = veor3q_u64(x1, y1, vld1q_u64_ex!(srcv.add(16) as *const u64, 128));
-                x2 = veor3q_u64(x2, y2, vld1q_u64_ex!(srcv.add(32) as *const u64, 128));
-                x3 = veor3q_u64(x3, y3, vld1q_u64_ex!(srcv.add(48) as *const u64, 128));
-                x4 = veor3q_u64(x4, y4, vld1q_u64_ex!(srcv.add(64) as *const u64, 128));
-                x5 = veor3q_u64(x5, y5, vld1q_u64_ex!(srcv.add(80) as *const u64, 128));
-                x6 = veor3q_u64(x6, y6, vld1q_u64_ex!(srcv.add(96) as *const u64, 128));
-                x7 = veor3q_u64(x7, y7, vld1q_u64_ex!(srcv.add(112) as *const u64, 128));
-                x8 = veor3q_u64(x8, y8, vld1q_u64_ex!(srcv.add(128) as *const u64, 128));
-
-                if COPY {
-                    copy_nonoverlapping(srcv, dst_v, 144);
-                    dst_v = dst_v.add(144);
+                {
+                    let d0: uint64x2_t = vld1q_u64_ex!(srcv as *const u64, 128);
+                    let d1: uint64x2_t = vld1q_u64_ex!(srcv.add(16) as *const u64, 128);
+                    let d2: uint64x2_t = vld1q_u64_ex!(srcv.add(32) as *const u64, 128);
+                    let d3: uint64x2_t = vld1q_u64_ex!(srcv.add(48) as *const u64, 128);
+                    let d4: uint64x2_t = vld1q_u64_ex!(srcv.add(64) as *const u64, 128);
+                    let d5: uint64x2_t = vld1q_u64_ex!(srcv.add(80) as *const u64, 128);
+                    let d6: uint64x2_t = vld1q_u64_ex!(srcv.add(96) as *const u64, 128);
+                    let d7: uint64x2_t = vld1q_u64_ex!(srcv.add(112) as *const u64, 128);
+                    let d8: uint64x2_t = vld1q_u64_ex!(srcv.add(128) as *const u64, 128);
+                    if COPY {
+                        vst1q_u8(dst_v, vreinterpretq_u8_u64(d0));
+                        vst1q_u8(dst_v.add(16), vreinterpretq_u8_u64(d1));
+                        vst1q_u8(dst_v.add(32), vreinterpretq_u8_u64(d2));
+                        vst1q_u8(dst_v.add(48), vreinterpretq_u8_u64(d3));
+                        vst1q_u8(dst_v.add(64), vreinterpretq_u8_u64(d4));
+                        vst1q_u8(dst_v.add(80), vreinterpretq_u8_u64(d5));
+                        vst1q_u8(dst_v.add(96), vreinterpretq_u8_u64(d6));
+                        vst1q_u8(dst_v.add(112), vreinterpretq_u8_u64(d7));
+                        vst1q_u8(dst_v.add(128), vreinterpretq_u8_u64(d8));
+                        dst_v = dst_v.add(144);
+                    }
+                    x0 = veor3q_u64(x0, y0, d0);
+                    x1 = veor3q_u64(x1, y1, d1);
+                    x2 = veor3q_u64(x2, y2, d2);
+                    x3 = veor3q_u64(x3, y3, d3);
+                    x4 = veor3q_u64(x4, y4, d4);
+                    x5 = veor3q_u64(x5, y5, d5);
+                    x6 = veor3q_u64(x6, y6, d6);
+                    x7 = veor3q_u64(x7, y7, d7);
+                    x8 = veor3q_u64(x8, y8, d8);
                 }
 
                 /* 3-way parallel scalar CRC (16 bytes each) */
-                if COPY {
-                    copy_nonoverlapping(src0, dst0, 16);
-                    dst0 = dst0.add(16);
+                {
+                    let s0a: u64 = *(src0 as *const u64);
+                    let s0b: u64 = *(src0.add(8) as *const u64);
+                    let s1a: u64 = *(src1 as *const u64);
+                    let s1b: u64 = *(src1.add(8) as *const u64);
+                    let s2a: u64 = *(src2 as *const u64);
+                    let s2b: u64 = *(src2.add(8) as *const u64);
+                    if COPY {
+                        copy_nonoverlapping(&raw const s0a as *const u8, dst0, 8);
+                        copy_nonoverlapping(&raw const s0b as *const u8, dst0.add(8), 8);
+                        dst0 = dst0.add(16);
+                        copy_nonoverlapping(&raw const s1a as *const u8, dst1, 8);
+                        copy_nonoverlapping(&raw const s1b as *const u8, dst1.add(8), 8);
+                        dst1 = dst1.add(16);
+                        copy_nonoverlapping(&raw const s2a as *const u8, dst2, 8);
+                        copy_nonoverlapping(&raw const s2b as *const u8, dst2.add(8), 8);
+                        dst2 = dst2.add(16);
+                    }
+                    crc0 = __crc32d(crc0, s0a);
+                    crc0 = __crc32d(crc0, s0b);
+                    crc1 = __crc32d(crc1, s1a);
+                    crc1 = __crc32d(crc1, s1b);
+                    crc2 = __crc32d(crc2, s2a);
+                    crc2 = __crc32d(crc2, s2b);
                 }
-                crc0 = __crc32d(crc0, *(src0 as *const u64));
-                crc0 = __crc32d(crc0, *(src0.add(8) as *const u64));
-                if COPY {
-                    copy_nonoverlapping(src1, dst1, 16);
-                    dst1 = dst1.add(16);
-                }
-                crc1 = __crc32d(crc1, *(src1 as *const u64));
-                crc1 = __crc32d(crc1, *(src1.add(8) as *const u64));
-                if COPY {
-                    copy_nonoverlapping(src2, dst2, 16);
-                    dst2 = dst2.add(16);
-                }
-                crc2 = __crc32d(crc2, *(src2 as *const u64));
-                crc2 = __crc32d(crc2, *(src2.add(8) as *const u64));
                 src0 = src0.add(16);
                 src1 = src1.add(16);
                 src2 = src2.add(16);
@@ -273,21 +306,28 @@ unsafe fn crc32_copy_impl<const COPY: bool>(crc: u32, mut dst: *mut u8, mut src:
         x0 = veor3q_u64(x0, y0, x4);
 
         /* Process final scalar chunk */
-        if COPY {
-            copy_nonoverlapping(src0, dst0, 16);
+        {
+            let s0a: u64 = *(src0 as *const u64);
+            let s0b: u64 = *(src0.add(8) as *const u64);
+            let s1a: u64 = *(src1 as *const u64);
+            let s1b: u64 = *(src1.add(8) as *const u64);
+            let s2a: u64 = *(src2 as *const u64);
+            let s2b: u64 = *(src2.add(8) as *const u64);
+            if COPY {
+                copy_nonoverlapping(&raw const s0a as *const u8, dst0, 8);
+                copy_nonoverlapping(&raw const s0b as *const u8, dst0.add(8), 8);
+                copy_nonoverlapping(&raw const s1a as *const u8, dst1, 8);
+                copy_nonoverlapping(&raw const s1b as *const u8, dst1.add(8), 8);
+                copy_nonoverlapping(&raw const s2a as *const u8, dst2, 8);
+                copy_nonoverlapping(&raw const s2b as *const u8, dst2.add(8), 8);
+            }
+            crc0 = __crc32d(crc0, s0a);
+            crc0 = __crc32d(crc0, s0b);
+            crc1 = __crc32d(crc1, s1a);
+            crc1 = __crc32d(crc1, s1b);
+            crc2 = __crc32d(crc2, s2a);
+            crc2 = __crc32d(crc2, s2b);
         }
-        crc0 = __crc32d(crc0, *(src0 as *const u64));
-        crc0 = __crc32d(crc0, *(src0.add(8) as *const u64));
-        if COPY {
-            copy_nonoverlapping(src1, dst1, 16);
-        }
-        crc1 = __crc32d(crc1, *(src1 as *const u64));
-        crc1 = __crc32d(crc1, *(src1.add(8) as *const u64));
-        if COPY {
-            copy_nonoverlapping(src2, dst2, 16);
-        }
-        crc2 = __crc32d(crc2, *(src2 as *const u64));
-        crc2 = __crc32d(crc2, *(src2.add(8) as *const u64));
 
         /* Shift and combine 3 scalar CRCs */
         vc0 = crc_shift(crc0, klen * 2 + blk * 144);
@@ -328,21 +368,20 @@ unsafe fn crc32_copy_impl<const COPY: bool>(crc: u32, mut dst: *mut u8, mut src:
 
         /* 3-way parallel scalar CRC */
         loop {
+            let v0: u64 = *(buf0 as *const u64);
+            let v1: u64 = *(buf1 as *const u64);
+            let v2: u64 = *(buf2 as *const u64);
             if COPY {
-                copy_nonoverlapping(buf0, dst0, 8);
+                copy_nonoverlapping(&raw const v0 as *const u8, dst0, 8);
                 dst0 = dst0.add(8);
-            }
-            crc0 = __crc32d(crc0, *(buf0 as *const u64));
-            if COPY {
-                copy_nonoverlapping(buf1, dst1, 8);
+                copy_nonoverlapping(&raw const v1 as *const u8, dst1, 8);
                 dst1 = dst1.add(8);
-            }
-            crc1 = __crc32d(crc1, *(buf1 as *const u64));
-            if COPY {
-                copy_nonoverlapping(buf2, dst2, 8);
+                copy_nonoverlapping(&raw const v2 as *const u8, dst2, 8);
                 dst2 = dst2.add(8);
             }
-            crc2 = __crc32d(crc2, *(buf2 as *const u64));
+            crc0 = __crc32d(crc0, v0);
+            crc1 = __crc32d(crc1, v1);
+            crc2 = __crc32d(crc2, v2);
             buf0 = buf0.add(8);
             buf1 = buf1.add(8);
             buf2 = buf2.add(8);
@@ -359,10 +398,13 @@ unsafe fn crc32_copy_impl<const COPY: bool>(crc: u32, mut dst: *mut u8, mut src:
 
         /* Process final 8 bytes with combined CRC */
         crc0 = crc2;
-        if COPY {
-            copy_nonoverlapping(buf2, dst2, 8);
+        {
+            let vf: u64 = *(buf2 as *const u64);
+            if COPY {
+                copy_nonoverlapping(&raw const vf as *const u8, dst2, 8);
+            }
+            crc0 = __crc32d(crc0, vf ^ vc);
         }
-        crc0 = __crc32d(crc0, *(buf2 as *const u64) ^ vc);
         src = buf2.add(8);
         len -= 8;
         if COPY {
