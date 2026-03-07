@@ -17,6 +17,8 @@ use core::arch::aarch64::*;
 use core::arch::x86::*;
 #[cfg(all(target_arch = "x86_64", target_feature = "sse2"))]
 use core::arch::x86_64::*;
+#[cfg(target_arch = "powerpc64")]
+use core::arch::asm;
 use core::ffi::{c_int, c_uchar, c_uint};
 use codetype::*;
 
@@ -98,6 +100,8 @@ struct aligned16<T>(T);
 /* Count number of codes for each code length. */
 #[inline]
 unsafe fn count_lengths(lens: *mut u16, codes: c_int, count: *mut u16) {
+    /* IBM...made some weird choices for VSX/VMX. Basically vec_ld has an inherent
+     * endianness but we don't want to force VSX to be needed */
     #[allow(dead_code)]
     static one: aligned16<[u8; 256]> = aligned16([
         1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -118,6 +122,64 @@ unsafe fn count_lengths(lens: *mut u16, codes: c_int, count: *mut u16) {
         0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1,
     ]);
 
+    #[cfg(target_arch = "powerpc64")]
+    {
+        /* The low halves of the registers hold the first eight lengths on little-endian processors. */
+        let (sum_lo, sum_hi): (*mut u16, *mut u16) =
+            if cfg!(target_endian = "big") { (count, count.add(8)) } else { (count.add(8), count) };
+
+        asm!(
+            /* s1, s2 and zero */
+            "vspltisb 0, 0",
+            "vspltisb 1, 0",
+            "vspltisb 3, 0",
+            "andi. {sym}, {codes}, 1",
+            "beq 2f",
+            "lhz {sym}, 0({lens})",
+            "sldi {sym}, {sym}, 4",
+            "lvx 0, {sym}, {one}",
+            "addi {lens}, {lens}, 2",
+            "2:",
+            "srdi. {codes}, {codes}, 1",
+            "beq 4f",
+            "mtctr {codes}",
+            "3:",
+            "lhz {sym}, 0({lens})",
+            "lhz {sym2}, 2({lens})",
+            "sldi {sym}, {sym}, 4",
+            "sldi {sym2}, {sym2}, 4",
+            "lvx 2, {sym}, {one}",
+            "lvx 4, {sym2}, {one}",
+            "vaddubm 0, 0, 2",
+            "vaddubm 1, 1, 4",
+            "addi {lens}, {lens}, 4",
+            "bdnz 3b",
+            "4:",
+            "vmrghb 2, 3, 0",
+            "vmrghb 4, 3, 1",
+            "vmrglb 0, 3, 0",
+            "vmrglb 1, 3, 1",
+            "vadduhm 2, 2, 4",
+            "vadduhm 0, 0, 1",
+            "stvx 2, 0, {sum_lo}",
+            "stvx 0, 0, {sum_hi}",
+            one = in(reg) &raw const one.0,
+            sum_lo = in(reg) sum_lo,
+            sum_hi = in(reg) sum_hi,
+            codes = inout(reg) codes as usize => _,
+            lens = inout(reg_nonzero) lens => _,
+            sym = out(reg_nonzero) _,
+            sym2 = out(reg_nonzero) _,
+            out("v0") _,
+            out("v1") _,
+            out("v2") _,
+            out("v3") _,
+            out("v4") _,
+            out("cr0") _,
+            out("ctr") _,
+            options(nostack),
+        );
+    }
     #[cfg(all(target_arch = "aarch64", target_feature = "neon"))]
     {
         let mut s1: uint8x16_t = vdupq_n_u8(0);
@@ -176,7 +238,7 @@ unsafe fn count_lengths(lens: *mut u16, codes: c_int, count: *mut u16) {
             _mm_storeu_si128(count.add(8) as *mut __m128i, sum_hi);
         }
     }
-    #[cfg(not(any(all(target_arch = "aarch64", target_feature = "neon"), target_feature = "sse2")))]
+    #[cfg(not(any(target_arch = "powerpc64", all(target_arch = "aarch64", target_feature = "neon"), target_feature = "sse2")))]
     {
         for len in 0..=MAX_BITS {
             *count.add(len) = 0;
@@ -227,7 +289,7 @@ pub unsafe fn zng_inflate_table(
     let base: *const u16;  /* base value table to use */
     let extra: *const u16; /* extra bits table to use */
     let r#match: c_uint;          /* use base and extra for symbol >= match */
-    let mut count: [u16; MAX_BITS + 1] = [0; MAX_BITS + 1]; /* number of codes of each length */
+    let count: &mut [u16; MAX_BITS + 1] = &mut aligned16([0; MAX_BITS + 1]).0; /* number of codes of each length */
     let mut offs: [u16; MAX_BITS + 1] = [0; MAX_BITS + 1];  /* offsets in table for each length */
     static lbase: [u16; 31] = [ /* Length codes 257..285 base */
         3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31,
