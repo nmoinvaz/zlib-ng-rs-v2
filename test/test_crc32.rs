@@ -23,6 +23,7 @@ unsafe fn hash(param: &hash_test, crc32: crc32_func) {
  * that work with unaligned access */
 unsafe fn hash_align(param: i32, crc32: crc32_func) {
     let buf: *mut u8 = zng_alloc(size_of::<u8>() * (128 + param as usize)) as *mut u8;
+    buf.add(param as usize).write_bytes(0, 128);
     let _ = crc32(0, buf.add(param as usize), 128);
     zng_free(buf as *mut c_void);
 }
