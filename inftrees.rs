@@ -67,8 +67,16 @@ pub const fn code(bits: c_uchar, op: c_uchar, val: u16) -> code {
    distbits assignment in inflate.rs and infback.rs.  If the root table size is
    changed, then these maximum sizes would be need to be recalculated and
    updated. */
+#[cfg(not(feature = "pkzip_bug_workaround"))]
 pub const ENOUGH_LENS: usize = 2340;
+#[cfg(not(feature = "pkzip_bug_workaround"))]
 pub const ENOUGH_DISTS: usize = 592;
+/* That workaround permits 288 literal/length codes and 32 distance codes.
+   "enough 288 11 15" returns 2342, and "enough 32 9 15" returns 594. */
+#[cfg(feature = "pkzip_bug_workaround")]
+pub const ENOUGH_LENS: usize = 2342;
+#[cfg(feature = "pkzip_bug_workaround")]
+pub const ENOUGH_DISTS: usize = 594;
 pub const ENOUGH: usize = ENOUGH_LENS + ENOUGH_DISTS;
 
 /* Type of code to build for inflate_table() */
