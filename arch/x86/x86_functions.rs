@@ -45,8 +45,10 @@ pub use crate::adler32_avx512_vnni::adler32_avx512_vnni;
 pub use crate::adler32_avx512_vnni::adler32_copy_avx512_vnni;
 #[cfg(feature = "x86_pclmulqdq_crc")]
 pub use crate::crc32_pclmulqdq::{crc32_copy_pclmulqdq, crc32_pclmulqdq};
-#[cfg(feature = "x86_vpclmulqdq_crc")]
-pub use crate::crc32_vpclmulqdq::{crc32_copy_vpclmulqdq, crc32_vpclmulqdq};
+#[cfg(feature = "x86_vpclmulqdq_avx2")]
+pub use crate::crc32_vpclmulqdq_avx2::{crc32_copy_vpclmulqdq_avx2, crc32_vpclmulqdq_avx2};
+#[cfg(feature = "x86_vpclmulqdq_avx512")]
+pub use crate::crc32_vpclmulqdq_avx512::{crc32_copy_vpclmulqdq_avx512, crc32_vpclmulqdq_avx512};
 
 #[cfg(feature = "disable_runtime_cpu_detection")]
 pub const native: crate::generic_functions::native_s = {
@@ -117,12 +119,17 @@ pub const native: crate::generic_functions::native_s = {
             ft.adler32 = adler32_avx512_vnni;
             ft.adler32_copy = adler32_copy_avx512_vnni;
         }
-        // X86 - VPCLMULQDQ
-        #[cfg(feature = "x86_vpclmulqdq_crc")]
-        if X86_VPCLMULQDQ_NATIVE {
-            ft.crc32 = crc32_vpclmulqdq;
-            ft.crc32_copy = crc32_copy_vpclmulqdq;
-        }
+    }
+    // X86 - VPCLMULQDQ
+    #[cfg(feature = "x86_vpclmulqdq_avx512")]
+    if X86_VPCLMULQDQ_AVX512_NATIVE {
+        ft.crc32 = crc32_vpclmulqdq_avx512;
+        ft.crc32_copy = crc32_copy_vpclmulqdq_avx512;
+    }
+    #[cfg(feature = "x86_vpclmulqdq_avx2")]
+    if !X86_VPCLMULQDQ_AVX512_NATIVE && X86_VPCLMULQDQ_AVX2_NATIVE {
+        ft.crc32 = crc32_vpclmulqdq_avx2;
+        ft.crc32_copy = crc32_copy_vpclmulqdq_avx2;
     }
     ft
 };
