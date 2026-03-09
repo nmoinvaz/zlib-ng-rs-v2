@@ -108,8 +108,10 @@ pub fn register(list: &mut Vec<Benchmark>) {
         BENCHMARK_CRC32!(list, vx, crc32_s390_vx, test_cpu_features.s390.has_vx);
         #[cfg(feature = "x86_pclmulqdq_crc")]
         BENCHMARK_CRC32!(list, pclmulqdq, crc32_pclmulqdq, test_cpu_features.x86.has_pclmulqdq);
-        #[cfg(feature = "x86_vpclmulqdq_crc")]
-        BENCHMARK_CRC32!(list, vpclmulqdq, crc32_vpclmulqdq, (test_cpu_features.x86.has_pclmulqdq != 0 && test_cpu_features.x86.has_avx512_common != 0 && test_cpu_features.x86.has_vpclmulqdq != 0) as i32);
+        #[cfg(feature = "x86_vpclmulqdq_avx2")]
+        BENCHMARK_CRC32!(list, vpclmulqdq_avx2, crc32_vpclmulqdq_avx2, (test_cpu_features.x86.has_pclmulqdq != 0 && test_cpu_features.x86.has_avx2 != 0 && test_cpu_features.x86.has_vpclmulqdq != 0) as i32);
+        #[cfg(feature = "x86_vpclmulqdq_avx512")]
+        BENCHMARK_CRC32!(list, vpclmulqdq_avx512, crc32_vpclmulqdq_avx512, (test_cpu_features.x86.has_pclmulqdq != 0 && test_cpu_features.x86.has_avx512_common != 0 && test_cpu_features.x86.has_vpclmulqdq != 0) as i32);
         #[cfg(feature = "loongarch_crc")]
         BENCHMARK_CRC32!(list, loongarch64, crc32_loongarch64, test_cpu_features.loongarch.has_crc);
     }

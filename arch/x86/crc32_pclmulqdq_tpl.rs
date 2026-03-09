@@ -17,43 +17,53 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-/* The first argument is a dollar sign. The second says whether the module also folds with VPCLMULQDQ. */
+/* The first argument is a dollar sign. The second says whether the module also folds with VPCLMULQDQ,
+ * the third whether its functions have AVX-512. */
 macro_rules! crc32_pclmulqdq_tpl {
-    ($d:tt, $X86_VPCLMULQDQ:tt, [$(#[$target:meta])*]) => {
+    ($d:tt, $X86_VPCLMULQDQ:tt, $AVX512:tt, [$(#[$target:meta])*]) => {
         use crate::crc32_p::crc32_copy_small;
         #[cfg(target_arch = "x86")]
         use core::arch::x86::*;
         #[cfg(target_arch = "x86_64")]
         use core::arch::x86_64::*;
-        #[cfg(not(any($X86_VPCLMULQDQ, all(target_feature = "avx512bw", target_feature = "avx512vl"))))]
+        #[cfg(not(any($AVX512, all(target_feature = "avx512bw", target_feature = "avx512vl"))))]
         use core::ptr::copy_nonoverlapping;
 
-        #[cfg($X86_VPCLMULQDQ)]
+        /* 512-bit VPCLMULQDQ path requires AVX-512F */
+        #[cfg(all($X86_VPCLMULQDQ, any($AVX512, target_feature = "avx512f")))]
         macro_rules! z512_xor3_epi64 {
             ($d a:expr, $d b:expr, $d c:expr) => {
                 _mm512_ternarylogic_epi64::<0x96>($d a, $d b, $d c)
             };
         }
-        #[cfg($X86_VPCLMULQDQ)]
+        #[cfg(all($X86_VPCLMULQDQ, any($AVX512, target_feature = "avx512f")))]
         macro_rules! z512_inserti64x2 {
             ($d a:expr, $d b:expr, $d imm:expr) => {
                 _mm512_inserti64x2::<$d imm>($d a, $d b)
             };
         }
-        #[cfg($X86_VPCLMULQDQ)]
+        #[cfg(all($X86_VPCLMULQDQ, any($AVX512, target_feature = "avx512f")))]
         macro_rules! z512_extracti64x2 {
             ($d a:expr, $d imm:expr) => {
                 _mm512_extracti64x2_epi64::<$d imm>($d a)
             };
         }
-        #[cfg($X86_VPCLMULQDQ)]
+        #[cfg(all($X86_VPCLMULQDQ, any($AVX512, all(target_feature = "avx512f", target_feature = "avx512vl"))))]
         macro_rules! z128_xor3_epi64 {
             ($d a:expr, $d b:expr, $d c:expr) => {
                 _mm_ternarylogic_epi64::<0x96>($d a, $d b, $d c)
             };
         }
 
-        #[cfg(not($X86_VPCLMULQDQ))]
+        /* 256-bit VPCLMULQDQ macros (doesn't require AVX-512) */
+        #[cfg(all($X86_VPCLMULQDQ, not(any($AVX512, target_feature = "avx512f"))))]
+        macro_rules! z256_xor3_epi64 {
+            ($d a:expr, $d b:expr, $d c:expr) => {
+                _mm256_xor_si256(_mm256_xor_si256($d a, $d b), $d c)
+            };
+        }
+
+        #[cfg(not(all($X86_VPCLMULQDQ, any($AVX512, all(target_feature = "avx512f", target_feature = "avx512vl")))))]
         macro_rules! z128_xor3_epi64 {
             ($d a:expr, $d b:expr, $d c:expr) => {
                 _mm_xor_si128(_mm_xor_si128($d a, $d b), $d c)
@@ -168,9 +178,10 @@ macro_rules! crc32_pclmulqdq_tpl {
             *xmm_crc3 = _mm_xor_si128(x_low3, x_high3);
         }
 
-        #[cfg($X86_VPCLMULQDQ)]
+        /* 512-bit fold function requires AVX-512F */
+        #[cfg(all($X86_VPCLMULQDQ, any($AVX512, target_feature = "avx512f")))]
         #[inline]
-        #[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,vpclmulqdq")]
+        $(#[$target])*
         unsafe fn fold_16(zmm_crc0: &mut __m512i, zmm_crc1: &mut __m512i, zmm_crc2: &mut __m512i, zmm_crc3: &mut __m512i,
             zmm_t0: __m512i, zmm_t1: __m512i, zmm_t2: __m512i, zmm_t3: __m512i, zmm_fold16: __m512i) {
             let z_low0: __m512i = _mm512_clmulepi64_epi128(*zmm_crc0, zmm_fold16, 0x01);
@@ -186,6 +197,26 @@ macro_rules! crc32_pclmulqdq_tpl {
             *zmm_crc1 = z512_xor3_epi64!(z_low1, z_high1, zmm_t1);
             *zmm_crc2 = z512_xor3_epi64!(z_low2, z_high2, zmm_t2);
             *zmm_crc3 = z512_xor3_epi64!(z_low3, z_high3, zmm_t3);
+        }
+        /* 256-bit fold function for VPCLMULQDQ without AVX-512 */
+        #[cfg(all($X86_VPCLMULQDQ, not(any($AVX512, target_feature = "avx512f"))))]
+        #[inline]
+        $(#[$target])*
+        unsafe fn fold_8(ymm_crc0: &mut __m256i, ymm_crc1: &mut __m256i, ymm_crc2: &mut __m256i, ymm_crc3: &mut __m256i,
+            ymm_t0: __m256i, ymm_t1: __m256i, ymm_t2: __m256i, ymm_t3: __m256i, ymm_fold8: __m256i) {
+            let y_low0: __m256i = _mm256_clmulepi64_epi128(*ymm_crc0, ymm_fold8, 0x01);
+            let y_high0: __m256i = _mm256_clmulepi64_epi128(*ymm_crc0, ymm_fold8, 0x10);
+            let y_low1: __m256i = _mm256_clmulepi64_epi128(*ymm_crc1, ymm_fold8, 0x01);
+            let y_high1: __m256i = _mm256_clmulepi64_epi128(*ymm_crc1, ymm_fold8, 0x10);
+            let y_low2: __m256i = _mm256_clmulepi64_epi128(*ymm_crc2, ymm_fold8, 0x01);
+            let y_high2: __m256i = _mm256_clmulepi64_epi128(*ymm_crc2, ymm_fold8, 0x10);
+            let y_low3: __m256i = _mm256_clmulepi64_epi128(*ymm_crc3, ymm_fold8, 0x01);
+            let y_high3: __m256i = _mm256_clmulepi64_epi128(*ymm_crc3, ymm_fold8, 0x10);
+
+            *ymm_crc0 = z256_xor3_epi64!(y_low0, y_high0, ymm_t0);
+            *ymm_crc1 = z256_xor3_epi64!(y_low1, y_high1, ymm_t1);
+            *ymm_crc2 = z256_xor3_epi64!(y_low2, y_high2, ymm_t2);
+            *ymm_crc3 = z256_xor3_epi64!(y_low3, y_high3, ymm_t3);
         }
 
         #[inline]
@@ -236,7 +267,8 @@ macro_rules! crc32_pclmulqdq_tpl {
                 xmm_crc3 = z128_xor3_epi64!(xmm_crc3, xmm_t0, _mm_cvtsi32_si128(crc as i32));
             }
 
-            #[cfg($X86_VPCLMULQDQ)]
+            /* 512-bit VPCLMULQDQ path requires AVX-512F */
+            #[cfg(all($X86_VPCLMULQDQ, any($AVX512, target_feature = "avx512f")))]
             if len >= 256 {
                 len -= 256;
 
@@ -307,6 +339,96 @@ macro_rules! crc32_pclmulqdq_tpl {
                 xmm_crc1 = z512_extracti64x2!(zmm_crc0, 1);
                 xmm_crc2 = z512_extracti64x2!(zmm_crc0, 2);
                 xmm_crc3 = z512_extracti64x2!(zmm_crc0, 3);
+            }
+
+            /* 256-bit VPCLMULQDQ path */
+            #[cfg(all($X86_VPCLMULQDQ, not(any($AVX512, target_feature = "avx512f"))))]
+            if len >= 128 {
+                len -= 128;
+
+                let (mut ymm_crc0, mut ymm_crc1, mut ymm_crc2, mut ymm_crc3): (__m256i, __m256i, __m256i, __m256i);
+                let (mut ymm_t0, mut ymm_t1, mut ymm_t2, mut ymm_t3): (__m256i, __m256i, __m256i, __m256i);
+                let (mut y_low0, mut y_high0): (__m256i, __m256i);
+                let ymm_fold4: __m256i = _mm256_set_epi32(
+                    0x00000001, 0x54442bd4, 0x00000001, 0xc6e41596_u32 as i32,
+                    0x00000001, 0x54442bd4, 0x00000001, 0xc6e41596_u32 as i32);
+                let ymm_fold8: __m256i = _mm256_set_epi32(
+                    0x00000001, 0xe88ef372_u32 as i32, 0x00000001, 0x4a7fe880,
+                    0x00000001, 0xe88ef372_u32 as i32, 0x00000001, 0x4a7fe880);
+
+                ymm_crc0 = _mm256_loadu_si256(src as *const __m256i);
+                ymm_crc1 = _mm256_loadu_si256((src as *const __m256i).add(1));
+                ymm_crc2 = _mm256_loadu_si256((src as *const __m256i).add(2));
+                ymm_crc3 = _mm256_loadu_si256((src as *const __m256i).add(3));
+                src = src.add(128);
+                if COPY {
+                    _mm256_storeu_si256(dst as *mut __m256i, ymm_crc0);
+                    _mm256_storeu_si256((dst as *mut __m256i).add(1), ymm_crc1);
+                    _mm256_storeu_si256((dst as *mut __m256i).add(2), ymm_crc2);
+                    _mm256_storeu_si256((dst as *mut __m256i).add(3), ymm_crc3);
+                    dst = dst.add(128);
+                }
+
+                // Fold existing xmm state into first 32 bytes
+                ymm_t0 = _mm256_castsi128_si256(xmm_crc0);
+                ymm_t0 = _mm256_inserti128_si256(ymm_t0, xmm_crc1, 1);
+
+                y_low0 = _mm256_clmulepi64_epi128(ymm_t0, ymm_fold4, 0x01);
+                y_high0 = _mm256_clmulepi64_epi128(ymm_t0, ymm_fold4, 0x10);
+                ymm_crc0 = z256_xor3_epi64!(ymm_crc0, y_low0, y_high0);
+
+                ymm_t0 = _mm256_castsi128_si256(xmm_crc2);
+                ymm_t0 = _mm256_inserti128_si256(ymm_t0, xmm_crc3, 1);
+
+                y_low0 = _mm256_clmulepi64_epi128(ymm_t0, ymm_fold4, 0x01);
+                y_high0 = _mm256_clmulepi64_epi128(ymm_t0, ymm_fold4, 0x10);
+                ymm_crc1 = z256_xor3_epi64!(ymm_crc1, y_low0, y_high0);
+
+                while len >= 128 {
+                    len -= 128;
+                    ymm_t0 = _mm256_loadu_si256(src as *const __m256i);
+                    ymm_t1 = _mm256_loadu_si256((src as *const __m256i).add(1));
+                    ymm_t2 = _mm256_loadu_si256((src as *const __m256i).add(2));
+                    ymm_t3 = _mm256_loadu_si256((src as *const __m256i).add(3));
+                    src = src.add(128);
+
+                    fold_8(&mut ymm_crc0, &mut ymm_crc1, &mut ymm_crc2, &mut ymm_crc3, ymm_t0, ymm_t1, ymm_t2, ymm_t3, ymm_fold8);
+                    if COPY {
+                        _mm256_storeu_si256(dst as *mut __m256i, ymm_t0);
+                        _mm256_storeu_si256((dst as *mut __m256i).add(1), ymm_t1);
+                        _mm256_storeu_si256((dst as *mut __m256i).add(2), ymm_t2);
+                        _mm256_storeu_si256((dst as *mut __m256i).add(3), ymm_t3);
+                        dst = dst.add(128);
+                    }
+                }
+
+                // Extract 8 x 128-bit lanes from 4 x 256-bit registers
+                let xmm_a0: __m128i = _mm256_castsi256_si128(ymm_crc0);
+                let xmm_a1: __m128i = _mm256_extracti128_si256(ymm_crc0, 1);
+                let xmm_a2: __m128i = _mm256_castsi256_si128(ymm_crc1);
+                let xmm_a3: __m128i = _mm256_extracti128_si256(ymm_crc1, 1);
+                let xmm_a4: __m128i = _mm256_castsi256_si128(ymm_crc2);
+                let xmm_a5: __m128i = _mm256_extracti128_si256(ymm_crc2, 1);
+                let xmm_a6: __m128i = _mm256_castsi256_si128(ymm_crc3);
+                let xmm_a7: __m128i = _mm256_extracti128_si256(ymm_crc3, 1);
+
+                // Fold 8 -> 4 using xmm_fold4 (fold by 64 bytes = gap between lane N and lane N+4)
+                let (mut x_low, mut x_high): (__m128i, __m128i);
+                x_low = _mm_clmulepi64_si128::<0x01>(xmm_a0, xmm_fold4);
+                x_high = _mm_clmulepi64_si128::<0x10>(xmm_a0, xmm_fold4);
+                xmm_crc0 = z128_xor3_epi64!(x_low, x_high, xmm_a4);
+
+                x_low = _mm_clmulepi64_si128::<0x01>(xmm_a1, xmm_fold4);
+                x_high = _mm_clmulepi64_si128::<0x10>(xmm_a1, xmm_fold4);
+                xmm_crc1 = z128_xor3_epi64!(x_low, x_high, xmm_a5);
+
+                x_low = _mm_clmulepi64_si128::<0x01>(xmm_a2, xmm_fold4);
+                x_high = _mm_clmulepi64_si128::<0x10>(xmm_a2, xmm_fold4);
+                xmm_crc2 = z128_xor3_epi64!(x_low, x_high, xmm_a6);
+
+                x_low = _mm_clmulepi64_si128::<0x01>(xmm_a3, xmm_fold4);
+                x_high = _mm_clmulepi64_si128::<0x10>(xmm_a3, xmm_fold4);
+                xmm_crc3 = z128_xor3_epi64!(x_low, x_high, xmm_a7);
             }
 
             /* Implement Chorba algorithm from https://arxiv.org/abs/2412.16398
@@ -603,19 +725,19 @@ macro_rules! crc32_pclmulqdq_tpl {
                 xmm_crc3 = _mm_shuffle_epi8(xmm_crc3, xmm_shr);
 
                 /* Insert the partial input into crc3 */
-                #[cfg(any($X86_VPCLMULQDQ, all(target_feature = "avx512bw", target_feature = "avx512vl")))]
+                #[cfg(any($AVX512, all(target_feature = "avx512bw", target_feature = "avx512vl")))]
                 let k: __mmask16 = ((1 << len) - 1) as __mmask16;
-                #[cfg(any($X86_VPCLMULQDQ, all(target_feature = "avx512bw", target_feature = "avx512vl")))]
+                #[cfg(any($AVX512, all(target_feature = "avx512bw", target_feature = "avx512vl")))]
                 let xmm_crc_part: __m128i = _mm_maskz_loadu_epi8(k, src as *const i8);
-                #[cfg(any($X86_VPCLMULQDQ, all(target_feature = "avx512bw", target_feature = "avx512vl")))]
+                #[cfg(any($AVX512, all(target_feature = "avx512bw", target_feature = "avx512vl")))]
                 if COPY {
                     _mm_mask_storeu_epi8(dst as *mut i8, k, xmm_crc_part);
                 }
-                #[cfg(not(any($X86_VPCLMULQDQ, all(target_feature = "avx512bw", target_feature = "avx512vl"))))]
+                #[cfg(not(any($AVX512, all(target_feature = "avx512bw", target_feature = "avx512vl"))))]
                 let mut xmm_crc_part: __m128i = _mm_setzero_si128();
-                #[cfg(not(any($X86_VPCLMULQDQ, all(target_feature = "avx512bw", target_feature = "avx512vl"))))]
+                #[cfg(not(any($AVX512, all(target_feature = "avx512bw", target_feature = "avx512vl"))))]
                 copy_nonoverlapping(src, &raw mut xmm_crc_part as *mut u8, len);
-                #[cfg(not(any($X86_VPCLMULQDQ, all(target_feature = "avx512bw", target_feature = "avx512vl"))))]
+                #[cfg(not(any($AVX512, all(target_feature = "avx512bw", target_feature = "avx512vl"))))]
                 if COPY {
                     copy_nonoverlapping(src, dst, len);
                 }

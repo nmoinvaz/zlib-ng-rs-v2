@@ -259,7 +259,7 @@ unsafe fn init_functable() -> c_int {
     }
     // X86 - PCLMUL
     #[cfg(feature = "x86_pclmulqdq_crc")]
-    if !X86_VPCLMULQDQ_NATIVE && (X86_PCLMULQDQ_NATIVE || cf.x86.has_pclmulqdq != 0) {
+    if X86_PCLMULQDQ_NATIVE || cf.x86.has_pclmulqdq != 0 {
         ft.crc32 = crc32_pclmulqdq;
         ft.crc32_copy = crc32_copy_pclmulqdq;
     }
@@ -299,11 +299,17 @@ unsafe fn init_functable() -> c_int {
         ft.adler32 = adler32_avx512_vnni;
         ft.adler32_copy = adler32_copy_avx512_vnni;
     }
-    // X86 - VPCLMULQDQ
-    #[cfg(feature = "x86_vpclmulqdq_crc")]
-    if X86_VPCLMULQDQ_NATIVE || (cf.x86.has_pclmulqdq != 0 && cf.x86.has_avx512_common != 0 && cf.x86.has_vpclmulqdq != 0) {
-        ft.crc32 = crc32_vpclmulqdq;
-        ft.crc32_copy = crc32_copy_vpclmulqdq;
+    // X86 - VPCLMULQDQ (AVX2)
+    #[cfg(feature = "x86_vpclmulqdq_avx2")]
+    if X86_VPCLMULQDQ_AVX2_NATIVE || (cf.x86.has_pclmulqdq != 0 && cf.x86.has_avx2 != 0 && cf.x86.has_vpclmulqdq != 0) {
+        ft.crc32 = crc32_vpclmulqdq_avx2;
+        ft.crc32_copy = crc32_copy_vpclmulqdq_avx2;
+    }
+    // X86 - VPCLMULQDQ (AVX-512)
+    #[cfg(feature = "x86_vpclmulqdq_avx512")]
+    if X86_VPCLMULQDQ_AVX512_NATIVE || (cf.x86.has_pclmulqdq != 0 && cf.x86.has_avx512_common != 0 && cf.x86.has_vpclmulqdq != 0) {
+        ft.crc32 = crc32_vpclmulqdq_avx512;
+        ft.crc32_copy = crc32_copy_vpclmulqdq_avx512;
     }
 
     // ARM - SIMD

@@ -162,7 +162,9 @@ pub fn register(list: &mut Vec<Benchmark>) {
         BENCHMARK_CRC32_COPY!(list, vx, crc32_s390_vx, crc32_copy_s390_vx, test_cpu_features.s390.has_vx);
         #[cfg(feature = "x86_pclmulqdq_crc")]
         BENCHMARK_CRC32_COPY!(list, pclmulqdq, crc32_pclmulqdq, crc32_copy_pclmulqdq, test_cpu_features.x86.has_pclmulqdq);
-        #[cfg(feature = "x86_vpclmulqdq_crc")]
-        BENCHMARK_CRC32_COPY!(list, vpclmulqdq, crc32_vpclmulqdq, crc32_copy_vpclmulqdq, (test_cpu_features.x86.has_pclmulqdq != 0 && test_cpu_features.x86.has_avx512_common != 0 && test_cpu_features.x86.has_vpclmulqdq != 0) as i32);
+        #[cfg(feature = "x86_vpclmulqdq_avx2")]
+        BENCHMARK_CRC32_COPY!(list, vpclmulqdq_avx2, crc32_vpclmulqdq_avx2, crc32_copy_vpclmulqdq_avx2, (test_cpu_features.x86.has_pclmulqdq != 0 && test_cpu_features.x86.has_avx2 != 0 && test_cpu_features.x86.has_vpclmulqdq != 0) as i32);
+        #[cfg(feature = "x86_vpclmulqdq_avx512")]
+        BENCHMARK_CRC32_COPY!(list, vpclmulqdq_avx512, crc32_vpclmulqdq_avx512, crc32_copy_vpclmulqdq_avx512, (test_cpu_features.x86.has_pclmulqdq != 0 && test_cpu_features.x86.has_avx512_common != 0 && test_cpu_features.x86.has_vpclmulqdq != 0) as i32);
     }
 }

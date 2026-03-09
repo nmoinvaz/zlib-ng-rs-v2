@@ -183,9 +183,12 @@ mod crc32_vx;
 #[cfg(feature = "x86_pclmulqdq_crc")]
 #[path = "arch/x86/crc32_pclmulqdq.rs"]
 mod crc32_pclmulqdq;
-#[cfg(feature = "x86_vpclmulqdq_crc")]
-#[path = "arch/x86/crc32_vpclmulqdq.rs"]
-mod crc32_vpclmulqdq;
+#[cfg(feature = "x86_vpclmulqdq_avx2")]
+#[path = "arch/x86/crc32_vpclmulqdq_avx2.rs"]
+mod crc32_vpclmulqdq_avx2;
+#[cfg(feature = "x86_vpclmulqdq_avx512")]
+#[path = "arch/x86/crc32_vpclmulqdq_avx512.rs"]
+mod crc32_vpclmulqdq_avx512;
 #[cfg(feature = "riscv_crc32_zbc")]
 #[path = "arch/riscv/crc32_zbc.rs"]
 mod crc32_zbc;
