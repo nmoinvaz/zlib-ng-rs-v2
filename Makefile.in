@@ -134,7 +134,8 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	arch/power/crc32_power8.rs \
 	arch/s390/crc32-vx.rs \
 	arch/x86/crc32_pclmulqdq.rs \
-	arch/x86/crc32_vpclmulqdq.rs \
+	arch/x86/crc32_vpclmulqdq_avx2.rs \
+	arch/x86/crc32_vpclmulqdq_avx512.rs \
 	arch/riscv/crc32_zbc.rs \
 	deflate.rs \
 	deflate_fast.rs \

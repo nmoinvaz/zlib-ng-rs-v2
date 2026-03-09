@@ -72,6 +72,7 @@ pub unsafe fn x86_check_features(features: *mut x86_cpu_features) {
         // check AVX2 bit if the OS supports saving YMM registers
         if (*features).has_os_save_ymm != 0 {
             (*features).has_avx2 = (ebx & 0x20) as c_int;
+            (*features).has_vpclmulqdq = (ecx & 0x400) as c_int;
         }
 
         // check AVX512 bits if the OS supports saving ZMM registers
@@ -87,7 +88,6 @@ pub unsafe fn x86_check_features(features: *mut x86_cpu_features) {
             (*features).has_avx512_common = ((*features).has_avx512f != 0 && (*features).has_avx512dq != 0 && (*features).has_avx512bw != 0 &&
                 (*features).has_avx512vl != 0 && (*features).has_bmi2 != 0) as c_int;
             (*features).has_avx512vnni = (ecx & 0x800) as c_int;
-            (*features).has_vpclmulqdq = (ecx & 0x400) as c_int;
         }
     }
 }
