@@ -561,12 +561,11 @@ jobs:
             cmake-args: -G Ninja -DCMAKE_Rust_COMPILER_TARGET=thumbv7a-pc-windows-msvc -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_SYSTEM_PROCESSOR=ARM -DBUILD_TESTING=OFF
             # Coverage disabled for msvc
 
-          - name: Windows MSVC ARM64 No Test
-            os: windows-latest
-            rust-target: aarch64-pc-windows-msvc
-            msvc-arch: amd64_arm64
+          - name: Windows MSVC ARM64
+            os: windows-11-arm
+            msvc-arch: arm64
             compiler: cl
-            cmake-args: -G Ninja -DCMAKE_Rust_COMPILER_TARGET=aarch64-pc-windows-msvc -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_SYSTEM_PROCESSOR=ARM64
+            cmake-args: -G Ninja
             # Coverage disabled for msvc
 
           - name: Windows ClangCl Win32
@@ -802,8 +801,8 @@ jobs:
       run: cmake --build . --verbose -j5 --config ${{ matrix.build-config || 'Release' }}
 
     - name: Run test cases
-      # Don't run tests on Windows ARM
-      if: runner.os != 'Windows' || contains(matrix.name, 'ARM') == false
+      # Don't run tests on 32-bit Windows ARM
+      if: runner.os != 'Windows' || contains(matrix.name, 'ARM') == false || runner.arch == 'ARM64'
       run: ctest --verbose -C Release -E benchmark_zlib --output-on-failure --max-width 120 -j ${{ matrix.parallel-jobs || '5' }}
       env:
         ASAN_OPTIONS: ${{ matrix.asan-options || 'verbosity=0' }}:abort_on_error=1:halt_on_error=1
