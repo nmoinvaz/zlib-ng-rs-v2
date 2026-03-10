@@ -133,7 +133,13 @@ macro_rules! BENCHMARK_CRC32_COPY {
 
 pub fn register(list: &mut Vec<Benchmark>) {
     // Base test
-    BENCHMARK_CRC32_COPY!(list, braid, crc32_braid, crc32_copy_braid, 1);
+    if CRC32_BRAID_FALLBACK {
+        BENCHMARK_CRC32_COPY!(list, braid, crc32_braid, crc32_copy_braid, 1);
+    }
+    #[cfg(not(feature = "without_chorba"))]
+    if CRC32_CHORBA_FALLBACK {
+        BENCHMARK_CRC32_COPY!(list, chorba, crc32_chorba, crc32_copy_chorba, 1);
+    }
 
     // Native
     #[cfg(feature = "disable_runtime_cpu_detection")]
@@ -142,12 +148,10 @@ pub fn register(list: &mut Vec<Benchmark>) {
     // Optimized functions
     #[cfg(not(feature = "disable_runtime_cpu_detection"))]
     {
-        #[cfg(not(feature = "without_chorba"))]
-        BENCHMARK_CRC32_COPY!(list, chorba, crc32_chorba, crc32_copy_chorba, 1);
-        #[cfg(feature = "x86_sse2")]
-        BENCHMARK_CRC32_COPY!(list, chorba_sse2, crc32_chorba_sse2, crc32_copy_chorba_sse2, test_cpu_features.x86.has_sse2);
-        #[cfg(feature = "x86_sse41")]
-        BENCHMARK_CRC32_COPY!(list, chorba_sse41, crc32_chorba_sse41, crc32_copy_chorba_sse41, test_cpu_features.x86.has_sse41);
+        #[cfg(all(feature = "x86_sse2", not(feature = "without_chorba")))]
+        BENCHMARK_CRC32_COPY!(list, chorba_sse2, crc32_chorba_sse2, crc32_copy_chorba_sse2, (CRC32_CHORBA_FALLBACK && test_cpu_features.x86.has_sse2 != 0) as i32);
+        #[cfg(all(feature = "x86_sse41", not(feature = "without_chorba")))]
+        BENCHMARK_CRC32_COPY!(list, chorba_sse41, crc32_chorba_sse41, crc32_copy_chorba_sse41, (CRC32_CHORBA_FALLBACK && test_cpu_features.x86.has_sse41 != 0) as i32);
         #[cfg(feature = "arm_crc32")]
         BENCHMARK_CRC32_COPY!(list, armv8, crc32_armv8, crc32_copy_armv8, test_cpu_features.arm.has_crc32);
         #[cfg(feature = "arm_pmull_eor3")]

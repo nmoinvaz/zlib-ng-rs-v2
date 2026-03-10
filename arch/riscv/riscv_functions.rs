@@ -8,6 +8,8 @@
 
 pub use crate::riscv_natives::*;
 
+pub const CRC32_BRAID_FALLBACK: bool = true; /* used by crc32_zbc */
+
 #[cfg(feature = "riscv_rvv")]
 pub use crate::adler32_rvv::adler32_rvv;
 #[cfg(feature = "riscv_rvv")]
@@ -22,6 +24,11 @@ pub use crate::compare256_rvv::longest_match_rvv;
 pub use crate::compare256_rvv::longest_match_slow_rvv;
 #[cfg(feature = "riscv_rvv")]
 pub use crate::slide_hash_rvv::slide_hash_rvv;
+
+pub const ADLER32_FALLBACK: bool = !RISCV_RVV_NATIVE;
+pub const CHUNKSET_FALLBACK: bool = !RISCV_RVV_NATIVE;
+pub const COMPARE256_FALLBACK: bool = !RISCV_RVV_NATIVE;
+pub const SLIDE_HASH_FALLBACK: bool = !RISCV_RVV_NATIVE;
 
 #[cfg(feature = "riscv_crc32_zbc")]
 pub use crate::crc32_zbc::{crc32_copy_riscv64_zbc, crc32_riscv64_zbc};
