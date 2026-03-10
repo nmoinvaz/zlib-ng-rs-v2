@@ -90,6 +90,7 @@ if(WITH_GTEST)
         test_deflate_dict.rs
         test_deflate_hash_head_0.rs
         test_deflate_header.rs
+        test_deflate.rs
         test_deflate_params.rs
         test_deflate_pending.rs
         test_deflate_prime.rs
