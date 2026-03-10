@@ -28,26 +28,23 @@ use crate::zmemory::*;
 use crate::zutil::*;
 use core::ffi::{c_int, c_uchar, c_uint};
 
-macro_rules! QUICK_START_BLOCK {
-    ($s:expr, $last:expr) => {
-        zng_tr_emit_tree($s, STATIC_TREES, $last as c_int);
-        (*$s).block_open = 1 + $last;
-        (*$s).block_start = (*$s).strstart as c_int;
-    };
+#[inline(always)]
+unsafe fn quick_start_block(s: *mut deflate_state, last: c_int) {
+    zng_tr_emit_tree(s, STATIC_TREES, last);
+    (*s).block_open = 1 + last as c_uint;
+    (*s).block_start = (*s).strstart as c_int;
 }
 
-macro_rules! QUICK_END_BLOCK {
-    ($s:expr, $last:expr) => {
-        if (*$s).block_open != 0 {
-            zng_tr_emit_end_block($s, &raw const static_ltree as *const ct_data, $last as c_int);
-            (*$s).block_open = 0;
-            (*$s).block_start = (*$s).strstart as c_int;
-            flush_pending((*$s).strm);
-            if (*(*$s).strm).avail_out == 0 {
-                return if $last != 0 { finish_started } else { need_more };
-            }
-        }
-    };
+#[inline(always)]
+unsafe fn quick_end_block(s: *mut deflate_state, last: c_int) -> bool {
+    if (*s).block_open != 0 {
+        zng_tr_emit_end_block(s, &raw const static_ltree as *const ct_data, last);
+        (*s).block_open = 0;
+        (*s).block_start = (*s).strstart as c_int;
+        flush_pending((*s).strm);
+        return (*(*s).strm).avail_out == 0;
+    }
+    false
 }
 
 pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state {
@@ -56,13 +53,15 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
 
     if UNLIKELY(last != 0 && (*s).block_open != 2) {
         /* Emit end of previous block */
-        QUICK_END_BLOCK!(s, 0);
+        if quick_end_block(s, 0) {
+            return need_more;
+        }
         /* Emit start of last block */
-        QUICK_START_BLOCK!(s, last);
+        quick_start_block(s, last as c_int);
     } else if UNLIKELY((*s).block_open == 0 && (*s).lookahead > 0) {
         /* Start new block only when we have lookahead data, so that if no
            input data is given an empty block will not be written */
-        QUICK_START_BLOCK!(s, last);
+        quick_start_block(s, last as c_int);
     }
 
     window = (*s).window;
@@ -94,7 +93,7 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
                 if UNLIKELY((*s).block_open == 0) {
                     /* Start new block when we have lookahead data, so that if no
                        input data is given an empty block will not be written */
-                    QUICK_START_BLOCK!(s, last);
+                    quick_start_block(s, last as c_int);
                 }
             }
 
@@ -140,10 +139,14 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
 
     (*s).insert = if (*s).strstart < STD_MIN_MATCH - 1 { (*s).strstart } else { STD_MIN_MATCH - 1 };
     if UNLIKELY(last != 0) {
-        QUICK_END_BLOCK!(s, 1);
+        if quick_end_block(s, 1) {
+            return finish_started;
+        }
         return finish_done;
     }
 
-    QUICK_END_BLOCK!(s, 0);
+    if quick_end_block(s, 0) {
+        return need_more;
+    }
     block_done
 }
