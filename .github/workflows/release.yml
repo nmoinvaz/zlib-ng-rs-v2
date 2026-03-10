@@ -77,6 +77,22 @@ jobs:
             cmake-args: -G Ninja -DCMAKE_Rust_COMPILER_TARGET=aarch64-pc-windows-msvc -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_SYSTEM_PROCESSOR=ARM64 -DZLIB_COMPAT=ON
             deploy-name: win-arm64-compat
 
+          - name: Windows MSVC ARM64EC
+            os: windows-latest
+            rust-target: arm64ec-pc-windows-msvc
+            msvc-arch: amd64_arm64
+            compiler: cl
+            cmake-args: -G Ninja -DCMAKE_Rust_COMPILER_TARGET=arm64ec-pc-windows-msvc -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_SYSTEM_PROCESSOR=ARM64 -DCMAKE_C_FLAGS=/arm64EC
+            deploy-name: win-arm64ec
+
+          - name: Windows MSVC ARM64EC Compat
+            os: windows-latest
+            rust-target: arm64ec-pc-windows-msvc
+            msvc-arch: amd64_arm64
+            compiler: cl
+            cmake-args: -G Ninja -DCMAKE_Rust_COMPILER_TARGET=arm64ec-pc-windows-msvc -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_SYSTEM_PROCESSOR=ARM64 -DCMAKE_C_FLAGS=/arm64EC -DZLIB_COMPAT=ON
+            deploy-name: win-arm64ec-compat
+
     steps:
     - name: Checkout repository
       uses: actions/checkout@v6
