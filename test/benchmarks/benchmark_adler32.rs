@@ -84,7 +84,9 @@ macro_rules! BENCHMARK_ADLER32 {
 }
 
 pub fn register(list: &mut Vec<Benchmark>) {
-    BENCHMARK_ADLER32!(list, c, adler32_c, 1);
+    if ADLER32_FALLBACK {
+        BENCHMARK_ADLER32!(list, c, adler32_c, 1);
+    }
 
     #[cfg(feature = "disable_runtime_cpu_detection")]
     BENCHMARK_ADLER32!(list, native, z::arch_functions::native.adler32, 1);

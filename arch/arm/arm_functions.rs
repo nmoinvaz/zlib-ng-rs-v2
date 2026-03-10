@@ -12,10 +12,19 @@ pub use crate::chunkset_neon::{chunkmemset_safe_neon, inflate_fast_neon};
 pub use crate::compare256_neon::{compare256_neon, longest_match_neon, longest_match_slow_neon};
 #[cfg(feature = "arm_neon")]
 pub use crate::slide_hash_neon::slide_hash_neon;
+
+pub const ADLER32_FALLBACK: bool = !ARM_NEON_NATIVE;
+pub const CHUNKSET_FALLBACK: bool = !ARM_NEON_NATIVE;
+pub const COMPARE256_FALLBACK: bool = !ARM_NEON_NATIVE;
+pub const SLIDE_HASH_FALLBACK: bool = !ARM_NEON_NATIVE && !ARM_SIMD_NATIVE;
+
 #[cfg(feature = "arm_crc32")]
 pub use crate::crc32_armv8::{crc32_armv8, crc32_copy_armv8};
 #[cfg(feature = "arm_pmull_eor3")]
 pub use crate::crc32_armv8_pmull_eor3::{crc32_armv8_pmull_eor3, crc32_copy_armv8_pmull_eor3};
+
+pub const CRC32_BRAID_FALLBACK: bool = !ARM_CRC32_NATIVE && !ARM_PMULL_EOR3_NATIVE;
+
 #[cfg(feature = "arm_simd")]
 pub use crate::slide_hash_armv6::slide_hash_armv6;
 

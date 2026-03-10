@@ -38,7 +38,9 @@ macro_rules! TEST_CRC32_COPY {
 }
 
 // Base test
-TEST_CRC32_COPY!(braid, crc32_copy_braid, 1);
+TEST_CRC32_COPY!(braid, crc32_copy_braid, CRC32_BRAID_FALLBACK as i32);
+#[cfg(not(feature = "without_chorba"))]
+TEST_CRC32_COPY!(chorba, crc32_copy_chorba, CRC32_CHORBA_FALLBACK as i32);
 
 // Native test
 #[cfg(feature = "disable_runtime_cpu_detection")]
@@ -46,14 +48,11 @@ TEST_CRC32_COPY!(native, z::arch_functions::native.crc32_copy, 1);
 
 // Optimized functions
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
-#[cfg(not(feature = "without_chorba"))]
-TEST_CRC32_COPY!(chorba, crc32_copy_chorba, 1);
+#[cfg(all(feature = "x86_sse2", not(feature = "without_chorba")))]
+TEST_CRC32_COPY!(chorba_sse2, crc32_copy_chorba_sse2, (CRC32_CHORBA_FALLBACK && test_cpu_features.x86.has_sse2 != 0) as i32);
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
-#[cfg(feature = "x86_sse2")]
-TEST_CRC32_COPY!(chorba_sse2, crc32_copy_chorba_sse2, test_cpu_features.x86.has_sse2);
-#[cfg(not(feature = "disable_runtime_cpu_detection"))]
-#[cfg(feature = "x86_sse41")]
-TEST_CRC32_COPY!(chorba_sse41, crc32_copy_chorba_sse41, test_cpu_features.x86.has_sse41);
+#[cfg(all(feature = "x86_sse41", not(feature = "without_chorba")))]
+TEST_CRC32_COPY!(chorba_sse41, crc32_copy_chorba_sse41, (CRC32_CHORBA_FALLBACK && test_cpu_features.x86.has_sse41 != 0) as i32);
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
 #[cfg(feature = "arm_crc32")]
 TEST_CRC32_COPY!(armv8, crc32_copy_armv8, test_cpu_features.arm.has_crc32);

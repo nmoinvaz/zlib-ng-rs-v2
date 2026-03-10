@@ -161,10 +161,10 @@ mod crc32_braid_tbl;
 #[path = "arch/generic/crc32_chorba_c.rs"]
 mod crc32_chorba_c;
 mod crc32_chorba_p;
-#[cfg(feature = "x86_sse2")]
+#[cfg(all(feature = "x86_sse2", not(feature = "without_chorba")))]
 #[path = "arch/x86/crc32_chorba_sse2.rs"]
 mod crc32_chorba_sse2;
-#[cfg(feature = "x86_sse41")]
+#[cfg(all(feature = "x86_sse41", not(feature = "without_chorba")))]
 #[path = "arch/x86/crc32_chorba_sse41.rs"]
 mod crc32_chorba_sse41;
 #[cfg(feature = "power8_vsx_crc32")]
