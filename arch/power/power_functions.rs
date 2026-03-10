@@ -18,12 +18,20 @@ pub use crate::chunkset_power8::{chunkmemset_safe_power8, inflate_fast_power8};
 pub use crate::crc32_power8::{crc32_copy_power8, crc32_power8};
 #[cfg(feature = "power8_vsx")]
 pub use crate::slide_hash_power8::slide_hash_power8;
+
+pub const ADLER32_FALLBACK: bool = !PPC_VMX_NATIVE && !POWER8_VSX_NATIVE;
+pub const SLIDE_HASH_FALLBACK: bool = !PPC_VMX_NATIVE && !POWER8_VSX_NATIVE;
+pub const CHUNKSET_FALLBACK: bool = !POWER8_VSX_NATIVE;
+pub const CRC32_BRAID_FALLBACK: bool = !POWER8_VSX_CRC32_NATIVE;
+
 #[cfg(feature = "power9")]
 pub use crate::compare256_power9::compare256_power9;
 #[cfg(feature = "power9")]
 pub use crate::compare256_power9::longest_match_power9;
 #[cfg(feature = "power9")]
 pub use crate::compare256_power9::longest_match_slow_power9;
+
+pub const COMPARE256_FALLBACK: bool = !POWER9_NATIVE;
 
 #[cfg(feature = "disable_runtime_cpu_detection")]
 pub const native: crate::generic_functions::native_s = {

@@ -10,6 +10,8 @@ pub use crate::loongarch_natives::*;
 #[cfg(feature = "loongarch_crc")]
 pub use crate::crc32_la::{crc32_loongarch64, crc32_copy_loongarch64};
 
+pub const CRC32_BRAID_FALLBACK: bool = !LOONGARCH_CRC_NATIVE;
+
 #[cfg(feature = "loongarch_lsx")]
 pub use crate::adler32_lsx::{adler32_copy_lsx, adler32_lsx};
 #[cfg(feature = "loongarch_lsx")]
@@ -18,6 +20,11 @@ pub use crate::chunkset_lsx::{chunkmemset_safe_lsx, inflate_fast_lsx};
 pub use crate::compare256_lsx::{compare256_lsx, longest_match_lsx, longest_match_slow_lsx};
 #[cfg(feature = "loongarch_lsx")]
 pub use crate::slide_hash_lsx::slide_hash_lsx;
+
+pub const ADLER32_FALLBACK: bool = !LOONGARCH_LSX_NATIVE;
+pub const CHUNKSET_FALLBACK: bool = !LOONGARCH_LSX_NATIVE;
+pub const COMPARE256_FALLBACK: bool = !LOONGARCH_LSX_NATIVE;
+pub const SLIDE_HASH_FALLBACK: bool = !LOONGARCH_LSX_NATIVE;
 
 #[cfg(feature = "loongarch_lasx")]
 pub use crate::adler32_lasx::{adler32_copy_lasx, adler32_lasx};

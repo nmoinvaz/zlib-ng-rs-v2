@@ -137,74 +137,25 @@ unsafe fn init_functable() -> c_int {
     cpu_check_features(&mut cf);
     ft.force_init = force_init_empty;
 
-    // Set up generic code fallbacks
-    #[cfg(not(feature = "with_all_fallbacks"))]
-    {
-        // Only use necessary generic functions when no suitable simd versions are available.
-        #[cfg(feature = "x86_features")]
-        if X86_SSE2_NATIVE {
-            // x86_64 always has SSE2
-            ft.adler32 = adler32_c;
-            ft.adler32_copy = adler32_copy_c;
-            ft.crc32 = crc32_braid;
-            ft.crc32_copy = crc32_copy_braid;
-        }
-        #[cfg(feature = "arm_features")]
-        if ARM_NEON_NATIVE {
-            if !ARM_CRC32_NATIVE {
-                ft.crc32 = crc32_braid;
-                ft.crc32_copy = crc32_copy_braid;
-            }
-        }
-        #[cfg(any(feature = "ppc_features", feature = "power_features"))]
-        if POWER8_VSX_NATIVE {
-            if !POWER9_NATIVE {
-                ft.compare256 = compare256_c;
-                ft.longest_match = longest_match_c;
-                ft.longest_match_slow = longest_match_slow_c;
-            }
-            if !POWER8_VSX_CRC32_NATIVE {
-                ft.crc32 = crc32_braid;
-                ft.crc32_copy = crc32_copy_braid;
-            }
-        }
-        #[cfg(feature = "loongarch_features")]
-        if LOONGARCH_LSX_NATIVE {
-            if cfg!(not(feature = "loongarch_crc")) {
-                ft.crc32 = crc32_braid;
-                ft.crc32_copy = crc32_copy_braid;
-            }
-        }
-        #[cfg(feature = "riscv_features")]
-        if RISCV_RVV_NATIVE {
-            if !RISCV_ZBC_NATIVE {
-                ft.crc32 = crc32_braid;
-                ft.crc32_copy = crc32_copy_braid;
-            }
-        }
-        #[cfg(feature = "s390_features")]
-        if S390_VX_NATIVE {
-            ft.adler32 = adler32_c;
-            ft.adler32_copy = adler32_copy_c;
-            ft.chunkmemset_safe = chunkmemset_safe_c;
-            ft.compare256 = compare256_c;
-            ft.inflate_fast = inflate_fast_c;
-            ft.longest_match = longest_match_c;
-            ft.longest_match_slow = longest_match_slow_c;
-            ft.slide_hash = slide_hash_c;
-        }
-    }
-    #[cfg(feature = "with_all_fallbacks")]
-    {
+    // Only use necessary generic functions when no suitable simd versions are available.
+    if ADLER32_FALLBACK {
         ft.adler32 = adler32_c;
         ft.adler32_copy = adler32_copy_c;
+    }
+    if CHUNKSET_FALLBACK {
         ft.chunkmemset_safe = chunkmemset_safe_c;
-        ft.compare256 = compare256_c;
-        ft.crc32 = crc32_braid;
-        ft.crc32_copy = crc32_copy_braid;
         ft.inflate_fast = inflate_fast_c;
+    }
+    if COMPARE256_FALLBACK {
+        ft.compare256 = compare256_c;
         ft.longest_match = longest_match_c;
         ft.longest_match_slow = longest_match_slow_c;
+    }
+    if CRC32_BRAID_FALLBACK {
+        ft.crc32 = crc32_braid;
+        ft.crc32_copy = crc32_copy_braid;
+    }
+    if SLIDE_HASH_FALLBACK {
         ft.slide_hash = slide_hash_c;
     }
 
@@ -213,7 +164,7 @@ unsafe fn init_functable() -> c_int {
     {
     // Chorba generic fallback
     #[cfg(not(feature = "without_chorba"))]
-    {
+    if CRC32_CHORBA_FALLBACK {
         ft.crc32 = crc32_chorba;
         ft.crc32_copy = crc32_copy_chorba;
     }
@@ -229,6 +180,7 @@ unsafe fn init_functable() -> c_int {
             ft.longest_match_slow = longest_match_slow_sse2;
             ft.slide_hash = slide_hash_sse2;
         }
+        #[cfg(not(feature = "without_chorba"))]
         if !X86_PCLMULQDQ_NATIVE {
             ft.crc32 = crc32_chorba_sse2;
             ft.crc32_copy = crc32_copy_chorba_sse2;
@@ -248,8 +200,11 @@ unsafe fn init_functable() -> c_int {
     // X86 - SSE4.1
     #[cfg(feature = "x86_sse41")]
     if !X86_PCLMULQDQ_NATIVE && (X86_SSE41_NATIVE || cf.x86.has_sse41 != 0) {
-        ft.crc32 = crc32_chorba_sse41;
-        ft.crc32_copy = crc32_copy_chorba_sse41;
+        #[cfg(not(feature = "without_chorba"))]
+        {
+            ft.crc32 = crc32_chorba_sse41;
+            ft.crc32_copy = crc32_copy_chorba_sse41;
+        }
     }
 
     // X86 - SSE4.2

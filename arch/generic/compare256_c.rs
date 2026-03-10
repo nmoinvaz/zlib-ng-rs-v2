@@ -89,12 +89,10 @@ unsafe fn COMPARE256(src0: *const u8, src1: *const u8) -> u32 {
     if OPTIMAL_CMP == 8 { compare256_8_static(src0, src1) } else { compare256_64_static(src0, src1) }
 }
 
-#[cfg(feature = "with_all_fallbacks")]
 pub unsafe fn compare256_8(src0: *const u8, src1: *const u8) -> u32 {
     compare256_8_static(src0, src1)
 }
 
-#[cfg(feature = "with_all_fallbacks")]
 pub unsafe fn compare256_64(src0: *const u8, src1: *const u8) -> u32 {
     compare256_64_static(src0, src1)
 }
