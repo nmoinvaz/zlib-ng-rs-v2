@@ -164,12 +164,6 @@ impl inflate_bench {
     }
 }
 
-macro_rules! BENCHMARK_INFLATE {
-    ($list:expr, $name:ident) => {
-        BENCHMARK_F!($list, inflate_bench, $name, (), true, vec![1, 64, 1024, 16 << 10, 128 << 10, 1024 << 10])
-    };
-}
-
 pub fn register(list: &mut Vec<Benchmark>) {
-    BENCHMARK_INFLATE!(list, inflate_nocrc);
+    BENCHMARK_F!(list, inflate_bench, inflate_nocrc, (), true, vec![1, 64, 1024, 16 << 10, 128 << 10, 1024 << 10]);
 }
