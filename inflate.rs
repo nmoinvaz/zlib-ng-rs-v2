@@ -1175,9 +1175,9 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
 
             LEN => {
                 /* use inflate_fast() if we have enough input and output */
-                if have >= INFLATE_FAST_MIN_HAVE && left >= INFLATE_FAST_MIN_LEFT {
+                if have >= INFLATE_FAST_MIN_HAVE && left >= INFLATE_FAST_MIN_SAFE {
                     RESTORE!();
-                    FUNCTABLE_CALL!(inflate_fast)(strm, out);
+                    FUNCTABLE_CALL!(inflate_fast)(strm, out, (left < INFLATE_FAST_MIN_LEFT) as c_int);
                     LOAD!();
                     if (*state).mode == TYPE {
                         (*state).back = -1;
@@ -1771,7 +1771,7 @@ pub unsafe extern "C" fn inflateMark(strm: *mut z_stream) -> c_long {
         (if (*state).mode == COPY {
             (*state).length
         } else if (*state).mode == MATCH {
-            (*state).was - (*state).length
+            (*state).was.wrapping_sub((*state).length)
         } else {
             0
         }) as c_long
