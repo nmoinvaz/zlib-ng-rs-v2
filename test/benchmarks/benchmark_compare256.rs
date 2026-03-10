@@ -82,10 +82,10 @@ pub fn register(list: &mut Vec<Benchmark>) {
     BENCHMARK_COMPARE256!(list, native, z::arch_functions::native.compare256, 1);
     #[cfg(not(feature = "disable_runtime_cpu_detection"))]
     {
-        #[cfg(feature = "with_all_fallbacks")]
-        BENCHMARK_COMPARE256!(list, _8, compare256_8, 1);
-        #[cfg(feature = "with_all_fallbacks")]
-        BENCHMARK_COMPARE256!(list, _64, compare256_64, 1);
+        if COMPARE256_FALLBACK {
+            BENCHMARK_COMPARE256!(list, _8, compare256_8, 1);
+            BENCHMARK_COMPARE256!(list, _64, compare256_64, 1);
+        }
         #[cfg(feature = "x86_sse2")]
         BENCHMARK_COMPARE256!(list, sse2, compare256_sse2, test_cpu_features.x86.has_sse2);
         #[cfg(feature = "x86_avx2")]

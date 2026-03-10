@@ -65,11 +65,9 @@ macro_rules! TEST_COMPARE256 {
 TEST_COMPARE256!(native, z::arch_functions::native.compare256, 1);
 
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
-#[cfg(feature = "with_all_fallbacks")]
-TEST_COMPARE256!(_8, compare256_8, 1);
+TEST_COMPARE256!(_8, compare256_8, COMPARE256_FALLBACK as i32);
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
-#[cfg(feature = "with_all_fallbacks")]
-TEST_COMPARE256!(_64, compare256_64, 1);
+TEST_COMPARE256!(_64, compare256_64, COMPARE256_FALLBACK as i32);
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
 #[cfg(feature = "x86_sse2")]
 TEST_COMPARE256!(sse2, compare256_sse2, test_cpu_features.x86.has_sse2);

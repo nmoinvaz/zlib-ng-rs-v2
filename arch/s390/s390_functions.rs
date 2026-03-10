@@ -4,6 +4,12 @@
 
 pub use crate::s390_natives::*;
 
+pub const ADLER32_FALLBACK: bool = true;
+pub const CHUNKSET_FALLBACK: bool = true;
+pub const COMPARE256_FALLBACK: bool = true;
+pub const CRC32_BRAID_FALLBACK: bool = true; /* used by crc32_s390_vx */
+pub const SLIDE_HASH_FALLBACK: bool = !S390_VX_NATIVE;
+
 #[cfg(feature = "s390_vx")]
 pub use crate::crc32_vx::{crc32_copy_s390_vx, crc32_s390_vx};
 #[cfg(feature = "s390_vx")]

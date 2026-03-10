@@ -31,7 +31,7 @@ macro_rules! TEST_ADLER32 {
     };
 }
 
-TEST_ADLER32!(c, adler32_c, 1);
+TEST_ADLER32!(c, adler32_c, ADLER32_FALLBACK as i32);
 
 #[cfg(feature = "disable_runtime_cpu_detection")]
 TEST_ADLER32!(native, z::arch_functions::native.adler32, 1);

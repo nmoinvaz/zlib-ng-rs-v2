@@ -38,7 +38,7 @@ macro_rules! TEST_ADLER32_COPY {
 }
 
 // Base test
-TEST_ADLER32_COPY!(c, adler32_copy_c, 1);
+TEST_ADLER32_COPY!(c, adler32_copy_c, ADLER32_FALLBACK as i32);
 
 // Native test
 #[cfg(feature = "disable_runtime_cpu_detection")]
