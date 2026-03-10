@@ -45,6 +45,7 @@ mod benchmark_png_encode;
 mod benchmark_png_shared;
 mod benchmark_slidehash;
 mod benchmark_uncompress;
+#[path = "../compressible_data_p.rs"]
 mod compressible_data_p;
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
 #[path = "../test_cpu_features.rs"]
