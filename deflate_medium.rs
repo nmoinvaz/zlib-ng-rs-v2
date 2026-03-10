@@ -97,6 +97,38 @@ unsafe fn insert_match(s: *mut deflate_state, mut r#match: r#match) {
     }
 }
 
+#[inline(always)]
+unsafe fn find_best_match(s: *mut deflate_state, hash_head: u32) -> r#match {
+    let mut m: r#match = r#match::default();
+    let dist: i64;
+
+    m.strstart = (*s).strstart as u16;
+    m.orgstart = m.strstart;
+
+    dist = (*s).strstart as i64 - hash_head as i64;
+    if dist <= MAX_DIST!(s) as i64 && dist > 0 && hash_head != 0 {
+        /* To simplify the code, we prevent matches with the string
+         * of window index 0 (in particular we have to avoid a match
+         * of the string with itself at the start of the input file).
+         */
+        m.match_length = FUNCTABLE_CALL!(longest_match)(s, hash_head) as u16;
+        m.match_start = (*s).match_start as u16;
+        if UNLIKELY((m.match_length as c_uint) < WANT_MIN_MATCH) {
+            m.match_length = 1;
+        }
+        if UNLIKELY(m.match_start >= m.strstart) {
+            /* this can happen due to some restarts */
+            m.match_length = 1;
+        }
+    } else {
+        /* Set up the match to be a 1 byte literal */
+        m.match_start = 0;
+        m.match_length = 1;
+    }
+
+    m
+}
+
 unsafe fn fizzle_matches(s: *mut deflate_state, current: &mut r#match, next: &mut r#match) {
     let window: *mut c_uchar;
     let (mut r#match, mut orig): (*mut c_uchar, *mut c_uchar);
@@ -188,7 +220,6 @@ pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state
     loop {
         let mut hash_head: u32 = 0;  /* head of the hash chain */
         let mut bflush: c_int = 0;   /* set if current block must be flushed */
-        let mut dist: i64;
 
         /* Make sure that we always have enough lookahead, except
          * at the end of the input file. We need STD_MAX_MATCH bytes
@@ -220,33 +251,7 @@ pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state
                 hash_head = quick_insert_string(s, (*s).strstart);
             }
 
-            current_match.strstart = (*s).strstart as u16;
-            current_match.orgstart = current_match.strstart;
-
-            /* Find the longest match, discarding those <= prev_length.
-             * At this point we have always match_length < WANT_MIN_MATCH
-             */
-
-            dist = (*s).strstart as i64 - hash_head as i64;
-            if dist <= MAX_DIST!(s) as i64 && dist > 0 && hash_head != 0 {
-                /* To simplify the code, we prevent matches with the string
-                 * of window index 0 (in particular we have to avoid a match
-                 * of the string with itself at the start of the input file).
-                 */
-                current_match.match_length = FUNCTABLE_CALL!(longest_match)(s, hash_head) as u16;
-                current_match.match_start = (*s).match_start as u16;
-                if UNLIKELY((current_match.match_length as c_uint) < WANT_MIN_MATCH) {
-                    current_match.match_length = 1;
-                }
-                if UNLIKELY(current_match.match_start >= current_match.strstart) {
-                    /* this can happen due to some restarts */
-                    current_match.match_length = 1;
-                }
-            } else {
-                /* Set up the match to be a 1 byte literal */
-                current_match.match_start = 0;
-                current_match.match_length = 1;
-            }
+            *current_match = find_best_match(s, hash_head);
         }
 
         insert_match(s, *current_match);
@@ -257,34 +262,9 @@ pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state
             (*s).strstart = current_match.strstart as c_uint + current_match.match_length as c_uint;
             hash_head = quick_insert_string(s, (*s).strstart);
 
-            next_match.strstart = (*s).strstart as u16;
-            next_match.orgstart = next_match.strstart;
-
-            /* Find the longest match, discarding those <= prev_length.
-             * At this point we have always match_length < WANT_MIN_MATCH
-             */
-
-            dist = (*s).strstart as i64 - hash_head as i64;
-            if dist <= MAX_DIST!(s) as i64 && dist > 0 && hash_head != 0 {
-                /* To simplify the code, we prevent matches with the string
-                 * of window index 0 (in particular we have to avoid a match
-                 * of the string with itself at the start of the input file).
-                 */
-                next_match.match_length = FUNCTABLE_CALL!(longest_match)(s, hash_head) as u16;
-                next_match.match_start = (*s).match_start as u16;
-                if UNLIKELY(next_match.match_start >= next_match.strstart) {
-                    /* this can happen due to some restarts */
-                    next_match.match_length = 1;
-                }
-                if (next_match.match_length as c_uint) < WANT_MIN_MATCH {
-                    next_match.match_length = 1;
-                } else {
-                    fizzle_matches(s, current_match, next_match);
-                }
-            } else {
-                /* Set up the match to be a 1 byte literal */
-                next_match.match_start = 0;
-                next_match.match_length = 1;
+            *next_match = find_best_match(s, hash_head);
+            if next_match.match_length as c_uint >= WANT_MIN_MATCH {
+                fizzle_matches(s, current_match, next_match);
             }
 
             (*s).strstart = current_match.strstart as c_uint;
