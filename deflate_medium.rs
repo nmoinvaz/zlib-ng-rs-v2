@@ -62,8 +62,6 @@ unsafe fn insert_match(s: *mut deflate_state, mut r#match: r#match) {
                 } else {
                     insert_string(s, r#match.strstart as u32, (r#match.orgstart - r#match.strstart + 1) as c_uint);
                 }
-                r#match.strstart += r#match.match_length;
-                r#match.match_length = 0;
             }
         }
         return;
@@ -86,11 +84,8 @@ unsafe fn insert_match(s: *mut deflate_state, mut r#match: r#match) {
         } else if r#match.orgstart < r#match.strstart + r#match.match_length {
             insert_string(s, r#match.orgstart as u32, (r#match.strstart + r#match.match_length - r#match.orgstart) as c_uint);
         }
-        r#match.strstart += r#match.match_length;
-        r#match.match_length = 0;
     } else {
         r#match.strstart += r#match.match_length;
-        r#match.match_length = 0;
 
         if r#match.strstart as c_uint >= STD_MIN_MATCH - 2 {
             quick_insert_string(s, r#match.strstart as c_uint + 2 - STD_MIN_MATCH);
