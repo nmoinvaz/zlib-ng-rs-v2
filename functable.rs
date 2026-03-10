@@ -33,7 +33,7 @@ pub struct functable_s {
     pub compare256: unsafe fn(src0: *const u8, src1: *const u8) -> u32,
     pub crc32: unsafe fn(crc: u32, buf: *const u8, len: usize) -> u32,
     pub crc32_copy: unsafe fn(crc: u32, dst: *mut u8, src: *const u8, len: usize) -> u32,
-    pub inflate_fast: unsafe fn(strm: *mut z_stream, start: u32),
+    pub inflate_fast: unsafe fn(strm: *mut z_stream, start: u32, safe_mode: c_int),
     pub longest_match: unsafe fn(s: *mut deflate_state, cur_match: u32) -> u32,
     pub longest_match_roll: unsafe fn(s: *mut deflate_state, cur_match: u32) -> u32,
     pub slide_hash: unsafe fn(s: *mut deflate_state),
@@ -455,9 +455,9 @@ unsafe fn crc32_copy_stub(crc: u32, dst: *mut u8, src: *const u8, len: usize) ->
 }
 
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
-unsafe fn inflate_fast_stub(strm: *mut z_stream, start: u32) {
+unsafe fn inflate_fast_stub(strm: *mut z_stream, start: u32, safe_mode: c_int) {
     FUNCTABLE_INIT_ABORT!();
-    (functable.inflate_fast)(strm, start)
+    (functable.inflate_fast)(strm, start, safe_mode)
 }
 
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
