@@ -81,8 +81,9 @@ macro_rules! BENCHMARK_SLIDEHASH {
 }
 
 pub fn register(list: &mut Vec<Benchmark>) {
-    #[cfg(any(feature = "with_all_fallbacks", not(target_arch = "x86_64")))]
-    BENCHMARK_SLIDEHASH!(list, c, slide_hash_c, 1);
+    if SLIDE_HASH_FALLBACK {
+        BENCHMARK_SLIDEHASH!(list, c, slide_hash_c, 1);
+    }
 
     #[cfg(feature = "disable_runtime_cpu_detection")]
     BENCHMARK_SLIDEHASH!(list, native, z::arch_functions::native.slide_hash, 1);

@@ -7,6 +7,7 @@
  * Kadatch and Jenkins (2010). See doc/crc-doc.1.0.pdf in this distribution.
  */
 
+/* Used by chorba fallback and by arch-specific implementations (s390 vx, risc-v zbc). */
 use crate::crc32_braid_p::*;
 #[cfg(target_endian = "little")]
 use crate::crc32_braid_tbl::crc_table;
