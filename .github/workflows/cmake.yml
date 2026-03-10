@@ -576,6 +576,14 @@ jobs:
             cmake-args: -G Ninja
             # Coverage disabled for msvc
 
+          - name: Windows MSVC ARM64EC
+            os: windows-11-arm
+            rust-target: arm64ec-pc-windows-msvc
+            msvc-arch: arm64
+            compiler: cl
+            cmake-args: -G Ninja -DCMAKE_C_FLAGS=/arm64EC -DCMAKE_Rust_COMPILER_TARGET=arm64ec-pc-windows-msvc
+            # Coverage disabled for msvc
+
           - name: Windows ClangCl Win32
             os: windows-latest
             rust-target: i686-pc-windows-msvc
