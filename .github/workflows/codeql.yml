@@ -22,6 +22,7 @@ jobs:
           - ubuntu-latest
           - macos-latest
           - macos-26-intel
+          - windows-latest
 
     steps:
       - name: Checkout
