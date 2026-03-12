@@ -47,21 +47,21 @@ unsafe fn emit_match(s: *mut deflate_state, mut r#match: r#match) -> c_int {
     bflush
 }
 
-unsafe fn insert_match(s: *mut deflate_state, mut r#match: r#match) {
-    if UNLIKELY((*s).lookahead <= r#match.match_length as c_uint + WANT_MIN_MATCH) {
-        return;
-    }
+/* insert_match assumes: s->lookahead > match.match_length + WANT_MIN_MATCH */
+unsafe fn insert_match(s: *mut deflate_state, r#match: r#match) {
+    let mut match_len: u32 = r#match.match_length as u32;
+    let mut strstart: u32 = r#match.strstart as u32;
 
     /* matches that are not long enough we need to emit as literals */
-    if LIKELY((r#match.match_length as c_uint) < WANT_MIN_MATCH) {
-        r#match.strstart += 1;
-        r#match.match_length -= 1;
-        if UNLIKELY(r#match.match_length > 0) {
-            if r#match.strstart >= r#match.orgstart {
-                if r#match.strstart + r#match.match_length - 1 >= r#match.orgstart {
-                    insert_string(s, r#match.strstart as u32, r#match.match_length as c_uint);
+    if LIKELY(match_len < WANT_MIN_MATCH) {
+        strstart += 1;
+        match_len -= 1;
+        if UNLIKELY(match_len > 0) {
+            if strstart >= r#match.orgstart as u32 {
+                if strstart + match_len - 1 >= r#match.orgstart as u32 {
+                    insert_string(s, strstart, match_len);
                 } else {
-                    insert_string(s, r#match.strstart as u32, (r#match.orgstart - r#match.strstart + 1) as c_uint);
+                    insert_string(s, strstart, r#match.orgstart as u32 - strstart + 1);
                 }
             }
         }
@@ -71,25 +71,25 @@ unsafe fn insert_match(s: *mut deflate_state, mut r#match: r#match) {
     /* Insert new strings in the hash table only if the match length
      * is not too large. This saves time but degrades compression.
      */
-    if r#match.match_length as c_uint <= 16 * (*s).max_insert_length() &&
+    if match_len <= 16 * (*s).max_insert_length() &&
         (*s).lookahead >= WANT_MIN_MATCH {
-        r#match.match_length -= 1; /* string at strstart already in table */
-        r#match.strstart += 1;
+        match_len -= 1; /* string at strstart already in table */
+        strstart += 1;
 
-        if LIKELY(r#match.strstart >= r#match.orgstart) {
-            if LIKELY(r#match.strstart + r#match.match_length - 1 >= r#match.orgstart) {
-                insert_string(s, r#match.strstart as u32, r#match.match_length as c_uint);
+        if LIKELY(strstart >= r#match.orgstart as u32) {
+            if LIKELY(strstart + match_len - 1 >= r#match.orgstart as u32) {
+                insert_string(s, strstart, match_len);
             } else {
-                insert_string(s, r#match.strstart as u32, (r#match.orgstart - r#match.strstart + 1) as c_uint);
+                insert_string(s, strstart, r#match.orgstart as u32 - strstart + 1);
             }
-        } else if r#match.orgstart < r#match.strstart + r#match.match_length {
-            insert_string(s, r#match.orgstart as u32, (r#match.strstart + r#match.match_length - r#match.orgstart) as c_uint);
+        } else if (r#match.orgstart as u32) < strstart + match_len {
+            insert_string(s, r#match.orgstart as u32, strstart + match_len - r#match.orgstart as u32);
         }
     } else {
-        r#match.strstart += r#match.match_length;
+        strstart += match_len;
 
-        if r#match.strstart as c_uint >= STD_MIN_MATCH - 2 {
-            quick_insert_string(s, r#match.strstart as c_uint + 2 - STD_MIN_MATCH);
+        if strstart >= STD_MIN_MATCH - 2 {
+            quick_insert_string(s, strstart + 2 - STD_MIN_MATCH);
         }
 
         /* If lookahead < WANT_MIN_MATCH, ins_h is garbage, but it does not
@@ -255,7 +255,9 @@ pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state
             *current_match = find_best_match(s, hash_head);
         }
 
-        insert_match(s, *current_match);
+        if LIKELY((*s).lookahead > current_match.match_length as c_uint + WANT_MIN_MATCH) {
+            insert_match(s, *current_match);
+        }
 
         /* now, look ahead one */
         if LIKELY(!early_exit && (*s).lookahead > MIN_LOOKAHEAD &&
