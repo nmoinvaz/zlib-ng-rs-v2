@@ -26,23 +26,24 @@ struct r#match {
 
 unsafe fn emit_match(s: *mut deflate_state, mut r#match: r#match) -> c_int {
     let mut bflush: c_int = 0;
+    let mut match_len: u32 = r#match.match_length as u32;
+
+    /* None of the below functions care about s->lookahead, so decrement it early */
+    (*s).lookahead -= match_len;
 
     /* matches that are not long enough we need to emit as literals */
-    if (r#match.match_length as c_uint) < WANT_MIN_MATCH {
-        while r#match.match_length != 0 {
+    if match_len < WANT_MIN_MATCH {
+        while match_len != 0 {
             bflush += zng_tr_tally_lit(s, *(*s).window.add(r#match.strstart as usize));
-            (*s).lookahead -= 1;
+            match_len -= 1;
             r#match.strstart += 1;
-            r#match.match_length -= 1;
         }
         return bflush;
     }
 
-    check_match(s, r#match.strstart as u32, r#match.match_start as u32, r#match.match_length as c_int);
+    check_match(s, r#match.strstart as u32, r#match.match_start as u32, match_len as c_int);
 
-    bflush += zng_tr_tally_dist(s, (r#match.strstart - r#match.match_start) as c_uint, r#match.match_length as c_uint - STD_MIN_MATCH);
-
-    (*s).lookahead -= r#match.match_length as c_uint;
+    bflush += zng_tr_tally_dist(s, (r#match.strstart - r#match.match_start) as c_uint, match_len - STD_MIN_MATCH);
     bflush
 }
 
