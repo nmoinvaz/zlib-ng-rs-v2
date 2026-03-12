@@ -6,8 +6,8 @@
 
 use crate::acle_intrins::*;
 use crate::crc32_armv8_p::*;
-use crate::zbuild::UNLIKELY;
-use core::ptr::null_mut;
+use crate::zbuild::{OPTIMAL_CMP, UNLIKELY};
+use core::ptr::{copy_nonoverlapping, null_mut};
 
 #[inline]
 #[cfg_attr(target_arch = "aarch64", target_feature(enable = "crc"))]
@@ -37,6 +37,13 @@ pub unsafe fn crc32_armv8(crc: u32, buf: *const u8, len: usize) -> u32 {
 }
 
 #[cfg_attr(target_arch = "aarch64", target_feature(enable = "crc"))]
-pub unsafe fn crc32_copy_armv8(crc: u32, dst: *mut u8, src: *const u8, len: usize) -> u32 {
-    crc32_copy_impl::<true>(crc, dst, src, len)
+pub unsafe fn crc32_copy_armv8(mut crc: u32, dst: *mut u8, src: *const u8, len: usize) -> u32 {
+    if OPTIMAL_CMP >= 32 {
+        crc32_copy_impl::<true>(crc, dst, src, len)
+    } else {
+        /* Without unaligned access, interleaved stores get decomposed into byte ops */
+        crc = crc32_armv8(crc, src, len);
+        copy_nonoverlapping(src, dst, len);
+        crc
+    }
 }
