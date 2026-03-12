@@ -216,10 +216,8 @@ macro_rules! crc32_pclmulqdq_tpl {
             let (mut zmm_crc0, mut zmm_crc1, mut zmm_crc2, mut zmm_crc3): (__m512i, __m512i, __m512i, __m512i);
             let (mut zmm_t0, mut zmm_t1, mut zmm_t2, mut zmm_t3): (__m512i, __m512i, __m512i, __m512i);
             let (mut z_low0, mut z_high0): (__m512i, __m512i);
-            let zmm_fold4: __m512i = _mm512_set4_epi32(
-                0x00000001, 0x54442bd4, 0x00000001, 0xc6e41596_u32 as i32);
-            let zmm_fold16: __m512i = _mm512_set4_epi32(
-                0x00000001, 0x1542778a, 0x00000001, 0x322d1430);
+            let zmm_fold4: __m512i = _mm512_set4_epi32(0x00000001, 0x54442bd4, 0x00000001, 0xc6e41596_u32 as i32);
+            let zmm_fold16: __m512i = _mm512_set4_epi32(0x00000001, 0x1542778a, 0x00000001, 0x322d1430);
 
             zmm_crc0 = _mm512_loadu_si512(*src as *const __m512i);
             zmm_crc1 = _mm512_loadu_si512((*src as *const __m512i).add(1));
@@ -402,6 +400,211 @@ macro_rules! crc32_pclmulqdq_tpl {
             *xmm_crc3 = z128_xor3_epi64!(x_low, x_high, xmm_a7);
         }
 
+        /* Chorba folding algorithm implemented from https://arxiv.org/abs/2412.16398
+         * We interleave the PCLMUL-based folds with 8x scaled generator polynomial copies; we read
+         * 8x QWORDS and then XOR them into the stream at the following offsets: 6, 9, 10, 16, 20, 22,
+         * 24, 25, 27, 28, 30, 31, 32 - this is detailed in the paper as "generator_64_bits_unrolled_8" */
+        #[cfg(not($X86_VPCLMULQDQ))]
+        #[inline]
+        $(#[$target])*
+        unsafe fn fold_block_chorba<const COPY: bool>(
+            src: &mut *const u8,
+            dst: &mut *mut u8,
+            len: &mut usize,
+            xmm_crc0: &mut __m128i,
+            xmm_crc1: &mut __m128i,
+            xmm_crc2: &mut __m128i,
+            xmm_crc3: &mut __m128i,
+            xmm_fold4: __m128i,
+        ) {
+            let (mut xmm_t0, mut xmm_t1, mut xmm_t2, mut xmm_t3): (__m128i, __m128i, __m128i, __m128i);
+
+            if !COPY && !cfg!(target_feature = "avx512vl") {
+                return;
+            }
+            while *len >= 512 + 64 + (16 * 8) {
+            let chorba8: __m128i = _mm_load_si128(*src as *const __m128i);
+            let chorba7: __m128i = _mm_load_si128((*src as *const __m128i).add(1));
+            let chorba6: __m128i = _mm_load_si128((*src as *const __m128i).add(2));
+            let chorba5: __m128i = _mm_load_si128((*src as *const __m128i).add(3));
+            let chorba4: __m128i = _mm_load_si128((*src as *const __m128i).add(4));
+            let chorba3: __m128i = _mm_load_si128((*src as *const __m128i).add(5));
+            let mut chorba2: __m128i = _mm_load_si128((*src as *const __m128i).add(6));
+            let mut chorba1: __m128i = _mm_load_si128((*src as *const __m128i).add(7));
+            if COPY {
+                _mm_storeu_si128(*dst as *mut __m128i, chorba8);
+                _mm_storeu_si128((*dst as *mut __m128i).add(1), chorba7);
+                _mm_storeu_si128((*dst as *mut __m128i).add(2), chorba6);
+                _mm_storeu_si128((*dst as *mut __m128i).add(3), chorba5);
+                _mm_storeu_si128((*dst as *mut __m128i).add(4), chorba4);
+                _mm_storeu_si128((*dst as *mut __m128i).add(5), chorba3);
+                _mm_storeu_si128((*dst as *mut __m128i).add(6), chorba2);
+                _mm_storeu_si128((*dst as *mut __m128i).add(7), chorba1);
+                *dst = (*dst).add(16 * 8);
+            }
+
+            chorba2 = _mm_xor_si128(chorba2, chorba8);
+            chorba1 = _mm_xor_si128(chorba1, chorba7);
+            *src = (*src).add(16 * 8);
+            *len -= 16 * 8;
+
+            xmm_t0 = _mm_load_si128(*src as *const __m128i);
+            xmm_t1 = _mm_load_si128((*src as *const __m128i).add(1));
+            xmm_t2 = _mm_load_si128((*src as *const __m128i).add(2));
+            xmm_t3 = _mm_load_si128((*src as *const __m128i).add(3));
+
+            fold_state_12(xmm_crc0, xmm_crc1, xmm_crc2, xmm_crc3);
+            if COPY {
+                _mm_storeu_si128(*dst as *mut __m128i, xmm_t0);
+                _mm_storeu_si128((*dst as *mut __m128i).add(1), xmm_t1);
+                _mm_storeu_si128((*dst as *mut __m128i).add(2), xmm_t2);
+                _mm_storeu_si128((*dst as *mut __m128i).add(3), xmm_t3);
+                *dst = (*dst).add(64);
+            }
+
+            *xmm_crc0 = z128_xor3_epi64!(xmm_t0, chorba6, *xmm_crc0);
+            *xmm_crc1 = _mm_xor_si128(z128_xor3_epi64!(xmm_t1, chorba5, chorba8), *xmm_crc1);
+            *xmm_crc2 = z128_xor3_epi64!(z128_xor3_epi64!(xmm_t2, chorba4, chorba8), chorba7, *xmm_crc2);
+            *xmm_crc3 = z128_xor3_epi64!(z128_xor3_epi64!(xmm_t3, chorba3, chorba7), chorba6, *xmm_crc3);
+
+            xmm_t0 = _mm_load_si128((*src as *const __m128i).add(4));
+            xmm_t1 = _mm_load_si128((*src as *const __m128i).add(5));
+            xmm_t2 = _mm_load_si128((*src as *const __m128i).add(6));
+            xmm_t3 = _mm_load_si128((*src as *const __m128i).add(7));
+
+            fold_state_4(xmm_crc0, xmm_crc1, xmm_crc2, xmm_crc3, xmm_fold4);
+            if COPY {
+                _mm_storeu_si128(*dst as *mut __m128i, xmm_t0);
+                _mm_storeu_si128((*dst as *mut __m128i).add(1), xmm_t1);
+                _mm_storeu_si128((*dst as *mut __m128i).add(2), xmm_t2);
+                _mm_storeu_si128((*dst as *mut __m128i).add(3), xmm_t3);
+                *dst = (*dst).add(64);
+            }
+
+            *xmm_crc0 = z128_xor3_epi64!(z128_xor3_epi64!(xmm_t0, chorba2, chorba6), chorba5, *xmm_crc0);
+            *xmm_crc1 = z128_xor3_epi64!(z128_xor3_epi64!(xmm_t1, chorba1, chorba4), chorba5, *xmm_crc1);
+            *xmm_crc2 = _mm_xor_si128(z128_xor3_epi64!(xmm_t2, chorba3, chorba4), *xmm_crc2);
+            *xmm_crc3 = _mm_xor_si128(z128_xor3_epi64!(xmm_t3, chorba2, chorba3), *xmm_crc3);
+
+            xmm_t0 = _mm_load_si128((*src as *const __m128i).add(8));
+            xmm_t1 = _mm_load_si128((*src as *const __m128i).add(9));
+            xmm_t2 = _mm_load_si128((*src as *const __m128i).add(10));
+            xmm_t3 = _mm_load_si128((*src as *const __m128i).add(11));
+
+            fold_state_4(xmm_crc0, xmm_crc1, xmm_crc2, xmm_crc3, xmm_fold4);
+            if COPY {
+                _mm_storeu_si128(*dst as *mut __m128i, xmm_t0);
+                _mm_storeu_si128((*dst as *mut __m128i).add(1), xmm_t1);
+                _mm_storeu_si128((*dst as *mut __m128i).add(2), xmm_t2);
+                _mm_storeu_si128((*dst as *mut __m128i).add(3), xmm_t3);
+                *dst = (*dst).add(64);
+            }
+
+            *xmm_crc0 = z128_xor3_epi64!(z128_xor3_epi64!(xmm_t0, chorba1, chorba2), chorba8, *xmm_crc0);
+            *xmm_crc1 = _mm_xor_si128(z128_xor3_epi64!(xmm_t1, chorba1, chorba7), *xmm_crc1);
+            *xmm_crc2 = z128_xor3_epi64!(xmm_t2, chorba6, *xmm_crc2);
+            *xmm_crc3 = z128_xor3_epi64!(xmm_t3, chorba5, *xmm_crc3);
+
+            xmm_t0 = _mm_load_si128((*src as *const __m128i).add(12));
+            xmm_t1 = _mm_load_si128((*src as *const __m128i).add(13));
+            xmm_t2 = _mm_load_si128((*src as *const __m128i).add(14));
+            xmm_t3 = _mm_load_si128((*src as *const __m128i).add(15));
+
+            fold_state_4(xmm_crc0, xmm_crc1, xmm_crc2, xmm_crc3, xmm_fold4);
+            if COPY {
+                _mm_storeu_si128(*dst as *mut __m128i, xmm_t0);
+                _mm_storeu_si128((*dst as *mut __m128i).add(1), xmm_t1);
+                _mm_storeu_si128((*dst as *mut __m128i).add(2), xmm_t2);
+                _mm_storeu_si128((*dst as *mut __m128i).add(3), xmm_t3);
+                *dst = (*dst).add(64);
+            }
+
+            *xmm_crc0 = _mm_xor_si128(z128_xor3_epi64!(xmm_t0, chorba4, chorba8), *xmm_crc0);
+            *xmm_crc1 = z128_xor3_epi64!(z128_xor3_epi64!(xmm_t1, chorba3, chorba8), chorba7, *xmm_crc1);
+            *xmm_crc2 = _mm_xor_si128(z128_xor3_epi64!(z128_xor3_epi64!(xmm_t2, chorba2, chorba8), chorba7, chorba6), *xmm_crc2);
+            *xmm_crc3 = _mm_xor_si128(z128_xor3_epi64!(z128_xor3_epi64!(xmm_t3, chorba1, chorba7), chorba6, chorba5), *xmm_crc3);
+
+            xmm_t0 = _mm_load_si128((*src as *const __m128i).add(16));
+            xmm_t1 = _mm_load_si128((*src as *const __m128i).add(17));
+            xmm_t2 = _mm_load_si128((*src as *const __m128i).add(18));
+            xmm_t3 = _mm_load_si128((*src as *const __m128i).add(19));
+
+            fold_state_4(xmm_crc0, xmm_crc1, xmm_crc2, xmm_crc3, xmm_fold4);
+            if COPY {
+                _mm_storeu_si128(*dst as *mut __m128i, xmm_t0);
+                _mm_storeu_si128((*dst as *mut __m128i).add(1), xmm_t1);
+                _mm_storeu_si128((*dst as *mut __m128i).add(2), xmm_t2);
+                _mm_storeu_si128((*dst as *mut __m128i).add(3), xmm_t3);
+                *dst = (*dst).add(64);
+            }
+
+            *xmm_crc0 = _mm_xor_si128(z128_xor3_epi64!(z128_xor3_epi64!(xmm_t0, chorba4, chorba8), chorba6, chorba5), *xmm_crc0);
+            *xmm_crc1 = z128_xor3_epi64!(z128_xor3_epi64!(z128_xor3_epi64!(xmm_t1, chorba3, chorba4), chorba8, chorba7), chorba5, *xmm_crc1);
+            *xmm_crc2 = z128_xor3_epi64!(z128_xor3_epi64!(z128_xor3_epi64!(xmm_t2, chorba2, chorba3), chorba4, chorba7), chorba6, *xmm_crc2);
+            *xmm_crc3 = _mm_xor_si128(z128_xor3_epi64!(z128_xor3_epi64!(z128_xor3_epi64!(xmm_t3, chorba1, chorba2), chorba3, chorba8), chorba6, chorba5), *xmm_crc3);
+
+            xmm_t0 = _mm_load_si128((*src as *const __m128i).add(20));
+            xmm_t1 = _mm_load_si128((*src as *const __m128i).add(21));
+            xmm_t2 = _mm_load_si128((*src as *const __m128i).add(22));
+            xmm_t3 = _mm_load_si128((*src as *const __m128i).add(23));
+
+            fold_state_4(xmm_crc0, xmm_crc1, xmm_crc2, xmm_crc3, xmm_fold4);
+            if COPY {
+                _mm_storeu_si128(*dst as *mut __m128i, xmm_t0);
+                _mm_storeu_si128((*dst as *mut __m128i).add(1), xmm_t1);
+                _mm_storeu_si128((*dst as *mut __m128i).add(2), xmm_t2);
+                _mm_storeu_si128((*dst as *mut __m128i).add(3), xmm_t3);
+                *dst = (*dst).add(64);
+            }
+
+            *xmm_crc0 = _mm_xor_si128(z128_xor3_epi64!(z128_xor3_epi64!(z128_xor3_epi64!(xmm_t0, chorba1, chorba2), chorba4, chorba8), chorba7, chorba5), *xmm_crc0);
+            *xmm_crc1 = z128_xor3_epi64!(z128_xor3_epi64!(z128_xor3_epi64!(xmm_t1, chorba1, chorba3), chorba4, chorba7), chorba6, *xmm_crc1);
+            *xmm_crc2 = z128_xor3_epi64!(z128_xor3_epi64!(z128_xor3_epi64!(xmm_t2, chorba2, chorba3), chorba8, chorba6), chorba5, *xmm_crc2);
+            *xmm_crc3 = _mm_xor_si128(z128_xor3_epi64!(z128_xor3_epi64!(z128_xor3_epi64!(xmm_t3, chorba1, chorba2), chorba4, chorba8), chorba7, chorba5), *xmm_crc3);
+
+            xmm_t0 = _mm_load_si128((*src as *const __m128i).add(24));
+            xmm_t1 = _mm_load_si128((*src as *const __m128i).add(25));
+            xmm_t2 = _mm_load_si128((*src as *const __m128i).add(26));
+            xmm_t3 = _mm_load_si128((*src as *const __m128i).add(27));
+
+            fold_state_4(xmm_crc0, xmm_crc1, xmm_crc2, xmm_crc3, xmm_fold4);
+            if COPY {
+                _mm_storeu_si128(*dst as *mut __m128i, xmm_t0);
+                _mm_storeu_si128((*dst as *mut __m128i).add(1), xmm_t1);
+                _mm_storeu_si128((*dst as *mut __m128i).add(2), xmm_t2);
+                _mm_storeu_si128((*dst as *mut __m128i).add(3), xmm_t3);
+                *dst = (*dst).add(64);
+            }
+
+            *xmm_crc0 = _mm_xor_si128(z128_xor3_epi64!(z128_xor3_epi64!(z128_xor3_epi64!(xmm_t0, chorba1, chorba3), chorba4, chorba8), chorba7, chorba6), *xmm_crc0);
+            *xmm_crc1 = z128_xor3_epi64!(z128_xor3_epi64!(z128_xor3_epi64!(xmm_t1, chorba2, chorba3), chorba7, chorba6), chorba5, *xmm_crc1);
+            *xmm_crc2 = z128_xor3_epi64!(z128_xor3_epi64!(z128_xor3_epi64!(xmm_t2, chorba1, chorba2), chorba4, chorba6), chorba5, *xmm_crc2);
+            *xmm_crc3 = _mm_xor_si128(z128_xor3_epi64!(z128_xor3_epi64!(xmm_t3, chorba1, chorba3), chorba4, chorba5), *xmm_crc3);
+
+            xmm_t0 = _mm_load_si128((*src as *const __m128i).add(28));
+            xmm_t1 = _mm_load_si128((*src as *const __m128i).add(29));
+            xmm_t2 = _mm_load_si128((*src as *const __m128i).add(30));
+            xmm_t3 = _mm_load_si128((*src as *const __m128i).add(31));
+
+            fold_state_4(xmm_crc0, xmm_crc1, xmm_crc2, xmm_crc3, xmm_fold4);
+            if COPY {
+                _mm_storeu_si128(*dst as *mut __m128i, xmm_t0);
+                _mm_storeu_si128((*dst as *mut __m128i).add(1), xmm_t1);
+                _mm_storeu_si128((*dst as *mut __m128i).add(2), xmm_t2);
+                _mm_storeu_si128((*dst as *mut __m128i).add(3), xmm_t3);
+                *dst = (*dst).add(64);
+            }
+
+            *xmm_crc0 = z128_xor3_epi64!(z128_xor3_epi64!(xmm_t0, chorba2, chorba3), chorba4, *xmm_crc0);
+            *xmm_crc1 = z128_xor3_epi64!(z128_xor3_epi64!(xmm_t1, chorba1, chorba2), chorba3, *xmm_crc1);
+            *xmm_crc2 = _mm_xor_si128(z128_xor3_epi64!(xmm_t2, chorba1, chorba2), *xmm_crc2);
+            *xmm_crc3 = z128_xor3_epi64!(xmm_t3, chorba1, *xmm_crc3);
+
+            *len -= 512;
+            *src = (*src).add(512);
+        }
+        }
+
         #[inline]
         $(#[$target])*
         unsafe fn crc32_copy_impl<const COPY: bool>(mut crc: u32, mut dst: *mut u8, mut src: *const u8, mut len: usize) -> u32 {
@@ -462,193 +665,10 @@ macro_rules! crc32_pclmulqdq_tpl {
                 fold_block_8::<COPY>(&mut src, &mut dst, &mut len, &mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3, xmm_fold4);
             }
 
-            /* Implement Chorba algorithm from https://arxiv.org/abs/2412.16398
-             * We interleave the PCLMUL-base folds with 8x scaled generator
-             * polynomial copies; we read 8x QWORDS and then XOR them into
-             * the stream at the following offsets: 6, 9, 10, 16, 20, 22,
-             * 24, 25, 27, 28, 30, 31, 32 - this is detailed in the paper
-             * as "generator_64_bits_unrolled_8" */
+            /* Chorba algorithm for PCLMULQDQ path (when VPCLMULQDQ not available) */
             #[cfg(not($X86_VPCLMULQDQ))]
-            while (!COPY || cfg!(target_feature = "avx512vl")) && len >= 512 + 64 + 16 * 8 {
-                let chorba8: __m128i = _mm_load_si128(src as *const __m128i);
-                let chorba7: __m128i = _mm_load_si128((src as *const __m128i).add(1));
-                let chorba6: __m128i = _mm_load_si128((src as *const __m128i).add(2));
-                let chorba5: __m128i = _mm_load_si128((src as *const __m128i).add(3));
-                let chorba4: __m128i = _mm_load_si128((src as *const __m128i).add(4));
-                let chorba3: __m128i = _mm_load_si128((src as *const __m128i).add(5));
-                let mut chorba2: __m128i = _mm_load_si128((src as *const __m128i).add(6));
-                let mut chorba1: __m128i = _mm_load_si128((src as *const __m128i).add(7));
-                if COPY {
-                    _mm_storeu_si128(dst as *mut __m128i, chorba8);
-                    _mm_storeu_si128((dst as *mut __m128i).add(1), chorba7);
-                    _mm_storeu_si128((dst as *mut __m128i).add(2), chorba6);
-                    _mm_storeu_si128((dst as *mut __m128i).add(3), chorba5);
-                    _mm_storeu_si128((dst as *mut __m128i).add(4), chorba4);
-                    _mm_storeu_si128((dst as *mut __m128i).add(5), chorba3);
-                    _mm_storeu_si128((dst as *mut __m128i).add(6), chorba2);
-                    _mm_storeu_si128((dst as *mut __m128i).add(7), chorba1);
-                    dst = dst.add(16 * 8);
-                }
-
-                chorba2 = _mm_xor_si128(chorba2, chorba8);
-                chorba1 = _mm_xor_si128(chorba1, chorba7);
-                src = src.add(16 * 8);
-                len -= 16 * 8;
-
-                xmm_t0 = _mm_load_si128(src as *const __m128i);
-                xmm_t1 = _mm_load_si128((src as *const __m128i).add(1));
-                xmm_t2 = _mm_load_si128((src as *const __m128i).add(2));
-                xmm_t3 = _mm_load_si128((src as *const __m128i).add(3));
-
-                fold_state_12(&mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3);
-                if COPY {
-                    _mm_storeu_si128(dst as *mut __m128i, xmm_t0);
-                    _mm_storeu_si128((dst as *mut __m128i).add(1), xmm_t1);
-                    _mm_storeu_si128((dst as *mut __m128i).add(2), xmm_t2);
-                    _mm_storeu_si128((dst as *mut __m128i).add(3), xmm_t3);
-                    dst = dst.add(64);
-                }
-
-                xmm_crc0 = z128_xor3_epi64!(xmm_t0, chorba6, xmm_crc0);
-                xmm_crc1 = _mm_xor_si128(z128_xor3_epi64!(xmm_t1, chorba5, chorba8), xmm_crc1);
-                xmm_crc2 = z128_xor3_epi64!(z128_xor3_epi64!(xmm_t2, chorba4, chorba8), chorba7, xmm_crc2);
-                xmm_crc3 = z128_xor3_epi64!(z128_xor3_epi64!(xmm_t3, chorba3, chorba7), chorba6, xmm_crc3);
-
-                xmm_t0 = _mm_load_si128((src as *const __m128i).add(4));
-                xmm_t1 = _mm_load_si128((src as *const __m128i).add(5));
-                xmm_t2 = _mm_load_si128((src as *const __m128i).add(6));
-                xmm_t3 = _mm_load_si128((src as *const __m128i).add(7));
-
-                fold_state_4(&mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3, xmm_fold4);
-                if COPY {
-                    _mm_storeu_si128(dst as *mut __m128i, xmm_t0);
-                    _mm_storeu_si128((dst as *mut __m128i).add(1), xmm_t1);
-                    _mm_storeu_si128((dst as *mut __m128i).add(2), xmm_t2);
-                    _mm_storeu_si128((dst as *mut __m128i).add(3), xmm_t3);
-                    dst = dst.add(64);
-                }
-
-                xmm_crc0 = z128_xor3_epi64!(z128_xor3_epi64!(xmm_t0, chorba2, chorba6), chorba5, xmm_crc0);
-                xmm_crc1 = z128_xor3_epi64!(z128_xor3_epi64!(xmm_t1, chorba1, chorba4), chorba5, xmm_crc1);
-                xmm_crc2 = _mm_xor_si128(z128_xor3_epi64!(xmm_t2, chorba3, chorba4), xmm_crc2);
-                xmm_crc3 = _mm_xor_si128(z128_xor3_epi64!(xmm_t3, chorba2, chorba3), xmm_crc3);
-
-                xmm_t0 = _mm_load_si128((src as *const __m128i).add(8));
-                xmm_t1 = _mm_load_si128((src as *const __m128i).add(9));
-                xmm_t2 = _mm_load_si128((src as *const __m128i).add(10));
-                xmm_t3 = _mm_load_si128((src as *const __m128i).add(11));
-
-                fold_state_4(&mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3, xmm_fold4);
-                if COPY {
-                    _mm_storeu_si128(dst as *mut __m128i, xmm_t0);
-                    _mm_storeu_si128((dst as *mut __m128i).add(1), xmm_t1);
-                    _mm_storeu_si128((dst as *mut __m128i).add(2), xmm_t2);
-                    _mm_storeu_si128((dst as *mut __m128i).add(3), xmm_t3);
-                    dst = dst.add(64);
-                }
-
-                xmm_crc0 = z128_xor3_epi64!(z128_xor3_epi64!(xmm_t0, chorba1, chorba2), chorba8, xmm_crc0);
-                xmm_crc1 = _mm_xor_si128(z128_xor3_epi64!(xmm_t1, chorba1, chorba7), xmm_crc1);
-                xmm_crc2 = z128_xor3_epi64!(xmm_t2, chorba6, xmm_crc2);
-                xmm_crc3 = z128_xor3_epi64!(xmm_t3, chorba5, xmm_crc3);
-
-                xmm_t0 = _mm_load_si128((src as *const __m128i).add(12));
-                xmm_t1 = _mm_load_si128((src as *const __m128i).add(13));
-                xmm_t2 = _mm_load_si128((src as *const __m128i).add(14));
-                xmm_t3 = _mm_load_si128((src as *const __m128i).add(15));
-
-                fold_state_4(&mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3, xmm_fold4);
-                if COPY {
-                    _mm_storeu_si128(dst as *mut __m128i, xmm_t0);
-                    _mm_storeu_si128((dst as *mut __m128i).add(1), xmm_t1);
-                    _mm_storeu_si128((dst as *mut __m128i).add(2), xmm_t2);
-                    _mm_storeu_si128((dst as *mut __m128i).add(3), xmm_t3);
-                    dst = dst.add(64);
-                }
-
-                xmm_crc0 = _mm_xor_si128(z128_xor3_epi64!(xmm_t0, chorba4, chorba8), xmm_crc0);
-                xmm_crc1 = z128_xor3_epi64!(z128_xor3_epi64!(xmm_t1, chorba3, chorba8), chorba7, xmm_crc1);
-                xmm_crc2 = _mm_xor_si128(z128_xor3_epi64!(z128_xor3_epi64!(xmm_t2, chorba2, chorba8), chorba7, chorba6), xmm_crc2);
-                xmm_crc3 = _mm_xor_si128(z128_xor3_epi64!(z128_xor3_epi64!(xmm_t3, chorba1, chorba7), chorba6, chorba5), xmm_crc3);
-
-                xmm_t0 = _mm_load_si128((src as *const __m128i).add(16));
-                xmm_t1 = _mm_load_si128((src as *const __m128i).add(17));
-                xmm_t2 = _mm_load_si128((src as *const __m128i).add(18));
-                xmm_t3 = _mm_load_si128((src as *const __m128i).add(19));
-
-                fold_state_4(&mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3, xmm_fold4);
-                if COPY {
-                    _mm_storeu_si128(dst as *mut __m128i, xmm_t0);
-                    _mm_storeu_si128((dst as *mut __m128i).add(1), xmm_t1);
-                    _mm_storeu_si128((dst as *mut __m128i).add(2), xmm_t2);
-                    _mm_storeu_si128((dst as *mut __m128i).add(3), xmm_t3);
-                    dst = dst.add(64);
-                }
-
-                xmm_crc0 = _mm_xor_si128(z128_xor3_epi64!(z128_xor3_epi64!(xmm_t0, chorba4, chorba8), chorba6, chorba5), xmm_crc0);
-                xmm_crc1 = z128_xor3_epi64!(z128_xor3_epi64!(z128_xor3_epi64!(xmm_t1, chorba3, chorba4), chorba8, chorba7), chorba5, xmm_crc1);
-                xmm_crc2 = z128_xor3_epi64!(z128_xor3_epi64!(z128_xor3_epi64!(xmm_t2, chorba2, chorba3), chorba4, chorba7), chorba6, xmm_crc2);
-                xmm_crc3 = _mm_xor_si128(z128_xor3_epi64!(z128_xor3_epi64!(z128_xor3_epi64!(xmm_t3, chorba1, chorba2), chorba3, chorba8), chorba6, chorba5), xmm_crc3);
-
-                xmm_t0 = _mm_load_si128((src as *const __m128i).add(20));
-                xmm_t1 = _mm_load_si128((src as *const __m128i).add(21));
-                xmm_t2 = _mm_load_si128((src as *const __m128i).add(22));
-                xmm_t3 = _mm_load_si128((src as *const __m128i).add(23));
-
-                fold_state_4(&mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3, xmm_fold4);
-                if COPY {
-                    _mm_storeu_si128(dst as *mut __m128i, xmm_t0);
-                    _mm_storeu_si128((dst as *mut __m128i).add(1), xmm_t1);
-                    _mm_storeu_si128((dst as *mut __m128i).add(2), xmm_t2);
-                    _mm_storeu_si128((dst as *mut __m128i).add(3), xmm_t3);
-                    dst = dst.add(64);
-                }
-
-                xmm_crc0 = _mm_xor_si128(z128_xor3_epi64!(z128_xor3_epi64!(z128_xor3_epi64!(xmm_t0, chorba1, chorba2), chorba4, chorba8), chorba7, chorba5), xmm_crc0);
-                xmm_crc1 = z128_xor3_epi64!(z128_xor3_epi64!(z128_xor3_epi64!(xmm_t1, chorba1, chorba3), chorba4, chorba7), chorba6, xmm_crc1);
-                xmm_crc2 = z128_xor3_epi64!(z128_xor3_epi64!(z128_xor3_epi64!(xmm_t2, chorba2, chorba3), chorba8, chorba6), chorba5, xmm_crc2);
-                xmm_crc3 = _mm_xor_si128(z128_xor3_epi64!(z128_xor3_epi64!(z128_xor3_epi64!(xmm_t3, chorba1, chorba2), chorba4, chorba8), chorba7, chorba5), xmm_crc3);
-
-                xmm_t0 = _mm_load_si128((src as *const __m128i).add(24));
-                xmm_t1 = _mm_load_si128((src as *const __m128i).add(25));
-                xmm_t2 = _mm_load_si128((src as *const __m128i).add(26));
-                xmm_t3 = _mm_load_si128((src as *const __m128i).add(27));
-
-                fold_state_4(&mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3, xmm_fold4);
-                if COPY {
-                    _mm_storeu_si128(dst as *mut __m128i, xmm_t0);
-                    _mm_storeu_si128((dst as *mut __m128i).add(1), xmm_t1);
-                    _mm_storeu_si128((dst as *mut __m128i).add(2), xmm_t2);
-                    _mm_storeu_si128((dst as *mut __m128i).add(3), xmm_t3);
-                    dst = dst.add(64);
-                }
-
-                xmm_crc0 = _mm_xor_si128(z128_xor3_epi64!(z128_xor3_epi64!(z128_xor3_epi64!(xmm_t0, chorba1, chorba3), chorba4, chorba8), chorba7, chorba6), xmm_crc0);
-                xmm_crc1 = z128_xor3_epi64!(z128_xor3_epi64!(z128_xor3_epi64!(xmm_t1, chorba2, chorba3), chorba7, chorba6), chorba5, xmm_crc1);
-                xmm_crc2 = z128_xor3_epi64!(z128_xor3_epi64!(z128_xor3_epi64!(xmm_t2, chorba1, chorba2), chorba4, chorba6), chorba5, xmm_crc2);
-                xmm_crc3 = _mm_xor_si128(z128_xor3_epi64!(z128_xor3_epi64!(xmm_t3, chorba1, chorba3), chorba4, chorba5), xmm_crc3);
-
-                xmm_t0 = _mm_load_si128((src as *const __m128i).add(28));
-                xmm_t1 = _mm_load_si128((src as *const __m128i).add(29));
-                xmm_t2 = _mm_load_si128((src as *const __m128i).add(30));
-                xmm_t3 = _mm_load_si128((src as *const __m128i).add(31));
-
-                fold_state_4(&mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3, xmm_fold4);
-                if COPY {
-                    _mm_storeu_si128(dst as *mut __m128i, xmm_t0);
-                    _mm_storeu_si128((dst as *mut __m128i).add(1), xmm_t1);
-                    _mm_storeu_si128((dst as *mut __m128i).add(2), xmm_t2);
-                    _mm_storeu_si128((dst as *mut __m128i).add(3), xmm_t3);
-                    dst = dst.add(64);
-                }
-
-                xmm_crc0 = z128_xor3_epi64!(z128_xor3_epi64!(xmm_t0, chorba2, chorba3), chorba4, xmm_crc0);
-                xmm_crc1 = z128_xor3_epi64!(z128_xor3_epi64!(xmm_t1, chorba1, chorba2), chorba3, xmm_crc1);
-                xmm_crc2 = _mm_xor_si128(z128_xor3_epi64!(xmm_t2, chorba1, chorba2), xmm_crc2);
-                xmm_crc3 = z128_xor3_epi64!(xmm_t3, chorba1, xmm_crc3);
-
-                len -= 512;
-                src = src.add(512);
+            if len >= 512 + 64 + (16 * 8) {
+                fold_block_chorba::<COPY>(&mut src, &mut dst, &mut len, &mut xmm_crc0, &mut xmm_crc1, &mut xmm_crc2, &mut xmm_crc3, xmm_fold4);
             }
 
             while len >= 64 {
