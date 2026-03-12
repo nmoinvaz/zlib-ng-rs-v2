@@ -130,27 +130,17 @@ unsafe fn find_best_match(s: *mut deflate_state, hash_head: u32) -> r#match {
     m
 }
 
+/* fizzle_matches assumes:
+ * - current->match_length > 1
+ * - (current->match_length - 1) <= next->match_start
+ * - (current->match_length - 1) <= next->strstart
+ */
 unsafe fn fizzle_matches(s: *mut deflate_state, current: &mut r#match, next: &mut r#match) {
-    let window: *mut c_uchar;
+    let window: *mut c_uchar = (*s).window;
     let (mut r#match, mut orig): (*mut c_uchar, *mut c_uchar);
     let (mut c, mut n): (r#match, r#match);
     let mut changed: c_int = 0;
     let limit: Pos;
-    /* step zero: sanity checks */
-
-    if current.match_length <= 1 {
-        return;
-    }
-
-    if UNLIKELY(current.match_length > 1 + next.match_start) {
-        return;
-    }
-
-    if UNLIKELY(current.match_length > 1 + next.strstart) {
-        return;
-    }
-
-    window = (*s).window;
 
     r#match = window.wrapping_sub(current.match_length as usize).wrapping_add(1 + next.match_start as usize);
     orig = window.wrapping_sub(current.match_length as usize).wrapping_add(1 + next.strstart as usize);
@@ -192,11 +182,7 @@ unsafe fn fizzle_matches(s: *mut deflate_state, current: &mut r#match, next: &mu
         changed += 1;
     }
 
-    if changed == 0 {
-        return;
-    }
-
-    if c.match_length <= 1 && n.match_length != 2 {
+    if changed != 0 && c.match_length <= 1 && n.match_length != 2 {
         n.orgstart += 1;
         *current = c;
         *next = n;
@@ -266,7 +252,12 @@ pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state
             hash_head = quick_insert_string(s, (*s).strstart);
 
             *next_match = find_best_match(s, hash_head);
-            if next_match.match_length as c_uint >= WANT_MIN_MATCH {
+
+            let tmp_cmatch_len_sub: u32 = current_match.match_length as u32 - 1;
+            if tmp_cmatch_len_sub != 0 &&
+               next_match.match_length as c_uint >= WANT_MIN_MATCH &&
+               tmp_cmatch_len_sub <= next_match.match_start as u32 &&
+               tmp_cmatch_len_sub <= next_match.strstart as u32 {
                 fizzle_matches(s, current_match, next_match);
             }
 
