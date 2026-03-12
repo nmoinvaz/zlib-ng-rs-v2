@@ -8,11 +8,11 @@
 
 
 use crate::adler32_p::*;
-use crate::zbuild::UNLIKELY;
+use crate::zbuild::{OPTIMAL_CMP, UNLIKELY};
 #[cfg(any(target_arch = "aarch64", target_arch = "arm64ec"))]
 use crate::neon_intrins::*;
 use core::ffi::c_int;
-use core::ptr::null_mut;
+use core::ptr::{copy_nonoverlapping, null_mut};
 
 #[repr(C, align(64))]
 struct aligned64<T>(T);
@@ -471,6 +471,13 @@ pub unsafe fn adler32_neon(adler: u32, src: *const u8, len: usize) -> u32 {
     adler32_copy_impl::<false>(adler, null_mut(), src, len)
 }
 
-pub unsafe fn adler32_copy_neon(adler: u32, dst: *mut u8, src: *const u8, len: usize) -> u32 {
-    adler32_copy_impl::<true>(adler, dst, src, len)
+pub unsafe fn adler32_copy_neon(mut adler: u32, dst: *mut u8, src: *const u8, len: usize) -> u32 {
+    if OPTIMAL_CMP >= 32 {
+        adler32_copy_impl::<true>(adler, dst, src, len)
+    } else {
+        /* Without unaligned access, interleaved stores get decomposed into byte ops */
+        adler = adler32_neon(adler, src, len);
+        copy_nonoverlapping(src, dst, len);
+        adler
+    }
 }
