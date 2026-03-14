@@ -64,6 +64,10 @@ pub unsafe fn crc32_chorba_118960_nondestructive(mut crc: u32, buf: *const u8, l
     let mut next22: chorba_word_t = 0;
     crc = 0;
 
+    /* Make the temporary state explicitly zero-initialized so later XOR updates
+     * do not depend on the compiler inferring the staged write coverage. */
+    bitbuffer.fill(0);
+
     // do a first pass to zero out bitbuffer
     while i < (14848 * size_of::<chorba_word_t>()) {
         let (in1, in2, in3, in4, in5, in6, in7, in8);
