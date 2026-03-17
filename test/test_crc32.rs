@@ -115,7 +115,7 @@ TEST_CRC32!(riscv, crc32_riscv64_zbc, test_cpu_features.riscv.has_zbc);
 #[cfg(feature = "power8_vsx_crc32")]
 TEST_CRC32!(power8, crc32_power8, test_cpu_features.power.has_arch_2_07);
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
-#[cfg(feature = "s390_crc32_vx")]
+#[cfg(feature = "s390_vx")]
 TEST_CRC32!(vx, crc32_s390_vx, test_cpu_features.s390.has_vx);
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
 #[cfg(feature = "x86_pclmulqdq_crc")]

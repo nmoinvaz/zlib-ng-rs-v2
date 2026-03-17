@@ -180,8 +180,8 @@ mod crc32_pclmulqdq_tpl;
 #[cfg(feature = "power8_vsx_crc32")]
 #[path = "arch/power/crc32_power8.rs"]
 mod crc32_power8;
-#[cfg(feature = "s390_crc32_vx")]
-#[path = "arch/s390/crc32-vx.rs"]
+#[cfg(feature = "s390_vx")]
+#[path = "arch/s390/crc32_vx.rs"]
 mod crc32_vx;
 #[cfg(feature = "x86_pclmulqdq_crc")]
 #[path = "arch/x86/crc32_pclmulqdq.rs"]
@@ -320,6 +320,9 @@ mod slide_hash_sse2;
 #[cfg(feature = "ppc_vmx")]
 #[path = "arch/power/slide_hash_vmx.rs"]
 mod slide_hash_vmx;
+#[cfg(feature = "s390_vx")]
+#[path = "arch/s390/slide_hash_vx.rs"]
+mod slide_hash_vx;
 #[cfg(any(feature = "ppc_vmx", feature = "power8_vsx"))]
 #[path = "arch/power/slide_ppc_tpl.rs"]
 mod slide_ppc_tpl;

@@ -310,10 +310,10 @@ jobs:
             ldflags: -static
             coverage: ubuntu_gcc_s390x
 
-          - name: Ubuntu GCC S390X No vectorized CRC32
+          - name: Ubuntu GCC S390X No VX optimizations
             os: ubuntu-latest
             rust-target: s390x-unknown-linux-gnu
-            cmake-args: -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-s390x.cmake -DWITH_CRC32_VX=OFF
+            cmake-args: -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-s390x.cmake -DWITH_S390_VX=OFF
             packages: qemu-user crossbuild-essential-s390x
             ldflags: -static
             coverage: ubuntu_gcc_s390x_no_crc32
