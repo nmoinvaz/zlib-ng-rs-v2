@@ -183,7 +183,7 @@ unsafe fn init_functable() -> c_int {
             }
         }
         #[cfg(feature = "s390_features")]
-        if S390_CRC32_VX_NATIVE {
+        if S390_VX_NATIVE {
             ft.adler32 = adler32_c;
             ft.adler32_copy = adler32_copy_c;
             ft.chunkmemset_safe = chunkmemset_safe_c;
@@ -392,10 +392,11 @@ unsafe fn init_functable() -> c_int {
     }
 
     // S390
-    #[cfg(feature = "s390_crc32_vx")]
-    if S390_CRC32_VX_NATIVE || cf.s390.has_vx != 0 {
+    #[cfg(feature = "s390_vx")]
+    if S390_VX_NATIVE || cf.s390.has_vx != 0 {
         ft.crc32 = crc32_s390_vx;
         ft.crc32_copy = crc32_copy_s390_vx;
+        ft.slide_hash = slide_hash_vx;
     }
 
     // LOONGARCH

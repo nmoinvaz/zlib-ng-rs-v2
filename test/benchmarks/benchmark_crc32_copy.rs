@@ -158,7 +158,7 @@ pub fn register(list: &mut Vec<Benchmark>) {
         BENCHMARK_CRC32_COPY!(list, power8, crc32_power8, crc32_copy_power8, test_cpu_features.power.has_arch_2_07);
         #[cfg(feature = "riscv_crc32_zbc")]
         BENCHMARK_CRC32_COPY!(list, riscv, crc32_riscv, crc32_copy_riscv64_zbc, test_cpu_features.riscv.has_zbc);
-        #[cfg(feature = "s390_crc32_vx")]
+        #[cfg(feature = "s390_vx")]
         BENCHMARK_CRC32_COPY!(list, vx, crc32_s390_vx, crc32_copy_s390_vx, test_cpu_features.s390.has_vx);
         #[cfg(feature = "x86_pclmulqdq_crc")]
         BENCHMARK_CRC32_COPY!(list, pclmulqdq, crc32_pclmulqdq, crc32_copy_pclmulqdq, test_cpu_features.x86.has_pclmulqdq);

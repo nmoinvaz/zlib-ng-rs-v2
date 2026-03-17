@@ -148,7 +148,7 @@ jobs:
             os: ubuntu-latest
             rust-target: s390x-unknown-linux-gnu
             compiler: s390x-linux-gnu-gcc
-            configure-args: --warn --static --without-crc32-vx
+            configure-args: --warn --static --without-s390-vx
             chost: s390x-linux-gnu
             packages: qemu-user gcc-s390x-linux-gnu libc-dev-s390x-cross
             cflags: -static

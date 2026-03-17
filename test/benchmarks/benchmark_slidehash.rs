@@ -96,6 +96,8 @@ pub fn register(list: &mut Vec<Benchmark>) {
         BENCHMARK_SLIDEHASH!(list, power8, slide_hash_power8, test_cpu_features.power.has_arch_2_07);
         #[cfg(feature = "ppc_vmx")]
         BENCHMARK_SLIDEHASH!(list, vmx, slide_hash_vmx, test_cpu_features.power.has_altivec);
+        #[cfg(feature = "s390_vx")]
+        BENCHMARK_SLIDEHASH!(list, vx, slide_hash_vx, test_cpu_features.s390.has_vx);
         #[cfg(feature = "riscv_rvv")]
         BENCHMARK_SLIDEHASH!(list, rvv, slide_hash_rvv, test_cpu_features.riscv.has_rvv);
         #[cfg(feature = "x86_sse2")]
