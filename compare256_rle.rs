@@ -3,7 +3,7 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-use crate::fallback_builtins::zng_ctz64;
+use crate::fallback_builtins::zng_first_diff_byte64;
 use crate::zmemory::*;
 
 pub type compare256_rle_func = unsafe fn(src0: *const u8, src1: *const u8) -> u32;
@@ -67,7 +67,7 @@ pub unsafe fn compare256_rle_64(src0: *const u8, mut src1: *const u8) -> u32 {
         mv = zng_memread_8(src1);
         diff = sv ^ mv;
         if diff != 0 {
-            return len + zng_ctz64(Z_U64_TO_LE!(diff)) / 8;
+            return len + zng_first_diff_byte64(diff);
         }
 
         src1 = src1.add(8);

@@ -38,6 +38,38 @@ pub unsafe fn zng_ctz64(value: u64) -> u32 {
     value.trailing_zeros()
 }
 
+/* Count leading zeros (CLZ) functions with portable fallback.
+ *
+ * Predicate: Input must be non-zero. The result is undefined for zero input because
+ * __builtin_clz, BSR, and LZCNT all have undefined/different behavior for zero. LZCNT
+ * returns operand size for zero, BSR leaves destination undefined, and __builtin_clz
+ * is explicitly undefined per GCC/Clang docs. */
+
+#[inline(always)]
+pub unsafe fn zng_clz32(value: u32) -> u32 {
+    Assert!(value != 0, c"Invalid input value: 0");
+    value.leading_zeros()
+}
+
+#[inline(always)]
+pub unsafe fn zng_clz64(value: u64) -> u32 {
+    Assert!(value != 0, c"Invalid input value: 0");
+    value.leading_zeros()
+}
+
+/* Byte-position of the first differing byte in a native-endian XOR diff,
+ * using CTZ on little-endian and CLZ on big-endian to avoid a byte-swap. */
+#[allow(dead_code)]
+#[inline(always)]
+pub unsafe fn zng_first_diff_byte32(diff: u32) -> u32 {
+    if cfg!(target_endian = "big") { zng_clz32(diff) / 8 } else { zng_ctz32(diff) / 8 }
+}
+
+#[inline(always)]
+pub unsafe fn zng_first_diff_byte64(diff: u64) -> u32 {
+    if cfg!(target_endian = "big") { zng_clz64(diff) / 8 } else { zng_ctz64(diff) / 8 }
+}
+
 #[inline(always)]
 pub fn zng_bitreverse16(value: u16) -> u16 {
     #[cfg(not(target_env = "msvc"))]

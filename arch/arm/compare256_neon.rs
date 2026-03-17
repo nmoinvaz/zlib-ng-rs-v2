@@ -4,7 +4,7 @@
  */
 
 use crate::deflate::*;
-use crate::fallback_builtins::zng_ctz64;
+use crate::fallback_builtins::zng_first_diff_byte64;
 use crate::match_tpl::*;
 #[cfg(any(target_arch = "aarch64", target_arch = "arm64ec"))]
 use crate::neon_intrins::*;
@@ -58,12 +58,12 @@ unsafe fn compare256_neon_static(mut src0: *const u8, mut src1: *const u8) -> u3
 
         lane = vgetq_lane_u64::<0>(vreinterpretq_u64_u8(cmp));
         if lane != 0 {
-            return len + zng_ctz64(lane) / 8;
+            return len + zng_first_diff_byte64(lane);
         }
         len += 8;
         lane = vgetq_lane_u64::<1>(vreinterpretq_u64_u8(cmp));
         if lane != 0 {
-            return len + zng_ctz64(lane) / 8;
+            return len + zng_first_diff_byte64(lane);
         }
         len += 8;
 
