@@ -4,7 +4,6 @@
  */
 
 use crate::adler32_p::*;
-use crate::functable::FUNCTABLE_CALL;
 use crate::zutil::*;
 use core::ptr::{copy_nonoverlapping, null_mut};
 
@@ -60,7 +59,7 @@ pub unsafe fn adler32_c(mut adler: u32, mut buf: *const u8, mut len: usize) -> u
 }
 
 pub unsafe fn adler32_copy_c(mut adler: u32, dst: *mut u8, src: *const u8, len: usize) -> u32 {
-    adler = FUNCTABLE_CALL!(adler32)(adler, src, len);
+    adler = adler32_c(adler, src, len);
     copy_nonoverlapping(src, dst, len);
     adler
 }
