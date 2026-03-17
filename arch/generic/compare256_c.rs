@@ -4,7 +4,7 @@
  */
 
 use crate::deflate::*;
-use crate::fallback_builtins::zng_ctz64;
+use crate::fallback_builtins::zng_first_diff_byte64;
 use crate::match_tpl::*;
 use crate::zmemory::*;
 use crate::zutil::*;
@@ -61,7 +61,7 @@ unsafe fn compare256_64_static(mut src0: *const u8, mut src1: *const u8) -> u32 
         let mut mv: u64 = zng_memread_8(src1);
         let mut diff: u64 = sv ^ mv;
         if diff != 0 {
-            return len + zng_ctz64(Z_U64_TO_LE!(diff)) / 8;
+            return len + zng_first_diff_byte64(diff);
         }
         src0 = src0.add(8);
         src1 = src1.add(8);
@@ -71,7 +71,7 @@ unsafe fn compare256_64_static(mut src0: *const u8, mut src1: *const u8) -> u32 
         mv = zng_memread_8(src1);
         diff = sv ^ mv;
         if diff != 0 {
-            return len + zng_ctz64(Z_U64_TO_LE!(diff)) / 8;
+            return len + zng_first_diff_byte64(diff);
         }
         src0 = src0.add(8);
         src1 = src1.add(8);
