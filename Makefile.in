@@ -111,6 +111,7 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	arch/loongarch/crc32_la.rs \
 	crc32_p.rs \
 	arch/x86/crc32_pclmulqdq_tpl.rs \
+	arch/s390/crc32_vx.rs \
 	arch/loongarch/lasxintrin_ext.rs \
 	arch/loongarch/loongarch_features.rs \
 	arch/loongarch/loongarch_functions.rs \
@@ -133,7 +134,6 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	arch/arm/crc32_armv8.rs \
 	arch/power/crc32_constants.rs \
 	arch/power/crc32_power8.rs \
-	arch/s390/crc32-vx.rs \
 	arch/x86/crc32_pclmulqdq.rs \
 	arch/x86/crc32_vpclmulqdq_avx2.rs \
 	arch/x86/crc32_vpclmulqdq_avx512.rs \
@@ -189,6 +189,7 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	arch/riscv/slide_hash_rvv.rs \
 	arch/power/slide_hash_vmx.rs \
 	arch/x86/slide_hash_sse2.rs \
+	arch/s390/slide_hash_vx.rs \
 	arch/power/slide_ppc_tpl.rs \
 	trees.rs \
 	trees_emit.rs \

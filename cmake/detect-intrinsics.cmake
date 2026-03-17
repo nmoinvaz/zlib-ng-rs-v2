@@ -115,9 +115,9 @@ macro(check_sse42_intrinsics)
     check_target_feature(sse4.2 HAVE_SSE42_INTRIN)
 endmacro()
 
-macro(check_vgfma_intrinsics)
-    # Check whether compiler supports "VECTOR GALOIS FIELD MULTIPLY SUM AND ACCUMULATE" intrinsic
-    check_target_feature(vector HAVE_VGFMA_INTRIN)
+macro(check_s390_vx_intrinsics)
+    # Check whether compiler supports S390 VX intrinsics
+    check_target_feature(vector HAVE_S390_VX_INTRIN)
 endmacro()
 
 macro(check_la64_crc_intrinsics)

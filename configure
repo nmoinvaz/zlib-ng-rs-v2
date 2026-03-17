@@ -58,7 +58,7 @@ HAVE_RVV_INTRIN=0
 HAVE_ZBC_EXT=0
 builddfltccdeflate=0
 builddfltccinflate=0
-buildcrc32vx=1
+builds390vx=1
 buildcrc32la=1
 symbol_prefix=""
 without_optimizations=0
@@ -98,7 +98,7 @@ case "$1" in
       echo '    [--without-power9]          Compiles without Power9 instruction set' | tee -a configure.log
       echo '    [--with-dfltcc-deflate]     Use DEFLATE CONVERSION CALL instruction for compression on IBM Z' | tee -a configure.log
       echo '    [--with-dfltcc-inflate]     Use DEFLATE CONVERSION CALL instruction for decompression on IBM Z' | tee -a configure.log
-      echo '    [--without-crc32-vx]        Build without vectorized CRC32 on IBM Z' | tee -a configure.log
+      echo '    [--without-s390-vx]         Build without S390 VX optimizations on IBM Z' | tee -a configure.log
       echo '    [--without-crc32-la]        Build without vectorized CRC32 on Loongarch' | tee -a configure.log
       echo '    [--with-reduced-mem]        Reduced memory usage for special cases (reduces performance)' | tee -a configure.log
         exit 0;;
@@ -136,7 +136,9 @@ case "$1" in
     --without-power9) buildpower9=0; shift;;
     --with-dfltcc-deflate) builddfltccdeflate=1; shift ;;
     --with-dfltcc-inflate) builddfltccinflate=1; shift ;;
-    --without-crc32-vx) buildcrc32vx=0; shift ;;
+    # Provided for backward compatibility
+    --without-crc32-vx) builds390vx=0; shift ;;
+    --without-s390-vx) builds390vx=0; shift ;;
     --without-crc32-la) buildcrc32la=0; shift ;;
     --with-reduced-mem) reducedmem=1; shift ;;
     -a*=* | --archs=*) echo "ignored option: --archs" | tee -a configure.log; shift;;
@@ -908,25 +910,24 @@ EOF
   fi
 }
 
-check_vgfma_intrinsics() {
-  # Check whether the "VECTOR GALOIS FIELD MULTIPLY SUM AND ACCUMULATE" instruction is available
+check_s390_vx_intrinsics() {
+  # Check whether S390 VX instructions are available
   cat > ztest$$.rs <<EOF
 #[target_feature(enable = "vector")]
-unsafe fn vgfmag(a: u128, b: u128, c: u128) -> u128 {
+#[no_mangle]
+pub unsafe fn f(a: u128, b: u128) -> u128 {
     let r: u128;
-    unsafe { std::arch::asm!("vgfmag {r}, {a}, {b}, {c}", r = lateout(vreg) r, a = in(vreg) a, b = in(vreg) b, c = in(vreg) c) };
+    std::arch::asm!("vsb {r}, {a}, {b}", r = lateout(vreg) r, a = in(vreg) a, b = in(vreg) b);
     r
 }
-fn main() {
-    unsafe { vgfmag(0, 0, 0) };
-}
+fn main() {}
 EOF
-  printf "Checking for VGFMA support... " | tee -a configure.log
+  printf "Checking for S390 VX support... " | tee -a configure.log
   if try ${RUSTC-rustc} ztest$$.rs; then
-    HAVE_VGFMA_INTRIN=1
+    HAVE_S390_VX_INTRIN=1
     echo "Yes." | tee -a configure.log
   else
-    HAVE_VGFMA_INTRIN=0
+    HAVE_S390_VX_INTRIN=0
     echo "No." | tee -a configure.log
   fi
 }
@@ -1272,7 +1273,7 @@ s390x)
   ARCHDIR=arch/s390
 
   if test $without_optimizations -eq 0; then
-    if test $buildcrc32vx -eq 1; then
+    if test $builds390vx -eq 1; then
       CARGOFLAGS="$CARGOFLAGS --features s390_features"
     fi
 
@@ -1286,11 +1287,11 @@ s390x)
       ARCH="${ARCH}+dfltcc-inflate"
     fi
 
-    if test $buildcrc32vx -eq 1; then
-      check_vgfma_intrinsics
-      if test $HAVE_VGFMA_INTRIN -eq 1; then
-        CARGOFLAGS="$CARGOFLAGS --features s390_crc32_vx"
-        ARCH="${ARCH}+crc32-vx"
+    if test $builds390vx -eq 1; then
+      check_s390_vx_intrinsics
+      if test $HAVE_S390_VX_INTRIN -eq 1; then
+        CARGOFLAGS="$CARGOFLAGS --features s390_vx"
+        ARCH="${ARCH}+s390-vx"
       fi
     fi
   fi;;
