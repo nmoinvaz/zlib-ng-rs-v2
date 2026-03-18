@@ -282,6 +282,12 @@ unsafe fn init_functable() -> c_int {
         ft.longest_match_roll = longest_match_roll_neon;
         ft.slide_hash = slide_hash_neon;
     }
+    // ARM - NEON DotProd
+    #[cfg(feature = "arm_neon_dotprod")]
+    if ARM_NEON_DOTPROD_NATIVE || (cf.arm.has_neon != 0 && cf.arm.has_dotprod != 0) {
+        ft.adler32 = adler32_neon_dotprod;
+        ft.adler32_copy = adler32_copy_neon_dotprod;
+    }
     // ARM - CRC32
     #[cfg(feature = "arm_crc32")]
     if !ARM_PMULL_EOR3_NATIVE && (ARM_CRC32_NATIVE || cf.arm.has_crc32 != 0) {

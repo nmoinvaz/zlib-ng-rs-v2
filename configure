@@ -84,6 +84,7 @@ buildarmv6=1
 armv8flag=
 pmulleor3flag=
 neonflag=
+neondotprodflag=
 rvvflag=
 zbcflag=
 # We need to set defaults so we can test if either RVV or ZBC or both are disabled
@@ -630,6 +631,26 @@ check_neon_compiler_flag() {
   fi
 }
 
+check_neon_dotprod_compiler_flag() {
+  neondotprodflag="+dotprod"
+  cat > ztest$$.rs <<EOF
+use std::arch::aarch64::*;
+#[target_feature(enable = "dotprod")]
+#[no_mangle]
+pub unsafe fn f(a: uint8x16_t, b: uint8x16_t, c: uint32x4_t) -> uint32x4_t {
+    vdotq_u32(c, a, b)
+}
+fn main() {}
+EOF
+  if try ${RUSTC-rustc} -Ctarget-feature=$neondotprodflag ztest$$.rs; then
+    NEON_HAS_DOTPROD=1
+    echo "Check whether compiler supports NEON dotprod intrinsics ... Yes." | tee -a configure.log
+  else
+    NEON_HAS_DOTPROD=0
+    echo "Check whether compiler supports NEON dotprod intrinsics ... No." | tee -a configure.log
+  fi
+}
+
 check_neon_ld4_intrinsics() {
   cat > ztest$$.rs <<EOF
 #[cfg(target_arch = "arm")]
@@ -1173,6 +1194,12 @@ arm* | aarch64)
 
         if test $NEON_HAS_LD4 -eq 1; then
           CARGOFLAGS="$CARGOFLAGS --features arm_neon_hasld4"
+        fi
+
+        check_neon_dotprod_compiler_flag
+
+        if test $NEON_HAS_DOTPROD -eq 1 && test $ARCH = aarch64; then
+          CARGOFLAGS="$CARGOFLAGS --features arm_neon_dotprod"
         fi
       fi
     fi

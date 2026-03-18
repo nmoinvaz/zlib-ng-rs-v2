@@ -48,13 +48,16 @@ TEST_ADLER32_COPY!(native, z::arch_functions::native.adler32_copy, 1);
 #[cfg(feature = "arm_neon")]
 TEST_ADLER32_COPY!(neon, adler32_copy_neon, test_cpu_features.arm.has_neon);
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
-#[cfg(all(feature = "power8_vsx", not(feature = "arm_neon")))]
+#[cfg(feature = "arm_neon_dotprod")]
+TEST_ADLER32_COPY!(neon_dotprod, adler32_copy_neon_dotprod, (test_cpu_features.arm.has_neon != 0 && test_cpu_features.arm.has_dotprod != 0) as i32);
+#[cfg(not(feature = "disable_runtime_cpu_detection"))]
+#[cfg(feature = "power8_vsx")]
 TEST_ADLER32_COPY!(power8, adler32_copy_power8, test_cpu_features.power.has_arch_2_07);
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
-#[cfg(all(feature = "ppc_vmx", not(any(feature = "arm_neon", feature = "power8_vsx"))))]
+#[cfg(all(feature = "ppc_vmx", not(feature = "power8_vsx")))]
 TEST_ADLER32_COPY!(vmx, adler32_copy_vmx, test_cpu_features.power.has_altivec);
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
-#[cfg(all(feature = "riscv_rvv", not(any(feature = "arm_neon", feature = "power8_vsx", feature = "ppc_vmx"))))]
+#[cfg(all(feature = "riscv_rvv", not(any(feature = "power8_vsx", feature = "ppc_vmx"))))]
 TEST_ADLER32_COPY!(rvv, adler32_copy_rvv, test_cpu_features.riscv.has_rvv);
 
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
