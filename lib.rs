@@ -20,6 +20,9 @@ mod adler32_lasx;
 #[cfg(feature = "loongarch_lsx")]
 #[path = "arch/loongarch/adler32_lsx.rs"]
 mod adler32_lsx;
+#[cfg(feature = "arm_neon_dotprod")]
+#[path = "arch/arm/adler32_neon_dotprod.rs"]
+mod adler32_neon_dotprod;
 #[cfg(feature = "arm_neon")]
 #[path = "arch/arm/adler32_neon_tpl.rs"]
 mod adler32_neon_tpl;

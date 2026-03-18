@@ -17,7 +17,7 @@ use core::ptr::{copy_nonoverlapping, null_mut};
 #[repr(C, align(64))]
 struct aligned64<T>(T);
 
-adler32_neon_tpl!();
+adler32_neon_tpl!(false, #[inline(always)]);
 
 pub unsafe fn adler32_neon(adler: u32, src: *const u8, len: usize) -> u32 {
     adler32_copy_impl::<false>(adler, null_mut(), src, len)

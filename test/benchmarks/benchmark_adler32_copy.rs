@@ -142,6 +142,8 @@ pub fn register(list: &mut Vec<Benchmark>) {
     {
         #[cfg(feature = "arm_neon")]
         BENCHMARK_ADLER32_COPY!(list, neon, adler32_neon, adler32_copy_neon, test_cpu_features.arm.has_neon);
+        #[cfg(feature = "arm_neon_dotprod")]
+        BENCHMARK_ADLER32_COPY!(list, neon_dotprod, adler32_neon_dotprod, adler32_copy_neon_dotprod, (test_cpu_features.arm.has_neon != 0 && test_cpu_features.arm.has_dotprod != 0) as i32);
 
         #[cfg(feature = "ppc_vmx")]
         BENCHMARK_ADLER32_COPY!(list, vmx, adler32_vmx, adler32_copy_vmx, test_cpu_features.power.has_altivec);
