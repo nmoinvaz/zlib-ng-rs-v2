@@ -43,6 +43,10 @@ macro(check_neon_ld4_intrinsics)
     check_target_feature(neon NEON_HAS_LD4)
 endmacro()
 
+macro(check_neon_dotprod_compiler_flag)
+    check_target_feature(dotprod NEON_HAS_DOTPROD)
+endmacro()
+
 macro(check_pclmulqdq_intrinsics)
     # Check whether compiler supports PCLMULQDQ intrinsics
     if(NOT (APPLE AND ARCH_32BIT))

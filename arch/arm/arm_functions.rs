@@ -13,6 +13,9 @@ pub use crate::compare256_neon::{compare256_neon, longest_match_neon, longest_ma
 #[cfg(feature = "arm_neon")]
 pub use crate::slide_hash_neon::slide_hash_neon;
 
+#[cfg(feature = "arm_neon_dotprod")]
+pub use crate::adler32_neon_dotprod::{adler32_copy_neon_dotprod, adler32_neon_dotprod};
+
 pub const ADLER32_FALLBACK: bool = !ARM_NEON_NATIVE;
 pub const CHUNKSET_FALLBACK: bool = !ARM_NEON_NATIVE;
 pub const COMPARE256_FALLBACK: bool = !ARM_NEON_NATIVE;
@@ -48,6 +51,12 @@ pub const native: crate::generic_functions::native_s = {
         ft.longest_match = longest_match_neon;
         ft.longest_match_roll = longest_match_roll_neon;
         ft.slide_hash = slide_hash_neon;
+    }
+    // ARM - NEON DotProd
+    #[cfg(feature = "arm_neon_dotprod")]
+    if ARM_NEON_DOTPROD_NATIVE {
+        ft.adler32 = adler32_neon_dotprod;
+        ft.adler32_copy = adler32_copy_neon_dotprod;
     }
     // ARM - CRC32
     #[cfg(feature = "arm_crc32")]

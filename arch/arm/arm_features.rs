@@ -40,6 +40,8 @@ const HWCAP_CRC32: c_ulong = 1 << 7;
 const HWCAP_CPUID: c_ulong = 1 << 11;
 #[cfg(all(any(target_os = "linux", target_os = "android", target_os = "freebsd", target_os = "openbsd"), target_arch = "aarch64"))]
 const HWCAP_SHA3: c_ulong = 1 << 17;
+#[cfg(all(any(target_os = "linux", target_os = "android", target_os = "freebsd", target_os = "openbsd"), target_arch = "aarch64"))]
+const HWCAP_ASIMDDP: c_ulong = 1 << 20;
 #[cfg(all(any(target_os = "linux", target_os = "android"), target_arch = "arm"))]
 const HWCAP_ARM_NEON: c_ulong = 1 << 12;
 #[cfg(all(any(target_os = "linux", target_os = "android", target_os = "freebsd", target_os = "openbsd"), target_arch = "arm"))]
@@ -60,6 +62,8 @@ unsafe extern "system" {
 const PF_ARM_V8_CRYPTO_INSTRUCTIONS_AVAILABLE: u32 = 30;
 #[cfg(windows)]
 const PF_ARM_V8_CRC32_INSTRUCTIONS_AVAILABLE: u32 = 31;
+#[cfg(windows)]
+const PF_ARM_V82_DP_INSTRUCTIONS_AVAILABLE: u32 = 43;
 #[cfg(windows)]
 const PF_ARM_SHA3_INSTRUCTIONS_AVAILABLE: u32 = 64;
 
@@ -172,6 +176,37 @@ unsafe fn arm_has_eor3() -> c_int {
         has_eor3 = IsProcessorFeaturePresent(PF_ARM_SHA3_INSTRUCTIONS_AVAILABLE);
     }
     has_eor3
+}
+
+unsafe fn arm_has_dotprod() -> c_int {
+    /* Compile-time check */
+    if cfg!(target_feature = "dotprod") {
+        return 1;
+    }
+    #[allow(unused_mut)]
+    let mut has_dotprod: c_int = 0;
+    #[cfg(all(any(target_os = "linux", target_os = "android"), target_arch = "aarch64"))]
+    {
+        has_dotprod = (getauxval(AT_HWCAP) & HWCAP_ASIMDDP != 0) as c_int;
+    }
+    #[cfg(all(any(target_os = "freebsd", target_os = "openbsd"), target_arch = "aarch64"))]
+    {
+        let mut hwcap: c_ulong = 0;
+        elf_aux_info(AT_HWCAP, &raw mut hwcap as *mut c_void, size_of_val(&hwcap) as c_int);
+        has_dotprod = (hwcap & HWCAP_ASIMDDP != 0) as c_int;
+    }
+    #[cfg(target_vendor = "apple")]
+    {
+        let mut has_feat: c_int = 0;
+        let mut size: usize = size_of_val(&has_feat);
+        has_dotprod = (sysctlbyname(c"hw.optional.arm.FEAT_DotProd".as_ptr(), &raw mut has_feat as *mut c_void, &mut size, null_mut(), 0) == 0 &&
+            has_feat == 1) as c_int;
+    }
+    #[cfg(windows)]
+    {
+        has_dotprod = IsProcessorFeaturePresent(PF_ARM_V82_DP_INSTRUCTIONS_AVAILABLE);
+    }
+    has_dotprod
 }
 
 /* AArch64 has neon. */
@@ -351,6 +386,7 @@ pub struct arm_cpu_features {
     pub has_simd: c_int,
     pub has_neon: c_int,
     pub has_crc32: c_int,
+    pub has_dotprod: c_int,
     pub has_pmull: c_int,
     pub has_eor3: c_int,
     pub has_fast_pmull: c_int,
@@ -371,4 +407,5 @@ pub unsafe fn arm_check_features(features: *mut arm_cpu_features) {
     (*features).has_pmull = arm_has_pmull();
     (*features).has_eor3 = arm_has_eor3();
     (*features).has_fast_pmull = ((*features).has_pmull != 0 && arm_cpu_has_fast_pmull() != 0) as c_int;
+    (*features).has_dotprod = arm_has_dotprod();
 }
