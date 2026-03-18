@@ -333,7 +333,7 @@ if(WITH_OPTIM)
             if(NEON_AVAILABLE)
                 add_feature(arm_neon)
                 string(APPEND CMAKE_Rust_FLAGS " -C target-feature=+neon")
-                set(NEON_SRCS ${ARCHDIR}/adler32_neon.rs ${ARCHDIR}/chunkset_neon.rs
+                set(NEON_SRCS ${ARCHDIR}/chunkset_neon.rs
                     ${ARCHDIR}/compare256_neon.rs ${ARCHDIR}/slide_hash_neon.rs)
                 list(APPEND ZLIB_ARCH_SRCS ${NEON_SRCS})
                 add_feature_info(NEON_ADLER32 1 "Support NEON instructions in adler32")
