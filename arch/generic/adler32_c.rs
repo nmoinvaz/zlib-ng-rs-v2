@@ -25,31 +25,29 @@ pub unsafe fn adler32_c(mut adler: u32, mut buf: *const u8, mut len: usize) -> u
         return adler32_copy_tail::<15, false>(adler, null_mut(), buf, len, sum2, true);
     }
 
+    /* Align source to 8 bytes so SWAR loads are naturally aligned */
+    let align_diff: usize = ALIGN_DIFF!(buf, 8);
+    if align_diff != 0 {
+        adler32_copy_align::<7, false>(&mut adler, null_mut(), buf, align_diff, &mut sum2);
+        buf = buf.add(align_diff);
+        len -= align_diff;
+    }
+
     /* do length NMAX blocks -- requires just one modulo operation */
     while len >= NMAX as usize {
         len -= NMAX as usize;
-        if OPTIMAL_CMP >= 64 {
-            n = NMAX as usize;
-            loop {
-                let chunk: usize = MIN!(ALIGN_DOWN!(n, 8), ADLER32_SWAR_MAX_BYTES);
-                adler32_swar::<false>(&mut adler, null_mut(), buf, chunk, &mut sum2);
-                buf = buf.add(chunk);
-                n -= chunk;
-                if n < 8 {
-                    break;
-                }
-            }
-        } else {
-            n = NMAX as usize / 8;
-            loop {
-                ADLER_DO8!(adler, sum2, buf, 0);
-                buf = buf.add(8);
-                n -= 1;
-                if n == 0 {
-                    break;
-                }
+        n = NMAX as usize;
+
+        loop {
+            let chunk: usize = MIN!(ALIGN_DOWN!(n, 8), ADLER32_SWAR_MAX_BYTES);
+            adler32_swar::<false>(&mut adler, null_mut(), buf, chunk, &mut sum2);
+            buf = buf.add(chunk);
+            n -= chunk;
+            if n < 8 {
+                break;
             }
         }
+
         adler %= BASE;
         sum2 %= BASE;
     }
