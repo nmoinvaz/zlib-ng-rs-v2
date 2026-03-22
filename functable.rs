@@ -449,6 +449,16 @@ unsafe fn init_functable() -> c_int {
     Z_OK
 }
 
+#[cfg(all(not(windows), not(feature = "disable_runtime_cpu_detection")))]
+unsafe extern "C" fn functable_constructor() {
+    FUNCTABLE_INIT_ABORT!();
+}
+#[cfg(all(not(windows), not(feature = "disable_runtime_cpu_detection")))]
+#[used]
+#[cfg_attr(target_vendor = "apple", unsafe(link_section = "__DATA,__mod_init_func,mod_init_funcs"))]
+#[cfg_attr(not(target_vendor = "apple"), unsafe(link_section = ".init_array"))]
+static functable_constructor_ptr: unsafe extern "C" fn() = functable_constructor;
+
 /* stub functions */
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
 unsafe fn force_init_stub() -> c_int {
