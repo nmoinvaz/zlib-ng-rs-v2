@@ -449,6 +449,21 @@ unsafe fn init_functable() -> c_int {
     Z_OK
 }
 
+#[cfg(all(not(windows), not(feature = "disable_runtime_cpu_detection")))]
+unsafe extern "C" fn functable_constructor() {
+    FUNCTABLE_INIT_ABORT!();
+}
+#[cfg(all(not(windows), not(target_vendor = "apple"), not(feature = "disable_runtime_cpu_detection")))]
+#[used]
+#[unsafe(link_section = ".init_array")]
+static functable_constructor_ptr: unsafe extern "C" fn() = functable_constructor;
+/* The address sanitizer would pad a static, and the linker refuses the padding */
+#[cfg(all(target_vendor = "apple", not(feature = "disable_runtime_cpu_detection")))]
+core::arch::global_asm!(
+    ".section __DATA,__mod_init_func,mod_init_funcs", ".p2align 3", ".quad {}", ".text",
+    sym functable_constructor
+);
+
 /* stub functions */
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
 unsafe fn force_init_stub() -> c_int {
