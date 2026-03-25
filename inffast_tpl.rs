@@ -257,20 +257,24 @@ macro_rules! inffast_tpl {
                                             out = $CHUNKUNROLL(out, &mut dist, &mut len);
                                             out = CHUNKCOPY_SAFE(out, out.wrapping_sub(dist as usize), len as usize, safe);
                                         } else {
-                                            out = chunkcopy_safe(out, from, op as usize, safe);
-                                            out = chunkcopy_safe(out, out.wrapping_sub(dist as usize), len as usize, safe);
+                                            if cfg!($HAVE_MASKED_READWRITE) {
+                                                out = CHUNKCOPY_SAFE(out, from, op as usize, safe);
+                                                out = CHUNKCOPY_SAFE(out, out.wrapping_sub(dist as usize), len as usize, safe);
+                                            } else {
+                                                out = chunkcopy_safe(out, from, op as usize, safe);
+                                                out = chunkcopy_safe(out, out.wrapping_sub(dist as usize), len as usize, safe);
+                                            }
                                         }
                                     } else {
-                                        if cfg!(not($HAVE_MASKED_READWRITE)) && UNLIKELY(safe_mode != 0) {
-                                            out = chunkcopy_safe(out, from, len as usize, safe);
-                                        } else {
+                                        if cfg!($HAVE_MASKED_READWRITE) {
                                             out = CHUNKCOPY_SAFE(out, from, len as usize, safe);
+                                        } else if LIKELY(safe_mode == 0) {
+                                            out = CHUNKCOPY_SAFE(out, from, len as usize, safe);
+                                        } else {
+                                            out = chunkcopy_safe(out, from, len as usize, safe);
                                         }
                                     }
-                                } else if cfg!(not($HAVE_MASKED_READWRITE)) && UNLIKELY(safe_mode != 0) {
-                                    /* Whole reference is in range of current output. */
-                                    out = chunkcopy_safe(out, out.wrapping_sub(dist as usize), len as usize, safe);
-                                } else {
+                                } else if LIKELY(safe_mode == 0) {
                                     /* Whole reference is in range of current output.  No range checks are
                                        necessary because we start with room for at least 258 bytes of output,
                                        so unroll and roundoff operations can write beyond `out+len` so long
@@ -280,6 +284,12 @@ macro_rules! inffast_tpl {
                                         out = $CHUNKCOPY(out, out.wrapping_sub(dist as usize), len as usize);
                                     } else {
                                         out = $CHUNKMEMSET(out, out.wrapping_sub(dist as usize), len as usize);
+                                    }
+                                } else {
+                                    if cfg!($HAVE_MASKED_READWRITE) {
+                                        out = CHUNKCOPY_SAFE(out, out.wrapping_sub(dist as usize), len as usize, safe);
+                                    } else {
+                                        out = chunkcopy_safe(out, out.wrapping_sub(dist as usize), len as usize, safe);
                                     }
                                 }
                             } else if UNLIKELY(op & 64 == 0) { /* 2nd level distance code */
