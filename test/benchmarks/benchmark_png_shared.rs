@@ -85,10 +85,31 @@ unsafe extern "C" fn png_write_cb(pngp: png_structp, data: png_bytep, len: usize
     (*dat).buf_rem -= len;
 }
 
+/* Generate pixel data that resembles a real photograph: smooth gradients with per-pixel
+ * noise and occasional edges. Produces many short deflate matches and scattered literals */
+pub unsafe fn init_realistic(buf: png_bytep, width: u32, height: u32) {
+    let mut seed: u32 = 0x12345678;
+    for y in 0..height {
+        for x in 0..width {
+            let idx: usize = (y as usize * width as usize + x as usize) * 3;
+            /* Diagonal gradient as base color */
+            let base_r: u8 = ((x + y) * 179 / (width + height)) as u8;
+            let base_g: u8 = ((x * 2 + y) * 131 / (width + height)) as u8;
+            let base_b: u8 = (y * 241 / height) as u8;
+            /* Simple xorshift noise, +/- 15 levels */
+            seed ^= seed << 13;
+            seed ^= seed >> 17;
+            seed ^= seed << 5;
+            let noise: c_int = (seed & 0x1F) as c_int - 15;
+            *buf.add(idx) = (base_r as c_int + noise).clamp(0, 0xFF) as u8;
+            *buf.add(idx + 1) = (base_g as c_int + (noise >> 1)).clamp(0, 0xFF) as u8;
+            *buf.add(idx + 2) = (base_b as c_int - noise).clamp(0, 0xFF) as u8;
+        }
+    }
+}
+
+/* Generate a highly compressible RGB test image with solid R, G, and B stripes. */
 pub unsafe fn init_compressible(buf: png_bytep, num_pix: usize) {
-    /* It doesn't actually matter what we make this, but for
-     * the sake of a reasonable test image, let's make this
-     * be a stripe of R, G, & B, with no alpha channel */
     let mut i: usize = 0;
     let red_stop: usize = num_pix / 3;
     let blue_stop: usize = 2 * num_pix / 3;
@@ -137,17 +158,17 @@ pub unsafe fn encode_png(buf: png_bytep, outpng: *mut png_dat, comp_level: i32, 
 
     png_set_write_fn(png, outpng as *mut c_void, Some(png_write_cb), null_mut());
     let mut png_row_ptrs: Vec<png_bytep> = vec![null_mut(); height as usize];
-    for i in 0..IMHEIGHT {
+    for i in 0..height as usize {
         png_row_ptrs[i] = buf.add(3 * i * width as usize);
     }
 
-    png_set_IHDR(png, info, IMWIDTH as u32, IMHEIGHT as u32, 8, PNG_COLOR_TYPE_RGB,
+    png_set_IHDR(png, info, width, height, 8, PNG_COLOR_TYPE_RGB,
                  PNG_INTERLACE_NONE, PNG_COMPRESSION_TYPE_DEFAULT,
                  PNG_FILTER_TYPE_DEFAULT);
-
-    png_write_info(png, info);
     png_set_compression_level(png, comp_level);
     png_set_filter(png, 0, PNG_FILTER_NONE);
+
+    png_write_info(png, info);
     png_write_image(png, png_row_ptrs.as_mut_ptr());
     png_write_end(png, null_mut());
     png_destroy_write_struct(&mut png, &mut info);
