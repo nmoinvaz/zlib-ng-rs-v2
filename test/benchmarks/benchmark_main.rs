@@ -41,6 +41,8 @@ mod benchmark_insert_string;
 #[cfg(feature = "with_benchmark_apps")]
 mod benchmark_png_decode;
 #[cfg(feature = "with_benchmark_apps")]
+mod benchmark_png_decode_small;
+#[cfg(feature = "with_benchmark_apps")]
 mod benchmark_png_encode;
 #[cfg(feature = "with_benchmark_apps")]
 mod benchmark_png_shared;
@@ -223,6 +225,7 @@ fn main() {
     #[cfg(feature = "with_benchmark_apps")]
     {
         benchmark_png_decode::register(&mut list);
+        benchmark_png_decode_small::register(&mut list);
         benchmark_png_encode::register(&mut list);
     }
     benchmark_slidehash::register(&mut list);
