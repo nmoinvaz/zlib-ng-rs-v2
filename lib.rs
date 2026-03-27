@@ -170,6 +170,12 @@ mod crc32_chorba_sse41;
 #[cfg(feature = "power8_vsx_crc32")]
 #[path = "arch/power/crc32_constants.rs"]
 mod crc32_constants;
+#[cfg(feature = "arm_crc32")]
+#[path = "arch/shared/crc32_hw_common_tpl.rs"]
+mod crc32_hw_common_tpl;
+#[cfg(feature = "arm_crc32")]
+#[path = "arch/shared/crc32_hw_copy_impl_tpl.rs"]
+mod crc32_hw_copy_impl_tpl;
 #[cfg(feature = "loongarch_crc")]
 #[path = "arch/loongarch/crc32_la.rs"]
 mod crc32_la;
