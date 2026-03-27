@@ -108,6 +108,8 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	crc32_chorba_p.rs \
 	arch/x86/crc32_chorba_sse2.rs \
 	arch/x86/crc32_chorba_sse41.rs \
+	arch/shared/crc32_hw_common_tpl.rs \
+	arch/shared/crc32_hw_copy_impl_tpl.rs \
 	arch/loongarch/crc32_la.rs \
 	crc32_p.rs \
 	arch/x86/crc32_pclmulqdq_tpl.rs \
