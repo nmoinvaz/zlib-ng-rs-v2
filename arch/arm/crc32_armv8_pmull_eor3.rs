@@ -93,7 +93,7 @@ unsafe fn crc32_copy_impl<const COPY: bool>(crc: u32, mut dst: *mut u8, mut src:
     /* Align to 16-byte boundary for vector path */
     let align_diff: usize = ALIGN_DIFF!(src, 16);
     if align_diff != 0 {
-        crc0 = crc32_armv8_align::<COPY>(crc0, &mut dst, &mut src, &mut len, align_diff);
+        crc0 = crc32_hw_align::<COPY>(crc0, &mut dst, &mut src, &mut len, align_diff);
     }
 
     /* 3-way scalar CRC + 9-way PMULL folding (192 bytes/iter) */
@@ -413,7 +413,7 @@ unsafe fn crc32_copy_impl<const COPY: bool>(crc: u32, mut dst: *mut u8, mut src:
     }
 
     /* Process remaining bytes */
-    crc32_armv8_tail::<COPY>(crc0, dst, src, len)
+    crc32_hw_tail::<COPY>(crc0, dst, src, len)
 }
 
 #[target_feature(enable = "crc,aes,sha3")]
