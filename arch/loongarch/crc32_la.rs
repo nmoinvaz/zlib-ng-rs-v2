@@ -3,9 +3,11 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
+use crate::crc32_hw_common_tpl::*;
+use crate::crc32_hw_copy_impl_tpl::*;
 use crate::zbuild::UNLIKELY;
 use core::arch::asm;
-use core::ptr::copy_nonoverlapping;
+use core::ptr::{copy_nonoverlapping, null_mut};
 
 macro_rules! crc_w {
     ($name:ident, $insn:literal, $t:ty) => {
@@ -22,62 +24,35 @@ crc_w!(__crc_w_h_w, "crc.w.h.w", u16);
 crc_w!(__crc_w_w_w, "crc.w.w.w", u32);
 crc_w!(__crc_w_d_w, "crc.w.d.w", u64);
 
-pub unsafe fn crc32_loongarch64(crc: u32, mut buf: *const u8, mut len: usize) -> u32 {
-    let mut c: u32 = !crc;
-
-    if UNLIKELY(len == 1) {
-        c = __crc_w_b_w(*buf as i8, c);
-        c = !c;
-        return c;
-    }
-
-    let align_diff: usize = ALIGN_DIFF!(buf, 8);
-    if align_diff != 0 {
-        if len != 0 && (align_diff & 1) != 0 {
-            c = __crc_w_b_w(*buf as i8, c);
-            buf = buf.add(1);
-            len -= 1;
-        }
-
-        if len >= 2 && (align_diff & 2) != 0 {
-            c = __crc_w_h_w(*(buf as *const u16), c);
-            buf = buf.add(2);
-            len -= 2;
-        }
-
-        if len >= 4 && (align_diff & 4) != 0 {
-            c = __crc_w_w_w(*(buf as *const u32), c);
-            buf = buf.add(4);
-            len -= 4;
-        }
-    }
-
-    while len >= 8 {
-        c = __crc_w_d_w(*(buf as *const u64), c);
-        buf = buf.add(8);
-        len -= 8;
-    }
-
-    if len & 4 != 0 {
-        c = __crc_w_w_w(*(buf as *const u32), c);
-        buf = buf.add(4);
-    }
-
-    if len & 2 != 0 {
-        c = __crc_w_h_w(*(buf as *const u16), c);
-        buf = buf.add(2);
-    }
-
-    if len & 1 != 0 {
-        c = __crc_w_b_w(*buf as i8, c);
-    }
-
-    c = !c;
-    c
+macro_rules! CRC32B {
+    ($crc:expr, $val:expr) => {
+        __crc_w_b_w($val as i8, $crc)
+    };
+}
+macro_rules! CRC32H {
+    ($crc:expr, $val:expr) => {
+        __crc_w_h_w($val, $crc)
+    };
+}
+macro_rules! CRC32W {
+    ($crc:expr, $val:expr) => {
+        __crc_w_w_w($val, $crc)
+    };
+}
+macro_rules! CRC32D {
+    ($crc:expr, $val:expr) => {
+        __crc_w_d_w($val, $crc)
+    };
 }
 
-pub unsafe fn crc32_copy_loongarch64(mut crc: u32, dst: *mut u8, src: *const u8, len: usize) -> u32 {
-    crc = crc32_loongarch64(crc, src, len);
-    copy_nonoverlapping(src, dst, len);
-    crc
+crc32_hw_common_tpl!();
+
+crc32_hw_copy_impl_tpl!();
+
+pub unsafe fn crc32_loongarch64(crc: u32, buf: *const u8, len: usize) -> u32 {
+    crc32_hw_copy_impl::<false>(crc, null_mut(), buf, len)
+}
+
+pub unsafe fn crc32_copy_loongarch64(crc: u32, dst: *mut u8, src: *const u8, len: usize) -> u32 {
+    crc32_hw_copy_impl::<true>(crc, dst, src, len)
 }
