@@ -70,13 +70,13 @@ mod arm_functions;
 #[path = "arch/arm/arm_natives.rs"]
 mod arm_natives;
 #[cfg(any(feature = "arm_neon", feature = "loongarch_lsx", feature = "x86_ssse3"))]
-#[path = "arch/generic/chunk_128bit_perm_idx_lut.rs"]
+#[path = "arch/shared/chunk_128bit_perm_idx_lut.rs"]
 mod chunk_128bit_perm_idx_lut;
 #[cfg(any(feature = "loongarch_lasx", feature = "x86_avx2"))]
-#[path = "arch/generic/chunk_256bit_perm_idx_lut.rs"]
+#[path = "arch/shared/chunk_256bit_perm_idx_lut.rs"]
 mod chunk_256bit_perm_idx_lut;
 #[cfg(any(feature = "arm_neon", feature = "loongarch_lsx", feature = "x86_avx2", feature = "x86_ssse3"))]
-#[path = "arch/generic/chunk_permute_table.rs"]
+#[path = "arch/shared/chunk_permute_table.rs"]
 mod chunk_permute_table;
 #[cfg(feature = "x86_avx2")]
 #[path = "arch/x86/chunkset_avx2.rs"]
