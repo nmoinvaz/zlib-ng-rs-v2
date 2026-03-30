@@ -84,9 +84,9 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	arch/arm/arm_features.rs \
 	arch/arm/arm_functions.rs \
 	arch/arm/arm_natives.rs \
-	arch/generic/chunk_128bit_perm_idx_lut.rs \
-	arch/generic/chunk_256bit_perm_idx_lut.rs \
-	arch/generic/chunk_permute_table.rs \
+	arch/shared/chunk_128bit_perm_idx_lut.rs \
+	arch/shared/chunk_256bit_perm_idx_lut.rs \
+	arch/shared/chunk_permute_table.rs \
 	arch/generic/chunkset_c.rs \
 	arch/x86/chunkset_avx2.rs \
 	arch/x86/chunkset_avx512.rs \
