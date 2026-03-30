@@ -153,7 +153,7 @@ pub fn register(list: &mut Vec<Benchmark>) {
         #[cfg(feature = "arm_pmull_eor3")]
         BENCHMARK_CRC32_COPY!(list, armv8_pmull_eor3, crc32_armv8_pmull_eor3, crc32_copy_armv8_pmull_eor3, (test_cpu_features.arm.has_crc32 != 0 && test_cpu_features.arm.has_pmull != 0 && test_cpu_features.arm.has_eor3 != 0) as i32);
         #[cfg(feature = "loongarch_crc")]
-        BENCHMARK_CRC32_COPY!(list, loongarch, crc32_loongarch64, crc32_copy_loongarch64, test_cpu_features.loongarch.has_crc);
+        BENCHMARK_CRC32_COPY!(list, loongarch64, crc32_loongarch64, crc32_copy_loongarch64, test_cpu_features.loongarch.has_crc);
         #[cfg(feature = "power8_vsx_crc32")]
         BENCHMARK_CRC32_COPY!(list, power8, crc32_power8, crc32_copy_power8, test_cpu_features.power.has_arch_2_07);
         #[cfg(feature = "riscv_crc32_zbc")]
