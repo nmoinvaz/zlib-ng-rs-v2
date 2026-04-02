@@ -195,6 +195,7 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	trees_emit.rs \
 	trees_tbl.rs \
 	uncompr.rs \
+	arch/s390/vx_intrins.rs \
 	arch/x86/x86_features.rs \
 	arch/x86/x86_functions.rs \
 	arch/x86/x86_intrins.rs \

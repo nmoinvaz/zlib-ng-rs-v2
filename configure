@@ -917,7 +917,7 @@ check_s390_vx_intrinsics() {
 #[no_mangle]
 pub unsafe fn f(a: u128, b: u128) -> u128 {
     let r: u128;
-    std::arch::asm!("vsb {r}, {a}, {b}", r = lateout(vreg) r, a = in(vreg) a, b = in(vreg) b);
+    std::arch::asm!("vmnlb {r}, {a}, {b}", r = lateout(vreg) r, a = in(vreg) a, b = in(vreg) b);
     r
 }
 fn main() {}

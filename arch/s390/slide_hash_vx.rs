@@ -3,26 +3,7 @@
  */
 
 use crate::deflate::*;
-use core::arch::asm;
-
-/* The intrinsics of core::arch::s390x are not stable yet. A vector is the number that its register holds. */
-type vector = u128;
-
-#[inline]
-#[target_feature(enable = "vector")]
-unsafe fn vec_min(a: vector, b: vector) -> vector {
-    let r: vector;
-    asm!("vmnlh {r}, {a}, {b}", r = lateout(vreg) r, a = in(vreg) a, b = in(vreg) b, options(pure, nomem, nostack));
-    r
-}
-
-#[inline]
-#[target_feature(enable = "vector")]
-unsafe fn vec_sub(a: vector, b: vector) -> vector {
-    let r: vector;
-    asm!("vsh {r}, {a}, {b}", r = lateout(vreg) r, a = in(vreg) a, b = in(vreg) b, options(pure, nomem, nostack));
-    r
-}
+use crate::vx_intrins::*;
 
 #[inline]
 #[target_feature(enable = "vector")]
