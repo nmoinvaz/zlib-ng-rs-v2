@@ -22,6 +22,18 @@ macro_rules! NEXT_ROUND {
     };
 }
 
+macro_rules! ACCUM_ROUND {
+    ($n1:ident, $n2:ident, $n3:ident, $n4:ident, $n5:ident,
+     $a3:ident, $a4:ident, $b2:ident, $b3:ident, $b4:ident, $c1:ident, $c2:ident, $c3:ident, $c4:ident,
+     $d1:ident, $d2:ident, $d3:ident, $d4:ident) => {
+        $n1 = $n5 ^ ($a3 ^ $b2 ^ $c1);
+        $n2 = $a4 ^ $b3 ^ $c2 ^ $d1;
+        $n3 = $b4 ^ $c3 ^ $d2;
+        $n4 = $c4 ^ $d3;
+        $n5 = $d4;
+    };
+}
+
 /**
  * Implements the Chorba algorithm for CRC32 computation (https://arxiv.org/abs/2412.16398).
  *
@@ -421,12 +433,6 @@ pub unsafe fn crc32_chorba_118960_nondestructive(mut crc: u32, buf: *const u8, l
         let (c1, c2, c3, c4);
         let (d1, d2, d3, d4);
 
-        let out1: u64;
-        let out2: u64;
-        let out3: u64;
-        let out4: u64;
-        let out5: u64;
-
         in1 = *input_qwords.add(i / size_of::<u64>()) ^ *bitbuffer_qwords.add((i / size_of::<u64>()) % bitbuffer_size_qwords);
         in2 = *input_qwords.add(i / size_of::<u64>() + 1) ^ *bitbuffer_qwords.add((i / size_of::<u64>() + 1) % bitbuffer_size_qwords);
         in1 = Z_U64_FROM_LE!(in1) ^ next1_64;
@@ -445,17 +451,7 @@ pub unsafe fn crc32_chorba_118960_nondestructive(mut crc: u32, buf: *const u8, l
 
         NEXT_ROUND!(in4, d1, d2, d3, d4);
 
-        out1 = a3 ^ b2 ^ c1;
-        out2 = a4 ^ b3 ^ c2 ^ d1;
-        out3 = b4 ^ c3 ^ d2;
-        out4 = c4 ^ d3;
-        out5 = d4;
-
-        next1_64 = next5_64 ^ out1;
-        next2_64 = out2;
-        next3_64 = out3;
-        next4_64 = out4;
-        next5_64 = out5;
+        ACCUM_ROUND!(next1_64, next2_64, next3_64, next4_64, next5_64, a3, a4, b2, b3, b4, c1, c2, c3, c4, d1, d2, d3, d4);
         i += 32;
     }
 
@@ -560,12 +556,6 @@ pub unsafe fn crc32_chorba_32768_nondestructive(mut crc: u32, buf: *const u8, le
         let (c1, c2, c3, c4);
         let (d1, d2, d3, d4);
 
-        let out1: u64;
-        let out2: u64;
-        let out3: u64;
-        let out4: u64;
-        let out5: u64;
-
         in1 = *input.add(i / size_of::<u64>()) ^ bitbuffer[i / size_of::<u64>()];
         in2 = *input.add((i + 8) / size_of::<u64>()) ^ bitbuffer[i / size_of::<u64>() + 1];
         in1 = Z_U64_FROM_LE!(in1) ^ next1_64;
@@ -584,17 +574,7 @@ pub unsafe fn crc32_chorba_32768_nondestructive(mut crc: u32, buf: *const u8, le
 
         NEXT_ROUND!(in4, d1, d2, d3, d4);
 
-        out1 = a3 ^ b2 ^ c1;
-        out2 = a4 ^ b3 ^ c2 ^ d1;
-        out3 = b4 ^ c3 ^ d2;
-        out4 = c4 ^ d3;
-        out5 = d4;
-
-        next1_64 = next5_64 ^ out1;
-        next2_64 = out2;
-        next3_64 = out3;
-        next4_64 = out4;
-        next5_64 = out5;
+        ACCUM_ROUND!(next1_64, next2_64, next3_64, next4_64, next5_64, a3, a4, b2, b3, b4, c1, c2, c3, c4, d1, d2, d3, d4);
         i += 32;
     }
 
@@ -640,12 +620,6 @@ pub unsafe fn crc32_chorba_small_nondestructive(mut crc: u32, buf: *const u8, le
         let (mut c1, mut c2, mut c3, mut c4);
         let (mut d1, mut d2, mut d3, mut d4);
 
-        let mut out1: u64;
-        let mut out2: u64;
-        let mut out3: u64;
-        let mut out4: u64;
-        let mut out5: u64;
-
         let chorba1: u64 = Z_U64_FROM_LE!(*input.add(i / size_of::<u64>())) ^ next1;
         let chorba2: u64 = Z_U64_FROM_LE!(*input.add(i / size_of::<u64>() + 1)) ^ next2;
         let chorba3: u64 = Z_U64_FROM_LE!(*input.add(i / size_of::<u64>() + 2)) ^ next3;
@@ -671,17 +645,10 @@ pub unsafe fn crc32_chorba_small_nondestructive(mut crc: u32, buf: *const u8, le
 
         NEXT_ROUND!(in4, d1, d2, d3, d4);
 
-        out1 = a3 ^ b2 ^ c1;
-        out2 = a4 ^ b3 ^ c2 ^ d1;
-        out3 = b4 ^ c3 ^ d2;
-        out4 = c4 ^ d3;
-        out5 = d4;
-
-        next1 = out1;
-        next2 = out2;
-        next3 = out3;
-        next4 = out4;
-        next5 = out5;
+        /* chorba5 already consumed next5, clear it so ACCUM_ROUND
+           does not xor the stale value into next1 */
+        next5 = 0;
+        ACCUM_ROUND!(next1, next2, next3, next4, next5, a3, a4, b2, b3, b4, c1, c2, c3, c4, d1, d2, d3, d4);
 
         i += 32;
 
@@ -700,17 +667,7 @@ pub unsafe fn crc32_chorba_small_nondestructive(mut crc: u32, buf: *const u8, le
 
         NEXT_ROUND!(in4, d1, d2, d3, d4);
 
-        out1 = a3 ^ b2 ^ c1;
-        out2 = a4 ^ b3 ^ c2 ^ d1;
-        out3 = b4 ^ c3 ^ d2;
-        out4 = c4 ^ d3;
-        out5 = d4;
-
-        next1 = next5 ^ out1;
-        next2 = out2;
-        next3 = out3;
-        next4 = out4;
-        next5 = out5;
+        ACCUM_ROUND!(next1, next2, next3, next4, next5, a3, a4, b2, b3, b4, c1, c2, c3, c4, d1, d2, d3, d4);
 
         i += 32;
 
@@ -729,17 +686,7 @@ pub unsafe fn crc32_chorba_small_nondestructive(mut crc: u32, buf: *const u8, le
 
         NEXT_ROUND!(in4, d1, d2, d3, d4);
 
-        out1 = a3 ^ b2 ^ c1;
-        out2 = a4 ^ b3 ^ c2 ^ d1;
-        out3 = b4 ^ c3 ^ d2;
-        out4 = c4 ^ d3;
-        out5 = d4;
-
-        next1 = next5 ^ out1;
-        next2 = out2;
-        next3 = out3;
-        next4 = out4;
-        next5 = out5;
+        ACCUM_ROUND!(next1, next2, next3, next4, next5, a3, a4, b2, b3, b4, c1, c2, c3, c4, d1, d2, d3, d4);
 
         i += 32;
 
@@ -758,17 +705,7 @@ pub unsafe fn crc32_chorba_small_nondestructive(mut crc: u32, buf: *const u8, le
 
         NEXT_ROUND!(in4, d1, d2, d3, d4);
 
-        out1 = a3 ^ b2 ^ c1;
-        out2 = a4 ^ b3 ^ c2 ^ d1;
-        out3 = b4 ^ c3 ^ d2;
-        out4 = c4 ^ d3;
-        out5 = d4;
-
-        next1 = next5 ^ out1;
-        next2 = out2;
-        next3 = out3;
-        next4 = out4;
-        next5 = out5;
+        ACCUM_ROUND!(next1, next2, next3, next4, next5, a3, a4, b2, b3, b4, c1, c2, c3, c4, d1, d2, d3, d4);
 
         i += 32;
 
@@ -787,17 +724,7 @@ pub unsafe fn crc32_chorba_small_nondestructive(mut crc: u32, buf: *const u8, le
 
         NEXT_ROUND!(in4, d1, d2, d3, d4);
 
-        out1 = a3 ^ b2 ^ c1;
-        out2 = a4 ^ b3 ^ c2 ^ d1;
-        out3 = b4 ^ c3 ^ d2;
-        out4 = c4 ^ d3;
-        out5 = d4;
-
-        next1 = next5 ^ out1;
-        next2 = out2;
-        next3 = out3;
-        next4 = out4;
-        next5 = out5;
+        ACCUM_ROUND!(next1, next2, next3, next4, next5, a3, a4, b2, b3, b4, c1, c2, c3, c4, d1, d2, d3, d4);
 
         i += 32;
 
@@ -816,17 +743,7 @@ pub unsafe fn crc32_chorba_small_nondestructive(mut crc: u32, buf: *const u8, le
 
         NEXT_ROUND!(in4, d1, d2, d3, d4);
 
-        out1 = a3 ^ b2 ^ c1;
-        out2 = a4 ^ b3 ^ c2 ^ d1;
-        out3 = b4 ^ c3 ^ d2;
-        out4 = c4 ^ d3;
-        out5 = d4;
-
-        next1 = next5 ^ out1;
-        next2 = out2;
-        next3 = out3;
-        next4 = out4;
-        next5 = out5;
+        ACCUM_ROUND!(next1, next2, next3, next4, next5, a3, a4, b2, b3, b4, c1, c2, c3, c4, d1, d2, d3, d4);
 
         i += 32;
 
@@ -845,17 +762,7 @@ pub unsafe fn crc32_chorba_small_nondestructive(mut crc: u32, buf: *const u8, le
 
         NEXT_ROUND!(in4, d1, d2, d3, d4);
 
-        out1 = a3 ^ b2 ^ c1;
-        out2 = a4 ^ b3 ^ c2 ^ d1;
-        out3 = b4 ^ c3 ^ d2;
-        out4 = c4 ^ d3;
-        out5 = d4;
-
-        next1 = next5 ^ out1;
-        next2 = out2;
-        next3 = out3;
-        next4 = out4;
-        next5 = out5;
+        ACCUM_ROUND!(next1, next2, next3, next4, next5, a3, a4, b2, b3, b4, c1, c2, c3, c4, d1, d2, d3, d4);
 
         i += 32;
 
@@ -874,17 +781,7 @@ pub unsafe fn crc32_chorba_small_nondestructive(mut crc: u32, buf: *const u8, le
 
         NEXT_ROUND!(in4, d1, d2, d3, d4);
 
-        out1 = a3 ^ b2 ^ c1;
-        out2 = a4 ^ b3 ^ c2 ^ d1;
-        out3 = b4 ^ c3 ^ d2;
-        out4 = c4 ^ d3;
-        out5 = d4;
-
-        next1 = next5 ^ out1;
-        next2 = out2;
-        next3 = out3;
-        next4 = out4;
-        next5 = out5;
+        ACCUM_ROUND!(next1, next2, next3, next4, next5, a3, a4, b2, b3, b4, c1, c2, c3, c4, d1, d2, d3, d4);
         i += 32;
     }
 
@@ -897,12 +794,6 @@ pub unsafe fn crc32_chorba_small_nondestructive(mut crc: u32, buf: *const u8, le
         let (b1, b2, b3, b4);
         let (c1, c2, c3, c4);
         let (d1, d2, d3, d4);
-
-        let out1: u64;
-        let out2: u64;
-        let out3: u64;
-        let out4: u64;
-        let out5: u64;
 
         in1 = Z_U64_FROM_LE!(*input.add(i / size_of::<u64>())) ^ next1;
         in2 = Z_U64_FROM_LE!(*input.add(i / size_of::<u64>() + 1)) ^ next2;
@@ -918,17 +809,7 @@ pub unsafe fn crc32_chorba_small_nondestructive(mut crc: u32, buf: *const u8, le
 
         NEXT_ROUND!(in4, d1, d2, d3, d4);
 
-        out1 = a3 ^ b2 ^ c1;
-        out2 = a4 ^ b3 ^ c2 ^ d1;
-        out3 = b4 ^ c3 ^ d2;
-        out4 = c4 ^ d3;
-        out5 = d4;
-
-        next1 = next5 ^ out1;
-        next2 = out2;
-        next3 = out3;
-        next4 = out4;
-        next5 = out5;
+        ACCUM_ROUND!(next1, next2, next3, next4, next5, a3, a4, b2, b3, b4, c1, c2, c3, c4, d1, d2, d3, d4);
         i += 32;
     }
 
