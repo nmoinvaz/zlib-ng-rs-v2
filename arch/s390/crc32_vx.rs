@@ -17,13 +17,6 @@ use crate::vx_intrins::*;
 use core::ffi::c_uchar;
 use core::ptr::copy_nonoverlapping;
 
-type uv16qi = u128;
-type uv2di = u128;
-
-const fn uv2di(a: u64, b: u64) -> uv2di {
-    (a as u128) << 64 | b as u128
-}
-
 /* Load 16 bytes in reverse order. */
 #[inline]
 unsafe fn load_le2be(buf: *const c_uchar) -> uv2di {
