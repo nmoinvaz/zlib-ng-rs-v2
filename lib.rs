@@ -331,6 +331,9 @@ pub mod trees;
 mod trees_emit;
 mod trees_tbl;
 mod uncompr;
+#[cfg(feature = "s390_vx")]
+#[path = "arch/s390/vx_intrins.rs"]
+mod vx_intrins;
 #[cfg(all(feature = "x86_features", not(feature = "disable_runtime_cpu_detection")))]
 #[path = "arch/x86/x86_features.rs"]
 mod x86_features;

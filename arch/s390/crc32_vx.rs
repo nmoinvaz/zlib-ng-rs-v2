@@ -13,38 +13,15 @@
  */
 
 use crate::arch_functions::crc32_braid;
-use core::arch::asm;
+use crate::vx_intrins::*;
 use core::ffi::c_uchar;
 use core::ptr::copy_nonoverlapping;
 
-/* The intrinsics of core::arch::s390x are not stable yet. A vector is the number that its register holds. */
 type uv16qi = u128;
 type uv2di = u128;
 
 const fn uv2di(a: u64, b: u64) -> uv2di {
     (a as u128) << 64 | b as u128
-}
-
-#[inline]
-#[target_feature(enable = "vector")]
-unsafe fn vec_gfmsum_128(a: uv2di, b: uv2di) -> uv16qi {
-    let r: uv16qi;
-    asm!("vgfmg {r}, {a}, {b}", r = lateout(vreg) r, a = in(vreg) a, b = in(vreg) b, options(pure, nomem, nostack));
-    r
-}
-
-#[inline]
-#[target_feature(enable = "vector")]
-unsafe fn vec_gfmsum_accum_128(a: uv2di, b: uv2di, c: uv16qi) -> uv16qi {
-    let r: uv16qi;
-    asm!("vgfmag {r}, {a}, {b}, {c}", r = lateout(vreg) r, a = in(vreg) a, b = in(vreg) b, c = in(vreg) c, options(pure, nomem, nostack));
-    r
-}
-
-/* Zero-extend the two rightmost words. */
-#[inline]
-fn vec_unpackl(a: uv2di) -> uv2di {
-    uv2di((a >> 32) as u32 as u64, a as u32 as u64)
 }
 
 /* Load 16 bytes in reverse order. */
