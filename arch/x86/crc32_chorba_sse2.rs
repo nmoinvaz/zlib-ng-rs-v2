@@ -14,6 +14,22 @@ use core::ptr::copy_nonoverlapping;
 #[repr(align(16))]
 struct aligned16<T>(T);
 
+macro_rules! LSHIFT_QWORD {
+    ($x:expr) => {
+        _mm_unpacklo_epi64(_mm_setzero_si128(), $x)
+    };
+}
+macro_rules! RSHIFT_QWORD {
+    ($x:expr) => {
+        _mm_unpackhi_epi64($x, _mm_setzero_si128())
+    };
+}
+macro_rules! ALIGNR_QWORD {
+    ($a:expr, $b:expr) => {
+        _mm_castpd_si128(_mm_shuffle_pd(_mm_castsi128_pd($a), _mm_castsi128_pd($b), 1))
+    };
+}
+
 macro_rules! READ_NEXT {
     ($in:expr, $off:ident, $a:ident, $b:ident) => {
         $a = _mm_load_si128($in.add($off / size_of::<u64>()) as *const __m128i);
@@ -30,6 +46,21 @@ macro_rules! NEXT_ROUND {
     };
 }
 
+macro_rules! ACCUM_ROUND {
+    ($next12:ident, $next34:ident, $next56:ident, $ab2:ident, $ab3:ident, $ab4:ident,
+     $cd1:ident, $cd2:ident, $cd3:ident, $cd4:ident) => {
+        let a4_: __m128i = _mm_unpacklo_epi64($next56, $ab4);
+        let b2c2: __m128i = ALIGNR_QWORD!($ab2, $cd2);
+        let b4c4: __m128i = ALIGNR_QWORD!($ab4, $cd4);
+        let d2_: __m128i = RSHIFT_QWORD!($cd2);
+        $next12 = _mm_xor_si128(_mm_xor_si128(a4_, $ab3), $cd1);
+        $next12 = _mm_xor_si128($next12, b2c2);
+        $next34 = _mm_xor_si128(b4c4, $cd3);
+        $next34 = _mm_xor_si128($next34, d2_);
+        $next56 = RSHIFT_QWORD!($cd4);
+    };
+}
+
 #[target_feature(enable = "sse2")]
 pub unsafe fn chorba_small_nondestructive_sse2(mut crc: u32, buf: *const u8, len: usize) -> u32 {
     /* The calling function ensured that this is aligned correctly */
@@ -37,10 +68,7 @@ pub unsafe fn chorba_small_nondestructive_sse2(mut crc: u32, buf: *const u8, len
     let r#final = &mut aligned16([0 as u64; 9]).0;
     let mut next1: u64 = !crc as u64;
     crc = 0;
-    let mut next2: u64 = 0;
-    let mut next3: u64 = 0;
-    let mut next4: u64 = 0;
-    let mut next5: u64 = 0;
+    let (next2, next3, next4, next5): (u64, u64, u64, u64);
 
     let mut next12: __m128i = _mm_cvtsi64_si128(next1 as i64);
     let mut next34: __m128i = _mm_setzero_si128();
@@ -68,40 +96,32 @@ pub unsafe fn chorba_small_nondestructive_sse2(mut crc: u32, buf: *const u8, len
         chorba34 = _mm_xor_si128(chorba34, next34);
         chorba56 = _mm_xor_si128(chorba56, next56);
         chorba78 = _mm_xor_si128(chorba78, chorba12);
-        let chorba45: __m128i = _mm_castpd_si128(_mm_shuffle_pd(_mm_castsi128_pd(chorba34), _mm_castsi128_pd(chorba56), 1));
-        let chorba23: __m128i = _mm_castpd_si128(_mm_shuffle_pd(_mm_castsi128_pd(chorba12),
-                                                           _mm_castsi128_pd(chorba34), 1));
+        let chorba45: __m128i = ALIGNR_QWORD!(chorba34, chorba56);
+        let chorba23: __m128i = ALIGNR_QWORD!(chorba12, chorba34);
 
         i += 8 * 8;
 
         /* 0-3 */
         READ_NEXT!(input, i, in1in2, in3in4);
 
-        let chorba34xor: __m128i = _mm_xor_si128(chorba34, _mm_unpacklo_epi64(_mm_setzero_si128(), chorba12));
+        let chorba34xor: __m128i = _mm_xor_si128(chorba34, LSHIFT_QWORD!(chorba12));
         in1in2 = _mm_xor_si128(in1in2, chorba34xor);
 
         NEXT_ROUND!(in1in2, ab1, ab2, ab3, ab4);
 
         in3in4 = _mm_xor_si128(in3in4, ab1);
         /* _hopefully_ we don't get a huge domain switching penalty for this. This seems to be the best sequence */
-        let chorba56xor: __m128i = _mm_xor_si128(chorba56, _mm_unpacklo_epi64(_mm_setzero_si128(), ab2));
+        let chorba56xor: __m128i = _mm_xor_si128(chorba56, LSHIFT_QWORD!(ab2));
 
         in3in4 = _mm_xor_si128(in3in4, _mm_xor_si128(chorba56xor, chorba23));
         in3in4 = _mm_xor_si128(in3in4, chorba12);
 
         NEXT_ROUND!(in3in4, cd1, cd2, cd3, cd4);
 
-        let mut b2c2: __m128i = _mm_castpd_si128(_mm_shuffle_pd(_mm_castsi128_pd(ab2), _mm_castsi128_pd(cd2), 1));
-        let mut a4_: __m128i = _mm_unpacklo_epi64(_mm_setzero_si128(), ab4);
-        a4_ = _mm_xor_si128(b2c2, a4_);
-        next12 = _mm_xor_si128(ab3, a4_);
-        next12 = _mm_xor_si128(next12, cd1);
-
-        let mut d2_: __m128i = _mm_unpackhi_epi64(cd2, _mm_setzero_si128());
-        let mut b4c4: __m128i = _mm_castpd_si128(_mm_shuffle_pd(_mm_castsi128_pd(ab4), _mm_castsi128_pd(cd4), 1));
-
-        next34 = _mm_xor_si128(cd3, _mm_xor_si128(b4c4, d2_));
-        next56 = _mm_unpackhi_epi64(cd4, _mm_setzero_si128());
+        /* chorba56 already consumed next56, clear it so ACCUM_ROUND
+           does not xor the stale value into next12 */
+        next56 = _mm_setzero_si128();
+        ACCUM_ROUND!(next12, next34, next56, ab2, ab3, ab4, cd1, cd2, cd3, cd4);
 
         i += 32;
 
@@ -118,30 +138,19 @@ pub unsafe fn chorba_small_nondestructive_sse2(mut crc: u32, buf: *const u8, len
         in3in4 = _mm_xor_si128(in3in4, next34);
         in3in4 = _mm_xor_si128(in3in4, ab1);
         in3in4 = _mm_xor_si128(in3in4, chorba56);
-        let chorba67: __m128i = _mm_castpd_si128(_mm_shuffle_pd(_mm_castsi128_pd(chorba56), _mm_castsi128_pd(chorba78), 1));
-        in3in4 = _mm_xor_si128(in3in4, _mm_xor_si128(chorba67, _mm_unpacklo_epi64(_mm_setzero_si128(), ab2)));
+        let chorba67: __m128i = ALIGNR_QWORD!(chorba56, chorba78);
+        in3in4 = _mm_xor_si128(in3in4, _mm_xor_si128(chorba67, LSHIFT_QWORD!(ab2)));
 
         NEXT_ROUND!(in3in4, cd1, cd2, cd3, cd4);
 
-        b2c2 = _mm_castpd_si128(_mm_shuffle_pd(_mm_castsi128_pd(ab2), _mm_castsi128_pd(cd2), 1));
-        a4_ = _mm_unpacklo_epi64(_mm_setzero_si128(), ab4);
-        a4_ = _mm_xor_si128(b2c2, a4_);
-        next12 = _mm_xor_si128(ab3, cd1);
-
-        next12 = _mm_xor_si128(next12, a4_);
-        next12 = _mm_xor_si128(next12, next56);
-        b4c4 = _mm_castpd_si128(_mm_shuffle_pd(_mm_castsi128_pd(ab4), _mm_castsi128_pd(cd4), 1));
-        next34 = _mm_xor_si128(b4c4, cd3);
-        d2_ = _mm_unpackhi_epi64(cd2, _mm_setzero_si128());
-        next34 = _mm_xor_si128(next34, d2_);
-        next56 = _mm_unpackhi_epi64(cd4, _mm_setzero_si128());
+        ACCUM_ROUND!(next12, next34, next56, ab2, ab3, ab4, cd1, cd2, cd3, cd4);
 
         i += 32;
 
         /* 8-11 */
         READ_NEXT!(input, i, in1in2, in3in4);
 
-        let chorba80: __m128i = _mm_unpackhi_epi64(chorba78, _mm_setzero_si128());
+        let chorba80: __m128i = RSHIFT_QWORD!(chorba78);
         let next12_chorba12: __m128i = _mm_xor_si128(next12, chorba12);
         in1in2 = _mm_xor_si128(in1in2, chorba80);
         in1in2 = _mm_xor_si128(in1in2, chorba78);
@@ -151,22 +160,13 @@ pub unsafe fn chorba_small_nondestructive_sse2(mut crc: u32, buf: *const u8, len
 
         in3in4 = _mm_xor_si128(next34, in3in4);
         in3in4 = _mm_xor_si128(in3in4, ab1);
-        let mut a2_: __m128i = _mm_unpacklo_epi64(_mm_setzero_si128(), ab2);
+        let mut a2_: __m128i = LSHIFT_QWORD!(ab2);
         in3in4 = _mm_xor_si128(in3in4, chorba34);
         in3in4 = _mm_xor_si128(in3in4, a2_);
 
         NEXT_ROUND!(in3in4, cd1, cd2, cd3, cd4);
 
-        a4_ = _mm_unpacklo_epi64(next56, ab4);
-        next12 = _mm_xor_si128(a4_, ab3);
-        next12 = _mm_xor_si128(next12, cd1);
-        b2c2 = _mm_castpd_si128(_mm_shuffle_pd(_mm_castsi128_pd(ab2), _mm_castsi128_pd(cd2), 1));
-        b4c4 = _mm_castpd_si128(_mm_shuffle_pd(_mm_castsi128_pd(ab4), _mm_castsi128_pd(cd4), 1));
-        d2_ = _mm_unpackhi_epi64(cd2, _mm_setzero_si128());
-        next12 = _mm_xor_si128(next12, b2c2);
-        next34 = _mm_xor_si128(b4c4, cd3);
-        next34 = _mm_xor_si128(next34, d2_);
-        next56 = _mm_unpackhi_epi64(cd4, _mm_setzero_si128());
+        ACCUM_ROUND!(next12, next34, next56, ab2, ab3, ab4, cd1, cd2, cd3, cd4);
 
         i += 32;
 
@@ -176,7 +176,7 @@ pub unsafe fn chorba_small_nondestructive_sse2(mut crc: u32, buf: *const u8, len
         in1in2 = _mm_xor_si128(in1in2, next12);
         let chorb56xorchorb12: __m128i = _mm_xor_si128(chorba56, chorba12);
         in1in2 = _mm_xor_si128(in1in2, chorb56xorchorb12);
-        let chorb1_: __m128i = _mm_unpacklo_epi64(_mm_setzero_si128(), chorba12);
+        let chorb1_: __m128i = LSHIFT_QWORD!(chorba12);
         in1in2 = _mm_xor_si128(in1in2, chorb1_);
 
         NEXT_ROUND!(in1in2, ab1, ab2, ab3, ab4);
@@ -184,33 +184,25 @@ pub unsafe fn chorba_small_nondestructive_sse2(mut crc: u32, buf: *const u8, len
         in3in4 = _mm_xor_si128(next34, in3in4);
         in3in4 = _mm_xor_si128(in3in4, _mm_xor_si128(ab1, chorba78));
         in3in4 = _mm_xor_si128(in3in4, _mm_xor_si128(chorba34, chorba12));
-        in3in4 = _mm_xor_si128(in3in4, _mm_xor_si128(chorba23, _mm_unpacklo_epi64(_mm_setzero_si128(), ab2)));
+        in3in4 = _mm_xor_si128(in3in4, _mm_xor_si128(chorba23, LSHIFT_QWORD!(ab2)));
 
         NEXT_ROUND!(in3in4, cd1, cd2, cd3, cd4);
 
-        a4_ = _mm_unpacklo_epi64(next56, ab4);
-        next12 = _mm_xor_si128(_mm_xor_si128(a4_, ab3), cd1);
-        b2c2 = _mm_castpd_si128(_mm_shuffle_pd(_mm_castsi128_pd(ab2), _mm_castsi128_pd(cd2), 1));
-        b4c4 = _mm_castpd_si128(_mm_shuffle_pd(_mm_castsi128_pd(ab4), _mm_castsi128_pd(cd4), 1));
-        d2_ = _mm_unpackhi_epi64(cd2, _mm_setzero_si128());
-        next12 = _mm_xor_si128(next12, b2c2);
-        next34 = _mm_xor_si128(b4c4, cd3);
-        next34 = _mm_xor_si128(next34, d2_);
-        next56 = _mm_unpackhi_epi64(cd4, _mm_setzero_si128());
+        ACCUM_ROUND!(next12, next34, next56, ab2, ab3, ab4, cd1, cd2, cd3, cd4);
 
         i += 32;
 
         /* 16-19 */
         READ_NEXT!(input, i, in1in2, in3in4);
 
-        let chorba1_: __m128i = _mm_unpacklo_epi64(_mm_setzero_si128(), chorba12);
+        let chorba1_: __m128i = LSHIFT_QWORD!(chorba12);
         in1in2 = _mm_xor_si128(_mm_xor_si128(next12, in1in2), _mm_xor_si128(chorba56, chorba45));
         in1in2 = _mm_xor_si128(in1in2, _mm_xor_si128(chorba12, chorba34));
         in1in2 = _mm_xor_si128(chorba1_, in1in2);
 
         NEXT_ROUND!(in1in2, ab1, ab2, ab3, ab4);
 
-        a2_ = _mm_unpacklo_epi64(_mm_setzero_si128(), ab2);
+        a2_ = LSHIFT_QWORD!(ab2);
         in3in4 = _mm_xor_si128(in3in4, _mm_xor_si128(ab1, chorba78));
         in3in4 = _mm_xor_si128(in3in4, _mm_xor_si128(chorba56, chorba34));
         in3in4 = _mm_xor_si128(in3in4, _mm_xor_si128(chorba23, chorba67));
@@ -219,15 +211,7 @@ pub unsafe fn chorba_small_nondestructive_sse2(mut crc: u32, buf: *const u8, len
 
         NEXT_ROUND!(in3in4, cd1, cd2, cd3, cd4);
 
-        a4_ = _mm_unpacklo_epi64(next56, ab4);
-        next12 = _mm_xor_si128(_mm_xor_si128(a4_, ab3), cd1);
-        b2c2 = _mm_castpd_si128(_mm_shuffle_pd(_mm_castsi128_pd(ab2), _mm_castsi128_pd(cd2), 1));
-        b4c4 = _mm_castpd_si128(_mm_shuffle_pd(_mm_castsi128_pd(ab4), _mm_castsi128_pd(cd4), 1));
-        d2_ = _mm_unpackhi_epi64(cd2, _mm_setzero_si128());
-        next12 = _mm_xor_si128(next12, b2c2);
-        next34 = _mm_xor_si128(b4c4, cd3);
-        next34 = _mm_xor_si128(next34, d2_);
-        next56 = _mm_unpackhi_epi64(cd4, _mm_setzero_si128());
+        ACCUM_ROUND!(next12, next34, next56, ab2, ab3, ab4, cd1, cd2, cd3, cd4);
 
         i += 32;
 
@@ -241,7 +225,7 @@ pub unsafe fn chorba_small_nondestructive_sse2(mut crc: u32, buf: *const u8, len
 
         NEXT_ROUND!(in1in2, ab1, ab2, ab3, ab4);
 
-        a2_ = _mm_unpacklo_epi64(_mm_setzero_si128(), ab2);
+        a2_ = LSHIFT_QWORD!(ab2);
         in3in4 = _mm_xor_si128(in3in4, _mm_xor_si128(next34, ab1));
         in3in4 = _mm_xor_si128(in3in4, _mm_xor_si128(chorba78, chorba67));
         in3in4 = _mm_xor_si128(in3in4, _mm_xor_si128(chorba45, chorba34));
@@ -250,15 +234,7 @@ pub unsafe fn chorba_small_nondestructive_sse2(mut crc: u32, buf: *const u8, len
 
         NEXT_ROUND!(in3in4, cd1, cd2, cd3, cd4);
 
-        a4_ = _mm_unpacklo_epi64(next56, ab4);
-        next12 = _mm_xor_si128(_mm_xor_si128(a4_, ab3), cd1);
-        b2c2 = _mm_castpd_si128(_mm_shuffle_pd(_mm_castsi128_pd(ab2), _mm_castsi128_pd(cd2), 1));
-        b4c4 = _mm_castpd_si128(_mm_shuffle_pd(_mm_castsi128_pd(ab4), _mm_castsi128_pd(cd4), 1));
-        d2_ = _mm_unpackhi_epi64(cd2, _mm_setzero_si128());
-        next12 = _mm_xor_si128(next12, b2c2);
-        next34 = _mm_xor_si128(b4c4, cd3);
-        next34 = _mm_xor_si128(next34, d2_);
-        next56 = _mm_unpackhi_epi64(cd4, _mm_setzero_si128());
+        ACCUM_ROUND!(next12, next34, next56, ab2, ab3, ab4, cd1, cd2, cd3, cd4);
 
         i += 32;
 
@@ -272,7 +248,7 @@ pub unsafe fn chorba_small_nondestructive_sse2(mut crc: u32, buf: *const u8, len
 
         NEXT_ROUND!(in1in2, ab1, ab2, ab3, ab4);
 
-        a2_ = _mm_unpacklo_epi64(_mm_setzero_si128(), ab2);
+        a2_ = LSHIFT_QWORD!(ab2);
         in3in4 = _mm_xor_si128(in3in4, _mm_xor_si128(next34, ab1));
         in3in4 = _mm_xor_si128(in3in4, _mm_xor_si128(chorba78, chorba56));
         in3in4 = _mm_xor_si128(in3in4, _mm_xor_si128(chorba45, chorba34));
@@ -280,15 +256,7 @@ pub unsafe fn chorba_small_nondestructive_sse2(mut crc: u32, buf: *const u8, len
 
         NEXT_ROUND!(in3in4, cd1, cd2, cd3, cd4);
 
-        a4_ = _mm_unpacklo_epi64(next56, ab4);
-        next12 = _mm_xor_si128(_mm_xor_si128(a4_, ab3), cd1);
-        b2c2 = _mm_castpd_si128(_mm_shuffle_pd(_mm_castsi128_pd(ab2), _mm_castsi128_pd(cd2), 1));
-        b4c4 = _mm_castpd_si128(_mm_shuffle_pd(_mm_castsi128_pd(ab4), _mm_castsi128_pd(cd4), 1));
-        d2_ = _mm_unpackhi_epi64(cd2, _mm_setzero_si128());
-        next12 = _mm_xor_si128(next12, b2c2);
-        next34 = _mm_xor_si128(b4c4, cd3);
-        next34 = _mm_xor_si128(next34, d2_);
-        next56 = _mm_unpackhi_epi64(cd4, _mm_setzero_si128());
+        ACCUM_ROUND!(next12, next34, next56, ab2, ab3, ab4, cd1, cd2, cd3, cd4);
 
         i += 32;
 
@@ -300,22 +268,14 @@ pub unsafe fn chorba_small_nondestructive_sse2(mut crc: u32, buf: *const u8, len
 
         NEXT_ROUND!(in1in2, ab1, ab2, ab3, ab4);
 
-        a2_ = _mm_unpacklo_epi64(_mm_setzero_si128(), ab2);
+        a2_ = LSHIFT_QWORD!(ab2);
         in3in4 = _mm_xor_si128(in3in4, _mm_xor_si128(next34, ab1));
         in3in4 = _mm_xor_si128(in3in4, _mm_xor_si128(chorba78, chorba80));
         in3in4 = _mm_xor_si128(a2_, in3in4);
 
         NEXT_ROUND!(in3in4, cd1, cd2, cd3, cd4);
 
-        a4_ = _mm_unpacklo_epi64(next56, ab4);
-        next12 = _mm_xor_si128(_mm_xor_si128(a4_, ab3), cd1);
-        b2c2 = _mm_castpd_si128(_mm_shuffle_pd(_mm_castsi128_pd(ab2), _mm_castsi128_pd(cd2), 1));
-        b4c4 = _mm_castpd_si128(_mm_shuffle_pd(_mm_castsi128_pd(ab4), _mm_castsi128_pd(cd4), 1));
-        d2_ = _mm_unpackhi_epi64(cd2, _mm_setzero_si128());
-        next12 = _mm_xor_si128(next12, b2c2);
-        next34 = _mm_xor_si128(b4c4, cd3);
-        next34 = _mm_xor_si128(next34, d2_);
-        next56 = _mm_unpackhi_epi64(cd4, _mm_setzero_si128());
+        ACCUM_ROUND!(next12, next34, next56, ab2, ab3, ab4, cd1, cd2, cd3, cd4);
         i += 32;
     }
 
@@ -328,24 +288,14 @@ pub unsafe fn chorba_small_nondestructive_sse2(mut crc: u32, buf: *const u8, len
 
         NEXT_ROUND!(in1in2, ab1, ab2, ab3, ab4);
 
-        let a2_: __m128i = _mm_unpacklo_epi64(_mm_setzero_si128(), ab2);
+        let a2_: __m128i = LSHIFT_QWORD!(ab2);
         let ab1_next34: __m128i = _mm_xor_si128(next34, ab1);
         in3in4 = _mm_xor_si128(in3in4, ab1_next34);
         in3in4 = _mm_xor_si128(a2_, in3in4);
 
         NEXT_ROUND!(in3in4, cd1, cd2, cd3, cd4);
 
-        let b2c2: __m128i = _mm_castpd_si128(_mm_shuffle_pd(_mm_castsi128_pd(ab2), _mm_castsi128_pd(cd2), 1));
-        let mut a4_: __m128i = _mm_unpacklo_epi64(_mm_setzero_si128(), ab4);
-        a4_ = _mm_xor_si128(b2c2, a4_);
-        next12 = _mm_xor_si128(ab3, a4_);
-        next12 = _mm_xor_si128(next12, cd1);
-
-        let d2_: __m128i = _mm_unpackhi_epi64(cd2, _mm_setzero_si128());
-        let b4c4: __m128i = _mm_castpd_si128(_mm_shuffle_pd(_mm_castsi128_pd(ab4), _mm_castsi128_pd(cd4), 1));
-        next12 = _mm_xor_si128(next12, next56);
-        next34 = _mm_xor_si128(cd3, _mm_xor_si128(b4c4, d2_));
-        next56 = _mm_unpackhi_epi64(cd4, _mm_setzero_si128());
+        ACCUM_ROUND!(next12, next34, next56, ab2, ab3, ab4, cd1, cd2, cd3, cd4);
         i += 32;
     }
 
