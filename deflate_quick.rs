@@ -123,7 +123,7 @@ unsafe fn deflate_quick_impl(s: *mut deflate_state, flush: c_int, mut strstart: 
 
                             Assert!(match_len <= STD_MAX_MATCH, c"match too long");
                             Assert!(strstart <= u16::MAX as u32, c"strstart should fit in uint16_t");
-                            check_match(s, strstart, hash_head, match_len as c_int);
+                            check_match(s, strstart, hash_head, match_len);
 
                             zng_tr_emit_dist(s, &raw const static_ltree as *const ct_data, &raw const static_dtree as *const ct_data,
                                              match_len - STD_MIN_MATCH, dist as u32);
