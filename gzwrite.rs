@@ -127,9 +127,9 @@ unsafe fn gz_comp(state: *mut gz_state, flush: c_int) -> c_int {
     0
 }
 
-/* Compress len zeros to output.  Return -1 on a write error or memory
-   allocation failure by gz_comp(), or 0 on success. */
-unsafe fn gz_zero(state: *mut gz_state, mut len: z_off64_t) -> c_int {
+/* Compress state->skip (> 0) zeros to output.  Return -1 on a write error or
+   memory allocation failure by gz_comp(), or 0 on success. */
+unsafe fn gz_zero(state: *mut gz_state) -> c_int {
     let mut first: c_int;
     let mut n: c_uint;
     let strm: *mut z_stream = &raw mut (*state).strm;
@@ -139,10 +139,14 @@ unsafe fn gz_zero(state: *mut gz_state, mut len: z_off64_t) -> c_int {
         return -1;
     }
 
-    /* compress len zeros (len guaranteed > 0) */
+    /* compress state->skip zeros */
     first = 1;
-    while len != 0 {
-        n = if GT_OFF!((*state).size) || (*state).size as z_off64_t > len { len as c_uint } else { (*state).size };
+    loop {
+        n = if GT_OFF!((*state).size) || (*state).size as z_off64_t > (*state).skip {
+            (*state).skip as c_uint
+        } else {
+            (*state).size
+        };
         if first != 0 {
             write_bytes((*state).r#in, 0, n as usize);
             first = 0;
@@ -153,7 +157,10 @@ unsafe fn gz_zero(state: *mut gz_state, mut len: z_off64_t) -> c_int {
         if gz_comp(state, Z_NO_FLUSH) == -1 {
             return -1;
         }
-        len -= n as z_off64_t;
+        (*state).skip -= n as z_off64_t;
+        if (*state).skip == 0 {
+            break;
+        }
     }
     0
 }
@@ -174,11 +181,8 @@ unsafe fn gz_write(state: *mut gz_state, mut buf: *const c_void, mut len: usize)
     }
 
     /* check for seek request */
-    if (*state).seek != 0 {
-        (*state).seek = 0;
-        if gz_zero(state, (*state).skip) == -1 {
-            return 0;
-        }
+    if (*state).skip != 0 && gz_zero(state) == -1 {
+        return 0;
     }
 
     /* for small len, copy to input buffer, otherwise compress directly */
@@ -321,11 +325,8 @@ pub unsafe extern "C" fn gzputc(file: gzFile, c: c_int) -> c_int {
     }
 
     /* check for seek request */
-    if (*state).seek != 0 {
-        (*state).seek = 0;
-        if gz_zero(state, (*state).skip) == -1 {
-            return -1;
-        }
+    if (*state).skip != 0 && gz_zero(state) == -1 {
+        return -1;
     }
 
     /* try writing to input buffer for speed (state->size == 0 if buffer not
@@ -408,11 +409,8 @@ pub unsafe extern "C" fn gzvprintf(file: gzFile, format: *const c_char, va: VaLi
     }
 
     /* check for seek request */
-    if (*state).seek != 0 {
-        (*state).seek = 0;
-        if gz_zero(state, (*state).skip) == -1 {
-            return (*state).err;
-        }
+    if (*state).skip != 0 && gz_zero(state) == -1 {
+        return (*state).err;
     }
 
     /* do the printf() into the input buffer, put length in len -- the input
@@ -475,11 +473,8 @@ pub unsafe extern "C" fn gzflush(file: gzFile, flush: c_int) -> c_int {
     }
 
     /* check for seek request */
-    if (*state).seek != 0 {
-        (*state).seek = 0;
-        if gz_zero(state, (*state).skip) == -1 {
-            return (*state).err;
-        }
+    if (*state).skip != 0 && gz_zero(state) == -1 {
+        return (*state).err;
     }
 
     /* compress remaining data with requested flush */
@@ -512,11 +507,8 @@ pub unsafe extern "C" fn gzsetparams(file: gzFile, level: c_int, strategy: c_int
     }
 
     /* check for seek request */
-    if (*state).seek != 0 {
-        (*state).seek = 0;
-        if gz_zero(state, (*state).skip) == -1 {
-            return (*state).err;
-        }
+    if (*state).skip != 0 && gz_zero(state) == -1 {
+        return (*state).err;
     }
 
     /* change compression parameters for subsequent input */
@@ -551,11 +543,8 @@ pub unsafe extern "C" fn gzclose_w(file: gzFile) -> c_int {
     }
 
     /* check for seek request */
-    if (*state).seek != 0 {
-        (*state).seek = 0;
-        if gz_zero(state, (*state).skip) == -1 {
-            ret = (*state).err;
-        }
+    if (*state).skip != 0 && gz_zero(state) == -1 {
+        ret = (*state).err;
     }
 
     /* flush, free memory, and close file */
