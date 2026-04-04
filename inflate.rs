@@ -1062,7 +1062,8 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                     (*state).have += 1;
                 }
                 (*state).next = &raw mut (*state).codes as *mut code;
-                (*state).lencode = (*state).next;
+                (*state).distcode = (*state).next;
+                (*state).lencode = (*state).distcode;
                 (*state).lenbits = 7;
                 ret = zng_inflate_table(CODES, &raw mut (*state).lens as *mut u16, 19, &raw mut (*state).next,
                                     &raw mut (*state).lenbits, &raw mut (*state).work as *mut u16);
