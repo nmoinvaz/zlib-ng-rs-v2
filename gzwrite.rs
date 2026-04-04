@@ -73,8 +73,9 @@ unsafe fn gz_comp(state: *mut gz_state, flush: c_int) -> c_int {
 
     /* check for a pending reset */
     if (*state).reset != 0 {
-        /* don't start a new gzip member unless there is data to write */
-        if (*strm).avail_in == 0 {
+        /* don't start a new gzip member unless there is data to write and
+           we're not flushing */
+        if (*strm).avail_in == 0 && flush == Z_NO_FLUSH {
             return 0;
         }
         deflateReset(strm);
