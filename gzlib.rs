@@ -155,6 +155,7 @@ unsafe fn gz_open(path: *const c_void, fd: c_int, mut mode: *const c_char) -> gz
             b'h' => (*state).strategy = Z_HUFFMAN_ONLY,
             b'R' => (*state).strategy = Z_RLE,
             b'F' => (*state).strategy = Z_FIXED,
+            b'G' => (*state).direct = -1,
             b'T' => (*state).direct = 1,
             _ => {}                 /* could consider as an error, but just ignore */
         }
@@ -167,14 +168,25 @@ unsafe fn gz_open(path: *const c_void, fd: c_int, mut mode: *const c_char) -> gz
         return null_mut();
     }
 
-    /* can't force transparent read */
+    /* direct is 0, 1 if "T", or -1 if "G" (last "G" or "T" wins) */
     if (*state).mode == GZ_READ {
-        if (*state).direct != 0 {
+        if (*state).direct == 1 {
+            /* can't force a transparent read */
             gz_state_free(state);
             return null_mut();
         }
-        (*state).direct = 1;        /* for empty file */
+        if (*state).direct == 0 {
+            /* default when reading is auto-detect of gzip vs. transparent --
+               start with a transparent assumption in case of an empty file */
+            (*state).direct = 1;
+        }
+    } else if (*state).direct == -1 {
+        /* "G" has no meaning when writing -- disallow it */
+        gz_state_free(state);
+        return null_mut();
     }
+    /* if reading, direct == 1 for auto-detect, -1 for gzip only; if writing or
+       appending, direct == 0 for gzip, 1 for transparent (copy in to out) */
 
     /* save the path name for error messages */
     #[cfg(windows)]
