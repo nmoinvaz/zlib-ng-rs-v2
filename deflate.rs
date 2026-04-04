@@ -1,5 +1,5 @@
 /* deflate.rs -- internal compression state
- * Copyright (C) 1995-2016 Jean-loup Gailly
+ * Copyright (C) 1995-2026 Jean-loup Gailly
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -595,7 +595,7 @@ pub(crate) mod hooks {
 }
 
 /* deflate.rs -- compress data using the deflation algorithm
- * Copyright (C) 1995-2024 Jean-loup Gailly and Mark Adler
+ * Copyright (C) 1995-2026 Jean-loup Gailly and Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -644,7 +644,7 @@ pub(crate) mod hooks {
  */
 
 #[used]
-pub static deflate_copyright: [u8; 68] = *b" deflate 1.3.1 Copyright 1995-2024 Jean-loup Gailly and Mark Adler \0";
+pub static deflate_copyright: [u8; 68] = *b" deflate 1.3.2 Copyright 1995-2026 Jean-loup Gailly and Mark Adler \0";
 /*
   If you use the zlib library in a product, an acknowledgment is welcome
   in the documentation of your product. If for some reason you cannot
