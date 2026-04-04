@@ -251,9 +251,9 @@ pub struct deflate_state {
     pub strategy: c_int,    /* favor or force Huffman coding*/
     pub good_match: c_uint, /* Use a faster search when the previous match is longer than this */
     pub nice_match: c_int,  /* Stop searching when current match exceeds this */
-    pub padding1: i32,      /* padding */
     pub insert: c_uint,     /* bytes at end of window left to insert */
 
+    pub bi_used: i32,           /* Last number of used bits when going to a byte boundary. */
     pub bi_buf: u64,            /* Output buffer.
                                  * Bits are inserted starting at the bottom (least significant bits). */
     pub bi_valid: i32,          /* Number of valid bits in bi_buf.
@@ -1190,6 +1190,19 @@ pub unsafe extern "C" fn deflatePending(strm: *mut z_stream, pending: *mut u32, 
     }
     if !bits.is_null() {
         *bits = (*((*strm).state as *mut deflate_state)).bi_valid;
+    }
+    Z_OK
+}
+
+/* ========================================================================= */
+#[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("deflateUsed")))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_deflateUsed")))]
+pub unsafe extern "C" fn deflateUsed(strm: *mut z_stream, bits: *mut i32) -> i32 {
+    if deflateStateCheck(strm) {
+        return Z_STREAM_ERROR;
+    }
+    if !bits.is_null() {
+        *bits = (*((*strm).state as *mut deflate_state)).bi_used;
     }
     Z_OK
 }

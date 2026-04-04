@@ -144,6 +144,7 @@ pub unsafe fn zng_tr_init(s: *mut deflate_state) {
 
     (*s).bi_buf = 0;
     (*s).bi_valid = 0;
+    (*s).bi_used = 0;
     #[cfg(feature = "zlib_debug")]
     {
         (*s).compressed_len = 0;
