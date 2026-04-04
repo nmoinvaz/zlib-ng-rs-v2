@@ -50,6 +50,10 @@ unsafe fn gz_state_init() -> gzFile {
     (*state).level = Z_DEFAULT_COMPRESSION;
     (*state).strategy = Z_DEFAULT_STRATEGY;
     (*state).msg = null_mut();
+
+    (*state).past = 0;
+    (*state).skip = 0;
+
     state as gzFile
 }
 
@@ -67,7 +71,7 @@ unsafe fn gz_reset(state: *mut gz_state) {
     } else {                        /* for writing ... */
         (*state).reset = 0;         /* no deflateReset pending */
     }
-    (*state).seek = 0;              /* no seek request pending */
+    (*state).skip = 0;              /* no seek request pending */
     gz_error(state, Z_OK, null()); /* clear error */
     (*state).x.pos = 0;             /* no uncompressed data yet */
     (*state).strm.avail_in = 0;     /* no input data yet */
@@ -405,10 +409,10 @@ pub unsafe extern "C" fn gzseek64(file: gzFile, mut offset: z_off64_t, whence: c
     /* normalize offset to a SEEK_CUR specification */
     if whence == SEEK_SET {
         offset -= (*state).x.pos;
-    } else if (*state).seek != 0 {
-        offset += (*state).skip;
+    } else {
+        offset += if (*state).past != 0 { 0 } else { (*state).skip };
+        (*state).skip = 0;
     }
-    (*state).seek = 0;
 
     /* if within raw area while reading, just go there */
     if (*state).mode == GZ_READ && (*state).how == COPY &&
@@ -420,7 +424,7 @@ pub unsafe extern "C" fn gzseek64(file: gzFile, mut offset: z_off64_t, whence: c
         (*state).x.have = 0;
         (*state).eof = 0;
         (*state).past = 0;
-        (*state).seek = 0;
+        (*state).skip = 0;
         gz_error(state, Z_OK, null());
         (*state).strm.avail_in = 0;
         (*state).x.pos += offset;
@@ -451,10 +455,7 @@ pub unsafe extern "C" fn gzseek64(file: gzFile, mut offset: z_off64_t, whence: c
     }
 
     /* request skip (if not zero) */
-    if offset != 0 {
-        (*state).seek = 1;
-        (*state).skip = offset;
-    }
+    (*state).skip = offset;
     (*state).x.pos + offset
 }
 
@@ -484,7 +485,7 @@ pub unsafe extern "C" fn gztell64(file: gzFile) -> z_off64_t {
     }
 
     /* return position */
-    (*state).x.pos + if (*state).seek != 0 { (*state).skip } else { 0 }
+    (*state).x.pos + if (*state).past != 0 { 0 } else { (*state).skip }
 }
 
 /* -- see zlib.rs -- */

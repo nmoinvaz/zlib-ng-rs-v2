@@ -213,7 +213,6 @@ pub struct gz_state {
     pub reset: c_int,       /* true if a reset is pending after a Z_FINISH */
         /* seek request */
     pub skip: z_off64_t,    /* amount to skip (already rewound if backwards) */
-    pub seek: c_int,        /* true if seek request pending */
         /* error information */
     pub err: c_int,         /* error code */
     pub msg: *mut c_char,   /* error message */
