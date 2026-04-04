@@ -75,14 +75,16 @@ unsafe fn gz_avail(state: *mut gz_state) -> c_int {
         if (*strm).avail_in != 0 {      /* copy what's there to the start */
             let mut p: *mut c_uchar = (*state).r#in;
             let mut q: *const c_uchar = (*strm).next_in;
-            let mut n: c_uint = (*strm).avail_in;
-            loop {
-                *p = *q;
-                p = p.add(1);
-                q = q.add(1);
-                n -= 1;
-                if n == 0 {
-                    break;
+            if q != p {
+                let mut n: c_uint = (*strm).avail_in;
+                loop {
+                    *p = *q;
+                    p = p.add(1);
+                    q = q.add(1);
+                    n -= 1;
+                    if n == 0 {
+                        break;
+                    }
                 }
             }
         }
