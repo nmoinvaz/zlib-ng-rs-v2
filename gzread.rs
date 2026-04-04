@@ -115,6 +115,16 @@ unsafe fn gz_look(state: *mut gz_state) -> c_int {
         return -1;
     }
 
+    /* if transparent reading is disabled, which would only be at the start, or
+       if we're looking for a gzip member after the first one, which is not at
+       the start, then proceed directly to look for a gzip member next */
+    if (*state).direct == -1 {
+        inflateReset(strm);
+        (*state).how = GZIP;
+        (*state).direct = 0;
+        return 0;
+    }
+
     /* get at least the magic bytes in the input buffer */
     if (*strm).avail_in < 2 {
         if gz_avail(state) == -1 {
@@ -645,7 +655,7 @@ pub unsafe extern "C" fn gzdirect(file: gzFile) -> c_int {
     }
 
     /* return 1 if transparent, 0 if processing a gzip stream */
-    (*state).direct
+    ((*state).direct == 1) as c_int
 }
 
 /* -- see zlib.rs -- */
