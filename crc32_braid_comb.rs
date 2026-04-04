@@ -15,9 +15,15 @@ use core::ffi::c_ulong;
 
 /* ========================================================================= */
 unsafe fn crc32_combine_(crc1: u32, crc2: u32, len2: z_off64_t) -> u32 {
+    if len2 < 0 {
+        return 0;
+    }
     multmodp(x2nmodp(len2, 3, &x2n_table), crc1) ^ crc2
 }
 unsafe fn crc32_combine_gen_(len2: z_off64_t) -> u32 {
+    if len2 < 0 {
+        return 0;
+    }
     x2nmodp(len2, 3, &x2n_table)
 }
 unsafe fn crc32_combine_op_(crc1: u32, crc2: u32, op: u32) -> u32 {
