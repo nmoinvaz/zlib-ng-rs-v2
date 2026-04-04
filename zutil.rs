@@ -34,7 +34,7 @@ macro_rules! ERR_RETURN {
 /* To be used only when the state is known to be valid */
 
         /* common constants */
-
+const _: () = assert!(MAX_WBITS >= 9 && MAX_WBITS <= 15, "MAX_WBITS must be in 9..15");
 pub const DEF_WBITS: c_int = MAX_WBITS;
 /* default windowBits for decompression. MAX_WBITS is for compression only */
 
