@@ -5,6 +5,8 @@
 
 use crate::zutil::*;
 use core::ffi::{c_int, c_uchar, c_uint};
+#[cfg(feature = "zlib_compat")]
+use core::ffi::c_ulong;
 
 /* ===========================================================================
  *  Architecture-specific hooks.
@@ -29,21 +31,25 @@ macro_rules! DEFLATE_BOUND_COMPLEN {
    memory, Z_BUF_ERROR if there was not enough room in the output buffer,
    Z_STREAM_ERROR if the level parameter is invalid.
 */
-#[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("compress2")))]
+#[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("compress2_z")))]
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_compress2")))]
-pub unsafe extern "C" fn compress2(
+pub unsafe extern "C" fn compress2_z(
     dest: *mut c_uchar,
-    destLen: *mut z_uintmax_t,
+    destLen: *mut z_size_t,
     source: *const c_uchar,
-    mut sourceLen: z_uintmax_t,
+    mut sourceLen: z_size_t,
     level: c_int,
 ) -> c_int {
     let mut stream: z_stream = core::mem::zeroed();
     let mut err: c_int;
-    let max: c_uint = c_uint::MAX;
     let mut left: z_size_t;
 
-    left = *destLen as z_size_t;
+    if (sourceLen > 0 && source.is_null()) ||
+        destLen.is_null() || (*destLen > 0 && dest.is_null()) {
+        return Z_STREAM_ERROR;
+    }
+
+    left = *destLen;
     *destLen = 0;
 
     stream.zalloc = None;
@@ -62,12 +68,12 @@ pub unsafe extern "C" fn compress2(
 
     loop {
         if stream.avail_out == 0 {
-            stream.avail_out = if left > max as z_size_t { max } else { left as c_uint };
+            stream.avail_out = MIN!(c_uint::MAX as z_size_t, left) as c_uint;
             left -= stream.avail_out as z_size_t;
         }
         if stream.avail_in == 0 {
-            stream.avail_in = if sourceLen > max as z_uintmax_t { max } else { sourceLen as c_uint };
-            sourceLen -= stream.avail_in as z_uintmax_t;
+            stream.avail_in = MIN!(c_uint::MAX as z_size_t, sourceLen) as c_uint;
+            sourceLen -= stream.avail_in as z_size_t;
         }
         err = deflate(&mut stream, if sourceLen != 0 { Z_NO_FLUSH } else { Z_FINISH });
         if err != Z_OK {
@@ -75,7 +81,7 @@ pub unsafe extern "C" fn compress2(
         }
     }
 
-    *destLen = stream.total_out;
+    *destLen = stream.total_out as z_size_t;
     deflateEnd(&mut stream);
     if err == Z_STREAM_END { Z_OK } else { err }
 }
@@ -92,23 +98,68 @@ pub unsafe extern "C" fn compress(dest: *mut c_uchar, destLen: *mut z_uintmax_t,
    If the default memLevel or windowBits for deflateInit() is changed, then
    this function needs to be updated.
  */
-#[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("compressBound")))]
+#[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("compressBound_z")))]
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_compressBound")))]
-pub unsafe extern "C" fn compressBound(sourceLen: z_uintmax_t) -> z_uintmax_t {
-    let complen: z_uintmax_t = DEFLATE_BOUND_COMPLEN!(sourceLen);
+pub unsafe extern "C" fn compressBound_z(sourceLen: z_size_t) -> z_size_t {
+    let complen: z_size_t = DEFLATE_BOUND_COMPLEN!(sourceLen);
+    let bound: z_size_t;
 
     if complen > 0 {
         /* Architecture-specific code provided an upper bound. */
-        return complen.wrapping_add(ZLIB_WRAPLEN as z_uintmax_t);
+        bound = complen.wrapping_add(ZLIB_WRAPLEN as z_size_t);
+        return if bound < sourceLen { z_size_t::MAX } else { bound };
     }
 
     #[cfg(not(feature = "no_quick_strategy"))]
-    return sourceLen                                         /* The source size itself */
-        .wrapping_add((sourceLen == 0) as z_uintmax_t)       /* Always at least one byte for any input */
-        .wrapping_add((sourceLen < 9) as z_uintmax_t)        /* One extra byte for lengths less than 9 */
-        .wrapping_add(DEFLATE_QUICK_OVERHEAD!(sourceLen))    /* Source encoding overhead, padded to next full byte */
-        .wrapping_add(DEFLATE_BLOCK_OVERHEAD as z_uintmax_t) /* Deflate block overhead bytes */
-        .wrapping_add(ZLIB_WRAPLEN as z_uintmax_t);           /* zlib wrapper */
+    {
+        bound = sourceLen                                     /* The source size itself */
+            .wrapping_add((sourceLen == 0) as z_size_t)       /* Always at least one byte for any input */
+            .wrapping_add((sourceLen < 9) as z_size_t)        /* One extra byte for lengths less than 9 */
+            .wrapping_add(DEFLATE_QUICK_OVERHEAD!(sourceLen)) /* Source encoding overhead, padded to next full byte */
+            .wrapping_add(DEFLATE_BLOCK_OVERHEAD as z_size_t) /* Deflate block overhead bytes */
+            .wrapping_add(ZLIB_WRAPLEN as z_size_t);          /* zlib wrapper */
+    }
     #[cfg(feature = "no_quick_strategy")]
-    return sourceLen.wrapping_add(sourceLen >> 4).wrapping_add(7).wrapping_add(ZLIB_WRAPLEN as z_uintmax_t);
+    {
+        bound = sourceLen.wrapping_add(sourceLen >> 4).wrapping_add(7).wrapping_add(ZLIB_WRAPLEN as z_size_t);
+    }
+    if bound < sourceLen { z_size_t::MAX } else { bound }
+}
+
+#[cfg(not(feature = "zlib_compat"))]
+pub use self::{compress2_z as compress2, compressBound_z as compressBound};
+
+#[cfg(feature = "zlib_compat")]
+#[unsafe(export_name = SYMBOL!("compressBound"))]
+pub unsafe extern "C" fn compressBound(sourceLen: c_ulong) -> c_ulong {
+    let bound: z_size_t = compressBound_z(sourceLen as z_size_t);
+    MIN!(c_ulong::MAX as z_size_t, bound) as c_ulong
+}
+
+#[cfg(feature = "zlib_compat")]
+#[unsafe(export_name = SYMBOL!("compress2"))]
+pub unsafe extern "C" fn compress2(
+    dest: *mut c_uchar,
+    destLen: *mut c_ulong,
+    source: *const c_uchar,
+    sourceLen: c_ulong,
+    level: c_int,
+) -> c_int {
+    let mut got: z_size_t = if !destLen.is_null() { *destLen as z_size_t } else { 0 };
+    let ret: c_int = compress2_z(dest, &mut got, source, sourceLen as z_size_t, level);
+    if !destLen.is_null() {
+        *destLen = got as c_ulong;
+    }
+    ret
+}
+
+#[cfg(feature = "zlib_compat")]
+#[unsafe(export_name = SYMBOL!("compress_z"))]
+pub unsafe extern "C" fn compress_z(
+    dest: *mut c_uchar,
+    destLen: *mut z_size_t,
+    source: *const c_uchar,
+    sourceLen: z_size_t,
+) -> c_int {
+    compress2_z(dest, destLen, source, sourceLen, Z_DEFAULT_COMPRESSION)
 }
