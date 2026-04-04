@@ -41,7 +41,7 @@ unsafe fn emit_match(s: *mut deflate_state, window: *mut c_uchar, mut r#match: r
         return bflush;
     }
 
-    check_match(s, r#match.strstart as u32, r#match.match_start as u32, match_len as c_int);
+    check_match(s, r#match.strstart as u32, r#match.match_start as u32, match_len);
 
     bflush += zng_tr_tally_dist(s, (r#match.strstart - r#match.match_start) as c_uint, match_len - STD_MIN_MATCH);
     bflush
