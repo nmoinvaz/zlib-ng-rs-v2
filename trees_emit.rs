@@ -100,6 +100,7 @@ pub unsafe fn bi_windup(s: *mut deflate_state) {
             put_byte!(s, (*s).bi_buf);
         }
     }
+    (*s).bi_used = (((*s).bi_valid - 1) & 7) + 1;
     (*s).bi_buf = 0;
     (*s).bi_valid = 0;
 }

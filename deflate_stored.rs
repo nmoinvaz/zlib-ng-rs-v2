@@ -140,6 +140,7 @@ pub unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state
 
     /* If the last block was written to next_out, then done. */
     if last != 0 {
+        (*s).bi_used = 8;
         return finish_done;
     }
 
@@ -186,5 +187,9 @@ pub unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state
     }
 
     /* We've done all we can with the available input and output. */
-    if last != 0 { finish_started } else { need_more }
+    if last != 0 {
+        (*s).bi_used = 8;
+        return finish_started;
+    }
+    need_more
 }
