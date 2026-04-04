@@ -217,6 +217,7 @@ pub unsafe extern "C" fn inflateResetKeep(strm: *mut z_stream) -> i32 {
     (*strm).total_out = 0;
     (*strm).total_in = 0;
     (*strm).msg = null();
+    (*strm).data_type = 0;
     if (*state).wrap != 0 { /* to support ill-conceived Java test suite */
         (*strm).adler = ((*state).wrap & 1) as _;
     }
