@@ -289,7 +289,7 @@ pub unsafe fn zng_inflate_table(
     let mut next: *mut code;      /* next available space in table */
     let base: *const u16;  /* base value table to use */
     let extra: *const u16; /* extra bits table to use */
-    let r#match: c_uint;          /* use base and extra for symbol >= match */
+    let mut r#match: c_uint = 0; /* use base and extra for symbol >= match */
     let count: &mut [u16; MAX_BITS + 1] = &mut aligned16([0; MAX_BITS + 1]).0; /* number of codes of each length */
     let mut offs: [u16; MAX_BITS + 1] = [0; MAX_BITS + 1];  /* offsets in table for each length */
     static lbase: [u16; 31] = [ /* Length codes 257..285 base */
@@ -448,7 +448,6 @@ pub unsafe fn zng_inflate_table(
         DISTS => {
             base = dbase.as_ptr();
             extra = dext.as_ptr();
-            r#match = 0;
         }
     }
 
