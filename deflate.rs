@@ -1362,14 +1362,14 @@ pub unsafe extern "C" fn deflateBound(strm: *mut z_stream, sourceLen: c_ulong) -
         .wrapping_add(sourceLen.wrapping_add(63) >> 6).wrapping_add(5);
     DEFLATE_BOUND_ADJUST_COMPLEN!(strm, complen, sourceLen); /* hook for IBM Z DFLTCC */
 
-    /* if can't get parameters, return conservative bound plus zlib wrapper */
+    /* if can't get parameters, return conservative bound plus a wrapper */
     if deflateStateCheck(strm) {
-        return complen.wrapping_add(6);
+        return complen.wrapping_add(GZIP_WRAPLEN as c_ulong);
     }
 
     /* compute wrapper length */
     s = (*strm).state as *mut deflate_state;
-    match (*s).wrap {
+    match ABS!((*s).wrap) {
         0 => {                              /* raw deflate */
             wraplen = 0;
         }
