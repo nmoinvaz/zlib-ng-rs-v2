@@ -30,9 +30,9 @@ use core::ptr::copy_nonoverlapping;
  */
 #[cfg(feature = "zlib_debug")]
 #[inline]
-pub unsafe fn check_match(s: *mut deflate_state, mut start: u32, mut r#match: u32, mut length: c_int) {
+pub unsafe fn check_match(s: *mut deflate_state, mut start: u32, mut r#match: u32, mut length: u32) {
     /* check that the match length is valid*/
-    if length < STD_MIN_MATCH as c_int || length > STD_MAX_MATCH as c_int {
+    if length < STD_MIN_MATCH || length > STD_MAX_MATCH {
         eprintln!(" start {}, match {}, length {}", start, r#match, length);
         z_error(c"invalid match length");
     }
@@ -69,7 +69,7 @@ pub unsafe fn check_match(s: *mut deflate_state, mut start: u32, mut r#match: u3
 }
 #[cfg(not(feature = "zlib_debug"))]
 #[inline]
-pub unsafe fn check_match(s: *mut deflate_state, start: u32, r#match: u32, length: c_int) {}
+pub unsafe fn check_match(s: *mut deflate_state, start: u32, r#match: u32, length: u32) {}
 
 /* ===========================================================================
  * Save the match info and tally the frequency counts. Return true if
