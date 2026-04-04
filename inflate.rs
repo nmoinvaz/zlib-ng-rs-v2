@@ -124,7 +124,7 @@ pub struct inflate_state {
 
         /* bit accumulator */
     pub hold: u64,              /* input bit accumulator */
-    pub bits: c_uint,           /* number of bits in "in" */
+    pub bits: c_uint,           /* number of bits in hold */
         /* fixed and dynamic code tables */
     pub lenbits: c_uint,        /* index bits for lencode */
     pub lencode: *const code,   /* starting table for length/literal codes */
