@@ -1,5 +1,5 @@
 /* zutil.rs -- internal interface and configuration of the compression library
- * Copyright (C) 1995-2024 Jean-loup Gailly, Mark Adler
+ * Copyright (C) 1995-2026 Jean-loup Gailly, Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -121,7 +121,7 @@ pub type zng_calloc_func = unsafe extern "C" fn(opaque: *mut c_void, items: c_ui
 pub type zng_cfree_func = unsafe extern "C" fn(opaque: *mut c_void, ptr: *mut c_void);
 
 /* zutil.rs -- target dependent utility functions for the compression library
- * Copyright (C) 1995-2017 Jean-loup Gailly
+ * Copyright (C) 1995-2026 Jean-loup Gailly
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
