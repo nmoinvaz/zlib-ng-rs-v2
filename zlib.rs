@@ -759,6 +759,7 @@ pub use crate::deflate::deflateTune;
  */
 
 pub use crate::deflate::deflateBound;
+pub use crate::deflate::deflateBound_z;
 /*
      deflateBound() returns an upper bound on the compressed size after
    deflation of sourceLen bytes.  It must be called after deflateInit() or
@@ -770,6 +771,9 @@ pub use crate::deflate::deflateBound;
    to return Z_STREAM_END.  Note that it is possible for the compressed size to
    be larger than the value returned by deflateBound() if flush options other
    than Z_FINISH or Z_NO_FLUSH are used.
+
+     deflateBound_z() is the same, but takes and returns a size_t length.  Note
+   that a long is 32 bits on Windows.
 */
 
 pub use crate::deflate::deflatePending;
@@ -1228,10 +1232,13 @@ pub use crate::zutil::zlibCompileFlags;
    stream-oriented functions.  To simplify the interface, some default options
    are assumed (compression level and memory usage, standard memory allocation
    functions).  The source code of these utility functions can be modified if
-   you need special options.
+   you need special options.  The _z versions of the functions use the size_t
+   type for lengths.  Note that a long is 32 bits on Windows.
 */
 
 pub use crate::compress::compress;
+#[cfg(feature = "zlib_compat")]
+pub use crate::compress::compress_z;
 /*
      Compresses the source buffer into the destination buffer.  sourceLen is
    the byte length of the source buffer.  Upon entry, destLen is the total size
@@ -1246,6 +1253,8 @@ pub use crate::compress::compress;
 */
 
 pub use crate::compress::compress2;
+#[cfg(feature = "zlib_compat")]
+pub use crate::compress::compress2_z;
 /*
      Compresses the source buffer into the destination buffer.  The level
    parameter has the same meaning as in deflateInit.  sourceLen is the byte
@@ -1260,13 +1269,20 @@ pub use crate::compress::compress2;
 */
 
 pub use crate::compress::compressBound;
+#[cfg(feature = "zlib_compat")]
+pub use crate::compress::compressBound_z;
 /*
      compressBound() returns an upper bound on the compressed size after
    compress() or compress2() on sourceLen bytes.  It would be used before a
    compress() or compress2() call to allocate the destination buffer.
+
+     compressBound_z() is the same, but takes and returns a size_t length.
+   Note that a long is 32 bits on Windows.
 */
 
 pub use crate::uncompr::uncompress;
+#[cfg(feature = "zlib_compat")]
+pub use crate::uncompr::uncompress_z;
 /*
      Decompresses the source buffer into the destination buffer.  sourceLen is
    the byte length of the source buffer.  Upon entry, destLen is the total size
@@ -1285,6 +1301,8 @@ pub use crate::uncompr::uncompress;
 
 
 pub use crate::uncompr::uncompress2;
+#[cfg(feature = "zlib_compat")]
+pub use crate::uncompr::uncompress2_z;
 /*
      Same as uncompress, except that sourceLen is a pointer, where the
    length of the source is *sourceLen.  On return, *sourceLen is the number of

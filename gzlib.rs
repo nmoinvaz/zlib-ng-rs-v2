@@ -125,7 +125,7 @@ unsafe fn gz_open(path: *const c_void, fd: c_int, mut mode: *const c_char) -> gz
     let mut exclusive: c_int = 0;
 
     /* check input */
-    if path.is_null() {
+    if path.is_null() || mode.is_null() {
         return null_mut();
     }
 

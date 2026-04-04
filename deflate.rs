@@ -1349,13 +1349,14 @@ pub unsafe extern "C" fn deflateTune(
  * upper bound of about 14% expansion does not seem onerous for output buffer
  * allocation.
  */
-#[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("deflateBound")))]
-#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_deflateBound")))]
-pub unsafe extern "C" fn deflateBound(strm: *mut z_stream, sourceLen: c_ulong) -> c_ulong {
+#[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("deflateBound_z")))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_deflateBound_z")))]
+pub unsafe extern "C" fn deflateBound_z(strm: *mut z_stream, sourceLen: z_size_t) -> z_size_t {
     let s: *mut deflate_state;
-    let mut complen: c_ulong;
+    let mut complen: z_size_t;
     #[cfg_attr(feature = "no_gzip", allow(unused_mut))]
-    let mut wraplen: c_ulong;
+    let mut wraplen: z_size_t;
+    let bound: z_size_t;
 
     /* conservative upper bound for compressed data */
     complen = sourceLen.wrapping_add(sourceLen.wrapping_add(7) >> 3)
@@ -1364,7 +1365,8 @@ pub unsafe extern "C" fn deflateBound(strm: *mut z_stream, sourceLen: c_ulong) -
 
     /* if can't get parameters, return conservative bound plus a wrapper */
     if deflateStateCheck(strm) {
-        return complen.wrapping_add(GZIP_WRAPLEN as c_ulong);
+        bound = complen.wrapping_add(GZIP_WRAPLEN as z_size_t);
+        return if bound < sourceLen { z_size_t::MAX } else { bound };
     }
 
     /* compute wrapper length */
@@ -1374,15 +1376,15 @@ pub unsafe extern "C" fn deflateBound(strm: *mut z_stream, sourceLen: c_ulong) -
             wraplen = 0;
         }
         1 => {                              /* zlib wrapper */
-            wraplen = ZLIB_WRAPLEN as c_ulong + if (*s).strstart != 0 { 4 } else { 0 };
+            wraplen = ZLIB_WRAPLEN as z_size_t + if (*s).strstart != 0 { 4 } else { 0 };
         }
         #[cfg(not(feature = "no_gzip"))]
         2 => {                              /* gzip wrapper */
-            wraplen = GZIP_WRAPLEN as c_ulong;
+            wraplen = GZIP_WRAPLEN as z_size_t;
             if !(*s).gzhead.is_null() {     /* user-supplied gzip header */
                 let mut str: *mut c_uchar;
                 if !(*(*s).gzhead).extra.is_null() {
-                    wraplen += (2 as c_uint).wrapping_add((*(*s).gzhead).extra_len) as c_ulong;
+                    wraplen += (2 as c_uint).wrapping_add((*(*s).gzhead).extra_len) as z_size_t;
                 }
                 str = (*(*s).gzhead).name;
                 if !str.is_null() {
@@ -1421,18 +1423,31 @@ pub unsafe extern "C" fn deflateBound(strm: *mut z_stream, sourceLen: c_ulong) -
             complen = sourceLen.wrapping_add(sourceLen >> 5).wrapping_add(sourceLen >> 7).wrapping_add(sourceLen >> 11).wrapping_add(7);
         }
 
-        return complen.wrapping_add(wraplen);
+        bound = complen.wrapping_add(wraplen);
+        return if bound < sourceLen { z_size_t::MAX } else { bound };
     }
 
     #[cfg(not(feature = "no_quick_strategy"))]
-    return sourceLen                                      /* The source size itself */
-        .wrapping_add((sourceLen == 0) as c_ulong)        /* Always at least one byte for any input */
-        .wrapping_add((sourceLen < 9) as c_ulong)         /* One extra byte for lengths less than 9 */
-        .wrapping_add(DEFLATE_QUICK_OVERHEAD!(sourceLen)) /* Source encoding overhead, padded to next full byte */
-        .wrapping_add(DEFLATE_BLOCK_OVERHEAD as c_ulong ) /* Deflate block overhead bytes */
-        .wrapping_add(wraplen);                            /* none, zlib or gzip wrapper */
+    {
+        bound = sourceLen                                     /* The source size itself */
+            .wrapping_add((sourceLen == 0) as z_size_t)       /* Always at least one byte for any input */
+            .wrapping_add((sourceLen < 9) as z_size_t)        /* One extra byte for lengths less than 9 */
+            .wrapping_add(DEFLATE_QUICK_OVERHEAD!(sourceLen)) /* Source encoding overhead, padded to next full byte */
+            .wrapping_add(DEFLATE_BLOCK_OVERHEAD as z_size_t) /* Deflate block overhead bytes */
+            .wrapping_add(wraplen);                           /* none, zlib or gzip wrapper */
+    }
     #[cfg(feature = "no_quick_strategy")]
-    return sourceLen.wrapping_add(sourceLen >> 4).wrapping_add(7).wrapping_add(wraplen);
+    {
+        bound = sourceLen.wrapping_add(sourceLen >> 4).wrapping_add(7).wrapping_add(wraplen);
+    }
+    if bound < sourceLen { z_size_t::MAX } else { bound }
+}
+
+#[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("deflateBound")))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_deflateBound")))]
+pub unsafe extern "C" fn deflateBound(strm: *mut z_stream, sourceLen: c_ulong) -> c_ulong {
+    let bound: usize = deflateBound_z(strm, sourceLen as z_size_t);
+    MIN!(c_ulong::MAX as usize, bound) as c_ulong
 }
 
 /* =========================================================================
