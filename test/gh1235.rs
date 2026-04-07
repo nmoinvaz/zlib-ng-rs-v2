@@ -9,7 +9,7 @@ fn main() {
         let mut compressed: [u8; 130] = [0; 130];
         let mut strm: z_stream;
         let mut bound: z_size_t;
-        let mut bytes: z_size_t;
+        let mut bytes: z_uintmax_t;
 
         for i in 0..=32 {
             plain[..i].fill(6);
@@ -35,16 +35,16 @@ fn main() {
             }
         }
         for i in 0..=32 {
-            bytes = size_of_val(&compressed) as z_size_t;
+            bytes = size_of_val(&compressed) as z_uintmax_t;
             for j in 0..i {
                 plain[j] = j as u8;
             }
             bound = compressBound(i as z_uintmax_t) as z_size_t;
-            if compress2(compressed.as_mut_ptr(), &raw mut bytes as *mut z_uintmax_t, plain.as_ptr(), i as z_uintmax_t, 1) != Z_OK {
+            if compress2(compressed.as_mut_ptr(), &mut bytes, plain.as_ptr(), i as z_uintmax_t, 1) != Z_OK {
                 exit(-1);
             }
             println!("bytes = {:2}, compressBound = {:2}, total_out = {:2}", i, bound as usize, bytes as usize);
-            if bytes > bound {
+            if bytes as z_size_t > bound {
                 exit(-1);
             }
         }
