@@ -1,5 +1,5 @@
 /* benchmark_main.rs -- benchmark suite main entry point
- * Copyright (C) 2022 Nathan Moinvaziri
+ * Copyright (C) 2026 Nathan Moinvaziri
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
@@ -53,6 +53,7 @@ mod compressible_data_p;
 mod test_cpu_features;
 
 use std::cell::Cell;
+use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 /* --benchmark_min_time=<seconds> sets how long each benchmark runs */
@@ -165,7 +166,28 @@ pub fn range(mult: i64, lo: i64, hi: i64) -> Vec<i64> {
     args
 }
 
+/* Inserts a cooldown sleep between different benchmark families to mitigate
+   thermal throttling, but not between repetitions of the same benchmark. */
+struct CooldownReporter {
+    cooldown_secs: u32,
+    first_report: bool,
+}
+
+impl CooldownReporter {
+    fn report_runs(&mut self, report: &[String]) {
+        if !self.first_report {
+            sleep(Duration::from_secs(self.cooldown_secs as u64));
+        }
+        self.first_report = false;
+        for run in report {
+            println!("{}", run);
+        }
+    }
+}
+
 fn main() {
+    let mut cooldown_secs: u32 = 0;
+
     #[cfg(not(any(feature = "build_alt", feature = "disable_runtime_cpu_detection")))]
     std::sync::LazyLock::force(&test_cpu_features::test_cpu_features);
 
@@ -178,6 +200,8 @@ fn main() {
             filter = text.trim_end_matches('*').to_string();
         } else if let Some(n) = arg.strip_prefix("--benchmark_repetitions=") {
             repetitions = n.parse().unwrap_or(1);
+        } else if let Some(secs) = arg.strip_prefix("--benchmark_cooldown=") {
+            cooldown_secs = secs.parse().unwrap_or(0);
         }
     }
 
@@ -201,6 +225,7 @@ fn main() {
     benchmark_slidehash::register(&mut list);
     benchmark_uncompress::register(&mut list);
 
+    let mut display = CooldownReporter { cooldown_secs, first_report: true };
     println!("{:<40} {:>15} {:>12}", "Benchmark", "Time", "Iterations");
     for b in &list {
         for args in &b.args.0 {
@@ -211,14 +236,16 @@ fn main() {
             if !name.contains(&filter) {
                 continue;
             }
+            let mut report: Vec<String> = Vec::new();
             for _ in 0..repetitions {
                 let mut state = State { args: args.clone(), iterations: 0, elapsed: Duration::ZERO, error: Cell::new(None) };
                 unsafe { (b.func)(&mut state) };
-                match state.error.get() {
-                    Some(msg) => println!("{:<40} ERROR OCCURRED: '{}'", name, msg),
-                    None => println!("{:<40} {:>12.2} ns {:>12}", name, state.elapsed.as_nanos() as f64 / state.iterations as f64, state.iterations),
-                }
+                report.push(match state.error.get() {
+                    Some(msg) => format!("{:<40} ERROR OCCURRED: '{}'", name, msg),
+                    None => format!("{:<40} {:>12.2} ns {:>12}", name, state.elapsed.as_nanos() as f64 / state.iterations as f64, state.iterations),
+                });
             }
+            display.report_runs(&report);
         }
     }
 }
