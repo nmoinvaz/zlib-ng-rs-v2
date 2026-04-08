@@ -130,6 +130,6 @@ unsafe fn bench_png_decode_realistic(state: &mut State) {
 }
 
 pub fn register(list: &mut Vec<Benchmark>) {
-    list.push(Benchmark { name: "png_decode/png_decode", args: (0..=9).collect(), func: bench_png_decode });
-    list.push(Benchmark { name: "png_decode_realistic/png_decode_realistic", args: (0..=9).collect(), func: bench_png_decode_realistic });
+    list.push(Benchmark { name: "png_decode/png_decode".to_string(), args: (0..=9).collect(), func: Box::new(|state| unsafe { bench_png_decode(state) }) });
+    list.push(Benchmark { name: "png_decode_realistic/png_decode_realistic".to_string(), args: (0..=9).collect(), func: Box::new(|state| unsafe { bench_png_decode_realistic(state) }) });
 }
