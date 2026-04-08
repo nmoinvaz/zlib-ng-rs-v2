@@ -58,5 +58,5 @@ unsafe fn encode_compressible(state: &mut State) {
 }
 
 pub fn register(list: &mut Vec<Benchmark>) {
-    list.push(Benchmark { name: "png_encode/encode_compressible", args: (0..=9).collect(), func: encode_compressible });
+    list.push(Benchmark { name: "png_encode/encode_compressible".to_string(), args: (0..=9).collect(), func: Box::new(|state| unsafe { encode_compressible(state) }) });
 }

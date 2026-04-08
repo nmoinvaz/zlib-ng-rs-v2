@@ -3,6 +3,7 @@ cmake_minimum_required(VERSION 4.4)
 # Public API benchmarks
 set(BENCH_PUBLIC_SRCS
     benchmark_compress.rs
+    benchmark_corpora.rs
     benchmark_inflate.rs
     benchmark_inflate_chunked.rs
     benchmark_uncompress.rs
