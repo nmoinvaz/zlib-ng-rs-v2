@@ -20,9 +20,9 @@ macro_rules! BENCHMARK_F {
             $crate::Fixture::tear_down(&mut fixture, state);
         }
         $list.push($crate::Benchmark {
-            name: concat!(stringify!($fixture), "/", stringify!($name), $suffix),
+            name: concat!(stringify!($fixture), "/", stringify!($name), $suffix).to_string(),
             args: $range.into(),
-            func: $name,
+            func: Box::new(|state| unsafe { $name(state) }),
         });
     }};
 }
@@ -32,6 +32,7 @@ mod benchmark_adler32_copy;
 mod benchmark_compare256;
 mod benchmark_compare256_rle;
 mod benchmark_compress;
+mod benchmark_corpora;
 mod benchmark_crc32;
 mod benchmark_crc32_copy;
 mod benchmark_deflate;
@@ -145,9 +146,9 @@ impl From<Vec<Vec<i64>>> for Args {
 }
 
 pub struct Benchmark {
-    pub name: &'static str,
+    pub name: String,
     pub args: Args,
-    pub func: unsafe fn(state: &mut State),
+    pub func: Box<dyn Fn(&mut State)>,
 }
 
 /* The arguments from lo to hi, with the powers of mult between them. */
@@ -211,6 +212,7 @@ fn main() {
     benchmark_compare256::register(&mut list);
     benchmark_compare256_rle::register(&mut list);
     benchmark_compress::register(&mut list);
+    benchmark_corpora::register(&mut list);
     benchmark_crc32::register(&mut list);
     benchmark_crc32_copy::register(&mut list);
     benchmark_deflate::register(&mut list);
@@ -229,7 +231,7 @@ fn main() {
     println!("{:<40} {:>15} {:>12}", "Benchmark", "Time", "Iterations");
     for b in &list {
         for args in &b.args.0 {
-            let mut name = String::from(b.name);
+            let mut name = b.name.clone();
             for arg in args {
                 name += &format!("/{}", arg);
             }
@@ -239,7 +241,7 @@ fn main() {
             let mut report: Vec<String> = Vec::new();
             for _ in 0..repetitions {
                 let mut state = State { args: args.clone(), iterations: 0, elapsed: Duration::ZERO, error: Cell::new(None) };
-                unsafe { (b.func)(&mut state) };
+                (b.func)(&mut state);
                 report.push(match state.error.get() {
                     Some(msg) => format!("{:<40} ERROR OCCURRED: '{}'", name, msg),
                     None => format!("{:<40} {:>12.2} ns {:>12}", name, state.elapsed.as_nanos() as f64 / state.iterations as f64, state.iterations),
