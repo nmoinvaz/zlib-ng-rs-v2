@@ -36,16 +36,28 @@ macro_rules! crc32_pclmulqdq_tpl {
                 _mm512_ternarylogic_epi64::<0x96>($d a, $d b, $d c)
             };
         }
-        #[cfg(all($X86_VPCLMULQDQ, any($AVX512, target_feature = "avx512f")))]
+        #[cfg(all($X86_VPCLMULQDQ, any($AVX512, target_feature = "avx512f"), any($AVX512, target_feature = "avx512dq")))]
         macro_rules! z512_inserti64x2 {
             ($d a:expr, $d b:expr, $d imm:expr) => {
                 _mm512_inserti64x2::<$d imm>($d a, $d b)
             };
         }
-        #[cfg(all($X86_VPCLMULQDQ, any($AVX512, target_feature = "avx512f")))]
+        #[cfg(all($X86_VPCLMULQDQ, any($AVX512, target_feature = "avx512f"), not(any($AVX512, target_feature = "avx512dq"))))]
+        macro_rules! z512_inserti64x2 {
+            ($d a:expr, $d b:expr, $d imm:expr) => {
+                _mm512_inserti32x4::<$d imm>($d a, $d b)
+            };
+        }
+        #[cfg(all($X86_VPCLMULQDQ, any($AVX512, target_feature = "avx512f"), any($AVX512, target_feature = "avx512dq")))]
         macro_rules! z512_extracti64x2 {
             ($d a:expr, $d imm:expr) => {
                 _mm512_extracti64x2_epi64::<$d imm>($d a)
+            };
+        }
+        #[cfg(all($X86_VPCLMULQDQ, any($AVX512, target_feature = "avx512f"), not(any($AVX512, target_feature = "avx512dq"))))]
+        macro_rules! z512_extracti64x2 {
+            ($d a:expr, $d imm:expr) => {
+                _mm512_extracti32x4_epi32::<$d imm>($d a)
             };
         }
         #[cfg(all($X86_VPCLMULQDQ, any($AVX512, all(target_feature = "avx512f", target_feature = "avx512vl"))))]
