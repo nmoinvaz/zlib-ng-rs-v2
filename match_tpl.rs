@@ -63,16 +63,11 @@ macro_rules! match_tpl {
                 return lookahead;
             }
 
-            /* Calculate read offset which should only extend an extra byte
-             * to find the next best match length.
+            /* Calculate read offset which should only extend an extra byte to find the
+             * next best match length. When best_len is shorter than the read width, we
+             * diff the mismatched bytes instead.
              */
-            offset = best_len - 1;
-            if UNLIKELY(best_len as usize >= size_of::<u32>()) {
-                offset -= 2;
-                if best_len as usize >= size_of::<u64>() {
-                    offset -= 4;
-                }
-            }
+            offset = if best_len as usize >= size_of::<u64>() { best_len - 7 } else { 0 };
 
             scan = window.add(strstart as usize);
             scan_start = zng_memread_8(scan);
@@ -123,7 +118,7 @@ macro_rules! match_tpl {
             }
             early_exit = !$LONGEST_MATCH_ROLL && (*s).level < EARLY_EXIT_TRIGGER_LEVEL;
             Assert!(strstart <= (*s).window_size - MIN_LOOKAHEAD, c"need lookahead");
-            loop {
+            'next_match: loop {
                 if UNLIKELY(cur_match >= strstart) {
                     break;
                 }
@@ -135,33 +130,42 @@ macro_rules! match_tpl {
                  * that depend on those values. However the length of the match is limited to the
                  * lookahead, so the output of deflate is not affected by the uninitialized values.
                  */
-                if (best_len as usize) < size_of::<u32>() {
-                    loop {
-                        if zng_memcmp_2(mbase_end.wrapping_add(cur_match as usize), &raw const scan_end as *const u8) == 0 &&
-                            zng_memcmp_2(mbase_start.wrapping_add(cur_match as usize), &raw const scan_start as *const u8) == 0 {
-                            break;
+                let len: u32;
+                'short_match_accept: {
+                    if (best_len as usize) < size_of::<u64>() {
+                        let cand_start: u64 = zng_memread_8(mbase_start.wrapping_add(cur_match as usize));
+                        if scan_start != cand_start {
+                            let diff: u64 = scan_start ^ cand_start;
+                            len = $crate::fallback_builtins::zng_first_diff_byte64(diff);
+                            if len <= best_len {
+                                chain_length = chain_length.wrapping_sub(1);
+                                if chain_length != 0 {
+                                    cur_match = *prev.add((cur_match & wmask) as usize) as u32;
+                                    if cur_match > limit {
+                                        continue 'next_match;
+                                    }
+                                }
+                                return best_len;
+                            }
+                            break 'short_match_accept;
                         }
-                        GOTO_NEXT_CHAIN!();
-                    }
-                } else if best_len as usize >= size_of::<u64>() {
-                    loop {
-                        if zng_memcmp_8(mbase_end.wrapping_add(cur_match as usize), &raw const scan_end as *const u8) == 0 &&
-                            zng_memcmp_8(mbase_start.wrapping_add(cur_match as usize), &raw const scan_start as *const u8) == 0 {
-                            break;
+                        /* All 8 bytes match, fallthrough to compare256 for the tail. */
+                    } else {
+                        /* Pre-filter the candidate on the start and end sentinels before compare256 using
+                         * simple 8-byte comparison since best_len >= 8. */
+                        loop {
+                            /* First check the end of the candidate at best_len+1 due to the higher
+                             * likelihood of a mismatch. */
+                            if zng_memcmp_8(mbase_end.wrapping_add(cur_match as usize), &raw const scan_end as *const u8) == 0 &&
+                                zng_memcmp_8(mbase_start.wrapping_add(cur_match as usize), &raw const scan_start as *const u8) == 0 {
+                                break;
+                            }
+                            GOTO_NEXT_CHAIN!();
                         }
-                        GOTO_NEXT_CHAIN!();
                     }
-                } else {
-                    loop {
-                        if zng_memcmp_4(mbase_end.wrapping_add(cur_match as usize), &raw const scan_end as *const u8) == 0 &&
-                            zng_memcmp_4(mbase_start.wrapping_add(cur_match as usize), &raw const scan_start as *const u8) == 0 {
-                            break;
-                        }
-                        GOTO_NEXT_CHAIN!();
-                    }
+                    len = $COMPARE256(scan.add(2), mbase_start.wrapping_add(cur_match as usize + 2)) + 2;
+                    Assert!(scan.add(len as usize) <= window.add((*s).window_size as usize - 1), c"wild scan");
                 }
-                let len: u32 = $COMPARE256(scan.add(2), mbase_start.wrapping_add(cur_match as usize + 2)) + 2;
-                Assert!(scan.add(len as usize) <= window.add((*s).window_size as usize - 1), c"wild scan");
 
                 if len > best_len {
                     let match_start: u32 = cur_match - match_offset;
@@ -179,13 +183,7 @@ macro_rules! match_tpl {
 
                     best_len = len;
 
-                    offset = best_len - 1;
-                    if LIKELY(best_len as usize >= size_of::<u32>()) {
-                        offset -= 2;
-                        if best_len as usize >= size_of::<u64>() {
-                            offset -= 4;
-                        }
-                    }
+                    offset = if best_len as usize >= size_of::<u64>() { best_len - 7 } else { 0 };
 
                     scan_end = zng_memread_8(scan.add(offset as usize));
 
