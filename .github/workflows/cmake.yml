@@ -475,7 +475,7 @@ jobs:
             os: windows-2025-vs2026
             msvc-arch: amd64
             compiler: cl
-            cmake-args: -G Ninja -DCMAKE_C_STANDARD=23
+            cmake-args: -G Ninja -DCMAKE_C_STANDARD=23 -DWITH_BENCHMARKS=ON
             # Coverage disabled for msvc
 
           - name: Windows MSVC 2022 v143 Win32
