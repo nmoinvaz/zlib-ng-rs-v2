@@ -55,16 +55,6 @@ macro_rules! match_tpl {
                 };
             }
 
-            macro_rules! BREAK_MATCHING {
-                () => {
-                    if best_len < lookahead {
-                        return best_len;
-                    }
-
-                    return lookahead;
-                };
-            }
-
             /* The code is optimized for STD_MAX_MATCH-2 multiple of 16. */
             Assert!(STD_MAX_MATCH == 258, c"Code too clever");
 
@@ -123,7 +113,7 @@ macro_rules! match_tpl {
                 /* Update offset-dependent variables */
                 limit = limit_base + match_offset;
                 if cur_match <= limit {
-                    BREAK_MATCHING!();
+                    return best_len;
                 }
                 mbase_start = mbase_start.wrapping_sub(match_offset as usize);
                 mbase_end = mbase_end.wrapping_sub(match_offset as usize);
@@ -211,7 +201,7 @@ macro_rules! match_tpl {
                             if pos < next_pos {
                                 /* Hash chain is more distant, use it */
                                 if pos <= limit_base + i {
-                                    BREAK_MATCHING!();
+                                    return best_len;
                                 }
                                 next_pos = pos;
                                 match_offset = i;
@@ -236,7 +226,7 @@ macro_rules! match_tpl {
                         if pos < cur_match {
                             match_offset = len - (STD_MIN_MATCH + 1);
                             if pos <= limit_base + match_offset {
-                                BREAK_MATCHING!();
+                                return best_len;
                             }
                             cur_match = pos;
                         }
