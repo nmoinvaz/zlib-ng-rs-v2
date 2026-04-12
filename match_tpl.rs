@@ -58,8 +58,10 @@ macro_rules! match_tpl {
             /* The code is optimized for STD_MAX_MATCH-2 multiple of 16. */
             Assert!(STD_MAX_MATCH == 258, c"Code too clever");
 
-            scan = window.add(strstart as usize);
             best_len = if (*s).prev_length != 0 { (*s).prev_length } else { STD_MIN_MATCH - 1 };
+            if best_len >= lookahead {
+                return lookahead;
+            }
 
             /* Calculate read offset which should only extend an extra byte
              * to find the next best match length.
@@ -72,6 +74,7 @@ macro_rules! match_tpl {
                 }
             }
 
+            scan = window.add(strstart as usize);
             scan_start = zng_memread_8(scan);
             scan_end = zng_memread_8(scan.add(offset as usize));
             mbase_end = mbase_start.wrapping_add(offset as usize);
