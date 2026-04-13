@@ -62,4 +62,4 @@ pub unsafe fn compare256_power9(src0: *const u8, src1: *const u8) -> u32 {
 }
 
 match_tpl!(longest_match_power9, compare256_power9_static, false);
-match_tpl!(longest_match_slow_power9, compare256_power9_static, true);
+match_tpl!(longest_match_roll_power9, compare256_power9_static, true);

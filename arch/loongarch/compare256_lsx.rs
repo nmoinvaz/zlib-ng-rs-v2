@@ -86,4 +86,4 @@ pub unsafe fn compare256_lsx(src0: *const u8, src1: *const u8) -> u32 {
 }
 
 match_tpl!(#[target_feature(enable = "lsx")] longest_match_lsx, compare256_lsx_static, false);
-match_tpl!(#[target_feature(enable = "lsx")] longest_match_slow_lsx, compare256_lsx_static, true);
+match_tpl!(#[target_feature(enable = "lsx")] longest_match_roll_lsx, compare256_lsx_static, true);

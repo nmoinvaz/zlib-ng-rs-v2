@@ -104,5 +104,5 @@ pub unsafe fn compare256_c(src0: *const u8, src1: *const u8) -> u32 {
 // Generate longest_match_c
 match_tpl!(longest_match_c, COMPARE256, false);
 
-// Generate longest_match_slow_c
-match_tpl!(longest_match_slow_c, COMPARE256, true);
+// Generate longest_match_roll_c
+match_tpl!(longest_match_roll_c, COMPARE256, true);

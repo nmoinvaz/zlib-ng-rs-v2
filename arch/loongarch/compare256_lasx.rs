@@ -70,4 +70,4 @@ pub unsafe fn compare256_lasx(src0: *const u8, src1: *const u8) -> u32 {
 }
 
 match_tpl!(#[target_feature(enable = "lasx")] longest_match_lasx, compare256_lasx_static, false);
-match_tpl!(#[target_feature(enable = "lasx")] longest_match_slow_lasx, compare256_lasx_static, true);
+match_tpl!(#[target_feature(enable = "lasx")] longest_match_roll_lasx, compare256_lasx_static, true);

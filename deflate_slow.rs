@@ -26,7 +26,7 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
     let level: c_int = (*s).level;
 
     if level >= 9 {
-        longest_match = FUNCTABLE_FPTR!(longest_match_slow);
+        longest_match = FUNCTABLE_FPTR!(longest_match_roll);
         insert_string_func = insert_string_roll;
     } else {
         longest_match = FUNCTABLE_FPTR!(longest_match);
