@@ -82,4 +82,4 @@ pub unsafe fn compare256_neon(src0: *const u8, src1: *const u8) -> u32 {
 }
 
 match_tpl!(longest_match_neon, compare256_neon_static, false);
-match_tpl!(longest_match_slow_neon, compare256_neon_static, true);
+match_tpl!(longest_match_roll_neon, compare256_neon_static, true);

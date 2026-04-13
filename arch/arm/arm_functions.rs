@@ -9,7 +9,7 @@ pub use crate::adler32_neon::{adler32_copy_neon, adler32_neon};
 #[cfg(feature = "arm_neon")]
 pub use crate::chunkset_neon::{chunkmemset_safe_neon, inflate_fast_neon};
 #[cfg(feature = "arm_neon")]
-pub use crate::compare256_neon::{compare256_neon, longest_match_neon, longest_match_slow_neon};
+pub use crate::compare256_neon::{compare256_neon, longest_match_neon, longest_match_roll_neon};
 #[cfg(feature = "arm_neon")]
 pub use crate::slide_hash_neon::slide_hash_neon;
 
@@ -46,7 +46,7 @@ pub const native: crate::generic_functions::native_s = {
         ft.compare256 = compare256_neon;
         ft.inflate_fast = inflate_fast_neon;
         ft.longest_match = longest_match_neon;
-        ft.longest_match_slow = longest_match_slow_neon;
+        ft.longest_match_roll = longest_match_roll_neon;
         ft.slide_hash = slide_hash_neon;
     }
     // ARM - CRC32

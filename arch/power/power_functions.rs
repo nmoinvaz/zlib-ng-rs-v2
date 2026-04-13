@@ -29,7 +29,7 @@ pub use crate::compare256_power9::compare256_power9;
 #[cfg(feature = "power9")]
 pub use crate::compare256_power9::longest_match_power9;
 #[cfg(feature = "power9")]
-pub use crate::compare256_power9::longest_match_slow_power9;
+pub use crate::compare256_power9::longest_match_roll_power9;
 
 pub const COMPARE256_FALLBACK: bool = !POWER9_NATIVE;
 
@@ -63,7 +63,7 @@ pub const native: crate::generic_functions::native_s = {
     if POWER9_NATIVE {
         ft.compare256 = compare256_power9;
         ft.longest_match = longest_match_power9;
-        ft.longest_match_slow = longest_match_slow_power9;
+        ft.longest_match_roll = longest_match_roll_power9;
     }
     ft
 };
