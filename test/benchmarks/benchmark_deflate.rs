@@ -102,7 +102,11 @@ impl deflate_bench {
         err = deflateEnd(&mut strm);
         if err != Z_OK {
             state.skip_with_error("deflateEnd did not return Z_OK");
+            return;
         }
+
+        state.counters.insert("compressed", strm.total_out as f64);
+        state.counters.insert("ratio", size as f64 / strm.total_out as f64);
     }
 }
 
