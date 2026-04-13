@@ -13,7 +13,7 @@ use core::ffi::c_int;
 pub const EARLY_EXIT_TRIGGER_LEVEL: c_int = 5;
 
 macro_rules! match_tpl {
-    ($(#[$attr:meta])* $LONGEST_MATCH:ident, $COMPARE256:ident, $LONGEST_MATCH_SLOW:literal) => {
+    ($(#[$attr:meta])* $LONGEST_MATCH:ident, $COMPARE256:ident, $LONGEST_MATCH_ROLL:literal) => {
         /* Set match_start to the longest match starting at the given string and
          * return its length. Matches shorter or equal to prev_length are discarded,
          * in which case the result is equal to prev_length and match_start is garbage.
@@ -21,9 +21,6 @@ macro_rules! match_tpl {
          * IN assertions: cur_match is the head of the hash chain for the current
          * string (strstart) and its distance is <= MAX_DIST, and prev_length >=1
          * OUT assertion: the match length is not greater than s->lookahead
-         *
-         * The LONGEST_MATCH_SLOW variant spends more time to attempt to find longer
-         * matches once a match has already been found.
          */
         $(#[$attr])*
         pub unsafe fn $LONGEST_MATCH(s: *mut deflate_state, mut cur_match: u32) -> u32 {
@@ -99,7 +96,7 @@ macro_rules! match_tpl {
              */
             limit = if strstart > MAX_DIST!(s) { strstart - MAX_DIST!(s) } else { 0 };
             limit_base = limit;
-            if $LONGEST_MATCH_SLOW && best_len >= STD_MIN_MATCH {
+            if $LONGEST_MATCH_ROLL && best_len >= STD_MIN_MATCH {
                 /* We're continuing search (lazy evaluation). */
                 let mut hash: u32;
                 let mut pos: u32;
@@ -131,7 +128,7 @@ macro_rules! match_tpl {
                 mbase_start = mbase_start.wrapping_sub(match_offset as usize);
                 mbase_end = mbase_end.wrapping_sub(match_offset as usize);
             }
-            early_exit = !$LONGEST_MATCH_SLOW && (*s).level < EARLY_EXIT_TRIGGER_LEVEL;
+            early_exit = !$LONGEST_MATCH_ROLL && (*s).level < EARLY_EXIT_TRIGGER_LEVEL;
             Assert!(strstart <= (*s).window_size - MIN_LOOKAHEAD, c"need lookahead");
             loop {
                 if cur_match >= strstart {
@@ -200,7 +197,7 @@ macro_rules! match_tpl {
                     scan_end = zng_memread_8(scan.add(offset as usize));
 
                     /* Look for a better string offset */
-                    if $LONGEST_MATCH_SLOW && UNLIKELY(len > STD_MIN_MATCH && match_start + len < strstart) {
+                    if $LONGEST_MATCH_ROLL && UNLIKELY(len > STD_MIN_MATCH && match_start + len < strstart) {
                         let scan_endstr: *const c_uchar;
                         let mut hash: u32;
                         let (mut pos, mut next_pos): (u32, u32);
