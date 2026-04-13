@@ -54,6 +54,7 @@ mod compressible_data_p;
 mod test_cpu_features;
 
 use std::cell::Cell;
+use std::collections::BTreeMap;
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
@@ -71,6 +72,7 @@ pub struct State {
     iterations: u64,
     elapsed: Duration,
     error: Cell<Option<&'static str>>,
+    pub counters: BTreeMap<&'static str, f64>,
 }
 
 impl State {
@@ -240,11 +242,12 @@ fn main() {
             }
             let mut report: Vec<String> = Vec::new();
             for _ in 0..repetitions {
-                let mut state = State { args: args.clone(), iterations: 0, elapsed: Duration::ZERO, error: Cell::new(None) };
+                let mut state = State { args: args.clone(), iterations: 0, elapsed: Duration::ZERO, error: Cell::new(None), counters: BTreeMap::new() };
                 (b.func)(&mut state);
                 report.push(match state.error.get() {
                     Some(msg) => format!("{:<40} ERROR OCCURRED: '{}'", name, msg),
-                    None => format!("{:<40} {:>12.2} ns {:>12}", name, state.elapsed.as_nanos() as f64 / state.iterations as f64, state.iterations),
+                    None => format!("{:<40} {:>12.2} ns {:>12}{}", name, state.elapsed.as_nanos() as f64 / state.iterations as f64, state.iterations,
+                                    state.counters.iter().map(|(name, value)| format!(" {}={:.3}", name, value)).collect::<String>()),
                 });
             }
             display.report_runs(&report);
