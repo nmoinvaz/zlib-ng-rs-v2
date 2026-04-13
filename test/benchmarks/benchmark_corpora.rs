@@ -165,6 +165,9 @@ impl<'a> deflate_corpora<'a> {
         if let Some(msg) = error {
             state.skip_with_error(msg);
         }
+
+        state.counters.insert("compressed", self.strm.total_out as f64);
+        state.counters.insert("ratio", self.cf.size as f64 / self.strm.total_out as f64);
     }
 
     unsafe fn tear_down(&mut self) {
@@ -255,6 +258,9 @@ impl<'a> inflate_corpora<'a> {
         if let Some(msg) = error {
             state.skip_with_error(msg);
         }
+
+        state.counters.insert("compressed", self.strm.total_out as f64);
+        state.counters.insert("ratio", self.cf.size as f64 / self.strm.total_out as f64);
     }
 
     unsafe fn tear_down(&mut self) {
@@ -270,7 +276,7 @@ impl<'a> inflate_corpora<'a> {
 
 /* Dynamic benchmark registration at startup */
 pub fn register(list: &mut Vec<Benchmark>) {
-    let levels: [c_int; 3] = [1, 6, 9];
+    let levels: [c_int; 5] = [1, 3, 6, 8, 9];
 
     let prefix_len = CORPORA_DIR.len() + 1;
 
