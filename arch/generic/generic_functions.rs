@@ -29,7 +29,7 @@ pub use crate::crc32_chorba_c::{crc32_chorba, crc32_copy_chorba};
 
 pub use crate::chunkset_c::inflate_fast_c;
 
-pub use crate::compare256_c::{longest_match_c, longest_match_slow_c};
+pub use crate::compare256_c::{longest_match_c, longest_match_roll_c};
 
 pub use crate::slide_hash_c::slide_hash_c;
 
@@ -43,7 +43,7 @@ pub struct native_s {
     pub crc32_copy: unsafe fn(crc: u32, dst: *mut u8, src: *const u8, len: usize) -> u32,
     pub inflate_fast: unsafe fn(strm: *mut z_stream, start: u32),
     pub longest_match: unsafe fn(s: *mut deflate_state, cur_match: u32) -> u32,
-    pub longest_match_slow: unsafe fn(s: *mut deflate_state, cur_match: u32) -> u32,
+    pub longest_match_roll: unsafe fn(s: *mut deflate_state, cur_match: u32) -> u32,
     pub slide_hash: unsafe fn(s: *mut deflate_state),
 }
 
@@ -64,7 +64,7 @@ pub const native: native_s = native_s {
     inflate_fast: inflate_fast_c,
     slide_hash: slide_hash_c,
     longest_match: longest_match_c,
-    longest_match_slow: longest_match_slow_c,
+    longest_match_roll: longest_match_roll_c,
     compare256: compare256_c,
 };
 
@@ -83,7 +83,7 @@ pub const fn native_fallbacks(mut ft: native_s) -> native_s {
     if COMPARE256_FALLBACK {
         ft.compare256 = compare256_c;
         ft.longest_match = longest_match_c;
-        ft.longest_match_slow = longest_match_slow_c;
+        ft.longest_match_roll = longest_match_roll_c;
     }
     #[cfg(not(feature = "without_chorba"))]
     if CRC32_CHORBA_FALLBACK {
