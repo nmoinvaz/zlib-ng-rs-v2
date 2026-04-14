@@ -9,6 +9,7 @@ mod hash_test_strings_p;
 mod test_adler32;
 #[cfg(not(feature = "test_stock_zlib"))] /* adler32_copy implementations */
 mod test_adler32_copy;
+mod test_chunked;
 #[cfg(not(feature = "test_stock_zlib"))] /* compare256_neon(), etc */
 mod test_compare256;
 #[cfg(not(feature = "test_stock_zlib"))] /* compare256_rle(), etc */
@@ -47,11 +48,9 @@ mod test_inflate_adler32;
 mod test_inflate_copy;
 #[cfg(not(feature = "test_stock_zlib"))] /* expects a certain compressed block layout */
 mod test_inflate_sync;
-mod test_large_buffers;
 mod test_raw;
 mod test_shared;
 mod test_shared_ng;
-mod test_small_buffers;
 mod test_small_window;
 #[cfg(not(feature = "test_stock_zlib"))] /* expects a fixed version string */
 mod test_version;

@@ -82,6 +82,7 @@ endif()
 
 if(WITH_GTEST)
     set(TEST_SRCS
+        test_chunked.rs
         test_compress.rs
         test_compress_bound.rs
         test_cve-2003-0107.rs
@@ -100,9 +101,7 @@ if(WITH_GTEST)
         test_dict.rs
         test_inflate_adler32.rs
         test_inflate_copy.rs
-        test_large_buffers.rs
         test_raw.rs
-        test_small_buffers.rs
         test_small_window.rs
         )
 
