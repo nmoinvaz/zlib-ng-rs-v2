@@ -10,5 +10,5 @@ pub unsafe fn _mm_cvtsi128_si64(a: __m128i) -> i64 {
 #[inline]
 #[target_feature(enable = "sse2")]
 pub unsafe fn _mm_cvtsi64_si128(a: i64) -> __m128i {
-    _mm_set_epi64x(0, a)
+    _mm_loadl_epi64(&raw const a as *const __m128i)
 }
