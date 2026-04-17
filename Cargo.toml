@@ -116,7 +116,6 @@ harness = false
 
 # Each feature is the C macro of the same name in upper case.
 [features]
-_largefile64_source = []
 arm_crc32 = []
 arm_crc32_intrin = []
 arm_features = []

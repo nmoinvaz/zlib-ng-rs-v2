@@ -19,7 +19,6 @@ project(zlib VERSION ${ZLIB_HEADER_VERSION} LANGUAGES C Rust)
 
 include(cmake/rust.cmake)
 
-include(CheckTypeSize)
 include(CheckFunctionExists)
 include(CMakeDependentOption)
 include(CMakePackageConfigHelpers)
@@ -229,23 +228,6 @@ endif()
 if(WITH_CODE_COVERAGE)
     add_code_coverage()
 endif()
-
-#
-# Check to see if we have large file support
-#
-set(CMAKE_REQUIRED_DEFINITIONS -D_LARGEFILE64_SOURCE=1 -D__USE_LARGEFILE64)
-check_type_size(off64_t OFF64_T)
-if(HAVE_OFF64_T)
-    add_feature(_largefile64_source)
-else()
-    check_type_size(_off64_t _OFF64_T)
-    if(HAVE__OFF64_T)
-        add_feature(_largefile64_source)
-    else()
-        check_type_size(__off64_t __OFF64_T)
-    endif()
-endif()
-set(CMAKE_REQUIRED_DEFINITIONS) # clear variable
 
 #
 # Check for fseeko and other optional functions
