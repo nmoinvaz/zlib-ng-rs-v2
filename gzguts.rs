@@ -28,9 +28,10 @@ unsafe extern "C" {
     pub fn free(ptr: voidp);
     #[cfg(windows)]
     pub fn _lseeki64(fd: c_int, offset: i64, whence: c_int) -> i64;
-    #[cfg(not(any(windows, all(feature = "_largefile64_source", any(target_os = "linux", target_os = "android")))))]
+    #[cfg(not(any(windows, target_os = "linux", target_os = "android")))]
     pub fn lseek(fd: c_int, offset: off_t, whence: c_int) -> off_t;
-    #[cfg(all(feature = "_largefile64_source", any(target_os = "linux", target_os = "android")))]
+    #[cfg(any(target_os = "linux", target_os = "android"))]
+    #[cfg_attr(target_env = "musl", link_name = "lseek")]
     pub fn lseek64(fd: c_int, offset: off64_t, whence: c_int) -> off64_t;
     pub fn malloc(size: usize) -> voidp;
     pub fn memchr(s: voidpc, c: c_int, n: usize) -> voidp;
@@ -131,7 +132,7 @@ mod flags {
 pub use flags::*;
 /* These two are 0 on systems that do not need them. */
 pub const O_BINARY: c_int = if cfg!(windows) { 0x8000 } else if cfg!(target_os = "cygwin") { 0x10000 } else { 0 };
-pub const O_LARGEFILE: c_int = if cfg!(all(feature = "_largefile64_source", target_pointer_width = "32")) {
+pub const O_LARGEFILE: c_int = if cfg!(all(any(target_os = "linux", target_os = "android"), target_pointer_width = "32")) {
     if cfg!(target_arch = "arm") {
         0x20000
     } else if cfg!(target_arch = "powerpc") {
