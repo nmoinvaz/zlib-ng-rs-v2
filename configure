@@ -433,23 +433,8 @@ if test $cover -eq 1; then
   RUSTFLAGS="$RUSTFLAGS -Cinstrument-coverage"
 fi
 
+# check for fseeko()
 cat > ztest$$.rs <<EOF
-use std::ffi::{c_int, c_void};
-unsafe extern "C" {
-    fn fseeko64(file: *mut c_void, offset: i64, whence: c_int) -> c_int;
-}
-fn main() {
-    unsafe { fseeko64(std::ptr::null_mut(), 0, 0) };
-}
-EOF
-if try ${RUSTC-rustc} ztest$$.rs; then
-  CARGOFLAGS="$CARGOFLAGS --features _largefile64_source"
-  echo "Checking for off64_t... Yes." | tee -a configure.log
-  echo "Checking for fseeko... Yes." | tee -a configure.log
-else
-  echo "Checking for off64_t... No." | tee -a configure.log
-  echo >> configure.log
-  cat > ztest$$.rs <<EOF
 use std::ffi::{c_int, c_void};
 unsafe extern "C" {
     fn fseeko(file: *mut c_void, offset: i64, whence: c_int) -> c_int;
@@ -458,12 +443,11 @@ fn main() {
     unsafe { fseeko(std::ptr::null_mut(), 0, 0) };
 }
 EOF
-  if try ${RUSTC-rustc} ztest$$.rs; then
-    echo "Checking for fseeko... Yes." | tee -a configure.log
-  else
-    CARGOFLAGS="$CARGOFLAGS --features no_fseeko"
-    echo "Checking for fseeko... No." | tee -a configure.log
-  fi
+if try ${RUSTC-rustc} ztest$$.rs; then
+  echo "Checking for fseeko... Yes." | tee -a configure.log
+else
+  CARGOFLAGS="$CARGOFLAGS --features no_fseeko"
+  echo "Checking for fseeko... No." | tee -a configure.log
 fi
 
 echo >> configure.log

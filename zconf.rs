@@ -59,14 +59,14 @@ pub const SEEK_END: c_int = 2; /* Set file pointer to EOF plus "offset" */
 pub type z_off_t = c_long;
 
 /* Only some C libraries have this. */
-#[cfg(all(feature = "_largefile64_source", any(target_os = "linux", target_os = "android")))]
+#[cfg(any(target_os = "linux", target_os = "android"))]
 pub type off64_t = i64;
 
-#[cfg(all(feature = "_largefile64_source", any(target_os = "linux", target_os = "android")))]
+#[cfg(any(target_os = "linux", target_os = "android"))]
 pub type z_off64_t = off64_t;
 #[cfg(windows)]
 pub type z_off64_t = i64;
-#[cfg(not(any(all(feature = "_largefile64_source", any(target_os = "linux", target_os = "android")), windows)))]
+#[cfg(not(any(target_os = "linux", target_os = "android", windows)))]
 pub type z_off64_t = z_off_t;
 
 #[cfg(feature = "zlib_compat")]

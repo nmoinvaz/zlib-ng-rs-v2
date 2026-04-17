@@ -92,6 +92,7 @@ pub const OS_CODE: c_int = 19;
 #[cfg(not(any(windows, target_vendor = "apple")))]
 pub const OS_CODE: c_int = 3; /* assume Unix */
 
+
          /* macros */
 
 macro_rules! CHECK_VER_STSIZE {
