@@ -15,13 +15,13 @@ macro_rules! LSEEK {
         _lseeki64($fd, $offset as i64, $whence) as z_off64_t
     };
 }
-#[cfg(all(feature = "_largefile64_source", any(target_os = "linux", target_os = "android")))]
+#[cfg(any(target_os = "linux", target_os = "android"))]
 macro_rules! LSEEK {
     ($fd:expr, $offset:expr, $whence:expr) => {
         lseek64($fd, $offset as off64_t, $whence) as z_off64_t
     };
 }
-#[cfg(not(any(windows, all(feature = "_largefile64_source", any(target_os = "linux", target_os = "android")))))]
+#[cfg(not(any(windows, target_os = "linux", target_os = "android")))]
 macro_rules! LSEEK {
     ($fd:expr, $offset:expr, $whence:expr) => {
         lseek($fd, $offset as off_t, $whence) as z_off64_t

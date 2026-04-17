@@ -1893,16 +1893,16 @@ pub use crate::deflate::zng_deflateGetParams;
 
 
 #[cfg(all(feature = "zlib_compat", feature = "with_gzfileop"))]
-#[cfg(all(feature = "_largefile64_source", any(target_os = "linux", target_os = "android")))]
+#[cfg(any(target_os = "linux", target_os = "android"))]
 pub use gzlib::{gzopen64, gzseek64, gztell64, gzoffset64};
 #[cfg(feature = "zlib_compat")]
-#[cfg(all(feature = "_largefile64_source", any(target_os = "linux", target_os = "android")))]
+#[cfg(any(target_os = "linux", target_os = "android"))]
 pub use crate::adler32::adler32_combine64;
 #[cfg(feature = "zlib_compat")]
-#[cfg(all(feature = "_largefile64_source", any(target_os = "linux", target_os = "android")))]
+#[cfg(any(target_os = "linux", target_os = "android"))]
 pub use crate::crc32_braid_comb::crc32_combine64;
 #[cfg(feature = "zlib_compat")]
-#[cfg(all(feature = "_largefile64_source", any(target_os = "linux", target_os = "android")))]
+#[cfg(any(target_os = "linux", target_os = "android"))]
 pub use crate::crc32_braid_comb::crc32_combine_gen64;
 
 #[cfg(feature = "with_gzfileop")]
