@@ -230,13 +230,8 @@ if(WITH_CODE_COVERAGE)
 endif()
 
 #
-# Check for fseeko and other optional functions
+# Check for strerror
 #
-check_function_exists(fseeko HAVE_FSEEKO)
-if(NOT HAVE_FSEEKO)
-    add_feature(no_fseeko)
-endif()
-
 check_function_exists(strerror HAVE_STRERROR)
 if(NOT HAVE_STRERROR)
     add_feature(no_strerror)
