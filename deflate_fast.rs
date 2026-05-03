@@ -53,7 +53,7 @@ pub unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
             let dist: i64 = (*s).strstart as i64 - hash_head as i64;
             lc = str_val as u8;
 
-            /* Find the longest match, discarding those <= prev_length.
+            /* Find the longest match.
              * At this point we have always match length < WANT_MIN_MATCH
              */
             if dist <= MAX_DIST!(s) as i64 && dist > 0 && hash_head != 0 {
