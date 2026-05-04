@@ -48,7 +48,6 @@ pub unsafe fn deflate_rle(s: *mut deflate_state, flush: c_int) -> block_state {
             if *scan == *scan.add(1) && *scan.add(1) == *scan.add(2) {
                 match_len = compare256_rle(scan, scan.add(3)) + 2;
                 match_len = MIN!(match_len, (*s).lookahead);
-                match_len = MIN!(match_len, STD_MAX_MATCH);
             }
             Assert!(scan.add(match_len as usize) <= (*s).window.add((*s).window_size as usize).sub(1), c"wild scan");
         }
