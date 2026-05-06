@@ -463,7 +463,7 @@ jobs:
             # Coverage disabled for msvc
 
           - name: Windows MSVC 2022 v143 Win32
-            os: windows-latest
+            os: windows-2022
             rust-target: i686-pc-windows-msvc
             msvc-arch: amd64_x86
             compiler: cl
@@ -471,21 +471,21 @@ jobs:
             # Coverage disabled for msvc
 
           - name: Windows MSVC 2022 v143 Win64
-            os: windows-latest
+            os: windows-2022
             msvc-arch: amd64
             compiler: cl
             cmake-args: -G Ninja
             # Coverage disabled for msvc
 
           - name: Windows MSVC 2022 v143 Win64 Native Instructions (AVX)
-            os: windows-latest
+            os: windows-2022
             msvc-arch: amd64
             compiler: cl
             cmake-args: -G Ninja -DWITH_NATIVE_INSTRUCTIONS=ON -DNATIVE_ARCH_OVERRIDE="-C target-feature=+avx,+pclmulqdq"
             # Coverage disabled for msvc
 
           - name: Windows MSVC 2022 v143 Win64 C17
-            os: windows-latest
+            os: windows-2022
             msvc-arch: amd64
             compiler: cl
             cmake-args: -G Ninja -DCMAKE_C_STANDARD=17
