@@ -29,6 +29,7 @@ macro_rules! BENCHMARK_F {
 
 mod benchmark_adler32;
 mod benchmark_adler32_copy;
+mod benchmark_chunkmemset;
 mod benchmark_compare256;
 mod benchmark_compare256_rle;
 mod benchmark_compress;
@@ -219,6 +220,7 @@ fn main() {
     let mut list: Vec<Benchmark> = Vec::new();
     benchmark_adler32::register(&mut list);
     benchmark_adler32_copy::register(&mut list);
+    benchmark_chunkmemset::register(&mut list);
     benchmark_compare256::register(&mut list);
     benchmark_compare256_rle::register(&mut list);
     benchmark_compress::register(&mut list);
