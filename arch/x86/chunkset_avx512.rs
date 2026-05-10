@@ -35,6 +35,12 @@ unsafe fn gen_mask(len: usize) -> mask_t {
 
 #[inline]
 #[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi1,bmi2")]
+unsafe fn chunkmemset_1(from: *mut u8, chunk: &mut chunk_t) {
+    *chunk = _mm256_set1_epi8(*from as i8);
+}
+
+#[inline]
+#[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi1,bmi2")]
 unsafe fn chunkmemset_2(from: *mut u8, chunk: &mut chunk_t) {
     *chunk = _mm256_set1_epi16(zng_memread_2(from) as i16);
 }
@@ -194,5 +200,5 @@ unsafe fn HALFCHUNKCOPY(out: *mut u8, from: *const u8, len: usize) -> *mut u8 {
 
 chunkunroll_tpl!(#[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi1,bmi2")] chunkunroll_avx512);
 chunkset_tpl!(true, #[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi1,bmi2")] chunksize_avx512, CHUNKCOPY, chunkmemset_avx512, chunkmemset_safe_avx512,
-              [2 => chunkmemset_2, 4 => chunkmemset_4, 8 => chunkmemset_8, 16 => chunkmemset_16], HALFCHUNKCOPY);
+              [1 => chunkmemset_1, 2 => chunkmemset_2, 4 => chunkmemset_4, 8 => chunkmemset_8, 16 => chunkmemset_16], HALFCHUNKCOPY);
 inffast_tpl!($, true, #[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi1,bmi2")] inflate_fast_avx512, chunksize_avx512, CHUNKCOPY, chunkunroll_avx512, chunkmemset_avx512);
