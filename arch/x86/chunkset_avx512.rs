@@ -15,7 +15,6 @@ use core::arch::x86::*;
 #[cfg(target_arch = "x86_64")]
 use core::arch::x86_64::*;
 use core::ffi::{c_uchar, c_uint};
-use core::ptr::copy_nonoverlapping;
 
 type chunk_t = __m256i;
 type halfchunk_t = __m128i;
@@ -68,6 +67,18 @@ unsafe fn loadchunk(s: *const u8, chunk: &mut chunk_t) {
 #[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi1,bmi2")]
 unsafe fn storechunk(out: *mut u8, chunk: &mut chunk_t) {
     _mm256_storeu_si256(out as *mut __m256i, *chunk);
+}
+
+#[inline]
+#[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi1,bmi2")]
+unsafe fn loadchunk_masked(s: *const u8, chunk: &mut chunk_t, len: usize) {
+    *chunk = _mm256_maskz_loadu_epi8(gen_mask(len), s as *const i8);
+}
+
+#[inline]
+#[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi1,bmi2")]
+unsafe fn storechunk_masked(out: *mut u8, chunk: &mut chunk_t, len: usize) {
+    _mm256_mask_storeu_epi8(out as *mut i8, gen_mask(len), *chunk);
 }
 
 #[inline]
