@@ -207,6 +207,11 @@ macro_rules! chunkset_tpl {
                     _ => chunk_load = GET_CHUNK_MAG(from, &mut chunk_mod, dist),
                 }
 
+                if len <= size_of::<chunk_t>() {
+                    storechunk(out, &mut chunk_load);
+                    return out.add(len);
+                }
+
                 adv_amount = size_of::<chunk_t>() - chunk_mod;
 
                 while len >= 2 * size_of::<chunk_t>() {
