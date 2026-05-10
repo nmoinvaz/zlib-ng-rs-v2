@@ -151,14 +151,11 @@ macro_rules! chunkset_tpl {
              * always needed to be handled here or if we're just now seeing it because we are
              * dispatching to this function, more */
             if out < from && dist < len {
-                if cfg!($HAVE_MASKED_READWRITE) {
-                    /* We can still handle this case if we can mitigate over writing _and_ we
-                     * fit the entirety of the copy length with one load */
-                    if len <= size_of::<chunk_t>() {
-                        /* Tempting to add a goto to the block below but hopefully most compilers
-                         * collapse these identical code segments as one label to jump to */
-                        return $CHUNKCOPY(out, from, len);
-                    }
+                #[cfg($HAVE_MASKED_READWRITE)]
+                if len <= size_of::<chunk_t>() {
+                    loadchunk_masked(from, &mut chunk_load, len);
+                    storechunk_masked(out, &mut chunk_load, len);
+                    return out.add(len);
                 }
                 /* Here the memmove semantics match perfectly, as when this happens we are
                  * effectively sliding down the contents of memory by dist bytes */
@@ -208,6 +205,9 @@ macro_rules! chunkset_tpl {
                 }
 
                 if len <= size_of::<chunk_t>() {
+                    #[cfg($HAVE_MASKED_READWRITE)]
+                    storechunk_masked(out, &mut chunk_load, len);
+                    #[cfg(not($HAVE_MASKED_READWRITE))]
                     storechunk(out, &mut chunk_load);
                     return out.add(len);
                 }
@@ -233,30 +233,38 @@ macro_rules! chunkset_tpl {
             }
 
             if len != 0 {
-                let mut chunk_p: *const u8 = &raw const chunk_load as *const u8;
-                if len & 16 != 0 {
-                    copy_nonoverlapping(chunk_p, out, 16);
-                    out = out.add(16);
-                    chunk_p = chunk_p.add(16);
+                #[cfg($HAVE_MASKED_READWRITE)]
+                {
+                    storechunk_masked(out, &mut chunk_load, len);
+                    out = out.add(len);
                 }
-                if len & 8 != 0 {
-                    copy_nonoverlapping(chunk_p, out, 8);
-                    out = out.add(8);
-                    chunk_p = chunk_p.add(8);
-                }
-                if len & 4 != 0 {
-                    copy_nonoverlapping(chunk_p, out, 4);
-                    out = out.add(4);
-                    chunk_p = chunk_p.add(4);
-                }
-                if len & 2 != 0 {
-                    copy_nonoverlapping(chunk_p, out, 2);
-                    out = out.add(2);
-                    chunk_p = chunk_p.add(2);
-                }
-                if len & 1 != 0 {
-                    *out = *chunk_p;
-                    out = out.add(1);
+                #[cfg(not($HAVE_MASKED_READWRITE))]
+                {
+                    let mut chunk_p: *const u8 = &raw const chunk_load as *const u8;
+                    if len & 16 != 0 {
+                        copy_nonoverlapping(chunk_p, out, 16);
+                        out = out.add(16);
+                        chunk_p = chunk_p.add(16);
+                    }
+                    if len & 8 != 0 {
+                        copy_nonoverlapping(chunk_p, out, 8);
+                        out = out.add(8);
+                        chunk_p = chunk_p.add(8);
+                    }
+                    if len & 4 != 0 {
+                        copy_nonoverlapping(chunk_p, out, 4);
+                        out = out.add(4);
+                        chunk_p = chunk_p.add(4);
+                    }
+                    if len & 2 != 0 {
+                        copy_nonoverlapping(chunk_p, out, 2);
+                        out = out.add(2);
+                        chunk_p = chunk_p.add(2);
+                    }
+                    if len & 1 != 0 {
+                        *out = *chunk_p;
+                        out = out.add(1);
+                    }
                 }
             }
 
