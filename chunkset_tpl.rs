@@ -228,8 +228,31 @@ macro_rules! chunkset_tpl {
             }
 
             if len != 0 {
-                copy_nonoverlapping(&raw const chunk_load as *const u8, out, len);
-                out = out.add(len);
+                let mut chunk_p: *const u8 = &raw const chunk_load as *const u8;
+                if len & 16 != 0 {
+                    copy_nonoverlapping(chunk_p, out, 16);
+                    out = out.add(16);
+                    chunk_p = chunk_p.add(16);
+                }
+                if len & 8 != 0 {
+                    copy_nonoverlapping(chunk_p, out, 8);
+                    out = out.add(8);
+                    chunk_p = chunk_p.add(8);
+                }
+                if len & 4 != 0 {
+                    copy_nonoverlapping(chunk_p, out, 4);
+                    out = out.add(4);
+                    chunk_p = chunk_p.add(4);
+                }
+                if len & 2 != 0 {
+                    copy_nonoverlapping(chunk_p, out, 2);
+                    out = out.add(2);
+                    chunk_p = chunk_p.add(2);
+                }
+                if len & 1 != 0 {
+                    *out = *chunk_p;
+                    out = out.add(1);
+                }
             }
 
             out
