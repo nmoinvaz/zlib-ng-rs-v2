@@ -169,7 +169,7 @@ macro_rules! chunkset_tpl {
             if dist == 1 {
                 out.write_bytes(*from, len);
                 return out.add(len);
-            } else if dist >= size_of::<chunk_t>() {
+            } else if dist >= len || dist >= size_of::<chunk_t>() {
                 return $CHUNKCOPY(out, from, len);
             }
 
