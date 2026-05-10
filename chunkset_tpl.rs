@@ -163,7 +163,8 @@ macro_rules! chunkset_tpl {
                 return out.add(len);
             }
 
-            if dist == 1 {
+            const HAVE_CHUNKMEMSET_1: bool = false $(|| $dist == 1)*;
+            if !HAVE_CHUNKMEMSET_1 && dist == 1 {
                 out.write_bytes(*from, len);
                 return out.add(len);
             } else if dist >= len || dist >= size_of::<chunk_t>() {
@@ -179,7 +180,7 @@ macro_rules! chunkset_tpl {
                      * dispatching to another function and broke inlining for this function entirely. We
                      * also can merge an assert and some remainder peeling behavior into the same code blocks,
                      * making the code a little smaller.  */
-                    if len <= size_of::<halfchunk_t>() {
+                    if dist > 1 && len <= size_of::<halfchunk_t>() {
                         if dist >= size_of::<halfchunk_t>() {
                             return $HALFCHUNKCOPY(out, from, len);
                         }
@@ -199,6 +200,7 @@ macro_rules! chunkset_tpl {
                     }
                 )?
 
+                /* Broadcast + chunk store beats memset on NEON/AVX2/AVX-512 */
                 match dist {
                     $($dist => $chunkmemset(from, &mut chunk_load),)*
                     _ => chunk_load = GET_CHUNK_MAG(from, &mut chunk_mod, dist),

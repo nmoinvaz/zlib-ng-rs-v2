@@ -22,6 +22,12 @@ type halfchunk_t = __m128i;
 
 #[inline]
 #[target_feature(enable = "avx2,bmi1,bmi2")]
+unsafe fn chunkmemset_1(from: *mut u8, chunk: &mut chunk_t) {
+    *chunk = _mm256_set1_epi8(*from as i8);
+}
+
+#[inline]
+#[target_feature(enable = "avx2,bmi1,bmi2")]
 unsafe fn chunkmemset_2(from: *mut u8, chunk: &mut chunk_t) {
     *chunk = _mm256_set1_epi16(zng_memread_2(from) as i16);
 }
@@ -130,5 +136,5 @@ chunkcopy_tpl!(#[target_feature(enable = "avx2,bmi1,bmi2")] chunkcopy_avx2);
 chunkunroll_tpl!(#[target_feature(enable = "avx2,bmi1,bmi2")] chunkunroll_avx2);
 halfchunkcopy_tpl!(#[target_feature(enable = "avx2,bmi1,bmi2")] HALFCHUNKCOPY);
 chunkset_tpl!(false, #[target_feature(enable = "avx2,bmi1,bmi2")] chunksize_avx2, chunkcopy_avx2, chunkmemset_avx2, chunkmemset_safe_avx2,
-              [2 => chunkmemset_2, 4 => chunkmemset_4, 8 => chunkmemset_8, 16 => chunkmemset_16], HALFCHUNKCOPY);
+              [1 => chunkmemset_1, 2 => chunkmemset_2, 4 => chunkmemset_4, 8 => chunkmemset_8, 16 => chunkmemset_16], HALFCHUNKCOPY);
 inffast_tpl!($, false, #[target_feature(enable = "avx2,bmi1,bmi2")] inflate_fast_avx2, chunksize_avx2, chunkcopy_avx2, chunkunroll_avx2, chunkmemset_avx2);

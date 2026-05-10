@@ -27,6 +27,11 @@ mod neon {
     pub type uint64x2_t = [u64; 2];
 
     #[inline(always)]
+    pub fn vdupq_n_u8(value: u8) -> uint8x16_t {
+        [value; 16]
+    }
+
+    #[inline(always)]
     pub fn vdupq_n_u16(value: u16) -> uint16x8_t {
         [value; 8]
     }
@@ -94,6 +99,11 @@ mod neon {
 type chunk_t = uint8x16_t;
 
 #[inline(always)]
+unsafe fn chunkmemset_1(from: *mut u8, chunk: &mut chunk_t) {
+    *chunk = vdupq_n_u8(*from);
+}
+
+#[inline(always)]
 unsafe fn chunkmemset_2(from: *mut u8, chunk: &mut chunk_t) {
     *chunk = vreinterpretq_u8_u16(vdupq_n_u16(zng_memread_2(from)));
 }
@@ -149,5 +159,5 @@ unsafe fn GET_CHUNK_MAG(buf: *mut u8, chunk_rem: &mut usize, dist: usize) -> chu
 chunkcopy_tpl!(chunkcopy_neon);
 chunkunroll_tpl!(chunkunroll_neon);
 chunkset_tpl!(false, chunksize_neon, chunkcopy_neon, chunkmemset_neon, chunkmemset_safe_neon,
-              [2 => chunkmemset_2, 4 => chunkmemset_4, 8 => chunkmemset_8]);
+              [1 => chunkmemset_1, 2 => chunkmemset_2, 4 => chunkmemset_4, 8 => chunkmemset_8]);
 inffast_tpl!($, false, inflate_fast_neon, chunksize_neon, chunkcopy_neon, chunkunroll_neon, chunkmemset_neon);
