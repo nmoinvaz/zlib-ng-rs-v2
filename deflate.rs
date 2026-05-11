@@ -116,7 +116,7 @@ pub type Pos = u16;
  */
 
 /* Type definitions for hash callbacks */
-pub type insert_string_cb = unsafe fn(s: *mut deflate_state, str: u32, count: u32);
+pub type insert_string_cb = unsafe fn(s: *mut deflate_state, window: *mut c_uchar, str: u32, count: u32);
 
 /* lit_mem uses separate distance/length buffers instead of the overlaid sym_buf.
    This uses ~20% more memory but is 1-2% faster on platforms without fast unaligned
@@ -1042,7 +1042,7 @@ pub unsafe extern "C" fn deflateSetDictionary(
     while (*s).lookahead >= STD_MIN_MATCH {
         str = (*s).strstart;
         n = (*s).lookahead - (STD_MIN_MATCH - 1);
-        insert_string_func(s, str, n);
+        insert_string_func(s, (*s).window, str, n);
         (*s).strstart = str + n;
         (*s).lookahead = STD_MIN_MATCH - 1;
         fill_window(s);
@@ -1934,14 +1934,14 @@ pub unsafe fn fill_window(s: *mut deflate_state) {
             if UNLIKELY(level >= 9) {
                 (*s).ins_h = update_hash_roll(*window.add(str as usize) as u32, *window.add(str as usize + 1) as u32);
             } else if str >= 1 {
-                quick_insert_string(s, str + 2 - STD_MIN_MATCH);
+                quick_insert_string(s, window, str + 2 - STD_MIN_MATCH);
             }
             let mut count: c_uint = (*s).insert;
             if UNLIKELY((*s).lookahead == 1) {
                 count -= 1;
             }
             if count > 0 {
-                insert_string_func(s, str, count);
+                insert_string_func(s, window, str, count);
                 (*s).insert -= count;
             }
         }

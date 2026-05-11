@@ -13,7 +13,7 @@ mod normal {
     use crate::deflate::*;
     use crate::insert_string_tpl::{HASH_CALC_READ, insert_string_tpl};
     use crate::zutil::*;
-    use core::ffi::c_uint;
+    use core::ffi::{c_uchar, c_uint};
 
     const HASH_SLIDE: u32 = 16;
 
@@ -44,7 +44,7 @@ mod roll {
     use crate::deflate::*;
     use crate::insert_string_tpl::insert_string_tpl;
     use crate::zutil::*;
-    use core::ffi::c_uint;
+    use core::ffi::{c_uchar, c_uint};
 
     const HASH_SLIDE: u32 = 5;
 

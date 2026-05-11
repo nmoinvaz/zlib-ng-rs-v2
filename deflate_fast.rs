@@ -84,11 +84,11 @@ pub unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
                 match_len -= 1; /* string at strstart already in table */
                 (*s).strstart += 1;
 
-                insert_string_static(s, (*s).strstart, match_len);
+                insert_string_static(s, window, (*s).strstart, match_len);
                 (*s).strstart += match_len;
             } else {
                 (*s).strstart += match_len;
-                quick_insert_string(s, (*s).strstart + 2 - STD_MIN_MATCH);
+                quick_insert_string(s, window, (*s).strstart + 2 - STD_MIN_MATCH);
 
                 /* If lookahead < STD_MIN_MATCH, ins_h is garbage, but it does not
                  * matter since it will be recomputed at next deflate call.

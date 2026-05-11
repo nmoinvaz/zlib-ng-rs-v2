@@ -56,9 +56,9 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
         let mut hash_head: u32 = 0;
         if LIKELY((*s).lookahead >= WANT_MIN_MATCH) {
             if level >= 9 {
-                hash_head = quick_insert_string_roll(s, (*s).strstart);
+                hash_head = quick_insert_string_roll(s, window, (*s).strstart);
             } else {
-                hash_head = quick_insert_string(s, (*s).strstart);
+                hash_head = quick_insert_string(s, window, (*s).strstart);
             }
         }
 
@@ -109,7 +109,7 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
                 if UNLIKELY(insert_cnt > max_insert - (*s).strstart) {
                     insert_cnt = max_insert - (*s).strstart;
                 }
-                insert_string_func(s, (*s).strstart + 1, insert_cnt);
+                insert_string_func(s, window, (*s).strstart + 1, insert_cnt);
             }
             (*s).prev_length = 0;
             (*s).match_available = 0;
