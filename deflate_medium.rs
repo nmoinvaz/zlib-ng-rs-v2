@@ -48,7 +48,7 @@ unsafe fn emit_match(s: *mut deflate_state, window: *mut c_uchar, mut r#match: r
 }
 
 /* insert_match assumes: s->lookahead > match.match_length + WANT_MIN_MATCH */
-unsafe fn insert_match(s: *mut deflate_state, r#match: r#match) {
+unsafe fn insert_match(s: *mut deflate_state, window: *mut c_uchar, r#match: r#match) {
     let mut match_len: u32 = r#match.match_length as u32;
     let mut strstart: u32 = r#match.strstart as u32;
 
@@ -59,9 +59,9 @@ unsafe fn insert_match(s: *mut deflate_state, r#match: r#match) {
         if UNLIKELY(match_len > 0) {
             if strstart >= r#match.orgstart as u32 {
                 if strstart + match_len - 1 >= r#match.orgstart as u32 {
-                    insert_string(s, strstart, match_len);
+                    insert_string(s, window, strstart, match_len);
                 } else {
-                    insert_string(s, strstart, r#match.orgstart as u32 - strstart + 1);
+                    insert_string(s, window, strstart, r#match.orgstart as u32 - strstart + 1);
                 }
             }
         }
@@ -78,16 +78,16 @@ unsafe fn insert_match(s: *mut deflate_state, r#match: r#match) {
 
         if LIKELY(strstart >= r#match.orgstart as u32) {
             if LIKELY(strstart + match_len - 1 >= r#match.orgstart as u32) {
-                insert_string(s, strstart, match_len);
+                insert_string(s, window, strstart, match_len);
             } else {
-                insert_string(s, strstart, r#match.orgstart as u32 - strstart + 1);
+                insert_string(s, window, strstart, r#match.orgstart as u32 - strstart + 1);
             }
         } else if (r#match.orgstart as u32) < strstart + match_len {
-            insert_string(s, r#match.orgstart as u32, strstart + match_len - r#match.orgstart as u32);
+            insert_string(s, window, r#match.orgstart as u32, strstart + match_len - r#match.orgstart as u32);
         }
     } else {
         strstart += match_len;
-        quick_insert_string(s, strstart + 2 - STD_MIN_MATCH);
+        quick_insert_string(s, window, strstart + 2 - STD_MIN_MATCH);
 
         /* If lookahead < WANT_MIN_MATCH, ins_h is garbage, but it does not
          * matter since it will be recomputed at next deflate call.
@@ -232,21 +232,21 @@ pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state
         } else {
             hash_head = 0;
             if (*s).lookahead >= WANT_MIN_MATCH {
-                hash_head = quick_insert_string(s, (*s).strstart);
+                hash_head = quick_insert_string(s, window, (*s).strstart);
             }
 
             *current_match = find_best_match(s, hash_head);
         }
 
         if LIKELY((*s).lookahead > current_match.match_length as c_uint + WANT_MIN_MATCH) {
-            insert_match(s, *current_match);
+            insert_match(s, window, *current_match);
         }
 
         /* now, look ahead one */
         if LIKELY(!early_exit && (*s).lookahead > MIN_LOOKAHEAD &&
                   (current_match.strstart as c_uint + current_match.match_length as c_uint) < (*s).window_size - MIN_LOOKAHEAD) {
             (*s).strstart = current_match.strstart as c_uint + current_match.match_length as c_uint;
-            hash_head = quick_insert_string(s, (*s).strstart);
+            hash_head = quick_insert_string(s, window, (*s).strstart);
 
             *next_match = find_best_match(s, hash_head);
 
