@@ -102,17 +102,17 @@ pub unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
             (*s).strstart += 1;
         }
         if UNLIKELY(bflush != 0) {
-            FLUSH_BLOCK!(s, false);
+            FLUSH_BLOCK!(s, window, false);
         }
     }
     (*s).insert = if (*s).strstart < STD_MIN_MATCH - 1 { (*s).strstart } else { STD_MIN_MATCH - 1 };
 
     if UNLIKELY(flush == Z_FINISH) {
-        FLUSH_BLOCK!(s, true);
+        FLUSH_BLOCK!(s, window, true);
         return finish_done;
     }
     if UNLIKELY((*s).sym_next != 0) {
-        FLUSH_BLOCK!(s, false);
+        FLUSH_BLOCK!(s, window, false);
     }
     block_done
 }
