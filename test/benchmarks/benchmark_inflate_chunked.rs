@@ -3,7 +3,7 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-use crate::compressible_data_p::gen_compressible_data;
+use crate::test_data_p::*;
 use crate::{Benchmark, Fixture, State};
 use std::ffi::{c_int, c_void};
 use std::mem::zeroed;
@@ -37,11 +37,11 @@ impl Fixture for inflate_chunked {
             return this;
         }
 
-        this.inbuff = gen_compressible_data(TOTAL_SIZE);
+        this.inbuff = gen_test_data(TEST_DATA_TEXT, TOTAL_SIZE);
         if this.inbuff.is_null() {
             free(this.outbuff as _);
             this.outbuff = null_mut();
-            state.skip_with_error("gen_compressible_data() failed");
+            state.skip_with_error("gen_test_data() failed");
             return this;
         }
 
