@@ -9,7 +9,7 @@ use crate::deflate::*;
 use crate::deflate_p::*;
 use crate::trees::*;
 use crate::zutil::*;
-use core::ffi::{c_int, c_uint, c_ulong};
+use core::ffi::{c_int, c_uchar, c_uint, c_ulong};
 use core::ptr::copy_nonoverlapping;
 
 /* ===========================================================================
@@ -28,6 +28,7 @@ use core::ptr::copy_nonoverlapping;
  * maximizes the opportunities to have a single copy from next_in to next_out.
  */
 pub unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state {
+    let window: *mut c_uchar = (*s).window;
     /* Smallest worthy block size when not flushing or finishing. By default
      * this is 32K. This can be as small as 507 bytes for memLevel == 1. For
      * large input and output buffers, the stored block size will be larger.
@@ -92,7 +93,7 @@ pub unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state
         /* Copy uncompressed bytes from the window to next_out. */
         if left != 0 {
             left = MIN!(left, len);
-            copy_nonoverlapping((*s).window.offset((*s).block_start as isize), (*(*s).strm).next_out, left as usize);
+            copy_nonoverlapping(window.offset((*s).block_start as isize), (*(*s).strm).next_out, left as usize);
             (*(*s).strm).next_out = (*(*s).strm).next_out.add(left as usize);
             (*(*s).strm).avail_out -= left;
             (*(*s).strm).total_out = ((*(*s).strm).total_out as u64 + left as u64) as _;
@@ -127,20 +128,20 @@ pub unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state
          */
         if used >= w_size { /* supplant the previous history */
             (*s).matches = 2; /* clear hash */
-            copy_nonoverlapping((*(*s).strm).next_in.sub(w_size as usize), (*s).window, w_size as usize);
+            copy_nonoverlapping((*(*s).strm).next_in.sub(w_size as usize), window, w_size as usize);
             (*s).strstart = w_size;
             (*s).insert = (*s).strstart;
         } else {
             if (*s).window_size - (*s).strstart <= used {
                 /* Slide the window down. */
                 (*s).strstart -= w_size;
-                copy_nonoverlapping((*s).window.add(w_size as usize), (*s).window, (*s).strstart as usize);
+                copy_nonoverlapping(window.add(w_size as usize), window, (*s).strstart as usize);
                 if (*s).matches < 2 {
                     (*s).matches += 1; /* add a pending slide_hash() */
                 }
                 (*s).insert = MIN!((*s).insert, (*s).strstart);
             }
-            copy_nonoverlapping((*(*s).strm).next_in.sub(used as usize), (*s).window.add((*s).strstart as usize), used as usize);
+            copy_nonoverlapping((*(*s).strm).next_in.sub(used as usize), window.add((*s).strstart as usize), used as usize);
             (*s).strstart += used;
             (*s).insert += MIN!(used, w_size - (*s).insert);
         }
@@ -164,7 +165,7 @@ pub unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state
         /* Slide the window down. */
         (*s).block_start -= w_size as c_int;
         (*s).strstart -= w_size;
-        copy_nonoverlapping((*s).window.add(w_size as usize), (*s).window, (*s).strstart as usize);
+        copy_nonoverlapping(window.add(w_size as usize), window, (*s).strstart as usize);
         if (*s).matches < 2 {
             (*s).matches += 1; /* add a pending slide_hash() */
         }
@@ -174,7 +175,7 @@ pub unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state
 
     have = MIN!(have, (*(*s).strm).avail_in);
     if have != 0 {
-        read_buf((*s).strm, (*s).window.add((*s).strstart as usize), have);
+        read_buf((*s).strm, window.add((*s).strstart as usize), have);
         (*s).strstart += have;
         (*s).insert += MIN!(have, w_size - (*s).insert);
     }
@@ -193,7 +194,7 @@ pub unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state
     if left >= min_block || ((left != 0 || flush == Z_FINISH) && flush != Z_NO_FLUSH && (*(*s).strm).avail_in == 0 && left <= have) {
         len = MIN!(left, have);
         last = (flush == Z_FINISH && (*(*s).strm).avail_in == 0 && len == left) as c_int;
-        zng_tr_stored_block(s, (*s).window.offset((*s).block_start as isize), len, last);
+        zng_tr_stored_block(s, window.offset((*s).block_start as isize), len, last);
         (*s).block_start += len as c_int;
         flush_pending((*s).strm);
     }

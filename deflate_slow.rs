@@ -116,7 +116,7 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
             (*s).strstart += mov_fwd + 1;
 
             if UNLIKELY(bflush != 0) {
-                FLUSH_BLOCK!(s, false);
+                FLUSH_BLOCK!(s, window, false);
             }
 
         } else if (*s).match_available != 0 {
@@ -126,7 +126,7 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
              */
             bflush = zng_tr_tally_lit(s, *window.add((*s).strstart as usize - 1));
             if UNLIKELY(bflush != 0) {
-                FLUSH_BLOCK_ONLY!(s, 0);
+                FLUSH_BLOCK_ONLY!(s, window, 0);
             }
             (*s).prev_length = match_len;
             (*s).strstart += 1;
@@ -151,11 +151,11 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
     }
     (*s).insert = if (*s).strstart < STD_MIN_MATCH - 1 { (*s).strstart } else { STD_MIN_MATCH - 1 };
     if UNLIKELY(flush == Z_FINISH) {
-        FLUSH_BLOCK!(s, true);
+        FLUSH_BLOCK!(s, window, true);
         return finish_done;
     }
     if UNLIKELY((*s).sym_next != 0) {
-        FLUSH_BLOCK!(s, false);
+        FLUSH_BLOCK!(s, window, false);
     }
     block_done
 }
