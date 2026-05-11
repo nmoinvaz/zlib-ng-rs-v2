@@ -218,15 +218,16 @@ pub unsafe fn read_buf(strm: *mut z_stream, buf: *mut c_uchar, size: c_uint) -> 
  * IN assertion: strstart is set to the end of the current match.
  */
 macro_rules! FLUSH_BLOCK_ONLY {
-    ($s:expr, $last:expr) => {
+    ($s:expr, $window:expr, $last:expr) => {
+        let block_start: core::ffi::c_int = (*$s).block_start;
         zng_tr_flush_block(
             $s,
-            if (*$s).block_start >= 0 {
-                (*$s).window.add((*$s).block_start as usize)
+            if block_start >= 0 {
+                $window.add(block_start as usize)
             } else {
                 core::ptr::null_mut()
             },
-            ((*$s).strstart as core::ffi::c_int - (*$s).block_start) as u32,
+            ((*$s).strstart as core::ffi::c_int - block_start) as u32,
             $last as core::ffi::c_int,
         );
         (*$s).block_start = (*$s).strstart as core::ffi::c_int;
@@ -237,8 +238,8 @@ pub(crate) use FLUSH_BLOCK_ONLY;
 
 /* Same but force premature exit if necessary. */
 macro_rules! FLUSH_BLOCK {
-    ($s:expr, $last:expr) => {
-        FLUSH_BLOCK_ONLY!($s, $last);
+    ($s:expr, $window:expr, $last:expr) => {
+        FLUSH_BLOCK_ONLY!($s, $window, $last);
         if (*(*$s).strm).avail_out == 0 {
             return if $last { finish_started } else { need_more };
         }

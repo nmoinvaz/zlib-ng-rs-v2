@@ -23,8 +23,9 @@ unsafe fn compare256_rle(src0: *const u8, src1: *const u8) -> u32 {
  * deflate switches away from Z_RLE.)
  */
 pub unsafe fn deflate_rle(s: *mut deflate_state, flush: c_int) -> block_state {
-    let mut bflush: c_int = 0;  /* set if current block must be flushed */
+    let window: *mut c_uchar = (*s).window;
     let mut scan: *mut c_uchar; /* scan goes up to strend for length of run */
+    let mut bflush: c_int = 0;  /* set if current block must be flushed */
     let mut match_len: u32 = 0;
 
     loop {
@@ -44,12 +45,12 @@ pub unsafe fn deflate_rle(s: *mut deflate_state, flush: c_int) -> block_state {
 
         /* See how many times the previous byte repeats */
         if (*s).lookahead >= STD_MIN_MATCH && (*s).strstart > 0 {
-            scan = (*s).window.add((*s).strstart as usize - 1);
+            scan = window.add((*s).strstart as usize - 1);
             if *scan == *scan.add(1) && *scan.add(1) == *scan.add(2) {
                 match_len = compare256_rle(scan, scan.add(3)) + 2;
                 match_len = MIN!(match_len, (*s).lookahead);
             }
-            Assert!(scan.add(match_len as usize) <= (*s).window.add((*s).window_size as usize).sub(1), c"wild scan");
+            Assert!(scan.add(match_len as usize) <= window.add((*s).window_size as usize).sub(1), c"wild scan");
         }
 
         /* Emit match if have run of STD_MIN_MATCH or longer, else emit literal */
@@ -64,21 +65,21 @@ pub unsafe fn deflate_rle(s: *mut deflate_state, flush: c_int) -> block_state {
             match_len = 0;
         } else {
             /* No match, output a literal byte */
-            bflush = zng_tr_tally_lit(s, *(*s).window.add((*s).strstart as usize));
+            bflush = zng_tr_tally_lit(s, *window.add((*s).strstart as usize));
             (*s).lookahead -= 1;
             (*s).strstart += 1;
         }
         if bflush != 0 {
-            FLUSH_BLOCK!(s, false);
+            FLUSH_BLOCK!(s, window, false);
         }
     }
     (*s).insert = 0;
     if flush == Z_FINISH {
-        FLUSH_BLOCK!(s, true);
+        FLUSH_BLOCK!(s, window, true);
         return finish_done;
     }
     if (*s).sym_next != 0 {
-        FLUSH_BLOCK!(s, false);
+        FLUSH_BLOCK!(s, window, false);
     }
     block_done
 }
