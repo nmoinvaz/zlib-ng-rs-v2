@@ -649,6 +649,15 @@ jobs:
             cxx-compiler: g++
             cmake-args: -G Ninja -DZLIB_COMPAT=ON -DWITH_NEW_STRATEGIES=OFF -DWITH_OPTIM=OFF
 
+          - name: Windows GCC Cygwin Win64
+            os: windows-latest
+            cmake-args: -G Ninja -DCMAKE_SYSTEM_NAME=CYGWIN -DCMAKE_Rust_COMPILER_TARGET=x86_64-pc-cygwin
+            rust-target: x86_64-pc-cygwin
+            build-std: true
+            shell: D:/cygwin/bin/bash.exe -e -o igncr -o pipefail {0}
+            compiler: D:/cygwin/bin/x86_64-pc-cygwin-gcc.exe
+            cxx-compiler: D:/cygwin/bin/x86_64-pc-cygwin-g++.exe
+
           - name: Windows GCC MinGW32
             os: windows-latest
             cmake-args: -DCMAKE_Rust_COMPILER_TARGET=i686-pc-windows-gnu
@@ -731,6 +740,15 @@ jobs:
         repository: zlib-ng/corpora
         path: test/data/corpora
         show-progress: false
+
+    - name: Setup Cygwin
+      if: runner.os == 'Windows' && contains(matrix.name, 'Cygwin')
+      uses: cygwin/cygwin-install-action@v6
+      with:
+        add-to-path: false
+        packages: >-
+          gcc-core
+          gcc-g++
 
     - name: Setup MinGW32
       if: runner.os == 'Windows' && contains(matrix.name, 'MinGW32')
@@ -847,6 +865,10 @@ jobs:
         host: ${{ matrix.rust-host }}
         build-std: ${{ matrix.build-std }}
         unstable: ${{ contains(matrix.cmake-args, 'WITH_SANITIZER') }}
+
+    - name: Add Cygwin to the path
+      if: contains(matrix.name, 'Cygwin')
+      run: echo 'D:\cygwin\bin' >> "$GITHUB_PATH"
 
     - name: Setup Visual Studio environment
       if: matrix.msvc-arch
