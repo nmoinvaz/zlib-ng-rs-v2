@@ -24,7 +24,7 @@ struct r#match {
     orgstart: u16,
 }
 
-unsafe fn emit_match(s: *mut deflate_state, mut r#match: r#match) -> c_int {
+unsafe fn emit_match(s: *mut deflate_state, window: *mut c_uchar, mut r#match: r#match) -> c_int {
     let mut bflush: c_int = 0;
     let mut match_len: u32 = r#match.match_length as u32;
 
@@ -34,7 +34,7 @@ unsafe fn emit_match(s: *mut deflate_state, mut r#match: r#match) -> c_int {
     /* matches that are not long enough we need to emit as literals */
     if match_len < WANT_MIN_MATCH {
         while match_len != 0 {
-            bflush += zng_tr_tally_lit(s, *(*s).window.add(r#match.strstart as usize));
+            bflush += zng_tr_tally_lit(s, *window.add(r#match.strstart as usize));
             match_len -= 1;
             r#match.strstart += 1;
         }
@@ -132,8 +132,7 @@ unsafe fn find_best_match(s: *mut deflate_state, hash_head: u32) -> r#match {
  * - (current->match_length - 1) <= next->match_start
  * - (current->match_length - 1) <= next->strstart
  */
-unsafe fn fizzle_matches(s: *mut deflate_state, current: &mut r#match, next: &mut r#match) {
-    let window: *mut c_uchar = (*s).window;
+unsafe fn fizzle_matches(s: *mut deflate_state, window: *mut c_uchar, current: &mut r#match, next: &mut r#match) {
     let (mut r#match, mut orig): (*mut c_uchar, *mut c_uchar);
     let (mut c, mut n): (r#match, r#match);
     let mut changed: c_int = 0;
@@ -200,6 +199,7 @@ pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state
     let early_exit: bool = (*s).level < 5;
 
     let matches { current_match, next_match } = &mut matches::default();
+    let window: *mut c_uchar = (*s).window;
 
     loop {
         let mut hash_head: u32 = 0;  /* head of the hash chain */
@@ -255,7 +255,7 @@ pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state
                next_match.match_length as c_uint >= WANT_MIN_MATCH &&
                tmp_cmatch_len_sub <= next_match.match_start as u32 &&
                tmp_cmatch_len_sub <= next_match.strstart as u32 {
-                fizzle_matches(s, current_match, next_match);
+                fizzle_matches(s, window, current_match, next_match);
             }
 
             (*s).strstart = current_match.strstart as c_uint;
@@ -264,22 +264,22 @@ pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state
         }
 
         /* now emit the current match */
-        bflush = emit_match(s, *current_match);
+        bflush = emit_match(s, window, *current_match);
 
         /* move the "cursor" forward */
         (*s).strstart += current_match.match_length as c_uint;
 
         if UNLIKELY(bflush != 0) {
-            FLUSH_BLOCK!(s, false);
+            FLUSH_BLOCK!(s, window, false);
         }
     }
     (*s).insert = if (*s).strstart < STD_MIN_MATCH - 1 { (*s).strstart } else { STD_MIN_MATCH - 1 };
     if flush == Z_FINISH {
-        FLUSH_BLOCK!(s, true);
+        FLUSH_BLOCK!(s, window, true);
         return finish_done;
     }
     if UNLIKELY((*s).sym_next != 0) {
-        FLUSH_BLOCK!(s, false);
+        FLUSH_BLOCK!(s, window, false);
     }
     block_done
 }

@@ -9,13 +9,14 @@ use crate::deflate::*;
 use crate::deflate_p::*;
 use crate::trees::*;
 use crate::zutil::*;
-use core::ffi::c_int;
+use core::ffi::{c_int, c_uchar};
 
 /* ===========================================================================
  * For Z_HUFFMAN_ONLY, do not look for matches.  Do not maintain a hash table.
  * (It will be regenerated if this run of deflate switches away from Huffman.)
  */
 pub unsafe fn deflate_huff(s: *mut deflate_state, flush: c_int) -> block_state {
+    let window: *mut c_uchar = (*s).window;
     let mut bflush: c_int = 0;  /* set if current block must be flushed */
 
     loop {
@@ -31,20 +32,20 @@ pub unsafe fn deflate_huff(s: *mut deflate_state, flush: c_int) -> block_state {
         }
 
         /* Output a literal byte */
-        bflush = zng_tr_tally_lit(s, *(*s).window.add((*s).strstart as usize));
+        bflush = zng_tr_tally_lit(s, *window.add((*s).strstart as usize));
         (*s).lookahead -= 1;
         (*s).strstart += 1;
         if bflush != 0 {
-            FLUSH_BLOCK!(s, false);
+            FLUSH_BLOCK!(s, window, false);
         }
     }
     (*s).insert = 0;
     if flush == Z_FINISH {
-        FLUSH_BLOCK!(s, true);
+        FLUSH_BLOCK!(s, window, true);
         return finish_done;
     }
     if (*s).sym_next != 0 {
-        FLUSH_BLOCK!(s, false);
+        FLUSH_BLOCK!(s, window, false);
     }
     block_done
 }
