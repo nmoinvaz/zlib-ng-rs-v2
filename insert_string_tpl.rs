@@ -71,8 +71,8 @@ macro_rules! insert_string_tpl {
          * the previous length of the hash chain.
          */
         #[inline(always)]
-        pub unsafe fn $QUICK_INSERT_STRING(s: *mut deflate_state, str: u32) -> u32 {
-            let strstart: *mut u8 = (*s).window.add(str as usize + HASH_CALC_OFFSET);
+        pub unsafe fn $QUICK_INSERT_STRING(s: *mut deflate_state, window: *mut c_uchar, str: u32) -> u32 {
+            let strstart: *mut u8 = window.add(str as usize + HASH_CALC_OFFSET);
             let mut val: u32 = 0;
             let (hm, head): (u32, u32);
 
@@ -99,8 +99,8 @@ macro_rules! insert_string_tpl {
          *    (except for the last STD_MIN_MATCH-1 bytes of the input file).
          */
         #[inline(always)]
-        pub unsafe fn $INSERT_STRING(s: *mut deflate_state, str: u32, count: u32) {
-            let mut strstart: *mut u8 = (*s).window.add(str as usize + HASH_CALC_OFFSET);
+        pub unsafe fn $INSERT_STRING(s: *mut deflate_state, window: *mut c_uchar, str: u32, count: u32) {
+            let mut strstart: *mut u8 = window.add(str as usize + HASH_CALC_OFFSET);
             let strend: *mut u8 = strstart.add(count as usize);
 
             /* Local pointers to avoid indirection */

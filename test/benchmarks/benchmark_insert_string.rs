@@ -13,11 +13,12 @@ use z::zutil::{zng_alloc_aligned, zng_free_aligned};
 const MAX_WSIZE: usize = 32768;
 const TEST_WINDOW_SIZE: usize = MAX_WSIZE * 2;
 
-type quick_insert_string_cb = unsafe fn(s: *mut deflate_state, str: u32) -> u32;
+type quick_insert_string_cb = unsafe fn(s: *mut deflate_state, window: *mut u8, str: u32) -> u32;
 
 // Base with common setup/teardown for both insert_string benchmarks
 struct insert_string_base {
     s: *mut deflate_state,
+    window: *mut u8,
 }
 
 impl Fixture for insert_string_base {
@@ -31,6 +32,7 @@ impl Fixture for insert_string_base {
 
         // Allocate window
         (*s).window = zng_alloc_aligned(TEST_WINDOW_SIZE as c_uint, 64) as *mut u8;
+        let window = (*s).window;
 
         // Allocate hash tables
         (*s).head = zng_alloc_aligned((HASH_SIZE as usize * size_of::<Pos>()) as c_uint, 64) as *mut Pos;
@@ -46,9 +48,9 @@ impl Fixture for insert_string_base {
         // Fill window with deterministic data patterns
         for i in 0..TEST_WINDOW_SIZE {
             // Create patterns that will exercise the hash function well
-            *(*s).window.add(i) = ((i * 17 + (i >> 4) * 31 + (i >> 8) * 13) & 0xFF) as u8;
+            *window.add(i) = ((i * 17 + (i >> 4) * 31 + (i >> 8) * 13) & 0xFF) as u8;
         }
-        insert_string_base { s }
+        insert_string_base { s, window }
     }
 
     unsafe fn tear_down(&mut self, _: &State) {
@@ -73,7 +75,7 @@ impl Fixture for insert_string_bench {
 
 impl insert_string_bench {
     unsafe fn bench(&mut self, state: &mut State, insert_func: insert_string_cb) {
-        let s = self.0.s;
+        let (s, window) = (self.0.s, self.0.window);
         let str_pos: u32 = state.arg(0) as u32; // Starting position
         let count: u32 = state.arg(1) as u32;   // Number of strings to insert
 
@@ -91,7 +93,7 @@ impl insert_string_bench {
                 (*s).ins_h = 0;
             },
             // Benchmark the insert_string function
-            || insert_func(s, str_pos, count),
+            || insert_func(s, window, str_pos, count),
         );
     }
 }
@@ -126,7 +128,7 @@ impl Fixture for quick_insert_string_bench {
 
 impl quick_insert_string_bench {
     unsafe fn bench(&mut self, state: &mut State, quick_insert_func: quick_insert_string_cb) {
-        let s = self.0.s;
+        let (s, window) = (self.0.s, self.0.window);
         let start_pos: u32 = state.arg(0) as u32; // Starting position
         let count: u32 = state.arg(1) as u32;     // Number of insertions
 
@@ -145,7 +147,7 @@ impl quick_insert_string_bench {
             || {
                 // Benchmark quick_insert_string (single insertions)
                 for i in 0..count {
-                    let result: u32 = quick_insert_func(s, start_pos + i);
+                    let result: u32 = quick_insert_func(s, window, start_pos + i);
                     black_box(result);
                 }
             },
