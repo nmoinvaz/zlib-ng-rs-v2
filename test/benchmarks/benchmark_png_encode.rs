@@ -1,4 +1,5 @@
 use crate::benchmark_png_shared::*;
+use crate::test_data_p::*;
 use crate::{Benchmark, State};
 use std::ffi::c_void;
 use std::ptr::null_mut;
@@ -14,14 +15,9 @@ struct png_encode {
 }
 
 impl png_encode {
-    /* Let's make the vanilla version have something extremely compressible */
-    unsafe fn init_img(&mut self, img_bytes: png_bytep, width: usize, height: usize) {
-        init_compressible(img_bytes, width * height);
-    }
-
     unsafe fn new(_: &State) -> Self {
         let mut this = png_encode { outpng: png_dat { buf: null_mut(), len: 0, buf_rem: 0 }, input_img_buf: null_mut() };
-        this.input_img_buf = malloc(IMWIDTH * IMHEIGHT * 3) as *mut u8;
+        this.input_img_buf = gen_test_data(TEST_DATA_STRIPED_RGB, IMWIDTH * IMHEIGHT * 3);
         this.outpng.buf = malloc(IMWIDTH * IMHEIGHT * 3) as *mut u8;
         /* Using malloc rather than zng_alloc so that we can call realloc.
          * IMWIDTH * IMHEIGHT is likely to be more than enough bytes, though,
@@ -31,7 +27,6 @@ impl png_encode {
         this.outpng.buf_rem = IMWIDTH * IMHEIGHT * 3;
         debug_assert!(!this.input_img_buf.is_null());
         debug_assert!(!this.outpng.buf.is_null());
-        this.init_img(this.input_img_buf, IMWIDTH, IMHEIGHT);
         this
     }
 

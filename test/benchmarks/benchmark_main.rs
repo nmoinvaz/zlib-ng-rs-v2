@@ -52,11 +52,11 @@ mod benchmark_png_encode;
 mod benchmark_png_shared;
 mod benchmark_slidehash;
 mod benchmark_uncompress;
-#[path = "../compressible_data_p.rs"]
-mod compressible_data_p;
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
 #[path = "../test_cpu_features.rs"]
 mod test_cpu_features;
+#[path = "../test_data_p.rs"]
+mod test_data_p;
 
 use std::cell::Cell;
 use std::collections::BTreeMap;
@@ -93,6 +93,10 @@ impl State {
 
     pub fn skip_with_error(&self, msg: &'static str) {
         self.error.set(Some(msg));
+    }
+
+    pub fn skipped(&self) -> bool {
+        self.error.get().is_some()
     }
 
     /* Runs the body until it took long enough to be timed. */

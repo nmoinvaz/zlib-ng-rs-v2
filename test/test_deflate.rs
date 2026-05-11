@@ -1,6 +1,6 @@
 /* test_deflate.rs -- Test deflate/inflate round-trip with various levels, sizes, and strategies */
 
-use crate::compressible_data_p::gen_compressible_data;
+use crate::test_data_p::*;
 use std::ffi::{c_int, c_ulong, c_void};
 use std::mem::zeroed;
 use std::ptr::null_mut;
@@ -76,7 +76,7 @@ unsafe fn round_trip(inbuf: *const u8, size: usize, level: c_int, window_bits: c
 #[test]
 fn deflate_variant_round_trip() {
     unsafe {
-        let inbuf: *mut u8 = gen_compressible_data(MAX_SIZE);
+        let inbuf: *mut u8 = gen_test_data(TEST_DATA_TEXT, MAX_SIZE);
         assert!(!inbuf.is_null());
 
         for size in [1024, 16384, 131072, 1048576] {

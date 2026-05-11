@@ -3,7 +3,7 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-use crate::compressible_data_p::gen_compressible_data;
+use crate::test_data_p::*;
 use crate::{Benchmark, Fixture, State};
 use std::ffi::c_void;
 use std::process::abort;
@@ -45,11 +45,11 @@ impl Fixture for uncompress_bench {
 
         // Initialize input buffer with highly compressible data, interspersed
         // with small amounts of random data and 3-byte matches.
-        this.inbuff = gen_compressible_data(MAX_SIZE);
+        this.inbuff = gen_test_data(TEST_DATA_TEXT, MAX_SIZE);
         if this.inbuff.is_null() {
             free(this.outbuff as _);
             this.outbuff = null_mut();
-            state.skip_with_error("gen_compressible_data() failed");
+            state.skip_with_error("gen_test_data() failed");
             return this;
         }
 

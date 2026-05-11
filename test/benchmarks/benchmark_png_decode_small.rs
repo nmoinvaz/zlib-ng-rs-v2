@@ -1,4 +1,5 @@
 use crate::benchmark_png_shared::*;
+use crate::test_data_p::*;
 use crate::{Benchmark, State};
 use std::ffi::c_void;
 use std::ptr::null_mut;
@@ -26,9 +27,8 @@ impl png_decode_small {
 
         let num_pixels: usize = this.img_width as usize * this.img_height as usize;
 
-        this.output_buf = malloc(num_pixels * 3) as *mut u8;
+        this.output_buf = gen_test_data(TEST_DATA_REALISTIC_RGB, num_pixels * 3);
         debug_assert!(!this.output_buf.is_null());
-        init_realistic(this.output_buf, this.img_width, this.img_height);
 
         encode_png(this.output_buf, &mut this.encoded, 9, this.img_width, this.img_height);
         this
