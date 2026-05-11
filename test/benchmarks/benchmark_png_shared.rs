@@ -85,61 +85,6 @@ unsafe extern "C" fn png_write_cb(pngp: png_structp, data: png_bytep, len: usize
     (*dat).buf_rem -= len;
 }
 
-/* Generate pixel data that resembles a real photograph: smooth gradients with per-pixel
- * noise and occasional edges. Produces many short deflate matches and scattered literals */
-pub unsafe fn init_realistic(buf: png_bytep, width: u32, height: u32) {
-    let mut seed: u32 = 0x12345678;
-    for y in 0..height {
-        for x in 0..width {
-            let idx: usize = (y as usize * width as usize + x as usize) * 3;
-            /* Diagonal gradient as base color */
-            let base_r: u8 = ((x + y) * 179 / (width + height)) as u8;
-            let base_g: u8 = ((x * 2 + y) * 131 / (width + height)) as u8;
-            let base_b: u8 = (y * 241 / height) as u8;
-            /* Simple xorshift noise, +/- 15 levels */
-            seed ^= seed << 13;
-            seed ^= seed >> 17;
-            seed ^= seed << 5;
-            let noise: c_int = (seed & 0x1F) as c_int - 15;
-            *buf.add(idx) = (base_r as c_int + noise).clamp(0, 0xFF) as u8;
-            *buf.add(idx + 1) = (base_g as c_int + (noise >> 1)).clamp(0, 0xFF) as u8;
-            *buf.add(idx + 2) = (base_b as c_int - noise).clamp(0, 0xFF) as u8;
-        }
-    }
-}
-
-/* Generate a highly compressible RGB test image with solid R, G, and B stripes. */
-pub unsafe fn init_compressible(buf: png_bytep, num_pix: usize) {
-    let mut i: usize = 0;
-    let red_stop: usize = num_pix / 3;
-    let blue_stop: usize = 2 * num_pix / 3;
-    let green_stop: usize = num_pix;
-
-    while i < red_stop {
-        let x = 3 * i;
-        *buf.add(x) = 255;
-        *buf.add(x + 1) = 0;
-        *buf.add(x + 2) = 0;
-        i += 1;
-    }
-
-    while i < blue_stop {
-        let x = 3 * i;
-        *buf.add(x) = 0;
-        *buf.add(x + 1) = 255;
-        *buf.add(x + 2) = 0;
-        i += 1;
-    }
-
-    while i < green_stop {
-        let x = 3 * i;
-        *buf.add(x) = 0;
-        *buf.add(x + 1) = 0;
-        *buf.add(x + 2) = 255;
-        i += 1;
-    }
-}
-
 #[inline]
 pub unsafe fn encode_png(buf: png_bytep, outpng: *mut png_dat, comp_level: i32, width: u32, height: u32) {
     let mut png: png_structp = png_create_write_struct(png_get_libpng_ver(null_mut()), null_mut(), null_mut(), null_mut());
