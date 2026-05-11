@@ -2,7 +2,6 @@
 
 #![allow(non_upper_case_globals, non_camel_case_types, unused_unsafe)]
 
-mod compressible_data_p;
 #[cfg(not(feature = "test_stock_zlib"))]
 mod hash_test_strings_p;
 #[cfg(not(feature = "test_stock_zlib"))] /* adler32_neon(), etc */
@@ -26,6 +25,7 @@ mod test_crc32;
 mod test_crc32_copy;
 #[path = "test_cve-2003-0107.rs"]
 mod test_cve_2003_0107;
+mod test_data_p;
 mod test_deflate;
 mod test_deflate_bound;
 #[cfg(not(target_os = "emscripten"))] /* no threads */

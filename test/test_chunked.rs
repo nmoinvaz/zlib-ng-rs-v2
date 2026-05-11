@@ -1,6 +1,6 @@
 /* test_chunked.rs - Test deflate() and inflate() with various buffer sizes */
 
-use crate::compressible_data_p::gen_compressible_data;
+use crate::test_data_p::*;
 use std::ffi::{c_int, c_void};
 use std::mem::zeroed;
 use std::slice::from_raw_parts;
@@ -27,7 +27,7 @@ unsafe fn roundtrip(p: &chunked_params) {
     let decompressed = calloc(1, p.uncompr_size) as *mut u8;
     assert!(!decompressed.is_null());
 
-    let uncompr = gen_compressible_data(p.uncompr_size);
+    let uncompr = gen_test_data(TEST_DATA_TEXT, p.uncompr_size);
     assert!(!uncompr.is_null());
 
     err = deflateInit(&mut c_stream, Z_DEFAULT_COMPRESSION);
