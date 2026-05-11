@@ -10,6 +10,7 @@
 
 use crate::fallback_builtins::zng_bitreverse16;
 use crate::inflate_p::{COMBINE_BITS, COMBINE_OP};
+use crate::zmemory::*;
 use crate::zutil::{LIKELY, MAX_BITS, UNLIKELY};
 #[cfg(all(target_arch = "aarch64", target_feature = "neon"))]
 use core::arch::aarch64::*;
@@ -429,6 +430,9 @@ pub unsafe fn zng_inflate_table(
        in the rest of the decoding tables with invalid code markers.
      */
 
+    /* The packed table fill below reads and writes each entry as a single uint32_t. */
+    Assert!(size_of::<code>() == 4, c"code entry must be exactly 4 bytes");
+
     /* set up for code type */
     match r#type {
         CODES => {
@@ -488,11 +492,23 @@ pub unsafe fn zng_inflate_table(
         incr = 1 << (len - drop);
         fill = 1 << curr;
         min = fill; /* save offset to next table */
-        loop {
-            fill -= incr;
-            *next.add(((huff >> drop) + fill) as usize) = here;
-            if fill == 0 {
-                break;
+        {
+            /* `here` is a 4-byte struct that the compiler writes one field at a time.
+               Read it as a packed uint32_t so each slot is filled by a single store. */
+            let here_u32: u32 = zng_memread_4(&raw const here as *const u8);
+            let base_ptr: *mut code = next.add((huff >> drop) as usize);
+            let step4: c_uint = incr << 2;
+            /* Unroll by four so the slot addresses are independent. */
+            while fill >= step4 {
+                zng_memwrite_4(base_ptr.add((fill - 1 * incr) as usize) as *mut u8, here_u32);
+                zng_memwrite_4(base_ptr.add((fill - 2 * incr) as usize) as *mut u8, here_u32);
+                zng_memwrite_4(base_ptr.add((fill - 3 * incr) as usize) as *mut u8, here_u32);
+                zng_memwrite_4(base_ptr.add((fill - 4 * incr) as usize) as *mut u8, here_u32);
+                fill -= step4;
+            }
+            while fill != 0 {
+                fill -= incr;
+                zng_memwrite_4(base_ptr.add(fill as usize) as *mut u8, here_u32);
             }
         }
 
