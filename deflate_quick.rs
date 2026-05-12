@@ -50,6 +50,8 @@ unsafe fn quick_end_block(s: *mut deflate_state, last: c_int) -> bool {
 pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state {
     let window: *mut c_uchar;
     let last: c_uint = if flush == Z_FINISH { 1 } else { 0 };
+    let mut lookahead: c_uint = (*s).lookahead;
+    let mut strstart: c_uint = (*s).strstart;
 
     if UNLIKELY(last != 0 && (*s).block_open != 2) {
         /* Emit end of previous block */
@@ -58,7 +60,7 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
         }
         /* Emit start of last block */
         quick_start_block(s, last as c_int);
-    } else if UNLIKELY((*s).block_open == 0 && (*s).lookahead > 0) {
+    } else if UNLIKELY((*s).block_open == 0 && lookahead > 0) {
         /* Start new block only when we have lookahead data, so that if no
            input data is given an empty block will not be written */
         quick_start_block(s, last as c_int);
@@ -73,6 +75,8 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
             if UNLIKELY((*s).pending + ((BIT_BUF_SIZE + 7) >> 3) >= (*s).pending_buf_size) {
                 flush_pending((*s).strm);
                 if (*(*s).strm).avail_out == 0 {
+                    (*s).lookahead = lookahead;
+                    (*s).strstart = strstart;
                     return if last != 0 && (*(*s).strm).avail_in == 0 && (*s).bi_valid == 0 && (*s).block_open == 0 {
                         finish_started
                     } else {
@@ -81,12 +85,16 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
                 }
             }
 
-            if UNLIKELY((*s).lookahead < MIN_LOOKAHEAD) {
+            if UNLIKELY(lookahead < MIN_LOOKAHEAD) {
+                (*s).lookahead = lookahead;
+                (*s).strstart = strstart;
                 fill_window(s);
-                if UNLIKELY((*s).lookahead < MIN_LOOKAHEAD && flush == Z_NO_FLUSH) {
+                lookahead = (*s).lookahead;
+                strstart = (*s).strstart;
+                if UNLIKELY(lookahead < MIN_LOOKAHEAD && flush == Z_NO_FLUSH) {
                     return need_more;
                 }
-                if UNLIKELY((*s).lookahead == 0) {
+                if UNLIKELY(lookahead == 0) {
                     break 'main;
                 }
 
@@ -97,10 +105,10 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
                 }
             }
 
-            if LIKELY((*s).lookahead >= WANT_MIN_MATCH) {
-                let str_val: u32 = Z_U32_FROM_LE!(zng_memread_4(window.add((*s).strstart as usize)));
-                let hash_head: u32 = quick_insert_value(s, (*s).strstart, str_val);
-                let dist: i64 = (*s).strstart as i64 - hash_head as i64;
+            if LIKELY(lookahead >= WANT_MIN_MATCH) {
+                let str_val: u32 = Z_U32_FROM_LE!(zng_memread_4(window.add(strstart as usize)));
+                let hash_head: u32 = quick_insert_value(s, strstart, str_val);
+                let dist: i64 = strstart as i64 - hash_head as i64;
                 lc = str_val as u8;
 
                 if dist <= MAX_DIST!(s) as i64 && dist > 0 {
@@ -108,36 +116,38 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
                     let match_val: u32 = Z_U32_FROM_LE!(zng_memread_4(match_start));
 
                     if str_val == match_val {
-                        let str_start: *const u8 = window.add((*s).strstart as usize);
+                        let str_start: *const u8 = window.add(strstart as usize);
                         let mut match_len: u32 = FUNCTABLE_CALL!(compare256)(str_start.add(2), match_start.add(2)) + 2;
 
                         if match_len >= WANT_MIN_MATCH {
-                            if UNLIKELY(match_len > (*s).lookahead) {
-                                match_len = (*s).lookahead;
+                            if UNLIKELY(match_len > lookahead) {
+                                match_len = lookahead;
                             }
 
                             Assert!(match_len <= STD_MAX_MATCH, c"match too long");
-                            Assert!((*s).strstart <= u16::MAX as u32, c"strstart should fit in uint16_t");
-                            check_match(s, (*s).strstart, hash_head, match_len as c_int);
+                            Assert!(strstart <= u16::MAX as u32, c"strstart should fit in uint16_t");
+                            check_match(s, strstart, hash_head, match_len as c_int);
 
                             zng_tr_emit_dist(s, &raw const static_ltree as *const ct_data, &raw const static_dtree as *const ct_data,
                                              match_len - STD_MIN_MATCH, dist as u32);
-                            (*s).lookahead -= match_len;
-                            (*s).strstart += match_len;
+                            lookahead -= match_len;
+                            strstart += match_len;
                             break 'next;
                         }
                     }
                 }
             } else {
-                lc = *window.add((*s).strstart as usize);
+                lc = *window.add(strstart as usize);
             }
             zng_tr_emit_lit(s, &raw const static_ltree as *const ct_data, lc as c_uint);
-            (*s).strstart += 1;
-            (*s).lookahead -= 1;
+            strstart += 1;
+            lookahead -= 1;
         }
     }
 
-    (*s).insert = if (*s).strstart < STD_MIN_MATCH - 1 { (*s).strstart } else { STD_MIN_MATCH - 1 };
+    (*s).lookahead = lookahead;
+    (*s).strstart = strstart;
+    (*s).insert = if strstart < STD_MIN_MATCH - 1 { strstart } else { STD_MIN_MATCH - 1 };
     if UNLIKELY(last != 0) {
         if quick_end_block(s, 1) {
             return finish_started;
