@@ -29,48 +29,45 @@ use crate::zutil::*;
 use core::ffi::{c_int, c_uchar, c_uint};
 
 #[inline(always)]
-unsafe fn quick_start_block(s: *mut deflate_state, last: c_int) {
+unsafe fn quick_start_block(s: *mut deflate_state, strstart: u32, last: c_int) {
     zng_tr_emit_tree(s, STATIC_TREES, last);
     (*s).block_open = 1 + last as c_uint;
-    (*s).block_start = (*s).strstart as c_int;
+    (*s).block_start = strstart as c_int;
 }
 
 #[inline(always)]
-unsafe fn quick_end_block(s: *mut deflate_state, last: c_int) -> bool {
+unsafe fn quick_end_block(s: *mut deflate_state, strstart: u32, last: c_int) -> bool {
     if (*s).block_open != 0 {
         zng_tr_emit_end_block(s, &raw const static_ltree as *const ct_data, last);
         (*s).block_open = 0;
-        (*s).block_start = (*s).strstart as c_int;
+        (*s).block_start = strstart as c_int;
         flush_pending((*s).strm);
         return (*(*s).strm).avail_out == 0;
     }
     false
 }
 
-pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state {
+#[inline(always)]
+unsafe fn deflate_quick_impl(s: *mut deflate_state, flush: c_int, mut strstart: u32, mut lookahead: u32) -> block_state {
     let window: *mut c_uchar;
     let last: c_uint = if flush == Z_FINISH { 1 } else { 0 };
-    let mut lookahead: c_uint = (*s).lookahead;
-    let mut strstart: c_uint = (*s).strstart;
 
     if UNLIKELY(last != 0 && (*s).block_open != 2) {
         /* Emit end of previous block */
-        if quick_end_block(s, 0) {
+        if quick_end_block(s, strstart, 0) {
             return need_more;
         }
         /* Emit start of last block */
-        quick_start_block(s, last as c_int);
+        quick_start_block(s, strstart, last as c_int);
     } else if UNLIKELY((*s).block_open == 0 && lookahead > 0) {
         /* Start new block only when we have lookahead data, so that if no
            input data is given an empty block will not be written */
-        quick_start_block(s, last as c_int);
+        quick_start_block(s, strstart, last as c_int);
     }
 
     window = (*s).window;
 
     'main: loop {
-        let lc: u8;
-
         'next: {
             if UNLIKELY((*s).pending + ((BIT_BUF_SIZE + 7) >> 3) >= (*s).pending_buf_size) {
                 flush_pending((*s).strm);
@@ -101,23 +98,23 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
                 if UNLIKELY((*s).block_open == 0) {
                     /* Start new block when we have lookahead data, so that if no
                        input data is given an empty block will not be written */
-                    quick_start_block(s, last as c_int);
+                    quick_start_block(s, strstart, last as c_int);
                 }
             }
 
+            let str_val: u32 = Z_U32_FROM_LE!(zng_memread_4(window.add(strstart as usize)));
+
             if LIKELY(lookahead >= WANT_MIN_MATCH) {
-                let str_val: u32 = Z_U32_FROM_LE!(zng_memread_4(window.add(strstart as usize)));
                 let hash_head: u32 = quick_insert_value(s, strstart, str_val);
                 let dist: i64 = strstart as i64 - hash_head as i64;
-                lc = str_val as u8;
 
                 if dist <= MAX_DIST!(s) as i64 && dist > 0 {
                     let match_start: *const u8 = window.add(hash_head as usize);
                     let match_val: u32 = Z_U32_FROM_LE!(zng_memread_4(match_start));
 
                     if str_val == match_val {
-                        let str_start: *const u8 = window.add(strstart as usize);
-                        let mut match_len: u32 = FUNCTABLE_CALL!(compare256)(str_start.add(2), match_start.add(2)) + 2;
+                        let scan_start: *const u8 = window.add(strstart as usize);
+                        let mut match_len: u32 = FUNCTABLE_CALL!(compare256)(scan_start.add(2), match_start.add(2)) + 2;
 
                         if match_len >= WANT_MIN_MATCH {
                             if UNLIKELY(match_len > lookahead) {
@@ -136,10 +133,9 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
                         }
                     }
                 }
-            } else {
-                lc = *window.add(strstart as usize);
             }
-            zng_tr_emit_lit(s, &raw const static_ltree as *const ct_data, lc as c_uint);
+
+            zng_tr_emit_lit(s, &raw const static_ltree as *const ct_data, str_val as u8 as c_uint);
             strstart += 1;
             lookahead -= 1;
         }
@@ -149,14 +145,18 @@ pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state 
     (*s).strstart = strstart;
     (*s).insert = if strstart < STD_MIN_MATCH - 1 { strstart } else { STD_MIN_MATCH - 1 };
     if UNLIKELY(last != 0) {
-        if quick_end_block(s, 1) {
+        if quick_end_block(s, strstart, 1) {
             return finish_started;
         }
         return finish_done;
     }
 
-    if quick_end_block(s, 0) {
+    if quick_end_block(s, strstart, 0) {
         return need_more;
     }
     block_done
+}
+
+pub unsafe fn deflate_quick(s: *mut deflate_state, flush: c_int) -> block_state {
+    deflate_quick_impl(s, flush, (*s).strstart, (*s).lookahead)
 }
