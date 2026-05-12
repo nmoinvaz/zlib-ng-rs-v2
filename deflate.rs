@@ -8,7 +8,6 @@
    subject to change. Applications should only use zlib.rs.
  */
 
-use crate::crc32::align16;
 use crate::deflate_fast::deflate_fast;
 use crate::deflate_huff::deflate_huff;
 #[cfg(not(feature = "no_medium_strategy"))]
@@ -236,34 +235,7 @@ pub struct deflate_state {
     pub heap_len: c_int,        /* number of elements in the heap */
     pub heap_max: c_int,        /* element of largest frequency */
 
-    pub padding1: [i32; 1],
-
-                /* Cacheline 3 */
-    pub padding4_align: align16,
-    pub padding4: [u8; 68],
-
                 /* used by trees.rs: */
-
-    pub dyn_ltree: [ct_data; HEAP_SIZE],       /* literal and length tree */
-    pub dyn_dtree: [ct_data; 2 * D_CODES + 1], /* distance tree */
-    pub bl_tree: [ct_data; 2 * BL_CODES + 1],  /* Huffman tree for bit lengths */
-
-    pub l_desc: tree_desc,  /* desc. for literal tree */
-    pub d_desc: tree_desc,  /* desc. for distance tree */
-    pub bl_desc: tree_desc, /* desc. for bit length tree */
-
-    pub bl_count: [u16; MAX_BITS + 1],
-    /* number of codes at each bit length for an optimal tree */
-
-    pub heap: [c_int; 2 * L_CODES + 1], /* heap used to build the Huffman trees */
-    /* The sons of heap[n] are heap[2*n] and heap[2*n+1]. heap[0] is not used.
-     * The same heap array is used to build all trees.
-     */
-
-    pub depth: [c_uchar; 2 * L_CODES + 1],
-    /* Depth of each subtree used as tie breaker for trees of equal frequency
-     */
-
     pub lit_bufsize: c_uint,
     /* Size of match buffer for literals/lengths.  There are 4 reasons for
      * limiting lit_bufsize to 64K:
@@ -284,6 +256,8 @@ pub struct deflate_state {
      *   - I can't count above 4
      */
 
+                /* Cacheline 3 */
+
     /* two buffers slightly increase the speed of deflate (order 1% to 2%) at
        the cost of a larger memory footprint */
     #[cfg(feature = "lit_mem")]
@@ -298,6 +272,26 @@ pub struct deflate_state {
 
     pub opt_len: c_uint,    /* bit length of current block with optimal trees */
     pub static_len: c_uint, /* bit length of current block with static trees */
+
+    pub l_desc: tree_desc,  /* desc. for literal tree */
+    pub d_desc: tree_desc,  /* desc. for distance tree */
+    pub bl_desc: tree_desc, /* desc. for bit length tree */
+
+    pub bl_count: [u16; MAX_BITS + 1],
+    /* number of codes at each bit length for an optimal tree */
+
+    pub heap: [c_int; 2 * L_CODES + 1], /* heap used to build the Huffman trees */
+    /* The sons of heap[n] are heap[2*n] and heap[2*n+1]. heap[0] is not used.
+     * The same heap array is used to build all trees.
+     */
+
+    pub depth: [c_uchar; 2 * L_CODES + 1],
+    /* Depth of each subtree used as tie breaker for trees of equal frequency
+     */
+
+    pub dyn_ltree: [ct_data; HEAP_SIZE],       /* literal and length tree */
+    pub dyn_dtree: [ct_data; 2 * D_CODES + 1], /* distance tree */
+    pub bl_tree: [ct_data; 2 * BL_CODES + 1],  /* Huffman tree for bit lengths */
 
     pub alloc_bufs: *mut deflate_allocs,
 

@@ -10,7 +10,6 @@
 
 #[cfg(not(feature = "no_gzip"))]
 use crate::crc32::crc32;
-use crate::crc32::align16;
 use crate::functable::*;
 use crate::inffixed_tbl::*;
 use crate::inflate_p::*;
@@ -142,11 +141,6 @@ pub struct inflate_state {
     pub ndist: c_uint,          /* number of distance code lengths */
     pub have: u32,              /* number of code lengths in lens[] */
     pub next: *mut code,        /* next available space in codes[] */
-
-    #[cfg(target_pointer_width = "32")]
-    pub padding: [u32; 1],
-    pub padding4_align: align16,
-    pub padding4: [u8; 68],
 
     pub lens: [u16; 320],       /* temporary storage for code lengths */
     pub work: [u16; 288],       /* work area for code table building */
