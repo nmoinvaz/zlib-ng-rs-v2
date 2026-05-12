@@ -14,11 +14,6 @@ use core::ffi::c_uchar;
 #[cfg(feature = "zlib_compat")]
 use core::ffi::{c_uint, c_ulong};
 
-/* a field of this type aligns the field after it to 16 bytes */
-#[repr(C, align(16))]
-#[derive(Clone, Copy)]
-pub struct align16;
-
 /* ========================================================================= */
 
 #[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("get_crc_table")))]
