@@ -107,28 +107,23 @@ pub(crate) use INFLATE_GET_DICTIONARY_HOOK;
  *   Macros shared by inflate() and inflateBack()
  */
 
-/* check function to use adler32() for zlib or crc32() for gzip */
-#[cfg(not(feature = "no_gzip"))]
-macro_rules! UPDATE {
-    ($state:expr, $check:expr, $buf:expr, $len:expr) => {
-        if (*$state).flags != 0 { crc32($check as _, $buf, $len) as c_ulong } else { FUNCTABLE_CALL!(adler32)($check as u32, $buf, $len as usize) as c_ulong }
-    };
-}
-#[cfg(feature = "no_gzip")]
-macro_rules! UPDATE {
-    ($state:expr, $check:expr, $buf:expr, $len:expr) => {
-        FUNCTABLE_CALL!(adler32)($check as u32, $buf, $len as usize) as c_ulong
-    };
-}
-#[allow(unused_imports)]
-pub(crate) use UPDATE;
-
 /* check macros for header crc */
+#[cfg(not(feature = "no_gzip"))]
+macro_rules! CRC_DO1_B {
+    ($c:expr, $b:expr) => {
+        $c = crate::crc32_braid_tbl::crc_table[(($c ^ ($b) as u32) & 0xff) as usize] ^ ($c >> 8)
+    };
+}
+#[cfg(not(feature = "no_gzip"))]
+pub(crate) use CRC_DO1_B;
+
 #[cfg(not(feature = "no_gzip"))]
 macro_rules! CRC2 {
     ($check:expr, $word:expr) => {
-        let tmp: u16 = Z_U16_TO_LE!(($word) as u16);
-        $check = crc32($check as _, &raw const tmp as *const c_uchar, 2) as c_ulong;
+        let mut crc: u32 = !($check as u32);
+        CRC_DO1_B!(crc, $word);
+        CRC_DO1_B!(crc, ($word) >> 8);
+        $check = !crc as c_ulong;
     };
 }
 #[cfg(not(feature = "no_gzip"))]
@@ -137,8 +132,12 @@ pub(crate) use CRC2;
 #[cfg(not(feature = "no_gzip"))]
 macro_rules! CRC4 {
     ($check:expr, $word:expr) => {
-        let tmp: u32 = Z_U32_TO_LE!(($word) as u32);
-        $check = crc32($check as _, &raw const tmp as *const c_uchar, 4) as c_ulong;
+        let mut crc: u32 = !($check as u32);
+        CRC_DO1_B!(crc, $word);
+        CRC_DO1_B!(crc, ($word) >> 8);
+        CRC_DO1_B!(crc, ($word) >> 16);
+        CRC_DO1_B!(crc, ($word) >> 24);
+        $check = !crc as c_ulong;
     };
 }
 #[cfg(not(feature = "no_gzip"))]
