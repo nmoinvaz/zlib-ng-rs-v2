@@ -13,6 +13,8 @@ use crate::deflate_huff::deflate_huff;
 #[cfg(not(feature = "no_medium_strategy"))]
 use crate::deflate_medium::deflate_medium;
 use crate::deflate_p::{compress_func, flush_pending_inline, read_buf};
+#[cfg(not(feature = "no_gzip"))]
+use crate::arch_functions::crc32_small;
 use crate::functable::*;
 #[cfg(not(feature = "no_quick_strategy"))]
 use crate::deflate_quick::deflate_quick;
@@ -1396,8 +1398,8 @@ pub unsafe fn flush_pending(strm: *mut z_stream) {
 macro_rules! HCRC_UPDATE {
     ($strm:expr, $s:expr, $beg:expr) => {
         if (*(*$s).gzhead).hcrc != 0 && (*$s).pending > $beg {
-            (*$strm).adler = crc32((*$strm).adler as _, (*$s).pending_buf.add($beg as usize),
-                                   (*$s).pending - $beg) as _;
+            (*$strm).adler = crc32_small((*$strm).adler as u32, (*$s).pending_buf.add($beg as usize),
+                                         ((*$s).pending - $beg) as usize) as _;
         }
     };
 }
@@ -1532,7 +1534,7 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: i32) -> i32 {
                     put_short(s, (*(*s).gzhead).extra_len as u16);
                 }
                 if (*(*s).gzhead).hcrc != 0 {
-                    (*strm).adler = crc32((*strm).adler as _, (*s).pending_buf, (*s).pending) as _;
+                    (*strm).adler = crc32_small((*strm).adler as u32, (*s).pending_buf, (*s).pending as usize) as _;
                 }
                 (*s).gzindex = 0;
                 (*s).status = EXTRA_STATE;
