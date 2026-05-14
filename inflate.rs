@@ -9,7 +9,7 @@
  */
 
 #[cfg(not(feature = "no_gzip"))]
-use crate::crc32::crc32;
+use crate::arch_functions::crc32_small;
 use crate::functable::*;
 use crate::inffixed_tbl::*;
 use crate::inflate_p::*;
@@ -828,7 +828,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                             }
                         }
                         if (*state).flags & 0x0200 != 0 && (*state).wrap & 4 != 0 {
-                            (*state).check = crc32((*state).check as _, next, copy) as c_ulong;
+                            (*state).check = crc32_small((*state).check as u32, next, copy as usize) as c_ulong;
                         }
                         have -= copy;
                         next = next.add(copy as usize);
@@ -863,7 +863,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                         }
                     }
                     if (*state).flags & 0x0200 != 0 && (*state).wrap & 4 != 0 {
-                        (*state).check = crc32((*state).check as _, next, copy) as c_ulong;
+                        (*state).check = crc32_small((*state).check as u32, next, copy as usize) as c_ulong;
                     }
                     have -= copy;
                     next = next.add(copy as usize);
@@ -898,7 +898,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                         }
                     }
                     if (*state).flags & 0x0200 != 0 && (*state).wrap & 4 != 0 {
-                        (*state).check = crc32((*state).check as _, next, copy) as c_ulong;
+                        (*state).check = crc32_small((*state).check as u32, next, copy as usize) as c_ulong;
                     }
                     have -= copy;
                     next = next.add(copy as usize);
