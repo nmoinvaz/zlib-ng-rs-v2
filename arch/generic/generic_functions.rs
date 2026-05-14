@@ -15,6 +15,9 @@ pub type crc32_func = unsafe fn(crc: u32, buf: *const u8, len: usize) -> u32;
 pub type crc32_copy_func = unsafe fn(crc: u32, dst: *mut u8, src: *const u8, len: usize) -> u32;
 pub type slide_hash_func = unsafe fn(s: *mut deflate_state);
 
+#[allow(unused_imports)]
+pub use crate::crc32::crc32_small;
+
 pub use crate::adler32_c::{adler32_c, adler32_copy_c};
 
 pub use crate::chunkset_c::chunkmemset_safe_c;
