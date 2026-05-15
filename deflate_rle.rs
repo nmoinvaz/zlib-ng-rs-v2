@@ -33,18 +33,18 @@ pub unsafe fn deflate_rle(s: *mut deflate_state, flush: c_int) -> block_state {
          * at the end of the input file. We need STD_MAX_MATCH bytes
          * for the longest run, plus one for the unrolled loop.
          */
-        if (*s).lookahead <= STD_MAX_MATCH {
+        if UNLIKELY((*s).lookahead <= STD_MAX_MATCH) {
             fill_window(s);
-            if (*s).lookahead <= STD_MAX_MATCH && flush == Z_NO_FLUSH {
+            if UNLIKELY((*s).lookahead <= STD_MAX_MATCH && flush == Z_NO_FLUSH) {
                 return need_more;
             }
-            if (*s).lookahead == 0 {
+            if UNLIKELY((*s).lookahead == 0) {
                 break; /* flush the current block */
             }
         }
 
         /* See how many times the previous byte repeats */
-        if (*s).lookahead >= STD_MIN_MATCH && (*s).strstart > 0 {
+        if LIKELY((*s).lookahead >= STD_MIN_MATCH && (*s).strstart > 0) {
             scan = window.add((*s).strstart as usize - 1);
             if *scan == *scan.add(1) && *scan.add(1) == *scan.add(2) {
                 match_len = compare256_rle(scan, scan.add(3)) + 2;
