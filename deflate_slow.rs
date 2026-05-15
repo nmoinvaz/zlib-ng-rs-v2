@@ -40,7 +40,7 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
          * for the next match, plus WANT_MIN_MATCH bytes to insert the
          * string following the next match.
          */
-        if (*s).lookahead < MIN_LOOKAHEAD {
+        if UNLIKELY((*s).lookahead < MIN_LOOKAHEAD) {
             fill_window(s);
             if UNLIKELY((*s).lookahead < MIN_LOOKAHEAD && flush == Z_NO_FLUSH) {
                 return need_more;

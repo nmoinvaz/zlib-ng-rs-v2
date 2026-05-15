@@ -34,7 +34,7 @@ pub unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
          * for the next match, plus WANT_MIN_MATCH bytes to insert the
          * string following the next match.
          */
-        if (*s).lookahead < MIN_LOOKAHEAD {
+        if UNLIKELY((*s).lookahead < MIN_LOOKAHEAD) {
             fill_window(s);
             if UNLIKELY((*s).lookahead < MIN_LOOKAHEAD && flush == Z_NO_FLUSH) {
                 return need_more;
@@ -47,7 +47,7 @@ pub unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
         /* Insert the string window[strstart .. strstart+2] in the
          * dictionary, and set hash_head to the head of the hash chain:
          */
-        if (*s).lookahead >= WANT_MIN_MATCH {
+        if LIKELY((*s).lookahead >= WANT_MIN_MATCH) {
             let str_val: u32 = Z_U32_FROM_LE!(zng_memread_4(window.add((*s).strstart as usize)));
             let hash_head: u32 = quick_insert_value(s, (*s).strstart, str_val);
             let dist: i64 = (*s).strstart as i64 - hash_head as i64;
