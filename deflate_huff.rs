@@ -21,9 +21,9 @@ pub unsafe fn deflate_huff(s: *mut deflate_state, flush: c_int) -> block_state {
 
     loop {
         /* Make sure that we have a literal to write. */
-        if (*s).lookahead == 0 {
+        if UNLIKELY((*s).lookahead == 0) {
             fill_window(s);
-            if (*s).lookahead == 0 {
+            if UNLIKELY((*s).lookahead == 0) {
                 if flush == Z_NO_FLUSH {
                     return need_more;
                 }
