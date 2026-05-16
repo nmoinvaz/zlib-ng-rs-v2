@@ -72,36 +72,3 @@ pub const native: native_s = native_s {
     longest_match_roll: longest_match_roll_c,
     compare256: compare256_c,
 };
-
-/* Takes the generic functions where they are compiled as a fallback, even over native ones. */
-#[cfg(feature = "disable_runtime_cpu_detection")]
-pub const fn native_fallbacks(mut ft: native_s) -> native_s {
-    use crate::arch_functions::*;
-    if ADLER32_FALLBACK {
-        ft.adler32 = adler32_c;
-        ft.adler32_copy = adler32_copy_c;
-    }
-    if CHUNKSET_FALLBACK {
-        ft.chunkmemset_safe = chunkmemset_safe_c;
-        ft.inflate_fast = inflate_fast_c;
-    }
-    if COMPARE256_FALLBACK {
-        ft.compare256 = compare256_c;
-        ft.longest_match = longest_match_c;
-        ft.longest_match_roll = longest_match_roll_c;
-    }
-    #[cfg(not(feature = "without_chorba"))]
-    if CRC32_CHORBA_FALLBACK {
-        ft.crc32 = crc32_chorba;
-        ft.crc32_copy = crc32_copy_chorba;
-    }
-    #[cfg(feature = "without_chorba")]
-    if CRC32_BRAID_FALLBACK {
-        ft.crc32 = crc32_braid;
-        ft.crc32_copy = crc32_copy_braid;
-    }
-    if SLIDE_HASH_FALLBACK {
-        ft.slide_hash = slide_hash_c;
-    }
-    ft
-}
