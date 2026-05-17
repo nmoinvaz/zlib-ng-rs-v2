@@ -37,6 +37,7 @@ unsafe fn crc32_clmul_impl(crc: u64, buf: *const u8, mut len: u64) -> u32 {
     let mut buf64: *const u64 = buf as *const u64;
     let mut low: u64 = buf64.read_unaligned() ^ crc;
     let mut high: u64 = buf64.add(1).read_unaligned();
+    let (fold_t3, fold_t2, combined, reduced_low, mut barrett, r#final): (u64, u64, u64, u64, u64, u64);
 
     if len >= 16 {
         len -= 16;
@@ -62,19 +63,19 @@ unsafe fn crc32_clmul_impl(crc: u64, buf: *const u8, mut len: u64) -> u32 {
     }
 
     // Fold the 128-bit result into 64 bits
-    let fold_t3: u64 = clmulh(low, CONSTANT_R4);
-    let fold_t2: u64 = clmul(low, CONSTANT_R4);
+    fold_t3 = clmulh(low, CONSTANT_R4);
+    fold_t2 = clmul(low, CONSTANT_R4);
     low = high ^ fold_t2;
     high = fold_t3;
 
     // Combine the low and high parts and perform polynomial reduction
-    let combined: u64 = (low >> 32) | ((high & MASK32) << 32);
-    let reduced_low: u64 = clmul(low & MASK32, CONSTANT_R5) ^ combined;
+    combined = (low >> 32) | ((high & MASK32) << 32);
+    reduced_low = clmul(low & MASK32, CONSTANT_R5) ^ combined;
 
     // Barrett reduction step
-    let mut barrett: u64 = clmul(reduced_low & MASK32, CONSTANT_RU) & MASK32;
+    barrett = clmul(reduced_low & MASK32, CONSTANT_RU) & MASK32;
     barrett = clmul(barrett, CRCPOLY_TRUE_LE_FULL);
-    let r#final: u64 = barrett ^ reduced_low;
+    r#final = barrett ^ reduced_low;
 
     // Return the high 32 bits as the final CRC
     (r#final >> 32) as u32
