@@ -18,8 +18,6 @@ macro_rules! CHECK_ERR {
     };
 }
 
-static mut data: *const u8 = std::ptr::null();
-static mut dataLen: usize = 0;
 static zalloc: alloc_func = None;
 static zfree: free_func = None;
 static mut diff: c_uint = 0;
@@ -125,8 +123,6 @@ pub unsafe extern "C" fn LLVMFuzzerTestOneInput(d: *const u8, size: usize) -> c_
         return 0;
     }
 
-    data = d;
-    dataLen = size;
     let mut compr: Vec<c_uchar> = vec![0; comprLen];
     let mut uncompr: Vec<c_uchar> = vec![0; uncomprLen];
 
