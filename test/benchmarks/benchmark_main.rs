@@ -207,6 +207,12 @@ fn main() {
             repetitions = n.parse().unwrap_or(1);
         } else if let Some(secs) = arg.strip_prefix("--benchmark_cooldown=") {
             cooldown_secs = secs.parse().unwrap_or(0);
+        } else if arg == "--help" {
+            println!("benchmark [--benchmark_filter=<text>]");
+        println!("          [--benchmark_min_time=<seconds>]");
+            println!("          [--benchmark_repetitions=<n>]");
+            println!("          [--benchmark_cooldown=<seconds>]");
+            return;
         }
     }
 
