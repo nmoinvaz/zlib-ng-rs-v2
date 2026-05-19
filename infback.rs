@@ -503,7 +503,6 @@ pub unsafe extern "C" fn inflateBack(
                     (*state).offset += BITS!((*state).extra) as c_uint;
                     DROPBITS!((*state).extra);
                 }
-                #[cfg(feature = "inflate_strict")]
                 if (*state).offset > (*state).wsize - (if (*state).whave < (*state).wsize { left } else { 0 }) {
                     SET_BAD!(state, strm, c"invalid distance too far back");
                     continue;
