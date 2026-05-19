@@ -893,7 +893,6 @@ pub unsafe extern "C" fn deflateInit2(
     (*s).status = INIT_STATE; /* to pass state test in deflateReset() */
 
     (*s).wrap = wrap;
-    (*s).gzhead = core::ptr::null_mut();
     (*s).w_size = 1 << windowBits;
 
     (*s).high_water = 0; /* nothing written to s->window yet */
@@ -1151,6 +1150,8 @@ pub unsafe extern "C" fn deflateResetKeep(strm: *mut z_stream) -> i32 {
         (*strm).adler = ADLER32_INITIAL_VALUE as _;
     }
     (*s).last_flush = -2;
+
+    (*s).gzhead = core::ptr::null_mut(); /* reset the gzip header */
 
     zng_tr_init(s);
 
