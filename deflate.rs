@@ -1663,17 +1663,17 @@ pub unsafe extern "C" fn deflate(strm: *mut z_stream, flush: i32) -> i32 {
         (flush != Z_NO_FLUSH && (*s).status != FINISH_STATE) {
         let mut bstate: block_state = need_more;
 
-        bstate = if DEFLATE_HOOK!(strm, flush, &mut bstate) { /* hook for IBM Z DFLTCC */
-            bstate
-        } else if (*s).level == 0 {
-            deflate_stored(s, flush)
-        } else if (*s).strategy == Z_HUFFMAN_ONLY {
-            deflate_huff(s, flush)
-        } else if (*s).strategy == Z_RLE {
-            deflate_rle(s, flush)
-        } else {
-            (configuration_table[(*s).level as usize].func)(s, flush)
-        };
+        if !DEFLATE_HOOK!(strm, flush, &mut bstate) { /* hook for IBM Z DFLTCC */
+            bstate = if (*s).level == 0 {
+                deflate_stored(s, flush)
+            } else if (*s).strategy == Z_HUFFMAN_ONLY {
+                deflate_huff(s, flush)
+            } else if (*s).strategy == Z_RLE {
+                deflate_rle(s, flush)
+            } else {
+                (configuration_table[(*s).level as usize].func)(s, flush)
+            };
+        }
 
         if bstate == finish_started || bstate == finish_done {
             (*s).status = FINISH_STATE;
