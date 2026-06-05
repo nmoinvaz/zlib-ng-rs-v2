@@ -75,8 +75,8 @@ unsafe fn gz_reset(state: *mut gz_state) {
 
 /* Allocate in/out buffers for gzFile */
 pub unsafe fn gz_buffer_alloc(state: *mut gz_state) -> c_int {
-    let want: c_int = (*state).want as c_int;
-    let (mut in_size, mut out_size): (c_int, c_int) = (want, want);
+    let want: usize = (*state).want as usize;
+    let (mut in_size, mut out_size): (usize, usize) = (want, want);
 
     if (*state).mode == GZ_WRITE {
         in_size = want * 2; // double input buffer for compression (ref: gzprintf)
@@ -87,10 +87,18 @@ pub unsafe fn gz_buffer_alloc(state: *mut gz_state) -> c_int {
         out_size = want * 2; // double output buffer for decompression
     }
 
+    /* the total here reaches 3 * want, but gzbuffer only guarantees 2 * want
+       fits in an unsigned, and zng_alloc_aligned takes an unsigned size; bail
+       out rather than truncate the request into an undersized allocation */
+    if in_size > c_uint::MAX as usize - out_size {
+        gz_error(state, Z_MEM_ERROR, c"out of memory".as_ptr());
+        return -1;
+    }
+
     (*state).buffers = zng_alloc_aligned((in_size + out_size) as c_uint, 64) as *mut c_uchar;
     (*state).r#in = (*state).buffers;
     if out_size != 0 {
-        (*state).out = (*state).buffers.wrapping_offset(in_size as isize); // Outbuffer goes after inbuffer
+        (*state).out = (*state).buffers.wrapping_add(in_size); // Outbuffer goes after inbuffer
     }
 
     /* Return error if memory allocation failed */
