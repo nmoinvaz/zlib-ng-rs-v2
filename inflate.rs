@@ -115,7 +115,7 @@ pub struct inflate_state {
     pub back: c_int,            /* bits back of last unprocessed length/lit */
 
         /* sliding window */
-    pub wbits: c_uint,          /* log base 2 of requested window size */
+    pub wbits: c_uint,          /* current log base 2 of window size */
     pub wsize: u32,             /* window size or zero if not using window */
     pub wbufsize: u32,          /* real size of the allocated window buffer, including padding */
     pub whave: u32,             /* valid bytes in the window */
@@ -147,6 +147,7 @@ pub struct inflate_state {
     pub codes: [code; ENOUGH],  /* space for code tables */
 
     pub alloc_bufs: *mut inflate_allocs, /* struct for handling memory allocations */
+    pub reqbits: c_uint,        /* requested log base 2 of window size */
 
     #[cfg(feature = "inflate_strict")]
     pub dmax: c_uint,           /* zlib header max distance (inflate_strict) */
@@ -255,6 +256,7 @@ pub unsafe extern "C" fn inflateReset(strm: *mut z_stream) -> i32 {
         return Z_STREAM_ERROR;
     }
     state = (*strm).state as *mut inflate_state;
+    (*state).wbits = (*state).reqbits;
     (*state).wsize = 0;
     (*state).whave = 0;
     (*state).wnext = 0;
@@ -296,6 +298,7 @@ pub unsafe extern "C" fn inflateReset2(strm: *mut z_stream, mut windowBits: i32)
     /* update state and reset the rest of it */
     (*state).wrap = wrap;
     (*state).wbits = windowBits as c_uint;
+    (*state).reqbits = (*state).wbits;
     inflateReset(strm)
 }
 
