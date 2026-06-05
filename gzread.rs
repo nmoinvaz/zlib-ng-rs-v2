@@ -335,6 +335,8 @@ unsafe fn gz_skip(state: *mut gz_state) -> c_int {
             if (*state).how == GZIP && (*state).err == Z_OK {
                 gz_error(state, Z_BUF_ERROR, c"unexpected end of file".as_ptr());
             }
+            (*state).skip = 0;
+            (*state).past = 1;
             break;
         } else {
             /* need more data to skip -- load up output buffer */
