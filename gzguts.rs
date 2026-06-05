@@ -121,6 +121,7 @@ pub const O_LARGEFILE: c_int = if cfg!(all(any(target_os = "linux", target_os = 
     0
 };
 
+pub const FD_CLOEXEC: c_int = 1;
 pub const F_GETFD: c_int = 1;
 pub const F_SETFD: c_int = 2;
 pub const F_GETFL: c_int = 3;
