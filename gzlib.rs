@@ -240,7 +240,7 @@ unsafe fn gz_open(path: *const c_void, fd: c_int, mut mode: *const c_char) -> gz
         }
         #[cfg(not(windows))]
         if oflag & O_CLOEXEC != 0 {
-            fcntl(fd, F_SETFD, fcntl(fd, F_GETFD) | O_CLOEXEC);
+            fcntl(fd, F_SETFD, fcntl(fd, F_GETFD) | FD_CLOEXEC);
         }
         (*state).fd = fd;
     } else {
