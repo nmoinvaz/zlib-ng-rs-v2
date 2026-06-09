@@ -1,13 +1,13 @@
 macro(configure_util_executable target)
     set_target_properties(${target} PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR})
-    if(NOT WITH_GZFILEOP)
-        target_link_options(${target} PRIVATE "--cfg=feature=\"with_gzfileop\"")
-    endif()
 endmacro()
 
 # minigzip
 add_executable(minigzip minigzip.rs)
 configure_util_executable(minigzip)
+if(NOT WITH_GZFILEOP)
+    target_link_options(minigzip PRIVATE "--cfg=feature=\"with_gzfileop\"")
+endif()
 target_link_libraries(minigzip zlibcrate)
 set(MINIGZIP_COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:minigzip> PARENT_SCOPE)
 
@@ -37,8 +37,5 @@ set(MAKECRCT_COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:makecrct> PA
 
 # Install minigzip and minideflate
 if(INSTALL_UTILS)
-    install(TARGETS minigzip minideflate
-        RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}"
-        ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
-        LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}")
+    install(TARGETS minigzip minideflate RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
 endif()
