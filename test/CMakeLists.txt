@@ -14,23 +14,6 @@ configure_test_executable(example)
 target_link_libraries(example zlibcrate)
 add_test(NAME example COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:example>)
 
-add_executable(minigzip minigzip.rs)
-configure_test_executable(minigzip)
-target_link_libraries(minigzip zlibcrate)
-set(MINIGZIP_COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:minigzip>)
-
-add_executable(minideflate minideflate.rs)
-configure_test_executable(minideflate)
-target_link_libraries(minideflate zlibcrate)
-set(MINIDEFLATE_COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:minideflate>)
-
-if(INSTALL_UTILS)
-    install(TARGETS minigzip minideflate
-        RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}"
-        ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
-        LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}")
-endif()
-
 add_executable(switchlevels switchlevels.rs)
 configure_test_executable(switchlevels)
 target_link_libraries(switchlevels zlibcrate)
