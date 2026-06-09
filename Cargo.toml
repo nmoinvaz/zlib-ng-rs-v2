@@ -91,17 +91,17 @@ required-features = ["with_fuzzers", "with_gzfileop"]
 
 [[bin]]
 name = "makefixed"
-path = "tools/makefixed.rs"
+path = "utils/makefixed.rs"
 test = false
 
 [[bin]]
 name = "maketrees"
-path = "tools/maketrees.rs"
+path = "utils/maketrees.rs"
 test = false
 
 [[bin]]
 name = "makecrct"
-path = "tools/makecrct.rs"
+path = "utils/makecrct.rs"
 test = false
 
 [[test]]
