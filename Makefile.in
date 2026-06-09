@@ -273,21 +273,21 @@ ifneq ($(STRIP),)
 	$(STRIP) $@
 endif
 
-makefixed$(EXE): $(SRCDIR)/tools/makefixed.rs $(STATICLIB)
+makefixed$(EXE): $(SRCDIR)/utils/makefixed.rs $(STATICLIB)
 	$(CARGO) build $(CARGOFLAGS) --bin makefixed
 	cp $(TARGET)/$@ $@
 ifneq ($(STRIP),)
 	$(STRIP) $@
 endif
 
-maketrees$(EXE): $(SRCDIR)/tools/maketrees.rs $(STATICLIB)
+maketrees$(EXE): $(SRCDIR)/utils/maketrees.rs $(STATICLIB)
 	$(CARGO) build $(CARGOFLAGS) --bin maketrees
 	cp $(TARGET)/$@ $@
 ifneq ($(STRIP),)
 	$(STRIP) $@
 endif
 
-makecrct$(EXE): $(SRCDIR)/tools/makecrct.rs $(STATICLIB)
+makecrct$(EXE): $(SRCDIR)/utils/makecrct.rs $(STATICLIB)
 	$(CARGO) build $(CARGOFLAGS) --bin makecrct
 	cp $(TARGET)/$@ $@
 ifneq ($(STRIP),)
