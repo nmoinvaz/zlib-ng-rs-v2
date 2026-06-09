@@ -23,13 +23,13 @@ required-features = ["with_gzfileop"]
 
 [[bin]]
 name = "minigzip"
-path = "test/minigzip.rs"
+path = "utils/minigzip.rs"
 test = false
 required-features = ["with_gzfileop"]
 
 [[bin]]
 name = "minideflate"
-path = "test/minideflate.rs"
+path = "utils/minideflate.rs"
 test = false
 
 [[bin]]

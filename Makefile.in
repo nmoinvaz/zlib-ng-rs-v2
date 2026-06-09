@@ -263,7 +263,7 @@ ifneq ($(STRIP),)
 	$(STRIP) $@
 endif
 
-minigzip$(EXE): $(SRCDIR)/test/minigzip.rs $(STATICLIB)
+minigzip$(EXE): $(SRCDIR)/utils/minigzip.rs $(STATICLIB)
 	$(CARGO) build $(CARGOFLAGS) --features with_gzfileop --bin minigzip
 	cp $(TARGET)/$@ $@
 ifneq ($(STRIP),)
