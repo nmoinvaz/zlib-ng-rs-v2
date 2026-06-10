@@ -47,7 +47,8 @@ unsafe fn fwrite(buf: *const u8, size: usize, file: &mut dyn Write) {
 }
 
 /* Default read/write i/o buffer size based on GZBUFSIZE */
-const BUFSIZE: i32 = 131072;
+/* CVE2018-* checks fail if buffer is not at least 48K */
+const GZBUFSIZE: i32 = 131072;
 
 /* ===========================================================================
  * deflate() using specialized parameters
@@ -185,7 +186,7 @@ unsafe fn inflate_params(fin: &mut dyn Read, fout: &mut dyn Write, read_buf_size
 
             /* Ignore Z_BUF_ERROR if we are finishing and read buffer size is
              * purposefully limited */
-            if flush == Z_FINISH && err == Z_BUF_ERROR && read_buf_size != BUFSIZE {
+            if flush == Z_FINISH && err == Z_BUF_ERROR && read_buf_size != GZBUFSIZE {
                 err = Z_OK;
             }
 
@@ -263,8 +264,8 @@ fn main() {
     let mut window_bits: i32 = i32::MAX;
     let mut strategy: i32 = Z_DEFAULT_STRATEGY;
     let mut level: i32 = Z_DEFAULT_COMPRESSION;
-    let mut read_buf_size: i32 = BUFSIZE;
-    let mut write_buf_size: i32 = BUFSIZE;
+    let mut read_buf_size: i32 = GZBUFSIZE;
+    let mut write_buf_size: i32 = GZBUFSIZE;
     let mut flush: i32 = Z_NO_FLUSH;
     let mut copyout = false;
     let mut uncompr = false;
