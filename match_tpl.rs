@@ -59,7 +59,7 @@ macro_rules! match_tpl {
             Assert!(STD_MAX_MATCH == 258, c"Code too clever");
 
             best_len = if (*s).prev_length != 0 { (*s).prev_length } else { STD_MIN_MATCH - 1 };
-            if best_len >= lookahead {
+            if UNLIKELY(best_len >= lookahead) {
                 return lookahead;
             }
 
@@ -67,7 +67,7 @@ macro_rules! match_tpl {
              * to find the next best match length.
              */
             offset = best_len - 1;
-            if best_len as usize >= size_of::<u32>() {
+            if UNLIKELY(best_len as usize >= size_of::<u32>()) {
                 offset -= 2;
                 if best_len as usize >= size_of::<u64>() {
                     offset -= 4;
@@ -80,7 +80,7 @@ macro_rules! match_tpl {
             mbase_end = mbase_start.wrapping_add(offset as usize);
 
             /* Do not waste too much time if we already have a good match */
-            if best_len >= (*s).good_match {
+            if UNLIKELY(best_len >= (*s).good_match) {
                 chain_length >>= 2;
             }
 
@@ -107,7 +107,7 @@ macro_rules! match_tpl {
                     hash = $crate::insert_string_p::update_hash_roll(hash, *scan.add(i as usize) as u32);
                     /* If we're starting with best_len >= 3, we can use offset search. */
                     pos = *head.add(hash as usize) as u32;
-                    if pos < cur_match {
+                    if UNLIKELY(pos < cur_match) {
                         match_offset = i - 2;
                         cur_match = pos;
                     }
@@ -115,7 +115,7 @@ macro_rules! match_tpl {
 
                 /* Update offset-dependent variables */
                 limit = limit_base + match_offset;
-                if cur_match <= limit {
+                if UNLIKELY(cur_match <= limit) {
                     return best_len;
                 }
                 mbase_start = mbase_start.wrapping_sub(match_offset as usize);
@@ -124,7 +124,7 @@ macro_rules! match_tpl {
             early_exit = !$LONGEST_MATCH_ROLL && (*s).level < EARLY_EXIT_TRIGGER_LEVEL;
             Assert!(strstart <= (*s).window_size - MIN_LOOKAHEAD, c"need lookahead");
             loop {
-                if cur_match >= strstart {
+                if UNLIKELY(cur_match >= strstart) {
                     break;
                 }
 
@@ -170,17 +170,17 @@ macro_rules! match_tpl {
                     /* Do not look for better matches if the current match reaches
                      * or exceeds the end of the input.
                      */
-                    if len >= lookahead {
+                    if UNLIKELY(len >= lookahead) {
                         return lookahead;
                     }
-                    if len >= nice_match {
+                    if UNLIKELY(len >= nice_match) {
                         return len;
                     }
 
                     best_len = len;
 
                     offset = best_len - 1;
-                    if best_len as usize >= size_of::<u32>() {
+                    if LIKELY(best_len as usize >= size_of::<u32>()) {
                         offset -= 2;
                         if best_len as usize >= size_of::<u64>() {
                             offset -= 4;
@@ -201,9 +201,9 @@ macro_rules! match_tpl {
                         next_pos = cur_match;
                         for i in 0..=len - STD_MIN_MATCH {
                             pos = *prev.add(((cur_match + i) & wmask) as usize) as u32;
-                            if pos < next_pos {
+                            if UNLIKELY(pos < next_pos) {
                                 /* Hash chain is more distant, use it */
-                                if pos <= limit_base + i {
+                                if UNLIKELY(pos <= limit_base + i) {
                                     return best_len;
                                 }
                                 next_pos = pos;
@@ -220,13 +220,12 @@ macro_rules! match_tpl {
                          */
                         scan_endstr = scan.add(len as usize).sub(STD_MIN_MATCH as usize - 1);
 
-                        // use update_hash_roll for deflate_slow
                         hash = $crate::insert_string_p::update_hash_roll(0, *scan_endstr as u32);
                         hash = $crate::insert_string_p::update_hash_roll(hash, *scan_endstr.add(1) as u32);
                         hash = $crate::insert_string_p::update_hash_roll(hash, *scan_endstr.add(2) as u32);
 
                         pos = *head.add(hash as usize) as u32;
-                        if pos < cur_match {
+                        if UNLIKELY(pos < cur_match) {
                             match_offset = len - (STD_MIN_MATCH - 1);
                             if pos <= limit_base + match_offset {
                                 return best_len;
