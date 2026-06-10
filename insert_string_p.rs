@@ -16,12 +16,6 @@ use core::ffi::{c_uchar, c_uint};
  *    previous key instead of complete recalculation each time.
  */
 #[inline(always)]
-pub unsafe fn update_hash(mut h: u32, val: u32) -> u32 {
-    h = val.wrapping_mul(2654435761) >> 16;
-    h & HASH_MASK
-}
-
-#[inline(always)]
 pub unsafe fn update_hash_roll(mut h: u32, val: u32) -> u32 {
     h = (h << 5) ^ val as u8 as u32;
     h & (32768 - 1)
@@ -37,21 +31,6 @@ pub unsafe fn quick_insert_value(s: *mut deflate_state, str: u32, val: u32) -> u
     let (h, head): (u32, u32);
 
     h = (val.wrapping_mul(2654435761) >> 16) & HASH_MASK;
-
-    head = *(*s).head.add(h as usize) as u32;
-    if LIKELY(head != str) {
-        *(*s).prev.add((str & W_MASK!(s)) as usize) = head as Pos;
-        *(*s).head.add(h as usize) = str as Pos;
-    }
-    head
-}
-
-#[inline(always)]
-pub unsafe fn quick_insert_value_roll(s: *mut deflate_state, str: u32, val: u32) -> u32 {
-    let (h, head): (u32, u32);
-
-    h = (((*s).ins_h << 5) ^ val as u8 as u32) & (32768 - 1);
-    (*s).ins_h = h;
 
     head = *(*s).head.add(h as usize) as u32;
     if LIKELY(head != str) {
