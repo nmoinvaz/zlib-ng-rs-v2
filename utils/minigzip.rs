@@ -47,8 +47,8 @@ use std::io::Read as Input;
 const GZ_SUFFIX: &CStr = c".gz";
 const SUFFIX_LEN: usize = GZ_SUFFIX.count_bytes();
 
-const BUFLEN: usize = 16384;       /* read buffer size */
-const BUFLENW: usize = BUFLEN * 3; /* write buffer size */
+/* CVE2018-* checks fail if buffer is not at least 48K */
+const GZBUFSIZE: usize = 131072;
 const MAX_NAME_LEN: usize = 1024;
 
 static prog: OnceLock<String> = OnceLock::new();
@@ -148,7 +148,7 @@ unsafe fn gz_compress(mut r#in: impl Input, out: gzFile) {
             return;
         }
     }
-    buf = vec![0; BUFLEN];
+    buf = vec![0; GZBUFSIZE];
     loop {
         len = match r#in.read(&mut buf) {
             Ok(len) => len,
@@ -176,7 +176,7 @@ unsafe fn gz_compress(mut r#in: impl Input, out: gzFile) {
  * Uncompress input to output then close both files.
  */
 unsafe fn gz_uncompress(r#in: gzFile, mut out: impl Write) {
-    let mut buf: Vec<c_uchar> = vec![0; BUFLENW];
+    let mut buf: Vec<c_uchar> = vec![0; GZBUFSIZE];
     let mut len: c_int;
 
     loop {
