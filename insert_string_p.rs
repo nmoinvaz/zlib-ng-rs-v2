@@ -34,32 +34,29 @@ pub unsafe fn update_hash_roll(mut h: u32, val: u32) -> u32 {
  */
 #[inline(always)]
 pub unsafe fn quick_insert_value(s: *mut deflate_state, str: u32, val: u32) -> u32 {
-    let (mut h, hm, head): (u32, u32, u32);
+    let (h, head): (u32, u32);
 
-    h = val.wrapping_mul(2654435761) >> 16;
-    h &= HASH_MASK;
-    hm = h;
+    h = (val.wrapping_mul(2654435761) >> 16) & HASH_MASK;
 
-    head = *(*s).head.add(hm as usize) as u32;
+    head = *(*s).head.add(h as usize) as u32;
     if LIKELY(head != str) {
         *(*s).prev.add((str & W_MASK!(s)) as usize) = head as Pos;
-        *(*s).head.add(hm as usize) = str as Pos;
+        *(*s).head.add(h as usize) = str as Pos;
     }
     head
 }
 
 #[inline(always)]
 pub unsafe fn quick_insert_value_roll(s: *mut deflate_state, str: u32, val: u32) -> u32 {
-    let (hm, head): (u32, u32);
+    let (h, head): (u32, u32);
 
-    (*s).ins_h = ((*s).ins_h << 5) ^ val as u8 as u32;
-    (*s).ins_h &= 32768 - 1;
-    hm = (*s).ins_h;
+    h = (((*s).ins_h << 5) ^ val as u8 as u32) & (32768 - 1);
+    (*s).ins_h = h;
 
-    head = *(*s).head.add(hm as usize) as u32;
+    head = *(*s).head.add(h as usize) as u32;
     if LIKELY(head != str) {
         *(*s).prev.add((str & W_MASK!(s)) as usize) = head as Pos;
-        *(*s).head.add(hm as usize) = str as Pos;
+        *(*s).head.add(h as usize) = str as Pos;
     }
     head
 }
@@ -73,17 +70,15 @@ pub unsafe fn quick_insert_value_roll(s: *mut deflate_state, str: u32, val: u32)
 pub unsafe fn quick_insert_string(s: *mut deflate_state, window: *mut c_uchar, str: u32) -> u32 {
     let strstart: *mut u8 = window.add(str as usize);
     let val: u32;
-    let (mut h, hm, head): (u32, u32, u32);
+    let (h, head): (u32, u32);
 
     val = Z_U32_FROM_LE!(zng_memread_4(strstart));
-    h = val.wrapping_mul(2654435761) >> 16;
-    h &= HASH_MASK;
-    hm = h;
+    h = (val.wrapping_mul(2654435761) >> 16) & HASH_MASK;
 
-    head = *(*s).head.add(hm as usize) as u32;
+    head = *(*s).head.add(h as usize) as u32;
     if LIKELY(head != str) {
         *(*s).prev.add((str & W_MASK!(s)) as usize) = head as Pos;
-        *(*s).head.add(hm as usize) = str as Pos;
+        *(*s).head.add(h as usize) = str as Pos;
     }
     head
 }
@@ -92,17 +87,16 @@ pub unsafe fn quick_insert_string(s: *mut deflate_state, window: *mut c_uchar, s
 pub unsafe fn quick_insert_string_roll(s: *mut deflate_state, window: *mut c_uchar, str: u32) -> u32 {
     let strstart: *mut u8 = window.add(str as usize + STD_MIN_MATCH as usize - 1);
     let val: u32;
-    let (hm, head): (u32, u32);
+    let (h, head): (u32, u32);
 
     val = *strstart as u32;
-    (*s).ins_h = ((*s).ins_h << 5) ^ val as u8 as u32;
-    (*s).ins_h &= 32768 - 1;
-    hm = (*s).ins_h;
+    h = (((*s).ins_h << 5) ^ val as u8 as u32) & (32768 - 1);
+    (*s).ins_h = h;
 
-    head = *(*s).head.add(hm as usize) as u32;
+    head = *(*s).head.add(h as usize) as u32;
     if LIKELY(head != str) {
         *(*s).prev.add((str & W_MASK!(s)) as usize) = head as Pos;
-        *(*s).head.add(hm as usize) = str as Pos;
+        *(*s).head.add(h as usize) = str as Pos;
     }
     head
 }
@@ -128,17 +122,15 @@ pub unsafe fn insert_string_static(s: *mut deflate_state, window: *mut c_uchar, 
     let mut idx: u32 = str;
     while strstart < strend {
         let val: u32;
-        let (mut h, hm, head): (u32, u32, u32);
+        let (h, head): (u32, u32);
 
         val = Z_U32_FROM_LE!(zng_memread_4(strstart));
-        h = val.wrapping_mul(2654435761) >> 16;
-        h &= HASH_MASK;
-        hm = h;
+        h = (val.wrapping_mul(2654435761) >> 16) & HASH_MASK;
 
-        head = *headp.add(hm as usize) as u32;
+        head = *headp.add(h as usize) as u32;
         if LIKELY(head != idx) {
             *prevp.add((idx & w_mask) as usize) = head as Pos;
-            *headp.add(hm as usize) = idx as Pos;
+            *headp.add(h as usize) = idx as Pos;
         }
         idx += 1;
         strstart = strstart.add(1);
@@ -153,24 +145,24 @@ pub unsafe fn insert_string_roll_static(s: *mut deflate_state, window: *mut c_uc
     /* Local pointers to avoid indirection */
     let headp: *mut Pos = (*s).head;
     let prevp: *mut Pos = (*s).prev;
+    let mut h: u32 = (*s).ins_h;
     let w_mask: c_uint = W_MASK!(s);
 
     let mut idx: u32 = str;
     while strstart < strend {
         let val: u32;
-        let (hm, head): (u32, u32);
+        let head: u32;
 
         val = *strstart as u32;
-        (*s).ins_h = ((*s).ins_h << 5) ^ val as u8 as u32;
-        (*s).ins_h &= 32768 - 1;
-        hm = (*s).ins_h;
+        h = ((h << 5) ^ val as u8 as u32) & (32768 - 1);
 
-        head = *headp.add(hm as usize) as u32;
+        head = *headp.add(h as usize) as u32;
         if LIKELY(head != idx) {
             *prevp.add((idx & w_mask) as usize) = head as Pos;
-            *headp.add(hm as usize) = idx as Pos;
+            *headp.add(h as usize) = idx as Pos;
         }
         idx += 1;
         strstart = strstart.add(1);
     }
+    (*s).ins_h = h;
 }
