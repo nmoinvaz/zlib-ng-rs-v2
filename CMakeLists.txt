@@ -723,7 +723,6 @@ set(ZLIB_PRIVATE_HDRS
     inffixed_tbl.rs
     inflate_p.rs
     insert_string_p.rs
-    insert_string_tpl.rs
     match_tpl.rs
     trees_emit.rs
     trees_tbl.rs

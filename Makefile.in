@@ -168,7 +168,6 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	inftrees.rs \
 	insert_string.rs \
 	insert_string_p.rs \
-	insert_string_tpl.rs \
 	match_tpl.rs \
 	arch/power/power_features.rs \
 	arch/power/power_functions.rs \
