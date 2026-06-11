@@ -9,6 +9,17 @@ use crate::zmemory::*;
 use crate::zutil::*;
 use core::ffi::{c_uchar, c_uint};
 
+macro_rules! UPDATE_HASH_INT {
+    ($h:ident, $val:expr) => {
+        $h = ($val.wrapping_mul(2654435761) >> 16) & HASH_MASK
+    };
+}
+macro_rules! UPDATE_HASH_ROLL {
+    ($h:ident, $val:expr) => {
+        $h = (($h << 5) ^ $val as u8 as u32) & (32768 - 1)
+    };
+}
+
 /* ===========================================================================
  * Update a hash value with the given input byte
  * IN  assertion: all calls to UPDATE_HASH are made with consecutive
@@ -30,7 +41,7 @@ pub unsafe fn update_hash_roll(mut h: u32, val: u32) -> u32 {
 pub unsafe fn quick_insert_value(s: *mut deflate_state, str: u32, val: u32) -> u32 {
     let (h, head): (u32, u32);
 
-    h = (val.wrapping_mul(2654435761) >> 16) & HASH_MASK;
+    UPDATE_HASH_INT!(h, val);
 
     head = *(*s).head.add(h as usize) as u32;
     if LIKELY(head != str) {
@@ -52,7 +63,7 @@ pub unsafe fn quick_insert_string(s: *mut deflate_state, window: *mut c_uchar, s
     let (h, head): (u32, u32);
 
     val = Z_U32_FROM_LE!(zng_memread_4(strstart));
-    h = (val.wrapping_mul(2654435761) >> 16) & HASH_MASK;
+    UPDATE_HASH_INT!(h, val);
 
     head = *(*s).head.add(h as usize) as u32;
     if LIKELY(head != str) {
@@ -65,11 +76,10 @@ pub unsafe fn quick_insert_string(s: *mut deflate_state, window: *mut c_uchar, s
 #[inline(always)]
 pub unsafe fn quick_insert_string_roll(s: *mut deflate_state, window: *mut c_uchar, str: u32) -> u32 {
     let strstart: *mut u8 = window.add(str as usize + STD_MIN_MATCH as usize - 1);
-    let val: u32;
-    let (h, head): (u32, u32);
+    let (mut h, head): (u32, u32);
 
-    val = *strstart as u32;
-    h = (((*s).ins_h << 5) ^ val as u8 as u32) & (32768 - 1);
+    h = (*s).ins_h;
+    UPDATE_HASH_ROLL!(h, *strstart);
     (*s).ins_h = h;
 
     head = *(*s).head.add(h as usize) as u32;
@@ -104,7 +114,7 @@ pub unsafe fn insert_string_static(s: *mut deflate_state, window: *mut c_uchar, 
         let (h, head): (u32, u32);
 
         val = Z_U32_FROM_LE!(zng_memread_4(strstart));
-        h = (val.wrapping_mul(2654435761) >> 16) & HASH_MASK;
+        UPDATE_HASH_INT!(h, val);
 
         head = *headp.add(h as usize) as u32;
         if LIKELY(head != idx) {
@@ -129,11 +139,9 @@ pub unsafe fn insert_string_roll_static(s: *mut deflate_state, window: *mut c_uc
 
     let mut idx: u32 = str;
     while strstart < strend {
-        let val: u32;
         let head: u32;
 
-        val = *strstart as u32;
-        h = ((h << 5) ^ val as u8 as u32) & (32768 - 1);
+        UPDATE_HASH_ROLL!(h, *strstart);
 
         head = *headp.add(h as usize) as u32;
         if LIKELY(head != idx) {
