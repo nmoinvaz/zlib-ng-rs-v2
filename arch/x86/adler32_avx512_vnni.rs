@@ -17,7 +17,7 @@ use core::arch::x86::*;
 use core::arch::x86_64::*;
 use core::ffi::c_ulong;
 
-#[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,avx512vnni,bmi2")]
+#[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,avx512vnni,bmi1,bmi2")]
 pub unsafe fn adler32_avx512_vnni(mut adler: u32, mut src: *const u8, mut len: usize) -> u32 {
     let (mut adler0, mut adler1): (u32, u32);
     adler1 = (adler >> 16) & 0xffff;
@@ -109,7 +109,7 @@ pub unsafe fn adler32_avx512_vnni(mut adler: u32, mut src: *const u8, mut len: u
 }
 
 /* Use 256-bit vectors when copying because 512-bit variant is slower. */
-#[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,avx512vnni,bmi2")]
+#[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,avx512vnni,bmi1,bmi2")]
 pub unsafe fn adler32_copy_avx512_vnni(mut adler: u32, mut dst: *mut u8, mut src: *const u8, mut len: usize) -> u32 {
     let (mut adler0, mut adler1): (u32, u32);
     adler1 = (adler >> 16) & 0xffff;

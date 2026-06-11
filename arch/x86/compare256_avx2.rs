@@ -15,7 +15,7 @@ use core::arch::x86_64::*;
 use core::ffi::{c_uchar, c_uint};
 
 #[inline]
-#[target_feature(enable = "avx2,bmi2")]
+#[target_feature(enable = "avx2,bmi1,bmi2")]
 unsafe fn compare256_avx2_static(mut src0: *const u8, mut src1: *const u8) -> u32 {
     let mut len: u32 = 0;
 
@@ -52,10 +52,10 @@ unsafe fn compare256_avx2_static(mut src0: *const u8, mut src1: *const u8) -> u3
     256
 }
 
-#[target_feature(enable = "avx2,bmi2")]
+#[target_feature(enable = "avx2,bmi1,bmi2")]
 pub unsafe fn compare256_avx2(src0: *const u8, src1: *const u8) -> u32 {
     compare256_avx2_static(src0, src1)
 }
 
-match_tpl!(#[target_feature(enable = "avx2,bmi2")] longest_match_avx2, compare256_avx2_static, false);
-match_tpl!(#[target_feature(enable = "avx2,bmi2")] longest_match_roll_avx2, compare256_avx2_static, true);
+match_tpl!(#[target_feature(enable = "avx2,bmi1,bmi2")] longest_match_avx2, compare256_avx2_static, false);
+match_tpl!(#[target_feature(enable = "avx2,bmi1,bmi2")] longest_match_roll_avx2, compare256_avx2_static, true);

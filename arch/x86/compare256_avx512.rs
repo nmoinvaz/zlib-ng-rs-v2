@@ -16,7 +16,7 @@ use core::arch::x86_64::*;
 use core::ffi::{c_uchar, c_uint};
 
 #[inline]
-#[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi2")]
+#[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi1,bmi2")]
 unsafe fn compare256_avx512_static(src0: *const u8, src1: *const u8) -> u32 {
     let (zmm_src0_4, zmm_src1_4): (__m512i, __m512i);
     let (zmm_src0_3, zmm_src1_3): (__m512i, __m512i);
@@ -74,10 +74,10 @@ unsafe fn compare256_avx512_static(src0: *const u8, src1: *const u8) -> u32 {
     256
 }
 
-#[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi2")]
+#[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi1,bmi2")]
 pub unsafe fn compare256_avx512(src0: *const u8, src1: *const u8) -> u32 {
     compare256_avx512_static(src0, src1)
 }
 
-match_tpl!(#[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi2")] longest_match_avx512, compare256_avx512_static, false);
-match_tpl!(#[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi2")] longest_match_roll_avx512, compare256_avx512_static, true);
+match_tpl!(#[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi1,bmi2")] longest_match_avx512, compare256_avx512_static, false);
+match_tpl!(#[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi1,bmi2")] longest_match_roll_avx512, compare256_avx512_static, true);
