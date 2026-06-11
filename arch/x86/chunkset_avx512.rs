@@ -23,55 +23,55 @@ type mask_t = __mmask32;
 type halfmask_t = __mmask16;
 
 #[inline]
-#[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi2")]
+#[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi1,bmi2")]
 unsafe fn gen_half_mask(len: usize) -> halfmask_t {
     _bzhi_u32(0xffff, len as c_uint) as halfmask_t
 }
 
 #[inline]
-#[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi2")]
+#[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi1,bmi2")]
 unsafe fn gen_mask(len: usize) -> mask_t {
     _bzhi_u32(0xffffffff, len as c_uint) as mask_t
 }
 
 #[inline]
-#[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi2")]
+#[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi1,bmi2")]
 unsafe fn chunkmemset_2(from: *mut u8, chunk: &mut chunk_t) {
     *chunk = _mm256_set1_epi16(zng_memread_2(from) as i16);
 }
 
 #[inline]
-#[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi2")]
+#[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi1,bmi2")]
 unsafe fn chunkmemset_4(from: *mut u8, chunk: &mut chunk_t) {
     *chunk = _mm256_set1_epi32(zng_memread_4(from) as i32);
 }
 
 #[inline]
-#[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi2")]
+#[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi1,bmi2")]
 unsafe fn chunkmemset_8(from: *mut u8, chunk: &mut chunk_t) {
     *chunk = _mm256_set1_epi64x(zng_memread_8(from) as i64);
 }
 
 #[inline]
-#[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi2")]
+#[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi1,bmi2")]
 unsafe fn chunkmemset_16(from: *mut u8, chunk: &mut chunk_t) {
     *chunk = _mm256_broadcastsi128_si256(_mm_loadu_si128(from as *const __m128i));
 }
 
 #[inline]
-#[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi2")]
+#[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi1,bmi2")]
 unsafe fn loadchunk(s: *const u8, chunk: &mut chunk_t) {
     *chunk = _mm256_loadu_si256(s as *const __m256i);
 }
 
 #[inline]
-#[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi2")]
+#[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi1,bmi2")]
 unsafe fn storechunk(out: *mut u8, chunk: &mut chunk_t) {
     _mm256_storeu_si256(out as *mut __m256i, *chunk);
 }
 
 #[inline]
-#[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi2")]
+#[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi1,bmi2")]
 unsafe fn CHUNKCOPY(mut out: *mut u8, mut from: *const u8, mut len: usize) -> *mut u8 {
     Assert!(len > 0, c"chunkcopy should never have a length 0");
 
@@ -104,7 +104,7 @@ unsafe fn CHUNKCOPY(mut out: *mut u8, mut from: *const u8, mut len: usize) -> *m
 }
 
 #[inline]
-#[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi2")]
+#[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi1,bmi2")]
 unsafe fn GET_CHUNK_MAG(buf: *mut u8, chunk_rem: &mut usize, dist: usize) -> chunk_t {
     let lut_rem: lut_rem_pair = perm_idx_lut[dist - 3];
     let permute_table_idx: *const u8 = (&raw const permute_table.0 as *const u8).add(lut_rem.idx as usize);
@@ -134,13 +134,13 @@ unsafe fn GET_CHUNK_MAG(buf: *mut u8, chunk_rem: &mut usize, dist: usize) -> chu
 }
 
 #[inline]
-#[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi2")]
+#[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi1,bmi2")]
 unsafe fn storehalfchunk(out: *mut u8, chunk: &mut halfchunk_t) {
     _mm_storeu_si128(out as *mut __m128i, *chunk);
 }
 
 #[inline]
-#[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi2")]
+#[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi1,bmi2")]
 unsafe fn halfchunk2whole(chunk: &mut halfchunk_t) -> chunk_t {
     /* We zero extend mostly to appease some memory sanitizers. These bytes are ultimately
      * unlikely to be actually written or read from */
@@ -148,7 +148,7 @@ unsafe fn halfchunk2whole(chunk: &mut halfchunk_t) -> chunk_t {
 }
 
 #[inline]
-#[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi2")]
+#[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi1,bmi2")]
 unsafe fn GET_HALFCHUNK_MAG(buf: *mut u8, chunk_rem: &mut usize, dist: usize) -> halfchunk_t {
     let lut_rem: lut_rem_pair = perm_idx_lut[dist - 3];
     let perm_vec: __m128i;
@@ -164,7 +164,7 @@ unsafe fn GET_HALFCHUNK_MAG(buf: *mut u8, chunk_rem: &mut usize, dist: usize) ->
 }
 
 #[inline]
-#[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi2")]
+#[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi1,bmi2")]
 unsafe fn HALFCHUNKCOPY(out: *mut u8, from: *const u8, len: usize) -> *mut u8 {
     Assert!(len > 0, c"chunkcopy should never have a length 0");
     let chunk: halfchunk_t;
@@ -181,7 +181,7 @@ unsafe fn HALFCHUNKCOPY(out: *mut u8, from: *const u8, len: usize) -> *mut u8 {
     out.add(rem)
 }
 
-chunkunroll_tpl!(#[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi2")] chunkunroll_avx512);
-chunkset_tpl!(true, #[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi2")] chunksize_avx512, CHUNKCOPY, chunkmemset_avx512, chunkmemset_safe_avx512,
+chunkunroll_tpl!(#[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi1,bmi2")] chunkunroll_avx512);
+chunkset_tpl!(true, #[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi1,bmi2")] chunksize_avx512, CHUNKCOPY, chunkmemset_avx512, chunkmemset_safe_avx512,
               [2 => chunkmemset_2, 4 => chunkmemset_4, 8 => chunkmemset_8, 16 => chunkmemset_16], HALFCHUNKCOPY);
-inffast_tpl!($, true, #[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi2")] inflate_fast_avx512, chunksize_avx512, CHUNKCOPY, chunkunroll_avx512, chunkmemset_avx512);
+inffast_tpl!($, true, #[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi1,bmi2")] inflate_fast_avx512, chunksize_avx512, CHUNKCOPY, chunkunroll_avx512, chunkmemset_avx512);
