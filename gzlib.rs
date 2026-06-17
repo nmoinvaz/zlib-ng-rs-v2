@@ -87,12 +87,8 @@ pub unsafe fn gz_buffer_alloc(state: *mut gz_state) -> c_int {
         out_size = want * 2; // double output buffer for decompression
     }
 
-    /* the total here reaches 3 * want, but gzbuffer only guarantees 2 * want
-       fits in an unsigned. zng_alloc_aligned then adds sizeof(void *) + align
-       on top before allocating, and on some platforms (e.g. FreeBSD) malloc is
-       bounded by INT_MAX because the allocator uses a signed type internally.
-       Cap the total against INT_MAX minus that overhead so we reject the
-       request rather than truncate it into an undersized allocation */
+    /* the total reaches 3 * want but gzbuffer only guards 2 * want; cap against
+       INT_MAX (minus zng_alloc_aligned's overhead) and reject rather than wrap */
     const aligned_overhead: usize = size_of::<*mut c_void>() + 64;
     const max_size: usize = c_int::MAX as usize - aligned_overhead;
     if out_size > max_size || in_size > max_size - out_size {
