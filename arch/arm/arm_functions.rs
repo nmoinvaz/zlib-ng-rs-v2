@@ -11,7 +11,7 @@ pub use crate::chunkset_neon::{chunkmemset_safe_neon, inflate_fast_neon};
 #[cfg(feature = "arm_neon")]
 pub use crate::compare256_neon::{compare256_neon, longest_match_neon, longest_match_roll_neon};
 #[cfg(feature = "arm_neon")]
-pub use crate::slide_hash_neon::slide_hash_neon;
+pub use crate::slide_hash_neon::{slide_hash_head_neon, slide_hash_neon};
 
 #[cfg(feature = "arm_neon_dotprod")]
 pub use crate::adler32_neon_dotprod::{adler32_copy_neon_dotprod, adler32_neon_dotprod};
@@ -29,7 +29,7 @@ pub use crate::crc32_armv8_pmull_eor3::{crc32_armv8_pmull_eor3, crc32_copy_armv8
 pub const CRC32_BRAID_FALLBACK: bool = !ARM_CRC32_NATIVE && !ARM_PMULL_EOR3_NATIVE;
 
 #[cfg(feature = "arm_simd")]
-pub use crate::slide_hash_armv6::slide_hash_armv6;
+pub use crate::slide_hash_armv6::{slide_hash_armv6, slide_hash_head_armv6};
 
 #[cfg(feature = "disable_runtime_cpu_detection")]
 pub const native: crate::generic_functions::native_s = {
@@ -39,6 +39,7 @@ pub const native: crate::generic_functions::native_s = {
     #[cfg(feature = "arm_simd")]
     if ARM_SIMD_NATIVE {
         ft.slide_hash = slide_hash_armv6;
+        ft.slide_hash_head = slide_hash_head_armv6;
     }
     // ARM - NEON
     #[cfg(feature = "arm_neon")]
@@ -51,6 +52,7 @@ pub const native: crate::generic_functions::native_s = {
         ft.longest_match = longest_match_neon;
         ft.longest_match_roll = longest_match_roll_neon;
         ft.slide_hash = slide_hash_neon;
+        ft.slide_hash_head = slide_hash_head_neon;
     }
     // ARM - NEON DotProd
     #[cfg(feature = "arm_neon_dotprod")]

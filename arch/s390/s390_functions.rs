@@ -13,7 +13,7 @@ pub const SLIDE_HASH_FALLBACK: bool = !S390_VX_NATIVE;
 #[cfg(feature = "s390_vx")]
 pub use crate::crc32_vx::{crc32_copy_s390_vx, crc32_s390_vx};
 #[cfg(feature = "s390_vx")]
-pub use crate::slide_hash_vx::slide_hash_vx;
+pub use crate::slide_hash_vx::{slide_hash_head_vx, slide_hash_vx};
 
 #[cfg(feature = "disable_runtime_cpu_detection")]
 pub const native: crate::generic_functions::native_s = {
@@ -24,6 +24,7 @@ pub const native: crate::generic_functions::native_s = {
         ft.crc32 = crc32_s390_vx;
         ft.crc32_copy = crc32_copy_s390_vx;
         ft.slide_hash = slide_hash_vx;
+        ft.slide_hash_head = slide_hash_head_vx;
     }
     ft
 };

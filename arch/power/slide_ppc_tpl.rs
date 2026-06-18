@@ -4,7 +4,7 @@
  */
 
 macro_rules! slide_ppc_tpl {
-    ($SLIDE_PPC:ident) => {
+    ($SLIDE_PPC:ident, $SLIDE_PPC_HEAD:ident) => {
         #[repr(align(16))]
         struct aligned16<T>(T);
 
@@ -55,6 +55,12 @@ macro_rules! slide_ppc_tpl {
 
             slide_hash_chain((*s).head, HASH_SIZE, wsize);
             slide_hash_chain((*s).prev, wsize as u32, wsize);
+        }
+
+        pub unsafe fn $SLIDE_PPC_HEAD(s: *mut deflate_state) {
+            Assert!((*s).w_size <= u16::MAX as u32, c"w_size should fit in uint16_t");
+            let wsize: u16 = (*s).w_size as u16;
+            slide_hash_chain((*s).head, HASH_SIZE, wsize);
         }
     };
 }

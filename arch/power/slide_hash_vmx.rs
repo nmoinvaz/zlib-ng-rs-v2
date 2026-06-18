@@ -7,4 +7,4 @@ use crate::deflate::*;
 use crate::slide_ppc_tpl::slide_ppc_tpl;
 use core::arch::asm;
 
-slide_ppc_tpl!(slide_hash_vmx);
+slide_ppc_tpl!(slide_hash_vmx, slide_hash_head_vmx);
