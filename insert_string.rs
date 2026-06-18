@@ -6,13 +6,13 @@
  */
 
 use crate::deflate::*;
-use crate::insert_string_p::{insert_string_roll_static, insert_string_static};
+use crate::insert_string_p::{insert_knuth_batch_static, insert_roll_batch_static};
 use core::ffi::c_uchar;
 
-pub unsafe fn insert_string(s: *mut deflate_state, window: *mut c_uchar, str: u32, count: u32) {
-    insert_string_static(s, window, str, count);
+pub unsafe fn insert_knuth_batch(s: *mut deflate_state, window: *mut c_uchar, str: u32, count: u32) {
+    insert_knuth_batch_static(s, window, str, count);
 }
 
-pub unsafe fn insert_string_roll(s: *mut deflate_state, window: *mut c_uchar, str: u32, count: u32) {
-    insert_string_roll_static(s, window, str, count);
+pub unsafe fn insert_roll_batch(s: *mut deflate_state, window: *mut c_uchar, str: u32, count: u32) {
+    insert_roll_batch_static(s, window, str, count);
 }

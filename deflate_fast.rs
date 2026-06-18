@@ -8,7 +8,7 @@ use crate::deflate::block_state::*;
 use crate::deflate::*;
 use crate::deflate_p::*;
 use crate::functable::*;
-use crate::insert_string_p::{insert_string_static, quick_insert_string, quick_insert_value};
+use crate::insert_string_p::{insert_knuth, insert_knuth_batch_static, insert_knuth_val};
 use crate::trees::*;
 use crate::zmemory::*;
 use crate::zutil::*;
@@ -49,7 +49,7 @@ pub unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
          */
         if LIKELY((*s).lookahead >= WANT_MIN_MATCH) {
             let str_val: u32 = Z_U32_FROM_LE!(zng_memread_4(window.add((*s).strstart as usize)));
-            let hash_head: u32 = quick_insert_value(s, (*s).strstart, str_val);
+            let hash_head: u32 = insert_knuth_val(s, (*s).strstart, str_val);
             let dist: i64 = (*s).strstart as i64 - hash_head as i64;
             lc = str_val as u8;
 
@@ -84,11 +84,11 @@ pub unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
                 match_len -= 1; /* string at strstart already in table */
                 (*s).strstart += 1;
 
-                insert_string_static(s, window, (*s).strstart, match_len);
+                insert_knuth_batch_static(s, window, (*s).strstart, match_len);
                 (*s).strstart += match_len;
             } else {
                 (*s).strstart += match_len;
-                quick_insert_string(s, window, (*s).strstart + 2 - STD_MIN_MATCH);
+                insert_knuth(s, window, (*s).strstart + 2 - STD_MIN_MATCH);
 
                 /* If lookahead < STD_MIN_MATCH, ins_h is garbage, but it does not
                  * matter since it will be recomputed at next deflate call.
