@@ -23,8 +23,8 @@ use crate::deflate_slow::deflate_slow;
 use crate::deflate_stored::deflate_stored;
 #[cfg(feature = "s390_dfltcc_deflate")]
 use crate::dfltcc_deflate::*;
-pub use crate::insert_string::{insert_string, insert_string_roll};
-use crate::insert_string_p::{quick_insert_string, update_hash_roll};
+pub use crate::insert_string::{insert_knuth_batch, insert_roll_batch};
+use crate::insert_string_p::{insert_knuth, update_hash_roll};
 use crate::trees::*;
 use crate::zmemory::*;
 use crate::zutil::*;
@@ -116,7 +116,7 @@ pub type Pos = u16;
  */
 
 /* Type definitions for hash callbacks */
-pub type insert_string_cb = unsafe fn(s: *mut deflate_state, window: *mut c_uchar, str: u32, count: u32);
+pub type insert_batch_func = unsafe fn(s: *mut deflate_state, window: *mut c_uchar, str: u32, count: u32);
 
 /* lit_mem uses separate distance/length buffers instead of the overlaid sym_buf.
    This uses ~20% more memory but is 1-2% faster on platforms without fast unaligned
@@ -992,7 +992,7 @@ pub unsafe extern "C" fn deflateSetDictionary(
     mut dictLength: u32,
 ) -> i32 {
     let s: *mut deflate_state;
-    let insert_string_func: insert_string_cb;
+    let insert_batch: insert_batch_func;
     let mut str: c_uint;
     let mut n: c_uint;
     let wrap: c_int;
@@ -1009,9 +1009,9 @@ pub unsafe extern "C" fn deflateSetDictionary(
     }
 
     if (*s).level >= 9 {
-        insert_string_func = insert_string_roll;
+        insert_batch = insert_roll_batch;
     } else {
-        insert_string_func = insert_string;
+        insert_batch = insert_knuth_batch;
     }
 
     /* when using zlib wrappers, compute Adler-32 for provided dictionary */
@@ -1042,7 +1042,7 @@ pub unsafe extern "C" fn deflateSetDictionary(
     while (*s).lookahead >= STD_MIN_MATCH {
         str = (*s).strstart;
         n = (*s).lookahead - (STD_MIN_MATCH - 1);
-        insert_string_func(s, (*s).window, str, n);
+        insert_batch(s, (*s).window, str, n);
         (*s).strstart = str + n;
         (*s).lookahead = STD_MIN_MATCH - 1;
         fill_window(s);
@@ -1865,7 +1865,7 @@ unsafe fn lm_init(s: *mut deflate_state) {
  */
 pub unsafe fn fill_window(s: *mut deflate_state) {
     let strm: *mut z_stream = (*s).strm;
-    let insert_string_func: insert_string_cb;
+    let insert_batch: insert_batch_func;
     let window: *mut c_uchar = (*s).window;
     let mut n: c_uint;
     let mut more: c_uint; /* Amount of free space at the end of the window. */
@@ -1875,9 +1875,9 @@ pub unsafe fn fill_window(s: *mut deflate_state) {
     Assert!((*s).lookahead < MIN_LOOKAHEAD, c"already enough lookahead");
 
     if level >= 9 {
-        insert_string_func = insert_string_roll;
+        insert_batch = insert_roll_batch;
     } else {
-        insert_string_func = insert_string;
+        insert_batch = insert_knuth_batch;
     }
 
     loop {
@@ -1934,14 +1934,14 @@ pub unsafe fn fill_window(s: *mut deflate_state) {
             if UNLIKELY(level >= 9) {
                 (*s).ins_h = update_hash_roll(*window.add(str as usize) as u32, *window.add(str as usize + 1) as u32);
             } else if str >= 1 {
-                quick_insert_string(s, window, str + 2 - STD_MIN_MATCH);
+                insert_knuth(s, window, str + 2 - STD_MIN_MATCH);
             }
             let mut count: c_uint = (*s).insert;
             if UNLIKELY((*s).lookahead == 1) {
                 count -= 1;
             }
             if count > 0 {
-                insert_string_func(s, window, str, count);
+                insert_batch(s, window, str, count);
                 (*s).insert -= count;
             }
         }

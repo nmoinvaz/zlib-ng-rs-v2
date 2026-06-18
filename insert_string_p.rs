@@ -1,4 +1,4 @@
-/* insert_string_p.rs -- static insert_string and insert_string_roll functions
+/* insert_string_p.rs -- static single and batch hash insert functions
  *
  * Copyright (C) 1995-2024 Jean-loup Gailly and Mark Adler
  * For conditions of distribution and use, see copyright notice in zlib.rs
@@ -9,7 +9,7 @@ use crate::zmemory::*;
 use crate::zutil::*;
 use core::ffi::{c_uchar, c_uint};
 
-macro_rules! UPDATE_HASH_INT {
+macro_rules! UPDATE_HASH_KNUTH {
     ($h:ident, $val:expr) => {
         $h = ($val.wrapping_mul(2654435761) >> 16) & HASH_MASK
     };
@@ -33,15 +33,15 @@ pub unsafe fn update_hash_roll(mut h: u32, val: u32) -> u32 {
 }
 
 /* ===========================================================================
- * Quick insert string str in the dictionary using a pre-read value and set match_head
+ * Insert string str in the dictionary using a pre-read value and set match_head
  * to the previous head of the hash chain (the most recent string with same hash key).
  * Return the previous length of the hash chain.
  */
 #[inline(always)]
-pub unsafe fn quick_insert_value(s: *mut deflate_state, str: u32, val: u32) -> u32 {
+pub unsafe fn insert_knuth_val(s: *mut deflate_state, str: u32, val: u32) -> u32 {
     let (h, head): (u32, u32);
 
-    UPDATE_HASH_INT!(h, val);
+    UPDATE_HASH_KNUTH!(h, val);
 
     head = *(*s).head.add(h as usize) as u32;
     if LIKELY(head != str) {
@@ -52,18 +52,18 @@ pub unsafe fn quick_insert_value(s: *mut deflate_state, str: u32, val: u32) -> u
 }
 
 /* ===========================================================================
- * Quick insert string str in the dictionary and set match_head to the previous head
+ * Insert string str in the dictionary and set match_head to the previous head
  * of the hash chain (the most recent string with same hash key). Return
  * the previous length of the hash chain.
  */
 #[inline(always)]
-pub unsafe fn quick_insert_string(s: *mut deflate_state, window: *mut c_uchar, str: u32) -> u32 {
+pub unsafe fn insert_knuth(s: *mut deflate_state, window: *mut c_uchar, str: u32) -> u32 {
     let strstart: *mut u8 = window.add(str as usize);
     let val: u32;
     let (h, head): (u32, u32);
 
     val = Z_U32_FROM_LE!(zng_memread_4(strstart));
-    UPDATE_HASH_INT!(h, val);
+    UPDATE_HASH_KNUTH!(h, val);
 
     head = *(*s).head.add(h as usize) as u32;
     if LIKELY(head != str) {
@@ -74,7 +74,7 @@ pub unsafe fn quick_insert_string(s: *mut deflate_state, window: *mut c_uchar, s
 }
 
 #[inline(always)]
-pub unsafe fn quick_insert_string_roll(s: *mut deflate_state, window: *mut c_uchar, str: u32) -> u32 {
+pub unsafe fn insert_roll(s: *mut deflate_state, window: *mut c_uchar, str: u32) -> u32 {
     let strstart: *mut u8 = window.add(str as usize + STD_MIN_MATCH as usize - 1);
     let (mut h, head): (u32, u32);
 
@@ -94,12 +94,12 @@ pub unsafe fn quick_insert_string_roll(s: *mut deflate_state, window: *mut c_uch
  * Insert string str in the dictionary and set match_head to the previous head
  * of the hash chain (the most recent string with same hash key). Return
  * the previous length of the hash chain.
- * IN  assertion: all calls to INSERT_STRING are made with consecutive
+ * IN  assertion: all calls to insert_knuth_batch are made with consecutive
  *    input characters and the first STD_MIN_MATCH bytes of str are valid
  *    (except for the last STD_MIN_MATCH-1 bytes of the input file).
  */
 #[inline(always)]
-pub unsafe fn insert_string_static(s: *mut deflate_state, window: *mut c_uchar, str: u32, count: u32) {
+pub unsafe fn insert_knuth_batch_static(s: *mut deflate_state, window: *mut c_uchar, str: u32, count: u32) {
     let mut strstart: *mut u8 = window.add(str as usize);
     let strend: *mut u8 = strstart.add(count as usize);
 
@@ -114,7 +114,7 @@ pub unsafe fn insert_string_static(s: *mut deflate_state, window: *mut c_uchar, 
         let (h, head): (u32, u32);
 
         val = Z_U32_FROM_LE!(zng_memread_4(strstart));
-        UPDATE_HASH_INT!(h, val);
+        UPDATE_HASH_KNUTH!(h, val);
 
         head = *headp.add(h as usize) as u32;
         if LIKELY(head != idx) {
@@ -127,7 +127,7 @@ pub unsafe fn insert_string_static(s: *mut deflate_state, window: *mut c_uchar, 
 }
 
 #[inline(always)]
-pub unsafe fn insert_string_roll_static(s: *mut deflate_state, window: *mut c_uchar, str: u32, count: u32) {
+pub unsafe fn insert_roll_batch_static(s: *mut deflate_state, window: *mut c_uchar, str: u32, count: u32) {
     let mut strstart: *mut u8 = window.add(str as usize + STD_MIN_MATCH as usize - 1);
     let strend: *mut u8 = strstart.add(count as usize);
 
