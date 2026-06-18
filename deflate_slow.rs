@@ -8,7 +8,7 @@ use crate::deflate::block_state::*;
 use crate::deflate::*;
 use crate::deflate_p::*;
 use crate::functable::*;
-use crate::insert_string_p::{quick_insert_string, quick_insert_string_roll};
+use crate::insert_string_p::{insert_knuth, insert_roll};
 use crate::trees::*;
 use crate::zutil::*;
 use core::ffi::{c_int, c_uchar, c_uint};
@@ -20,17 +20,17 @@ use core::ffi::{c_int, c_uchar, c_uint};
  */
 pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
     let longest_match: match_func;
-    let insert_string_func: insert_string_cb;
+    let insert_batch: insert_batch_func;
     let window: *mut c_uchar = (*s).window;
     let mut bflush: c_int; /* set if current block must be flushed */
     let level: c_int = (*s).level;
 
     if level >= 9 {
         longest_match = FUNCTABLE_FPTR!(longest_match_roll);
-        insert_string_func = insert_string_roll;
+        insert_batch = insert_roll_batch;
     } else {
         longest_match = FUNCTABLE_FPTR!(longest_match);
-        insert_string_func = insert_string;
+        insert_batch = insert_knuth_batch;
     }
 
     /* Process the input block. */
@@ -56,9 +56,9 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
         let mut hash_head: u32 = 0;
         if LIKELY((*s).lookahead >= WANT_MIN_MATCH) {
             if level >= 9 {
-                hash_head = quick_insert_string_roll(s, window, (*s).strstart);
+                hash_head = insert_roll(s, window, (*s).strstart);
             } else {
-                hash_head = quick_insert_string(s, window, (*s).strstart);
+                hash_head = insert_knuth(s, window, (*s).strstart);
             }
         }
 
@@ -109,7 +109,7 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
                 if UNLIKELY(insert_cnt > max_insert - (*s).strstart) {
                     insert_cnt = max_insert - (*s).strstart;
                 }
-                insert_string_func(s, window, (*s).strstart + 1, insert_cnt);
+                insert_batch(s, window, (*s).strstart + 1, insert_cnt);
             }
             (*s).prev_length = 0;
             (*s).match_available = 0;
