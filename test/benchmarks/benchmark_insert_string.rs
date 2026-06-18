@@ -13,7 +13,7 @@ use z::zutil::{zng_alloc_aligned, zng_free_aligned};
 const MAX_WSIZE: usize = 32768;
 const TEST_WINDOW_SIZE: usize = MAX_WSIZE * 2;
 
-type quick_insert_string_cb = unsafe fn(s: *mut deflate_state, window: *mut u8, str: u32) -> u32;
+type insert_single_func = unsafe fn(s: *mut deflate_state, window: *mut u8, str: u32) -> u32;
 
 // Base with common setup/teardown for both insert_string benchmarks
 struct insert_string_base {
@@ -61,11 +61,11 @@ impl Fixture for insert_string_base {
     }
 }
 
-struct insert_string_bench(insert_string_base);
+struct insert_batch_bench(insert_string_base);
 
-impl Fixture for insert_string_bench {
+impl Fixture for insert_batch_bench {
     unsafe fn new(state: &State) -> Self {
-        insert_string_bench(insert_string_base::new(state))
+        insert_batch_bench(insert_string_base::new(state))
     }
 
     unsafe fn tear_down(&mut self, state: &State) {
@@ -73,8 +73,8 @@ impl Fixture for insert_string_bench {
     }
 }
 
-impl insert_string_bench {
-    unsafe fn bench(&mut self, state: &mut State, insert_func: insert_string_cb) {
+impl insert_batch_bench {
+    unsafe fn bench(&mut self, state: &mut State, insert_batch: insert_batch_func) {
         let (s, window) = (self.0.s, self.0.window);
         let str_pos: u32 = state.arg(0) as u32; // Starting position
         let count: u32 = state.arg(1) as u32;   // Number of strings to insert
@@ -92,15 +92,15 @@ impl insert_string_bench {
                 (*s).prev.write_bytes(0, MAX_WSIZE);
                 (*s).ins_h = 0;
             },
-            // Benchmark the insert_string function
-            || insert_func(s, window, str_pos, count),
+            // Benchmark the batch insert function
+            || insert_batch(s, window, str_pos, count),
         );
     }
 }
 
-macro_rules! BENCHMARK_INSERT_STRING {
+macro_rules! BENCHMARK_INSERT_BATCH {
     ($list:expr, $name:ident, $fptr:expr, $support_flag:expr) => {
-        BENCHMARK_F!($list, insert_string_bench, $name, $fptr, $support_flag != 0, vec![
+        BENCHMARK_F!($list, insert_batch_bench, $name, $fptr, $support_flag != 0, vec![
             vec![100, 3],   /* Most common case */
             vec![100, 4],
             vec![100, 5],
@@ -113,12 +113,12 @@ macro_rules! BENCHMARK_INSERT_STRING {
     };
 }
 
-// Additional benchmark fixture for quick_insert_string functions
-struct quick_insert_string_bench(insert_string_base);
+// Additional benchmark fixture for single insert functions
+struct insert_single_bench(insert_string_base);
 
-impl Fixture for quick_insert_string_bench {
+impl Fixture for insert_single_bench {
     unsafe fn new(state: &State) -> Self {
-        quick_insert_string_bench(insert_string_base::new(state))
+        insert_single_bench(insert_string_base::new(state))
     }
 
     unsafe fn tear_down(&mut self, state: &State) {
@@ -126,8 +126,8 @@ impl Fixture for quick_insert_string_bench {
     }
 }
 
-impl quick_insert_string_bench {
-    unsafe fn bench(&mut self, state: &mut State, quick_insert_func: quick_insert_string_cb) {
+impl insert_single_bench {
+    unsafe fn bench(&mut self, state: &mut State, insert_single: insert_single_func) {
         let (s, window) = (self.0.s, self.0.window);
         let start_pos: u32 = state.arg(0) as u32; // Starting position
         let count: u32 = state.arg(1) as u32;     // Number of insertions
@@ -145,9 +145,9 @@ impl quick_insert_string_bench {
                 (*s).ins_h = 0;
             },
             || {
-                // Benchmark quick_insert_string (single insertions)
+                // Benchmark single insertions
                 for i in 0..count {
-                    let result: u32 = quick_insert_func(s, window, start_pos + i);
+                    let result: u32 = insert_single(s, window, start_pos + i);
                     black_box(result);
                 }
             },
@@ -155,9 +155,9 @@ impl quick_insert_string_bench {
     }
 }
 
-macro_rules! BENCHMARK_QUICK_INSERT_STRING {
+macro_rules! BENCHMARK_INSERT_SINGLE {
     ($list:expr, $name:ident, $fptr:expr, $support_flag:expr) => {
-        BENCHMARK_F!($list, quick_insert_string_bench, $name, $fptr, $support_flag != 0, vec![
+        BENCHMARK_F!($list, insert_single_bench, $name, $fptr, $support_flag != 0, vec![
             vec![100, 1],     /* Single insertion (baseline) */
             vec![100, 100],   /* 100 insertions (measure amortized cost) */
             vec![16000, 100], /* 100 insertions at mid window (different hash distribution) */
@@ -166,12 +166,12 @@ macro_rules! BENCHMARK_QUICK_INSERT_STRING {
 }
 
 pub fn register(list: &mut Vec<Benchmark>) {
-    // Benchmark the standard integer hash variant
-    BENCHMARK_INSERT_STRING!(list, integer_hash, insert_string, 1);
+    // Benchmark the Knuth multiplicative hash variant
+    BENCHMARK_INSERT_BATCH!(list, knuth_hash, insert_knuth_batch, 1);
 
     // Benchmark the rolling hash variant
-    BENCHMARK_INSERT_STRING!(list, rolling_hash, insert_string_roll, 1);
+    BENCHMARK_INSERT_BATCH!(list, roll_hash, insert_roll_batch, 1);
 
-    BENCHMARK_QUICK_INSERT_STRING!(list, quick_integer_hash, quick_insert_string, 1);
-    BENCHMARK_QUICK_INSERT_STRING!(list, quick_rolling_hash, quick_insert_string_roll, 1);
+    BENCHMARK_INSERT_SINGLE!(list, knuth_hash, insert_knuth, 1);
+    BENCHMARK_INSERT_SINGLE!(list, roll_hash, insert_roll, 1);
 }
