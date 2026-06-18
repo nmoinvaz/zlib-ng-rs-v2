@@ -23,8 +23,8 @@ use crate::deflate_slow::deflate_slow;
 use crate::deflate_stored::deflate_stored;
 #[cfg(feature = "s390_dfltcc_deflate")]
 use crate::dfltcc_deflate::*;
-pub use crate::insert_string::{insert_knuth_batch, insert_roll_batch};
-use crate::insert_string_p::{insert_knuth, update_hash_roll};
+pub use crate::insert_string::{insert_knuth_batch, insert_knuth_batch_head, insert_roll_batch};
+use crate::insert_string_p::{insert_knuth, insert_knuth_head, update_hash_roll};
 use crate::trees::*;
 use crate::zmemory::*;
 use crate::zutil::*;
@@ -694,6 +694,11 @@ static configuration_table: [config; 10] = [
  * meaning.
  */
 
+/* Level 1 uses deflate_quick, which only reads the hash chain head, so it can
+ * skip prev maintenance. When quick is compiled out level 1 falls back to
+ * deflate_fast, which walks the chains like every other level. */
+const HAVE_QUICK_STRATEGY: bool = cfg!(not(feature = "no_quick_strategy"));
+
 /* rank Z_BLOCK between Z_NO_FLUSH and Z_PARTIAL_FLUSH */
 macro_rules! RANK {
     ($f:expr) => {
@@ -1272,9 +1277,10 @@ pub unsafe extern "C" fn deflateParams(strm: *mut z_stream, mut level: i32, stra
     let hashless: bool = level == 0 || strategy == Z_HUFFMAN_ONLY || strategy == Z_RLE;
     let was_hashless: bool = (*s).level == 0 || (*s).strategy == Z_HUFFMAN_ONLY || (*s).strategy == Z_RLE;
 
-    /* Stale if the hash usage flipped (to/from huffman/rle/stored) or the hash
-     * function changed at level 9. */
-    let stale_chain: bool = (hashless != was_hashless) || (level >= 9) != ((*s).level >= 9);
+    /* Stale if the hash usage flipped (to/from huffman/rle/stored), the hash
+     * function changed at level 9, or quick at level 1 left prev unmaintained. */
+    let stale_chain: bool = (hashless != was_hashless) || (level >= 9) != ((*s).level >= 9) ||
+        (HAVE_QUICK_STRATEGY && (*s).level == 1 && level != 1);
 
     /* Rebuild the hash chains when fill_window is called. */
     if stale_chain && !hashless {
@@ -1907,6 +1913,8 @@ pub unsafe fn fill_window(s: *mut deflate_state) {
 
     if level >= 9 {
         insert_batch = insert_roll_batch;
+    } else if HAVE_QUICK_STRATEGY && level == 1 {
+        insert_batch = insert_knuth_batch_head;
     } else {
         insert_batch = insert_knuth_batch;
     }
@@ -1965,7 +1973,11 @@ pub unsafe fn fill_window(s: *mut deflate_state) {
             if UNLIKELY(level >= 9) {
                 (*s).ins_h = update_hash_roll(*window.add(str as usize) as u32, *window.add(str as usize + 1) as u32);
             } else if str >= 1 {
-                insert_knuth(s, window, str + 2 - STD_MIN_MATCH);
+                if HAVE_QUICK_STRATEGY && level == 1 {
+                    insert_knuth_head(s, window, str + 2 - STD_MIN_MATCH);
+                } else {
+                    insert_knuth(s, window, str + 2 - STD_MIN_MATCH);
+                }
             }
             let mut count: c_uint = (*s).insert;
             if UNLIKELY((*s).lookahead == 1) {
