@@ -48,3 +48,10 @@ pub unsafe fn slide_hash_armv6(s: *mut deflate_state) {
     slide_hash_chain((*s).head, HASH_SIZE as u32, wsize);
     slide_hash_chain((*s).prev, wsize as u32, wsize);
 }
+
+pub unsafe fn slide_hash_head_armv6(s: *mut deflate_state) {
+    Assert!((*s).w_size <= u16::MAX as u32, c"w_size should fit in uint16_t");
+    let wsize: u16 = (*s).w_size as u16;
+
+    slide_hash_chain((*s).head, HASH_SIZE as u32, wsize);
+}

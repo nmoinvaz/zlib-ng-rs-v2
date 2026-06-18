@@ -37,6 +37,7 @@ pub struct functable_s {
     pub longest_match: unsafe fn(s: *mut deflate_state, cur_match: u32) -> u32,
     pub longest_match_roll: unsafe fn(s: *mut deflate_state, cur_match: u32) -> u32,
     pub slide_hash: unsafe fn(s: *mut deflate_state),
+    pub slide_hash_head: unsafe fn(s: *mut deflate_state),
 }
 
 /* When compiling with native instructions it is not necessary to use functable.
@@ -157,6 +158,7 @@ unsafe fn init_functable() -> c_int {
     }
     if SLIDE_HASH_FALLBACK {
         ft.slide_hash = slide_hash_c;
+        ft.slide_hash_head = slide_hash_head_c;
     }
 
     // Select arch-optimized functions
@@ -179,6 +181,7 @@ unsafe fn init_functable() -> c_int {
             ft.longest_match = longest_match_sse2;
             ft.longest_match_roll = longest_match_roll_sse2;
             ft.slide_hash = slide_hash_sse2;
+            ft.slide_hash_head = slide_hash_head_sse2;
         }
         if CRC32_CHORBA_SSE_FALLBACK && !X86_SSE41_NATIVE && !X86_PCLMULQDQ_NATIVE {
             ft.crc32 = crc32_chorba_sse2;
@@ -233,6 +236,7 @@ unsafe fn init_functable() -> c_int {
             ft.longest_match_roll = longest_match_roll_avx2;
         }
         ft.slide_hash = slide_hash_avx2;
+        ft.slide_hash_head = slide_hash_head_avx2;
     }
     #[cfg(feature = "x86_avx2vnni")]
     if cf.x86.has_avx2vnni != 0 {
@@ -274,6 +278,7 @@ unsafe fn init_functable() -> c_int {
     #[cfg(feature = "arm_simd")]
     if !ARM_NEON_NATIVE && (ARM_SIMD_NATIVE || cf.arm.has_simd != 0) {
         ft.slide_hash = slide_hash_armv6;
+        ft.slide_hash_head = slide_hash_head_armv6;
     }
     // ARM - NEON
     #[cfg(feature = "arm_neon")]
@@ -286,6 +291,7 @@ unsafe fn init_functable() -> c_int {
         ft.longest_match = longest_match_neon;
         ft.longest_match_roll = longest_match_roll_neon;
         ft.slide_hash = slide_hash_neon;
+        ft.slide_hash_head = slide_hash_head_neon;
     }
     // ARM - NEON DotProd
     #[cfg(feature = "arm_neon_dotprod")]
@@ -312,6 +318,7 @@ unsafe fn init_functable() -> c_int {
         ft.adler32 = adler32_vmx;
         ft.adler32_copy = adler32_copy_vmx;
         ft.slide_hash = slide_hash_vmx;
+        ft.slide_hash_head = slide_hash_head_vmx;
     }
     // Power8 - VSX
     #[cfg(feature = "power8_vsx")]
@@ -321,6 +328,7 @@ unsafe fn init_functable() -> c_int {
         ft.chunkmemset_safe = chunkmemset_safe_power8;
         ft.inflate_fast = inflate_fast_power8;
         ft.slide_hash = slide_hash_power8;
+        ft.slide_hash_head = slide_hash_head_power8;
     }
     #[cfg(feature = "power8_vsx_crc32")]
     if POWER8_VSX_CRC32_NATIVE || cf.power.has_arch_2_07 != 0 {
@@ -346,6 +354,7 @@ unsafe fn init_functable() -> c_int {
         ft.longest_match = longest_match_rvv;
         ft.longest_match_roll = longest_match_roll_rvv;
         ft.slide_hash = slide_hash_rvv;
+        ft.slide_hash_head = slide_hash_head_rvv;
     }
 
     // RISCV - ZBC
@@ -361,6 +370,7 @@ unsafe fn init_functable() -> c_int {
         ft.crc32 = crc32_s390_vx;
         ft.crc32_copy = crc32_copy_s390_vx;
         ft.slide_hash = slide_hash_vx;
+        ft.slide_hash_head = slide_hash_head_vx;
     }
 
     // LOONGARCH
@@ -379,6 +389,7 @@ unsafe fn init_functable() -> c_int {
         ft.longest_match = longest_match_lsx;
         ft.longest_match_roll = longest_match_roll_lsx;
         ft.slide_hash = slide_hash_lsx;
+        ft.slide_hash_head = slide_hash_head_lsx;
     }
     #[cfg(feature = "loongarch_lasx")]
     if LOONGARCH_LASX_NATIVE || cf.loongarch.has_lasx != 0 {
@@ -390,6 +401,7 @@ unsafe fn init_functable() -> c_int {
         ft.longest_match = longest_match_lasx;
         ft.longest_match_roll = longest_match_roll_lasx;
         ft.slide_hash = slide_hash_lasx;
+        ft.slide_hash_head = slide_hash_head_lasx;
     }
 
     } // with_optim
@@ -406,6 +418,7 @@ unsafe fn init_functable() -> c_int {
     FUNCTABLE_VERIFY_ASSIGN!(ft, longest_match);
     FUNCTABLE_VERIFY_ASSIGN!(ft, longest_match_roll);
     FUNCTABLE_VERIFY_ASSIGN!(ft, slide_hash);
+    FUNCTABLE_VERIFY_ASSIGN!(ft, slide_hash_head);
 
     // Memory barrier for weak memory order CPUs
     FUNCTABLE_BARRIER!();
@@ -489,6 +502,12 @@ unsafe fn slide_hash_stub(s: *mut deflate_state) {
     (functable.slide_hash)(s)
 }
 
+#[cfg(not(feature = "disable_runtime_cpu_detection"))]
+unsafe fn slide_hash_head_stub(s: *mut deflate_state) {
+    FUNCTABLE_INIT_ABORT!();
+    (functable.slide_hash_head)(s)
+}
+
 /* functable init */
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
 const functable_init: functable_s = functable_s {
@@ -503,6 +522,7 @@ const functable_init: functable_s = functable_s {
     longest_match: longest_match_stub,
     longest_match_roll: longest_match_roll_stub,
     slide_hash: slide_hash_stub,
+    slide_hash_head: slide_hash_head_stub,
 };
 
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
