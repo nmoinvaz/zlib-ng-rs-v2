@@ -56,6 +56,22 @@ pub unsafe fn insert_knuth_val(s: *mut deflate_state, str: u32, val: u32) -> u32
 }
 
 /* ===========================================================================
+ * Insert string str using a pre-read value, returning the previous head of the
+ * hash chain. The prev link is left untouched since deflate_quick only inspects
+ * the chain head and never walks the chain.
+ */
+#[inline(always)]
+pub unsafe fn insert_knuth_val_head(s: *mut deflate_state, str: u32, val: u32) -> u32 {
+    let (h, head): (u32, u32);
+
+    UPDATE_HASH_KNUTH!(h, val);
+
+    head = *(*s).head.add(h as usize) as u32;
+    *(*s).head.add(h as usize) = str as Pos;
+    head
+}
+
+/* ===========================================================================
  * Insert string str in the dictionary and set match_head to the previous head
  * of the hash chain (the most recent string with same hash key). Return
  * the previous length of the hash chain.
@@ -74,6 +90,25 @@ pub unsafe fn insert_knuth(s: *mut deflate_state, window: *mut c_uchar, str: u32
         *(*s).prev.add((str & W_MASK!(s)) as usize) = head as Pos;
         *(*s).head.add(h as usize) = str as Pos;
     }
+    head
+}
+
+/* ===========================================================================
+ * Insert string str read from the window, returning the previous head of the
+ * hash chain. Like insert_knuth but leaves the prev link untouched for
+ * deflate_quick, which only inspects the chain head.
+ */
+#[inline(always)]
+pub unsafe fn insert_knuth_head(s: *mut deflate_state, window: *mut c_uchar, str: u32) -> u32 {
+    let strstart: *mut u8 = window.add(str as usize);
+    let val: u32;
+    let (h, head): (u32, u32);
+
+    val = Z_U32_FROM_LE!(zng_memread_4(strstart));
+    UPDATE_HASH_KNUTH!(h, val);
+
+    head = *(*s).head.add(h as usize) as u32;
+    *(*s).head.add(h as usize) = str as Pos;
     head
 }
 
@@ -125,6 +160,30 @@ pub unsafe fn insert_knuth_batch_static(s: *mut deflate_state, window: *mut c_uc
             *prevp.add((idx & w_mask) as usize) = head as Pos;
             *headp.add(h as usize) = idx as Pos;
         }
+        idx += 1;
+        strstart = strstart.add(1);
+    }
+}
+
+/* ===========================================================================
+ * Insert count strings read from the window, leaving the prev links untouched.
+ * Used by fill_window during deflate_quick, which only inspects the chain head.
+ */
+#[inline(always)]
+pub unsafe fn insert_knuth_batch_head_static(s: *mut deflate_state, window: *mut c_uchar, str: u32, count: u32) {
+    let mut strstart: *mut u8 = window.add(str as usize);
+    let strend: *mut u8 = strstart.add(count as usize);
+    let headp: *mut Pos = (*s).head;
+
+    let mut idx: u32 = str;
+    while strstart < strend {
+        let val: u32;
+        let h: u32;
+
+        val = Z_U32_FROM_LE!(zng_memread_4(strstart));
+        UPDATE_HASH_KNUTH!(h, val);
+
+        *headp.add(h as usize) = idx as Pos;
         idx += 1;
         strstart = strstart.add(1);
     }
