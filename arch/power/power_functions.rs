@@ -9,7 +9,7 @@ pub use crate::power_natives::*;
 #[cfg(feature = "ppc_vmx")]
 pub use crate::adler32_vmx::{adler32_copy_vmx, adler32_vmx};
 #[cfg(feature = "ppc_vmx")]
-pub use crate::slide_hash_vmx::slide_hash_vmx;
+pub use crate::slide_hash_vmx::{slide_hash_head_vmx, slide_hash_vmx};
 #[cfg(feature = "power8_vsx")]
 pub use crate::adler32_power8::{adler32_copy_power8, adler32_power8};
 #[cfg(feature = "power8_vsx")]
@@ -17,7 +17,7 @@ pub use crate::chunkset_power8::{chunkmemset_safe_power8, inflate_fast_power8};
 #[cfg(feature = "power8_vsx_crc32")]
 pub use crate::crc32_power8::{crc32_copy_power8, crc32_power8};
 #[cfg(feature = "power8_vsx")]
-pub use crate::slide_hash_power8::slide_hash_power8;
+pub use crate::slide_hash_power8::{slide_hash_head_power8, slide_hash_power8};
 
 pub const ADLER32_FALLBACK: bool = !PPC_VMX_NATIVE && !POWER8_VSX_NATIVE;
 pub const SLIDE_HASH_FALLBACK: bool = !PPC_VMX_NATIVE && !POWER8_VSX_NATIVE;
@@ -43,6 +43,7 @@ pub const native: crate::generic_functions::native_s = {
         ft.adler32 = adler32_vmx;
         ft.adler32_copy = adler32_copy_vmx;
         ft.slide_hash = slide_hash_vmx;
+        ft.slide_hash_head = slide_hash_head_vmx;
     }
     // Power8 - VSX
     #[cfg(feature = "power8_vsx")]
@@ -52,6 +53,7 @@ pub const native: crate::generic_functions::native_s = {
         ft.chunkmemset_safe = chunkmemset_safe_power8;
         ft.inflate_fast = inflate_fast_power8;
         ft.slide_hash = slide_hash_power8;
+        ft.slide_hash_head = slide_hash_head_power8;
     }
     #[cfg(feature = "power8_vsx_crc32")]
     if POWER8_VSX_CRC32_NATIVE {

@@ -58,3 +58,9 @@ pub unsafe fn slide_hash_c(s: *mut deflate_state) {
     slide_hash_c_chain((*s).head, HASH_SIZE, wsize);
     slide_hash_c_chain((*s).prev, wsize as u32, wsize);
 }
+
+pub unsafe fn slide_hash_head_c(s: *mut deflate_state) {
+    let wsize: u16 = (*s).w_size as u16;
+
+    slide_hash_c_chain((*s).head, HASH_SIZE, wsize);
+}

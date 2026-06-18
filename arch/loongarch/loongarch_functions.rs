@@ -19,7 +19,7 @@ pub use crate::chunkset_lsx::{chunkmemset_safe_lsx, inflate_fast_lsx};
 #[cfg(feature = "loongarch_lsx")]
 pub use crate::compare256_lsx::{compare256_lsx, longest_match_lsx, longest_match_roll_lsx};
 #[cfg(feature = "loongarch_lsx")]
-pub use crate::slide_hash_lsx::slide_hash_lsx;
+pub use crate::slide_hash_lsx::{slide_hash_head_lsx, slide_hash_lsx};
 
 pub const ADLER32_FALLBACK: bool = !LOONGARCH_LSX_NATIVE;
 pub const CHUNKSET_FALLBACK: bool = !LOONGARCH_LSX_NATIVE;
@@ -33,7 +33,7 @@ pub use crate::chunkset_lasx::{chunkmemset_safe_lasx, inflate_fast_lasx};
 #[cfg(feature = "loongarch_lasx")]
 pub use crate::compare256_lasx::{compare256_lasx, longest_match_lasx, longest_match_roll_lasx};
 #[cfg(feature = "loongarch_lasx")]
-pub use crate::slide_hash_lasx::slide_hash_lasx;
+pub use crate::slide_hash_lasx::{slide_hash_head_lasx, slide_hash_lasx};
 
 #[cfg(feature = "disable_runtime_cpu_detection")]
 pub const native: crate::generic_functions::native_s = {
@@ -55,6 +55,7 @@ pub const native: crate::generic_functions::native_s = {
         ft.longest_match = longest_match_lsx;
         ft.longest_match_roll = longest_match_roll_lsx;
         ft.slide_hash = slide_hash_lsx;
+        ft.slide_hash_head = slide_hash_head_lsx;
     }
     #[cfg(feature = "loongarch_lasx")]
     if LOONGARCH_LASX_NATIVE {
@@ -66,6 +67,7 @@ pub const native: crate::generic_functions::native_s = {
         ft.longest_match = longest_match_lasx;
         ft.longest_match_roll = longest_match_roll_lasx;
         ft.slide_hash = slide_hash_lasx;
+        ft.slide_hash_head = slide_hash_head_lasx;
     }
     ft
 };

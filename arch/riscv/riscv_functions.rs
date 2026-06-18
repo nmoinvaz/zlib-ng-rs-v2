@@ -23,7 +23,7 @@ pub use crate::compare256_rvv::longest_match_rvv;
 #[cfg(feature = "riscv_rvv")]
 pub use crate::compare256_rvv::longest_match_roll_rvv;
 #[cfg(feature = "riscv_rvv")]
-pub use crate::slide_hash_rvv::slide_hash_rvv;
+pub use crate::slide_hash_rvv::{slide_hash_head_rvv, slide_hash_rvv};
 
 pub const ADLER32_FALLBACK: bool = !RISCV_RVV_NATIVE;
 pub const CHUNKSET_FALLBACK: bool = !RISCV_RVV_NATIVE;
@@ -48,6 +48,7 @@ pub const native: crate::generic_functions::native_s = {
         ft.longest_match = longest_match_rvv;
         ft.longest_match_roll = longest_match_roll_rvv;
         ft.slide_hash = slide_hash_rvv;
+        ft.slide_hash_head = slide_hash_head_rvv;
     }
     // RISCV - CRC32
     #[cfg(feature = "riscv_crc32_zbc")]
