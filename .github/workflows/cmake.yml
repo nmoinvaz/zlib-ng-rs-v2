@@ -506,6 +506,13 @@ jobs:
             cmake-args: -G Ninja -DCMAKE_C_STANDARD=23 -DWITH_BENCHMARKS=ON
             # Coverage disabled for msvc
 
+          - name: Windows MSVC 2026 v145 Win64 C23 Compat
+            os: windows-2025-vs2026
+            msvc-arch: amd64
+            compiler: cl
+            cmake-args: -G Ninja -DCMAKE_C_STANDARD=23 -DWITH_BENCHMARKS=ON -DZLIB_COMPAT=ON
+            # Coverage disabled for msvc
+
           - name: Windows MSVC 2022 v143 Win32
             os: windows-2022
             rust-target: i686-pc-windows-msvc
