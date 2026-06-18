@@ -21,7 +21,7 @@ use crate::deflate::block_state::*;
 use crate::deflate::*;
 use crate::deflate_p::check_match;
 use crate::functable::*;
-use crate::insert_string_p::insert_knuth_val;
+use crate::insert_string_p::insert_knuth_val_head;
 use crate::trees_emit::*;
 use crate::trees_tbl::*;
 use crate::zmemory::*;
@@ -105,7 +105,7 @@ unsafe fn deflate_quick_impl(s: *mut deflate_state, flush: c_int, mut strstart: 
             let str_val: u32 = Z_U32_FROM_LE!(zng_memread_4(window.add(strstart as usize)));
 
             if LIKELY(lookahead >= WANT_MIN_MATCH) {
-                let hash_head: u32 = insert_knuth_val(s, strstart, str_val);
+                let hash_head: u32 = insert_knuth_val_head(s, strstart, str_val);
                 let dist: i64 = strstart as i64 - hash_head as i64;
 
                 if dist <= MAX_DIST!(s) as i64 && dist > 0 {
