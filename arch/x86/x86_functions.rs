@@ -13,7 +13,7 @@ pub use crate::chunkset_sse2::{chunkmemset_safe_sse2, inflate_fast_sse2};
 #[cfg(feature = "x86_sse2")]
 pub use crate::compare256_sse2::{compare256_sse2, longest_match_roll_sse2, longest_match_sse2};
 #[cfg(feature = "x86_sse2")]
-pub use crate::slide_hash_sse2::slide_hash_sse2;
+pub use crate::slide_hash_sse2::{slide_hash_head_sse2, slide_hash_sse2};
 #[cfg(feature = "x86_sse2")]
 pub use crate::crc32_chorba_sse2::{chorba_small_nondestructive_sse2, crc32_chorba_sse2, crc32_copy_chorba_sse2};
 
@@ -41,7 +41,7 @@ pub use crate::chunkset_avx2::{chunkmemset_safe_avx2, inflate_fast_avx2};
 #[cfg(feature = "x86_avx2")]
 pub use crate::compare256_avx2::{compare256_avx2, longest_match_avx2, longest_match_roll_avx2};
 #[cfg(feature = "x86_avx2")]
-pub use crate::slide_hash_avx2::slide_hash_avx2;
+pub use crate::slide_hash_avx2::{slide_hash_avx2, slide_hash_head_avx2};
 #[cfg(feature = "x86_avx512")]
 pub use crate::adler32_avx512::adler32_avx512;
 #[cfg(feature = "x86_avx512")]
@@ -81,6 +81,7 @@ pub const native: crate::generic_functions::native_s = {
             ft.crc32_copy = crc32_copy_chorba_sse2;
         }
         ft.slide_hash = slide_hash_sse2;
+        ft.slide_hash_head = slide_hash_head_sse2;
     }
     // X86 - SSSE3
     #[cfg(feature = "x86_ssse3")]
@@ -120,6 +121,7 @@ pub const native: crate::generic_functions::native_s = {
         ft.longest_match = longest_match_avx2;
         ft.longest_match_roll = longest_match_roll_avx2;
         ft.slide_hash = slide_hash_avx2;
+        ft.slide_hash_head = slide_hash_head_avx2;
     }
     // X86 - AVX2 (VNNI)
     #[cfg(all(feature = "x86_avx2vnni", target_feature = "avxvnni"))]

@@ -8,4 +8,4 @@ use crate::deflate::*;
 use crate::slide_ppc_tpl::slide_ppc_tpl;
 use core::arch::asm;
 
-slide_ppc_tpl!(slide_hash_power8);
+slide_ppc_tpl!(slide_hash_power8, slide_hash_head_power8);
