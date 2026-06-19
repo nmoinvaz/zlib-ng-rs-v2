@@ -490,6 +490,7 @@ pub unsafe extern "C" fn gzvprintf(file: gzFile, format: *const c_char, va: VaLi
                a Z_BUF_ERROR to let the application know that this gzprintf()
                needs to be retried. */
             gz_error(state, Z_BUF_ERROR, c"stalled write on gzprintf".as_ptr());
+            return (*state).err;
         }
         if (*state).again == 0 {
             return (*state).err;
