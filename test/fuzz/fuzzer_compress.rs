@@ -6,21 +6,21 @@ mod standalone_fuzz_target_runner;
 
 use std::ffi::{c_int, c_uchar, c_uint};
 use std::slice::from_raw_parts;
-use z::zbuild::{z_size_t, z_uintmax_t};
+use z::zbuild::z_uintmax_t;
 use z::zlib::*;
 
 static mut data: *const u8 = std::ptr::null();
-static mut dataLen: usize = 0;
+static mut dataLen: z_uintmax_t = 0;
 
 unsafe fn check_compress_level(compr: &mut [u8], uncompr: &mut [u8], level: c_int) {
     let mut comprLen: z_uintmax_t = compr.len() as z_uintmax_t;
     let mut uncomprLen: z_uintmax_t = uncompr.len() as z_uintmax_t;
-    compress2(compr.as_mut_ptr(), &mut comprLen, data, dataLen as z_uintmax_t, level);
+    compress2(compr.as_mut_ptr(), &mut comprLen, data, dataLen, level);
     uncompress(uncompr.as_mut_ptr(), &mut uncomprLen, compr.as_ptr(), comprLen);
 
     /* Make sure compress + uncompress gives back the input data. */
-    assert!(dataLen == uncomprLen as usize);
-    assert!(*from_raw_parts(data, dataLen) == uncompr[..dataLen]);
+    assert!(dataLen == uncomprLen);
+    assert!(*from_raw_parts(data, dataLen as usize) == uncompr[..dataLen as usize]);
 }
 
 macro_rules! put_byte {
@@ -44,10 +44,10 @@ unsafe fn check_decompress(compr: &mut [u8]) {
     /* We need to write a valid zlib header of size two bytes. Copy the input data
        in a larger buffer. Do not modify the input data to avoid libFuzzer error:
        fuzz target overwrites its const input. */
-    let copyLen: usize = dataLen + 2;
+    let copyLen: usize = dataLen as usize + 2;
     let mut copy: Vec<u8> = vec![0; copyLen];
     let mut comprLen: z_uintmax_t = compr.len() as z_uintmax_t;
-    copy[2..].copy_from_slice(from_raw_parts(data, dataLen));
+    copy[2..].copy_from_slice(from_raw_parts(data, dataLen as usize));
     write_zlib_header(&mut copy);
 
     uncompress(compr.as_mut_ptr(), &mut comprLen, copy.as_ptr(), copyLen as z_uintmax_t);
@@ -56,8 +56,8 @@ unsafe fn check_decompress(compr: &mut [u8]) {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn LLVMFuzzerTestOneInput(d: *const u8, size: usize) -> c_int {
     /* compressBound does not provide enough space for low compression levels. */
-    let comprLen: z_size_t = 100 + 2 * compressBound(size as z_uintmax_t) as z_size_t;
-    let uncomprLen: z_size_t = size as z_size_t;
+    let comprLen: z_uintmax_t = 100 + 2 * compressBound(size as z_uintmax_t) as z_uintmax_t;
+    let uncomprLen: z_uintmax_t = size as z_uintmax_t;
 
     /* Discard inputs larger than 1Mb. */
     static kMaxSize: usize = 1024 * 1024;
@@ -67,7 +67,7 @@ pub unsafe extern "C" fn LLVMFuzzerTestOneInput(d: *const u8, size: usize) -> c_
     }
 
     data = d;
-    dataLen = size;
+    dataLen = size as z_uintmax_t;
     let mut compr: Vec<u8> = vec![0; comprLen as usize];
     let mut uncompr: Vec<u8> = vec![0; uncomprLen as usize];
 
