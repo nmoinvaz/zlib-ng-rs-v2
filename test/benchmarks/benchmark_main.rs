@@ -14,6 +14,8 @@ macro_rules! BENCHMARK_F {
             let mut fixture = <$fixture as $crate::Fixture>::new(state);
             if !$support_flag {
                 state.skip_with_error(concat!("CPU does not support ", stringify!($name)));
+                $crate::Fixture::tear_down(&mut fixture, state);
+                return;
             }
             fixture.bench(state, $($arg),*);
             $crate::Fixture::tear_down(&mut fixture, state);
