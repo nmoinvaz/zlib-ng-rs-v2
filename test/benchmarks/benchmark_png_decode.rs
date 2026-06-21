@@ -111,6 +111,7 @@ impl png_decode_realistic {
     unsafe fn bench(&mut self, state: &mut State) {
         if !self.test_files_found {
             state.skip_with_error("Test imagery in test_pngs not found");
+            return;
         }
 
         self.base.bench(state);
