@@ -68,6 +68,7 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	arch/generic/adler32_c.rs \
 	arch/loongarch/adler32_lasx.rs \
 	arch/loongarch/adler32_lsx.rs \
+	arch/mips/adler32_msa.rs \
 	arch/arm/adler32_neon_dotprod.rs \
 	arch/arm/adler32_neon_tpl.rs \
 	adler32_p.rs \
@@ -122,6 +123,9 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	arch/loongarch/loongarch_functions.rs \
 	arch/loongarch/loongarch_natives.rs \
 	arch/loongarch/lsxintrin_ext.rs \
+	arch/mips/mips_features.rs \
+	arch/mips/mips_functions.rs \
+	arch/mips/mips_natives.rs \
 	arch/arm/neon_intrins.rs \
 	arch/power/compare256_power9.rs \
 	compare256_rle.rs \
@@ -188,6 +192,7 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	arch/arm/slide_hash_armv6.rs \
 	arch/loongarch/slide_hash_lasx.rs \
 	arch/loongarch/slide_hash_lsx.rs \
+	arch/mips/slide_hash_msa.rs \
 	arch/arm/slide_hash_neon.rs \
 	arch/x86/slide_hash_avx2.rs \
 	arch/power/slide_hash_power8.rs \
