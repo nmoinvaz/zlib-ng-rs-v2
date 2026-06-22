@@ -1,20 +1,28 @@
 /* test_deflate_params.rs - Test deflate() with dynamic change of compression level */
 
-use std::ffi::{c_int, c_long, c_uint, c_void};
+use std::ffi::{c_int, c_void};
 use std::mem::zeroed;
+use std::ptr::copy_nonoverlapping;
+use std::slice::from_raw_parts;
 use z::zlib::*;
 
 unsafe extern "C" {
     fn calloc(nmemb: usize, size: usize) -> *mut c_void;
     fn free(ptr: *mut c_void);
-    fn rand() -> c_int;
-    fn srand(seed: c_uint);
-    fn time(tloc: *mut c_long) -> c_long;
 }
 
 const COMPR_BUFFER_SIZE: u32 = 48 * 1024;
 const UNCOMPR_BUFFER_SIZE: u32 = 64 * 1024;
 const UNCOMPR_RAND_SIZE: u32 = 8 * 1024;
+
+/* Fill a buffer with deterministic, effectively incompressible bytes. */
+unsafe fn fill_random(buf: *mut u8, len: u32) {
+    let mut r: u32 = 0xa5a5a5a5;
+    for i in 0..len as usize {
+        r = r.wrapping_mul(1664525).wrapping_add(1013904223);
+        *buf.add(i) = (r >> 24) as u8;
+    }
+}
 
 #[test]
 fn deflate_params() {
@@ -23,7 +31,6 @@ fn deflate_params() {
         let (compr, uncompr): (*mut u8, *mut u8);
         let (compr_len, uncompr_len): (u32, u32);
         let diff: u32;
-        let mut now: c_long = 0;
         let mut err: c_int;
         #[cfg(not(feature = "zlib_compat"))]
         let mut level: c_int = -1;
@@ -43,10 +50,7 @@ fn deflate_params() {
         compr_len = COMPR_BUFFER_SIZE;
         uncompr_len = UNCOMPR_BUFFER_SIZE;
 
-        srand(time(&mut now) as c_uint);
-        for i in 0..UNCOMPR_RAND_SIZE as usize {
-            *uncompr.add(i) = (rand() % 256) as u8;
-        }
+        fill_random(uncompr, UNCOMPR_RAND_SIZE);
 
         err = deflateInit(&mut c_stream, Z_BEST_SPEED);
         assert_eq!(err, Z_OK);
@@ -138,4 +142,80 @@ fn deflate_params() {
         free(compr as *mut c_void);
         free(uncompr as *mut c_void);
     }
+}
+
+/* deflateParams must preserve match history when the params change mid-stream.
+ * The second half of the input is an exact copy of the first and sits within
+ * the 32K window, so preserved history turns it into cross-boundary matches.
+ * If the chains were dropped at the switch the copy is re-emitted and the
+ * stream nearly doubles. */
+unsafe fn deflate_params_history(from_level: c_int, from_strategy: c_int, to_level: c_int, to_strategy: c_int) {
+    let half: u32 = 16 * 1024;
+    let len: u32 = 2 * half;
+
+    let uncompr = calloc(1, len as usize) as *mut u8;
+    let compr = calloc(1, 2 * len as usize) as *mut u8;
+    let check = calloc(1, len as usize) as *mut u8;
+    assert!(!uncompr.is_null() && !compr.is_null() && !check.is_null());
+
+    fill_random(uncompr, half);
+    copy_nonoverlapping(uncompr, uncompr.add(half as usize), half as usize);
+
+    let mut c_stream: z_stream = zeroed();
+    assert_eq!(deflateInit2(&mut c_stream, from_level, Z_DEFLATED, 15, 8, from_strategy), Z_OK);
+
+    c_stream.next_out = compr;
+    c_stream.avail_out = 2 * len;
+    c_stream.next_in = uncompr;
+    c_stream.avail_in = half;
+    assert_eq!(deflate(&mut c_stream, Z_NO_FLUSH), Z_OK);
+    assert_eq!(c_stream.avail_in, 0);
+
+    assert_eq!(deflateParams(&mut c_stream, to_level, to_strategy), Z_OK);
+
+    c_stream.next_in = uncompr.add(half as usize);
+    c_stream.avail_in = half;
+    assert_eq!(deflate(&mut c_stream, Z_FINISH), Z_STREAM_END);
+
+    let compr_len: u32 = c_stream.next_out.offset_from(compr) as u32;
+    assert_eq!(deflateEnd(&mut c_stream), Z_OK);
+
+    let mut d_stream: z_stream = zeroed();
+    assert_eq!(inflateInit(&mut d_stream), Z_OK);
+    d_stream.next_in = compr;
+    d_stream.avail_in = compr_len;
+    d_stream.next_out = check;
+    d_stream.avail_out = len;
+    assert_eq!(inflate(&mut d_stream, Z_FINISH), Z_STREAM_END);
+    assert_eq!(d_stream.total_out, len as _);
+    assert!(from_raw_parts(uncompr, len as usize) == from_raw_parts(check, len as usize));
+    assert_eq!(inflateEnd(&mut d_stream), Z_OK);
+
+    assert!(compr_len < half + half / 2);
+
+    free(uncompr as *mut c_void);
+    free(compr as *mut c_void);
+    free(check as *mut c_void);
+}
+
+#[test]
+fn deflate_params_history_level9_down() {
+    unsafe { deflate_params_history(9, Z_DEFAULT_STRATEGY, 6, Z_DEFAULT_STRATEGY) };
+}
+
+#[test]
+fn deflate_params_history_level9_up() {
+    unsafe { deflate_params_history(6, Z_DEFAULT_STRATEGY, 9, Z_DEFAULT_STRATEGY) };
+}
+
+/* Switching from a hashless strategy (Z_RLE/Z_HUFFMAN_ONLY) back to a hashing one
+ * at the same level must also rebuild, since those strategies never insert. */
+#[test]
+fn deflate_params_history_rle() {
+    unsafe { deflate_params_history(6, Z_RLE, 6, Z_DEFAULT_STRATEGY) };
+}
+
+#[test]
+fn deflate_params_history_huffman() {
+    unsafe { deflate_params_history(6, Z_HUFFMAN_ONLY, 6, Z_DEFAULT_STRATEGY) };
 }

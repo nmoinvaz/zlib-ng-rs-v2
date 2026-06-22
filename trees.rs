@@ -172,7 +172,6 @@ unsafe fn init_block(s: *mut deflate_state) {
     (*s).dyn_ltree[END_BLOCK].fc.freq = 1;
     (*s).static_len = 0;
     (*s).opt_len = 0;
-    (*s).matches = 0;
     (*s).sym_next = 0;
 }
 

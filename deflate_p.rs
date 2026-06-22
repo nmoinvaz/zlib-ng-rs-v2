@@ -129,7 +129,6 @@ pub unsafe fn zng_tr_tally_dist(
         }
         (*s).sym_next = sym_next + 3;
     }
-    (*s).matches += 1;
     dist = dist.wrapping_sub(1);
     Assert!(
         dist < MAX_DIST!(s) && (d_code!(dist) as u16) < D_CODES as u16,
