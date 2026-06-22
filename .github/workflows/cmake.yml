@@ -228,6 +228,14 @@ jobs:
             cmake-args: -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-mips64.cmake -DWITH_BENCHMARKS=ON
             packages: qemu-user crossbuild-essential-mips64
 
+          - name: Ubuntu GCC MIPS64 (ISA R6)
+            os: ubuntu-24.04
+            rust-target: mipsisa64r6-unknown-linux-gnuabi64
+            build-std: true
+            cache-key: mips64r6
+            cmake-args: -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-mipsisa64r6.cmake
+            packages: qemu-user crossbuild-essential-mips64r6
+
           - name: Ubuntu GCC PPC
             os: ubuntu-latest
             rust-target: powerpc-unknown-linux-gnu

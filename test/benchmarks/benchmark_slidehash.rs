@@ -93,6 +93,8 @@ pub fn register(list: &mut Vec<Benchmark>) {
         BENCHMARK_SLIDEHASH!(list, armv6, slide_hash_armv6, test_cpu_features.arm.has_simd);
         #[cfg(feature = "arm_neon")]
         BENCHMARK_SLIDEHASH!(list, neon, slide_hash_neon, test_cpu_features.arm.has_neon);
+        #[cfg(feature = "mips_msa")]
+        BENCHMARK_SLIDEHASH!(list, msa, slide_hash_msa, test_cpu_features.mips.has_msa);
         #[cfg(feature = "power8_vsx")]
         BENCHMARK_SLIDEHASH!(list, power8, slide_hash_power8, test_cpu_features.power.has_arch_2_07);
         #[cfg(feature = "ppc_vmx")]

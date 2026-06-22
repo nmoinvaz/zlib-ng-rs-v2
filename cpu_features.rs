@@ -7,6 +7,8 @@
 pub use crate::arm_features::*;
 #[cfg(feature = "loongarch_features")]
 pub use crate::loongarch_features::*;
+#[cfg(feature = "mips_features")]
+pub use crate::mips_features::*;
 #[cfg(any(feature = "ppc_features", feature = "power_features"))]
 pub use crate::power_features::*;
 #[cfg(feature = "riscv_features")]
@@ -22,6 +24,8 @@ pub struct cpu_features {
     pub x86: x86_cpu_features,
     #[cfg(feature = "arm_features")]
     pub arm: arm_cpu_features,
+    #[cfg(feature = "mips_features")]
+    pub mips: mips_cpu_features,
     #[cfg(any(feature = "ppc_features", feature = "power_features"))]
     pub power: power_cpu_features,
     #[cfg(feature = "s390_features")]
@@ -38,6 +42,8 @@ pub unsafe fn cpu_check_features(features: *mut cpu_features) {
     x86_check_features(&raw mut (*features).x86);
     #[cfg(feature = "arm_features")]
     arm_check_features(&raw mut (*features).arm);
+    #[cfg(feature = "mips_features")]
+    mips_check_features(&raw mut (*features).mips);
     #[cfg(any(feature = "ppc_features", feature = "power_features"))]
     power_check_features(&raw mut (*features).power);
     #[cfg(feature = "s390_features")]
