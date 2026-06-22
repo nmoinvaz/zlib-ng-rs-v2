@@ -71,6 +71,11 @@ macro(check_vpclmulqdq_intrinsics)
     endif()
 endmacro()
 
+macro(check_msa_intrinsics)
+    # Check if compiler supports MSA
+    check_target_feature(msa HAVE_MSA_INTRIN)
+endmacro()
+
 macro(check_ppc_intrinsics)
     # Check if compiler supports AltiVec
     check_target_feature(altivec HAVE_ALTIVEC)

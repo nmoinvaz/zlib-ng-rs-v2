@@ -318,6 +318,14 @@ unsafe fn init_functable() -> c_int {
         ft.crc32_copy = crc32_copy_armv8_pmull_eor3;
     }
 
+    // MIPS - MSA
+    #[cfg(feature = "mips_msa")]
+    if MIPS_MSA_NATIVE || cf.mips.has_msa != 0 {
+        ft.adler32 = adler32_msa;
+        ft.adler32_copy = adler32_copy_msa;
+        ft.slide_hash = slide_hash_msa;
+    }
+
     // Power - VMX
     #[cfg(feature = "ppc_vmx")]
     if PPC_VMX_NATIVE || cf.power.has_altivec != 0 {

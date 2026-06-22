@@ -1,6 +1,9 @@
 //! Rust translation of zlib. This is an altered version of zlib, not the original software.
 //! See the copyright notice in zlib.rs.
 
+/* The compiler has no stable inline assembly for MIPS. */
+#![cfg_attr(feature = "mips_msa", feature(asm_experimental_arch))]
+
 #[macro_use]
 mod zlib_name_mangling;
 #[doc(hidden)]
@@ -23,6 +26,9 @@ mod adler32_lasx;
 #[cfg(feature = "loongarch_lsx")]
 #[path = "arch/loongarch/adler32_lsx.rs"]
 mod adler32_lsx;
+#[cfg(feature = "mips_msa")]
+#[path = "arch/mips/adler32_msa.rs"]
+mod adler32_msa;
 #[cfg(feature = "arm_neon_dotprod")]
 #[path = "arch/arm/adler32_neon_dotprod.rs"]
 mod adler32_neon_dotprod;
@@ -274,6 +280,15 @@ mod loongarch_natives;
 #[path = "arch/loongarch/lsxintrin_ext.rs"]
 mod lsxintrin_ext;
 mod match_tpl;
+#[cfg(all(feature = "mips_features", not(feature = "disable_runtime_cpu_detection")))]
+#[path = "arch/mips/mips_features.rs"]
+mod mips_features;
+#[cfg(feature = "mips_features")]
+#[path = "arch/mips/mips_functions.rs"]
+mod mips_functions;
+#[cfg(feature = "mips_features")]
+#[path = "arch/mips/mips_natives.rs"]
+mod mips_natives;
 #[cfg(feature = "arm_neon")]
 #[path = "arch/arm/neon_intrins.rs"]
 mod neon_intrins;
@@ -321,6 +336,9 @@ mod slide_hash_lasx;
 #[cfg(feature = "loongarch_lsx")]
 #[path = "arch/loongarch/slide_hash_lsx.rs"]
 mod slide_hash_lsx;
+#[cfg(feature = "mips_msa")]
+#[path = "arch/mips/slide_hash_msa.rs"]
+mod slide_hash_msa;
 #[cfg(feature = "arm_neon")]
 #[path = "arch/arm/slide_hash_neon.rs"]
 mod slide_hash_neon;
