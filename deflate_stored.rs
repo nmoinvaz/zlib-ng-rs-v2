@@ -16,13 +16,6 @@ use core::ptr::copy_nonoverlapping;
  * Copy without compression as much as possible from the input stream, return
  * the current block state.
  *
- * In case deflateParams() is used to later switch to a non-zero compression
- * level, s->matches (otherwise unused when storing) keeps track of the number
- * of hash table slides to perform. If s->matches is 1, then one hash table
- * slide will be done when switching. If s->matches is 2, the maximum value
- * allowed here, then the hash table will be cleared, since two or more slides
- * is the same as a clear.
- *
  * deflate_stored() is written to minimize the number of times an input byte is
  * copied. It is most efficient with large input and output buffers, which
  * maximizes the opportunities to have a single copy from next_in to next_out.
@@ -127,7 +120,6 @@ pub unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state
          * therefore s->block_start == s->strstart.
          */
         if used >= w_size { /* supplant the previous history */
-            (*s).matches = 2; /* clear hash */
             copy_nonoverlapping((*(*s).strm).next_in.sub(w_size as usize), window, w_size as usize);
             (*s).strstart = w_size;
             (*s).insert = (*s).strstart;
@@ -136,9 +128,6 @@ pub unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state
                 /* Slide the window down. */
                 (*s).strstart -= w_size;
                 copy_nonoverlapping(window.add(w_size as usize), window, (*s).strstart as usize);
-                if (*s).matches < 2 {
-                    (*s).matches += 1; /* add a pending slide_hash() */
-                }
                 (*s).insert = MIN!((*s).insert, (*s).strstart);
             }
             copy_nonoverlapping((*(*s).strm).next_in.sub(used as usize), window.add((*s).strstart as usize), used as usize);
@@ -166,9 +155,6 @@ pub unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state
         (*s).block_start -= w_size as c_int;
         (*s).strstart -= w_size;
         copy_nonoverlapping(window.add(w_size as usize), window, (*s).strstart as usize);
-        if (*s).matches < 2 {
-            (*s).matches += 1; /* add a pending slide_hash() */
-        }
         have += w_size; /* more space now */
         (*s).insert = MIN!((*s).insert, (*s).strstart);
     }
