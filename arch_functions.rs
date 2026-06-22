@@ -13,6 +13,10 @@ pub use crate::generic_functions::*;
 pub use crate::loongarch_functions::*;
 #[cfg(all(feature = "disable_runtime_cpu_detection", feature = "loongarch_features"))]
 pub use crate::loongarch_functions::native;
+#[cfg(feature = "mips_features")]
+pub use crate::mips_functions::*;
+#[cfg(all(feature = "disable_runtime_cpu_detection", feature = "mips_features"))]
+pub use crate::mips_functions::native;
 #[cfg(any(feature = "ppc_features", feature = "power_features"))]
 pub use crate::power_functions::*;
 #[cfg(all(feature = "disable_runtime_cpu_detection", any(feature = "ppc_features", feature = "power_features")))]
@@ -31,7 +35,7 @@ pub use crate::x86_functions::*;
 pub use crate::x86_functions::native;
 
 /* All fallbacks are needed when no architecture is detected */
-#[cfg(any(feature = "with_all_fallbacks", not(any(feature = "arm_features", feature = "loongarch_features", feature = "ppc_features", feature = "power_features", feature = "riscv_features", feature = "s390_features", feature = "x86_features"))))]
+#[cfg(any(feature = "with_all_fallbacks", not(any(feature = "arm_features", feature = "loongarch_features", feature = "mips_features", feature = "ppc_features", feature = "power_features", feature = "riscv_features", feature = "s390_features", feature = "x86_features"))))]
 mod all_fallbacks {
     pub const ADLER32_FALLBACK: bool = true;
     pub const CHUNKSET_FALLBACK: bool = true;
@@ -39,5 +43,5 @@ mod all_fallbacks {
     pub const CRC32_BRAID_FALLBACK: bool = true;
     pub const SLIDE_HASH_FALLBACK: bool = true;
 }
-#[cfg(any(feature = "with_all_fallbacks", not(any(feature = "arm_features", feature = "loongarch_features", feature = "ppc_features", feature = "power_features", feature = "riscv_features", feature = "s390_features", feature = "x86_features"))))]
+#[cfg(any(feature = "with_all_fallbacks", not(any(feature = "arm_features", feature = "loongarch_features", feature = "mips_features", feature = "ppc_features", feature = "power_features", feature = "riscv_features", feature = "s390_features", feature = "x86_features"))))]
 pub use all_fallbacks::{ADLER32_FALLBACK, CHUNKSET_FALLBACK, COMPARE256_FALLBACK, CRC32_BRAID_FALLBACK, SLIDE_HASH_FALLBACK};

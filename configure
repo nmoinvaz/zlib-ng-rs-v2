@@ -61,6 +61,7 @@ builddfltccdeflate=0
 builddfltccinflate=0
 builds390vx=1
 buildcrc32la=1
+buildmsa=1
 symbol_prefix=""
 without_optimizations=0
 without_new_strategies=0
@@ -101,6 +102,7 @@ case "$1" in
       echo '    [--with-dfltcc-inflate]     Use DEFLATE CONVERSION CALL instruction for decompression on IBM Z' | tee -a configure.log
       echo '    [--without-s390-vx]         Build without S390 VX optimizations on IBM Z' | tee -a configure.log
       echo '    [--without-crc32-la]        Build without vectorized CRC32 on Loongarch' | tee -a configure.log
+      echo '    [--without-msa]             Build without MIPS MSA optimizations' | tee -a configure.log
       echo '    [--with-reduced-mem]        Reduced memory usage for special cases (reduces performance)' | tee -a configure.log
         exit 0;;
     -p*=* | --prefix=*) prefix=$(echo $1 | sed 's/.*=//'); shift;;
@@ -141,6 +143,7 @@ case "$1" in
     --without-crc32-vx) builds390vx=0; shift ;;
     --without-s390-vx) builds390vx=0; shift ;;
     --without-crc32-la) buildcrc32la=0; shift ;;
+    --without-msa) buildmsa=0; shift ;;
     --with-reduced-mem) reducedmem=1; shift ;;
     -a*=* | --archs=*) echo "ignored option: --archs" | tee -a configure.log; shift;;
     --sysconfdir=*) echo "ignored option: --sysconfdir" | tee -a configure.log; shift;;
@@ -173,7 +176,7 @@ case "$CARGOFLAGS" in
     i386 | i486 | i586 | i686 | amd64 | x86_64) ARCH=$RUST_ARCH;;
     aarch64 | aarch64_be) ARCH=aarch64;;
     mips | mipsel) ARCH=mips;;
-    mips64 | mips64el) ARCH=mips64;;
+    mips64 | mips64el | mipsisa64r6) ARCH=mips64;;
     powerpc | powerpc64 | powerpc64le) ARCH=$RUST_ARCH;;
     riscv64*) ARCH=riscv64;;
     s390x) ARCH=s390x;;
@@ -1066,6 +1069,27 @@ EOF
   fi
 }
 
+check_msa_intrinsics() {
+  # Check if compiler supports MIPS MSA intrinsics
+  cat > ztest$$.rs <<EOF
+#![feature(asm_experimental_arch)]
+use std::arch::asm;
+#[no_mangle]
+pub unsafe fn f(a: *mut u8, b: *const u8) {
+    asm!(".set push", ".set msa", "ld.b \\$w0, 0({0})", "ld.b \\$w1, 0({1})", "add_a.b \\$w0, \\$w0, \\$w1", "st.b \\$w0, 0({0})", ".set pop",
+         in(reg) a, in(reg) b, out("\\$f0") _, out("\\$f1") _);
+}
+fn main() {}
+EOF
+  if try ${RUSTC-rustc} ztest$$.rs; then
+    echo "Checking for MSA intrinsics ... Yes." | tee -a configure.log
+    HAVE_MSA_INTRIN=1
+  else
+    echo "Checking for MSA intrinsics ... No." | tee -a configure.log
+    HAVE_MSA_INTRIN=0
+  fi
+}
+
 # Check whether to disable deflate_medium and deflate_quick
 if test $without_new_strategies -eq 1; then
   CARGOFLAGS="$CARGOFLAGS --features no_quick_strategy,no_medium_strategy"
@@ -1229,6 +1253,28 @@ arm* | aarch64)
     fi
   fi;;
 
+mips*)
+  case "${ARCH}" in
+  mips)
+    test $cross -eq 1 && QEMU_ARCH=mips;;
+  mipsel)
+    test $cross -eq 1 && QEMU_ARCH=mipsel;;
+  mips64)
+    test $cross -eq 1 && QEMU_ARCH=mips64;;
+  mips64el)
+    test $cross -eq 1 && QEMU_ARCH=mips64el;;
+  esac
+
+  ARCHDIR=arch/mips
+
+  if test $without_optimizations -eq 0; then
+
+    check_msa_intrinsics
+
+    if test $HAVE_MSA_INTRIN -eq 1 && test $buildmsa -eq 1; then
+      CARGOFLAGS="$CARGOFLAGS --features mips_features --features mips_msa"
+    fi
+  fi;;
 powerpc*)
   case "$ARCH" in
   powerpc)

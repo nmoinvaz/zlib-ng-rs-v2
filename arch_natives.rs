@@ -6,6 +6,8 @@
 pub use crate::arm_natives::*;
 #[cfg(feature = "loongarch_features")]
 pub use crate::loongarch_natives::*;
+#[cfg(feature = "mips_features")]
+pub use crate::mips_natives::*;
 #[cfg(any(feature = "ppc_features", feature = "power_features"))]
 pub use crate::power_natives::*;
 #[cfg(feature = "riscv_features")]
