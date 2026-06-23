@@ -135,6 +135,11 @@ pub const GZBUFSIZE: c_uint = 131072;
 #[cfg(feature = "with_reduced_mem")]
 pub const GZBUFSIZE: c_uint = 8192;
 
+/* upper limit on the requested buffer size; the allocation is three times this,
+   so the cap keeps that total well inside an unsigned and far above any size
+   that is useful in practice */
+pub const GZBUFSIZE_MAX: c_uint = 1 << 30; /* 1 GiB */
+
 /* gzip modes, also provide a little integrity check on the passed structure */
 pub const GZ_NONE: c_int = 0;
 pub const GZ_READ: c_int = 7247;
