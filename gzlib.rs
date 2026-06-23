@@ -87,15 +87,8 @@ pub unsafe fn gz_buffer_alloc(state: *mut gz_state) -> c_int {
         out_size = want * 2; // double output buffer for decompression
     }
 
-    /* the total reaches 3 * want but gzbuffer only guards 2 * want; cap against
-       INT_MAX (minus zng_alloc_aligned's overhead) and reject rather than wrap */
-    const aligned_overhead: usize = size_of::<*mut c_void>() + 64;
-    const max_size: usize = c_int::MAX as usize - aligned_overhead;
-    if out_size > max_size || in_size > max_size - out_size {
-        gz_error(state, Z_MEM_ERROR, c"out of memory".as_ptr());
-        return -1;
-    }
-
+    /* gzbuffer caps want at GZBUFSIZE_MAX, so the total here stays inside the
+       unsigned that zng_alloc_aligned takes */
     (*state).buffers = zng_alloc_aligned((in_size + out_size) as c_uint, 64) as *mut c_uchar;
     (*state).r#in = (*state).buffers;
     if out_size != 0 {
@@ -343,8 +336,12 @@ pub unsafe extern "C" fn gzbuffer(file: gzFile, mut size: c_uint) -> c_int {
     }
 
     /* check and set requested size */
-    if (size << 1) < size {
-        return -1; /* need to be able to double it */
+    if size > GZBUFSIZE_MAX {
+        if cfg!(feature = "zlib_compat") {
+            size = GZBUFSIZE_MAX; /* silently clamp to stay compatible with zlib */
+        } else {
+            return -1; /* too large */
+        }
     }
     if size < 8 {
         size = 8; /* needed to behave well with flushing */
