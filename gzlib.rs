@@ -75,8 +75,8 @@ unsafe fn gz_reset(state: *mut gz_state) {
 
 /* Allocate in/out buffers for gzFile */
 pub unsafe fn gz_buffer_alloc(state: *mut gz_state) -> c_int {
-    let want: usize = (*state).want as usize;
-    let (mut in_size, mut out_size): (usize, usize) = (want, want);
+    let want: c_uint = (*state).want;
+    let (mut in_size, mut out_size): (c_uint, c_uint) = (want, want);
 
     if (*state).mode == GZ_WRITE {
         in_size = want * 2; // double input buffer for compression (ref: gzprintf)
@@ -87,12 +87,10 @@ pub unsafe fn gz_buffer_alloc(state: *mut gz_state) -> c_int {
         out_size = want * 2; // double output buffer for decompression
     }
 
-    /* gzbuffer caps want at GZBUFSIZE_MAX, so the total here stays inside the
-       unsigned that zng_alloc_aligned takes */
-    (*state).buffers = zng_alloc_aligned((in_size + out_size) as c_uint, 64) as *mut c_uchar;
+    (*state).buffers = zng_alloc_aligned(in_size + out_size, 64) as *mut c_uchar;
     (*state).r#in = (*state).buffers;
     if out_size != 0 {
-        (*state).out = (*state).buffers.wrapping_add(in_size); // Outbuffer goes after inbuffer
+        (*state).out = (*state).buffers.wrapping_add(in_size as usize); // Outbuffer goes after inbuffer
     }
 
     /* Return error if memory allocation failed */
@@ -102,7 +100,7 @@ pub unsafe fn gz_buffer_alloc(state: *mut gz_state) -> c_int {
         return -1;
     }
 
-    (*state).size = want as c_uint; // mark state as initialized
+    (*state).size = want; // mark state as initialized
     0
 }
 
@@ -340,6 +338,7 @@ pub unsafe extern "C" fn gzbuffer(file: gzFile, mut size: c_uint) -> c_int {
         if cfg!(feature = "zlib_compat") {
             size = GZBUFSIZE_MAX; /* silently clamp to stay compatible with zlib */
         } else {
+            gz_error(state, Z_MEM_ERROR, c"out of memory".as_ptr());
             return -1; /* too large */
         }
     }
