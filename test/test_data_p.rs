@@ -157,6 +157,23 @@ unsafe fn gen_short_match_data(bufsize: usize) -> *mut u8 {
     buf
 }
 
+/* Random bytes over a 4-symbol (DNA base) alphabet. Nearly every 3-byte prefix
+   collides, so hash chains grow very long while matches stay short. Stresses the
+   longest_match short-match path with deep chain walks. */
+unsafe fn gen_dna_data(bufsize: usize) -> *mut u8 {
+    static bases: [u8; 4] = [b'A', b'C', b'G', b'T'];
+    let buf = malloc(bufsize) as *mut u8;
+    if buf.is_null() {
+        return null_mut();
+    }
+    let mut rng: u32 = 0x01234567;
+    for i in 0..bufsize {
+        rng = rng.wrapping_mul(1103515245).wrapping_add(12345);
+        *buf.add(i) = bases[((rng >> 24) & 3) as usize];
+    }
+    buf
+}
+
 #[inline]
 fn clamp_uint8_t(v: c_int) -> u8 {
     (if v < 0 { 0 } else if v > 0xFF { 0xFF } else { v }) as u8
@@ -262,6 +279,7 @@ unsafe fn gen_striped_rgb_data(bufsize: usize) -> *mut u8 {
 pub enum test_data_type {
     TEST_DATA_TEXT = 0,         /* mixed literals + short/medium matches */
     TEST_DATA_SHORT_MATCH,      /* many short back-references */
+    TEST_DATA_DNA,              /* 4-symbol alphabet, dense chains + short matches */
     TEST_DATA_RANDOM,           /* incompressible, deflate uses stored blocks */
     TEST_DATA_REALISTIC_RGB,    /* RGB photo, short matches at dist=3 */
     TEST_DATA_STRIPED_RGB,      /* solid R/G/B stripes, long dist=3 matches */
@@ -271,6 +289,7 @@ pub unsafe fn gen_test_data(data_type: test_data_type, bufsize: usize) -> *mut u
     match data_type {
         TEST_DATA_TEXT => gen_text_data(bufsize),
         TEST_DATA_SHORT_MATCH => gen_short_match_data(bufsize),
+        TEST_DATA_DNA => gen_dna_data(bufsize),
         TEST_DATA_RANDOM => gen_random_data(bufsize),
         TEST_DATA_REALISTIC_RGB => gen_realistic_rgb_data(bufsize),
         TEST_DATA_STRIPED_RGB => gen_striped_rgb_data(bufsize),
