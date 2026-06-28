@@ -70,6 +70,17 @@ pub unsafe fn zng_first_diff_byte64(diff: u64) -> u32 {
     if cfg!(target_endian = "big") { zng_clz64(diff) / 8 } else { zng_ctz64(diff) / 8 }
 }
 
+/* Builds a mask of the first n bytes (1..8) so an XOR diff can be tested for
+ * a leading n-byte match with a single AND. */
+#[inline(always)]
+pub const fn zng_first_bytes_mask64(n: u32) -> u64 {
+    if cfg!(target_endian = "big") {
+        u64::MAX << ((8 - n) * 8)
+    } else {
+        u64::MAX >> ((8 - n) * 8)
+    }
+}
+
 #[inline(always)]
 pub fn zng_bitreverse16(value: u16) -> u16 {
     #[cfg(not(target_env = "msvc"))]
