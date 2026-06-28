@@ -118,7 +118,7 @@ macro_rules! match_tpl {
             }
             early_exit = !$LONGEST_MATCH_ROLL && (*s).level < EARLY_EXIT_TRIGGER_LEVEL;
             Assert!(strstart <= (*s).window_size - MIN_LOOKAHEAD, c"need lookahead");
-            'next_match: loop {
+            loop {
                 if UNLIKELY(cur_match >= strstart) {
                     break;
                 }
@@ -130,24 +130,50 @@ macro_rules! match_tpl {
                  * that depend on those values. However the length of the match is limited to the
                  * lookahead, so the output of deflate is not affected by the uninitialized values.
                  */
-                let len: u32;
+                let mut len: u32;
                 'short_match_accept: {
                     if (best_len as usize) < size_of::<u64>() {
-                        let cand_start: u64 = zng_memread_8(mbase_start.wrapping_add(cur_match as usize));
+                        let mut cand_start: u64 = zng_memread_8(mbase_start.wrapping_add(cur_match as usize));
                         if scan_start != cand_start {
-                            let diff: u64 = scan_start ^ cand_start;
+                            /* Peel the first candidate out of the loop. A full 8-byte match falls straight
+                             * through to compare256, and single-candidate chains (barely-compressible data)
+                             * run with no loop overhead. */
+                            let mut diff: u64 = scan_start ^ cand_start;
                             len = $crate::fallback_builtins::zng_first_diff_byte64(diff);
-                            if len <= best_len {
-                                chain_length = chain_length.wrapping_sub(1);
-                                if chain_length != 0 {
-                                    cur_match = *prev.add((cur_match & wmask) as usize) as u32;
-                                    if cur_match > limit {
-                                        continue 'next_match;
-                                    }
-                                }
+                            if len > best_len {
+                                break 'short_match_accept;
+                            }
+                            chain_length = chain_length.wrapping_sub(1);
+                            if chain_length == 0 {
                                 return best_len;
                             }
-                            break 'short_match_accept;
+                            cur_match = *prev.add((cur_match & wmask) as usize) as u32;
+                            if cur_match <= limit {
+                                return best_len;
+                            }
+                            cand_start = zng_memread_8(mbase_start.wrapping_add(cur_match as usize));
+                            if scan_start != cand_start {
+                                /* Walk the remaining candidates with the chain advance kept inline. */
+                                loop {
+                                    diff = scan_start ^ cand_start;
+                                    len = $crate::fallback_builtins::zng_first_diff_byte64(diff);
+                                    if len > best_len {
+                                        break 'short_match_accept;
+                                    }
+                                    chain_length = chain_length.wrapping_sub(1);
+                                    if chain_length == 0 {
+                                        return best_len;
+                                    }
+                                    cur_match = *prev.add((cur_match & wmask) as usize) as u32;
+                                    if cur_match <= limit {
+                                        return best_len;
+                                    }
+                                    cand_start = zng_memread_8(mbase_start.wrapping_add(cur_match as usize));
+                                    if scan_start == cand_start {
+                                        break;
+                                    }
+                                }
+                            }
                         }
                         /* All 8 bytes match, fallthrough to compare256 for the tail. */
                     } else {
