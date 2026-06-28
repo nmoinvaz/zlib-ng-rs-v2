@@ -130,7 +130,7 @@ macro_rules! match_tpl {
                  * that depend on those values. However the length of the match is limited to the
                  * lookahead, so the output of deflate is not affected by the uninitialized values.
                  */
-                let mut len: u32;
+                let len: u32;
                 'short_match_accept: {
                     if (best_len as usize) < size_of::<u64>() {
                         let mut cand_start: u64 = zng_memread_8(mbase_start.wrapping_add(cur_match as usize));
@@ -138,9 +138,12 @@ macro_rules! match_tpl {
                             /* Peel the first candidate out of the loop. A full 8-byte match falls straight
                              * through to compare256, and single-candidate chains (barely-compressible data)
                              * run with no loop overhead. */
+                            let first_mask: u64 = $crate::fallback_builtins::zng_first_bytes_mask64(best_len + 1);
                             let mut diff: u64 = scan_start ^ cand_start;
-                            len = $crate::fallback_builtins::zng_first_diff_byte64(diff);
-                            if len > best_len {
+                            /* A candidate beats best_len only when its first best_len+1 bytes match, i.e.
+                             * those bytes of the XOR are zero. The masked test rejects without running ctz. */
+                            if UNLIKELY((diff & first_mask) == 0) {
+                                len = $crate::fallback_builtins::zng_first_diff_byte64(diff);
                                 break 'short_match_accept;
                             }
                             chain_length = chain_length.wrapping_sub(1);
@@ -156,8 +159,8 @@ macro_rules! match_tpl {
                                 /* Walk the remaining candidates with the chain advance kept inline. */
                                 loop {
                                     diff = scan_start ^ cand_start;
-                                    len = $crate::fallback_builtins::zng_first_diff_byte64(diff);
-                                    if len > best_len {
+                                    if UNLIKELY((diff & first_mask) == 0) {
+                                        len = $crate::fallback_builtins::zng_first_diff_byte64(diff);
                                         break 'short_match_accept;
                                     }
                                     chain_length = chain_length.wrapping_sub(1);
