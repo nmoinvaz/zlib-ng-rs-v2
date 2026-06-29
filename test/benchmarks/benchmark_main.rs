@@ -60,6 +60,8 @@ mod test_cpu_features;
 
 use std::cell::Cell;
 use std::collections::BTreeMap;
+#[cfg(windows)]
+use std::ffi::{CString, c_char, c_int, c_long, c_void};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
@@ -193,8 +195,89 @@ impl CooldownReporter {
     }
 }
 
+#[cfg(windows)]
+unsafe extern "C" {
+    fn strtol(str: *const c_char, endptr: *mut *mut c_char, base: c_int) -> c_long;
+}
+
+#[cfg(windows)]
+#[link(name = "kernel32")]
+unsafe extern "system" {
+    fn GetCurrentProcess() -> *mut c_void;
+    fn GetLastError() -> u32;
+    fn SetPriorityClass(process: *mut c_void, priority_class: u32) -> c_int;
+    fn SetProcessAffinityMask(process: *mut c_void, mask: usize) -> c_int;
+    fn SetProcessInformation(process: *mut c_void, class: c_int, information: *mut c_void, size: u32) -> c_int;
+}
+
+#[cfg(windows)]
+#[repr(C)]
+struct PROCESS_POWER_THROTTLING_STATE {
+    Version: u32,
+    ControlMask: u32,
+    StateMask: u32,
+}
+
+#[cfg(windows)]
+const PROCESS_POWER_THROTTLING_CURRENT_VERSION: u32 = 1;
+#[cfg(windows)]
+const PROCESS_POWER_THROTTLING_EXECUTION_SPEED: u32 = 1;
+#[cfg(windows)]
+const ProcessPowerThrottling: c_int = 4;
+#[cfg(windows)]
+const NORMAL_PRIORITY_CLASS: u32 = 0x20;
+#[cfg(windows)]
+const HIGH_PRIORITY_CLASS: u32 = 0x80;
+#[cfg(windows)]
+const REALTIME_PRIORITY_CLASS: u32 = 0x100;
+
+/* Parses a taskset-style CPU list ("3", "0,2,4", "0-3") into an affinity mask. Returns false on
+   malformed input. CPUs beyond the mask width are ignored since a mask covers one processor group. */
+#[cfg(windows)]
+unsafe fn parse_cpu_mask(mut list: *const c_char, mask_out: &mut usize) -> bool {
+    let mut mask: usize = 0;
+    while *list != 0 {
+        let mut end: *mut c_char = std::ptr::null_mut();
+        let lo: c_long = strtol(list, &mut end, 10);
+        if end as *const c_char == list {
+            return false;
+        }
+        let mut hi: c_long = lo;
+        if *end == b'-' as c_char {
+            let mut range_end: *mut c_char = std::ptr::null_mut();
+            hi = strtol(end.add(1), &mut range_end, 10);
+            if range_end == end.add(1) || hi < lo {
+                return false;
+            }
+            end = range_end;
+        }
+        if *end != 0 && *end != b',' as c_char {
+            return false;
+        }
+        let mut cpu: c_long = lo;
+        while cpu <= hi && cpu < usize::BITS as c_long {
+            if cpu >= 0 {
+                mask |= 1 << cpu;
+            }
+            cpu += 1;
+        }
+        while *end == b',' as c_char {
+            end = end.add(1);
+        }
+        list = end;
+    }
+    *mask_out = mask;
+    true
+}
+
 fn main() {
     let mut cooldown_secs: u32 = 0;
+    #[cfg(windows)]
+    let mut cpu_affinity: Option<String> = None;
+    #[cfg(windows)]
+    let mut priority: Option<String> = None;
+    #[cfg(windows)]
+    let mut no_power_throttling: bool = false;
 
     #[cfg(not(any(feature = "build_alt", feature = "disable_runtime_cpu_detection")))]
     std::sync::LazyLock::force(&test_cpu_features::test_cpu_features);
@@ -215,7 +298,63 @@ fn main() {
         println!("          [--benchmark_min_time=<seconds>]");
             println!("          [--benchmark_repetitions=<n>]");
             println!("          [--benchmark_cooldown=<seconds>]");
+            #[cfg(windows)]
+            {
+                println!("          [--benchmark_cpu_affinity=<cpulist>]");
+                println!("          [--benchmark_no_power_throttling]");
+                println!("          [--benchmark_priority=<normal|high|realtime>]");
+            }
             return;
+        }
+        #[cfg(windows)]
+        if let Some(list) = arg.strip_prefix("--benchmark_cpu_affinity=") {
+            cpu_affinity = Some(list.to_string());
+        } else if let Some(name) = arg.strip_prefix("--benchmark_priority=") {
+            priority = Some(name.to_string());
+        } else if arg == "--benchmark_no_power_throttling" {
+            no_power_throttling = true;
+        }
+    }
+
+    #[cfg(windows)]
+    unsafe {
+        if let Some(cpu_affinity) = cpu_affinity {
+            let mut mask: usize = 0;
+            let list = CString::new(cpu_affinity.as_str()).unwrap();
+            if !parse_cpu_mask(list.as_ptr(), &mut mask) {
+                eprintln!("warning: invalid --benchmark_cpu_affinity='{}'", cpu_affinity);
+            } else if mask == 0 {
+                eprintln!("warning: --benchmark_cpu_affinity='{}' parsed to an empty mask", cpu_affinity);
+            } else if SetProcessAffinityMask(GetCurrentProcess(), mask) == 0 {
+                eprintln!("warning: SetProcessAffinityMask failed (error {})", GetLastError());
+            }
+        }
+
+        if no_power_throttling {
+            /* Clear the execution-speed bit to opt out of EcoQoS so the process runs at full
+               clock on performance cores. */
+            let mut state = PROCESS_POWER_THROTTLING_STATE {
+                Version: PROCESS_POWER_THROTTLING_CURRENT_VERSION,
+                ControlMask: PROCESS_POWER_THROTTLING_EXECUTION_SPEED,
+                StateMask: 0,
+            };
+            if SetProcessInformation(GetCurrentProcess(), ProcessPowerThrottling, &raw mut state as *mut c_void, size_of_val(&state) as u32) == 0 {
+                eprintln!("warning: failed to disable power throttling (error {})", GetLastError());
+            }
+        }
+
+        if let Some(priority) = priority {
+            let mut priority_class: u32 = NORMAL_PRIORITY_CLASS;
+            if priority == "high" {
+                priority_class = HIGH_PRIORITY_CLASS;
+            } else if priority == "realtime" {
+                priority_class = REALTIME_PRIORITY_CLASS;
+            } else if priority != "normal" {
+                eprintln!("warning: unknown --benchmark_priority '{}', using normal", priority);
+            }
+            if SetPriorityClass(GetCurrentProcess(), priority_class) == 0 {
+                eprintln!("warning: SetPriorityClass failed (error {})", GetLastError());
+            }
         }
     }
 
