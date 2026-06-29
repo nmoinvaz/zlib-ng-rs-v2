@@ -10,6 +10,8 @@ use crate::match_tpl::*;
 use crate::neon_intrins::*;
 use crate::zmemory::*;
 use crate::zutil::*;
+#[cfg(any(target_arch = "aarch64", target_arch = "arm64ec"))]
+use core::arch::asm;
 use core::ffi::{c_uchar, c_uint};
 #[cfg(target_arch = "arm")]
 use neon::*;
@@ -44,15 +46,34 @@ mod neon {
 }
 
 #[inline(always)]
-unsafe fn compare256_neon_static(mut src0: *const u8, mut src1: *const u8) -> u32 {
+unsafe fn compare256_neon_static(#[allow(unused_mut)] mut src0: *const u8, mut src1: *const u8) -> u32 {
     let mut len: u32 = 0;
+    #[cfg(any(target_arch = "aarch64", target_arch = "arm64ec"))]
+    let offset: isize = (src0 as isize).wrapping_sub(src1 as isize);
 
     loop {
         let (a, b, cmp): (uint8x16_t, uint8x16_t, uint8x16_t);
         let mut lane: u64;
 
-        a = vld1q_u8(src0);
-        b = vld1q_u8(src1);
+        /* Force post-indexed loads; the inlined longest_match loop otherwise emits a
+         * separate add per iteration. */
+        #[cfg(any(target_arch = "aarch64", target_arch = "arm64ec"))]
+        asm!(
+            "ldr {a:q}, [{src1}, {offset}]",
+            "ldr {b:q}, [{src1}], #16",
+            a = out(vreg) a,
+            b = out(vreg) b,
+            src1 = inout(reg) src1,
+            offset = in(reg) offset,
+            options(nostack, preserves_flags, readonly),
+        );
+        #[cfg(target_arch = "arm")]
+        {
+            a = vld1q_u8(src0);
+            b = vld1q_u8(src1);
+            src0 = src0.add(16);
+            src1 = src1.add(16);
+        }
 
         cmp = veorq_u8(a, b);
 
@@ -66,9 +87,6 @@ unsafe fn compare256_neon_static(mut src0: *const u8, mut src1: *const u8) -> u3
             return len + zng_first_diff_byte64(lane);
         }
         len += 8;
-
-        src0 = src0.add(16);
-        src1 = src1.add(16);
         if len >= 256 {
             break;
         }
