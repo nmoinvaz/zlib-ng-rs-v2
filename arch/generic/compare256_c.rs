@@ -11,7 +11,7 @@ use crate::zutil::*;
 use core::ffi::{c_uchar, c_uint};
 
 /* 8-bit integer comparison for hardware without unaligned loads */
-#[inline]
+#[inline(always)]
 unsafe fn compare256_8_static(mut src0: *const u8, mut src1: *const u8) -> u32 {
     let mut len: u32 = 0;
 
@@ -52,7 +52,7 @@ unsafe fn compare256_8_static(mut src0: *const u8, mut src1: *const u8) -> u32 {
 }
 
 /* 64-bit integer comparison for hardware with unaligned loads */
-#[inline]
+#[inline(always)]
 unsafe fn compare256_64_static(mut src0: *const u8, mut src1: *const u8) -> u32 {
     let mut len: u32 = 0;
 

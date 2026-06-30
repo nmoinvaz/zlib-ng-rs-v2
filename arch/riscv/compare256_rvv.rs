@@ -11,7 +11,7 @@ use crate::zutil::*;
 use core::arch::asm;
 use core::ffi::{c_uchar, c_uint};
 
-#[inline]
+#[inline(always)]
 unsafe fn compare256_rvv_static(mut src0: *const u8, mut src1: *const u8) -> u32 {
     let mut len: u32 = 0;
     let mut vl: usize;
