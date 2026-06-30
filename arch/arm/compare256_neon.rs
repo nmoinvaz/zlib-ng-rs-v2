@@ -43,7 +43,7 @@ mod neon {
     }
 }
 
-#[inline]
+#[inline(always)]
 unsafe fn compare256_neon_static(mut src0: *const u8, mut src1: *const u8) -> u32 {
     let mut len: u32 = 0;
 
