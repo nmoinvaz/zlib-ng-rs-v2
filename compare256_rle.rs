@@ -9,7 +9,7 @@ use crate::zmemory::*;
 pub type compare256_rle_func = unsafe fn(src0: *const u8, src1: *const u8) -> u32;
 
 /* 8-bit RLE comparison for hardware without unaligned loads */
-#[inline]
+#[inline(always)]
 pub unsafe fn compare256_rle_8(src0: *const u8, mut src1: *const u8) -> u32 {
     let mut len: u32 = 0;
     let val: u8 = *src0;
@@ -50,7 +50,7 @@ pub unsafe fn compare256_rle_8(src0: *const u8, mut src1: *const u8) -> u32 {
 }
 
 /* 64-bit RLE comparison for hardware with unaligned loads */
-#[inline]
+#[inline(always)]
 pub unsafe fn compare256_rle_64(src0: *const u8, mut src1: *const u8) -> u32 {
     let src0_cmp32: u32;
     let mut len: u32 = 0;

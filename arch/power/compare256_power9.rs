@@ -19,7 +19,7 @@ macro_rules! count_match {
     () => { "vclzlsbb {cmplen}, 0" };
 }
 
-#[inline]
+#[inline(always)]
 unsafe fn compare256_power9_static(mut src0: *const u8, mut src1: *const u8) -> u32 {
     let mut len: u32 = 0;
     let mut cmplen: u32;
