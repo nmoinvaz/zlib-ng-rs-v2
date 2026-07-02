@@ -373,11 +373,13 @@ pub unsafe extern "C" fn inflateBack(
                 }
 
                 /* build code tables -- note: do not change the lenbits or distbits
-                   values here (10 and 9) without reading the comments in inftrees.rs
-                   concerning the ENOUGH constants, which depend on those values */
+                   values here (MAX_LEN_ROOT_BITS and 9) without reading the comments
+                   in inftrees.rs concerning the ENOUGH constants, which depend on
+                   those values, and the refill comments in inffast_tpl.rs, which
+                   depend on lenbits never exceeding MAX_LEN_ROOT_BITS */
                 (*state).next = &raw mut (*state).codes as *mut code;
                 (*state).lencode = (*state).next;
-                (*state).lenbits = 10;
+                (*state).lenbits = MAX_LEN_ROOT_BITS;
                 ret = zng_inflate_table(LENS, &raw mut (*state).lens as *mut u16, (*state).nlen, &raw mut (*state).next,
                                     &raw mut (*state).lenbits, &raw mut (*state).work as *mut u16);
                 if ret != 0 {
