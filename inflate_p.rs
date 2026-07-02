@@ -315,7 +315,13 @@ macro_rules! TRACE_END_OF_BLOCK {
 }
 pub(crate) use {TRACE_DISTANCE, TRACE_END_OF_BLOCK, TRACE_LENGTH, TRACE_LITERAL};
 
-pub const INFLATE_FAST_MIN_HAVE: u32 = 15; /* max input bits per length/distance pair */
+/* inflate_fast() executes at most two 8-byte refill reads per iteration: the
+   first at the input position validated by the loop bound (advancing at most
+   7 bytes), the second therefore ending at most 15 bytes past that position.
+   The refill before the loop reads at the entry position and advances exactly
+   7 bytes (entry guarantees bits < 8), so the first iteration stays within
+   the same bound. */
+pub const INFLATE_FAST_MIN_HAVE: u32 = 15;
 pub const INFLATE_FAST_MIN_LEFT: u32 = 260; /* max output per token (258) + 2 */
 pub const INFLATE_FAST_MIN_SAFE: u32 = 3; /* max unchecked literal writes per iteration */
 
