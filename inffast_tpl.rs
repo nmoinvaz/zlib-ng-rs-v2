@@ -134,12 +134,26 @@ macro_rules! inffast_tpl {
             lmask = (1 << (*state).lenbits) - 1;
             dmask = (1 << (*state).distbits) - 1;
 
+            /* Ensure enough bits for the first length table lookup. Every refill after
+               this one is issued behind a table lookup that only needs bits already in
+               hold, so the refill's load latency overlaps with the table load instead
+               of feeding it. */
+            REFILL!(r#in, hold, bits);
+
             /* decode literals and length/distances until end-of-block or not enough
                input data or output space */
             'decode: loop {
-                REFILL!(r#in, hold, bits);
+                /* This lookup needs bits >= MAX_LEN_ROOT_BITS, which every path here
+                   guarantees: each refill leaves bits >= 56, the literal-only paths
+                   loop after consuming at most 35 bits, and the distance path refills
+                   to at least MAX_BITS + MAX_DIST_EXTRA_BITS + MAX_LEN_ROOT_BITS
+                   before consuming at most MAX_BITS + MAX_DIST_EXTRA_BITS. */
                 here = *lcode.add((hold & lmask as u64) as usize);
                 Z_TOUCH!(here);
+                /* No-op on the first iteration: the pre-loop refill already filled hold
+                   and the lookup above consumes nothing, so bits is still >= 56. Tops
+                   hold back up on every later iteration. */
+                REFILL!(r#in, hold, bits);
                 old = hold;
                 DROPBITS!(here.bits);
                 let mut dolen: bool = false;
@@ -177,7 +191,10 @@ macro_rules! inffast_tpl {
                         TRACE_LENGTH!(len);
                         here = *dcode.add((hold & dmask as u64) as usize);
                         Z_TOUCH!(here);
-                        if UNLIKELY(bits < (MAX_BITS + MAX_DIST_EXTRA_BITS) as bits_t) {
+                        /* Reserve bits for the distance code and its extra bits, plus the
+                           next iteration's length table lookup, which happens before the
+                           next refill. */
+                        if UNLIKELY(bits < (MAX_BITS + MAX_DIST_EXTRA_BITS + MAX_LEN_ROOT_BITS as usize) as bits_t) {
                             REFILL!(r#in, hold, bits);
                         }
                         'dodist: loop {

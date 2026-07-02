@@ -42,6 +42,9 @@ pub const MAX_BITS: usize = 15;
 /* all codes must not exceed MAX_BITS bits */
 pub const MAX_DIST_EXTRA_BITS: usize = 13;
 /* maximum number of extra distance bits */
+pub const MAX_LEN_ROOT_BITS: u32 = 10;
+/* maximum number of index bits for the first-level length code table
+   (the largest value assigned to state->lenbits) */
 
 pub const DEF_MEM_LEVEL: c_int = if MAX_MEM_LEVEL >= 8 { 8 } else { MAX_MEM_LEVEL };
 /* default memLevel */
