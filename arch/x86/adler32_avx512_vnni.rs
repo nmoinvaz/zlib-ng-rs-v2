@@ -38,70 +38,87 @@ pub unsafe fn adler32_avx512_vnni(mut adler: u32, mut src: *const u8, mut len: u
                                              56, 57, 58, 59, 60, 61, 62, 63, 64);
 
         let zero: __m512i = _mm512_setzero_si512();
-        let (mut vs1, mut vs2): (__m512i, __m512i);
+        let (mut vs1, mut vs2_0): (__m512i, __m512i);
 
         while len >= 64 {
             vs1 = _mm512_zextsi128_si512(_mm_cvtsi32_si128(adler0 as i32));
-            vs2 = _mm512_zextsi128_si512(_mm_cvtsi32_si128(adler1 as i32));
+            vs2_0 = _mm512_zextsi128_si512(_mm_cvtsi32_si128(adler1 as i32));
             let mut k: usize = ALIGN_DOWN!(MIN!(len, NMAX as usize), 64);
             len -= k;
             let mut vs1_0: __m512i = vs1;
             let mut vs3: __m512i = _mm512_setzero_si512();
 
-            /* We might get a tad bit more ILP here if we sum to a second register in the loop */
             let mut vs2_1: __m512i = _mm512_setzero_si512();
-            let (mut vbuf0, mut vbuf1): (__m512i, __m512i);
+            let mut vs2_2: __m512i = _mm512_setzero_si512();
+            let mut vs2_3: __m512i = _mm512_setzero_si512();
 
-            /* Remainder peeling */
-            if k % 128 != 0 {
-                vbuf1 = _mm512_loadu_si512(src as *const __m512i);
+            let (mut vbuf0, mut vbuf1, mut vbuf2, mut vbuf3): (__m512i, __m512i, __m512i, __m512i);
 
+            /* Remainder peeling for 256-byte alignment boundaries */
+            while k % 256 != 0 {
+                vbuf0 = _mm512_loadu_si512(src as *const __m512i);
                 src = src.add(64);
                 k -= 64;
 
-                let vs1_sad: __m512i = _mm512_sad_epu8(vbuf1, zero);
+                let vs1_sad: __m512i = _mm512_sad_epu8(vbuf0, zero);
                 vs1 = _mm512_add_epi32(vs1, vs1_sad);
                 vs3 = _mm512_add_epi32(vs3, vs1_0);
-                vs2 = _mm512_dpbusd_epi32(vs2, vbuf1, dot2v);
+                vs2_0 = _mm512_dpbusd_epi32(vs2_0, vbuf0, dot2v);
                 vs1_0 = vs1;
             }
 
-            /* Manually unrolled this loop by 2 for an decent amount of ILP */
-            while k >= 128 {
-                /*
-                   vs1 = adler + sum(c[i])
-                   vs2 = sum2 + 64 vs1 + sum( (64-i+1) c[i] )
-                */
+            /* Manually unrolled by 4 to maximize ILP with separate accumulators */
+            while k >= 256 {
                 vbuf0 = _mm512_loadu_si512(src as *const __m512i);
                 vbuf1 = _mm512_loadu_si512(src.add(64) as *const __m512i);
-                src = src.add(128);
-                k -= 128;
+                vbuf2 = _mm512_loadu_si512(src.add(128) as *const __m512i);
+                vbuf3 = _mm512_loadu_si512(src.add(192) as *const __m512i);
+                src = src.add(256);
+                k -= 256;
 
-                let mut vs1_sad: __m512i = _mm512_sad_epu8(vbuf0, zero);
-                vs1 = _mm512_add_epi32(vs1, vs1_sad);
+                // Chunk 0
+                let vs1_sad0: __m512i = _mm512_sad_epu8(vbuf0, zero);
+                vs1 = _mm512_add_epi32(vs1, vs1_sad0);
                 vs3 = _mm512_add_epi32(vs3, vs1_0);
-                /* multiply-add, resulting in 16 ints. Fuse with sum stage from prior versions, as we now have the dp
-                 * instructions to eliminate them */
-                vs2 = _mm512_dpbusd_epi32(vs2, vbuf0, dot2v);
+                vs2_0 = _mm512_dpbusd_epi32(vs2_0, vbuf0, dot2v);
 
+                // Chunk 1
                 vs3 = _mm512_add_epi32(vs3, vs1);
-                vs1_sad = _mm512_sad_epu8(vbuf1, zero);
-                vs1 = _mm512_add_epi32(vs1, vs1_sad);
+                let vs1_sad1: __m512i = _mm512_sad_epu8(vbuf1, zero);
+                vs1 = _mm512_add_epi32(vs1, vs1_sad1);
                 vs2_1 = _mm512_dpbusd_epi32(vs2_1, vbuf1, dot2v);
+
+                // Chunk 2
+                vs3 = _mm512_add_epi32(vs3, vs1);
+                let vs1_sad2: __m512i = _mm512_sad_epu8(vbuf2, zero);
+                vs1 = _mm512_add_epi32(vs1, vs1_sad2);
+                vs2_2 = _mm512_dpbusd_epi32(vs2_2, vbuf2, dot2v);
+
+                // Chunk 3
+                vs3 = _mm512_add_epi32(vs3, vs1);
+                let vs1_sad3: __m512i = _mm512_sad_epu8(vbuf3, zero);
+                vs1 = _mm512_add_epi32(vs1, vs1_sad3);
+                vs2_3 = _mm512_dpbusd_epi32(vs2_3, vbuf3, dot2v);
+
                 vs1_0 = vs1;
             }
 
+            /* Scale baseline accumulators by 64 bytes. 128 rolls over the sign bit
+             * and the dot product instruction forces the multiplicand to be interpreted
+             * as signed prior to the accumulation */
             vs3 = _mm512_slli_epi32(vs3, 6);
-            vs2 = _mm512_add_epi32(vs2, vs3);
-            vs2 = _mm512_add_epi32(vs2, vs2_1);
+            vs2_0 = _mm512_add_epi32(vs2_0, vs3);
+
+            vs2_0 = _mm512_add_epi32(vs2_0, vs2_1);
+            vs2_2 = _mm512_add_epi32(vs2_2, vs2_3);
+            vs2_0 = _mm512_add_epi32(vs2_0, vs2_2);
 
             adler0 = partial_hsum(vs1) % BASE;
-            adler1 = _mm512_reduce_add_epu32(vs2) % BASE;
+            adler1 = _mm512_reduce_add_epu32(vs2_0) % BASE;
         }
 
         adler = adler0 | (adler1 << 16);
 
-        /* Process tail (len < 64). */
         if len == 0 {
             return adler;
         }
