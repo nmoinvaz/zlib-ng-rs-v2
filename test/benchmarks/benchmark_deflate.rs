@@ -158,6 +158,7 @@ macro_rules! DEFLATE_ALL_DATA {
         DEFLATE_VARIANT!($list, $variant, short_match, $wbits, $strategy, TEST_DATA_SHORT_MATCH, $args);
         DEFLATE_VARIANT!($list, $variant, dna, $wbits, $strategy, TEST_DATA_DNA, $args);
         DEFLATE_VARIANT!($list, $variant, random, $wbits, $strategy, TEST_DATA_RANDOM, $args);
+        DEFLATE_VARIANT!($list, $variant, literals, $wbits, $strategy, TEST_DATA_LITERALS, $args);
         DEFLATE_VARIANT!($list, $variant, realistic_rgb, $wbits, $strategy, TEST_DATA_REALISTIC_RGB, $args);
         DEFLATE_VARIANT!($list, $variant, striped_rgb, $wbits, $strategy, TEST_DATA_STRIPED_RGB, $args);
     };
