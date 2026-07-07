@@ -160,31 +160,40 @@ impl inflate_bench {
     }
 }
 
+/* The text variant keeps the full size ladder for size-scaling studies; the
+   other data types use a reduced ladder to keep the benchmark count down. */
 fn INFLATE_SIZES_ARGS() -> Vec<i64> {
     vec![1, 64, 1024, 16 << 10, 128 << 10, 1024 << 10]
 }
 
-macro_rules! INFLATE_VARIANT {
-    ($list:expr, $name:ident, $dt:expr) => {
-        $list.push(Benchmark {
-            name: concat!("inflate_bench/nocrc/", stringify!($name)).to_string(),
-            args: INFLATE_SIZES_ARGS().into(),
-            func: Box::new(|state| unsafe {
-                let mut fixture = inflate_bench::new(state);
-                fixture.dispatch(state, $dt);
-                fixture.tear_down(state);
-            }),
-        });
+fn INFLATE_SIZES_DATA_ARGS() -> Vec<i64> {
+    vec![16 << 10, 128 << 10, 1024 << 10]
+}
+
+/* Registered at runtime for the data types selected by --benchmark_data_types */
+macro_rules! INFLATE_REGISTER {
+    ($list:expr, $mask:expr, $name:ident, $dt:expr, $args:expr) => {
+        if $mask & (1 << $dt as u32) != 0 {
+            $list.push(Benchmark {
+                name: concat!("inflate_bench/nocrc/", stringify!($name)).to_string(),
+                args: $args.into(),
+                func: Box::new(|state| unsafe {
+                    let mut fixture = inflate_bench::new(state);
+                    fixture.dispatch(state, $dt);
+                    fixture.tear_down(state);
+                }),
+            });
+        }
     };
 }
 
-pub fn register(list: &mut Vec<Benchmark>) {
-    INFLATE_VARIANT!(list, text, TEST_DATA_TEXT);
-    INFLATE_VARIANT!(list, short_match, TEST_DATA_SHORT_MATCH);
-    INFLATE_VARIANT!(list, dna, TEST_DATA_DNA);
-    INFLATE_VARIANT!(list, random, TEST_DATA_RANDOM);
-    INFLATE_VARIANT!(list, literals, TEST_DATA_LITERALS);
-    INFLATE_VARIANT!(list, mixed, TEST_DATA_MIXED);
-    INFLATE_VARIANT!(list, realistic_rgb, TEST_DATA_REALISTIC_RGB);
-    INFLATE_VARIANT!(list, striped_rgb, TEST_DATA_STRIPED_RGB);
+pub fn inflate_register_data_types(list: &mut Vec<Benchmark>, mask: u32) {
+    INFLATE_REGISTER!(list, mask, text, TEST_DATA_TEXT, INFLATE_SIZES_ARGS());
+    INFLATE_REGISTER!(list, mask, short_match, TEST_DATA_SHORT_MATCH, INFLATE_SIZES_DATA_ARGS());
+    INFLATE_REGISTER!(list, mask, dna, TEST_DATA_DNA, INFLATE_SIZES_DATA_ARGS());
+    INFLATE_REGISTER!(list, mask, random, TEST_DATA_RANDOM, INFLATE_SIZES_DATA_ARGS());
+    INFLATE_REGISTER!(list, mask, literals, TEST_DATA_LITERALS, INFLATE_SIZES_DATA_ARGS());
+    INFLATE_REGISTER!(list, mask, mixed, TEST_DATA_MIXED, INFLATE_SIZES_DATA_ARGS());
+    INFLATE_REGISTER!(list, mask, realistic_rgb, TEST_DATA_REALISTIC_RGB, INFLATE_SIZES_DATA_ARGS());
+    INFLATE_REGISTER!(list, mask, striped_rgb, TEST_DATA_STRIPED_RGB, INFLATE_SIZES_DATA_ARGS());
 }
