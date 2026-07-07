@@ -194,6 +194,25 @@ unsafe fn gen_random_data(bufsize: usize) -> *mut u8 {
     buf
 }
 
+/* High-entropy literals from mostly the AND of two uniform bytes (~6.5 bits per
+   byte). Deflate emits coded blocks (ratio ~1.1) with few matches. */
+unsafe fn gen_literals_data(bufsize: usize) -> *mut u8 {
+    let buf = malloc(bufsize) as *mut u8;
+    if buf.is_null() {
+        return null_mut();
+    }
+    let mut rng: u32 = 0x600dd1ce;
+    for i in 0..bufsize {
+        rng = rng.wrapping_mul(1103515245).wrapping_add(12345);
+        let a = (rng >> 24) as u8;
+        rng = rng.wrapping_mul(1103515245).wrapping_add(12345);
+        /* 1/4 of bytes stay fully random to break up 3-byte repeats that
+           deflate would otherwise turn into incidental matches at level 9 */
+        *buf.add(i) = if (rng >> 8) & 3 != 0 { a & (rng >> 24) as u8 } else { a };
+    }
+    buf
+}
+
 /* RGB photo-like pixels at a fixed row width: smooth gradients with per-pixel
    noise. Yields short matches at dist=3 (RGB stride) and longer inter-row matches;
    deflate emits scattered literals between them. */
@@ -281,6 +300,7 @@ pub enum test_data_type {
     TEST_DATA_SHORT_MATCH,      /* many short back-references */
     TEST_DATA_DNA,              /* 4-symbol alphabet, dense chains + short matches */
     TEST_DATA_RANDOM,           /* incompressible, deflate uses stored blocks */
+    TEST_DATA_LITERALS,         /* high-entropy literals, coded blocks, few matches */
     TEST_DATA_REALISTIC_RGB,    /* RGB photo, short matches at dist=3 */
     TEST_DATA_STRIPED_RGB,      /* solid R/G/B stripes, long dist=3 matches */
 }
@@ -291,6 +311,7 @@ pub unsafe fn gen_test_data(data_type: test_data_type, bufsize: usize) -> *mut u
         TEST_DATA_SHORT_MATCH => gen_short_match_data(bufsize),
         TEST_DATA_DNA => gen_dna_data(bufsize),
         TEST_DATA_RANDOM => gen_random_data(bufsize),
+        TEST_DATA_LITERALS => gen_literals_data(bufsize),
         TEST_DATA_REALISTIC_RGB => gen_realistic_rgb_data(bufsize),
         TEST_DATA_STRIPED_RGB => gen_striped_rgb_data(bufsize),
     }
