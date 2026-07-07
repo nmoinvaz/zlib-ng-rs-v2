@@ -213,6 +213,90 @@ unsafe fn gen_literals_data(bufsize: usize) -> *mut u8 {
     buf
 }
 
+/* Object-archive-like binary interleaving machine-code-like flat literals,
+   24-byte records that match at stride distances, and zero padding. Deflate emits
+   coded blocks at ratio ~2.7 where ~80% of the symbols are literals. */
+unsafe fn gen_mixed_data(bufsize: usize) -> *mut u8 {
+    let buf = malloc(bufsize) as *mut u8;
+    if buf.is_null() {
+        return null_mut();
+    }
+    let mut rng: u32 = 0xb1a5b1a5;
+    let mut pos: usize = 0;
+    let mut rec: [u8; 24] = [0; 24];
+    for i in 0..24 {
+        rng = rng.wrapping_mul(1103515245).wrapping_add(12345);
+        rec[i] = (rng >> 16) as u8;
+    }
+    while pos < bufsize {
+        rng = rng.wrapping_mul(1103515245).wrapping_add(12345);
+        let kind: u32 = (rng >> 16) % 100;
+        if kind < 86 {
+            /* Code-like: flat literal run, then sometimes a short self-copy.
+               Run lengths roughly follow the run histogram of real machine
+               code (head at 1-2 plus a 17-64 tail, mean ~6). */
+            rng = rng.wrapping_mul(1103515245).wrapping_add(12345);
+            let r: u32 = (rng >> 16) & 15;
+            let run: usize = (if r < 4 { 1 + ((rng >> 20) & 1) }
+                              else if r < 8 { 3 + ((rng >> 20) & 1) }
+                              else if r < 12 { 5 + ((rng >> 20) & 3) }
+                              else if r < 14 { 9 + ((rng >> 20) & 7) }
+                              else { 17 + ((rng >> 20) % 48) }) as usize;
+            let mut j: usize = 0;
+            while j < run && pos < bufsize {
+                rng = rng.wrapping_mul(1103515245).wrapping_add(12345);
+                let a = (rng >> 16) as u8;
+                rng = rng.wrapping_mul(1103515245).wrapping_add(12345);
+                *buf.add(pos) = a & (rng >> 16) as u8;
+                pos += 1;
+                j += 1;
+            }
+            rng = rng.wrapping_mul(1103515245).wrapping_add(12345);
+            if pos < 16 || pos >= bufsize || (rng >> 16) & 1 != 0 {
+                continue;
+            }
+            rng = rng.wrapping_mul(1103515245).wrapping_add(12345);
+            let length: usize = 4 + ((rng >> 16) % 14) as usize;
+            rng = rng.wrapping_mul(1103515245).wrapping_add(12345);
+            let maxd: usize = if pos < 4096 { pos } else { 4096 };
+            let dist: usize = if maxd > 8 { 8 + ((rng >> 16) as usize % (maxd - 7)) } else { pos };
+            let start: usize = pos - dist;
+            let mut i: usize = 0;
+            while i < length && pos < bufsize {
+                *buf.add(pos) = *buf.add(start + i);
+                i += 1;
+                pos += 1;
+            }
+        } else if kind < 96 {
+            /* Symbol-table-like: 24-byte records, a few varying bytes each */
+            rng = rng.wrapping_mul(1103515245).wrapping_add(12345);
+            let nrec: usize = 2 + ((rng >> 16) % 4) as usize;
+            let mut r2: usize = 0;
+            while r2 < nrec && pos + 24 <= bufsize {
+                copy_nonoverlapping(rec.as_ptr(), buf.add(pos), 24);
+                rng = rng.wrapping_mul(1103515245).wrapping_add(12345);
+                let nvary: usize = 3 + ((rng >> 16) & 1) as usize;
+                for _ in 0..nvary {
+                    rng = rng.wrapping_mul(1103515245).wrapping_add(12345);
+                    *buf.add(pos + ((rng >> 16) % 24) as usize) = (rng >> 8) as u8;
+                }
+                pos += 24;
+                r2 += 1;
+            }
+        } else {
+            /* Zero padding, long dist-1 runs */
+            rng = rng.wrapping_mul(1103515245).wrapping_add(12345);
+            let mut z: usize = 64 + ((rng >> 16) % 384) as usize;
+            if z > bufsize - pos {
+                z = bufsize - pos;
+            }
+            buf.add(pos).write_bytes(0, z);
+            pos += z;
+        }
+    }
+    buf
+}
+
 /* RGB photo-like pixels at a fixed row width: smooth gradients with per-pixel
    noise. Yields short matches at dist=3 (RGB stride) and longer inter-row matches;
    deflate emits scattered literals between them. */
@@ -301,6 +385,7 @@ pub enum test_data_type {
     TEST_DATA_DNA,              /* 4-symbol alphabet, dense chains + short matches */
     TEST_DATA_RANDOM,           /* incompressible, deflate uses stored blocks */
     TEST_DATA_LITERALS,         /* high-entropy literals, coded blocks, few matches */
+    TEST_DATA_MIXED,            /* binary-like literal runs + medium matches */
     TEST_DATA_REALISTIC_RGB,    /* RGB photo, short matches at dist=3 */
     TEST_DATA_STRIPED_RGB,      /* solid R/G/B stripes, long dist=3 matches */
 }
@@ -312,6 +397,7 @@ pub unsafe fn gen_test_data(data_type: test_data_type, bufsize: usize) -> *mut u
         TEST_DATA_DNA => gen_dna_data(bufsize),
         TEST_DATA_RANDOM => gen_random_data(bufsize),
         TEST_DATA_LITERALS => gen_literals_data(bufsize),
+        TEST_DATA_MIXED => gen_mixed_data(bufsize),
         TEST_DATA_REALISTIC_RGB => gen_realistic_rgb_data(bufsize),
         TEST_DATA_STRIPED_RGB => gen_striped_rgb_data(bufsize),
     }
