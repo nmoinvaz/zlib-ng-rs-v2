@@ -184,6 +184,7 @@ pub fn register(list: &mut Vec<Benchmark>) {
     INFLATE_VARIANT!(list, dna, TEST_DATA_DNA);
     INFLATE_VARIANT!(list, random, TEST_DATA_RANDOM);
     INFLATE_VARIANT!(list, literals, TEST_DATA_LITERALS);
+    INFLATE_VARIANT!(list, mixed, TEST_DATA_MIXED);
     INFLATE_VARIANT!(list, realistic_rgb, TEST_DATA_REALISTIC_RGB);
     INFLATE_VARIANT!(list, striped_rgb, TEST_DATA_STRIPED_RGB);
 }
