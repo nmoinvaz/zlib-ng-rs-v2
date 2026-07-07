@@ -388,6 +388,23 @@ pub enum test_data_type {
     TEST_DATA_MIXED,            /* binary-like literal runs + medium matches */
     TEST_DATA_REALISTIC_RGB,    /* RGB photo, short matches at dist=3 */
     TEST_DATA_STRIPED_RGB,      /* solid R/G/B stripes, long dist=3 matches */
+    TEST_DATA_COUNT,
+}
+
+#[allow(dead_code)]
+#[inline]
+pub fn test_data_type_name(data_type: c_int) -> Option<&'static str> {
+    match data_type {
+        t if t == TEST_DATA_TEXT as c_int => Some("text"),
+        t if t == TEST_DATA_SHORT_MATCH as c_int => Some("short_match"),
+        t if t == TEST_DATA_DNA as c_int => Some("dna"),
+        t if t == TEST_DATA_RANDOM as c_int => Some("random"),
+        t if t == TEST_DATA_LITERALS as c_int => Some("literals"),
+        t if t == TEST_DATA_MIXED as c_int => Some("mixed"),
+        t if t == TEST_DATA_REALISTIC_RGB as c_int => Some("realistic_rgb"),
+        t if t == TEST_DATA_STRIPED_RGB as c_int => Some("striped_rgb"),
+        _ => None,
+    }
 }
 
 pub unsafe fn gen_test_data(data_type: test_data_type, bufsize: usize) -> *mut u8 {
@@ -400,5 +417,6 @@ pub unsafe fn gen_test_data(data_type: test_data_type, bufsize: usize) -> *mut u
         TEST_DATA_MIXED => gen_mixed_data(bufsize),
         TEST_DATA_REALISTIC_RGB => gen_realistic_rgb_data(bufsize),
         TEST_DATA_STRIPED_RGB => gen_striped_rgb_data(bufsize),
+        TEST_DATA_COUNT => null_mut(),
     }
 }
