@@ -38,6 +38,7 @@ mod benchmark_compress;
 mod benchmark_corpora;
 mod benchmark_crc32;
 mod benchmark_crc32_copy;
+mod benchmark_data_types;
 mod benchmark_deflate;
 mod benchmark_inflate;
 mod benchmark_inflate_chunked;
@@ -290,6 +291,8 @@ fn main() {
      * --benchmark_repetitions=<n> runs each benchmark n times */
     let mut filter = String::new();
     let mut repetitions = 1;
+    let mut help = false;
+    let mut data_types: Option<String> = None;
     for arg in std::env::args() {
         if let Some(text) = arg.strip_prefix("--benchmark_filter=") {
             filter = text.trim_end_matches('*').to_string();
@@ -297,18 +300,10 @@ fn main() {
             repetitions = n.parse().unwrap_or(1);
         } else if let Some(secs) = arg.strip_prefix("--benchmark_cooldown=") {
             cooldown_secs = secs.parse().unwrap_or(0);
+        } else if let Some(types) = arg.strip_prefix("--benchmark_data_types=") {
+            data_types = Some(types.to_string());
         } else if arg == "--help" {
-            println!("benchmark [--benchmark_filter=<text>]");
-        println!("          [--benchmark_min_time=<seconds>]");
-            println!("          [--benchmark_repetitions=<n>]");
-            println!("          [--benchmark_cooldown=<seconds>]");
-            #[cfg(windows)]
-            {
-                println!("          [--benchmark_cpu_affinity=<cpulist>]");
-                println!("          [--benchmark_no_power_throttling]");
-                println!("          [--benchmark_priority=<normal|high|realtime>]");
-            }
-            return;
+            help = true;
         }
         #[cfg(windows)]
         if let Some(list) = arg.strip_prefix("--benchmark_cpu_affinity=") {
@@ -318,6 +313,26 @@ fn main() {
         } else if arg == "--benchmark_no_power_throttling" {
             no_power_throttling = true;
         }
+    }
+
+    let data_type_mask: u32 = benchmark_data_types::benchmark_data_types_parse(data_types.as_deref());
+    if data_type_mask == 0 {
+        std::process::exit(1);
+    }
+
+    if help {
+        println!("benchmark [--benchmark_filter=<text>]");
+        println!("          [--benchmark_min_time=<seconds>]");
+        println!("          [--benchmark_repetitions=<n>]");
+        println!("          [--benchmark_cooldown=<seconds>]");
+        println!("          [--benchmark_data_types=<type,...|all>]");
+        #[cfg(windows)]
+        {
+            println!("          [--benchmark_cpu_affinity=<cpulist>]");
+            println!("          [--benchmark_no_power_throttling]");
+            println!("          [--benchmark_priority=<normal|high|realtime>]");
+        }
+        return;
     }
 
     #[cfg(windows)]
@@ -372,8 +387,6 @@ fn main() {
     benchmark_corpora::register(&mut list);
     benchmark_crc32::register(&mut list);
     benchmark_crc32_copy::register(&mut list);
-    benchmark_deflate::register(&mut list);
-    benchmark_inflate::register(&mut list);
     benchmark_inflate_chunked::register(&mut list);
     benchmark_insert_string::register(&mut list);
     #[cfg(feature = "with_benchmark_apps")]
@@ -384,6 +397,7 @@ fn main() {
     }
     benchmark_slidehash::register(&mut list);
     benchmark_uncompress::register(&mut list);
+    benchmark_data_types::benchmark_data_types_register(&mut list, data_type_mask);
 
     let mut display = CooldownReporter { cooldown_secs, first_report: true };
     println!("{:<40} {:>15} {:>12}", "Benchmark", "Time", "Iterations");

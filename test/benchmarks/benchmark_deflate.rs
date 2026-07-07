@@ -138,44 +138,56 @@ fn DEFLATE_STRATEGY_ARGS() -> Vec<Vec<i64>> {
     ]
 }
 
-macro_rules! DEFLATE_VARIANT {
-    ($list:expr, $variant:ident, $data:ident, $wbits:expr, $strategy:expr, $dt:expr, $args:expr) => {
-        $list.push(Benchmark {
-            name: concat!("deflate_bench/", stringify!($variant), "/", stringify!($data)).to_string(),
-            args: $args.into(),
-            func: Box::new(|state| unsafe {
-                let mut fixture = deflate_bench::new(state);
-                fixture.dispatch(state, $dt, $wbits, $strategy);
-                fixture.tear_down(state);
-            }),
-        });
+/* Non-text data types use a reduced size/level ladder to keep the benchmark
+   count down; the text variants keep the full ladders. */
+fn DEFLATE_DATA_ARGS() -> Vec<Vec<i64>> {
+    vec![
+        vec![131072, 3], vec![131072, 6], vec![131072, 9],
+        vec![1048576, 3], vec![1048576, 6], vec![1048576, 9],
+    ]
+}
+
+/* Registered at runtime for the data types selected by --benchmark_data_types */
+macro_rules! DEFLATE_REGISTER {
+    ($list:expr, $mask:expr, $variant:ident, $data:ident, $wbits:expr, $strategy:expr, $dt:expr, $args:expr) => {
+        if $mask & (1 << $dt as u32) != 0 {
+            $list.push(Benchmark {
+                name: concat!("deflate_bench/", stringify!($variant), "/", stringify!($data)).to_string(),
+                args: $args.into(),
+                func: Box::new(|state| unsafe {
+                    let mut fixture = deflate_bench::new(state);
+                    fixture.dispatch(state, $dt, $wbits, $strategy);
+                    fixture.tear_down(state);
+                }),
+            });
+        }
     };
 }
 
-macro_rules! DEFLATE_ALL_DATA {
-    ($list:expr, $variant:ident, $wbits:expr, $strategy:expr, $args:expr) => {
-        DEFLATE_VARIANT!($list, $variant, text, $wbits, $strategy, TEST_DATA_TEXT, $args);
-        DEFLATE_VARIANT!($list, $variant, short_match, $wbits, $strategy, TEST_DATA_SHORT_MATCH, $args);
-        DEFLATE_VARIANT!($list, $variant, dna, $wbits, $strategy, TEST_DATA_DNA, $args);
-        DEFLATE_VARIANT!($list, $variant, random, $wbits, $strategy, TEST_DATA_RANDOM, $args);
-        DEFLATE_VARIANT!($list, $variant, literals, $wbits, $strategy, TEST_DATA_LITERALS, $args);
-        DEFLATE_VARIANT!($list, $variant, mixed, $wbits, $strategy, TEST_DATA_MIXED, $args);
-        DEFLATE_VARIANT!($list, $variant, realistic_rgb, $wbits, $strategy, TEST_DATA_REALISTIC_RGB, $args);
-        DEFLATE_VARIANT!($list, $variant, striped_rgb, $wbits, $strategy, TEST_DATA_STRIPED_RGB, $args);
+macro_rules! DEFLATE_REGISTER_ALL_DATA {
+    ($list:expr, $mask:expr, $variant:ident, $wbits:expr, $strategy:expr, $text_args:expr) => {
+        DEFLATE_REGISTER!($list, $mask, $variant, text, $wbits, $strategy, TEST_DATA_TEXT, $text_args);
+        DEFLATE_REGISTER!($list, $mask, $variant, short_match, $wbits, $strategy, TEST_DATA_SHORT_MATCH, DEFLATE_DATA_ARGS());
+        DEFLATE_REGISTER!($list, $mask, $variant, dna, $wbits, $strategy, TEST_DATA_DNA, DEFLATE_DATA_ARGS());
+        DEFLATE_REGISTER!($list, $mask, $variant, random, $wbits, $strategy, TEST_DATA_RANDOM, DEFLATE_DATA_ARGS());
+        DEFLATE_REGISTER!($list, $mask, $variant, literals, $wbits, $strategy, TEST_DATA_LITERALS, DEFLATE_DATA_ARGS());
+        DEFLATE_REGISTER!($list, $mask, $variant, mixed, $wbits, $strategy, TEST_DATA_MIXED, DEFLATE_DATA_ARGS());
+        DEFLATE_REGISTER!($list, $mask, $variant, realistic_rgb, $wbits, $strategy, TEST_DATA_REALISTIC_RGB, DEFLATE_DATA_ARGS());
+        DEFLATE_REGISTER!($list, $mask, $variant, striped_rgb, $wbits, $strategy, TEST_DATA_STRIPED_RGB, DEFLATE_DATA_ARGS());
     };
 }
 
-pub fn register(list: &mut Vec<Benchmark>) {
+pub fn deflate_register_data_types(list: &mut Vec<Benchmark>, mask: u32) {
     /* Parameterized deflate with zlib wrapping (includes adler32 checksum) */
-    DEFLATE_ALL_DATA!(list, level, MAX_WBITS, Z_DEFAULT_STRATEGY, DEFLATE_ARGS());
+    DEFLATE_REGISTER_ALL_DATA!(list, mask, level, MAX_WBITS, Z_DEFAULT_STRATEGY, DEFLATE_ARGS());
     /* Parameterized raw deflate without checksum */
-    DEFLATE_ALL_DATA!(list, nocrc, -MAX_WBITS, Z_DEFAULT_STRATEGY, DEFLATE_ARGS());
+    DEFLATE_REGISTER_ALL_DATA!(list, mask, nocrc, -MAX_WBITS, Z_DEFAULT_STRATEGY, DEFLATE_ARGS());
     /* Parameterized deflate with filtered strategy */
-    DEFLATE_ALL_DATA!(list, filtered, MAX_WBITS, Z_FILTERED, DEFLATE_STRATEGY_ARGS());
+    DEFLATE_REGISTER_ALL_DATA!(list, mask, filtered, MAX_WBITS, Z_FILTERED, DEFLATE_STRATEGY_ARGS());
     /* Parameterized deflate with Huffman-only strategy */
-    DEFLATE_ALL_DATA!(list, huffman, MAX_WBITS, Z_HUFFMAN_ONLY, DEFLATE_STRATEGY_ARGS());
+    DEFLATE_REGISTER_ALL_DATA!(list, mask, huffman, MAX_WBITS, Z_HUFFMAN_ONLY, DEFLATE_STRATEGY_ARGS());
     /* Parameterized deflate with RLE strategy */
-    DEFLATE_ALL_DATA!(list, rle, MAX_WBITS, Z_RLE, DEFLATE_STRATEGY_ARGS());
+    DEFLATE_REGISTER_ALL_DATA!(list, mask, rle, MAX_WBITS, Z_RLE, DEFLATE_STRATEGY_ARGS());
     /* Parameterized deflate with fixed Huffman codes */
-    DEFLATE_ALL_DATA!(list, fixed, MAX_WBITS, Z_FIXED, DEFLATE_STRATEGY_ARGS());
+    DEFLATE_REGISTER_ALL_DATA!(list, mask, fixed, MAX_WBITS, Z_FIXED, DEFLATE_STRATEGY_ARGS());
 }
