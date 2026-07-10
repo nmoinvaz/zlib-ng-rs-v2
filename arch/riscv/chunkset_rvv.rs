@@ -9,6 +9,7 @@ use crate::inffast_tpl::*;
 use crate::inflate::{inflate_mode::*, *};
 use crate::inflate_p::*;
 use crate::inftrees::*;
+use crate::zmemory::*;
 use crate::zutil::*;
 use core::arch::asm;
 use core::ffi::{c_uchar, c_uint};
@@ -19,10 +20,10 @@ use core::ptr::{copy, copy_nonoverlapping};
  * so we prefer using large size chunk and copy memory as much as possible.
  */
 macro_rules! CHUNK_MEMSET_RVV_IMPL {
-    ($from:ident, $chunk:ident, $elen:literal, $t:ty) => {
+    ($v:expr, $chunk:ident, $elen:literal, $t:ty) => {
         let mut vl: usize;
         let mut len: usize = size_of_val($chunk) / size_of::<$t>();
-        let val: $t = ($from as *const $t).read_unaligned();
+        let val: $t = $v;
         let mut chunk_p: *mut $t = $chunk as *mut chunk_t as *mut $t;
         loop {
             asm!(
@@ -57,17 +58,17 @@ type chunk_t = chunk_s;
 
 #[inline]
 unsafe fn chunkmemset_2(from: *mut u8, chunk: &mut chunk_t) {
-    CHUNK_MEMSET_RVV_IMPL!(from, chunk, 16, u16);
+    CHUNK_MEMSET_RVV_IMPL!(zng_memread_2(from), chunk, 16, u16);
 }
 
 #[inline]
 unsafe fn chunkmemset_4(from: *mut u8, chunk: &mut chunk_t) {
-    CHUNK_MEMSET_RVV_IMPL!(from, chunk, 32, u32);
+    CHUNK_MEMSET_RVV_IMPL!(zng_memread_4(from), chunk, 32, u32);
 }
 
 #[inline]
 unsafe fn chunkmemset_8(from: *mut u8, chunk: &mut chunk_t) {
-    CHUNK_MEMSET_RVV_IMPL!(from, chunk, 64, u64);
+    CHUNK_MEMSET_RVV_IMPL!(zng_memread_8(from), chunk, 64, u64);
 }
 
 #[inline]
