@@ -75,11 +75,36 @@ pub const FINISH_STATE: c_int = 3;  /* stream complete */
 pub const MAX_STATE: c_int = if cfg!(not(feature = "no_gzip")) { HCRC_STATE } else { FINISH_STATE };
 /* Stream status */
 
-pub const HASH_BITS: u32 = 16;            /* log2(HASH_SIZE) */
 #[cfg(not(feature = "with_reduced_mem"))]
 pub const HASH_SIZE: u32 = 65536;         /* number of elements in hash table */
+#[cfg(not(feature = "with_reduced_mem"))]
+pub const HASH_BITS: u32 = 16;            /* log2(HASH_SIZE) */
 #[cfg(feature = "with_reduced_mem")]
 pub const HASH_SIZE: u32 = 32768;
+#[cfg(feature = "with_reduced_mem")]
+const _: () = assert!(HASH_SIZE & (HASH_SIZE - 1) == 0, "HASH_SIZE must be a perfect power of 2!");
+#[cfg(feature = "with_reduced_mem")]
+const _: () = assert!(HASH_SIZE >= 64 && HASH_SIZE <= 524288,
+    "HASH_SIZE must be within 64-524288. Note that non-default sizes are not supported, and might not work correctly.");
+#[cfg(feature = "with_reduced_mem")]
+pub const HASH_BITS: u32 = match HASH_SIZE {
+    64 => 6,
+    128 => 7,
+    256 => 8,
+    512 => 9,
+    1024 => 10,
+    2048 => 11,
+    4096 => 12,
+    8192 => 13,
+    16384 => 14,
+    32768 => 15,
+    65536 => 16,
+    131072 => 17,
+    262144 => 18,
+    524288 => 19,
+    _ => 0,
+};
+
 pub const HASH_MASK: u32 = HASH_SIZE - 1; /* HASH_SIZE-1 */
 
 
