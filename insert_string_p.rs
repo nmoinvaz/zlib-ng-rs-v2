@@ -9,9 +9,10 @@ use crate::zmemory::*;
 use crate::zutil::*;
 use core::ffi::{c_uchar, c_uint};
 
+const KNUTH_SHIFT: u32 = 32 - HASH_BITS;
 macro_rules! UPDATE_HASH_KNUTH {
     ($h:ident, $val:expr) => {
-        $h = ($val.wrapping_mul(2654435761) >> 16) & HASH_MASK
+        $h = $val.wrapping_mul(2654435761) >> KNUTH_SHIFT
     };
 }
 macro_rules! UPDATE_HASH_ROLL {
