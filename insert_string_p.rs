@@ -29,8 +29,8 @@ macro_rules! UPDATE_HASH_ROLL {
  */
 #[inline(always)]
 pub unsafe fn update_hash_roll(mut h: u32, val: u32) -> u32 {
-    h = (h << 5) ^ val as u8 as u32;
-    h & (32768 - 1)
+    UPDATE_HASH_ROLL!(h, val);
+    h
 }
 
 /* ===========================================================================
