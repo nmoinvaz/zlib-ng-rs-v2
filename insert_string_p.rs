@@ -15,9 +15,12 @@ macro_rules! UPDATE_HASH_KNUTH {
         $h = $val.wrapping_mul(2654435761) >> KNUTH_SHIFT
     };
 }
+
+pub const ROLL_HASH_SIZE: u32 = if HASH_SIZE > 65536 { 65536 } else { HASH_SIZE };
+const ROLL_MASK: u32 = (HASH_SIZE / 2) - 1;
 macro_rules! UPDATE_HASH_ROLL {
     ($h:ident, $val:expr) => {
-        $h = (($h << 5) ^ $val as u8 as u32) & (32768 - 1)
+        $h = (($h << 5) ^ $val as u8 as u32) & ROLL_MASK
     };
 }
 
