@@ -127,34 +127,44 @@ pub unsafe fn zng_emit_dist(s: *mut deflate_state, ltree: *const ct_data, dtree:
     let mut match_bits: u64;
     let mut match_bits_len: u32;
 
-    /* Send the length code, len is the match length - STD_MIN_MATCH */
+    /* 1. Process Length Code */
     code = zng_length_code[lc as usize];
     c = code as u32 + LITERALS as u32 + 1;
     Assert!(c < L_CODES as u32, c"bad l_code");
     send_code_trace!(s, c);
 
+    /*    Send length code, len is the match length - STD_MIN_MATCH */
     match_bits = (*ltree.add(c as usize)).fc.code as u64;
     match_bits_len = (*ltree.add(c as usize)).dl.len as u32;
-    /* Get extra bits count and subtract base length from match length */
+
+    /* 2. Get extra bits count and subtract base length */
     lext = lbase_extra[code as usize] as u32;
     extra = lext >> 8;
     lc -= lext & 0xff;
-    match_bits |= ((lc & ((1 << extra) - 1)) as u64) << match_bits_len;
+
+    /*    Send length extra bits */
+    let l_mask: u32 = (1 << extra) - 1;
+    match_bits |= ((lc & l_mask) as u64) << match_bits_len;
     match_bits_len += extra;
 
+    /* 3. Process Distance Code */
     dist -= 1; /* dist is now the match distance - 1 */
     code = d_code!(dist);
     Assert!((code as usize) < D_CODES, c"bad d_code");
     send_code_trace!(s, code);
 
-    /* Send the distance code */
+    /*    Send distance code */
     match_bits |= ((*dtree.add(code as usize)).fc.code as u64) << match_bits_len;
     match_bits_len += (*dtree.add(code as usize)).dl.len as u32;
-    /* Get extra bits count and subtract base distance */
+
+    /* 4. Get extra bits count and subtract base distance */
     lext = dbase_extra[code as usize];
     extra = lext >> 16;
     dist -= lext & 0xffff;
-    match_bits |= ((dist & ((1 << extra) - 1)) as u64) << match_bits_len;
+
+    /*    Send dist extra bits */
+    let d_mask: u32 = (1 << extra) - 1;
+    match_bits |= ((dist & d_mask) as u64) << match_bits_len;
     match_bits_len += extra;
 
     send_bits!(s, match_bits, match_bits_len, *bi_buf, *bi_valid);
