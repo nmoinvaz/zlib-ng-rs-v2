@@ -119,13 +119,14 @@ pub unsafe fn zng_emit_lit(s: *mut deflate_state, ltree: *const ct_data, c: c_ui
  * Emit match distance/length code
  */
 #[inline]
-pub unsafe fn zng_emit_dist(s: *mut deflate_state, ltree: *const ct_data, dtree: *const ct_data, mut lc: u32, mut dist: u32, bi_buf: &mut u64, bi_valid: &mut u32) -> u32 {
+pub unsafe fn zng_emit_dist(s: *mut deflate_state, ltree: *const ct_data, dtree: *const ct_data, lc: u32, mut dist: u32, bi_buf: &mut u64, bi_valid: &mut u32) -> u32 {
+    let mut match_bits: u64;
+    let mut match_bits_len: u32;
     let c: u32;
     let mut extra: u32;
     let mut lext: u32;
+    let mut mask: u32;
     let mut code: u8;
-    let mut match_bits: u64;
-    let mut match_bits_len: u32;
 
     /* 1. Process Length Code */
     code = zng_length_code[lc as usize];
@@ -137,14 +138,13 @@ pub unsafe fn zng_emit_dist(s: *mut deflate_state, ltree: *const ct_data, dtree:
     match_bits = (*ltree.add(c as usize)).fc.code as u64;
     match_bits_len = (*ltree.add(c as usize)).dl.len as u32;
 
-    /* 2. Get extra bits count and subtract base length */
-    lext = lbase_extra[code as usize] as u32;
+    /* 2. Get extra bits count and mask */
+    lext = lmask_extra[code as usize] as u32;
     extra = lext >> 8;
-    lc -= lext & 0xff;
+    mask = lext & 0xff;
 
     /*    Send length extra bits */
-    let l_mask: u32 = (1 << extra) - 1;
-    match_bits |= ((lc & l_mask) as u64) << match_bits_len;
+    match_bits |= ((lc & mask) as u64) << match_bits_len;
     match_bits_len += extra;
 
     /* 3. Process Distance Code */
@@ -157,14 +157,13 @@ pub unsafe fn zng_emit_dist(s: *mut deflate_state, ltree: *const ct_data, dtree:
     match_bits |= ((*dtree.add(code as usize)).fc.code as u64) << match_bits_len;
     match_bits_len += (*dtree.add(code as usize)).dl.len as u32;
 
-    /* 4. Get extra bits count and subtract base distance */
-    lext = dbase_extra[code as usize];
+    /* 4. Get extra bits count and mask */
+    lext = dmask_extra[code as usize];
     extra = lext >> 16;
-    dist -= lext & 0xffff;
+    mask = lext & 0xffff;
 
     /*    Send dist extra bits */
-    let d_mask: u32 = (1 << extra) - 1;
-    match_bits |= ((dist & d_mask) as u64) << match_bits_len;
+    match_bits |= ((dist & mask) as u64) << match_bits_len;
     match_bits_len += extra;
 
     send_bits!(s, match_bits, match_bits_len, *bi_buf, *bi_valid);

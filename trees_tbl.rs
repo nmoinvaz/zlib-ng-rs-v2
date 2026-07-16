@@ -120,31 +120,31 @@ pub static zng_length_code: [c_uchar; (STD_MAX_MATCH - STD_MIN_MATCH + 1) as usi
 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 27, 28
 ];
 
-/* Combined base + extra_bits tables for single-lookup optimization.
- * Length table: bits 0-7 = base_length, bits 8-11 = extra_lbits
- * Distance table: bits 0-15 = base_dist, bits 16-19 = extra_dbits
+/* Combined mask + extra_bits tables for single-lookup optimization.
+ * Length table: bits 0-7 = mask, bits 8-11 = extra_lbits
+ * Distance table: bits 0-15 = mask, bits 16-19 = extra_dbits
  */
-const fn LBASE_EXTRA(base: u16, extra: u16) -> u16 { extra << 8 | base }
-const fn DBASE_EXTRA(base: u32, extra: u32) -> u32 { extra << 16 | base }
+const fn LMASK_EXTRA(mask: u16, extra: u16) -> u16 { extra << 8 | mask }
+const fn DMASK_EXTRA(mask: u32, extra: u32) -> u32 { extra << 16 | mask }
 
-pub static lbase_extra: [u16; LENGTH_CODES] = [
-LBASE_EXTRA(  0, 0), LBASE_EXTRA(  1, 0), LBASE_EXTRA(  2, 0), LBASE_EXTRA(  3, 0),
-LBASE_EXTRA(  4, 0), LBASE_EXTRA(  5, 0), LBASE_EXTRA(  6, 0), LBASE_EXTRA(  7, 0),
-LBASE_EXTRA(  8, 1), LBASE_EXTRA( 10, 1), LBASE_EXTRA( 12, 1), LBASE_EXTRA( 14, 1),
-LBASE_EXTRA( 16, 2), LBASE_EXTRA( 20, 2), LBASE_EXTRA( 24, 2), LBASE_EXTRA( 28, 2),
-LBASE_EXTRA( 32, 3), LBASE_EXTRA( 40, 3), LBASE_EXTRA( 48, 3), LBASE_EXTRA( 56, 3),
-LBASE_EXTRA( 64, 4), LBASE_EXTRA( 80, 4), LBASE_EXTRA( 96, 4), LBASE_EXTRA(112, 4),
-LBASE_EXTRA(128, 5), LBASE_EXTRA(160, 5), LBASE_EXTRA(192, 5), LBASE_EXTRA(224, 5),
-LBASE_EXTRA(  0, 0)
+pub static lmask_extra: [u16; LENGTH_CODES] = [
+LMASK_EXTRA(  0, 0), LMASK_EXTRA(  0, 0), LMASK_EXTRA(  0, 0), LMASK_EXTRA(  0, 0),
+LMASK_EXTRA(  0, 0), LMASK_EXTRA(  0, 0), LMASK_EXTRA(  0, 0), LMASK_EXTRA(  0, 0),
+LMASK_EXTRA(  1, 1), LMASK_EXTRA(  1, 1), LMASK_EXTRA(  1, 1), LMASK_EXTRA(  1, 1),
+LMASK_EXTRA(  3, 2), LMASK_EXTRA(  3, 2), LMASK_EXTRA(  3, 2), LMASK_EXTRA(  3, 2),
+LMASK_EXTRA(  7, 3), LMASK_EXTRA(  7, 3), LMASK_EXTRA(  7, 3), LMASK_EXTRA(  7, 3),
+LMASK_EXTRA( 15, 4), LMASK_EXTRA( 15, 4), LMASK_EXTRA( 15, 4), LMASK_EXTRA( 15, 4),
+LMASK_EXTRA( 31, 5), LMASK_EXTRA( 31, 5), LMASK_EXTRA( 31, 5), LMASK_EXTRA( 31, 5),
+LMASK_EXTRA(  0, 0)
 ];
 
-pub static dbase_extra: [u32; D_CODES] = [
-DBASE_EXTRA(    0,  0), DBASE_EXTRA(    1,  0), DBASE_EXTRA(    2,  0), DBASE_EXTRA(    3,  0),
-DBASE_EXTRA(    4,  1), DBASE_EXTRA(    6,  1), DBASE_EXTRA(    8,  2), DBASE_EXTRA(   12,  2),
-DBASE_EXTRA(   16,  3), DBASE_EXTRA(   24,  3), DBASE_EXTRA(   32,  4), DBASE_EXTRA(   48,  4),
-DBASE_EXTRA(   64,  5), DBASE_EXTRA(   96,  5), DBASE_EXTRA(  128,  6), DBASE_EXTRA(  192,  6),
-DBASE_EXTRA(  256,  7), DBASE_EXTRA(  384,  7), DBASE_EXTRA(  512,  8), DBASE_EXTRA(  768,  8),
-DBASE_EXTRA( 1024,  9), DBASE_EXTRA( 1536,  9), DBASE_EXTRA( 2048, 10), DBASE_EXTRA( 3072, 10),
-DBASE_EXTRA( 4096, 11), DBASE_EXTRA( 6144, 11), DBASE_EXTRA( 8192, 12), DBASE_EXTRA(12288, 12),
-DBASE_EXTRA(16384, 13), DBASE_EXTRA(24576, 13)
+pub static dmask_extra: [u32; D_CODES] = [
+DMASK_EXTRA(    0,  0), DMASK_EXTRA(    0,  0), DMASK_EXTRA(    0,  0), DMASK_EXTRA(    0,  0),
+DMASK_EXTRA(    1,  1), DMASK_EXTRA(    1,  1), DMASK_EXTRA(    3,  2), DMASK_EXTRA(    3,  2),
+DMASK_EXTRA(    7,  3), DMASK_EXTRA(    7,  3), DMASK_EXTRA(   15,  4), DMASK_EXTRA(   15,  4),
+DMASK_EXTRA(   31,  5), DMASK_EXTRA(   31,  5), DMASK_EXTRA(   63,  6), DMASK_EXTRA(   63,  6),
+DMASK_EXTRA(  127,  7), DMASK_EXTRA(  127,  7), DMASK_EXTRA(  255,  8), DMASK_EXTRA(  255,  8),
+DMASK_EXTRA(  511,  9), DMASK_EXTRA(  511,  9), DMASK_EXTRA( 1023, 10), DMASK_EXTRA( 1023, 10),
+DMASK_EXTRA( 2047, 11), DMASK_EXTRA( 2047, 11), DMASK_EXTRA( 4095, 12), DMASK_EXTRA( 4095, 12),
+DMASK_EXTRA( 8191, 13), DMASK_EXTRA( 8191, 13)
 ];
