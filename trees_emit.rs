@@ -122,10 +122,10 @@ pub unsafe fn zng_emit_lit(s: *mut deflate_state, ltree: *const ct_data, c: c_ui
 pub unsafe fn zng_emit_dist(s: *mut deflate_state, ltree: *const ct_data, dtree: *const ct_data, lc: u32, mut dist: u32, bi_buf: &mut u64, bi_valid: &mut u32) -> u32 {
     let mut match_bits: u64;
     let mut match_bits_len: u32;
+    let mut mask_ext: u32;  // Contains both mask and extra, can safely be used directly as mask
+                            // due to extra bits being outside the range of lc and dist data.
     let c: u32;
     let mut extra: u32;
-    let mut lext: u32;
-    let mut mask: u32;
     let mut code: u8;
 
     /* 1. Process Length Code */
@@ -139,12 +139,11 @@ pub unsafe fn zng_emit_dist(s: *mut deflate_state, ltree: *const ct_data, dtree:
     match_bits_len = (*ltree.add(c as usize)).dl.len as u32;
 
     /* 2. Get extra bits count and mask */
-    lext = lmask_extra[code as usize] as u32;
-    extra = lext >> 8;
-    mask = lext & 0xff;
+    mask_ext = lmask_extra[code as usize] as u32;
+    extra = mask_ext >> 8;
 
     /*    Send length extra bits */
-    match_bits |= ((lc & mask) as u64) << match_bits_len;
+    match_bits |= ((lc & mask_ext) as u64) << match_bits_len;
     match_bits_len += extra;
 
     /* 3. Process Distance Code */
@@ -158,12 +157,11 @@ pub unsafe fn zng_emit_dist(s: *mut deflate_state, ltree: *const ct_data, dtree:
     match_bits_len += (*dtree.add(code as usize)).dl.len as u32;
 
     /* 4. Get extra bits count and mask */
-    lext = dmask_extra[code as usize];
-    extra = lext >> 16;
-    mask = lext & 0xffff;
+    mask_ext = dmask_extra[code as usize];
+    extra = mask_ext >> 16;
 
     /*    Send dist extra bits */
-    match_bits |= ((dist & mask) as u64) << match_bits_len;
+    match_bits |= ((dist & mask_ext) as u64) << match_bits_len;
     match_bits_len += extra;
 
     send_bits!(s, match_bits, match_bits_len, *bi_buf, *bi_valid);
