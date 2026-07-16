@@ -35,31 +35,29 @@ pub(crate) use send_code_trace;
 /* If not enough room in bi_buf, use (valid) bits from bi_buf and
  * (64 - bi_valid) bits from value, leaving (width - (64-bi_valid))
  * unused bits in value.
- *
- * NOTE: Static analyzers can't evaluate value of total_bits, so we
- *       also need to make sure bi_valid is within acceptable range,
- *       otherwise the shifts will overflow.
  */
 macro_rules! send_bits {
     ($s:expr, $t_val:expr, $t_len:expr, $bi_buf:expr, $bi_valid:expr) => {{
+        Assert!($bi_valid as u32 <= 64, c"Too many bits in bi_valid");
         let val: u64 = $t_val as u64;
         let len: u32 = $t_len as u32;
-        let total_bits: u32 = $bi_valid as u32 + len;
+        let mut total_bits: u32 = $bi_valid as u32 + len;
         $crate::trees_emit::send_bits_trace!($s, val, len);
         $crate::deflate::sent_bits_add!($s, len);
-        if total_bits < BIT_BUF_SIZE && ($bi_valid as u32) < BIT_BUF_SIZE {
-            $bi_buf |= val << $bi_valid;
-            $bi_valid = total_bits as _;
-        } else if $bi_valid as u32 >= BIT_BUF_SIZE {
+
+        /* Unconditionally shift and merge values into the buffer */
+        $bi_buf |= val << $bi_valid;
+
+        /* Check if the 64-bit boundary was crossed */
+        if total_bits >= 64 {
+            total_bits -= 64;
             put_uint64($s, $bi_buf);
-            $bi_buf = val;
-            $bi_valid = len as _;
-        } else {
-            $bi_buf |= val << $bi_valid;
-            put_uint64($s, $bi_buf);
-            $bi_buf = val >> (BIT_BUF_SIZE - $bi_valid as u32);
-            $bi_valid = (total_bits - BIT_BUF_SIZE) as _;
+
+            /* Secure shift: prevent Undefined Behavior when bi_valid is 0 */
+            /* If bi_valid is 0, we shift by 0 (via the mask) and overwrite bi_buf completely */
+            $bi_buf = (val >> 1) >> (!$bi_valid & 63);
         }
+        $bi_valid = total_bits as _;
     }};
 }
 pub(crate) use send_bits;
@@ -109,7 +107,7 @@ pub unsafe fn bi_windup(s: *mut deflate_state) {
 /* ===========================================================================
  * Emit literal code
  */
-#[inline]
+#[inline(always)]
 pub unsafe fn zng_emit_lit(s: *mut deflate_state, ltree: *const ct_data, c: c_uint, bi_buf: &mut u64, bi_valid: &mut u32) {
     send_code!(s, c, ltree, *bi_buf, *bi_valid);
     Tracecv!(((c & 0xff) as u8).is_ascii_graphic(), " '{}' ", c as u8 as char);
