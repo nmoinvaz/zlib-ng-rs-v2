@@ -32,6 +32,8 @@
 
 use crate::deflate::*;
 use crate::deflate_p::*;
+#[cfg(not(feature = "lit_mem"))]
+use crate::fallback_builtins::zng_ctz64;
 use crate::trees_emit::*;
 use crate::trees_tbl::*;
 #[cfg(not(feature = "lit_mem"))]
@@ -867,6 +869,20 @@ pub unsafe fn zng_tr_flush_block(
 /* ===========================================================================
  * Send the block data compressed using the given Huffman trees
  */
+/* One 64-bit little-endian load at sx spans the next three symbols' dist fields
+ * (bits 0..15, 24..39, 48..63) and two of their literals (bits 16..23, 40..47). */
+#[cfg(not(feature = "lit_mem"))]
+const LIT3_DIST_MASK: u64 = 0xFFFF00FFFF00FFFF;
+
+/* Prepend one literal below whatever tail already holds, so entering the switch at case k
+ * emits exactly the first k symbols in order. */
+#[cfg(not(feature = "lit_mem"))]
+#[inline(always)]
+unsafe fn lit_prepend(ltree: *const ct_data, lc: c_uint, tail: &mut u64, tbits: &mut u32) {
+    *tail = (*ltree.add(lc as usize)).fc.code as u64 | (*tail << (*ltree.add(lc as usize)).dl.len);
+    *tbits += (*ltree.add(lc as usize)).dl.len as u32;
+}
+
 unsafe fn compress_block(
     s: *mut deflate_state,
     ltree: *mut ct_data, /* literal tree */
@@ -898,9 +914,9 @@ unsafe fn compress_block(
             #[cfg(not(feature = "lit_mem"))]
             {
                 if OPTIMAL_CMP >= 32 {
-                    let val: u32 = Z_U32_FROM_LE!(zng_memread_4(sym_buf.add(sx as usize)));
-                    dist = val & 0xffff;
-                    lc = ((val >> 16) & 0xff) as c_int;
+                    let dist_lc: u32 = Z_U32_FROM_LE!(zng_memread_4(sym_buf.add(sx as usize)));
+                    dist = dist_lc & 0xffff;
+                    lc = ((dist_lc >> 16) & 0xff) as c_int;
                 } else {
                     dist = *sym_buf.add(sx as usize) as c_uint + ((*sym_buf.add(sx as usize + 1) as c_uint) << 8);
                     lc = *sym_buf.add(sx as usize + 2) as c_int;
@@ -908,6 +924,40 @@ unsafe fn compress_block(
                 sx += 3;
             }
             if dist == 0 {
+                #[cfg(not(feature = "lit_mem"))]
+                if OPTIMAL_CMP >= 64 {
+                    /* Pack up to 4 consecutive literals into a single send_bits. Their codes are
+                     * at most 15 bits each, so 4 fit inside the 64-bit bit buffer. */
+                    let mut bits: u64 = (*ltree.add(lc as usize)).fc.code as u64;
+                    let mut nbits: u32 = (*ltree.add(lc as usize)).dl.len as u32;
+
+                    if sx + 9 <= sym_next {
+                        let v: u64 = Z_U64_FROM_LE!(zng_memread_8(sym_buf.add(sx as usize)));
+                        /* The lowest set bit says which dist field broke the run, so ctz/24 counts
+                         * the literals that follow. No bits set at all means all three are literals. */
+                        let t: u64 = v & LIT3_DIST_MASK;
+                        let n: c_uint = if t != 0 { zng_ctz64(t) as c_uint / 24 } else { 3 };
+                        let mut tail: u64 = 0;
+                        let mut tbits: u32 = 0;
+
+                        if n >= 3 {
+                            lit_prepend(ltree, *sym_buf.add(sx as usize + 8) as c_uint, &mut tail, &mut tbits);
+                        }
+                        if n >= 2 {
+                            lit_prepend(ltree, (v >> 40) as c_uint & 0xff, &mut tail, &mut tbits);
+                        }
+                        if n >= 1 {
+                            lit_prepend(ltree, (v >> 16) as c_uint & 0xff, &mut tail, &mut tbits);
+                        }
+                        bits |= tail << nbits;
+                        nbits += tbits;
+                        sx += 3 * n;
+                    }
+                    send_bits!(s, bits, nbits, bi_buf, bi_valid);
+                } else {
+                    zng_emit_lit(s, ltree, lc as c_uint, &mut bi_buf, &mut bi_valid);
+                }
+                #[cfg(feature = "lit_mem")]
                 zng_emit_lit(s, ltree, lc as c_uint, &mut bi_buf, &mut bi_valid);
             } else {
                 zng_emit_dist(s, ltree, dtree, lc as u32, dist, &mut bi_buf, &mut bi_valid);
