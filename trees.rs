@@ -32,8 +32,6 @@
 
 use crate::deflate::*;
 use crate::deflate_p::*;
-#[cfg(not(feature = "lit_mem"))]
-use crate::fallback_builtins::zng_ctz64;
 use crate::trees_emit::*;
 use crate::trees_tbl::*;
 #[cfg(not(feature = "lit_mem"))]
@@ -874,6 +872,11 @@ pub unsafe fn zng_tr_flush_block(
 #[cfg(not(feature = "lit_mem"))]
 const LIT3_DIST_MASK: u64 = 0xFFFF00FFFF00FFFF;
 
+/* The second symbol's dist field alone, which separates a one-literal run from a two-literal
+ * one once the all-three case has been ruled out. */
+#[cfg(not(feature = "lit_mem"))]
+const LIT3_DIST1_MASK: u64 = 0x000000FFFF000000;
+
 /* Prepend one literal below whatever tail already holds, so entering the switch at case k
  * emits exactly the first k symbols in order. */
 #[cfg(not(feature = "lit_mem"))]
@@ -933,25 +936,27 @@ unsafe fn compress_block(
 
                     if sx + 9 <= sym_next {
                         let v: u64 = Z_U64_FROM_LE!(zng_memread_8(sym_buf.add(sx as usize)));
-                        /* The lowest set bit says which dist field broke the run, so ctz/24 counts
-                         * the literals that follow. No bits set at all means all three are literals. */
-                        let t: u64 = v & LIT3_DIST_MASK;
-                        let n: c_uint = if t != 0 { zng_ctz64(t) as c_uint / 24 } else { 3 };
-                        let mut tail: u64 = 0;
-                        let mut tbits: u32 = 0;
+                        let dist_bits: u64 = v & LIT3_DIST_MASK;
 
-                        if n >= 3 {
-                            lit_prepend(ltree, *sym_buf.add(sx as usize + 8) as c_uint, &mut tail, &mut tbits);
-                        }
-                        if n >= 2 {
-                            lit_prepend(ltree, (v >> 40) as c_uint & 0xff, &mut tail, &mut tbits);
-                        }
-                        if n >= 1 {
+                        /* A dist field is zero exactly when that symbol is a literal, so the first
+                         * nonzero one ends the run. There are only three fields, so three tests
+                         * locate it and no bit scan is needed. */
+                        if dist_bits == 0 || v as u16 == 0 {
+                            let nextra: c_uint = if dist_bits == 0 { 3 } else if v & LIT3_DIST1_MASK != 0 { 1 } else { 2 };
+                            let mut tail: u64 = 0;
+                            let mut tbits: u32 = 0;
+
+                            if nextra == 3 {
+                                lit_prepend(ltree, *sym_buf.add(sx as usize + 8) as c_uint, &mut tail, &mut tbits);
+                            }
+                            if nextra >= 2 {
+                                lit_prepend(ltree, (v >> 40) as c_uint & 0xff, &mut tail, &mut tbits);
+                            }
                             lit_prepend(ltree, (v >> 16) as c_uint & 0xff, &mut tail, &mut tbits);
+                            bits |= tail << nbits;
+                            nbits += tbits;
+                            sx += 3 * nextra;
                         }
-                        bits |= tail << nbits;
-                        nbits += tbits;
-                        sx += 3 * n;
                     }
                     send_bits!(s, bits, nbits, bi_buf, bi_valid);
                 } else {
