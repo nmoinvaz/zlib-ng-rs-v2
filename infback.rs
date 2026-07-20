@@ -543,7 +543,12 @@ pub unsafe extern "C" fn inflateBack(
             MATCH => {
                 /* Copy back-reference that inflate_fast() could not complete due to
                    insufficient output space. state->length and state->offset were set
-                   by the safe_mode MATCH bailout in inflate_fast(). */
+                   by the safe_mode MATCH bailout in inflate_fast(), which bails out
+                   before validating the distance, so check it here. */
+                if (*state).offset > (*state).wsize - (if (*state).whave < (*state).wsize { left } else { 0 }) {
+                    SET_BAD!(state, strm, c"invalid distance too far back");
+                    continue;
+                }
                 loop {
                     ROOM!();
                     copy = (*state).wsize.wrapping_sub((*state).offset);
