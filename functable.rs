@@ -33,7 +33,8 @@ pub struct functable_s {
     pub compare256: unsafe fn(src0: *const u8, src1: *const u8) -> u32,
     pub crc32: unsafe fn(crc: u32, buf: *const u8, len: usize) -> u32,
     pub crc32_copy: unsafe fn(crc: u32, dst: *mut u8, src: *const u8, len: usize) -> u32,
-    pub inflate_fast: unsafe fn(strm: *mut z_stream, start: u32, safe_mode: c_int),
+    pub inflate_fast: unsafe fn(strm: *mut z_stream, start: u32),
+    pub inflate_fast_safe: unsafe fn(strm: *mut z_stream, start: u32),
     pub longest_match: unsafe fn(s: *mut deflate_state, cur_match: u32) -> u32,
     pub longest_match_slow_knuth: unsafe fn(s: *mut deflate_state, cur_match: u32) -> u32,
     pub longest_match_slow_roll: unsafe fn(s: *mut deflate_state, cur_match: u32) -> u32,
@@ -147,6 +148,7 @@ unsafe fn init_functable() -> c_int {
     if CHUNKSET_FALLBACK {
         ft.chunkmemset_safe = chunkmemset_safe_c;
         ft.inflate_fast = inflate_fast_c;
+        ft.inflate_fast_safe = inflate_fast_safe_c;
     }
     if COMPARE256_FALLBACK {
         ft.compare256 = compare256_c;
@@ -180,6 +182,7 @@ unsafe fn init_functable() -> c_int {
             ft.chunkmemset_safe = chunkmemset_safe_sse2;
             ft.compare256 = compare256_sse2;
             ft.inflate_fast = inflate_fast_sse2;
+            ft.inflate_fast_safe = inflate_fast_safe_sse2;
             ft.longest_match = longest_match_sse2;
             ft.longest_match_slow_knuth = longest_match_slow_knuth_sse2;
             ft.longest_match_slow_roll = longest_match_slow_roll_sse2;
@@ -199,6 +202,7 @@ unsafe fn init_functable() -> c_int {
         if !X86_AVX2_NATIVE {
             ft.chunkmemset_safe = chunkmemset_safe_ssse3;
             ft.inflate_fast = inflate_fast_ssse3;
+            ft.inflate_fast_safe = inflate_fast_safe_ssse3;
         }
     }
 
@@ -235,6 +239,7 @@ unsafe fn init_functable() -> c_int {
             ft.chunkmemset_safe = chunkmemset_safe_avx2;
             ft.compare256 = compare256_avx2;
             ft.inflate_fast = inflate_fast_avx2;
+            ft.inflate_fast_safe = inflate_fast_safe_avx2;
             ft.longest_match = longest_match_avx2;
             ft.longest_match_slow_knuth = longest_match_slow_knuth_avx2;
             ft.longest_match_slow_roll = longest_match_slow_roll_avx2;
@@ -257,6 +262,7 @@ unsafe fn init_functable() -> c_int {
         ft.chunkmemset_safe = chunkmemset_safe_avx512;
         ft.compare256 = compare256_avx512;
         ft.inflate_fast = inflate_fast_avx512;
+        ft.inflate_fast_safe = inflate_fast_safe_avx512;
         ft.longest_match = longest_match_avx512;
         ft.longest_match_slow_knuth = longest_match_slow_knuth_avx512;
         ft.longest_match_slow_roll = longest_match_slow_roll_avx512;
@@ -293,6 +299,7 @@ unsafe fn init_functable() -> c_int {
         ft.chunkmemset_safe = chunkmemset_safe_neon;
         ft.compare256 = compare256_neon;
         ft.inflate_fast = inflate_fast_neon;
+        ft.inflate_fast_safe = inflate_fast_safe_neon;
         ft.longest_match = longest_match_neon;
         ft.longest_match_slow_knuth = longest_match_slow_knuth_neon;
         ft.longest_match_slow_roll = longest_match_slow_roll_neon;
@@ -341,6 +348,7 @@ unsafe fn init_functable() -> c_int {
         ft.adler32_copy = adler32_copy_power8;
         ft.chunkmemset_safe = chunkmemset_safe_power8;
         ft.inflate_fast = inflate_fast_power8;
+        ft.inflate_fast_safe = inflate_fast_safe_power8;
         ft.slide_hash = slide_hash_power8;
         ft.slide_hash_head = slide_hash_head_power8;
     }
@@ -366,6 +374,7 @@ unsafe fn init_functable() -> c_int {
         ft.chunkmemset_safe = chunkmemset_safe_rvv;
         ft.compare256 = compare256_rvv;
         ft.inflate_fast = inflate_fast_rvv;
+        ft.inflate_fast_safe = inflate_fast_safe_rvv;
         ft.longest_match = longest_match_rvv;
         ft.longest_match_slow_knuth = longest_match_slow_knuth_rvv;
         ft.longest_match_slow_roll = longest_match_slow_roll_rvv;
@@ -402,6 +411,7 @@ unsafe fn init_functable() -> c_int {
         ft.chunkmemset_safe = chunkmemset_safe_lsx;
         ft.compare256 = compare256_lsx;
         ft.inflate_fast = inflate_fast_lsx;
+        ft.inflate_fast_safe = inflate_fast_safe_lsx;
         ft.longest_match = longest_match_lsx;
         ft.longest_match_slow_knuth = longest_match_slow_knuth_lsx;
         ft.longest_match_slow_roll = longest_match_slow_roll_lsx;
@@ -415,6 +425,7 @@ unsafe fn init_functable() -> c_int {
         ft.chunkmemset_safe = chunkmemset_safe_lasx;
         ft.compare256 = compare256_lasx;
         ft.inflate_fast = inflate_fast_lasx;
+        ft.inflate_fast_safe = inflate_fast_safe_lasx;
         ft.longest_match = longest_match_lasx;
         ft.longest_match_slow_knuth = longest_match_slow_knuth_lasx;
         ft.longest_match_slow_roll = longest_match_slow_roll_lasx;
@@ -433,6 +444,7 @@ unsafe fn init_functable() -> c_int {
     FUNCTABLE_VERIFY_ASSIGN!(ft, crc32);
     FUNCTABLE_VERIFY_ASSIGN!(ft, crc32_copy);
     FUNCTABLE_VERIFY_ASSIGN!(ft, inflate_fast);
+    FUNCTABLE_VERIFY_ASSIGN!(ft, inflate_fast_safe);
     FUNCTABLE_VERIFY_ASSIGN!(ft, longest_match);
     FUNCTABLE_VERIFY_ASSIGN!(ft, longest_match_slow_knuth);
     FUNCTABLE_VERIFY_ASSIGN!(ft, longest_match_slow_roll);
@@ -498,9 +510,15 @@ unsafe fn crc32_copy_stub(crc: u32, dst: *mut u8, src: *const u8, len: usize) ->
 }
 
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
-unsafe fn inflate_fast_stub(strm: *mut z_stream, start: u32, safe_mode: c_int) {
+unsafe fn inflate_fast_stub(strm: *mut z_stream, start: u32) {
     FUNCTABLE_INIT_ABORT!();
-    (functable.inflate_fast)(strm, start, safe_mode)
+    (functable.inflate_fast)(strm, start)
+}
+
+#[cfg(not(feature = "disable_runtime_cpu_detection"))]
+unsafe fn inflate_fast_safe_stub(strm: *mut z_stream, start: u32) {
+    FUNCTABLE_INIT_ABORT!();
+    (functable.inflate_fast_safe)(strm, start)
 }
 
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
@@ -544,6 +562,7 @@ const functable_init: functable_s = functable_s {
     crc32: crc32_stub,
     crc32_copy: crc32_copy_stub,
     inflate_fast: inflate_fast_stub,
+    inflate_fast_safe: inflate_fast_safe_stub,
     longest_match: longest_match_stub,
     longest_match_slow_knuth: longest_match_slow_knuth_stub,
     longest_match_slow_roll: longest_match_slow_roll_stub,

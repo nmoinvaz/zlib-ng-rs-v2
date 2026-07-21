@@ -5,7 +5,7 @@
 
 /* The first argument is a dollar sign. */
 macro_rules! inffast_tpl {
-    ($d:tt, $HAVE_MASKED_READWRITE:tt, $(#[$target:meta])* $INFLATE_FAST:ident, $CHUNKSIZE:ident, $CHUNKCOPY:ident, $CHUNKUNROLL:ident, $CHUNKMEMSET:ident) => {
+    ($d:tt, $HAVE_MASKED_READWRITE:tt, $USE_SAFE_MODE:tt, $(#[$target:meta])* $INFLATE_FAST:ident, $CHUNKSIZE:ident, $CHUNKCOPY:ident, $CHUNKUNROLL:ident, $CHUNKMEMSET:ident) => {
         /*
            Decode literal, length, and distance codes and write out the resulting
            literal and match bytes until either not enough input or output is
@@ -46,7 +46,7 @@ macro_rules! inffast_tpl {
               output space.
          */
         $(#[$target])*
-        pub unsafe fn $INFLATE_FAST(strm: *mut z_stream, start: u32, safe_mode: core::ffi::c_int) {
+        pub unsafe fn $INFLATE_FAST(strm: *mut z_stream, start: u32) {
             use $crate::zbuild::{LIKELY, UNLIKELY};
 
             /* start: inflate()'s starting value for strm->avail_out */
@@ -122,7 +122,7 @@ macro_rules! inffast_tpl {
             out = (*strm).next_out;
             beg = out.wrapping_sub((start - (*strm).avail_out) as usize);
             safe = out.wrapping_add((*strm).avail_out as usize);
-            end = safe.wrapping_sub((if safe_mode != 0 { INFLATE_FAST_MIN_SAFE } else { INFLATE_FAST_MIN_LEFT }) as usize).wrapping_add(1);
+            end = safe.wrapping_sub((if $USE_SAFE_MODE { INFLATE_FAST_MIN_SAFE } else { INFLATE_FAST_MIN_LEFT }) as usize).wrapping_add(1);
             wsize = (*state).wsize;
             whave = (*state).whave;
             wnext = (*state).wnext;
@@ -210,9 +210,10 @@ macro_rules! inffast_tpl {
                                 }
                                 TRACE_DISTANCE!(dist);
 
-                                /* In safe mode, if there isn't enough output space for the full copy,
-                                   bail to the slow path's MATCH state which handles partial copies. */
-                                if UNLIKELY(safe_mode != 0 && len > safe.offset_from(out) as c_uint) {
+                                /* If there isn't enough output space for the full copy, bail to the
+                                   slow path's MATCH state which handles partial copies. */
+                                #[cfg($USE_SAFE_MODE)]
+                                if UNLIKELY(len > safe.offset_from(out) as c_uint) {
                                     (*state).mode = MATCH;
                                     (*state).length = len;
                                     (*state).offset = dist;
@@ -269,40 +270,42 @@ macro_rules! inffast_tpl {
                                     }
                                     if UNLIKELY(op < len) { /* still need some from output */
                                         len -= op;
-                                        if LIKELY(safe_mode == 0) {
+                                        #[cfg(not($USE_SAFE_MODE))]
+                                        {
                                             out = CHUNKCOPY_SAFE(out, from, op as usize, safe);
                                             out = $CHUNKUNROLL(out, &mut dist, &mut len);
                                             out = CHUNKCOPY_SAFE(out, out.wrapping_sub(dist as usize), len as usize, safe);
+                                        }
+                                        #[cfg($USE_SAFE_MODE)]
+                                        if cfg!($HAVE_MASKED_READWRITE) {
+                                            out = CHUNKCOPY_SAFE(out, from, op as usize, safe);
+                                            out = CHUNKCOPY_SAFE(out, out.wrapping_sub(dist as usize), len as usize, safe);
                                         } else {
-                                            if cfg!($HAVE_MASKED_READWRITE) {
-                                                out = CHUNKCOPY_SAFE(out, from, op as usize, safe);
-                                                out = CHUNKCOPY_SAFE(out, out.wrapping_sub(dist as usize), len as usize, safe);
-                                            } else {
-                                                out = chunkcopy_safe(out, from, op as usize, safe);
-                                                out = chunkcopy_safe(out, out.wrapping_sub(dist as usize), len as usize, safe);
-                                            }
+                                            out = chunkcopy_safe(out, from, op as usize, safe);
+                                            out = chunkcopy_safe(out, out.wrapping_sub(dist as usize), len as usize, safe);
                                         }
                                     } else {
-                                        if cfg!($HAVE_MASKED_READWRITE) {
-                                            out = CHUNKCOPY_SAFE(out, from, len as usize, safe);
-                                        } else if LIKELY(safe_mode == 0) {
+                                        if cfg!(any(not($USE_SAFE_MODE), $HAVE_MASKED_READWRITE)) {
                                             out = CHUNKCOPY_SAFE(out, from, len as usize, safe);
                                         } else {
                                             out = chunkcopy_safe(out, from, len as usize, safe);
                                         }
                                     }
-                                } else if LIKELY(safe_mode == 0) {
-                                    /* Whole reference is in range of current output.  No range checks are
-                                       necessary because we start with room for at least 258 bytes of output,
-                                       so unroll and roundoff operations can write beyond `out+len` so long
-                                       as they stay within 258 bytes of `out`.
-                                    */
-                                    if LIKELY(dist >= len || dist as usize >= $CHUNKSIZE()) {
-                                        out = $CHUNKCOPY(out, out.wrapping_sub(dist as usize), len as usize);
-                                    } else {
-                                        out = $CHUNKMEMSET(out, out.wrapping_sub(dist as usize), len as usize);
-                                    }
                                 } else {
+                                    #[cfg(not($USE_SAFE_MODE))]
+                                    {
+                                        /* Whole reference is in range of current output.  No range checks are
+                                           necessary because we start with room for at least 258 bytes of output,
+                                           so unroll and roundoff operations can write beyond `out+len` so long
+                                           as they stay within 258 bytes of `out`.
+                                        */
+                                        if LIKELY(dist >= len || dist as usize >= $CHUNKSIZE()) {
+                                            out = $CHUNKCOPY(out, out.wrapping_sub(dist as usize), len as usize);
+                                        } else {
+                                            out = $CHUNKMEMSET(out, out.wrapping_sub(dist as usize), len as usize);
+                                        }
+                                    }
+                                    #[cfg($USE_SAFE_MODE)]
                                     if cfg!($HAVE_MASKED_READWRITE) {
                                         out = CHUNKCOPY_SAFE(out, out.wrapping_sub(dist as usize), len as usize, safe);
                                     } else {

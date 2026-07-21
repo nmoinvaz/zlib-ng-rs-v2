@@ -7,7 +7,7 @@ pub use crate::arm_natives::*;
 #[cfg(feature = "arm_neon")]
 pub use crate::adler32_neon::{adler32_copy_neon, adler32_neon};
 #[cfg(feature = "arm_neon")]
-pub use crate::chunkset_neon::{chunkmemset_safe_neon, inflate_fast_neon};
+pub use crate::chunkset_neon::{chunkmemset_safe_neon, inflate_fast_neon, inflate_fast_safe_neon};
 #[cfg(feature = "arm_neon")]
 pub use crate::compare256_neon::{compare256_neon, longest_match_neon, longest_match_slow_knuth_neon, longest_match_slow_roll_neon};
 #[cfg(feature = "arm_neon")]
@@ -49,6 +49,7 @@ pub const native: crate::generic_functions::native_s = {
         ft.chunkmemset_safe = chunkmemset_safe_neon;
         ft.compare256 = compare256_neon;
         ft.inflate_fast = inflate_fast_neon;
+        ft.inflate_fast_safe = inflate_fast_safe_neon;
         ft.longest_match = longest_match_neon;
         ft.longest_match_slow_knuth = longest_match_slow_knuth_neon;
         ft.longest_match_slow_roll = longest_match_slow_roll_neon;

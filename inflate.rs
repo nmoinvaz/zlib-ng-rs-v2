@@ -1175,7 +1175,11 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                 /* use inflate_fast() if we have enough input and output */
                 if have >= INFLATE_FAST_MIN_HAVE && left >= INFLATE_FAST_MIN_SAFE {
                     RESTORE!();
-                    FUNCTABLE_CALL!(inflate_fast)(strm, out, (left < INFLATE_FAST_MIN_LEFT) as c_int);
+                    if LIKELY(left >= INFLATE_FAST_MIN_LEFT) {
+                        FUNCTABLE_CALL!(inflate_fast)(strm, out);
+                    } else {
+                        FUNCTABLE_CALL!(inflate_fast_safe)(strm, out);
+                    }
                     LOAD!();
                     if (*state).mode == TYPE {
                         (*state).back = -1;

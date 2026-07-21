@@ -75,4 +75,5 @@ chunkcopy_tpl!(#[target_feature(enable = "lsx")] chunkcopy_lsx);
 chunkunroll_tpl!(#[target_feature(enable = "lsx")] chunkunroll_lsx);
 chunkset_tpl!(false, #[target_feature(enable = "lsx")] chunksize_lsx, chunkcopy_lsx, chunkmemset_lsx, chunkmemset_safe_lsx,
               [2 => chunkmemset_2, 4 => chunkmemset_4, 8 => chunkmemset_8]);
-inffast_tpl!($, false, #[target_feature(enable = "lsx")] inflate_fast_lsx, chunksize_lsx, chunkcopy_lsx, chunkunroll_lsx, chunkmemset_lsx);
+inffast_tpl!($, false, false, #[target_feature(enable = "lsx")] inflate_fast_lsx, chunksize_lsx, chunkcopy_lsx, chunkunroll_lsx, chunkmemset_lsx);
+inffast_tpl!($, false, true, #[target_feature(enable = "lsx")] inflate_fast_safe_lsx, chunksize_lsx, chunkcopy_lsx, chunkunroll_lsx, chunkmemset_lsx);

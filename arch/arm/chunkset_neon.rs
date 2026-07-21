@@ -160,4 +160,5 @@ chunkcopy_tpl!(chunkcopy_neon);
 chunkunroll_tpl!(chunkunroll_neon);
 chunkset_tpl!(false, chunksize_neon, chunkcopy_neon, chunkmemset_neon, chunkmemset_safe_neon,
               [1 => chunkmemset_1, 2 => chunkmemset_2, 4 => chunkmemset_4, 8 => chunkmemset_8]);
-inffast_tpl!($, false, inflate_fast_neon, chunksize_neon, chunkcopy_neon, chunkunroll_neon, chunkmemset_neon);
+inffast_tpl!($, false, false, inflate_fast_neon, chunksize_neon, chunkcopy_neon, chunkunroll_neon, chunkmemset_neon);
+inffast_tpl!($, false, true, inflate_fast_safe_neon, chunksize_neon, chunkcopy_neon, chunkunroll_neon, chunkmemset_neon);
