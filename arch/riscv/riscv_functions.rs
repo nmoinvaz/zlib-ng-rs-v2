@@ -15,7 +15,7 @@ pub use crate::adler32_rvv::adler32_rvv;
 #[cfg(feature = "riscv_rvv")]
 pub use crate::adler32_rvv::adler32_copy_rvv;
 #[cfg(feature = "riscv_rvv")]
-pub use crate::chunkset_rvv::{chunkmemset_safe_rvv, inflate_fast_rvv};
+pub use crate::chunkset_rvv::{chunkmemset_safe_rvv, inflate_fast_rvv, inflate_fast_safe_rvv};
 #[cfg(feature = "riscv_rvv")]
 pub use crate::compare256_rvv::compare256_rvv;
 #[cfg(feature = "riscv_rvv")]
@@ -47,6 +47,7 @@ pub const native: crate::generic_functions::native_s = {
         ft.chunkmemset_safe = chunkmemset_safe_rvv;
         ft.compare256 = compare256_rvv;
         ft.inflate_fast = inflate_fast_rvv;
+        ft.inflate_fast_safe = inflate_fast_safe_rvv;
         ft.longest_match = longest_match_rvv;
         ft.longest_match_slow_knuth = longest_match_slow_knuth_rvv;
         ft.longest_match_slow_roll = longest_match_slow_roll_rvv;
