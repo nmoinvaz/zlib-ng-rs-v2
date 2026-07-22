@@ -308,7 +308,9 @@ const ARM_PART_NEOVERSE_V1: u32 = 0xd40;
 #[cfg(all(target_arch = "aarch64", not(any(target_vendor = "apple", windows))))]
 const ARM_PART_NEOVERSE_V2: u32 = 0xd4f;
 #[cfg(all(target_arch = "aarch64", not(any(target_vendor = "apple", windows))))]
-const ARM_PART_NEOVERSE_V3: u32 = 0xd8e;
+const ARM_PART_NEOVERSE_V3AE: u32 = 0xd83;
+#[cfg(all(target_arch = "aarch64", not(any(target_vendor = "apple", windows))))]
+const ARM_PART_NEOVERSE_V3: u32 = 0xd84;
 
 /* Snapdragon X Elite/Plus - Custom core */
 #[cfg(all(target_arch = "aarch64", not(any(target_vendor = "apple", windows))))]
@@ -369,6 +371,7 @@ unsafe fn arm_cpu_has_fast_pmull() -> c_int {
                 ARM_PART_NEOVERSE_N2 |
                 ARM_PART_NEOVERSE_V1 |
                 ARM_PART_NEOVERSE_V2 |
+                ARM_PART_NEOVERSE_V3AE |
                 ARM_PART_NEOVERSE_V3 => has_fast_pmull = 1,
                 _ => {}
             }
