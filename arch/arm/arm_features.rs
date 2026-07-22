@@ -300,9 +300,7 @@ const ARM_PART_CORTEX_X4: u32 = 0xd82;
 #[cfg(all(target_arch = "aarch64", not(any(target_vendor = "apple", windows))))]
 const ARM_PART_CORTEX_X925: u32 = 0xd85;
 
-/* Neoverse V/N2 series - Multiple PMULL lanes */
-#[cfg(all(target_arch = "aarch64", not(any(target_vendor = "apple", windows))))]
-const ARM_PART_NEOVERSE_N2: u32 = 0xd49;
+/* Neoverse V series - Multiple PMULL lanes */
 #[cfg(all(target_arch = "aarch64", not(any(target_vendor = "apple", windows))))]
 const ARM_PART_NEOVERSE_V1: u32 = 0xd40;
 #[cfg(all(target_arch = "aarch64", not(any(target_vendor = "apple", windows))))]
@@ -368,7 +366,6 @@ unsafe fn arm_cpu_has_fast_pmull() -> c_int {
                 ARM_PART_CORTEX_X3 |
                 ARM_PART_CORTEX_X4 |
                 ARM_PART_CORTEX_X925 |
-                ARM_PART_NEOVERSE_N2 |
                 ARM_PART_NEOVERSE_V1 |
                 ARM_PART_NEOVERSE_V2 |
                 ARM_PART_NEOVERSE_V3AE |
