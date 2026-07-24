@@ -333,7 +333,11 @@ pub unsafe fn load_64_bits(r#in: *const u8, bits: u32) -> u64 {
 }
 
 /* Behave like chunkcopy, but avoid writing beyond of legal output. */
-#[inline]
+/* Inlining chunkcopy_safe into inflate_fast's safe variant helps small output buffers,
+   but only clang on 64-bit ARM needs the hint. GCC already inlines it, and on x86-64
+   inlining nearly doubles the safe variant for no gain. */
+#[cfg_attr(target_arch = "aarch64", inline(always))]
+#[cfg_attr(not(target_arch = "aarch64"), inline)]
 pub unsafe fn chunkcopy_safe(mut out: *mut u8, mut from: *mut u8, mut len: usize, safe: *mut u8) -> *mut u8 {
     let safelen: usize = (safe as usize).wrapping_sub(out as usize);
     len = MIN!(len, safelen);
