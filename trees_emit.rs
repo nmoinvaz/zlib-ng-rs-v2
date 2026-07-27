@@ -6,14 +6,14 @@ use core::ffi::{c_int, c_uint};
 
 /* Bit buffer and deflate code stderr tracing */
 #[cfg(feature = "zlib_debug")]
-macro_rules! send_bits_trace {
+macro_rules! trace_bits {
     ($s:expr, $value:expr, $length:expr) => {
         Tracevv!(" l {:2} v {:4x} ", $length, $value);
         Assert!($length > 0 && $length <= BIT_BUF_SIZE, c"invalid length");
     };
 }
 #[cfg(feature = "zlib_debug")]
-macro_rules! send_code_trace {
+macro_rules! trace_code {
     ($s:expr, $c:expr) => {
         if z_verbose > 2 {
             eprint!("\ncd {:3} ", $c);
@@ -21,16 +21,16 @@ macro_rules! send_code_trace {
     };
 }
 #[cfg(not(feature = "zlib_debug"))]
-macro_rules! send_bits_trace {
+macro_rules! trace_bits {
     ($s:expr, $value:expr, $length:expr) => {};
 }
 #[cfg(not(feature = "zlib_debug"))]
-macro_rules! send_code_trace {
+macro_rules! trace_code {
     ($s:expr, $c:expr) => {};
 }
-pub(crate) use send_bits_trace;
+pub(crate) use trace_bits;
 #[cfg(feature = "zlib_debug")]
-pub(crate) use send_code_trace;
+pub(crate) use trace_code;
 
 /* If not enough room in bi_buf, use (valid) bits from bi_buf and
  * (64 - bi_valid) bits from value, leaving (width - (64-bi_valid))
@@ -42,7 +42,7 @@ macro_rules! send_bits {
         let val: u64 = $t_val as u64;
         let len: u32 = $t_len as u32;
         let mut total_bits: u32 = $bi_valid as u32 + len;
-        $crate::trees_emit::send_bits_trace!($s, val, len);
+        $crate::trees_emit::trace_bits!($s, val, len);
         $crate::deflate::sent_bits_add!($s, len);
 
         /* Unconditionally shift and merge values into the buffer */
@@ -66,7 +66,7 @@ pub(crate) use send_bits;
 #[cfg(feature = "zlib_debug")]
 macro_rules! send_code {
     ($s:expr, $c:expr, $tree:expr, $bi_buf:expr, $bi_valid:expr) => {
-        $crate::trees_emit::send_code_trace!($s, $c);
+        $crate::trees_emit::trace_code!($s, $c);
         send_bits!($s, (*$tree.add($c as usize)).fc.code, (*$tree.add($c as usize)).dl.len, $bi_buf, $bi_valid);
     };
 }
@@ -130,7 +130,7 @@ pub unsafe fn zng_emit_dist(s: *mut deflate_state, ltree: *const ct_data, dtree:
     code = zng_length_code[lc as usize];
     c = code as u32 + LITERALS as u32 + 1;
     Assert!(c < L_CODES as u32, c"bad l_code");
-    send_code_trace!(s, c);
+    trace_code!(s, c);
 
     /*    Send length code, len is the match length - STD_MIN_MATCH */
     match_bits = (*ltree.add(c as usize)).fc.code as u64;
@@ -148,7 +148,7 @@ pub unsafe fn zng_emit_dist(s: *mut deflate_state, ltree: *const ct_data, dtree:
     dist -= 1; /* dist is now the match distance - 1 */
     code = d_code!(dist);
     Assert!((code as usize) < D_CODES, c"bad d_code");
-    send_code_trace!(s, code);
+    trace_code!(s, code);
 
     /*    Send distance code */
     match_bits |= ((*dtree.add(code as usize)).fc.code as u64) << match_bits_len;
