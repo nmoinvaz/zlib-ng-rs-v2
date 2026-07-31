@@ -7,7 +7,6 @@
 use crate::deflate::block_state::*;
 use crate::deflate::*;
 use crate::deflate_p::*;
-use crate::functable::*;
 use crate::insert_string_p::{insert_knuth, insert_roll};
 use crate::trees::*;
 use crate::zutil::*;
@@ -19,19 +18,11 @@ use core::ffi::{c_int, c_uchar, c_uint};
  * no better match at the next window position.
  */
 pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
-    let longest_match: match_func;
-    let insert_batch: insert_batch_func;
+    let longest_match: longest_match_func = (*s).longest_match;
+    let insert_batch: insert_batch_func = (*s).insert_batch;
     let window: *mut c_uchar = (*s).window;
     let mut bflush: c_int; /* set if current block must be flushed */
     let level: c_int = (*s).level;
-
-    if level >= 9 {
-        longest_match = FUNCTABLE_FPTR!(longest_match_slow_roll);
-        insert_batch = insert_roll_batch;
-    } else {
-        longest_match = FUNCTABLE_FPTR!(longest_match_slow_knuth);
-        insert_batch = insert_knuth_batch;
-    }
 
     /* Process the input block. */
     loop {
