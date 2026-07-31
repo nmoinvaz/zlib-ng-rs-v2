@@ -143,6 +143,9 @@ pub type Pos = u16;
 /* Type definitions for hash callbacks */
 pub type insert_batch_func = unsafe fn(s: *mut deflate_state, window: *mut c_uchar, str: u32, count: u32);
 
+/* Match function. Returns the longest match. */
+pub type longest_match_func = unsafe fn(s: *mut deflate_state, cur_match: u32) -> u32;
+
 /* lit_mem uses separate distance/length buffers instead of the overlaid sym_buf.
    This uses ~20% more memory but is 1-2% faster on platforms without fast unaligned
    access. It is off by default, since OPTIMAL_CMP is at least 32 on every target. */
@@ -330,6 +333,10 @@ pub struct deflate_state {
     pub compressed_len: c_ulong, /* total bit length of compressed file mod 2^32 */
     #[cfg(feature = "zlib_debug")]
     pub bits_sent: c_ulong,      /* bit length of compressed data sent mod 2^32 */
+
+    /* Level-selected function variants, set by lm_set_level() */
+    pub longest_match: longest_match_func,
+    pub insert_batch: insert_batch_func,
 
     /* Reserved for future use and alignment purposes */
     pub reserved: [i32; 19],
@@ -1038,11 +1045,7 @@ pub unsafe extern "C" fn deflateSetDictionary(
         return Z_STREAM_ERROR;
     }
 
-    if (*s).level >= 9 {
-        insert_batch = insert_roll_batch;
-    } else {
-        insert_batch = insert_knuth_batch;
-    }
+    insert_batch = (*s).insert_batch;
 
     /* when using zlib wrappers, compute Adler-32 for provided dictionary */
     if wrap == 1 {
@@ -1893,6 +1896,17 @@ unsafe fn lm_set_level(s: *mut deflate_state, level: c_int) {
     (*s).good_match = configuration_table[level as usize].good_length as c_uint;
     (*s).nice_match = configuration_table[level as usize].nice_length as c_int;
     (*s).max_chain_length = configuration_table[level as usize].max_chain as c_uint;
+    if level >= 9 {
+        (*s).longest_match = FUNCTABLE_FPTR!(longest_match_slow_roll);
+        (*s).insert_batch = insert_roll_batch;
+    } else {
+        (*s).longest_match = FUNCTABLE_FPTR!(longest_match_slow_knuth);
+        if HAVE_QUICK_STRATEGY && level == 1 {
+            (*s).insert_batch = insert_knuth_batch_head;
+        } else {
+            (*s).insert_batch = insert_knuth_batch;
+        }
+    }
     (*s).level = level;
 }
 
@@ -1930,7 +1944,7 @@ unsafe fn lm_init(s: *mut deflate_state) {
  */
 pub unsafe fn fill_window(s: *mut deflate_state) {
     let strm: *mut z_stream = (*s).strm;
-    let insert_batch: insert_batch_func;
+    let insert_batch: insert_batch_func = (*s).insert_batch;
     let window: *mut c_uchar = (*s).window;
     let mut n: c_uint;
     let mut more: c_uint; /* Amount of free space at the end of the window. */
@@ -1938,14 +1952,6 @@ pub unsafe fn fill_window(s: *mut deflate_state) {
     let level: c_int = (*s).level;
 
     Assert!((*s).lookahead < MIN_LOOKAHEAD, c"already enough lookahead");
-
-    if level >= 9 {
-        insert_batch = insert_roll_batch;
-    } else if HAVE_QUICK_STRATEGY && level == 1 {
-        insert_batch = insert_knuth_batch_head;
-    } else {
-        insert_batch = insert_knuth_batch;
-    }
 
     loop {
         more = (*s).window_size - (*s).lookahead - (*s).strstart;
