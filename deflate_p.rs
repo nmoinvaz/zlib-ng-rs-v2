@@ -251,5 +251,3 @@ pub const MAX_STORED: c_uint = 65535;
 
 /* Compression function. Returns the block state after the call. */
 pub type compress_func = unsafe fn(s: *mut deflate_state, flush: c_int) -> block_state;
-/* Match function. Returns the longest match. */
-pub type match_func = unsafe fn(s: *mut deflate_state, cur_match: u32) -> u32;
