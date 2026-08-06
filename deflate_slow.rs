@@ -24,6 +24,12 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
     let mut bflush: c_int; /* set if current block must be flushed */
     let level: c_int = (*s).level;
 
+    /* Matches this long or shorter are discarded. Z_FILTERED ignores lengths up to 5, other
+     * strategies discard nothing. */
+    let match_discard: u32 = if (*s).strategy == Z_FILTERED { 5 } else { 0 };
+    /* Same floor for longest_match, kept below good_match. */
+    let match_floor: u32 = MIN!(match_discard, (*s).good_match.wrapping_sub(1));
+
     /* Process the input block. */
     loop {
         /* Make sure that we always have enough lookahead, except
@@ -56,21 +62,26 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
         /* Find the longest match, discarding those <= prev_length.
          */
         (*s).prev_match = (*s).match_start;
+        let prev_length: u32 = (*s).prev_length;
         let mut match_len: u32 = STD_MIN_MATCH - 1;
         let dist: i64 = (*s).strstart as i64 - hash_head as i64;
 
-        if dist <= MAX_DIST!(s) as i64 && dist > 0 && (*s).prev_length < (*s).max_lazy_match && hash_head != 0 {
+        if dist <= MAX_DIST!(s) as i64 && dist > 0 && prev_length < (*s).max_lazy_match && hash_head != 0 {
             /* To simplify the code, we prevent matches with the string
              * of window index 0 (in particular we have to avoid a match
              * of the string with itself at the start of the input file).
              */
+
+            /* longest_match only looks for matches longer than s->prev_length. */
+            (*s).prev_length = MAX!(prev_length, match_floor);
             match_len = longest_match(s, hash_head);
+            /* Restore the real previous length, the lazy evaluation below relies on it. */
+            (*s).prev_length = prev_length;
             /* longest_match() sets match_start */
 
-            if match_len <= 5 && (*s).strategy == Z_FILTERED {
-                /* If prev_match is also WANT_MIN_MATCH, match_start is garbage
-                 * but we will ignore the current match anyway.
-                 */
+            if match_len <= match_discard {
+                /* Match not long enough, treat it as no match found, which makes a garbage
+                 * match_start that is harmless. */
                 match_len = STD_MIN_MATCH - 1;
             }
         }
