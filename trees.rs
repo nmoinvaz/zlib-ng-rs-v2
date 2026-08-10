@@ -246,12 +246,13 @@ unsafe fn build_tree(
     let mut max_code: c_int = -1; /* largest code with non zero frequency */
     let mut node: c_int;          /* new node being created */
     let mut nleaves: c_int = 0;
-    let mut heap_max: c_int = HEAP_SIZE as c_int;
+    let mut order_max: c_int = HEAP_SIZE as c_int;
     let (mut li, mut ihead, mut itail): (c_int, c_int, c_int) = (0, 0, 0); /* queue positions for leaves and internal nodes */
     let mut leaves: [u32; L_CODES + 1] = [0; L_CODES + 1];  /* packed leaf entries, sorted by frequency */
     let mut scratch: [u32; L_CODES + 1] = [0; L_CODES + 1]; /* radix buffer, then FIFO of created internal nodes */
     let (leaves, scratch): (*mut u32, *mut u32) = (leaves.as_mut_ptr(), scratch.as_mut_ptr());
     let internals: *mut u32 = scratch;
+    let mut order: [c_int; HEAP_SIZE] = [0; HEAP_SIZE]; /* tree nodes in merge order, filled from the top down */
 
     for n in 0..elems {
         if (*tree.add(n as usize)).fc.freq != 0 {
@@ -312,10 +313,10 @@ unsafe fn build_tree(
         n = pq_node(en);
         m = pq_node(em);
 
-        heap_max -= 1;
-        (*s).heap[heap_max as usize] = n; /* keep the nodes sorted by frequency */
-        heap_max -= 1;
-        (*s).heap[heap_max as usize] = m;
+        order_max -= 1;
+        order[order_max as usize] = n; /* keep the nodes sorted by frequency */
+        order_max -= 1;
+        order[order_max as usize] = m;
 
         /* Create a new node father of n and m. Freq wraps the same way the uint16_t
          * state field did. */
@@ -338,14 +339,13 @@ unsafe fn build_tree(
         node += 1;
     }
 
-    heap_max -= 1;
-    (*s).heap[heap_max as usize] = node - 1; /* the last created node is the root */
-    (*s).heap_max = heap_max;
+    order_max -= 1;
+    order[order_max as usize] = node - 1; /* the last created node is the root */
 
     /* At this point, the fields freq and dad are set. We can now
      * generate the bit lengths.
      */
-    gen_bitlen(s, desc);
+    gen_bitlen(s, desc, order.as_ptr(), order_max);
 
     /* The field len is now set, we can generate the bit codes */
     gen_codes(tree, max_code, &raw mut (*s).bl_count as *mut u16);
@@ -354,7 +354,7 @@ unsafe fn build_tree(
 /* ===========================================================================
  * Compute the optimal bit lengths for a tree and update the total bit length
  * for the current block.
- * IN assertion: the fields freq and dad are set, heap[heap_max] and
+ * IN assertion: the fields freq and dad are set, order[order_max] and
  *    above are the tree nodes sorted by increasing frequency.
  * OUT assertions: the field len is set to the optimal bit length, the
  *     array bl_count contains the frequencies for each bit length.
@@ -364,6 +364,8 @@ unsafe fn build_tree(
 unsafe fn gen_bitlen(
     s: *mut deflate_state,
     desc: *mut tree_desc, /* the tree descriptor */
+    order: *const c_int,
+    order_max: c_int,
 ) {
     let tree: *mut ct_data = (*desc).dyn_tree;
     let max_code: c_int = (*desc).max_code;
@@ -385,11 +387,11 @@ unsafe fn gen_bitlen(
     /* In a first pass, compute the optimal bit lengths (which may
      * overflow in the case of the bit length tree).
      */
-    (*tree.add((*s).heap[(*s).heap_max as usize] as usize)).dl.len = 0; /* root of the heap */
+    (*tree.add(*order.add(order_max as usize) as usize)).dl.len = 0; /* root of the tree */
 
-    h = (*s).heap_max + 1;
+    h = order_max + 1;
     while h < HEAP_SIZE as c_int {
-        n = (*s).heap[h as usize];
+        n = *order.add(h as usize);
         h += 1;
         bits = (*tree.add((*tree.add(n as usize)).dl.dad as usize)).dl.len as c_uint + 1;
         if bits > max_length {
@@ -450,7 +452,7 @@ unsafe fn gen_bitlen(
         n = (*s).bl_count[bits as usize] as c_int;
         while n != 0 {
             h -= 1;
-            m = (*s).heap[h as usize];
+            m = *order.add(h as usize);
             if m > max_code {
                 continue;
             }
