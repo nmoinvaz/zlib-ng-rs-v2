@@ -271,7 +271,6 @@ pub struct deflate_state {
     pub bi_valid: i32,          /* Number of valid bits in bi_buf.
                                  * All bits above the last valid bit are always zero. */
 
-    pub heap_len: c_int,        /* number of elements in the heap */
     pub heap_max: c_int,        /* element of largest frequency */
 
                 /* used by trees.rs: */
@@ -319,13 +318,9 @@ pub struct deflate_state {
     pub bl_count: [u16; MAX_BITS + 1],
     /* number of codes at each bit length for an optimal tree */
 
-    pub heap: [c_int; 2 * L_CODES + 1], /* heap used to build the Huffman trees */
-    /* The sons of heap[n] are heap[2*n] and heap[2*n+1]. heap[0] is not used.
-     * The same heap array is used to build all trees.
-     */
-
-    pub depth: [c_uchar; 2 * L_CODES + 1],
-    /* Depth of each subtree used as tie breaker for trees of equal frequency
+    pub heap: [c_int; 2 * L_CODES + 1], /* tree nodes sorted by increasing frequency */
+    /* Filled by build_tree() and consumed by gen_bitlen(). The same array is
+     * used for all trees.
      */
 
     pub dyn_ltree: [ct_data; HEAP_SIZE],       /* literal and length tree */
