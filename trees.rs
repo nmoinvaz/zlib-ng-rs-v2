@@ -176,13 +176,9 @@ unsafe fn init_block(s: *mut deflate_state) {
     (*s).sym_next = 0;
 }
 
-const SMALLEST: usize = 1;
-/* Index within the heap array of least frequent node in the Huffman tree */
-
-/* Heap entries pack freq above the node index, so a single 32-bit compare orders nodes by
+/* Queue entries pack freq above the node index, so a single 32-bit compare orders nodes by
  * frequency, breaking ties by node index: leaves first, then internal nodes in creation order,
- * which keeps the worst-case code length small. Freq of a node never changes while it is in
- * the heap, so packed entries stay valid. */
+ * which keeps the worst-case code length small. */
 const PQ_NODE_BITS: u32 = 10;
 fn pq_pack(freq: u16, node: c_int) -> u32 {
     ((freq as u32) << PQ_NODE_BITS) | node as c_uint
@@ -195,38 +191,40 @@ fn pq_freq(e: u32) -> u32 {
 }
 
 /* ===========================================================================
- * Restore the heap property by moving down the tree starting at node k,
- * exchanging a node with the smallest of its two sons if necessary, stopping
- * when the heap property is re-established (each father smaller than its
- * two sons). Used by build_tree().
+ * One stable counting-sort pass over an 8-bit digit of the packed entries.
+ * Used by build_tree().
+ */
+unsafe fn pq_radix_pass(src: *const u32, dst: *mut u32, n: c_int, shift: u32) {
+    let mut count: [u16; 257] = [0; 257];
+
+    for i in 0..n as usize {
+        count[((*src.add(i) >> shift) & 0xff) as usize + 1] += 1;
+    }
+    for i in 1..=256 {
+        count[i] += count[i - 1];
+    }
+    for i in 0..n as usize {
+        let digit: usize = ((*src.add(i) >> shift) & 0xff) as usize;
+        *dst.add(count[digit] as usize) = *src.add(i);
+        count[digit] += 1;
+    }
+}
+
+/* ===========================================================================
+ * Take the smaller of the two queue heads: the next unused leaf, or the next
+ * created internal node. Used by build_tree().
  */
 #[inline]
-unsafe fn pqdownheap(
-    pq: *mut u32,
-    heap_len: c_int,
-    mut k: c_int, /* node to move down */
-) {
-    let mut j: c_int = k << 1; /* left son of k */
-    let v: u32 = *pq.add(k as usize);
-
-    while j <= heap_len {
-        /* Set j to the smallest of the two sons: */
-        if j < heap_len && *pq.add(j as usize + 1) < *pq.add(j as usize) {
-            j += 1;
-        }
-        /* Exit if v is smaller than both sons */
-        if v < *pq.add(j as usize) {
-            break;
-        }
-
-        /* Exchange v with the smallest son */
-        *pq.add(k as usize) = *pq.add(j as usize);
-        k = j;
-
-        /* And continue down the tree, setting j to the left son of k */
-        j <<= 1;
+unsafe fn pq_take(leaves: *const u32, li: &mut c_int, nleaves: c_int, internals: *const u32, ihead: &mut c_int, itail: c_int) -> u32 {
+    let e: u32;
+    if *li < nleaves && (*ihead == itail || *leaves.add(*li as usize) < *internals.add(*ihead as usize)) {
+        e = *leaves.add(*li as usize);
+        *li += 1;
+    } else {
+        e = *internals.add(*ihead as usize);
+        *ihead += 1;
     }
-    *pq.add(k as usize) = v;
+    e
 }
 
 /* ===========================================================================
@@ -247,18 +245,18 @@ unsafe fn build_tree(
     let (mut n, mut m): (c_int, c_int); /* iterate over heap elements */
     let mut max_code: c_int = -1; /* largest code with non zero frequency */
     let mut node: c_int;          /* new node being created */
-    let mut heap_len: c_int = 0;
+    let mut nleaves: c_int = 0;
     let mut heap_max: c_int = HEAP_SIZE as c_int;
-    let mut pq: [u32; L_CODES + 1] = [0; L_CODES + 1]; /* packed priority queue, entries 1..heap_len */
+    let (mut li, mut ihead, mut itail): (c_int, c_int, c_int) = (0, 0, 0); /* queue positions for leaves and internal nodes */
+    let mut leaves: [u32; L_CODES + 1] = [0; L_CODES + 1];  /* packed leaf entries, sorted by frequency */
+    let mut scratch: [u32; L_CODES + 1] = [0; L_CODES + 1]; /* radix buffer, then FIFO of created internal nodes */
+    let (leaves, scratch): (*mut u32, *mut u32) = (leaves.as_mut_ptr(), scratch.as_mut_ptr());
+    let internals: *mut u32 = scratch;
 
-    /* Construct the initial heap, with least frequent element in
-     * pq[SMALLEST]. The sons of pq[n] are pq[2*n] and pq[2*n+1].
-     * pq[0] is not used.
-     */
     for n in 0..elems {
         if (*tree.add(n as usize)).fc.freq != 0 {
-            heap_len += 1;
-            pq[heap_len as usize] = pq_pack((*tree.add(n as usize)).fc.freq, n);
+            *leaves.add(nleaves as usize) = pq_pack((*tree.add(n as usize)).fc.freq, n);
+            nleaves += 1;
             max_code = n;
         } else {
             (*tree.add(n as usize)).dl.len = 0;
@@ -270,15 +268,15 @@ unsafe fn build_tree(
      * possible code. So to avoid special checks later on we force at least
      * two codes of non zero frequency.
      */
-    while heap_len < 2 {
+    while nleaves < 2 {
         node = if max_code < 2 {
             max_code += 1;
             max_code
         } else {
             0
         };
-        heap_len += 1;
-        pq[heap_len as usize] = pq_pack(1, node);
+        *leaves.add(nleaves as usize) = pq_pack(1, node);
+        nleaves += 1;
         (*tree.add(node as usize)).fc.freq = 1;
         (*s).opt_len = (*s).opt_len.wrapping_sub(1);
         if !stree.is_null() {
@@ -288,26 +286,29 @@ unsafe fn build_tree(
     }
     (*desc).max_code = max_code;
 
-    /* The elements pq[heap_len/2+1 .. heap_len] are leaves of the tree,
-     * establish sub-heaps of increasing lengths:
-     */
-    n = heap_len / 2;
-    while n >= 1 {
-        pqdownheap(pq.as_mut_ptr(), heap_len, n);
-        n -= 1;
+    /* Sort the leaves by packed entry. The scan above appended them in node order, which is
+     * ascending in the node bits, so two stable passes over the freq bytes finish the sort.
+     * A forced node can arrive out of node order, but then there are exactly two leaves. */
+    if nleaves == 2 {
+        if *leaves > *leaves.add(1) {
+            let t: u32 = *leaves;
+            *leaves = *leaves.add(1);
+            *leaves.add(1) = t;
+        }
+    } else {
+        pq_radix_pass(leaves, scratch, nleaves, PQ_NODE_BITS);
+        pq_radix_pass(scratch, leaves, nleaves, PQ_NODE_BITS + 8);
     }
 
-    /* Construct the Huffman tree by repeatedly combining the least two
-     * frequent nodes.
+    /* Construct the Huffman tree by repeatedly combining the least two frequent nodes.
+     * Sorted leaves and the FIFO of created nodes are each ascending, because merge sums
+     * never decrease, so the two smallest nodes are always at the queue heads.
      */
     node = elems; /* next internal node of the tree */
-    loop {
-        /* n = node of least frequency, m = node of next least frequency */
-        let en: u32 = pq[SMALLEST];
-        pq[SMALLEST] = pq[heap_len as usize];
-        heap_len -= 1;
-        pqdownheap(pq.as_mut_ptr(), heap_len, SMALLEST as c_int);
-        let em: u32 = pq[SMALLEST];
+    for _ in 1..nleaves {
+        /* en = entry of least frequency, em = entry of next least frequency */
+        let en: u32 = pq_take(leaves, &mut li, nleaves, internals, &mut ihead, itail);
+        let em: u32 = pq_take(leaves, &mut li, nleaves, internals, &mut ihead, itail);
         n = pq_node(en);
         m = pq_node(em);
 
@@ -331,18 +332,14 @@ unsafe fn build_tree(
                 m, (*tree.add(m as usize)).fc.freq
             );
         }
-        /* and insert the new node in the heap */
-        pq[SMALLEST] = pq_pack(f, node);
+        /* and append the new node to the internal queue */
+        *internals.add(itail as usize) = pq_pack(f, node);
+        itail += 1;
         node += 1;
-        pqdownheap(pq.as_mut_ptr(), heap_len, SMALLEST as c_int);
-
-        if !(heap_len >= 2) {
-            break;
-        }
     }
 
     heap_max -= 1;
-    (*s).heap[heap_max as usize] = pq_node(pq[SMALLEST]);
+    (*s).heap[heap_max as usize] = node - 1; /* the last created node is the root */
     (*s).heap_max = heap_max;
 
     /* At this point, the fields freq and dad are set. We can now
