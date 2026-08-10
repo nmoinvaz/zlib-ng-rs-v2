@@ -179,28 +179,24 @@ unsafe fn init_block(s: *mut deflate_state) {
 const SMALLEST: usize = 1;
 /* Index within the heap array of least frequent node in the Huffman tree */
 
-
-/* ===========================================================================
- * Compares to subtrees, using the tree depth as tie breaker when
- * the subtrees have equal frequency. This minimizes the worst case length.
- */
-unsafe fn smaller(tree: *mut ct_data, n: c_int, m: c_int, depth: *const c_uchar) -> bool {
-    let (n, m) = (n as usize, m as usize);
-    (*tree.add(n)).fc.freq < (*tree.add(m)).fc.freq ||
-        ((*tree.add(n)).fc.freq == (*tree.add(m)).fc.freq && *depth.add(n) <= *depth.add(m))
+/* Heap entries pack (freq << 8 | depth) above the node index, so a single 64-bit compare orders
+ * nodes by frequency, breaking ties by subtree depth to minimize the worst-case code length.
+ * Freq and depth of a node never change while it is in the heap, so packed entries stay valid. */
+const PQ_NODE_BITS: u32 = 10;
+fn pq_pack(freq: u16, depth: c_uchar, node: c_int) -> u64 {
+    ((freq as u64) << (PQ_NODE_BITS + 8)) | ((depth as u64) << PQ_NODE_BITS) | node as u64
 }
-
-/* ===========================================================================
- * Remove the smallest element from the heap and recreate the heap with
- * one less element. Updates heap and heap_len. Used by build_tree().
- */
-macro_rules! pqremove {
-    ($s:expr, $depth:expr, $heap:expr, $tree:expr, $top:expr) => {
-        $top = *$heap.add(SMALLEST);
-        *$heap.add(SMALLEST) = *$heap.add((*$s).heap_len as usize);
-        (*$s).heap_len -= 1;
-        pqdownheap($depth, $heap, (*$s).heap_len, $tree, SMALLEST as c_int);
-    };
+fn pq_key(e: u64) -> u64 {
+    e >> PQ_NODE_BITS
+}
+fn pq_node(e: u64) -> c_int {
+    (e & ((1 << PQ_NODE_BITS) - 1)) as c_int
+}
+fn pq_freq(e: u64) -> u32 {
+    (e >> (PQ_NODE_BITS + 8)) as u32
+}
+fn pq_depth(e: u64) -> u32 {
+    ((e >> PQ_NODE_BITS) & 0xff) as u32
 }
 
 /* ===========================================================================
@@ -211,34 +207,32 @@ macro_rules! pqremove {
  */
 #[inline]
 unsafe fn pqdownheap(
-    depth: *mut c_uchar,
-    heap: *mut c_int,
+    pq: *mut u64,
     heap_len: c_int,
-    tree: *mut ct_data, /* the tree to restore */
-    mut k: c_int,       /* node to move down */
+    mut k: c_int, /* node to move down */
 ) {
     let mut j: c_int = k << 1; /* left son of k */
-    let v: c_int = *heap.add(k as usize);
+    let v: u64 = *pq.add(k as usize);
+    let vk: u64 = pq_key(v);
 
     while j <= heap_len {
         /* Set j to the smallest of the two sons: */
-        if j < heap_len &&
-            smaller(tree, *heap.add(j as usize + 1), *heap.add(j as usize), depth) {
+        if j < heap_len && pq_key(*pq.add(j as usize + 1)) <= pq_key(*pq.add(j as usize)) {
             j += 1;
         }
         /* Exit if v is smaller than both sons */
-        if smaller(tree, v, *heap.add(j as usize), depth) {
+        if vk <= pq_key(*pq.add(j as usize)) {
             break;
         }
 
         /* Exchange v with the smallest son */
-        *heap.add(k as usize) = *heap.add(j as usize);
+        *pq.add(k as usize) = *pq.add(j as usize);
         k = j;
 
         /* And continue down the tree, setting j to the left son of k */
         j <<= 1;
     }
-    *heap.add(k as usize) = v;
+    *pq.add(k as usize) = v;
 }
 
 /* ===========================================================================
@@ -253,28 +247,25 @@ unsafe fn build_tree(
     s: *mut deflate_state,
     desc: *mut tree_desc, /* the tree descriptor */
 ) {
-    let depth: *mut c_uchar = &raw mut (*s).depth as *mut c_uchar;
-    let heap: *mut c_int = &raw mut (*s).heap as *mut c_int;
     let tree: *mut ct_data = (*desc).dyn_tree;
     let stree: *const ct_data = (*(*desc).stat_desc).static_tree;
     let elems: c_int = (*(*desc).stat_desc).elems;
     let (mut n, mut m): (c_int, c_int); /* iterate over heap elements */
     let mut max_code: c_int = -1; /* largest code with non zero frequency */
     let mut node: c_int;          /* new node being created */
+    let mut heap_len: c_int = 0;
+    let mut heap_max: c_int = HEAP_SIZE as c_int;
+    let mut pq: [u64; L_CODES + 1] = [0; L_CODES + 1]; /* packed priority queue, entries 1..heap_len */
 
     /* Construct the initial heap, with least frequent element in
-     * heap[SMALLEST]. The sons of heap[n] are heap[2*n] and heap[2*n+1].
-     * heap[0] is not used.
+     * pq[SMALLEST]. The sons of pq[n] are pq[2*n] and pq[2*n+1].
+     * pq[0] is not used.
      */
-    (*s).heap_len = 0;
-    (*s).heap_max = HEAP_SIZE as c_int;
-
     for n in 0..elems {
         if (*tree.add(n as usize)).fc.freq != 0 {
+            heap_len += 1;
+            pq[heap_len as usize] = pq_pack((*tree.add(n as usize)).fc.freq, 0, n);
             max_code = n;
-            (*s).heap_len += 1;
-            *heap.add((*s).heap_len as usize) = n;
-            *depth.add(n as usize) = 0;
         } else {
             (*tree.add(n as usize)).dl.len = 0;
         }
@@ -285,17 +276,16 @@ unsafe fn build_tree(
      * possible code. So to avoid special checks later on we force at least
      * two codes of non zero frequency.
      */
-    while (*s).heap_len < 2 {
+    while heap_len < 2 {
         node = if max_code < 2 {
             max_code += 1;
             max_code
         } else {
             0
         };
-        (*s).heap_len += 1;
-        *heap.add((*s).heap_len as usize) = node;
+        heap_len += 1;
+        pq[heap_len as usize] = pq_pack(1, 0, node);
         (*tree.add(node as usize)).fc.freq = 1;
-        *depth.add(node as usize) = 0;
         (*s).opt_len = (*s).opt_len.wrapping_sub(1);
         if !stree.is_null() {
             (*s).static_len = (*s).static_len.wrapping_sub((*stree.add(node as usize)).dl.len as c_uint);
@@ -304,12 +294,12 @@ unsafe fn build_tree(
     }
     (*desc).max_code = max_code;
 
-    /* The elements heap[heap_len/2+1 .. heap_len] are leaves of the tree,
+    /* The elements pq[heap_len/2+1 .. heap_len] are leaves of the tree,
      * establish sub-heaps of increasing lengths:
      */
-    n = (*s).heap_len / 2;
+    n = heap_len / 2;
     while n >= 1 {
-        pqdownheap(depth, heap, (*s).heap_len, tree, n);
+        pqdownheap(pq.as_mut_ptr(), heap_len, n);
         n -= 1;
     }
 
@@ -318,18 +308,25 @@ unsafe fn build_tree(
      */
     node = elems; /* next internal node of the tree */
     loop {
-        pqremove!(s, depth, heap, tree, n); /* n = node of least frequency */
-        m = *heap.add(SMALLEST);            /* m = node of next least frequency */
+        /* n = node of least frequency, m = node of next least frequency */
+        let en: u64 = pq[SMALLEST];
+        pq[SMALLEST] = pq[heap_len as usize];
+        heap_len -= 1;
+        pqdownheap(pq.as_mut_ptr(), heap_len, SMALLEST as c_int);
+        let em: u64 = pq[SMALLEST];
+        n = pq_node(en);
+        m = pq_node(em);
 
-        (*s).heap_max -= 1;
-        *heap.add((*s).heap_max as usize) = n; /* keep the nodes sorted by frequency */
-        (*s).heap_max -= 1;
-        *heap.add((*s).heap_max as usize) = m;
+        heap_max -= 1;
+        (*s).heap[heap_max as usize] = n; /* keep the nodes sorted by frequency */
+        heap_max -= 1;
+        (*s).heap[heap_max as usize] = m;
 
-        /* Create a new node father of n and m */
-        (*tree.add(node as usize)).fc.freq =
-            (*tree.add(n as usize)).fc.freq.wrapping_add((*tree.add(m as usize)).fc.freq);
-        *depth.add(node as usize) = MAX!(*depth.add(n as usize), *depth.add(m as usize)) + 1;
+        /* Create a new node father of n and m. Freq and depth wrap the same way the uint16_t
+         * and unsigned char state fields did. */
+        let f: u16 = (pq_freq(en) + pq_freq(em)) as u16;
+        let d: c_uchar = (MAX!(pq_depth(en), pq_depth(em)) + 1) as c_uchar;
+        (*tree.add(node as usize)).fc.freq = f;
         (*tree.add(m as usize)).dl.dad = node as u16;
         (*tree.add(n as usize)).dl.dad = node as u16;
         #[cfg(feature = "dump_bl_tree")]
@@ -342,17 +339,18 @@ unsafe fn build_tree(
             );
         }
         /* and insert the new node in the heap */
-        *heap.add(SMALLEST) = node;
+        pq[SMALLEST] = pq_pack(f, d, node);
         node += 1;
-        pqdownheap(depth, heap, (*s).heap_len, tree, SMALLEST as c_int);
+        pqdownheap(pq.as_mut_ptr(), heap_len, SMALLEST as c_int);
 
-        if !((*s).heap_len >= 2) {
+        if !(heap_len >= 2) {
             break;
         }
     }
 
-    (*s).heap_max -= 1;
-    *heap.add((*s).heap_max as usize) = *heap.add(SMALLEST);
+    heap_max -= 1;
+    (*s).heap[heap_max as usize] = pq_node(pq[SMALLEST]);
+    (*s).heap_max = heap_max;
 
     /* At this point, the fields freq and dad are set. We can now
      * generate the bit lengths.
