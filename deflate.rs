@@ -271,8 +271,6 @@ pub struct deflate_state {
     pub bi_valid: i32,          /* Number of valid bits in bi_buf.
                                  * All bits above the last valid bit are always zero. */
 
-    pub heap_max: c_int,        /* element of largest frequency */
-
                 /* used by trees.rs: */
     pub lit_bufsize: c_uint,
     /* Size of match buffer for literals/lengths.  There are 4 reasons for
@@ -317,11 +315,6 @@ pub struct deflate_state {
 
     pub bl_count: [u16; MAX_BITS + 1],
     /* number of codes at each bit length for an optimal tree */
-
-    pub heap: [c_int; 2 * L_CODES + 1], /* tree nodes sorted by increasing frequency */
-    /* Filled by build_tree() and consumed by gen_bitlen(). The same array is
-     * used for all trees.
-     */
 
     pub dyn_ltree: [ct_data; HEAP_SIZE],       /* literal and length tree */
     pub dyn_dtree: [ct_data; 2 * D_CODES + 1], /* distance tree */
