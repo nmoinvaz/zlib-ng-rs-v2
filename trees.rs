@@ -192,14 +192,10 @@ fn pq_freq(e: u32) -> u32 {
 
 /* ===========================================================================
  * One stable counting-sort pass over an 8-bit digit of the packed entries.
- * Used by build_tree().
+ * count holds the digit histogram at offset +1, accumulated during the leaf
+ * scan, and is turned into running start positions here. Used by build_tree().
  */
-unsafe fn pq_radix_pass(src: *const u32, dst: *mut u32, n: c_int, shift: u32) {
-    let mut count: [u16; 257] = [0; 257];
-
-    for i in 0..n as usize {
-        count[((*src.add(i) >> shift) & 0xff) as usize + 1] += 1;
-    }
+unsafe fn pq_radix_pass(src: *const u32, dst: *mut u32, n: c_int, shift: u32, count: &mut [u16; 257]) {
     for i in 1..=256 {
         count[i] += count[i - 1];
     }
@@ -253,11 +249,16 @@ unsafe fn build_tree(
     let (leaves, scratch): (*mut u32, *mut u32) = (leaves.as_mut_ptr(), scratch.as_mut_ptr());
     let internals: *mut u32 = scratch;
     let mut order: [c_int; HEAP_SIZE] = [0; HEAP_SIZE]; /* tree nodes in merge order, filled from the top down */
+    let mut count_lo: [u16; 257] = [0; 257]; /* histogram of the low frequency byte, at offset +1 */
+    let mut count_hi: [u16; 257] = [0; 257]; /* histogram of the high frequency byte, at offset +1 */
 
     for n in 0..elems {
-        if (*tree.add(n as usize)).fc.freq != 0 {
-            *leaves.add(nleaves as usize) = pq_pack((*tree.add(n as usize)).fc.freq, n);
+        let freq: u16 = (*tree.add(n as usize)).fc.freq;
+        if freq != 0 {
+            *leaves.add(nleaves as usize) = pq_pack(freq, n);
             nleaves += 1;
+            count_lo[(freq & 0xff) as usize + 1] += 1;
+            count_hi[(freq >> 8) as usize + 1] += 1;
             max_code = n;
         } else {
             (*tree.add(n as usize)).dl.len = 0;
@@ -289,7 +290,8 @@ unsafe fn build_tree(
 
     /* Sort the leaves by packed entry. The scan above appended them in node order, which is
      * ascending in the node bits, so two stable passes over the freq bytes finish the sort.
-     * A forced node can arrive out of node order, but then there are exactly two leaves. */
+     * A forced node can arrive out of node order, but then there are exactly two leaves,
+     * so the radix path only ever sorts entries the histograms counted. */
     if nleaves == 2 {
         if *leaves > *leaves.add(1) {
             let t: u32 = *leaves;
@@ -297,8 +299,8 @@ unsafe fn build_tree(
             *leaves.add(1) = t;
         }
     } else {
-        pq_radix_pass(leaves, scratch, nleaves, PQ_NODE_BITS);
-        pq_radix_pass(scratch, leaves, nleaves, PQ_NODE_BITS + 8);
+        pq_radix_pass(leaves, scratch, nleaves, PQ_NODE_BITS, &mut count_lo);
+        pq_radix_pass(scratch, leaves, nleaves, PQ_NODE_BITS + 8, &mut count_hi);
     }
 
     /* Construct the Huffman tree by repeatedly combining the least two frequent nodes.
