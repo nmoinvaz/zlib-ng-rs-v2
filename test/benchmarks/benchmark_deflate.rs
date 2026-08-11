@@ -44,7 +44,9 @@ impl Fixture for deflate_bench {
 
 impl deflate_bench {
     unsafe fn do_set_up(&mut self, state: &State, data_type: test_data_type) {
-        self.outbuff_size = deflateBound(null_mut(), MAX_SIZE as _) as z_uintmax_t;
+        /* deflateBound does not cover the empty stored blocks that sync flushing emits,
+         * so reserve room for one marker per smallest chunk. */
+        self.outbuff_size = deflateBound(null_mut(), MAX_SIZE as _) as z_uintmax_t + ((MAX_SIZE / 1024 + 1) * 16) as z_uintmax_t;
         self.outbuff = malloc(self.outbuff_size as usize) as *mut u8;
         if self.outbuff.is_null() {
             state.skip_with_error("malloc failed");
@@ -60,10 +62,20 @@ impl deflate_bench {
         }
     }
 
-    unsafe fn bench(&mut self, state: &mut State, window_bits: c_int, strategy: c_int) {
+    unsafe fn bench(&mut self, state: &mut State, window_bits: c_int, strategy: c_int, sync: bool) {
         let mut err: c_int;
-        let size: usize = state.arg(0) as usize;
+        let (size, chunk): (usize, usize);
         let level: c_int = state.arg(1) as c_int;
+
+        /* Sync variants compress MAX_SIZE in Args(chunk)-sized pieces with Z_SYNC_FLUSH
+         * between them. Whole-buffer variants are the degenerate case of one chunk. */
+        if sync {
+            size = MAX_SIZE;
+            chunk = state.arg(0) as usize;
+        } else {
+            size = state.arg(0) as usize;
+            chunk = size;
+        }
 
         let mut strm: z_stream = zeroed();
 
@@ -86,12 +98,23 @@ impl deflate_bench {
                 return;
             }
 
-            strm.avail_in = size as u32;
-            strm.next_in = self.inbuff;
             strm.next_out = self.outbuff;
             strm.avail_out = self.outbuff_size as u32;
 
-            err = deflate(&mut strm, Z_FINISH);
+            let mut offset: usize = 0;
+            while offset < size {
+                let len: usize = if size - offset < chunk { size - offset } else { chunk };
+                strm.next_in = self.inbuff.add(offset);
+                strm.avail_in = len as u32;
+                offset += len;
+
+                err = deflate(&mut strm, if offset < size { Z_SYNC_FLUSH } else { Z_FINISH });
+                if err != Z_OK && err != Z_STREAM_END {
+                    error = Some("deflate did not return Z_OK");
+                    deflateEnd(&mut strm);
+                    return;
+                }
+            }
             if err != Z_STREAM_END {
                 error = Some("deflate did not return Z_STREAM_END");
                 deflateEnd(&mut strm);
@@ -112,12 +135,12 @@ impl deflate_bench {
         state.counters.insert("ratio", size as f64 / strm.total_out as f64);
     }
 
-    unsafe fn dispatch(&mut self, state: &mut State, data_type: test_data_type, window_bits: c_int, strategy: c_int) {
+    unsafe fn dispatch(&mut self, state: &mut State, data_type: test_data_type, window_bits: c_int, strategy: c_int, sync: bool) {
         self.do_set_up(state, data_type);
         if state.skipped() {
             return;
         }
-        self.bench(state, window_bits, strategy);
+        self.bench(state, window_bits, strategy, sync);
     }
 }
 
@@ -147,16 +170,21 @@ fn DEFLATE_DATA_ARGS() -> Vec<Vec<i64>> {
     ]
 }
 
+/* Sync-flush variants use Args(chunk, level), two cadences at the default level */
+fn DEFLATE_SYNC_ARGS() -> Vec<Vec<i64>> {
+    vec![vec![1024, 6], vec![4096, 6]]
+}
+
 /* Registered at runtime for the data types selected by --benchmark_data_types */
 macro_rules! DEFLATE_REGISTER {
-    ($list:expr, $mask:expr, $variant:ident, $data:ident, $wbits:expr, $strategy:expr, $dt:expr, $args:expr) => {
+    ($list:expr, $mask:expr, $variant:ident, $data:ident, $wbits:expr, $strategy:expr, $sync:expr, $dt:expr, $args:expr) => {
         if $mask & (1 << $dt as u32) != 0 {
             $list.push(Benchmark {
                 name: concat!("deflate_bench/", stringify!($variant), "/", stringify!($data)).to_string(),
                 args: $args.into(),
                 func: Box::new(|state| unsafe {
                     let mut fixture = deflate_bench::new(state);
-                    fixture.dispatch(state, $dt, $wbits, $strategy);
+                    fixture.dispatch(state, $dt, $wbits, $strategy, $sync);
                     fixture.tear_down(state);
                 }),
             });
@@ -165,29 +193,32 @@ macro_rules! DEFLATE_REGISTER {
 }
 
 macro_rules! DEFLATE_REGISTER_ALL_DATA {
-    ($list:expr, $mask:expr, $variant:ident, $wbits:expr, $strategy:expr, $text_args:expr) => {
-        DEFLATE_REGISTER!($list, $mask, $variant, text, $wbits, $strategy, TEST_DATA_TEXT, $text_args);
-        DEFLATE_REGISTER!($list, $mask, $variant, short_match, $wbits, $strategy, TEST_DATA_SHORT_MATCH, DEFLATE_DATA_ARGS());
-        DEFLATE_REGISTER!($list, $mask, $variant, dna, $wbits, $strategy, TEST_DATA_DNA, DEFLATE_DATA_ARGS());
-        DEFLATE_REGISTER!($list, $mask, $variant, random, $wbits, $strategy, TEST_DATA_RANDOM, DEFLATE_DATA_ARGS());
-        DEFLATE_REGISTER!($list, $mask, $variant, literals, $wbits, $strategy, TEST_DATA_LITERALS, DEFLATE_DATA_ARGS());
-        DEFLATE_REGISTER!($list, $mask, $variant, mixed, $wbits, $strategy, TEST_DATA_MIXED, DEFLATE_DATA_ARGS());
-        DEFLATE_REGISTER!($list, $mask, $variant, realistic_rgb, $wbits, $strategy, TEST_DATA_REALISTIC_RGB, DEFLATE_DATA_ARGS());
-        DEFLATE_REGISTER!($list, $mask, $variant, striped_rgb, $wbits, $strategy, TEST_DATA_STRIPED_RGB, DEFLATE_DATA_ARGS());
+    ($list:expr, $mask:expr, $variant:ident, $wbits:expr, $strategy:expr, $sync:expr, $text_args:expr, $data_args:expr) => {
+        DEFLATE_REGISTER!($list, $mask, $variant, text, $wbits, $strategy, $sync, TEST_DATA_TEXT, $text_args);
+        DEFLATE_REGISTER!($list, $mask, $variant, short_match, $wbits, $strategy, $sync, TEST_DATA_SHORT_MATCH, $data_args);
+        DEFLATE_REGISTER!($list, $mask, $variant, dna, $wbits, $strategy, $sync, TEST_DATA_DNA, $data_args);
+        DEFLATE_REGISTER!($list, $mask, $variant, random, $wbits, $strategy, $sync, TEST_DATA_RANDOM, $data_args);
+        DEFLATE_REGISTER!($list, $mask, $variant, literals, $wbits, $strategy, $sync, TEST_DATA_LITERALS, $data_args);
+        DEFLATE_REGISTER!($list, $mask, $variant, mixed, $wbits, $strategy, $sync, TEST_DATA_MIXED, $data_args);
+        DEFLATE_REGISTER!($list, $mask, $variant, realistic_rgb, $wbits, $strategy, $sync, TEST_DATA_REALISTIC_RGB, $data_args);
+        DEFLATE_REGISTER!($list, $mask, $variant, striped_rgb, $wbits, $strategy, $sync, TEST_DATA_STRIPED_RGB, $data_args);
     };
 }
 
 pub fn deflate_register_data_types(list: &mut Vec<Benchmark>, mask: u32) {
     /* Parameterized deflate with zlib wrapping (includes adler32 checksum) */
-    DEFLATE_REGISTER_ALL_DATA!(list, mask, level, MAX_WBITS, Z_DEFAULT_STRATEGY, DEFLATE_ARGS());
+    DEFLATE_REGISTER_ALL_DATA!(list, mask, level, MAX_WBITS, Z_DEFAULT_STRATEGY, false, DEFLATE_ARGS(), DEFLATE_DATA_ARGS());
     /* Parameterized raw deflate without checksum */
-    DEFLATE_REGISTER_ALL_DATA!(list, mask, nocrc, -MAX_WBITS, Z_DEFAULT_STRATEGY, DEFLATE_ARGS());
+    DEFLATE_REGISTER_ALL_DATA!(list, mask, nocrc, -MAX_WBITS, Z_DEFAULT_STRATEGY, false, DEFLATE_ARGS(), DEFLATE_DATA_ARGS());
     /* Parameterized deflate with filtered strategy */
-    DEFLATE_REGISTER_ALL_DATA!(list, mask, filtered, MAX_WBITS, Z_FILTERED, DEFLATE_STRATEGY_ARGS());
+    DEFLATE_REGISTER_ALL_DATA!(list, mask, filtered, MAX_WBITS, Z_FILTERED, false, DEFLATE_STRATEGY_ARGS(), DEFLATE_DATA_ARGS());
     /* Parameterized deflate with Huffman-only strategy */
-    DEFLATE_REGISTER_ALL_DATA!(list, mask, huffman, MAX_WBITS, Z_HUFFMAN_ONLY, DEFLATE_STRATEGY_ARGS());
+    DEFLATE_REGISTER_ALL_DATA!(list, mask, huffman, MAX_WBITS, Z_HUFFMAN_ONLY, false, DEFLATE_STRATEGY_ARGS(), DEFLATE_DATA_ARGS());
     /* Parameterized deflate with RLE strategy */
-    DEFLATE_REGISTER_ALL_DATA!(list, mask, rle, MAX_WBITS, Z_RLE, DEFLATE_STRATEGY_ARGS());
+    DEFLATE_REGISTER_ALL_DATA!(list, mask, rle, MAX_WBITS, Z_RLE, false, DEFLATE_STRATEGY_ARGS(), DEFLATE_DATA_ARGS());
     /* Parameterized deflate with fixed Huffman codes */
-    DEFLATE_REGISTER_ALL_DATA!(list, mask, fixed, MAX_WBITS, Z_FIXED, DEFLATE_STRATEGY_ARGS());
+    DEFLATE_REGISTER_ALL_DATA!(list, mask, fixed, MAX_WBITS, Z_FIXED, false, DEFLATE_STRATEGY_ARGS(), DEFLATE_DATA_ARGS());
+    /* Parameterized deflate with periodic Z_SYNC_FLUSH, cutting many small blocks so
+       tree construction is a much larger share of the work than whole-buffer runs show */
+    DEFLATE_REGISTER_ALL_DATA!(list, mask, sync_flush, MAX_WBITS, Z_DEFAULT_STRATEGY, true, DEFLATE_SYNC_ARGS(), DEFLATE_SYNC_ARGS());
 }
