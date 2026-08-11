@@ -247,7 +247,8 @@ unsafe fn build_tree(
     let mut leaves: [u32; L_CODES + 1] = [0; L_CODES + 1];  /* packed leaf entries, sorted by frequency */
     let mut scratch: [u32; L_CODES + 1] = [0; L_CODES + 1]; /* radix buffer, then FIFO of created internal nodes */
     let (leaves, scratch): (*mut u32, *mut u32) = (leaves.as_mut_ptr(), scratch.as_mut_ptr());
-    let internals: *mut u32 = scratch;
+    let mut sorted: *mut u32 = leaves;
+    let mut internals: *mut u32 = scratch;
     let mut order: [c_int; HEAP_SIZE] = [0; HEAP_SIZE]; /* tree nodes in merge order, filled from the top down */
     let mut count_lo: [u16; 257] = [0; 257]; /* histogram of the low frequency byte, at offset +1 */
     let mut count_hi: [u16; 257] = [0; 257]; /* histogram of the high frequency byte, at offset +1 */
@@ -298,6 +299,13 @@ unsafe fn build_tree(
             *leaves = *leaves.add(1);
             *leaves.add(1) = t;
         }
+    } else if count_hi[1] as c_int == nleaves {
+        /* Every frequency fits in one byte, so the first pass already produces the final
+         * order. The sorted entries then live in scratch, so the internal-node FIFO takes
+         * over the leaves buffer instead. */
+        pq_radix_pass(leaves, scratch, nleaves, PQ_NODE_BITS, &mut count_lo);
+        sorted = scratch;
+        internals = leaves;
     } else {
         pq_radix_pass(leaves, scratch, nleaves, PQ_NODE_BITS, &mut count_lo);
         pq_radix_pass(scratch, leaves, nleaves, PQ_NODE_BITS + 8, &mut count_hi);
@@ -310,8 +318,8 @@ unsafe fn build_tree(
     node = elems; /* next internal node of the tree */
     for _ in 1..nleaves {
         /* en = entry of least frequency, em = entry of next least frequency */
-        let en: u32 = pq_take(leaves, &mut li, nleaves, internals, &mut ihead, itail);
-        let em: u32 = pq_take(leaves, &mut li, nleaves, internals, &mut ihead, itail);
+        let en: u32 = pq_take(sorted, &mut li, nleaves, internals, &mut ihead, itail);
+        let em: u32 = pq_take(sorted, &mut li, nleaves, internals, &mut ihead, itail);
         n = pq_node(en);
         m = pq_node(em);
 
