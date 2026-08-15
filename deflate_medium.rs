@@ -48,7 +48,7 @@ unsafe fn emit_match(s: *mut deflate_state, window: *mut c_uchar, mut r#match: r
 }
 
 /* insert_match assumes: s->lookahead > match.match_length + WANT_MIN_MATCH */
-unsafe fn insert_match(s: *mut deflate_state, window: *mut c_uchar, r#match: r#match) {
+unsafe fn insert_match(s: *mut deflate_state, window: *mut c_uchar, r#match: r#match, max_len: u32) {
     let mut match_len: u32 = r#match.match_length as u32;
     let mut strstart: u32 = r#match.strstart as u32;
 
@@ -71,8 +71,7 @@ unsafe fn insert_match(s: *mut deflate_state, window: *mut c_uchar, r#match: r#m
     /* Insert new strings in the hash table only if the match length
      * is not too large. This saves time but degrades compression.
      */
-    if match_len <= 16 * (*s).max_insert_length() &&
-        (*s).lookahead >= WANT_MIN_MATCH {
+    if match_len <= max_len && (*s).lookahead >= WANT_MIN_MATCH {
         match_len -= 1; /* string at strstart already in table */
         strstart += 1;
 
@@ -200,6 +199,8 @@ pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state
 
     let matches { current_match, next_match } = &mut matches::default();
     let window: *mut c_uchar = (*s).window;
+    let window_end: u32 = (*s).window_size - MIN_LOOKAHEAD;
+    let max_len: u32 = 16 * (*s).max_insert_length();
 
     loop {
         let mut hash_head: u32 = 0;  /* head of the hash chain */
@@ -239,12 +240,12 @@ pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state
         }
 
         if LIKELY((*s).lookahead > current_match.match_length as c_uint + WANT_MIN_MATCH) {
-            insert_match(s, window, *current_match);
+            insert_match(s, window, *current_match, max_len);
         }
 
         /* now, look ahead one */
         if LIKELY(!early_exit && (*s).lookahead > MIN_LOOKAHEAD &&
-                  (current_match.strstart as c_uint + current_match.match_length as c_uint) < (*s).window_size - MIN_LOOKAHEAD) {
+                  (current_match.strstart as c_uint + current_match.match_length as c_uint) < window_end) {
             (*s).strstart = current_match.strstart as c_uint + current_match.match_length as c_uint;
             hash_head = insert_knuth(s, window, (*s).strstart);
 
