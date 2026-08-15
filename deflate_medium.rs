@@ -97,13 +97,13 @@ unsafe fn insert_match(s: *mut deflate_state, window: *mut c_uchar, r#match: r#m
 #[inline(always)]
 unsafe fn find_best_match(s: *mut deflate_state, hash_head: u32) -> r#match {
     let mut m: r#match = r#match::default();
-    let dist: i64;
+    let dist: i32;
 
     m.strstart = (*s).strstart as u16;
     m.orgstart = m.strstart;
 
-    dist = (*s).strstart as i64 - hash_head as i64;
-    if dist <= MAX_DIST!(s) as i64 && dist > 0 && hash_head != 0 {
+    dist = (*s).strstart as i32 - hash_head as i32;
+    if dist <= MAX_DIST!(s) as i32 && dist > 0 && hash_head != 0 {
         /* To simplify the code, we prevent matches with the string
          * of window index 0 (in particular we have to avoid a match
          * of the string with itself at the start of the input file).
