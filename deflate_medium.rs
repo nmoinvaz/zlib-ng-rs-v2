@@ -203,7 +203,6 @@ pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state
     let max_len: u32 = 16 * (*s).max_insert_length();
 
     loop {
-        let mut hash_head: u32 = 0;  /* head of the hash chain */
         let mut bflush: c_int = 0;   /* set if current block must be flushed */
 
         /* Make sure that we always have enough lookahead, except
@@ -231,7 +230,7 @@ pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state
             *current_match = *next_match;
             next_match.match_length = 0;
         } else {
-            hash_head = 0;
+            let mut hash_head: u32 = 0; /* head of the hash chain */
             if LIKELY((*s).lookahead >= WANT_MIN_MATCH) {
                 hash_head = insert_knuth(s, window, (*s).strstart);
             }
@@ -247,7 +246,7 @@ pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state
         if LIKELY(!early_exit && (*s).lookahead > MIN_LOOKAHEAD &&
                   (current_match.strstart as c_uint + current_match.match_length as c_uint) < window_end) {
             (*s).strstart = current_match.strstart as c_uint + current_match.match_length as c_uint;
-            hash_head = insert_knuth(s, window, (*s).strstart);
+            let hash_head: u32 = insert_knuth(s, window, (*s).strstart);
 
             *next_match = find_best_match(s, hash_head);
 
