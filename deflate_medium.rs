@@ -104,7 +104,6 @@ unsafe fn find_best_match(s: *mut deflate_state, hash_head: u32) -> r#match {
 unsafe fn fizzle_matches(s: *mut deflate_state, window: *mut c_uchar, current: &mut r#match, next: &mut r#match) {
     let (mut r#match, mut orig): (*mut c_uchar, *mut c_uchar);
     let (mut c, mut n): (r#match, r#match);
-    let mut changed: c_int = 0;
     let limit: Pos;
 
     r#match = window.add(next.match_start as usize + 1).sub(current.match_length as usize);
@@ -119,7 +118,7 @@ unsafe fn fizzle_matches(s: *mut deflate_state, window: *mut c_uchar, current: &
     n = *next;
 
     /* step one: try to move the "next" match to the left as much as possible */
-    limit = if next.strstart as c_uint > MAX_DIST!(s) { (next.strstart as c_uint - MAX_DIST!(s)) as Pos } else { 0 };
+    limit = if n.strstart as c_uint > MAX_DIST!(s) { (n.strstart as c_uint - MAX_DIST!(s)) as Pos } else { 0 };
 
     r#match = window.add(n.match_start as usize).wrapping_sub(1);
     orig = window.add(n.strstart as usize).wrapping_sub(1);
@@ -144,15 +143,12 @@ unsafe fn fizzle_matches(s: *mut deflate_state, window: *mut c_uchar, current: &
         c.match_length -= 1;
         r#match = r#match.wrapping_sub(1);
         orig = orig.wrapping_sub(1);
-        changed += 1;
     }
 
-    if changed != 0 && c.match_length <= 1 {
+    if c.match_length <= 1 {
         n.orgstart += 1;
         *current = c;
         *next = n;
-    } else {
-        return;
     }
 }
 
