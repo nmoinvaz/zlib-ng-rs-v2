@@ -24,26 +24,13 @@ struct r#match {
     orgstart: u16,
 }
 
-/* insert_match assumes: s->lookahead > match.match_length + WANT_MIN_MATCH */
+/* insert_match assumes:
+ * - s->lookahead > match.match_length + WANT_MIN_MATCH
+ * - match_len >= WANT_MIN_MATCH
+ */
 unsafe fn insert_match(s: *mut deflate_state, window: *mut c_uchar, r#match: r#match, max_len: u32) {
     let mut match_len: u32 = r#match.match_length as u32;
     let mut strstart: u32 = r#match.strstart as u32;
-
-    /* matches that are not long enough we need to emit as literals */
-    if LIKELY(match_len < WANT_MIN_MATCH) {
-        strstart += 1;
-        match_len -= 1;
-        if UNLIKELY(match_len > 0) {
-            if strstart >= r#match.orgstart as u32 {
-                if strstart + match_len - 1 >= r#match.orgstart as u32 {
-                    insert_knuth_batch(s, window, strstart, match_len);
-                } else {
-                    insert_knuth_batch(s, window, strstart, r#match.orgstart as u32 - strstart + 1);
-                }
-            }
-        }
-        return;
-    }
 
     /* Insert new strings in the hash table only if the match length
      * is not too large. This saves time but degrades compression.
@@ -213,7 +200,7 @@ pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state
         }
         curr_match_len = current_match.match_length as u32;
 
-        if LIKELY((*s).lookahead > curr_match_len + WANT_MIN_MATCH) {
+        if curr_match_len >= WANT_MIN_MATCH && (*s).lookahead > curr_match_len + WANT_MIN_MATCH {
             insert_match(s, window, *current_match, max_len);
         }
 
