@@ -86,10 +86,20 @@ unsafe fn find_best_match(s: *mut deflate_state, hash_head: u32) -> r#match {
     m
 }
 
-/* fizzle_matches assumes:
- * - current->match_length > 1
- * - (current->match_length - 1) <= next->match_start
- * - (current->match_length - 1) <= next->strstart
+/* fizzle_matches investigates whether next_match (which starts after current_match) can grow backwards
+ * to absorb current_match entirely, or reduce it to a single literal.
+ * This occurs because next_match points to a different historical dictionary position, allowing it to discover
+ * a better matching alignment that current_match bypassed due to the medium-strategy skipping positions.
+ *
+ * fizzle_matches assumes:
+ * - current_match.match_length > 1
+ * - current_match.match_length - 1 <= next->match_start
+ * - current_match.match_length - 1 <= next->strstart
+ * - next_match.match_length >= WANT_MIN_MATCH
+ *
+ * fuzzle_matches returns:
+ * - If successful, current and next are returned modified.
+ *   - current_match.match_length is then either 0, 1
  */
 unsafe fn fizzle_matches(s: *mut deflate_state, window: *mut c_uchar, current: &mut r#match, next: &mut r#match) {
     let (mut r#match, mut orig): (*mut c_uchar, *mut c_uchar);
@@ -97,8 +107,8 @@ unsafe fn fizzle_matches(s: *mut deflate_state, window: *mut c_uchar, current: &
     let mut changed: c_int = 0;
     let limit: Pos;
 
-    r#match = window.wrapping_sub(current.match_length as usize).wrapping_add(1 + next.match_start as usize);
-    orig = window.wrapping_sub(current.match_length as usize).wrapping_add(1 + next.strstart as usize);
+    r#match = window.add(next.match_start as usize + 1).sub(current.match_length as usize);
+    orig = window.add(next.strstart as usize + 1).sub(current.match_length as usize);
 
     /* quick exit check.. if this fails then don't bother with anything else */
     if LIKELY(*r#match != *orig) {
@@ -137,7 +147,7 @@ unsafe fn fizzle_matches(s: *mut deflate_state, window: *mut c_uchar, current: &
         changed += 1;
     }
 
-    if changed != 0 && c.match_length <= 1 && n.match_length != 2 {
+    if changed != 0 && c.match_length <= 1 {
         n.orgstart += 1;
         *current = c;
         *next = n;
