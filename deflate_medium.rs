@@ -200,6 +200,7 @@ pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state
 
     loop {
         let mut bflush: c_int = 0;   /* set if current block must be flushed */
+        let mut curr_match_len: u32;
 
         /* Make sure that we always have enough lookahead, except
          * at the end of the input file. We need STD_MAX_MATCH bytes
@@ -233,28 +234,34 @@ pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state
 
             *current_match = find_best_match(s, hash_head);
         }
+        curr_match_len = current_match.match_length as u32;
 
-        if LIKELY((*s).lookahead > current_match.match_length as c_uint + WANT_MIN_MATCH) {
+        if LIKELY((*s).lookahead > curr_match_len + WANT_MIN_MATCH) {
             insert_match(s, window, *current_match, max_len);
         }
 
         /* now, look ahead one */
         if LIKELY(!early_exit && (*s).lookahead > MIN_LOOKAHEAD &&
-                  (current_match.strstart as c_uint + current_match.match_length as c_uint) < window_end) {
-            (*s).strstart = current_match.strstart as c_uint + current_match.match_length as c_uint;
+                  (current_match.strstart as u32 + curr_match_len) < window_end) {
+            (*s).strstart = current_match.strstart as c_uint + curr_match_len;
             let hash_head: u32 = insert_knuth(s, window, (*s).strstart);
 
             *next_match = find_best_match(s, hash_head);
 
-            let tmp_cmatch_len_sub: u32 = current_match.match_length as u32 - 1;
+            let tmp_cmatch_len_sub: u32 = curr_match_len - 1;
             if tmp_cmatch_len_sub != 0 &&
                next_match.match_length as c_uint >= WANT_MIN_MATCH &&
                tmp_cmatch_len_sub <= next_match.match_start as u32 &&
                tmp_cmatch_len_sub <= next_match.strstart as u32 {
                 fizzle_matches(s, window, current_match, next_match);
+                curr_match_len = current_match.match_length as u32;
             }
 
             (*s).strstart = current_match.strstart as c_uint;
+            if curr_match_len == 0 {
+                /* If current match fizzled out, jump to next loop iteration */
+                continue;
+            }
         } else {
             next_match.match_length = 0;
         }
@@ -263,7 +270,7 @@ pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state
         bflush = emit_match(s, window, *current_match);
 
         /* move the "cursor" forward */
-        (*s).strstart += current_match.match_length as c_uint;
+        (*s).strstart += curr_match_len;
 
         if UNLIKELY(bflush != 0) {
             FLUSH_BLOCK!(s, window, false);
