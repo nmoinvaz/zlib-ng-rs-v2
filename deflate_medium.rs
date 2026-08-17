@@ -24,29 +24,6 @@ struct r#match {
     orgstart: u16,
 }
 
-unsafe fn emit_match(s: *mut deflate_state, window: *mut c_uchar, mut r#match: r#match) -> c_int {
-    let mut bflush: c_int = 0;
-    let mut match_len: u32 = r#match.match_length as u32;
-
-    /* None of the below functions care about s->lookahead, so decrement it early */
-    (*s).lookahead -= match_len;
-
-    /* matches that are not long enough we need to emit as literals */
-    if match_len < WANT_MIN_MATCH {
-        while match_len != 0 {
-            bflush += zng_tr_tally_lit(s, *window.add(r#match.strstart as usize));
-            match_len -= 1;
-            r#match.strstart += 1;
-        }
-        return bflush;
-    }
-
-    check_match(s, r#match.strstart as u32, r#match.match_start as u32, match_len);
-
-    bflush += zng_tr_tally_dist(s, (r#match.strstart - r#match.match_start) as c_uint, match_len - STD_MIN_MATCH);
-    bflush
-}
-
 /* insert_match assumes: s->lookahead > match.match_length + WANT_MIN_MATCH */
 unsafe fn insert_match(s: *mut deflate_state, window: *mut c_uchar, r#match: r#match, max_len: u32) {
     let mut match_len: u32 = r#match.match_length as u32;
@@ -267,7 +244,14 @@ pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state
         }
 
         /* now emit the current match */
-        bflush = emit_match(s, window, *current_match);
+        (*s).lookahead -= curr_match_len;
+        if LIKELY(curr_match_len == 1) {
+            /* matches shorter than WANT_MIN_MATCH are set to 1, we need to emit these as literals */
+            bflush = zng_tr_tally_lit(s, *window.add(current_match.strstart as usize));
+        } else {
+            check_match(s, current_match.strstart as u32, current_match.match_start as u32, curr_match_len);
+            bflush = zng_tr_tally_dist(s, (current_match.strstart - current_match.match_start) as u32, curr_match_len - STD_MIN_MATCH);
+        }
 
         /* move the "cursor" forward */
         (*s).strstart += curr_match_len;
