@@ -98,8 +98,14 @@ unsafe fn arm_has_crc32() -> c_int {
     {
         let mut has_feat: c_int = 0;
         let mut size: usize = size_of_val(&has_feat);
-        has_crc32 = (sysctlbyname(c"hw.optional.armv8_crc32".as_ptr(), &raw mut has_feat as *mut c_void, &mut size, null_mut(), 0) == 0 &&
+        has_crc32 = (sysctlbyname(c"hw.optional.arm.FEAT_CRC32".as_ptr(), &raw mut has_feat as *mut c_void, &mut size, null_mut(), 0) == 0 &&
             has_feat == 1) as c_int;
+        /* Fallback to legacy name for older macOS versions */
+        if has_crc32 == 0 {
+            size = size_of_val(&has_feat);
+            has_crc32 = (sysctlbyname(c"hw.optional.armv8_crc32".as_ptr(), &raw mut has_feat as *mut c_void, &mut size, null_mut(), 0) == 0 &&
+                has_feat == 1) as c_int;
+        }
     }
     #[cfg(windows)]
     {
