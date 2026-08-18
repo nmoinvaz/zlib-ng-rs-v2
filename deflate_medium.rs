@@ -104,7 +104,6 @@ unsafe fn find_best_match(s: *mut deflate_state, hash_head: u32) -> r#match {
 unsafe fn fizzle_matches(s: *mut deflate_state, window: *mut c_uchar, current: &mut r#match, next: &mut r#match) {
     let (mut r#match, mut orig): (*mut c_uchar, *mut c_uchar);
     let (mut c, mut n): (r#match, r#match);
-    let limit: Pos;
 
     r#match = window.add(next.match_start as usize + 1).sub(current.match_length as usize);
     orig = window.add(next.strstart as usize + 1).sub(current.match_length as usize);
@@ -117,23 +116,35 @@ unsafe fn fizzle_matches(s: *mut deflate_state, window: *mut c_uchar, current: &
     c = *current;
     n = *next;
 
-    /* step one: try to move the "next" match to the left as much as possible */
-    limit = if n.strstart as c_uint > MAX_DIST!(s) { (n.strstart as c_uint - MAX_DIST!(s)) as Pos } else { 0 };
+    let limit: i32 = if n.strstart as i32 > MAX_DIST!(s) as i32 { n.strstart as i32 - MAX_DIST!(s) as i32 } else { 0 };
+
+    // Steps needed to successfully fizzle match
+    let need: u16 = c.match_length - 1;
+
+    // Protect next->strstart from moving past maximum distance
+    let max_steps_to_limit: i32 = n.strstart as i32 - limit;
+
+    // Protect next->match_length from exceeding 256
+    let max_growth_allowed: i32 = 256 - n.match_length as i32;
+
+    // Protect next->match_start from going too far back
+    let max_steps_to_history: i32 = n.match_start as i32 - 1;
+
+    // steps is the max number of backward steps allowed for each limitation
+    let steps1: i32 = MIN!(c.match_length as i32, max_steps_to_limit);
+    let steps2: i32 = MIN!(max_growth_allowed, max_steps_to_history);
+    let steps: i32 = MIN!(steps1, steps2);
+
+    // If we can't possibly fizzle the current match out, return early
+    if steps < need as i32 {
+        return;
+    }
 
     r#match = window.add(n.match_start as usize).wrapping_sub(1);
     orig = window.add(n.strstart as usize).wrapping_sub(1);
 
-    while *r#match == *orig {
-        if UNLIKELY(c.match_length < 1) {
-            break;
-        }
-        if UNLIKELY(n.strstart <= limit) {
-            break;
-        }
-        if UNLIKELY(n.match_length >= 256) {
-            break;
-        }
-        if UNLIKELY(n.match_start <= 1) {
+    for _ in 0..steps {
+        if UNLIKELY(*r#match != *orig) {
             break;
         }
 
