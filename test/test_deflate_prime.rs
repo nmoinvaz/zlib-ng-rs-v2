@@ -49,7 +49,7 @@ fn deflate_prime() {
         assert_eq!(err, Z_STREAM_END);
 
         /* Gzip uncompressed data crc32 */
-        crc = crc32(0, hello as *const u8, hello_len as _) as u32;
+        crc = crc32_z(0, hello as *const u8, hello_len as _) as u32;
         err = deflate_prime_32(&mut c_stream, crc);
         assert_eq!(err, Z_OK);
         /* Gzip uncompressed data length */

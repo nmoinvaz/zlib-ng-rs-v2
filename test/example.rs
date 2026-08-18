@@ -860,7 +860,7 @@ unsafe fn test_deflate_prime(compr: &mut [c_uchar], uncompr: &mut [c_uchar]) {
     }
 
     /* Gzip uncompressed data crc32 */
-    crc = crc32(0, hello as *const c_uchar, len as u32) as u32;
+    crc = crc32_z(0, hello as *const c_uchar, len as usize) as u32;
     err = deflate_prime_32(&mut c_stream, crc);
     CHECK_ERR!(err, "deflatePrime");
     /* Gzip uncompressed data length */

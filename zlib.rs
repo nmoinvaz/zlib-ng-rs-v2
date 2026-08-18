@@ -1718,6 +1718,7 @@ pub use gzlib::gzclearerr;
    library.
 */
 
+#[allow(deprecated)]
 pub use crate::adler32::adler32;
 /*
      Update a running Adler-32 checksum with the bytes buf[0..len-1] and
@@ -1754,6 +1755,7 @@ pub unsafe extern "C" fn adler32_combine(adler1: c_ulong, adler2: c_ulong, len2:
    negative, the result has no meaning or utility.
 */
 
+#[allow(deprecated)]
 pub use crate::crc32::crc32;
 /*
      Update a running CRC-32 with the bytes buf[0..len-1] and return the
