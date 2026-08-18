@@ -60,6 +60,7 @@ pub unsafe extern "C" fn crc32(crc: c_ulong, buf: *const c_uchar, len: c_uint) -
     FUNCTABLE_CALL!(crc32)(crc as u32, buf, len as usize) as c_ulong
 }
 #[cfg(not(feature = "zlib_compat"))]
+#[deprecated(note = "zng_crc32() is deprecated, use zng_crc32_z() instead.")]
 #[unsafe(export_name = SYMBOL!("zng_crc32"))]
 pub unsafe extern "C" fn crc32(crc: u32, buf: *const c_uchar, len: u32) -> u32 {
     if buf.is_null() {

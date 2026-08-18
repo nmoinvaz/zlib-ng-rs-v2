@@ -37,6 +37,7 @@ pub unsafe extern "C" fn adler32(adler: c_ulong, buf: *const c_uchar, len: c_uin
     FUNCTABLE_CALL!(adler32)(adler as u32, buf, len as usize) as c_ulong
 }
 #[cfg(not(feature = "zlib_compat"))]
+#[deprecated(note = "zng_adler32() is deprecated, use zng_adler32_z() instead.")]
 #[unsafe(export_name = SYMBOL!("zng_adler32"))]
 pub unsafe extern "C" fn adler32(adler: u32, buf: *const c_uchar, len: u32) -> u32 {
     if buf.is_null() {
