@@ -103,36 +103,30 @@ unsafe fn find_best_match(s: *mut deflate_state, hash_head: u32) -> r#match {
  *   - current_match.match_length is then either 0, 1
  */
 unsafe fn fizzle_matches(s: *mut deflate_state, window: *mut c_uchar, current: &mut r#match, next: &mut r#match) {
-    let (mut r#match, mut orig): (*mut c_uchar, *mut c_uchar);
-    let (mut c, mut n): (r#match, r#match);
-
-    r#match = window.add(next.match_start as usize + 1).sub(current.match_length as usize);
-    orig = window.add(next.strstart as usize + 1).sub(current.match_length as usize);
+    let mut r#match: *mut c_uchar = window.add(next.match_start as usize + 1).sub(current.match_length as usize);
+    let mut orig: *mut c_uchar = window.add(next.strstart as usize + 1).sub(current.match_length as usize);
 
     /* quick exit check.. if this fails then don't bother with anything else */
     if LIKELY(*r#match != *orig) {
         return;
     }
 
-    c = *current;
-    n = *next;
-
-    let limit: i32 = if n.strstart as i32 > MAX_DIST!(s) as i32 { n.strstart as i32 - MAX_DIST!(s) as i32 } else { 0 };
+    let limit: i32 = if next.strstart as i32 > MAX_DIST!(s) as i32 { next.strstart as i32 - MAX_DIST!(s) as i32 } else { 0 };
 
     // Steps needed to successfully fizzle match
-    let need: u16 = c.match_length - 1;
+    let need: u16 = current.match_length - 1;
 
     // Protect next->strstart from moving past maximum distance
-    let max_steps_to_limit: i32 = n.strstart as i32 - limit;
+    let max_steps_to_limit: i32 = next.strstart as i32 - limit;
 
     // Protect next->match_length from exceeding 256
-    let max_growth_allowed: i32 = 256 - n.match_length as i32;
+    let max_growth_allowed: i32 = 256 - next.match_length as i32;
 
     // Protect next->match_start from going too far back
-    let max_steps_to_history: i32 = n.match_start as i32 - 1;
+    let max_steps_to_history: i32 = next.match_start as i32 - 1;
 
     // steps is the max number of backward steps allowed for each limitation
-    let steps1: i32 = MIN!(c.match_length as i32, max_steps_to_limit);
+    let steps1: i32 = MIN!(current.match_length as i32, max_steps_to_limit);
     let steps2: i32 = MIN!(max_growth_allowed, max_steps_to_history);
     let steps: i32 = MIN!(steps1, steps2);
 
@@ -149,31 +143,28 @@ unsafe fn fizzle_matches(s: *mut deflate_state, window: *mut c_uchar, current: &
 
     // Check whether the final extra backward byte is also possible.
     // This decides whether the current match becomes length 1 or 0.
-    let extra_byte_ok: bool = steps == c.match_length as i32;
+    let extra_byte_ok: bool = steps == current.match_length as i32;
 
-    // Update variables, reduces c.match_length to 1.
-    n.match_start = n.match_start - need;
-    n.strstart = n.strstart - need;
-    n.match_length = n.match_length + need;
-    c.match_length = 1;
+    // Update variables, reduces current->match_length to 1.
+    next.match_start = next.match_start - need;
+    next.strstart = next.strstart - need;
+    next.match_length = next.match_length + need;
+    next.orgstart += 1;
+    current.match_length = 1;
 
     // If every constraint allowed one more backward byte, test it.
     // If it matches, the current match is fully absorbed and becomes length 0.
     if extra_byte_ok {
-        r#match = window.add(n.match_start as usize - 1);
-        orig = window.add(n.strstart as usize - 1);
+        r#match = window.add(next.match_start as usize - 1);
+        orig = window.add(next.strstart as usize - 1);
 
         if *r#match == *orig {
-            n.match_start -= 1;
-            n.strstart -= 1;
-            n.match_length += 1;
-            c.match_length = 0;
+            next.match_start -= 1;
+            next.strstart -= 1;
+            next.match_length += 1;
+            current.match_length = 0;
         }
     }
-
-    n.orgstart += 1;
-    *current = c;
-    *next = n;
 }
 
 pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state {
