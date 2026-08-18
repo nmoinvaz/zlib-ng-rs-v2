@@ -15,6 +15,7 @@ use crate::insert_string_p::insert_knuth;
 use crate::trees::*;
 use crate::zutil::*;
 use core::ffi::{c_int, c_uchar, c_uint};
+use core::slice::from_raw_parts;
 
 #[derive(Clone, Copy, Default)]
 struct r#match {
@@ -136,31 +137,43 @@ unsafe fn fizzle_matches(s: *mut deflate_state, window: *mut c_uchar, current: &
     let steps: i32 = MIN!(steps1, steps2);
 
     // If we can't possibly fizzle the current match out, return early
-    if steps < need as i32 {
+    if LIKELY(steps < need as i32) {
         return;
     }
 
-    r#match = window.add(n.match_start as usize).wrapping_sub(1);
-    orig = window.add(n.strstart as usize).wrapping_sub(1);
+    // The quick exit above already checked the first byte of that range.
+    // Compare the whole range here.
+    if LIKELY(from_raw_parts(r#match, need as usize) != from_raw_parts(orig, need as usize)) {
+        return;
+    }
 
-    for _ in 0..steps {
-        if UNLIKELY(*r#match != *orig) {
-            break;
+    // Check whether the final extra backward byte is also possible.
+    // This decides whether the current match becomes length 1 or 0.
+    let extra_byte_ok: bool = steps == c.match_length as i32;
+
+    // Update variables, reduces c.match_length to 1.
+    n.match_start = n.match_start - need;
+    n.strstart = n.strstart - need;
+    n.match_length = n.match_length + need;
+    c.match_length = 1;
+
+    // If every constraint allowed one more backward byte, test it.
+    // If it matches, the current match is fully absorbed and becomes length 0.
+    if extra_byte_ok {
+        r#match = window.add(n.match_start as usize - 1);
+        orig = window.add(n.strstart as usize - 1);
+
+        if *r#match == *orig {
+            n.match_start -= 1;
+            n.strstart -= 1;
+            n.match_length += 1;
+            c.match_length = 0;
         }
-
-        n.strstart -= 1;
-        n.match_start -= 1;
-        n.match_length += 1;
-        c.match_length -= 1;
-        r#match = r#match.wrapping_sub(1);
-        orig = orig.wrapping_sub(1);
     }
 
-    if c.match_length <= 1 {
-        n.orgstart += 1;
-        *current = c;
-        *next = n;
-    }
+    n.orgstart += 1;
+    *current = c;
+    *next = n;
 }
 
 pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state {
