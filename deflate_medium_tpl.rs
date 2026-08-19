@@ -39,7 +39,7 @@ macro_rules! deflate_medium_tpl {
         }
 
         #[inline(always)]
-        unsafe fn $find_best_match(s: *mut deflate_state, hash_head: u32) -> r#match {
+        unsafe fn $find_best_match(s: *mut deflate_state, hash_head: u32, max_dist: i32) -> r#match {
             let mut m: r#match = r#match::default();
             let dist: i32;
 
@@ -51,7 +51,7 @@ macro_rules! deflate_medium_tpl {
             }
 
             dist = (*s).strstart as i32 - hash_head as i32;
-            if dist <= MAX_DIST!(s) as i32 && dist > 0 && hash_head != 0 {
+            if dist <= max_dist && dist > 0 && hash_head != 0 {
                 /* To simplify the code, we prevent matches with the string
                  * of window index 0 (in particular we have to avoid a match
                  * of the string with itself at the start of the input file).
@@ -90,7 +90,7 @@ macro_rules! deflate_medium_tpl {
          *   - current_match.match_length is then either 0, 1
          */
         #[cfg($USE_FIZZLE)]
-        unsafe fn fizzle_matches(s: *mut deflate_state, window: *mut c_uchar, current: &mut r#match, next: &mut r#match) {
+        unsafe fn fizzle_matches(window: *mut c_uchar, current: &mut r#match, next: &mut r#match, max_dist: i32) {
             let mut r#match: *mut c_uchar = window.add(next.match_start as usize + 1).sub(current.match_length as usize);
             let mut orig: *mut c_uchar = window.add(next.strstart as usize + 1).sub(current.match_length as usize);
 
@@ -99,7 +99,7 @@ macro_rules! deflate_medium_tpl {
                 return;
             }
 
-            let limit: i32 = if next.strstart as i32 > MAX_DIST!(s) as i32 { next.strstart as i32 - MAX_DIST!(s) as i32 } else { 0 };
+            let limit: i32 = if next.strstart as i32 > max_dist { next.strstart as i32 - max_dist } else { 0 };
 
             // Steps needed to successfully fizzle match
             let need: u16 = current.match_length - 1;
@@ -172,6 +172,7 @@ macro_rules! deflate_medium_tpl {
             let window_end: u32 = (*s).window_size - MIN_LOOKAHEAD;
             let max_len: u32 = 16 * (*s).max_insert_length();
             let window: *mut c_uchar = (*s).window;
+            let max_dist: i32 = MAX_DIST!(s) as i32;
 
             loop {
                 let mut bflush: c_int = 0;   /* set if current block must be flushed */
@@ -213,7 +214,7 @@ macro_rules! deflate_medium_tpl {
                             hash_head = insert_knuth(s, window, (*s).strstart);
                         }
 
-                        *current_match = $find_best_match(s, hash_head);
+                        *current_match = $find_best_match(s, hash_head, max_dist);
                     }
                     curr_match_len = current_match.match_length as u32;
 
@@ -226,13 +227,13 @@ macro_rules! deflate_medium_tpl {
                         (*s).strstart = current_match.strstart as c_uint + curr_match_len;
                         let hash_head: u32 = insert_knuth(s, window, (*s).strstart);
 
-                        *next_match = $find_best_match(s, hash_head);
+                        *next_match = $find_best_match(s, hash_head, max_dist);
 
                         let tmp_cmatch_len_sub: u32 = curr_match_len - 1;
                         if tmp_cmatch_len_sub != 0 &&
                            next_match.match_length as c_uint >= WANT_MIN_MATCH &&
                            tmp_cmatch_len_sub <= next_match.match_start as u32 {
-                            fizzle_matches(s, window, current_match, next_match);
+                            fizzle_matches(window, current_match, next_match, max_dist);
                             curr_match_len = current_match.match_length as u32;
                         }
 
@@ -253,7 +254,7 @@ macro_rules! deflate_medium_tpl {
                         hash_head = insert_knuth(s, window, (*s).strstart);
                     }
 
-                    *current_match = $find_best_match(s, hash_head);
+                    *current_match = $find_best_match(s, hash_head, max_dist);
                     curr_match_len = current_match.match_length as u32;
 
                     if curr_match_len >= WANT_MIN_MATCH && (*s).lookahead > curr_match_len + WANT_MIN_MATCH {
