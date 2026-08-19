@@ -950,6 +950,7 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
             DICT => {
                 if (*state).havedict == 0 {
                     RESTORE!();
+                    (*strm).total_in = ((*strm).total_in as u64 + (r#in - (*strm).avail_in) as u64) as _;
                     return Z_NEED_DICT;
                 }
                 (*state).check = ADLER32_INITIAL_VALUE as c_ulong;
