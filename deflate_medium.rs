@@ -30,29 +30,26 @@ struct r#match {
  * - match_len >= WANT_MIN_MATCH
  */
 unsafe fn insert_match(s: *mut deflate_state, window: *mut c_uchar, r#match: r#match, max_len: u32) {
-    let mut match_len: u32 = r#match.match_length as u32;
-    let mut strstart: u32 = r#match.strstart as u32;
+    let mut start: u32;
+    let match_len: u32 = r#match.match_length as u32;
+    let strstart: u32 = r#match.strstart as u32 + 1; // string at strstart already in table
+    let end: u32 = strstart + match_len - 1;
 
     /* Insert new strings in the hash table only if the match length
      * is not too large. This saves time but degrades compression.
      */
-    if match_len <= max_len {
-        match_len -= 1; /* string at strstart already in table */
-        strstart += 1;
-
-        if LIKELY(strstart >= r#match.orgstart as u32) {
-            if LIKELY(strstart + match_len - 1 >= r#match.orgstart as u32) {
-                insert_knuth_batch(s, window, strstart, match_len);
-            } else {
-                insert_knuth_batch(s, window, strstart, r#match.orgstart as u32 - strstart + 1);
-            }
-        } else if (r#match.orgstart as u32) < strstart + match_len {
-            insert_knuth_batch(s, window, r#match.orgstart as u32, strstart + match_len - r#match.orgstart as u32);
-        }
+    if UNLIKELY(match_len > max_len) {
+        // For too long matches, insert only the tail position.
+        start = end - 1;
     } else {
-        strstart += match_len;
-        insert_knuth(s, window, strstart + 2 - STD_MIN_MATCH);
+        start = strstart;
     }
+
+    if UNLIKELY(start < r#match.orgstart as u32) {
+        start = r#match.orgstart as u32;
+    }
+
+    insert_knuth_batch(s, window, start, end - start);
 }
 
 #[inline(always)]
