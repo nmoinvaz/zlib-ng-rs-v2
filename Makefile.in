@@ -147,6 +147,7 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	deflate_fast.rs \
 	deflate_huff.rs \
 	deflate_medium.rs \
+	deflate_medium_tpl.rs \
 	deflate_p.rs \
 	deflate_quick.rs \
 	deflate_rle.rs \
