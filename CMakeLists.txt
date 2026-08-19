@@ -737,6 +737,7 @@ set(ZLIB_PRIVATE_HDRS
     crc32_braid_comb_p.rs
     crc32_braid_tbl.rs
     crc32_chorba_p.rs
+    deflate_medium_tpl.rs
     deflate_p.rs
     fallback_builtins.rs
     inffast_tpl.rs

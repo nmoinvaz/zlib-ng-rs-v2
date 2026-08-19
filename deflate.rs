@@ -11,7 +11,7 @@
 use crate::deflate_fast::deflate_fast;
 use crate::deflate_huff::deflate_huff;
 #[cfg(not(feature = "no_medium_strategy"))]
-use crate::deflate_medium::deflate_medium;
+use crate::deflate_medium::{deflate_medium, deflate_medium_fizzle};
 use crate::deflate_p::{compress_func, flush_pending_inline, read_buf};
 #[cfg(not(feature = "no_gzip"))]
 use crate::arch_functions::crc32_small;
@@ -681,9 +681,9 @@ static configuration_table: [config; 10] = [
 #[cfg(not(feature = "no_medium_strategy"))]
 /* 4 */ config(4,   12, 32,   24, deflate_medium),  /* lazy matches */
 #[cfg(not(feature = "no_medium_strategy"))]
-/* 5 */ config(8,   16, 32,   32, deflate_medium),
+/* 5 */ config(8,   16, 32,   32, deflate_medium_fizzle),
 #[cfg(not(feature = "no_medium_strategy"))]
-/* 6 */ config(8,   16, 128, 128, deflate_medium),
+/* 6 */ config(8,   16, 128, 128, deflate_medium_fizzle),
 
 /* 7 */ config(8,   32, 128, 256, deflate_slow),
 /* 8 */ config(32, 128, 258, 1024, deflate_slow),
