@@ -236,8 +236,7 @@ pub unsafe fn deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state
             let tmp_cmatch_len_sub: u32 = curr_match_len - 1;
             if tmp_cmatch_len_sub != 0 &&
                next_match.match_length as c_uint >= WANT_MIN_MATCH &&
-               tmp_cmatch_len_sub <= next_match.match_start as u32 &&
-               tmp_cmatch_len_sub <= next_match.strstart as u32 {
+               tmp_cmatch_len_sub <= next_match.match_start as u32 {
                 fizzle_matches(s, window, current_match, next_match);
                 curr_match_len = current_match.match_length as u32;
             }
