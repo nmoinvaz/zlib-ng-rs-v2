@@ -295,7 +295,7 @@ pub unsafe extern "C" fn gzdopen(fd: c_int, mode: *const c_char) -> gzFile {
     let gz: gzFile;
     let mut path: [c_char; 32] = [0; 32]; /* identifier for error messages */
 
-    if fd == -1 {
+    if fd < 0 {
         return null_mut();
     }
     snprintf(path.as_mut_ptr(), 32, c"<fd:%d>".as_ptr(), fd); /* for debugging */
