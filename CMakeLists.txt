@@ -828,6 +828,16 @@ if(WITH_GZFILEOP)
     list(APPEND ZLIB_ALL_SRCS ${ZLIB_GZFILE_PRIVATE_HDRS} ${ZLIB_GZFILE_SRCS})
 endif()
 
+get_property(TARGET_SUPPORTS_SHARED_LIBS GLOBAL PROPERTY TARGET_SUPPORTS_SHARED_LIBS)
+if(NOT TARGET_SUPPORTS_SHARED_LIBS)
+    if(NOT DEFINED BUILD_SHARED_LIBS)
+        set(BUILD_SHARED_LIBS OFF)
+    endif()
+    if(BUILD_SHARED_LIBS)
+        message(FATAL_ERROR "Target doesn't support shared libraries, but BUILD_SHARED_LIBS is enabled.")
+    endif()
+endif()
+
 add_crate_root(${ZLIB_ALL_SRCS})
 
 if(NOT DEFINED BUILD_SHARED_LIBS)
