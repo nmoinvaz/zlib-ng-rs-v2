@@ -17,8 +17,8 @@ macro_rules! deflate_medium_tpl {
          */
         unsafe fn $insert_match(s: *mut deflate_state, window: *mut c_uchar, r#match: r#match, max_len: u32) {
             let mut start: u32;
-            let match_len: u32 = r#match.match_length as u32;
-            let strstart: u32 = r#match.strstart as u32 + 1; // string at strstart already in table
+            let match_len: u32 = r#match.match_length;
+            let strstart: u32 = r#match.strstart + 1; // string at strstart already in table
             let end: u32 = strstart + match_len - 1;
 
             /* Insert new strings in the hash table only if the match length
@@ -31,8 +31,8 @@ macro_rules! deflate_medium_tpl {
                 start = strstart;
             }
 
-            if $USE_FIZZLE && UNLIKELY(start < r#match.orgstart as u32) {
-                start = r#match.orgstart as u32;
+            if $USE_FIZZLE && UNLIKELY(start < r#match.orgstart) {
+                start = r#match.orgstart;
             }
 
             insert_knuth_batch(s, window, start, end - start);
@@ -43,7 +43,7 @@ macro_rules! deflate_medium_tpl {
             let mut m: r#match = r#match::default();
             let dist: i32;
 
-            m.strstart = (*s).strstart as u16;
+            m.strstart = (*s).strstart;
             if $USE_FIZZLE {
                 m.orgstart = m.strstart;
             } else {
@@ -56,9 +56,9 @@ macro_rules! deflate_medium_tpl {
                  * of window index 0 (in particular we have to avoid a match
                  * of the string with itself at the start of the input file).
                  */
-                m.match_length = FUNCTABLE_CALL!(longest_match)(s, hash_head) as u16;
-                m.match_start = (*s).match_start as u16;
-                if UNLIKELY((m.match_length as c_uint) < WANT_MIN_MATCH) {
+                m.match_length = FUNCTABLE_CALL!(longest_match)(s, hash_head);
+                m.match_start = (*s).match_start;
+                if UNLIKELY(m.match_length < WANT_MIN_MATCH) {
                     m.match_length = 1;
                 }
                 if UNLIKELY(m.match_start >= m.strstart) {
@@ -102,7 +102,7 @@ macro_rules! deflate_medium_tpl {
             let limit: i32 = if next.strstart as i32 > max_dist { next.strstart as i32 - max_dist } else { 0 };
 
             // Steps needed to successfully fizzle match
-            let need: u16 = current.match_length - 1;
+            let need: u32 = current.match_length - 1;
 
             // Protect next->strstart from moving past maximum distance
             let max_steps_to_limit: i32 = next.strstart as i32 - limit;
@@ -156,7 +156,6 @@ macro_rules! deflate_medium_tpl {
         }
 
         pub unsafe fn $deflate_medium(s: *mut deflate_state, flush: c_int) -> block_state {
-            /* Align the first struct to start on a new cacheline, this allows us to fit both structs in one cacheline */
             #[derive(Default)]
             #[repr(C, align(16))]
             struct matches {
@@ -216,28 +215,28 @@ macro_rules! deflate_medium_tpl {
 
                         *current_match = $find_best_match(s, hash_head, max_dist);
                     }
-                    curr_match_len = current_match.match_length as u32;
+                    curr_match_len = current_match.match_length;
 
                     if curr_match_len >= WANT_MIN_MATCH && (*s).lookahead > curr_match_len + WANT_MIN_MATCH {
                         $insert_match(s, window, *current_match, max_len);
                     }
 
                     /* now, look ahead one */
-                    if LIKELY((*s).lookahead > MIN_LOOKAHEAD && (current_match.strstart as u32 + curr_match_len) < window_end) {
-                        (*s).strstart = current_match.strstart as c_uint + curr_match_len;
+                    if LIKELY((*s).lookahead > MIN_LOOKAHEAD && (current_match.strstart + curr_match_len) < window_end) {
+                        (*s).strstart = current_match.strstart + curr_match_len;
                         let hash_head: u32 = insert_knuth(s, window, (*s).strstart);
 
                         *next_match = $find_best_match(s, hash_head, max_dist);
 
                         let tmp_cmatch_len_sub: u32 = curr_match_len - 1;
                         if tmp_cmatch_len_sub != 0 &&
-                           next_match.match_length as c_uint >= WANT_MIN_MATCH &&
-                           tmp_cmatch_len_sub <= next_match.match_start as u32 {
+                           next_match.match_length >= WANT_MIN_MATCH &&
+                           tmp_cmatch_len_sub <= next_match.match_start {
                             fizzle_matches(window, current_match, next_match, max_dist);
-                            curr_match_len = current_match.match_length as u32;
+                            curr_match_len = current_match.match_length;
                         }
 
-                        (*s).strstart = current_match.strstart as c_uint;
+                        (*s).strstart = current_match.strstart;
                         if curr_match_len == 0 {
                             /* If current match fizzled out, jump to next loop iteration */
                             continue;
@@ -255,7 +254,7 @@ macro_rules! deflate_medium_tpl {
                     }
 
                     *current_match = $find_best_match(s, hash_head, max_dist);
-                    curr_match_len = current_match.match_length as u32;
+                    curr_match_len = current_match.match_length;
 
                     if curr_match_len >= WANT_MIN_MATCH && (*s).lookahead > curr_match_len + WANT_MIN_MATCH {
                         $insert_match(s, window, *current_match, max_len);
@@ -268,8 +267,8 @@ macro_rules! deflate_medium_tpl {
                     /* matches shorter than WANT_MIN_MATCH are set to 1, we need to emit these as literals */
                     bflush = zng_tr_tally_lit(s, *window.add(current_match.strstart as usize));
                 } else {
-                    check_match(s, current_match.strstart as u32, current_match.match_start as u32, curr_match_len);
-                    bflush = zng_tr_tally_dist(s, (current_match.strstart - current_match.match_start) as u32, curr_match_len - STD_MIN_MATCH);
+                    check_match(s, current_match.strstart, current_match.match_start, curr_match_len);
+                    bflush = zng_tr_tally_dist(s, current_match.strstart - current_match.match_start, curr_match_len - STD_MIN_MATCH);
                 }
 
                 /* move the "cursor" forward */
