@@ -5,8 +5,16 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-use core::arch::asm;
-use core::ffi::{c_int, c_uint};
+use core::ffi::{c_int, c_ulong};
+
+const AT_HWCAP: c_ulong = 16;
+const HWCAP_LOONGARCH_LSX: c_ulong = 1 << 4;
+const HWCAP_LOONGARCH_LASX: c_ulong = 1 << 5;
+const HWCAP_LOONGARCH_CRC32: c_ulong = 1 << 6;
+
+unsafe extern "C" {
+    fn getauxval(r#type: c_ulong) -> c_ulong;
+}
 
 pub struct loongarch_cpu_features {
     pub has_crc: c_int,
@@ -14,25 +22,16 @@ pub struct loongarch_cpu_features {
     pub has_lasx: c_int,
 }
 
-#[inline]
-unsafe fn __cpucfg(word: c_uint) -> c_uint {
-    let res: c_uint;
-    asm!("cpucfg {0}, {1}", out(reg) res, in(reg) word, options(pure, nomem, nostack));
-    res
-}
-
 /*
- * https://loongson.github.io/LoongArch-Documentation/LoongArch-Vol1-EN.html
+ * Application must obtain CPU features through the getauxval system call provided by the kernel.
  *
- * Word number Bit number  Annotation  Implication
- * 0x1         25          CRC         1 indicates support for CRC instruction
- * 0x1         6           LSX         1 indicates support for 128-bit vector extension
- * 0x1         7           LASX        1 indicates support for 256-bit vector expansion
+ * https://github.com/loongson/la-softdev-convention/blob/master/la-softdev-convention.adoc#91-kernel-development
  */
 
 pub unsafe fn loongarch_check_features(features: *mut loongarch_cpu_features) {
-    let w1: c_uint = __cpucfg(0x1);
-    (*features).has_crc = (w1 & 0x2000000) as c_int;
-    (*features).has_lsx = (w1 & 0x40) as c_int;
-    (*features).has_lasx = (w1 & 0x80) as c_int;
+    let hwcap: c_ulong = getauxval(AT_HWCAP);
+
+    (*features).has_crc = (hwcap & HWCAP_LOONGARCH_CRC32 != 0) as c_int;
+    (*features).has_lsx = (hwcap & HWCAP_LOONGARCH_LSX != 0) as c_int;
+    (*features).has_lasx = (hwcap & HWCAP_LOONGARCH_LASX != 0) as c_int;
 }
