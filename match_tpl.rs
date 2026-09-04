@@ -62,6 +62,17 @@ macro_rules! match_tpl {
             if UNLIKELY(best_len >= lookahead) {
                 return lookahead;
             }
+            let offset_search: bool = if $LONGEST_MATCH_SLOW_ROLL {
+                /* Rolling-hash variant always runs the post-match offset search; the
+                 * compiler folds the constant away below.
+                 */
+                true
+            } else {
+                /* The post-match offset search only pays off when we entered with a
+                 * prior best_len from lazy evaluation, so gate on it at function entry.
+                 */
+                $LONGEST_MATCH_SLOW && best_len >= STD_MIN_MATCH
+            };
 
             /* Calculate read offset which should only extend an extra byte to find the
              * next best match length. When best_len is shorter than the read width, we
@@ -85,27 +96,39 @@ macro_rules! match_tpl {
             limit = if strstart > MAX_DIST!(s) { strstart - MAX_DIST!(s) } else { 0 };
             early_exit = !$LONGEST_MATCH_SLOW && (*s).level < EARLY_EXIT_TRIGGER_LEVEL;
             limit_base = limit;
-            if $LONGEST_MATCH_SLOW_ROLL && best_len >= STD_MIN_MATCH {
-                /* We're continuing search (lazy evaluation). */
-                let mut hash: u32;
-                let mut pos: u32;
-
-                /* Find a most distant chain starting from scan with index=1 (index=0 corresponds
-                 * to cur_match). We cannot use s->prev[strstart+1,...] immediately, because
-                 * these strings are not yet inserted into the hash table.
+            if $LONGEST_MATCH_SLOW && best_len >= STD_MIN_MATCH {
+                /* We're continuing search (lazy evaluation). Find a most distant
+                 * chain by hashing substrings within the match area. We cannot use
+                 * s->prev[strstart+1,...] immediately because those strings are not
+                 * yet inserted into the hash table.
                  */
-                // use update_hash_roll for deflate_slow
-                hash = $crate::insert_string_p::update_hash_roll(0, *scan.add(1) as u32);
-                hash = $crate::insert_string_p::update_hash_roll(hash, *scan.add(2) as u32);
+                if $LONGEST_MATCH_SLOW_ROLL {
+                    let mut hash: u32;
+                    let mut pos: u32;
 
-                for i in 3..=best_len {
-                    // use update_hash_roll for deflate_slow
-                    hash = $crate::insert_string_p::update_hash_roll(hash, *scan.add(i as usize) as u32);
-                    /* If we're starting with best_len >= 3, we can use offset search. */
-                    pos = *head.add(hash as usize) as u32;
-                    if UNLIKELY(pos < cur_match) {
-                        match_offset = i - 2;
-                        cur_match = pos;
+                    hash = $crate::insert_string_p::update_hash_roll(0, *scan.add(1) as u32);
+                    hash = $crate::insert_string_p::update_hash_roll(hash, *scan.add(2) as u32);
+
+                    for i in 3..=best_len {
+                        hash = $crate::insert_string_p::update_hash_roll(hash, *scan.add(i as usize) as u32);
+                        pos = *head.add(hash as usize) as u32;
+                        if UNLIKELY(pos < cur_match) {
+                            match_offset = i - 2;
+                            cur_match = pos;
+                        }
+                    }
+                } else { /* 4-byte Knuth hash, fresh lookup per offset */
+                    let mut i: u32 = 1;
+                    while i + (WANT_MIN_MATCH - 1) <= best_len {
+                        let val: u32 = Z_U32_FROM_LE!($crate::zmemory::zng_memread_4(scan.add(i as usize)));
+                        let hash: u32;
+                        $crate::insert_string_p::UPDATE_HASH_KNUTH!(hash, val);
+                        let pos: u32 = *head.add(hash as usize) as u32;
+                        if pos < cur_match {
+                            match_offset = i;
+                            cur_match = pos;
+                        }
+                        i += 1;
                     }
                 }
 
@@ -217,7 +240,7 @@ macro_rules! match_tpl {
                     scan_end = zng_memread_8(scan.add(offset as usize));
 
                     /* Look for a better string offset */
-                    if $LONGEST_MATCH_SLOW_ROLL && UNLIKELY(len > STD_MIN_MATCH && match_start + len < strstart) {
+                    if $LONGEST_MATCH_SLOW && UNLIKELY(offset_search && len > STD_MIN_MATCH && match_start + len < strstart) {
                         let scan_endstr: *const c_uchar;
                         let mut hash: u32;
                         let (mut pos, mut next_pos): (u32, u32);
@@ -226,7 +249,13 @@ macro_rules! match_tpl {
                         cur_match -= match_offset;
                         match_offset = 0;
                         next_pos = cur_match;
-                        for i in 0..=len - STD_MIN_MATCH {
+
+                        /* Walk prev[] for positions inside the match. The bound keeps
+                         * the hash window within the match, so we follow chains that
+                         * share bytes with the current match, not data past its end.
+                         */
+                        /* 4-byte Knuth hash needs len - 4 bound */
+                        for i in 0..=len - if $LONGEST_MATCH_SLOW_ROLL { STD_MIN_MATCH } else { WANT_MIN_MATCH } {
                             pos = *prev.add(((cur_match + i) & wmask) as usize) as u32;
                             if UNLIKELY(pos < next_pos) {
                                 /* Hash chain is more distant, use it */
@@ -240,24 +269,38 @@ macro_rules! match_tpl {
                         /* Switch cur_match to next_pos chain */
                         cur_match = next_pos;
 
-                        /* Try hash head at len-(STD_MIN_MATCH-1) position to see if we could get
-                         * a better cur_match at the end of string. Using (STD_MIN_MATCH-1) lets
-                         * us include one more byte into hash - the byte which will be checked
-                         * in main loop now, and which allows to grow match by 1.
+                        /* Try hash head at a window covering the tail of the current
+                         * match to find chains that extend farther back. The window
+                         * width differs per variant: 3 bytes for rolling, 4 for Knuth.
                          */
-                        scan_endstr = scan.add(len as usize).sub(STD_MIN_MATCH as usize - 1);
+                        if $LONGEST_MATCH_SLOW_ROLL {
+                            scan_endstr = scan.add(len as usize).sub(STD_MIN_MATCH as usize - 1);
 
-                        hash = $crate::insert_string_p::update_hash_roll(0, *scan_endstr as u32);
-                        hash = $crate::insert_string_p::update_hash_roll(hash, *scan_endstr.add(1) as u32);
-                        hash = $crate::insert_string_p::update_hash_roll(hash, *scan_endstr.add(2) as u32);
+                            hash = $crate::insert_string_p::update_hash_roll(0, *scan_endstr as u32);
+                            hash = $crate::insert_string_p::update_hash_roll(hash, *scan_endstr.add(1) as u32);
+                            hash = $crate::insert_string_p::update_hash_roll(hash, *scan_endstr.add(2) as u32);
 
-                        pos = *head.add(hash as usize) as u32;
-                        if UNLIKELY(pos < cur_match) {
-                            match_offset = len - (STD_MIN_MATCH - 1);
-                            if pos <= limit_base + match_offset {
-                                return best_len;
+                            pos = *head.add(hash as usize) as u32;
+                            if UNLIKELY(pos < cur_match) {
+                                match_offset = len - (STD_MIN_MATCH - 1);
+                                if pos <= limit_base + match_offset {
+                                    return best_len;
+                                }
+                                cur_match = pos;
                             }
-                            cur_match = pos;
+                        } else {
+                            scan_endstr = scan.add(len as usize).sub(WANT_MIN_MATCH as usize);
+                            let val: u32 = Z_U32_FROM_LE!($crate::zmemory::zng_memread_4(scan_endstr));
+                            $crate::insert_string_p::UPDATE_HASH_KNUTH!(hash, val);
+
+                            pos = *head.add(hash as usize) as u32;
+                            if pos < cur_match {
+                                match_offset = len - WANT_MIN_MATCH;
+                                if pos <= limit_base + match_offset {
+                                    return best_len;
+                                }
+                                cur_match = pos;
+                            }
                         }
 
                         /* Update offset-dependent variables */
