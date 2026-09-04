@@ -63,6 +63,8 @@ use std::cell::Cell;
 use std::collections::BTreeMap;
 #[cfg(windows)]
 use std::ffi::{CString, c_char, c_int, c_long, c_void};
+#[cfg(target_vendor = "apple")]
+use std::ffi::{CString, c_char, c_int, c_short, c_void};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
@@ -200,6 +202,94 @@ impl CooldownReporter {
     }
 }
 
+#[cfg(target_vendor = "apple")]
+const POSIX_SPAWN_SETEXEC: c_short = 0x0040;
+#[cfg(target_vendor = "apple")]
+const _POSIX_SPAWN_DISABLE_ASLR: c_short = 0x0100;
+
+#[cfg(target_vendor = "apple")]
+type posix_spawnattr_t = *mut c_void;
+
+#[cfg(target_vendor = "apple")]
+unsafe extern "C" {
+    fn _dyld_get_image_vmaddr_slide(image_index: u32) -> isize;
+    fn _NSGetExecutablePath(buf: *mut c_char, bufsize: *mut u32) -> c_int;
+    fn _NSGetEnviron() -> *mut *mut *mut c_char;
+    fn posix_spawnattr_init(attr: *mut posix_spawnattr_t) -> c_int;
+    fn posix_spawnattr_setflags(attr: *mut posix_spawnattr_t, flags: c_short) -> c_int;
+    fn posix_spawnattr_destroy(attr: *mut posix_spawnattr_t) -> c_int;
+    fn posix_spawn(pid: *mut c_int, path: *const c_char, file_actions: *const c_void, attrp: *const posix_spawnattr_t,
+                   argv: *const *mut c_char, envp: *const *mut c_char) -> c_int;
+}
+
+/* Re-execs the process image in place (same pid, execve semantics) with ASLR disabled so code
+   and stack get identical addresses every launch. A zero main-image slide means ASLR is already
+   off, which also terminates the re-exec after one round. Returns false when ASLR could not be
+   disabled. */
+#[cfg(target_vendor = "apple")]
+unsafe fn reenter_without_aslr() -> bool {
+    /* A zero main-image slide means ASLR is already off, nothing to do. */
+    if _dyld_get_image_vmaddr_slide(0) == 0 {
+        return true;
+    }
+
+    /* A nonzero slide after the re-exec means the kernel ignored the spawn flag. */
+    if std::env::var_os("BENCHMARK_REENTERED_NO_ASLR").is_some() {
+        return false;
+    }
+    std::env::set_var("BENCHMARK_REENTERED_NO_ASLR", "1");
+
+    let mut size: u32 = 0;
+    _NSGetExecutablePath(std::ptr::null_mut(), &mut size);
+    let mut exe_path: Vec<c_char> = vec![0; size as usize];
+    if _NSGetExecutablePath(exe_path.as_mut_ptr(), &mut size) != 0 {
+        return false;
+    }
+
+    let args: Vec<CString> = std::env::args().map(|arg| CString::new(arg).unwrap()).collect();
+    let mut argv: Vec<*mut c_char> = args.iter().map(|arg| arg.as_ptr() as *mut c_char).collect();
+    argv.push(std::ptr::null_mut());
+
+    let mut attr: posix_spawnattr_t = std::ptr::null_mut();
+    if posix_spawnattr_init(&mut attr) != 0 {
+        return false;
+    }
+    if posix_spawnattr_setflags(&mut attr, POSIX_SPAWN_SETEXEC | _POSIX_SPAWN_DISABLE_ASLR) == 0 {
+        posix_spawn(std::ptr::null_mut(), exe_path.as_ptr(), std::ptr::null(), &attr, argv.as_ptr(), *_NSGetEnviron());
+    }
+
+    /* Only reached when the exec failed */
+    posix_spawnattr_destroy(&mut attr);
+    false
+}
+
+/* Like MaybeReenterWithoutASLR() of Google Benchmark. */
+#[cfg(target_os = "linux")]
+unsafe fn MaybeReenterWithoutASLR() {
+    use std::ffi::{c_int, c_ulong};
+    use std::os::unix::process::CommandExt;
+    unsafe extern "C" {
+        fn personality(persona: c_ulong) -> c_int;
+    }
+    const ADDR_NO_RANDOMIZE: c_int = 0x0040000;
+
+    let curr_personality: c_int = personality(0xffffffff);
+    if curr_personality == -1 || curr_personality & ADDR_NO_RANDOMIZE != 0 {
+        return;
+    }
+    if personality((curr_personality | ADDR_NO_RANDOMIZE) as c_ulong) == -1 {
+        return;
+    }
+    let new_personality: c_int = personality(0xffffffff);
+    if new_personality == -1 || new_personality & ADDR_NO_RANDOMIZE == 0 {
+        return;
+    }
+    let mut args = std::env::args_os();
+    if let Some(program) = args.next() {
+        let _ = std::process::Command::new(program).args(args).exec();
+    }
+}
+
 #[cfg(windows)]
 unsafe extern "C" {
     fn strtol(str: *const c_char, endptr: *mut *mut c_char, base: c_int) -> c_long;
@@ -293,6 +383,7 @@ fn main() {
     let mut repetitions = 1;
     let mut help = false;
     let mut data_types: Option<String> = None;
+    let mut no_aslr: bool = false;
     for arg in std::env::args() {
         if let Some(text) = arg.strip_prefix("--benchmark_filter=") {
             filter = text.trim_end_matches('*').to_string();
@@ -302,6 +393,8 @@ fn main() {
             cooldown_secs = secs.parse().unwrap_or(0);
         } else if let Some(types) = arg.strip_prefix("--benchmark_data_types=") {
             data_types = Some(types.to_string());
+        } else if arg == "--benchmark_no_aslr" {
+            no_aslr = true;
         } else if arg == "--help" {
             help = true;
         }
@@ -315,6 +408,23 @@ fn main() {
         }
     }
 
+    /* Disabling ASLR fixes code and stack addresses across launches, removing the
+       run-to-run layout luck that shifts branch-predictor and cache behavior. It
+       re-execs in place, preserving the pid so a parent waiting on the process is
+       unaffected. */
+    if no_aslr {
+        #[cfg(target_vendor = "apple")]
+        if unsafe { !reenter_without_aslr() } {
+            eprintln!("warning: --benchmark_no_aslr could not disable ASLR, continuing with it enabled");
+        }
+        #[cfg(target_os = "linux")]
+        unsafe {
+            MaybeReenterWithoutASLR();
+        }
+        #[cfg(not(any(target_vendor = "apple", target_os = "linux")))]
+        eprintln!("warning: --benchmark_no_aslr is not supported on this platform");
+    }
+
     let data_type_mask: u32 = benchmark_data_types::benchmark_data_types_parse(data_types.as_deref());
     if data_type_mask == 0 {
         std::process::exit(1);
@@ -326,6 +436,7 @@ fn main() {
         println!("          [--benchmark_repetitions=<n>]");
         println!("          [--benchmark_cooldown=<seconds>]");
         println!("          [--benchmark_data_types=<type,...|all>]");
+        println!("          [--benchmark_no_aslr]");
         #[cfg(windows)]
         {
             println!("          [--benchmark_cpu_affinity=<cpulist>]");
