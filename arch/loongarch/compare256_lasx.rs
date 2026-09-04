@@ -69,5 +69,6 @@ pub unsafe fn compare256_lasx(src0: *const u8, src1: *const u8) -> u32 {
     compare256_lasx_static(src0, src1)
 }
 
-match_tpl!(#[target_feature(enable = "lasx")] longest_match_lasx, compare256_lasx_static, false);
-match_tpl!(#[target_feature(enable = "lasx")] longest_match_roll_lasx, compare256_lasx_static, true);
+match_tpl!(#[target_feature(enable = "lasx")] longest_match_lasx, compare256_lasx_static, false, false);
+match_tpl!(#[target_feature(enable = "lasx")] longest_match_slow_knuth_lasx, compare256_lasx_static, true, false);
+match_tpl!(#[target_feature(enable = "lasx")] longest_match_slow_roll_lasx, compare256_lasx_static, true, true);

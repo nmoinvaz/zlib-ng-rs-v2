@@ -54,5 +54,6 @@ pub unsafe fn compare256_rvv(src0: *const u8, src1: *const u8) -> u32 {
     compare256_rvv_static(src0, src1)
 }
 
-match_tpl!(longest_match_rvv, compare256_rvv_static, false);
-match_tpl!(longest_match_roll_rvv, compare256_rvv_static, true);
+match_tpl!(longest_match_rvv, compare256_rvv_static, false, false);
+match_tpl!(longest_match_slow_knuth_rvv, compare256_rvv_static, true, false);
+match_tpl!(longest_match_slow_roll_rvv, compare256_rvv_static, true, true);
