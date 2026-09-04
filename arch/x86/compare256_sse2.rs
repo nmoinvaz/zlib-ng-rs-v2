@@ -81,5 +81,6 @@ pub unsafe fn compare256_sse2(src0: *const u8, src1: *const u8) -> u32 {
     compare256_sse2_static(src0, src1)
 }
 
-match_tpl!(#[target_feature(enable = "sse2")] longest_match_sse2, compare256_sse2_static, false);
-match_tpl!(#[target_feature(enable = "sse2")] longest_match_roll_sse2, compare256_sse2_static, true);
+match_tpl!(#[target_feature(enable = "sse2")] longest_match_sse2, compare256_sse2_static, false, false);
+match_tpl!(#[target_feature(enable = "sse2")] longest_match_slow_knuth_sse2, compare256_sse2_static, true, false);
+match_tpl!(#[target_feature(enable = "sse2")] longest_match_slow_roll_sse2, compare256_sse2_static, true, true);

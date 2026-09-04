@@ -57,5 +57,6 @@ pub unsafe fn compare256_avx2(src0: *const u8, src1: *const u8) -> u32 {
     compare256_avx2_static(src0, src1)
 }
 
-match_tpl!(#[target_feature(enable = "avx2,bmi1,bmi2")] longest_match_avx2, compare256_avx2_static, false);
-match_tpl!(#[target_feature(enable = "avx2,bmi1,bmi2")] longest_match_roll_avx2, compare256_avx2_static, true);
+match_tpl!(#[target_feature(enable = "avx2,bmi1,bmi2")] longest_match_avx2, compare256_avx2_static, false, false);
+match_tpl!(#[target_feature(enable = "avx2,bmi1,bmi2")] longest_match_slow_knuth_avx2, compare256_avx2_static, true, false);
+match_tpl!(#[target_feature(enable = "avx2,bmi1,bmi2")] longest_match_slow_roll_avx2, compare256_avx2_static, true, true);
