@@ -34,7 +34,7 @@ pub use crate::crc32_chorba_c::{crc32_chorba, crc32_copy_chorba};
 
 pub use crate::chunkset_c::inflate_fast_c;
 
-pub use crate::compare256_c::{longest_match_c, longest_match_roll_c};
+pub use crate::compare256_c::{longest_match_c, longest_match_slow_knuth_c, longest_match_slow_roll_c};
 
 pub use crate::slide_hash_c::{slide_hash_c, slide_hash_head_c};
 
@@ -48,7 +48,8 @@ pub struct native_s {
     pub crc32_copy: unsafe fn(crc: u32, dst: *mut u8, src: *const u8, len: usize) -> u32,
     pub inflate_fast: unsafe fn(strm: *mut z_stream, start: u32, safe_mode: c_int),
     pub longest_match: unsafe fn(s: *mut deflate_state, cur_match: u32) -> u32,
-    pub longest_match_roll: unsafe fn(s: *mut deflate_state, cur_match: u32) -> u32,
+    pub longest_match_slow_knuth: unsafe fn(s: *mut deflate_state, cur_match: u32) -> u32,
+    pub longest_match_slow_roll: unsafe fn(s: *mut deflate_state, cur_match: u32) -> u32,
     pub slide_hash: unsafe fn(s: *mut deflate_state),
     pub slide_hash_head: unsafe fn(s: *mut deflate_state),
 }
@@ -71,6 +72,7 @@ pub const native: native_s = native_s {
     slide_hash: slide_hash_c,
     slide_hash_head: slide_hash_head_c,
     longest_match: longest_match_c,
-    longest_match_roll: longest_match_roll_c,
+    longest_match_slow_knuth: longest_match_slow_knuth_c,
+    longest_match_slow_roll: longest_match_slow_roll_c,
     compare256: compare256_c,
 };

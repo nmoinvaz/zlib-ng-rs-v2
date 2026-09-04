@@ -21,7 +21,9 @@ pub use crate::compare256_rvv::compare256_rvv;
 #[cfg(feature = "riscv_rvv")]
 pub use crate::compare256_rvv::longest_match_rvv;
 #[cfg(feature = "riscv_rvv")]
-pub use crate::compare256_rvv::longest_match_roll_rvv;
+pub use crate::compare256_rvv::longest_match_slow_knuth_rvv;
+#[cfg(feature = "riscv_rvv")]
+pub use crate::compare256_rvv::longest_match_slow_roll_rvv;
 #[cfg(feature = "riscv_rvv")]
 pub use crate::slide_hash_rvv::{slide_hash_head_rvv, slide_hash_rvv};
 
@@ -46,7 +48,8 @@ pub const native: crate::generic_functions::native_s = {
         ft.compare256 = compare256_rvv;
         ft.inflate_fast = inflate_fast_rvv;
         ft.longest_match = longest_match_rvv;
-        ft.longest_match_roll = longest_match_roll_rvv;
+        ft.longest_match_slow_knuth = longest_match_slow_knuth_rvv;
+        ft.longest_match_slow_roll = longest_match_slow_roll_rvv;
         ft.slide_hash = slide_hash_rvv;
         ft.slide_hash_head = slide_hash_head_rvv;
     }
