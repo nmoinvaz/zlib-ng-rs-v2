@@ -9,12 +9,13 @@ use crate::zmemory::*;
 use crate::zutil::*;
 use core::ffi::{c_uchar, c_uint};
 
-const KNUTH_SHIFT: u32 = 32 - HASH_BITS;
+pub const KNUTH_SHIFT: u32 = 32 - HASH_BITS;
 macro_rules! UPDATE_HASH_KNUTH {
     ($h:ident, $val:expr) => {
-        $h = $val.wrapping_mul(2654435761) >> KNUTH_SHIFT
+        $h = $val.wrapping_mul(2654435761) >> $crate::insert_string_p::KNUTH_SHIFT
     };
 }
+pub(crate) use UPDATE_HASH_KNUTH;
 
 pub const ROLL_HASH_SIZE: u32 = if HASH_SIZE > 65536 { 65536 } else { HASH_SIZE };
 const ROLL_MASK: u32 = (HASH_SIZE / 2) - 1;
