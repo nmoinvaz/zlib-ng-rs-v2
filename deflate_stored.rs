@@ -10,7 +10,7 @@ use crate::deflate_p::*;
 use crate::trees::*;
 use crate::zutil::*;
 use core::ffi::{c_int, c_uchar, c_uint, c_ulong};
-use core::ptr::copy_nonoverlapping;
+use core::ptr::{copy, copy_nonoverlapping};
 
 /* ===========================================================================
  * Copy without compression as much as possible from the input stream, return
@@ -126,9 +126,10 @@ pub unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state
             (*s).insert = (*s).strstart;
         } else {
             if (*s).window_size - (*s).strstart <= used {
-                /* Slide the window down. */
-                (*s).strstart -= w_size;
-                copy_nonoverlapping(window.add(w_size as usize), window, (*s).strstart as usize);
+                /* Slide the window down, keeping w_size bytes of history. */
+                let slide_len: u32 = (*s).strstart - w_size;
+                (*s).strstart = w_size;
+                copy(window.add(slide_len as usize), window, (*s).strstart as usize);
                 (*s).insert = MIN!((*s).insert, (*s).strstart);
             }
             copy_nonoverlapping((*(*s).strm).next_in.sub(used as usize), window.add((*s).strstart as usize), used as usize);
@@ -153,11 +154,13 @@ pub unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state
     /* Fill the window with any remaining input. */
     have = (*s).window_size - (*s).strstart;
     if (*(*s).strm).avail_in > have && (*s).block_start >= w_size as c_int {
-        /* Slide the window down. */
-        (*s).block_start -= w_size as c_int;
-        (*s).strstart -= w_size;
-        copy_nonoverlapping(window.add(w_size as usize), window, (*s).strstart as usize);
-        have += w_size; /* more space now */
+        /* Slide the window down as far as the unflushed block data and w_size
+         * bytes of history allow. */
+        let slide_len: u32 = MIN!((*s).block_start as u32, (*s).strstart - w_size);
+        (*s).block_start -= slide_len as c_int;
+        (*s).strstart -= slide_len;
+        copy(window.add(slide_len as usize), window, (*s).strstart as usize);
+        have += slide_len; /* more space now */
         (*s).insert = MIN!((*s).insert, (*s).strstart);
     }
 

@@ -212,13 +212,13 @@ pub struct deflate_state {
      */
 
     pub window_size: c_uint,
-    /* Actual size of window: 2*wSize, except when the user input buffer
-     * is directly used as sliding window.
+    /* Actual size of the window buffer: W_BUF_SIZE, except when the user
+     * input buffer is directly used as sliding window.
      */
 
     pub window: *mut c_uchar,
-    /* Sliding window. Input bytes are read into the second half of the window,
-     * and move to the first half later to keep a dictionary of at least wSize
+    /* Sliding window. Input bytes are read into the free space at the end of
+     * the buffer, and move down later to keep a dictionary of at least wSize
      * bytes. With this organization, matches are limited to a distance of
      * wSize-STD_MAX_MATCH bytes, but this ensures that IO is always
      * performed with a length multiple of the block size. Also, it limits
@@ -340,8 +340,13 @@ pub struct deflate_state {
     pub longest_match: longest_match_func,
     pub insert_batch: insert_batch_func,
 
+    pub slide_len: u32,
+    /* Number of bytes the window was moved down by the last slide. Always a
+     * multiple of w_size so prev slots keep their positions.
+     */
+
     /* Reserved for future use and alignment purposes */
-    pub reserved: [i32; 20],
+    pub reserved: [i32; 19],
 }
 
 impl deflate_state {
@@ -452,6 +457,16 @@ macro_rules! W_MASK {
 }
 pub(crate) use W_MASK;
 /* Window mask: w_size is always a power of 2, so w_mask = w_size - 1 */
+
+macro_rules! W_BUF_SIZE {
+    ($wsize:expr) => {
+        MAX!(2 * ($wsize), 32768u32)
+    };
+}
+/* Size of the physical window buffer. At least 32K, so small compression
+ * windows slide rarely instead of every w_size bytes. 16-bit head and prev
+ * entries cap the buffer at 64K.
+ */
 
 macro_rules! W_BITS {
     ($s:expr) => {
@@ -767,7 +782,7 @@ pub unsafe fn alloc_deflate(strm: *mut z_stream, windowBits: c_int, lit_bufsize:
     let mut curr_size: usize = 0;
 
     /* Define sizes */
-    let window_size: usize = DEFLATE_ADJUST_WINDOW_SIZE!((1 << windowBits) * 2);
+    let window_size: usize = DEFLATE_ADJUST_WINDOW_SIZE!(W_BUF_SIZE!(1 << windowBits) as usize);
     let prev_size: usize = (1 << windowBits) * size_of::<Pos>();
     let head_size: usize = HASH_SIZE as usize * size_of::<Pos>();
     let pending_size: usize = PENDING_BUF_SIZE!(lit_bufsize);
@@ -1897,7 +1912,7 @@ pub unsafe extern "C" fn deflateCopy(dest: *mut z_stream, source: *mut z_stream)
         return Z_MEM_ERROR;
     }
 
-    copy_nonoverlapping((*ss).window, (*ds).window, DEFLATE_ADJUST_WINDOW_SIZE!((*ds).w_size as usize * 2 * size_of::<c_uchar>()));
+    copy_nonoverlapping((*ss).window, (*ds).window, DEFLATE_ADJUST_WINDOW_SIZE!(W_BUF_SIZE!((*ds).w_size) as usize * size_of::<c_uchar>()));
     copy_nonoverlapping((*ss).prev as *mut c_uchar, (*ds).prev as *mut c_uchar, (*ds).w_size as usize * size_of::<Pos>());
     copy_nonoverlapping((*ss).head as *mut c_uchar, (*ds).head as *mut c_uchar, HASH_SIZE as usize * size_of::<Pos>());
     copy_nonoverlapping((*ss).pending_buf, (*ds).pending_buf, PENDING_BUF_SIZE!((*ds).lit_bufsize));
@@ -1946,7 +1961,8 @@ unsafe fn lm_set_level(s: *mut deflate_state, level: c_int) {
  * Initialize the "longest match" routines for a new zlib stream
  */
 unsafe fn lm_init(s: *mut deflate_state) {
-    (*s).window_size = 2 * (*s).w_size;
+    (*s).window_size = W_BUF_SIZE!((*s).w_size);
+    (*s).slide_len = 0;
 
     if !HASHLESS!((*s).level, (*s).strategy) {
         CLEAR_HASH!(s);
@@ -1982,7 +1998,6 @@ pub unsafe fn fill_window(s: *mut deflate_state) {
     let window: *mut c_uchar = (*s).window;
     let mut n: c_uint;
     let mut more: c_uint; /* Amount of free space at the end of the window. */
-    let wsize: c_uint = (*s).w_size;
     let level: c_int = (*s).level;
 
     Assert!((*s).lookahead < MIN_LOOKAHEAD, c"already enough lookahead");
@@ -1990,49 +2005,50 @@ pub unsafe fn fill_window(s: *mut deflate_state) {
     loop {
         more = (*s).window_size - (*s).lookahead - (*s).strstart;
 
-        /* If the window is almost full and there is insufficient lookahead,
-         * move the upper half to the lower one to make room in the upper half.
+        /* If the window buffer is almost full and there is insufficient lookahead,
+         * move the live data down to make room at the end of the buffer.
          */
-        if (*s).strstart >= wsize + MAX_DIST!(s) {
-
-            copy_nonoverlapping(window.add(wsize as usize), window, wsize as usize);
-            if (*s).match_start >= wsize {
-                (*s).match_start -= wsize;
+        if (*s).strstart >= (*s).window_size - MIN_LOOKAHEAD {
+            /* Slide as far as possible while keeping MAX_DIST bytes of history.
+             * The slide is a multiple of w_size so prev slots keep their positions. */
+            let slide_len: u32 = ((*s).strstart - MAX_DIST!(s)) & !W_MASK!(s);
+            copy_nonoverlapping(window.add(slide_len as usize), window, ((*s).strstart + (*s).lookahead - slide_len) as usize);
+            if (*s).match_start >= slide_len {
+                (*s).match_start -= slide_len;
             } else {
                 (*s).match_start = 0;
                 (*s).prev_length = 0;
             }
-            (*s).strstart -= wsize; /* we now have strstart >= MAX_DIST */
+            (*s).strstart -= slide_len; /* we now have strstart >= MAX_DIST */
 
-            (*s).block_start -= wsize as c_int;
+            (*s).block_start -= slide_len as c_int;
             if (*s).insert > (*s).strstart {
                 (*s).insert = (*s).strstart;
             }
             if !HASHLESS!(level, (*s).strategy) {
                 /* deflate_quick reads the chain head but never walks prev, so it
                  * slides head only. */
+                (*s).slide_len = slide_len;
                 if HAVE_QUICK_STRATEGY && level == 1 {
                     FUNCTABLE_CALL!(slide_hash_head)(s);
                 } else {
                     FUNCTABLE_CALL!(slide_hash)(s);
                 }
             }
-            more += wsize;
+            more += slide_len;
         }
         if (*strm).avail_in == 0 {
             break;
         }
 
         /* If there was no sliding:
-         *    strstart <= WSIZE+MAX_DIST-1 && lookahead <= MIN_LOOKAHEAD - 1 &&
+         *    strstart <= window_size - MIN_LOOKAHEAD - 1 &&
+         *    lookahead <= MIN_LOOKAHEAD - 1 &&
          *    more == window_size - lookahead - strstart
-         * => more >= window_size - (MIN_LOOKAHEAD-1 + WSIZE + MAX_DIST-1)
-         * => more >= window_size - 2*WSIZE + 2
-         * In the BIG_MEM or MMAP case (not yet supported),
-         *   window_size == input_size + MIN_LOOKAHEAD  &&
-         *   strstart + s->lookahead <= input_size => more >= MIN_LOOKAHEAD.
-         * Otherwise, window_size == 2*WSIZE so more >= 2.
-         * If there was sliding, more >= WSIZE. So in all cases, more >= 2.
+         * => more >= window_size - (MIN_LOOKAHEAD - 1) - (window_size - MIN_LOOKAHEAD - 1)
+         * => more >= 2
+         * If there was sliding, more increased by at least w_size.
+         * So in all cases, more >= 2.
          */
         Assert!(more >= 2, c"more < 2");
 

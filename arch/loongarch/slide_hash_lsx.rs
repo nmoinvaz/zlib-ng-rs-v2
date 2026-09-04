@@ -42,21 +42,21 @@ unsafe fn slide_hash_chain(mut table: *mut Pos, entries: u32, wsize: u16) {
 
 #[target_feature(enable = "lsx")]
 pub unsafe fn slide_hash_lsx(s: *mut deflate_state) {
-    Assert!((*s).w_size <= u16::MAX as u32, c"w_size should fit in uint16_t");
-    let wsize: u16 = (*s).w_size as u16;
+    Assert!((*s).slide_len <= u16::MAX as u32, c"slide_len should fit in uint16_t");
+    let slide: u16 = (*s).slide_len as u16;
 
     debug_assert!((*s).head as usize & 15 == 0);
     debug_assert!((*s).prev as usize & 15 == 0);
 
-    slide_hash_chain((*s).head, HASH_SIZE, wsize);
-    slide_hash_chain((*s).prev, wsize as u32, wsize);
+    slide_hash_chain((*s).head, HASH_SIZE, slide);
+    slide_hash_chain((*s).prev, (*s).w_size, slide);
 }
 
 #[target_feature(enable = "lsx")]
 pub unsafe fn slide_hash_head_lsx(s: *mut deflate_state) {
-    Assert!((*s).w_size <= u16::MAX as u32, c"w_size should fit in uint16_t");
-    let wsize: u16 = (*s).w_size as u16;
+    Assert!((*s).slide_len <= u16::MAX as u32, c"slide_len should fit in uint16_t");
+    let slide: u16 = (*s).slide_len as u16;
 
     debug_assert!((*s).head as usize & 15 == 0);
-    slide_hash_chain((*s).head, HASH_SIZE, wsize);
+    slide_hash_chain((*s).head, HASH_SIZE, slide);
 }
