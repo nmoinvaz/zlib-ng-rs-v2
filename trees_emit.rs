@@ -115,10 +115,11 @@ pub unsafe fn zng_emit_lit(s: *mut deflate_state, ltree: *const ct_data, c: c_ui
 }
 
 /* ===========================================================================
- * Emit match distance/length code
+ * Assemble a match's length code + extra bits + distance code + extra bits into
+ * a single bit string, at most 48 bits. Returns the bits, length via *bits_len.
  */
-#[inline]
-pub unsafe fn zng_emit_dist(s: *mut deflate_state, ltree: *const ct_data, dtree: *const ct_data, lc: u32, mut dist: u32, bi_buf: &mut u64, bi_valid: &mut u32) -> u32 {
+#[inline(always)]
+pub unsafe fn zng_assemble_dist(s: *mut deflate_state, ltree: *const ct_data, dtree: *const ct_data, lc: u32, mut dist: u32, bits_len: &mut u32) -> u64 {
     let mut match_bits: u64;
     let mut match_bits_len: u32;
     let mut mask_ext: u32;  // Contains both mask and extra, can safely be used directly as mask
@@ -162,6 +163,19 @@ pub unsafe fn zng_emit_dist(s: *mut deflate_state, ltree: *const ct_data, dtree:
     /*    Send dist extra bits */
     match_bits |= ((dist & mask_ext) as u64) << match_bits_len;
     match_bits_len += extra;
+
+    Z_UNUSED!(s);
+    *bits_len = match_bits_len;
+    match_bits
+}
+
+/* ===========================================================================
+ * Emit match distance/length code
+ */
+#[inline]
+pub unsafe fn zng_emit_dist(s: *mut deflate_state, ltree: *const ct_data, dtree: *const ct_data, lc: u32, dist: u32, bi_buf: &mut u64, bi_valid: &mut u32) -> u32 {
+    let mut match_bits_len: u32 = 0;
+    let match_bits: u64 = zng_assemble_dist(s, ltree, dtree, lc, dist, &mut match_bits_len);
 
     send_bits!(s, match_bits, match_bits_len, *bi_buf, *bi_valid);
 
