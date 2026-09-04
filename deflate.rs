@@ -753,6 +753,19 @@ macro_rules! LOGSZP {
     ($name:expr, $size:expr, $loc:expr, $pad:expr) => {};
 }
 
+/* Extra bytes reserved between the pending buffer and the symbol buffers, and at
+ * the end of the pending allocation. send_bits_flush stores 8 bytes unconditionally but
+ * only advances past the complete ones, so its stores reach up to 7 bytes beyond the
+ * logical output position, which may otherwise clobber unread symbols as the output
+ * chases the symbol buffer, or run past the allocation. */
+const PENDING_BUF_PAD: usize = 8;
+
+macro_rules! PENDING_BUF_SIZE {
+    ($lit_bufsize:expr) => {
+        ($lit_bufsize as usize * LIT_BUFS as usize) + 1 + PENDING_BUF_PAD
+    };
+}
+
 /* ===========================================================================
  * Allocate a big buffer and divide it up into the various buffers deflate needs.
  * Handles alignment of allocated buffer and alignment of individual buffers.
@@ -764,7 +777,7 @@ pub unsafe fn alloc_deflate(strm: *mut z_stream, windowBits: c_int, lit_bufsize:
     let window_size: usize = DEFLATE_ADJUST_WINDOW_SIZE!((1 << windowBits) * 2);
     let prev_size: usize = (1 << windowBits) * size_of::<Pos>();
     let head_size: usize = HASH_SIZE as usize * size_of::<Pos>();
-    let pending_size: usize = lit_bufsize as usize * LIT_BUFS as usize + 1;
+    let pending_size: usize = PENDING_BUF_SIZE!(lit_bufsize);
     let state_size: usize = size_of::<deflate_state>();
     let alloc_size: usize = size_of::<deflate_allocs>();
 
@@ -960,13 +973,13 @@ pub unsafe extern "C" fn deflateInit2(
 
     #[cfg(feature = "lit_mem")]
     {
-        (*s).d_buf = (*s).pending_buf.add(((*s).lit_bufsize << 1) as usize) as *mut u16;
-        (*s).l_buf = (*s).pending_buf.add(((*s).lit_bufsize << 2) as usize);
+        (*s).d_buf = (*s).pending_buf.add(((*s).lit_bufsize << 1) as usize + PENDING_BUF_PAD) as *mut u16;
+        (*s).l_buf = (*s).pending_buf.add(((*s).lit_bufsize << 2) as usize + PENDING_BUF_PAD);
         (*s).sym_end = (*s).lit_bufsize - 1;
     }
     #[cfg(not(feature = "lit_mem"))]
     {
-        (*s).sym_buf = (*s).pending_buf.add((*s).lit_bufsize as usize);
+        (*s).sym_buf = (*s).pending_buf.add((*s).lit_bufsize as usize + PENDING_BUF_PAD);
         (*s).sym_end = ((*s).lit_bufsize - 1) * 3;
     }
     /* We avoid equality with lit_bufsize*3 because of wraparound at 64K
@@ -1894,17 +1907,17 @@ pub unsafe extern "C" fn deflateCopy(dest: *mut z_stream, source: *mut z_stream)
     copy_nonoverlapping((*ss).window, (*ds).window, DEFLATE_ADJUST_WINDOW_SIZE!((*ds).w_size as usize * 2 * size_of::<c_uchar>()));
     copy_nonoverlapping((*ss).prev as *mut c_uchar, (*ds).prev as *mut c_uchar, (*ds).w_size as usize * size_of::<Pos>());
     copy_nonoverlapping((*ss).head as *mut c_uchar, (*ds).head as *mut c_uchar, HASH_SIZE as usize * size_of::<Pos>());
-    copy_nonoverlapping((*ss).pending_buf, (*ds).pending_buf, ((*ds).lit_bufsize * LIT_BUFS) as usize);
+    copy_nonoverlapping((*ss).pending_buf, (*ds).pending_buf, PENDING_BUF_SIZE!((*ds).lit_bufsize));
 
     (*ds).pending_out = (*ds).pending_buf.offset((*ss).pending_out.offset_from((*ss).pending_buf));
     #[cfg(feature = "lit_mem")]
     {
-        (*ds).d_buf = (*ds).pending_buf.add(((*ds).lit_bufsize << 1) as usize) as *mut u16;
-        (*ds).l_buf = (*ds).pending_buf.add(((*ds).lit_bufsize << 2) as usize);
+        (*ds).d_buf = (*ds).pending_buf.add(((*ds).lit_bufsize << 1) as usize + PENDING_BUF_PAD) as *mut u16;
+        (*ds).l_buf = (*ds).pending_buf.add(((*ds).lit_bufsize << 2) as usize + PENDING_BUF_PAD);
     }
     #[cfg(not(feature = "lit_mem"))]
     {
-        (*ds).sym_buf = (*ds).pending_buf.add((*ds).lit_bufsize as usize);
+        (*ds).sym_buf = (*ds).pending_buf.add((*ds).lit_bufsize as usize + PENDING_BUF_PAD);
     }
 
     (*ds).l_desc.dyn_tree = &raw mut (*ds).dyn_ltree as *mut ct_data;
