@@ -62,6 +62,33 @@ macro_rules! send_bits {
 }
 pub(crate) use send_bits;
 
+/* Merge bits into the bit buffer without flushing. The caller must guarantee room,
+ * i.e. bi_valid + len <= 64. Pair with send_bits_flush, which leaves at most 7 bits. */
+macro_rules! send_bits_merge {
+    ($s:expr, $t_val:expr, $t_len:expr, $bi_buf:expr, $bi_valid:expr) => {{
+        Assert!($bi_valid + $t_len as u32 <= 64, c"bit buffer overflow");
+        $crate::trees_emit::trace_bits!($s, $t_val as u64, $t_len as u32);
+        $crate::deflate::sent_bits_add!($s, $t_len);
+        $bi_buf |= ($t_val as u64) << $bi_valid;
+        $bi_valid += $t_len as u32;
+    }};
+}
+pub(crate) use send_bits_merge;
+
+/* Store the bit buffer unconditionally and consume its complete bytes, leaving at most
+ * 7 valid bits. The unconditional 8-byte store reaches up to 7 bytes past the logical
+ * output position, which the pending buffer layout must reserve room for
+ * (see PENDING_BUF_PAD in deflate.rs). */
+macro_rules! send_bits_flush {
+    ($s:expr, $bi_buf:expr, $bi_valid:expr, $pending:expr) => {{
+        $crate::zmemory::zng_memwrite_8((*$s).pending_buf.add($pending as usize), Z_U64_TO_LE!($bi_buf));
+        $pending += $bi_valid >> 3;
+        $bi_buf >>= $bi_valid & !7;
+        $bi_valid &= 7;
+    }};
+}
+pub(crate) use send_bits_flush;
+
 /* Send a code of the given tree. c and tree must not have side effects */
 #[cfg(feature = "zlib_debug")]
 macro_rules! send_code {
@@ -77,6 +104,22 @@ macro_rules! send_code {
     };
 }
 pub(crate) use send_code;
+
+/* Merge a code of the given tree without flushing. c and tree must not have side effects */
+#[cfg(feature = "zlib_debug")]
+macro_rules! send_code_merge {
+    ($s:expr, $c:expr, $tree:expr, $bi_buf:expr, $bi_valid:expr) => {
+        $crate::trees_emit::trace_code!($s, $c);
+        $crate::trees_emit::send_bits_merge!($s, (*$tree.add($c as usize)).fc.code, (*$tree.add($c as usize)).dl.len, $bi_buf, $bi_valid);
+    };
+}
+#[cfg(not(feature = "zlib_debug"))]
+macro_rules! send_code_merge {
+    ($s:expr, $c:expr, $tree:expr, $bi_buf:expr, $bi_valid:expr) => {
+        $crate::trees_emit::send_bits_merge!($s, (*$tree.add($c as usize)).fc.code, (*$tree.add($c as usize)).dl.len, $bi_buf, $bi_valid)
+    };
+}
+pub(crate) use send_code_merge;
 
 /* ===========================================================================
  * Flush the bit buffer and align the output on a byte boundary

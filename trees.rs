@@ -868,24 +868,11 @@ pub unsafe fn zng_tr_flush_block(
 /* ===========================================================================
  * Send the block data compressed using the given Huffman trees
  */
-/* One 64-bit little-endian load at sx spans the next three symbols' dist fields
- * (bits 0..15, 24..39, 48..63) and two of their literals (bits 16..23, 40..47). */
-#[cfg(not(feature = "lit_mem"))]
-const LIT3_DIST_MASK: u64 = 0xFFFF00FFFF00FFFF;
-
-/* The second symbol's dist field alone, which separates a one-literal run from a two-literal
- * one once the all-three case has been ruled out. */
+/* One 64-bit little-endian load at sx spans the next two symbols' dist fields
+ * (bits 0..15, 24..39) and literals (bits 16..23, 40..47). The second symbol's dist
+ * field alone separates a one-literal run from a two-literal one. */
 #[cfg(not(feature = "lit_mem"))]
 const LIT3_DIST1_MASK: u64 = 0x000000FFFF000000;
-
-/* Prepend one literal below whatever tail already holds, so entering the switch at case k
- * emits exactly the first k symbols in order. */
-#[cfg(not(feature = "lit_mem"))]
-#[inline(always)]
-unsafe fn lit_prepend(ltree: *const ct_data, lc: c_uint, tail: &mut u64, tbits: &mut u32) {
-    *tail = (*ltree.add(lc as usize)).fc.code as u64 | (*tail << (*ltree.add(lc as usize)).dl.len);
-    *tbits += (*ltree.add(lc as usize)).dl.len as u32;
-}
 
 unsafe fn compress_block(
     s: *mut deflate_state,
@@ -903,12 +890,14 @@ unsafe fn compress_block(
     #[cfg(not(feature = "lit_mem"))]
     let sym_buf: *mut c_uchar = (*s).sym_buf;
 
-    /* Keep bi_buf and bi_valid in registers across the entire loop */
+    /* Keep the bit writer state in registers across the entire loop */
     let mut bi_buf: u64 = (*s).bi_buf;
     let mut bi_valid: u32 = (*s).bi_valid as u32;
+    let mut pending: u32 = (*s).pending;
 
     if sym_next != 0 {
         loop {
+            send_bits_flush!(s, bi_buf, bi_valid, pending);
             #[cfg(feature = "lit_mem")]
             {
                 dist = *d_buf.add(sx as usize) as c_uint;
@@ -928,52 +917,46 @@ unsafe fn compress_block(
                 sx += 3;
             }
             if dist == 0 {
+                let mut bits: u64 = 0;
+                let mut nbits: u32 = 0;
+
+                send_code_merge!(s, lc, ltree, bits, nbits);
                 #[cfg(not(feature = "lit_mem"))]
                 if OPTIMAL_CMP >= 64 {
-                    /* Pack up to 4 consecutive literals into a single send_bits. Their codes are
-                     * at most 15 bits each, so 4 fit inside the 64-bit bit buffer. */
-                    let mut bits: u64 = (*ltree.add(lc as usize)).fc.code as u64;
-                    let mut nbits: u32 = (*ltree.add(lc as usize)).dl.len as u32;
+                    /* Accumulate up to 2 more consecutive literals into the same merge. Their
+                     * codes are at most 15 bits each, so all three fit alongside the at most
+                     * 7 bits the flush above leaves behind. */
+                    if sx + 8 <= sym_next {
+                        let next_syms: u64 = Z_U64_FROM_LE!(zng_memread_8(sym_buf.add(sx as usize)));
 
-                    if sx + 9 <= sym_next {
-                        let v: u64 = Z_U64_FROM_LE!(zng_memread_8(sym_buf.add(sx as usize)));
-                        let dist_bits: u64 = v & LIT3_DIST_MASK;
+                        /* A dist field is zero exactly when that symbol is a literal */
+                        if next_syms as u16 == 0 {
+                            send_code_merge!(s, (next_syms >> 16) as c_uint & 0xff, ltree, bits, nbits);
+                            sx += 3;
 
-                        /* A dist field is zero exactly when that symbol is a literal, so the first
-                         * nonzero one ends the run. There are only three fields, so three tests
-                         * locate it and no bit scan is needed. */
-                        if dist_bits == 0 || v as u16 == 0 {
-                            let nextra: c_uint = if dist_bits == 0 { 3 } else if v & LIT3_DIST1_MASK != 0 { 1 } else { 2 };
-                            let mut tail: u64 = 0;
-                            let mut tbits: u32 = 0;
-
-                            if nextra == 3 {
-                                lit_prepend(ltree, *sym_buf.add(sx as usize + 8) as c_uint, &mut tail, &mut tbits);
+                            if next_syms & LIT3_DIST1_MASK == 0 {
+                                send_code_merge!(s, (next_syms >> 40) as c_uint & 0xff, ltree, bits, nbits);
+                                sx += 3;
                             }
-                            if nextra >= 2 {
-                                lit_prepend(ltree, (v >> 40) as c_uint & 0xff, &mut tail, &mut tbits);
-                            }
-                            lit_prepend(ltree, (v >> 16) as c_uint & 0xff, &mut tail, &mut tbits);
-                            bits |= tail << nbits;
-                            nbits += tbits;
-                            sx += 3 * nextra;
                         }
                     }
-                    send_bits!(s, bits, nbits, bi_buf, bi_valid);
-                } else {
-                    zng_emit_lit(s, ltree, lc as c_uint, &mut bi_buf, &mut bi_valid);
                 }
-                #[cfg(feature = "lit_mem")]
-                zng_emit_lit(s, ltree, lc as c_uint, &mut bi_buf, &mut bi_valid);
+                /* The codes were traced and counted as they accumulated */
+                Assert!(bi_valid + nbits <= 64, c"bit buffer overflow");
+                bi_buf |= bits << bi_valid;
+                bi_valid += nbits;
             } else {
-                zng_emit_dist(s, ltree, dtree, lc as u32, dist, &mut bi_buf, &mut bi_valid);
+                let mut match_bits_len: u32 = 0;
+                let match_bits: u64 = zng_assemble_dist(s, ltree, dtree, lc as u32, dist, &mut match_bits_len);
+
+                send_bits_merge!(s, match_bits, match_bits_len, bi_buf, bi_valid);
             } /* literal or match pair ? */
 
             /* Check for no overlay of pending_buf on needed symbols */
             #[cfg(feature = "lit_mem")]
-            Assert!((*s).pending < 2 * ((*s).lit_bufsize + sx), c"pending_buf overflow");
+            Assert!(pending < 2 * ((*s).lit_bufsize + sx), c"pending_buf overflow");
             #[cfg(not(feature = "lit_mem"))]
-            Assert!((*s).pending < (*s).lit_bufsize + sx, c"pending_buf overflow");
+            Assert!(pending < (*s).lit_bufsize + sx, c"pending_buf overflow");
 
             if !(sx < sym_next) {
                 break;
@@ -981,6 +964,7 @@ unsafe fn compress_block(
         }
     }
 
+    (*s).pending = pending;
     zng_emit_end_block(s, ltree, 0, &mut bi_buf, &mut bi_valid);
 
     /* Write back to state */
