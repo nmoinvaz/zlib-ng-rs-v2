@@ -66,6 +66,7 @@ impl Fixture for slide_hash {
 impl slide_hash {
     unsafe fn bench(&mut self, state: &mut State, slide_hash: slide_hash_func) {
         (*self.s_g).w_size = state.range() as u32;
+        (*self.s_g).slide_len = (*self.s_g).w_size;
 
         state.iterate(|| {
             slide_hash(self.s_g);

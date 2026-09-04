@@ -23,14 +23,14 @@ unsafe fn slide_hash_c_chain(table: *mut Pos, entries: u32, wsize: Pos) {
 }
 
 pub unsafe fn slide_hash_c(s: *mut deflate_state) {
-    let wsize: Pos = (*s).w_size as Pos;
+    let slide: Pos = (*s).slide_len as Pos;
 
-    slide_hash_c_chain((*s).head, HASH_SIZE, wsize);
-    slide_hash_c_chain((*s).prev, wsize as u32, wsize);
+    slide_hash_c_chain((*s).head, HASH_SIZE, slide);
+    slide_hash_c_chain((*s).prev, (*s).w_size, slide);
 }
 
 pub unsafe fn slide_hash_head_c(s: *mut deflate_state) {
-    let wsize: u16 = (*s).w_size as u16;
+    let slide: u16 = (*s).slide_len as u16;
 
-    slide_hash_c_chain((*s).head, HASH_SIZE, wsize);
+    slide_hash_c_chain((*s).head, HASH_SIZE, slide);
 }
