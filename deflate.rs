@@ -733,6 +733,15 @@ macro_rules! CLEAR_HASH {
     };
 }
 
+/* Configurations that never read the hash table. When deflateParams() switches
+ * to a configuration that does read it, it rebuilds the table from the window.
+ */
+macro_rules! HASHLESS {
+    ($level:expr, $strategy:expr) => {
+        ($level == 0 || $strategy == Z_HUFFMAN_ONLY || $strategy == Z_RLE)
+    };
+}
+
 #[cfg(feature = "def_alloc_debug")]
 macro_rules! LOGSZP {
     ($name:expr, $size:expr, $loc:expr, $pad:expr) => {
@@ -1062,6 +1071,8 @@ pub unsafe extern "C" fn deflateSetDictionary(
     DEFLATE_SET_DICTIONARY_HOOK!(strm, dictionary, dictLength); /* hook for IBM Z DFLTCC */
     (*s).wrap = 0;                  /* avoid computing Adler-32 in read_buf */
 
+    let hashless: bool = HASHLESS!((*s).level, (*s).strategy);
+
     /* if dictionary would fill window, just replace the history */
     if dictLength >= (*s).w_size {
         if wrap == 0 {              /* already empty otherwise */
@@ -1083,7 +1094,9 @@ pub unsafe extern "C" fn deflateSetDictionary(
     while (*s).lookahead >= STD_MIN_MATCH {
         str = (*s).strstart;
         n = (*s).lookahead - (STD_MIN_MATCH - 1);
-        insert_batch(s, (*s).window, str, n);
+        if !hashless {
+            insert_batch(s, (*s).window, str, n);
+        }
         (*s).strstart = str + n;
         (*s).lookahead = STD_MIN_MATCH - 1;
         fill_window(s);
@@ -1300,8 +1313,8 @@ pub unsafe extern "C" fn deflateParams(strm: *mut z_stream, mut level: i32, stra
         }
     }
 
-    let hashless: bool = level == 0 || strategy == Z_HUFFMAN_ONLY || strategy == Z_RLE;
-    let was_hashless: bool = (*s).level == 0 || (*s).strategy == Z_HUFFMAN_ONLY || (*s).strategy == Z_RLE;
+    let hashless: bool = HASHLESS!(level, strategy);
+    let was_hashless: bool = HASHLESS!((*s).level, (*s).strategy);
 
     /* Stale if the hash usage flipped (to/from huffman/rle/stored), the hash
      * function changed at MIN_ROLL_LEVEL, or quick at level 1 left prev unmaintained. */
@@ -1985,9 +1998,9 @@ pub unsafe fn fill_window(s: *mut deflate_state) {
             if (*s).insert > (*s).strstart {
                 (*s).insert = (*s).strstart;
             }
-            if (*s).strategy != Z_HUFFMAN_ONLY && (*s).strategy != Z_RLE {
-                /* Z_HUFFMAN_ONLY and Z_RLE never read the hash chain. deflate_quick
-                 * reads the chain head but never walks prev, so it slides head only. */
+            if !HASHLESS!(level, (*s).strategy) {
+                /* deflate_quick reads the chain head but never walks prev, so it
+                 * slides head only. */
                 if HAVE_QUICK_STRATEGY && level == 1 {
                     FUNCTABLE_CALL!(slide_hash_head)(s);
                 } else {
@@ -2021,7 +2034,7 @@ pub unsafe fn fill_window(s: *mut deflate_state) {
         (*s).lookahead += n;
 
         /* Initialize the hash value now that we have some input: */
-        if (*s).lookahead + (*s).insert >= STD_MIN_MATCH {
+        if !HASHLESS!(level, (*s).strategy) && (*s).lookahead + (*s).insert >= STD_MIN_MATCH {
             let str: c_uint = (*s).strstart - (*s).insert;
             if UNLIKELY(level >= MIN_ROLL_LEVEL) {
                 (*s).ins_h = update_hash_roll(*window.add(str as usize) as u32, *window.add(str as usize + 1) as u32);
