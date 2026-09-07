@@ -107,6 +107,15 @@ pub const HASH_BITS: u32 = match HASH_SIZE {
 
 pub const HASH_MASK: u32 = HASH_SIZE - 1; /* HASH_SIZE-1 */
 
+pub const MIN_ROLL_LEVEL: c_int = 9;
+/* Levels at and above this use the rolling three-byte hash, which can find
+ * minimum-length matches the four-byte Knuth hash cannot index.
+ *
+ * Every level at and above this must map to deflate_slow in configuration_table
+ * to prevent the hash chains from mixing Knuth and rolling hashes.
+ */
+const _: () = assert!(MIN_ROLL_LEVEL >= 7, "MIN_ROLL_LEVEL must only reach levels that map to deflate_slow");
+
 
 /* Data structure describing a single value and its code string. */
 #[repr(C)]
@@ -1295,8 +1304,9 @@ pub unsafe extern "C" fn deflateParams(strm: *mut z_stream, mut level: i32, stra
     let was_hashless: bool = (*s).level == 0 || (*s).strategy == Z_HUFFMAN_ONLY || (*s).strategy == Z_RLE;
 
     /* Stale if the hash usage flipped (to/from huffman/rle/stored), the hash
-     * function changed at level 9, or quick at level 1 left prev unmaintained. */
-    let stale_chain: bool = (hashless != was_hashless) || (level >= 9) != ((*s).level >= 9) ||
+     * function changed at MIN_ROLL_LEVEL, or quick at level 1 left prev unmaintained. */
+    let stale_chain: bool = (hashless != was_hashless) ||
+        (level >= MIN_ROLL_LEVEL) != ((*s).level >= MIN_ROLL_LEVEL) ||
         (HAVE_QUICK_STRATEGY && (*s).level == 1 && level != 1);
 
     /* Rebuild the hash chains when fill_window is called. */
@@ -1897,7 +1907,7 @@ unsafe fn lm_set_level(s: *mut deflate_state, level: c_int) {
     (*s).good_match = configuration_table[level as usize].good_length as c_uint;
     (*s).nice_match = configuration_table[level as usize].nice_length as c_int;
     (*s).max_chain_length = configuration_table[level as usize].max_chain as c_uint;
-    if level >= 9 {
+    if level >= MIN_ROLL_LEVEL {
         (*s).longest_match = FUNCTABLE_FPTR!(longest_match_slow_roll);
         (*s).insert_batch = insert_roll_batch;
     } else {
@@ -2013,7 +2023,7 @@ pub unsafe fn fill_window(s: *mut deflate_state) {
         /* Initialize the hash value now that we have some input: */
         if (*s).lookahead + (*s).insert >= STD_MIN_MATCH {
             let str: c_uint = (*s).strstart - (*s).insert;
-            if UNLIKELY(level >= 9) {
+            if UNLIKELY(level >= MIN_ROLL_LEVEL) {
                 (*s).ins_h = update_hash_roll(*window.add(str as usize) as u32, *window.add(str as usize + 1) as u32);
             } else if str >= 1 {
                 if HAVE_QUICK_STRATEGY && level == 1 {
