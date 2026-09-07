@@ -46,7 +46,7 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
          */
         let mut hash_head: u32 = 0;
         if LIKELY((*s).lookahead >= WANT_MIN_MATCH) {
-            if level >= 9 {
+            if level >= MIN_ROLL_LEVEL {
                 hash_head = insert_roll(s, window, (*s).strstart);
             } else {
                 hash_head = insert_knuth(s, window, (*s).strstart);
