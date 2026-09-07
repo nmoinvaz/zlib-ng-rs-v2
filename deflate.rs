@@ -1076,7 +1076,9 @@ pub unsafe extern "C" fn deflateSetDictionary(
     /* if dictionary would fill window, just replace the history */
     if dictLength >= (*s).w_size {
         if wrap == 0 {              /* already empty otherwise */
-            CLEAR_HASH!(s);
+            if !hashless {
+                CLEAR_HASH!(s);
+            }
             (*s).strstart = 0;
             (*s).block_start = 0;
             (*s).insert = 0;
@@ -1940,7 +1942,9 @@ unsafe fn lm_set_level(s: *mut deflate_state, level: c_int) {
 unsafe fn lm_init(s: *mut deflate_state) {
     (*s).window_size = 2 * (*s).w_size;
 
-    CLEAR_HASH!(s);
+    if !HASHLESS!((*s).level, (*s).strategy) {
+        CLEAR_HASH!(s);
+    }
 
     /* Set the default configuration parameters:
      */
