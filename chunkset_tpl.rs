@@ -186,6 +186,8 @@ macro_rules! chunkset_tpl {
                         }
 
                         if (dist % 2) != 0 || dist == 6 {
+                            /* The permute tables only cover distances below the half chunk width */
+                            Assert!(dist < size_of::<halfchunk_t>(), c"half chunk magazine distance out of range");
                             let mut halfchunk_load: halfchunk_t = GET_HALFCHUNK_MAG(from, &mut chunk_mod, dist);
 
                             if len == size_of::<halfchunk_t>() {
@@ -203,7 +205,11 @@ macro_rules! chunkset_tpl {
                 /* Broadcast + chunk store beats memset on NEON/AVX2/AVX-512 */
                 match dist {
                     $($dist => $chunkmemset(from, &mut chunk_load),)*
-                    _ => chunk_load = GET_CHUNK_MAG(from, &mut chunk_mod, dist),
+                    _ => {
+                        /* The permute tables only cover distances below the chunk width */
+                        Assert!(dist < size_of::<chunk_t>(), c"chunk magazine distance out of range");
+                        chunk_load = GET_CHUNK_MAG(from, &mut chunk_mod, dist);
+                    }
                 }
 
                 if len <= size_of::<chunk_t>() {
