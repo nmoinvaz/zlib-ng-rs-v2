@@ -167,7 +167,12 @@ macro_rules! chunkset_tpl {
             if !HAVE_CHUNKMEMSET_1 && dist == 1 {
                 out.write_bytes(*from, len);
                 return out.add(len);
-            } else if dist >= len || dist >= size_of::<chunk_t>() {
+            }
+
+            /* A distance equal to sizeof(chunk_t) falls through to the broadcast path below instead
+             * of going to CHUNKCOPY. CHUNKCOPY would read its source one chunk behind the store it
+             * just issued, so every iteration waits on store to load forwarding. */
+            if dist >= len || dist > size_of::<chunk_t>() {
                 return $CHUNKCOPY(out, from, len);
             }
 
@@ -205,6 +210,8 @@ macro_rules! chunkset_tpl {
                 /* Broadcast + chunk store beats memset on NEON/AVX2/AVX-512 */
                 match dist {
                     $($dist => $chunkmemset(from, &mut chunk_load),)*
+                    /* A period of exactly one chunk needs no replication, so a plain load fills the magazine */
+                    _ if dist == size_of::<chunk_t>() => loadchunk(from, &mut chunk_load),
                     _ => {
                         /* The permute tables only cover distances below the chunk width */
                         Assert!(dist < size_of::<chunk_t>(), c"chunk magazine distance out of range");
