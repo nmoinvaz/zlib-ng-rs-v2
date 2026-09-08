@@ -300,7 +300,7 @@ macro_rules! inffast_tpl {
                                            so unroll and roundoff operations can write beyond `out+len` so long
                                            as they stay within 258 bytes of `out`.
                                         */
-                                        if LIKELY(dist >= len || dist as usize >= $CHUNKSIZE()) {
+                                        if LIKELY(dist >= len || dist as usize > $CHUNKSIZE()) {
                                             out = $CHUNKCOPY(out, out.wrapping_sub(dist as usize), len as usize);
                                         } else {
                                             out = $CHUNKMEMSET(out, out.wrapping_sub(dist as usize), len as usize);
