@@ -67,6 +67,7 @@ if(WITH_GTEST)
         test_deflate_quick_block_open.rs
         test_deflate_tune.rs
         test_dict.rs
+        test_dict_params.rs
         test_inflate_adler32.rs
         test_inflate_back.rs
         test_inflate_copy.rs

@@ -42,6 +42,7 @@ mod test_deflate_quick_bi_valid;
 mod test_deflate_quick_block_open;
 mod test_deflate_tune;
 mod test_dict;
+mod test_dict_params;
 mod test_gzio;
 mod test_inflate_adler32;
 mod test_inflate_back;

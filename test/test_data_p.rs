@@ -181,7 +181,7 @@ fn clamp_uint8_t(v: c_int) -> u8 {
 
 /* Pseudorandom incompressible bytes. Forces deflate into stored blocks, exercising
    the inflate literal-byte path with no chunk copies. */
-unsafe fn gen_random_data(bufsize: usize) -> *mut u8 {
+pub unsafe fn gen_random_data(bufsize: usize) -> *mut u8 {
     let buf = malloc(bufsize) as *mut u8;
     if buf.is_null() {
         return null_mut();
