@@ -30,7 +30,7 @@ impl png_decode_small {
         this.output_buf = gen_test_data(TEST_DATA_REALISTIC_RGB, num_pixels * 3);
         debug_assert!(!this.output_buf.is_null());
 
-        encode_png(this.output_buf, &mut this.encoded, 9, this.img_width, this.img_height);
+        encode_png(this.output_buf, &mut this.encoded, 9, PNG_FILTER_NONE, this.img_width, this.img_height);
         this
     }
 

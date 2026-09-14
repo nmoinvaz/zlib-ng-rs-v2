@@ -15,7 +15,8 @@ const PNG_COLOR_TYPE_RGB: c_int = 2;
 const PNG_INTERLACE_NONE: c_int = 0;
 const PNG_COMPRESSION_TYPE_DEFAULT: c_int = 0;
 const PNG_FILTER_TYPE_DEFAULT: c_int = 0;
-const PNG_FILTER_NONE: c_int = 0x08;
+pub const PNG_FILTER_NONE: c_int = 0x08;
+pub const PNG_ALL_FILTERS: c_int = 0xf8;
 
 #[link(name = "png")]
 unsafe extern "C" {
@@ -86,7 +87,7 @@ unsafe extern "C" fn png_write_cb(pngp: png_structp, data: png_bytep, len: usize
 }
 
 #[inline]
-pub unsafe fn encode_png(buf: png_bytep, outpng: *mut png_dat, comp_level: i32, width: u32, height: u32) {
+pub unsafe fn encode_png(buf: png_bytep, outpng: *mut png_dat, comp_level: i32, filters: i32, width: u32, height: u32) {
     let mut png: png_structp = png_create_write_struct(png_get_libpng_ver(null_mut()), null_mut(), null_mut(), null_mut());
 
     /* Most of this error handling is _likely_ not necessary. Likewise it's likely
@@ -111,7 +112,8 @@ pub unsafe fn encode_png(buf: png_bytep, outpng: *mut png_dat, comp_level: i32, 
                  PNG_INTERLACE_NONE, PNG_COMPRESSION_TYPE_DEFAULT,
                  PNG_FILTER_TYPE_DEFAULT);
     png_set_compression_level(png, comp_level);
-    png_set_filter(png, 0, PNG_FILTER_NONE);
+    /* libpng selects Z_FILTERED when any row filter is enabled, Z_DEFAULT_STRATEGY otherwise. */
+    png_set_filter(png, 0, filters);
 
     png_write_info(png, info);
     png_write_image(png, png_row_ptrs.as_mut_ptr());

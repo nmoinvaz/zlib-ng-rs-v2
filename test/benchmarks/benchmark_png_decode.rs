@@ -24,7 +24,7 @@ impl png_decode {
         /* First we need to author the png bytes to be decoded */
         for i in 0..10 {
             this.inpng[i] = png_dat { buf: null_mut(), len: 0, buf_rem: 0 };
-            encode_png(this.output_img_buf, &mut this.inpng[i], i as i32, IMWIDTH as u32, IMHEIGHT as u32);
+            encode_png(this.output_img_buf, &mut this.inpng[i], i as i32, PNG_FILTER_NONE, IMWIDTH as u32, IMHEIGHT as u32);
         }
         this
     }
