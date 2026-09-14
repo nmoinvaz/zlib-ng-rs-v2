@@ -85,8 +85,7 @@ pub enum codetype {
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-#[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("inflate_copyright")))]
-#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_inflate_copyright")))]
+#[used]
 pub static inflate_copyright: [u8; 47] = *b" inflate 1.3.1 Copyright 1995-2024 Mark Adler \0";
 /*
   If you use the zlib library in a product, an acknowledgment is welcome
