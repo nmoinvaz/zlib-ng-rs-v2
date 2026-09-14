@@ -947,7 +947,7 @@ unsafe fn compress_block(
                 bi_valid += nbits;
             } else {
                 let mut match_bits_len: u32 = 0;
-                let match_bits: u64 = zng_assemble_dist(s, ltree, dtree, lc as u32, dist, &mut match_bits_len);
+                let match_bits: u64 = zng_assemble_dist(ltree, dtree, lc as u32, dist, &mut match_bits_len);
 
                 send_bits_merge!(s, match_bits, match_bits_len, bi_buf, bi_valid);
             } /* literal or match pair ? */
