@@ -14,7 +14,7 @@ macro_rules! trace_bits {
 }
 #[cfg(feature = "zlib_debug")]
 macro_rules! trace_code {
-    ($s:expr, $c:expr) => {
+    ($c:expr) => {
         if z_verbose > 2 {
             eprint!("\ncd {:3} ", $c);
         }
@@ -26,7 +26,7 @@ macro_rules! trace_bits {
 }
 #[cfg(not(feature = "zlib_debug"))]
 macro_rules! trace_code {
-    ($s:expr, $c:expr) => {};
+    ($c:expr) => {};
 }
 pub(crate) use trace_bits;
 #[cfg(feature = "zlib_debug")]
@@ -93,7 +93,7 @@ pub(crate) use send_bits_flush;
 #[cfg(feature = "zlib_debug")]
 macro_rules! send_code {
     ($s:expr, $c:expr, $tree:expr, $bi_buf:expr, $bi_valid:expr) => {
-        $crate::trees_emit::trace_code!($s, $c);
+        $crate::trees_emit::trace_code!($c);
         send_bits!($s, (*$tree.add($c as usize)).fc.code, (*$tree.add($c as usize)).dl.len, $bi_buf, $bi_valid);
     };
 }
@@ -109,7 +109,7 @@ pub(crate) use send_code;
 #[cfg(feature = "zlib_debug")]
 macro_rules! send_code_merge {
     ($s:expr, $c:expr, $tree:expr, $bi_buf:expr, $bi_valid:expr) => {
-        $crate::trees_emit::trace_code!($s, $c);
+        $crate::trees_emit::trace_code!($c);
         $crate::trees_emit::send_bits_merge!($s, (*$tree.add($c as usize)).fc.code, (*$tree.add($c as usize)).dl.len, $bi_buf, $bi_valid);
     };
 }
@@ -162,7 +162,7 @@ pub unsafe fn zng_emit_lit(s: *mut deflate_state, ltree: *const ct_data, c: c_ui
  * a single bit string, at most 48 bits. Returns the bits, length via *bits_len.
  */
 #[inline(always)]
-pub unsafe fn zng_assemble_dist(s: *mut deflate_state, ltree: *const ct_data, dtree: *const ct_data, lc: u32, mut dist: u32, bits_len: &mut u32) -> u64 {
+pub unsafe fn zng_assemble_dist(ltree: *const ct_data, dtree: *const ct_data, lc: u32, mut dist: u32, bits_len: &mut u32) -> u64 {
     let mut match_bits: u64;
     let mut match_bits_len: u32;
     let mut mask_ext: u32;  // Contains both mask and extra, can safely be used directly as mask
@@ -175,7 +175,7 @@ pub unsafe fn zng_assemble_dist(s: *mut deflate_state, ltree: *const ct_data, dt
     code = zng_length_code[lc as usize];
     c = code as u32 + LITERALS as u32 + 1;
     Assert!(c < L_CODES as u32, c"bad l_code");
-    trace_code!(s, c);
+    trace_code!(c);
 
     /*    Send length code, len is the match length - STD_MIN_MATCH */
     match_bits = (*ltree.add(c as usize)).fc.code as u64;
@@ -193,7 +193,7 @@ pub unsafe fn zng_assemble_dist(s: *mut deflate_state, ltree: *const ct_data, dt
     dist -= 1; /* dist is now the match distance - 1 */
     code = d_code!(dist);
     Assert!((code as usize) < D_CODES, c"bad d_code");
-    trace_code!(s, code);
+    trace_code!(code);
 
     /*    Send distance code */
     match_bits |= ((*dtree.add(code as usize)).fc.code as u64) << match_bits_len;
@@ -207,7 +207,6 @@ pub unsafe fn zng_assemble_dist(s: *mut deflate_state, ltree: *const ct_data, dt
     match_bits |= ((dist & mask_ext) as u64) << match_bits_len;
     match_bits_len += extra;
 
-    Z_UNUSED!(s);
     *bits_len = match_bits_len;
     match_bits
 }
@@ -218,7 +217,7 @@ pub unsafe fn zng_assemble_dist(s: *mut deflate_state, ltree: *const ct_data, dt
 #[inline]
 pub unsafe fn zng_emit_dist(s: *mut deflate_state, ltree: *const ct_data, dtree: *const ct_data, lc: u32, dist: u32, bi_buf: &mut u64, bi_valid: &mut u32) -> u32 {
     let mut match_bits_len: u32 = 0;
-    let match_bits: u64 = zng_assemble_dist(s, ltree, dtree, lc, dist, &mut match_bits_len);
+    let match_bits: u64 = zng_assemble_dist(ltree, dtree, lc, dist, &mut match_bits_len);
 
     send_bits!(s, match_bits, match_bits_len, *bi_buf, *bi_valid);
 
