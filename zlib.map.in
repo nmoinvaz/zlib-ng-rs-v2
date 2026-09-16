@@ -7,7 +7,6 @@ ZLIB_1.2.0 {
     @ZLIB_SYMBOL_PREFIX@inflateBackInit_;
     @ZLIB_SYMBOL_PREFIX@inflateCopy;
   local:
-    @ZLIB_SYMBOL_PREFIX@inflate_copyright;
     _*;
 };
 
