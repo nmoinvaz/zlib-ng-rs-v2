@@ -185,8 +185,6 @@ macro_rules! deflate_medium_tpl {
             let current_match: &mut r#match = &mut matches.current_match;
             #[cfg($USE_FIZZLE)]
             let next_match: &mut r#match = &mut matches.next_match;
-            #[cfg($USE_FIZZLE)]
-            let window_end: u32 = (*s).window_size - MIN_LOOKAHEAD;
             let window: *mut c_uchar = (*s).window;
             let max_insert_count: u32 = (*s).max_insert_count();
             let max_dist: i32 = MAX_DIST!(s) as i32;
@@ -243,8 +241,11 @@ macro_rules! deflate_medium_tpl {
                         /* A max-length match cannot be extended by fizzle without truncating it,
                          * skip fizzle and instead check for continuation after emitting current match. */
                         next_match.match_length = 0;
-                    } else if LIKELY((*s).lookahead > MIN_LOOKAHEAD && (current_match.strstart + curr_match_len) < window_end) {
+                    } else if LIKELY(((*s).lookahead > MIN_LOOKAHEAD) &
+                                     ((current_match.strstart + curr_match_len) < (*s).fill_end)) {
                         /* now, look ahead one */
+                        /* Spelled without short-circuit so both loads issue before the compare, which keeps
+                         * the two tests fused into one branch. */
                         (*s).strstart = current_match.strstart + curr_match_len;
                         let hash_head: u32 = insert_knuth(s, window, (*s).strstart);
 
