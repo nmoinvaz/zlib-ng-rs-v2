@@ -345,8 +345,13 @@ pub struct deflate_state {
      * multiple of w_size so prev slots keep their positions.
      */
 
+    pub fill_end: u32,
+    /* Where a 2 * w_size buffer would end its data, minus MIN_LOOKAHEAD. Reads stop there so
+     * refills happen at the same positions as with a 2 * w_size buffer.
+     */
+
     /* Reserved for future use and alignment purposes */
-    pub reserved: [i32; 19],
+    pub reserved: [i32; 18],
 }
 
 impl deflate_state {
@@ -1963,6 +1968,7 @@ unsafe fn lm_set_level(s: *mut deflate_state, level: c_int) {
 unsafe fn lm_init(s: *mut deflate_state) {
     (*s).window_size = W_BUF_SIZE!((*s).w_size);
     (*s).slide_len = 0;
+    (*s).fill_end = 2 * (*s).w_size - MIN_LOOKAHEAD;
 
     if !HASHLESS!((*s).level, (*s).strategy) {
         CLEAR_HASH!(s);
@@ -2003,12 +2009,15 @@ pub unsafe fn fill_window(s: *mut deflate_state) {
     Assert!((*s).lookahead < MIN_LOOKAHEAD, c"already enough lookahead");
 
     loop {
-        more = (*s).window_size - (*s).lookahead - (*s).strstart;
-
         /* If the window buffer is almost full and there is insufficient lookahead,
          * move the live data down to make room at the end of the buffer.
          */
-        if (*s).strstart >= (*s).window_size - MIN_LOOKAHEAD {
+        /* Advance the data end the way a 2 * w_size buffer slides, so refills land on the same
+         * positions. */
+        if (*s).strstart >= (*s).fill_end {
+            (*s).fill_end += (*s).w_size;
+        }
+        if (*s).fill_end > (*s).window_size - MIN_LOOKAHEAD {
             /* Slide as far as possible while keeping MAX_DIST bytes of history.
              * The slide is a multiple of w_size so prev slots keep their positions. */
             let slide_len: u32 = ((*s).strstart - MAX_DIST!(s)) & !W_MASK!(s);
@@ -2022,6 +2031,7 @@ pub unsafe fn fill_window(s: *mut deflate_state) {
             (*s).strstart -= slide_len; /* we now have strstart >= MAX_DIST */
 
             (*s).block_start -= slide_len as c_int;
+            (*s).fill_end -= slide_len;
             if (*s).insert > (*s).strstart {
                 (*s).insert = (*s).strstart;
             }
@@ -2035,21 +2045,17 @@ pub unsafe fn fill_window(s: *mut deflate_state) {
                     FUNCTABLE_CALL!(slide_hash)(s);
                 }
             }
-            more += slide_len;
         }
         if (*strm).avail_in == 0 {
             break;
         }
 
-        /* If there was no sliding:
-         *    strstart <= window_size - MIN_LOOKAHEAD - 1 &&
-         *    lookahead <= MIN_LOOKAHEAD - 1 &&
-         *    more == window_size - lookahead - strstart
-         * => more >= window_size - (MIN_LOOKAHEAD - 1) - (window_size - MIN_LOOKAHEAD - 1)
+        /* Reads stop where a 2 * w_size buffer would end its data:
+         *    strstart <= fill_end - 1 && lookahead <= MIN_LOOKAHEAD - 1 &&
+         *    more == fill_end + MIN_LOOKAHEAD - lookahead - strstart
          * => more >= 2
-         * If there was sliding, more increased by at least w_size.
-         * So in all cases, more >= 2.
          */
+        more = (*s).fill_end + MIN_LOOKAHEAD - (*s).lookahead - (*s).strstart;
         Assert!(more >= 2, c"more < 2");
 
         n = read_buf(
@@ -2123,8 +2129,7 @@ pub unsafe fn fill_window(s: *mut deflate_state) {
         }
     }
 
-    Assert!((*s).strstart <= (*s).window_size - MIN_LOOKAHEAD,
-            c"not enough room for search");
+    Assert!((*s).strstart <= (*s).fill_end, c"not enough room for search");
 }
 
 /* =========================================================================
