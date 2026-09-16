@@ -259,6 +259,8 @@ unsafe fn gz_write(state: *mut gz_state, mut buf: *const c_void, mut len: usize)
             (*state).x.pos += n as z_off64_t;
             len -= n as usize;
             if ret == -1 {
+                (*state).strm.avail_in = 0;
+                (*state).strm.next_in = (*state).r#in;
                 return if (*state).again != 0 { put - len } else { 0 };
             }
             if len == 0 {
