@@ -139,7 +139,7 @@ macro_rules! match_tpl {
                 mbase_start = mbase_start.wrapping_sub(match_offset as usize);
                 mbase_end = mbase_end.wrapping_sub(match_offset as usize);
             }
-            Assert!(strstart <= (*s).window_size - MIN_LOOKAHEAD, c"need lookahead");
+            Assert!(strstart <= (*s).fill_end, c"need lookahead");
             loop {
                 if UNLIKELY(cur_match >= strstart) {
                     break;
