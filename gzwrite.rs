@@ -449,7 +449,7 @@ unsafe fn gz_vacate(state: *mut gz_state) -> c_int {
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_gzvprintf")))]
 pub unsafe extern "C" fn gzvprintf(file: gzFile, format: *const c_char, va: VaList) -> c_int {
     let len: c_int;
-    let ret: c_int;
+    let mut ret: c_int;
     let next: *mut c_char;
     let state: *mut gz_state;
     let strm: *mut z_stream;
@@ -515,7 +515,16 @@ pub unsafe extern "C" fn gzvprintf(file: gzFile, format: *const c_char, va: VaLi
     (*state).x.pos += len as z_off64_t;
 
     /* write out buffer if more than half is occupied */
-    let _ = gz_vacate(state);
+    ret = gz_vacate(state);
+    if ret != 0 {
+        /* discard unwritten formatted output */
+        (*strm).avail_in -= len as c_uint;
+        (*state).x.pos -= len as z_off64_t;
+        if (*state).again != 0 {
+            gz_error(state, Z_BUF_ERROR, c"stalled write on gzprintf".as_ptr());
+        }
+        return (*state).err;
+    }
     if (*state).err != 0 && (*state).again == 0 {
         return (*state).err;
     }

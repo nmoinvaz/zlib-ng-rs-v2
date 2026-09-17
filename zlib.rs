@@ -1536,7 +1536,7 @@ pub use gzwrite::gzprintf;
    This can be determined using zlibCompileFlags().
 
      If a Z_BUF_ERROR is returned, then nothing was written due to a stall on
-   the non-blocking write destination.
+   the non-blocking write destination. The operation can be retried.
 */
 
 #[cfg(feature = "with_gzfileop")]
