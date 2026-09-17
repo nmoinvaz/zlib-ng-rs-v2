@@ -167,6 +167,13 @@ pub const EAGAIN: c_int = if cfg!(target_os = "emscripten") {
 };
 pub const EWOULDBLOCK: c_int = if cfg!(windows) { 140 } else { EAGAIN };
 
+macro_rules! BLOCKED {
+    ($e:expr) => {
+        $e == EAGAIN || $e == EWOULDBLOCK
+    };
+}
+pub(crate) use BLOCKED;
+
 /* get errno and strerror definition */
 #[cfg(not(feature = "no_strerror"))]
 pub unsafe fn zstrerror() -> *mut c_char {
