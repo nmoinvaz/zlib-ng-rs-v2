@@ -56,7 +56,7 @@ unsafe fn gz_load(state: *mut gz_state, buf: *mut c_uchar, len: c_uint, have: *m
         }
     }
     if ret < 0 {
-        if *errno() == EAGAIN || *errno() == EWOULDBLOCK {
+        if BLOCKED!(*errno()) {
             (*state).again = 1;
             if *have != 0 {
                 return 0;

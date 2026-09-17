@@ -67,7 +67,7 @@ unsafe fn gz_comp(state: *mut gz_state, flush: c_int) -> c_int {
             (*state).again = 0;
             got = write((*state).fd, (*strm).next_in as *const c_void, (*strm).avail_in as usize);
             if got < 0 {
-                if *errno() == EAGAIN || *errno() == EWOULDBLOCK {
+                if BLOCKED!(*errno()) {
                     (*state).again = 1;
                 }
                 gz_error(state, Z_ERRNO, zstrerror());
@@ -103,7 +103,7 @@ unsafe fn gz_comp(state: *mut gz_state, flush: c_int) -> c_int {
                 got = write((*state).fd, (*state).x.next as *const c_void,
                             (*strm).next_out.offset_from((*state).x.next) as c_uint as usize);
                 if got < 0 {
-                    if *errno() == EAGAIN || *errno() == EWOULDBLOCK {
+                    if BLOCKED!(*errno()) {
                         (*state).again = 1;
                     }
                     gz_error(state, Z_ERRNO, zstrerror());
