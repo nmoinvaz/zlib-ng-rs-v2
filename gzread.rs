@@ -460,7 +460,9 @@ pub unsafe extern "C" fn gzread(file: gzFile, buf: *mut c_void, mut len: c_uint)
     if (*state).err != Z_OK && (*state).err != Z_BUF_ERROR && (*state).again == 0 {
         return -1;
     }
-    gz_error(state, Z_OK, null());
+    if (*state).again != 0 {
+        gz_error(state, Z_OK, null());
+    }
 
     /* since an int is returned, make sure len fits in one, otherwise return
        with an error (this avoids a flaw in the interface) */
@@ -515,7 +517,9 @@ pub unsafe extern "C" fn gzfread(buf: *mut c_void, size: usize, nitems: usize, f
     if (*state).err != Z_OK && (*state).err != Z_BUF_ERROR && (*state).again == 0 {
         return 0;
     }
-    gz_error(state, Z_OK, null());
+    if (*state).again != 0 {
+        gz_error(state, Z_OK, null());
+    }
 
     /* compute bytes to read -- error on overflow */
     if size != 0 && usize::MAX / size < nitems {
@@ -548,7 +552,9 @@ pub unsafe extern "C" fn gzgetc(file: gzFile) -> c_int {
     if (*state).err != Z_OK && (*state).err != Z_BUF_ERROR && (*state).again == 0 {
         return -1;
     }
-    gz_error(state, Z_OK, null());
+    if (*state).again != 0 {
+        gz_error(state, Z_OK, null());
+    }
 
     /* try output buffer (no need to check for skip request) */
     if (*state).x.have != 0 {
@@ -592,7 +598,9 @@ pub unsafe extern "C" fn gzungetc(c: c_int, file: gzFile) -> c_int {
     if (*state).err != Z_OK && (*state).err != Z_BUF_ERROR && (*state).again == 0 {
         return -1;
     }
-    gz_error(state, Z_OK, null());
+    if (*state).again != 0 {
+        gz_error(state, Z_OK, null());
+    }
 
     /* process a skip request */
     if (*state).skip != 0 && gz_skip(state) == -1 {
@@ -664,7 +672,9 @@ pub unsafe extern "C" fn gzgets(file: gzFile, mut buf: *mut c_char, len: c_int) 
     if (*state).err != Z_OK && (*state).err != Z_BUF_ERROR && (*state).again == 0 {
         return null_mut();
     }
-    gz_error(state, Z_OK, null());
+    if (*state).again != 0 {
+        gz_error(state, Z_OK, null());
+    }
 
     /* process a skip request */
     if (*state).skip != 0 && gz_skip(state) == -1 {
