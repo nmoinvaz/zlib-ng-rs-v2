@@ -326,6 +326,9 @@ unsafe fn gz_skip(state: *mut gz_state) -> c_int {
             (*state).skip -= n as z_off64_t;
         } else if (*state).eof != 0 && (*state).strm.avail_in == 0 {
             /* output buffer empty -- return if we're at the end of the input */
+            if (*state).how == GZIP && (*state).err == Z_OK {
+                gz_error(state, Z_BUF_ERROR, c"unexpected end of file".as_ptr());
+            }
             break;
         } else {
             /* need more data to skip -- load up output buffer */
@@ -388,6 +391,9 @@ unsafe fn gz_read(state: *mut gz_state, mut buf: *mut c_void, mut len: usize) ->
 
         /* output buffer empty -- return if we're at the end of the input */
         else if (*state).eof != 0 && (*state).strm.avail_in == 0 {
+            if (*state).how == GZIP && (*state).err == Z_OK {
+                gz_error(state, Z_BUF_ERROR, c"unexpected end of file".as_ptr());
+            }
             break;
         }
 
