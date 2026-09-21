@@ -304,6 +304,8 @@ pub struct deflate_state {
     pub l_buf: *mut c_uchar, /* buffer for literals/lengths */
     #[cfg(not(feature = "lit_mem"))]
     pub sym_buf: *mut c_uchar, /* buffer for distances and literals/lengths */
+    #[cfg(not(feature = "lit_mem"))]
+    pub lit_mem_pad: *mut c_void, /* unused, pads this branch out to the lit_mem one */
 
     pub sym_next: c_uint,      /* running index in symbol buffer */
     pub sym_end: c_uint,       /* symbol table full when sym_next reaches this */
