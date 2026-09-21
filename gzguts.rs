@@ -128,13 +128,6 @@ pub const F_SETFL: c_int = 4;
 pub const EAGAIN: c_int = if cfg!(any(target_os = "linux", target_os = "android", windows)) { 11 } else { 35 };
 pub const EWOULDBLOCK: c_int = if cfg!(windows) { 140 } else { EAGAIN };
 
-macro_rules! BLOCKED {
-    ($e:expr) => {
-        $e == EAGAIN || $e == EWOULDBLOCK
-    };
-}
-pub(crate) use BLOCKED;
-
 /* get errno and strerror definition */
 #[cfg(not(feature = "no_strerror"))]
 pub unsafe fn zstrerror() -> *mut c_char {
@@ -144,6 +137,13 @@ pub unsafe fn zstrerror() -> *mut c_char {
 pub unsafe fn zstrerror() -> *mut c_char {
     c"stdio error (consult errno)".as_ptr().cast_mut()
 }
+
+macro_rules! BLOCKED {
+    ($e:expr) => {
+        $e == EAGAIN || $e == EWOULDBLOCK
+    };
+}
+pub(crate) use BLOCKED;
 
 /* default memLevel */
 pub const DEF_MEM_LEVEL: c_int = if MAX_MEM_LEVEL >= 8 { 8 } else { MAX_MEM_LEVEL };
