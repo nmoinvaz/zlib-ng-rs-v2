@@ -167,13 +167,6 @@ pub const EAGAIN: c_int = if cfg!(target_os = "emscripten") {
 };
 pub const EWOULDBLOCK: c_int = if cfg!(windows) { 140 } else { EAGAIN };
 
-macro_rules! BLOCKED {
-    ($e:expr) => {
-        $e == EAGAIN || $e == EWOULDBLOCK
-    };
-}
-pub(crate) use BLOCKED;
-
 /* get errno and strerror definition */
 #[cfg(not(feature = "no_strerror"))]
 pub unsafe fn zstrerror() -> *mut c_char {
@@ -183,6 +176,13 @@ pub unsafe fn zstrerror() -> *mut c_char {
 pub unsafe fn zstrerror() -> *mut c_char {
     c"stdio error (consult errno)".as_ptr().cast_mut()
 }
+
+macro_rules! BLOCKED {
+    ($e:expr) => {
+        $e == EAGAIN || $e == EWOULDBLOCK
+    };
+}
+pub(crate) use BLOCKED;
 
 /* default memLevel */
 pub const DEF_MEM_LEVEL: c_int = if MAX_MEM_LEVEL >= 8 { 8 } else { MAX_MEM_LEVEL };
