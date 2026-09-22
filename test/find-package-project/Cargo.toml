@@ -1,0 +1,15 @@
+[package]
+name = "zlib-ng-find-package-test"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[[bin]]
+name = "app"
+path = "main.rs"
+
+[features]
+consumer_zlib_compat = ["zlib/zlib_compat"]
+
+[dependencies]
+zlib = { path = "../.." }
