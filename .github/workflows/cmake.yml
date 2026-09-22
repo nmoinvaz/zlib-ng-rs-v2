@@ -674,6 +674,15 @@ jobs:
             cxx-compiler: g++
             cmake-args: -G Ninja
 
+          - name: Windows GCC Debug
+            os: windows-latest
+            rust-host: x86_64-pc-windows-gnu
+            compiler: gcc
+            cxx-compiler: g++
+            cmake-args: -G Ninja
+            build-config: Debug
+            # Coverage disabled due to gcov bug
+
           - name: Windows GCC Native Instructions (AVX)
             os: windows-2022
             rust-host: x86_64-pc-windows-gnu
