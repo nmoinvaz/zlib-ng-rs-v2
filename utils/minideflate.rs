@@ -5,7 +5,7 @@
 
 use std::env::args_os;
 use std::ffi::{OsString, c_int};
-use std::fs::{File, OpenOptions, remove_file};
+use std::fs::{File, remove_file};
 use std::io::{Read, Write, stdin, stdout};
 use std::mem::zeroed;
 use std::process::exit;
@@ -340,7 +340,7 @@ fn main() {
     set_binary_mode(1);
 
     if i != argv.len() {
-        match OpenOptions::new().read(true).write(true).open(&argv[i]) {
+        match File::open(&argv[i]) {
             Ok(file) => fin = Box::new(file),
             Err(_) => {
                 eprintln!("Failed to open file: {}", argv[i].to_string_lossy());
