@@ -758,7 +758,7 @@ pub unsafe extern "C" fn gzgets(file: gzFile, mut buf: *mut c_char, len: c_int) 
     /* append a terminating zero to the string (we don't check for a zero in
        the contents, let the user worry about that) -- return the terminated
        string, or if nothing was read, NULL */
-    if buf == str {
+    if buf == str && len > 1 {
         return null_mut();
     }
     *buf = 0;
