@@ -104,6 +104,11 @@ name = "makecrct"
 path = "utils/makecrct.rs"
 test = false
 
+[[bin]]
+name = "zran"
+path = "utils/zran.rs"
+test = false
+
 [[test]]
 name = "gtest_zlib"
 path = "test/test_main.rs"
