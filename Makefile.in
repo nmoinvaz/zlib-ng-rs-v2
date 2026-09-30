@@ -221,7 +221,7 @@ SRCS = $(addprefix $(SRCDIR)/, \
 
 all: static shared
 
-static: example$(EXE) minigzip$(EXE) makefixed$(EXE) maketrees$(EXE) makecrct$(EXE)
+static: example$(EXE) minigzip$(EXE) makefixed$(EXE) maketrees$(EXE) makecrct$(EXE) zran$(EXE)
 
 shared: $(SHAREDTARGET)
 
@@ -299,6 +299,13 @@ ifneq ($(STRIP),)
 	$(STRIP) $@
 endif
 
+zran$(EXE): $(SRCDIR)/utils/zran.rs $(STATICLIB)
+	$(CARGO) build $(CARGOFLAGS) --bin zran
+	cp $(TARGET)/$@ $@
+ifneq ($(STRIP),)
+	$(STRIP) $@
+endif
+
 install-shared: $(SHAREDTARGET)
 ifneq ($(SHAREDTARGET),)
 	-@if [ ! -d $(DESTDIR)$(sharedlibdir) ]; then mkdir -p $(DESTDIR)$(sharedlibdir); fi
@@ -353,7 +360,7 @@ clean:
 	$(CARGO) clean --manifest-path $(SRCDIR)/Cargo.toml --target-dir target
 	rm -f *~ \
 	   example$(EXE) minigzip$(EXE) \
-	   infcover makefixed$(EXE) maketrees$(EXE) makecrct$(EXE) \
+	   infcover makefixed$(EXE) maketrees$(EXE) makecrct$(EXE) zran$(EXE) \
 	   $(STATICLIB) $(IMPORTLIB) $(SHAREDLIB) $(SHAREDLIBV) $(SHAREDLIBM) \
 	   foo.gz so_locations \
 	   maketree
