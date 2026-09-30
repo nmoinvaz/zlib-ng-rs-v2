@@ -35,7 +35,13 @@ target_link_libraries(makecrct zlibcrate)
 configure_util_executable(makecrct)
 set(MAKECRCT_COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:makecrct> PARENT_SCOPE)
 
-# Install minigzip and minideflate
+# zran
+add_executable(zran zran.rs)
+configure_util_executable(zran)
+target_link_libraries(zran zlibcrate)
+set(ZRAN_COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:zran> PARENT_SCOPE)
+
+# Install minigzip, minideflate and zran
 if(INSTALL_UTILS)
-    install(TARGETS minigzip minideflate RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
+    install(TARGETS minigzip minideflate zran RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
 endif()
