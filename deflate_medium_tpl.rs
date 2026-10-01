@@ -107,8 +107,8 @@ macro_rules! deflate_medium_tpl {
             // Protect next->strstart from moving past maximum distance
             let max_steps_to_limit: i32 = next.strstart as i32 - limit;
 
-            // Protect next->match_length from exceeding 256
-            let max_growth_allowed: i32 = 256 - next.match_length as i32;
+            // Protect next->match_length from exceeding STD_MAX_MATCH
+            let max_growth_allowed: i32 = STD_MAX_MATCH as i32 - next.match_length as i32;
 
             // Protect next->match_start from going too far back
             let max_steps_to_history: i32 = next.match_start as i32 - 1;
