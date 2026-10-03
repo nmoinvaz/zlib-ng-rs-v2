@@ -247,8 +247,8 @@ unsafe fn build_tree(
     let mut leaves: [u32; L_CODES + 1] = [0; L_CODES + 1];  /* packed leaf entries, sorted by frequency */
     let mut scratch: [u32; L_CODES + 1] = [0; L_CODES + 1]; /* radix buffer, then FIFO of created internal nodes */
     let (leaves, scratch): (*mut u32, *mut u32) = (leaves.as_mut_ptr(), scratch.as_mut_ptr());
-    let mut sorted: *mut u32 = leaves;
-    let mut internals: *mut u32 = scratch;
+    let mut sorted: *mut u32 = leaves;     /* sorted leaves, in scratch after a single pass */
+    let mut internals: *mut u32 = scratch; /* internal node FIFO, in whichever buffer is free */
     let mut order: [c_int; HEAP_SIZE] = [0; HEAP_SIZE]; /* tree nodes in merge order, filled from the top down */
     let mut count_lo: [u16; 257] = [0; 257]; /* histogram of the low frequency byte, at offset +1 */
     let mut count_hi: [u16; 257] = [0; 257]; /* histogram of the high frequency byte, at offset +1 */
@@ -307,6 +307,7 @@ unsafe fn build_tree(
         sorted = scratch;
         internals = leaves;
     } else {
+        /* Sort by the low then high frequency byte, ending back in leaves. */
         pq_radix_pass(leaves, scratch, nleaves, PQ_NODE_BITS, &mut count_lo);
         pq_radix_pass(scratch, leaves, nleaves, PQ_NODE_BITS + 8, &mut count_hi);
     }
