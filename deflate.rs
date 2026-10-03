@@ -271,6 +271,8 @@ pub struct deflate_state {
     pub bi_valid: i32,          /* Number of valid bits in bi_buf.
                                  * All bits above the last valid bit are always zero. */
 
+    pub padding: [i32; 2],      /* Keeps Cacheline 3 aligned */
+
                 /* used by trees.rs: */
     pub lit_bufsize: c_uint,
     /* Size of match buffer for literals/lengths.  There are 4 reasons for
@@ -339,7 +341,7 @@ pub struct deflate_state {
     pub insert_batch: insert_batch_func,
 
     /* Reserved for future use and alignment purposes */
-    pub reserved: [i32; 19],
+    pub reserved: [i32; 20],
 }
 
 impl deflate_state {
