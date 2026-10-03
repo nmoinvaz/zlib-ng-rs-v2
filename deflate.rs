@@ -316,6 +316,9 @@ pub struct deflate_state {
     pub bl_count: [u16; MAX_BITS + 1],
     /* number of codes at each bit length for an optimal tree */
 
+    pub pq_leaves: [u32; L_CODES + 1],  /* build_tree() packed leaf entries */
+    pub pq_scratch: [u32; L_CODES + 1], /* build_tree() radix buffer and internal node FIFO */
+
     pub dyn_ltree: [ct_data; HEAP_SIZE],       /* literal and length tree */
     pub dyn_dtree: [ct_data; 2 * D_CODES + 1], /* distance tree */
     pub bl_tree: [ct_data; 2 * BL_CODES + 1],  /* Huffman tree for bit lengths */

@@ -243,13 +243,12 @@ unsafe fn build_tree(
     let mut node: c_int;          /* new node being created */
     let mut nleaves: c_int = 0;
     let (mut li, mut ihead, mut itail): (c_int, c_int, c_int) = (0, 0, 0); /* queue positions for leaves and internal nodes */
-    let mut leaves: [u32; L_CODES + 1] = [0; L_CODES + 1];  /* packed leaf entries, sorted by frequency */
-    let mut scratch: [u32; L_CODES + 1] = [0; L_CODES + 1]; /* radix buffer, then FIFO of created internal nodes */
-    let (leaves, scratch): (*mut u32, *mut u32) = (leaves.as_mut_ptr(), scratch.as_mut_ptr());
-    let mut sorted: *mut u32 = leaves;     /* sorted leaves, in scratch after a single pass */
-    let mut internals: *mut u32 = scratch; /* internal node FIFO, in whichever buffer is free */
-    let mut count_lo: [u16; 257] = [0; 257]; /* histogram of the low frequency byte, at offset +1 */
-    let mut count_hi: [u16; 257] = [0; 257]; /* histogram of the high frequency byte, at offset +1 */
+    let leaves: *mut u32 = (*s).pq_leaves.as_mut_ptr();   /* packed leaf entries, sorted by frequency */
+    let scratch: *mut u32 = (*s).pq_scratch.as_mut_ptr(); /* radix buffer, then FIFO of created internal nodes */
+    let mut sorted: *mut u32 = leaves;                    /* sorted leaves, in scratch after a single pass */
+    let mut internals: *mut u32 = scratch;                /* internal node FIFO, in whichever buffer is free */
+    let mut count_lo: [u16; 257] = [0; 257];              /* histogram of the low frequency byte, at offset +1 */
+    let mut count_hi: [u16; 257] = [0; 257];              /* histogram of the high frequency byte, at offset +1 */
 
     for n in 0..elems {
         let freq: u16 = (*tree.add(n as usize)).fc.freq;
