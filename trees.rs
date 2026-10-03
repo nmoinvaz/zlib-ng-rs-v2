@@ -242,14 +242,12 @@ unsafe fn build_tree(
     let mut max_code: c_int = -1; /* largest code with non zero frequency */
     let mut node: c_int;          /* new node being created */
     let mut nleaves: c_int = 0;
-    let mut order_max: c_int = HEAP_SIZE as c_int;
     let (mut li, mut ihead, mut itail): (c_int, c_int, c_int) = (0, 0, 0); /* queue positions for leaves and internal nodes */
     let mut leaves: [u32; L_CODES + 1] = [0; L_CODES + 1];  /* packed leaf entries, sorted by frequency */
     let mut scratch: [u32; L_CODES + 1] = [0; L_CODES + 1]; /* radix buffer, then FIFO of created internal nodes */
     let (leaves, scratch): (*mut u32, *mut u32) = (leaves.as_mut_ptr(), scratch.as_mut_ptr());
     let mut sorted: *mut u32 = leaves;     /* sorted leaves, in scratch after a single pass */
     let mut internals: *mut u32 = scratch; /* internal node FIFO, in whichever buffer is free */
-    let mut order: [c_int; HEAP_SIZE] = [0; HEAP_SIZE]; /* tree nodes in merge order, filled from the top down */
     let mut count_lo: [u16; 257] = [0; 257]; /* histogram of the low frequency byte, at offset +1 */
     let mut count_hi: [u16; 257] = [0; 257]; /* histogram of the high frequency byte, at offset +1 */
 
@@ -324,11 +322,6 @@ unsafe fn build_tree(
         n = pq_node(en);
         m = pq_node(em);
 
-        order_max -= 1;
-        order[order_max as usize] = n; /* keep the nodes sorted by frequency */
-        order_max -= 1;
-        order[order_max as usize] = m;
-
         /* Create a new node father of n and m. Freq wraps the same way the uint16_t
          * state field did. */
         let f: u16 = (pq_freq(en) + pq_freq(em)) as u16;
@@ -350,13 +343,10 @@ unsafe fn build_tree(
         node += 1;
     }
 
-    order_max -= 1;
-    order[order_max as usize] = node - 1; /* the last created node is the root */
-
     /* At this point, the fields freq and dad are set. We can now
      * generate the bit lengths.
      */
-    gen_bitlen(s, desc, order.as_ptr(), order_max);
+    gen_bitlen(s, desc, sorted, nleaves, node - 1);
 
     /* The field len is now set, we can generate the bit codes */
     gen_codes(tree, max_code, &raw mut (*s).bl_count as *mut u16);
@@ -365,8 +355,8 @@ unsafe fn build_tree(
 /* ===========================================================================
  * Compute the optimal bit lengths for a tree and update the total bit length
  * for the current block.
- * IN assertion: the fields freq and dad are set, order[order_max] and
- *    above are the tree nodes sorted by increasing frequency.
+ * IN assertion: the fields freq and dad are set, sorted holds the leaves by
+ *    increasing frequency, and root is the last created node.
  * OUT assertions: the field len is set to the optimal bit length, the
  *     array bl_count contains the frequencies for each bit length.
  *     The length opt_len is updated; static_len is also updated if stree is
@@ -375,16 +365,17 @@ unsafe fn build_tree(
 unsafe fn gen_bitlen(
     s: *mut deflate_state,
     desc: *mut tree_desc, /* the tree descriptor */
-    order: *const c_int,
-    order_max: c_int,
+    sorted: *const u32,
+    nleaves: c_int,
+    root: c_int,
 ) {
     let tree: *mut ct_data = (*desc).dyn_tree;
-    let max_code: c_int = (*desc).max_code;
+    let elems: c_int = (*(*desc).stat_desc).elems;
     let stree: *const ct_data = (*(*desc).stat_desc).static_tree;
     let extra: *const c_int = (*(*desc).stat_desc).extra_bits;
     let base: c_int = (*(*desc).stat_desc).extra_base;
     let max_length: c_uint = (*(*desc).stat_desc).max_length;
-    let mut h: c_int;            /* heap index */
+    let mut i: usize;            /* index into sorted */
     let (mut n, mut m): (c_int, c_int); /* iterate over the tree elements */
     let mut bits: c_uint;        /* bit length */
     let mut xbits: c_int;        /* extra bits */
@@ -398,12 +389,11 @@ unsafe fn gen_bitlen(
     /* In a first pass, compute the optimal bit lengths (which may
      * overflow in the case of the bit length tree).
      */
-    (*tree.add(*order.add(order_max as usize) as usize)).dl.len = 0; /* root of the tree */
+    (*tree.add(root as usize)).dl.len = 0; /* root of the tree */
 
-    h = order_max + 1;
-    while h < HEAP_SIZE as c_int {
-        n = *order.add(h as usize);
-        h += 1;
+    /* Dads are created after their sons, so a descending walk visits each dad first */
+    n = root - 1;
+    while n >= elems {
         bits = (*tree.add((*tree.add(n as usize)).dl.dad as usize)).dl.len as c_uint + 1;
         if bits > max_length {
             bits = max_length;
@@ -411,10 +401,17 @@ unsafe fn gen_bitlen(
         }
         (*tree.add(n as usize)).dl.len = bits as u16;
         /* We overwrite tree[n].Dad which is no longer needed */
+        n -= 1;
+    }
 
-        if n > max_code {
-            continue; /* not a leaf node */
+    for i in 0..nleaves as usize {
+        n = pq_node(*sorted.add(i));
+        bits = (*tree.add((*tree.add(n as usize)).dl.dad as usize)).dl.len as c_uint + 1;
+        if bits > max_length {
+            bits = max_length;
+            overflow += 1;
         }
+        (*tree.add(n as usize)).dl.len = bits as u16;
 
         (*s).bl_count[bits as usize] += 1;
         xbits = 0;
@@ -454,19 +451,16 @@ unsafe fn gen_bitlen(
     }
 
     /* Now recompute all bit lengths, scanning in increasing frequency.
-     * h is still equal to HEAP_SIZE. (It is simpler to reconstruct all
-     * lengths instead of fixing only the wrong ones. This idea is taken
-     * from 'ar' written by Haruhiko Okumura.)
+     * (It is simpler to reconstruct all lengths instead of fixing only
+     * the wrong ones. This idea is taken from 'ar' written by Haruhiko Okumura.)
      */
+    i = 0;
     bits = max_length;
     while bits != 0 {
         n = (*s).bl_count[bits as usize] as c_int;
         while n != 0 {
-            h -= 1;
-            m = *order.add(h as usize);
-            if m > max_code {
-                continue;
-            }
+            m = pq_node(*sorted.add(i));
+            i += 1;
             if (*tree.add(m as usize)).dl.len as c_uint != bits {
                 Tracev!("code {} bits {}->{}\n", m, (*tree.add(m as usize)).dl.len, bits);
                 (*s).opt_len = (*s).opt_len.wrapping_add((bits * (*tree.add(m as usize)).fc.freq as c_uint) as c_uint);
