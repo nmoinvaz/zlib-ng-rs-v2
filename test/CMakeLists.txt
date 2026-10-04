@@ -57,6 +57,8 @@ if(WITH_GTEST)
         test_deflate_bound.rs
         test_deflate_copy.rs
         test_deflate_dict.rs
+        test_deflate_gh_361.rs
+        test_deflate_gh_364.rs
         test_deflate_hash_head_0.rs
         test_deflate_header.rs
         test_deflate.rs
@@ -65,6 +67,7 @@ if(WITH_GTEST)
         test_deflate_prime.rs
         test_deflate_quick_bi_valid.rs
         test_deflate_quick_block_open.rs
+        test_deflate_quick_gh_382.rs
         test_deflate_tune.rs
         test_dict.rs
         test_dict_params.rs
@@ -72,6 +75,7 @@ if(WITH_GTEST)
         test_inflate_back.rs
         test_inflate_copy.rs
         test_inflate_cve.rs
+        test_inflate_gh_1600.rs
         test_raw.rs
         test_small_window.rs
         )
