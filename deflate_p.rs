@@ -235,7 +235,12 @@ macro_rules! FLUSH_BLOCK {
     ($s:expr, $window:expr, $last:expr) => {
         FLUSH_BLOCK_ONLY!($s, $window, $last);
         if (*(*$s).strm).avail_out == 0 {
-            return if $last { finish_started } else { need_more };
+            if !$last {
+                return need_more;
+            }
+            if (*$s).pending != 0 || (*$s).wrap != 0 {
+                return finish_started;
+            }
         }
     };
 }
