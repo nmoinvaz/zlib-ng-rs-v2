@@ -1,0 +1,112 @@
+/* test_inflate_cve.rs - Test inflate() rejects the malformed gzip streams from past CVEs */
+
+use std::ffi::c_int;
+use std::mem::zeroed;
+use std::ptr::copy_nonoverlapping;
+use z::zconf::MAX_WBITS;
+use z::zlib::*;
+
+/* CVE-2002-0059 - inflateEnd to release memory more than once */
+static cve_2002_0059_head: [u8; 29] = [
+    0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x03, 0xed, 0xd0, 0x21, 0x01, 0x00, 0x00,
+    0x00, 0x10, 0xa0, 0xee, 0x1b, 0xff, 0x9f, 0x73, 0x84, 0x15, 0x26, 0xd0, 0x62,
+];
+/* The body of the stream is the same 9 bytes repeated */
+static cve_2002_0059_body: [u8; 9] = [
+    0xc0, 0x80, 0x01, 0x03, 0x06, 0x0c, 0x18, 0x30, 0x60,
+];
+const CVE_2002_0059_BODY_COUNT: usize = 507;
+static cve_2002_0059_tail: [u8; 18] = [
+    0xc0, 0x80, 0x01, 0x03, 0x06, 0x0c, 0x18, 0xf8, 0x06, 0x32, 0xfb, 0xd0, 0xb3, 0x1b, 0x01, 0x00,
+    0x10, 0x00,
+];
+
+/* CVE-2004-0797 - Error handling in inflate and inflateBack causes crash */
+static cve_2004_0797: [u8; 52] = [
+    0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x03, 0xed, 0xd0, 0x21, 0x01, 0x00, 0x06,
+    0x0c, 0x18, 0x30, 0x60, 0xc0, 0x80, 0x01, 0x03, 0x08, 0x0c, 0x18, 0x30, 0x60, 0xc0, 0xbb, 0xbb,
+    0xbb, 0xbb, 0x43, 0x18, 0x30, 0x60, 0xc0, 0x80, 0x01, 0x03, 0x06, 0x0c, 0x18, 0x30, 0x60, 0xc0,
+    0xc0, 0x80, 0x01, 0x03,
+];
+
+/* CVE-2005-1849 - inftrees.h bug causes crash */
+static cve_2005_1849: [u8; 52] = [
+    0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x03, 0xed, 0xd4, 0x21, 0x01, 0x00, 0x06,
+    0x0c, 0x18, 0x30, 0x60, 0xc0, 0x80, 0x01, 0x03, 0x08, 0x0c, 0x18, 0x30, 0x60, 0xc0, 0x80, 0x01,
+    0x03, 0x06, 0x0c, 0x18, 0x30, 0x60, 0xc0, 0x80, 0x01, 0x03, 0x06, 0x0c, 0x18, 0x30, 0x60, 0xc0,
+    0xc0, 0x80, 0x01, 0x03,
+];
+
+/* CVE-2005-2096 - Buffer overflow when incomplete code description */
+static cve_2005_2096: [u8; 52] = [
+    0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x03, 0xed, 0xd0, 0x21, 0x01, 0xc0, 0x80,
+    0x01, 0x03, 0x06, 0x73, 0xde, 0xb9, 0xc0, 0x80, 0x01, 0x03, 0x80, 0x0c, 0x18, 0x30, 0x60, 0xc0,
+    0x80, 0x06, 0x0c, 0x18, 0x30, 0x60, 0xc0, 0x80, 0x01, 0x03, 0x06, 0x0c, 0x18, 0x30, 0x60, 0xc0,
+    0x80, 0x01, 0x03, 0x06,
+];
+
+/* Inflate a malformed gzip stream and expect a data error instead of a crash */
+unsafe fn inflate_malformed(compr: *const u8, compr_len: u32) {
+    let mut strm: z_stream = zeroed();
+    let mut uncompr: [u8; 1024] = [0; 1024];
+    let mut err: c_int;
+
+    err = inflateInit2(&mut strm, MAX_WBITS + 16);
+    assert_eq!(err, Z_OK);
+
+    strm.next_in = compr;
+    strm.avail_in = compr_len;
+
+    loop {
+        strm.next_out = uncompr.as_mut_ptr();
+        strm.avail_out = size_of_val(&uncompr) as u32;
+        err = inflate(&mut strm, Z_NO_FLUSH);
+        if err != Z_OK {
+            break;
+        }
+    }
+    assert_eq!(err, Z_DATA_ERROR);
+
+    err = inflateEnd(&mut strm);
+    assert_eq!(err, Z_OK);
+}
+
+#[test]
+fn inflate_cve_2002_0059() {
+    unsafe {
+        let mut compr = [0u8; cve_2002_0059_head.len() + cve_2002_0059_body.len() * CVE_2002_0059_BODY_COUNT + cve_2002_0059_tail.len()];
+        let mut next: *mut u8 = compr.as_mut_ptr();
+
+        copy_nonoverlapping(cve_2002_0059_head.as_ptr(), next, size_of_val(&cve_2002_0059_head));
+        next = next.add(size_of_val(&cve_2002_0059_head));
+        for _ in 0..CVE_2002_0059_BODY_COUNT as c_int {
+            copy_nonoverlapping(cve_2002_0059_body.as_ptr(), next, size_of_val(&cve_2002_0059_body));
+            next = next.add(size_of_val(&cve_2002_0059_body));
+        }
+        copy_nonoverlapping(cve_2002_0059_tail.as_ptr(), next, size_of_val(&cve_2002_0059_tail));
+
+        inflate_malformed(compr.as_ptr(), size_of_val(&compr) as u32);
+    }
+}
+
+#[test]
+fn inflate_cve_2004_0797() {
+    unsafe {
+        inflate_malformed(cve_2004_0797.as_ptr(), size_of_val(&cve_2004_0797) as u32);
+    }
+}
+
+#[test]
+fn inflate_cve_2005_1849() {
+    unsafe {
+        inflate_malformed(cve_2005_1849.as_ptr(), size_of_val(&cve_2005_1849) as u32);
+    }
+}
+
+#[test]
+fn inflate_cve_2005_2096() {
+    unsafe {
+        inflate_malformed(cve_2005_2096.as_ptr(), size_of_val(&cve_2005_2096) as u32);
+    }
+}
+

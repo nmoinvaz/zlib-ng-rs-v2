@@ -47,6 +47,7 @@ mod test_gzio;
 mod test_inflate_adler32;
 mod test_inflate_back;
 mod test_inflate_copy;
+mod test_inflate_cve;
 #[cfg(not(feature = "test_stock_zlib"))] /* expects a certain compressed block layout */
 mod test_inflate_sync;
 mod test_raw;

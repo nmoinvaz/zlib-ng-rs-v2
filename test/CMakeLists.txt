@@ -71,6 +71,7 @@ if(WITH_GTEST)
         test_inflate_adler32.rs
         test_inflate_back.rs
         test_inflate_copy.rs
+        test_inflate_cve.rs
         test_raw.rs
         test_small_window.rs
         )
