@@ -95,6 +95,7 @@ if(WITH_GTEST)
             test_crc32.rs                 # crc32_armv8(), etc
             test_crc32_copy.rs            # crc32_copy implementations
             test_deflate_deterministic.rs # deterministic output after deflateReset
+            test_inflate_long_codes.rs    # MAX_LEN_ROOT_BITS, etc
             test_inflate_sync.rs          # expects a certain compressed block layout
             test_main.rs                  # cpu_check_features()
             test_version.rs               # expects a fixed version string

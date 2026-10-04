@@ -53,6 +53,8 @@ mod test_inflate_copy;
 mod test_inflate_cve;
 mod test_inflate_far_distance;
 mod test_inflate_gh_1600;
+#[cfg(not(feature = "test_stock_zlib"))] /* MAX_LEN_ROOT_BITS, etc */
+mod test_inflate_long_codes;
 mod test_inflate_mark;
 #[cfg(not(feature = "test_stock_zlib"))] /* expects a certain compressed block layout */
 mod test_inflate_sync;
