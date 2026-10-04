@@ -33,6 +33,8 @@ mod test_deflate_copy;
 #[cfg(not(feature = "test_stock_zlib"))] /* deterministic output after deflateReset */
 mod test_deflate_deterministic;
 mod test_deflate_dict;
+mod test_deflate_gh_361;
+mod test_deflate_gh_364;
 mod test_deflate_hash_head_0;
 mod test_deflate_header;
 mod test_deflate_params;
@@ -40,6 +42,7 @@ mod test_deflate_pending;
 mod test_deflate_prime;
 mod test_deflate_quick_bi_valid;
 mod test_deflate_quick_block_open;
+mod test_deflate_quick_gh_382;
 mod test_deflate_tune;
 mod test_dict;
 mod test_dict_params;
@@ -48,6 +51,7 @@ mod test_inflate_adler32;
 mod test_inflate_back;
 mod test_inflate_copy;
 mod test_inflate_cve;
+mod test_inflate_gh_1600;
 #[cfg(not(feature = "test_stock_zlib"))] /* expects a certain compressed block layout */
 mod test_inflate_sync;
 mod test_raw;
