@@ -345,12 +345,15 @@ pub struct deflate_state {
 }
 
 impl deflate_state {
+    /* deflate_fast */
     pub fn max_insert_length(&self) -> c_uint {
         self.max_lazy_match
     }
-    /* Insert new strings in the hash table only if the match length is not
-     * greater than this length. This saves time but degrades compression.
-     * max_insert_length is used only for compression levels <= 6.
+    pub fn max_insert_count(&self) -> c_uint {
+        self.max_lazy_match
+    }
+    /* Limit number of hash inserts, saving time but sacrificing compression.
+     * Used by deflate_fast and deflate_medium.
      */
 }
 
@@ -654,7 +657,8 @@ use block_state::*;
  */
 struct config {
     good_length: u16, /* reduce lazy search above this match length */
-    max_lazy: u16,    /* do not perform lazy search above this match length */
+    max_lazy: u16,    /* deflate_slow: do not perform lazy search above this match length
+                       * deflate_medium: tunes hash insertion count/selection */
     nice_length: u16, /* quit search above this match length */
     max_chain: u16,
     func: compress_func,
@@ -678,21 +682,21 @@ static configuration_table: [config; 10] = [
 /* 2 */ config(4,    4,  8,    4, deflate_fast), /* max speed, no lazy matches */
 
 #[cfg(feature = "no_medium_strategy")]
-/* 3 */ config(4,    6, 32,   32, deflate_fast),
+/* 3 */ config(4,    6,  32,  32, deflate_fast),
 #[cfg(feature = "no_medium_strategy")]
-/* 4 */ config(4,    4, 16,   16, deflate_slow),  /* lazy matches */
+/* 4 */ config(4,    4,  16,  16, deflate_slow),
 #[cfg(feature = "no_medium_strategy")]
-/* 5 */ config(8,   16, 32,   32, deflate_slow),
+/* 5 */ config(8,   16,  32,  32, deflate_slow),
 #[cfg(feature = "no_medium_strategy")]
 /* 6 */ config(8,   16, 128, 128, deflate_slow),
 #[cfg(not(feature = "no_medium_strategy"))]
-/* 3 */ config(4,    6, 16,    6, deflate_medium),
+/* 3 */ config(4,   16,  16,   6, deflate_medium),
 #[cfg(not(feature = "no_medium_strategy"))]
-/* 4 */ config(4,   12, 32,   24, deflate_medium),  /* lazy matches */
+/* 4 */ config(4,   28,  32,  24, deflate_medium),
 #[cfg(not(feature = "no_medium_strategy"))]
-/* 5 */ config(8,   16, 32,   32, deflate_medium_fizzle),
+/* 5 */ config(8,   48,  32,  32, deflate_medium_fizzle),
 #[cfg(not(feature = "no_medium_strategy"))]
-/* 6 */ config(8,   16, 128, 128, deflate_medium_fizzle),
+/* 6 */ config(8,   56, 128, 128, deflate_medium_fizzle),
 
 /* 7 */ config(8,   32, 128, 256, deflate_slow),
 /* 8 */ config(32, 128, 258, 1024, deflate_slow),
