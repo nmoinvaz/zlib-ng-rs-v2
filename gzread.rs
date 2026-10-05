@@ -338,8 +338,12 @@ unsafe fn gz_skip(state: *mut gz_state) -> c_int {
             break;
         } else {
             /* need more data to skip -- load up output buffer */
-            /* get more output, looking for header if required */
-            if gz_fetch(state) == -1 {
+            /* get more output, looking for header if required. If the fetch
+               stalled but provided some output, consume it before returning
+               so that x.have > 0 always implies the data is at the current
+               logical position (x.pos), as assumed by the gzgetc() fast path
+               in zlib.rs and gzread.rs */
+            if gz_fetch(state) == -1 && (*state).x.have == 0 {
                 return -1;
             }
         }
