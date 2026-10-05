@@ -180,6 +180,11 @@ unsafe fn gz_zero(state: *mut gz_state) -> c_int {
         (*state).x.pos += n as z_off64_t;
         (*state).skip -= n as z_off64_t;
         if ret == -1 {
+            /* discard any unconsumed zero fill -- it was not yet accounted
+               for in state->skip, so it will be generated again when the
+               operation is retried */
+            (*strm).avail_in = 0;
+            (*strm).next_in = (*state).r#in;
             return -1;
         }
         if (*state).skip == 0 {
