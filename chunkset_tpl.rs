@@ -255,31 +255,24 @@ macro_rules! chunkset_tpl {
                 }
                 #[cfg(not($HAVE_MASKED_READWRITE))]
                 {
-                    let mut chunk_p: *const u8 = &raw const chunk_load as *const u8;
-                    if len & 16 != 0 {
+                    let chunk_p: *const u8 = &raw const chunk_load as *const u8;
+                    /* Two overlapping copies cover every length in a size class */
+                    if len >= 16 {
                         copy_nonoverlapping(chunk_p, out, 16);
-                        out = out.add(16);
-                        chunk_p = chunk_p.add(16);
-                    }
-                    if len & 8 != 0 {
+                        copy_nonoverlapping(chunk_p.add(len - 16), out.add(len - 16), 16);
+                    } else if len >= 8 {
                         copy_nonoverlapping(chunk_p, out, 8);
-                        out = out.add(8);
-                        chunk_p = chunk_p.add(8);
-                    }
-                    if len & 4 != 0 {
+                        copy_nonoverlapping(chunk_p.add(len - 8), out.add(len - 8), 8);
+                    } else if len >= 4 {
                         copy_nonoverlapping(chunk_p, out, 4);
-                        out = out.add(4);
-                        chunk_p = chunk_p.add(4);
-                    }
-                    if len & 2 != 0 {
+                        copy_nonoverlapping(chunk_p.add(len - 4), out.add(len - 4), 4);
+                    } else if len >= 2 {
                         copy_nonoverlapping(chunk_p, out, 2);
-                        out = out.add(2);
-                        chunk_p = chunk_p.add(2);
-                    }
-                    if len & 1 != 0 {
+                        copy_nonoverlapping(chunk_p.add(len - 2), out.add(len - 2), 2);
+                    } else {
                         *out = *chunk_p;
-                        out = out.add(1);
                     }
+                    out = out.add(len);
                 }
             }
 
