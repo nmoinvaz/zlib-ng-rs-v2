@@ -345,10 +345,6 @@ pub struct deflate_state {
 }
 
 impl deflate_state {
-    /* deflate_fast */
-    pub fn max_insert_length(&self) -> c_uint {
-        self.max_lazy_match
-    }
     pub fn max_insert_count(&self) -> c_uint {
         self.max_lazy_match
     }
@@ -658,7 +654,7 @@ use block_state::*;
 struct config {
     good_length: u16, /* reduce lazy search above this match length */
     max_lazy: u16,    /* deflate_slow: do not perform lazy search above this match length
-                       * deflate_medium: tunes hash insertion count/selection */
+                       * deflate_fast/medium: tunes hash insertion count/selection */
     nice_length: u16, /* quit search above this match length */
     max_chain: u16,
     func: compress_func,
@@ -670,16 +666,16 @@ const fn config(good_length: u16, max_lazy: u16, nice_length: u16, max_chain: u1
 
 static configuration_table: [config; 10] = [
 /*             good lazy nice chain */
-/* 0 */ config(0,    0,  0,    0, deflate_stored),  /* store only */
+/* 0 */ config(0,    0,   0,    0, deflate_stored),  /* store only */
 
 #[cfg(feature = "no_quick_strategy")]
-/* 1 */ config(4,    4,  8,    4, deflate_fast), /* max speed, no lazy matches */
+/* 1 */ config(4,    2,   8,    4, deflate_fast), /* max speed, no lazy matches */
 #[cfg(feature = "no_quick_strategy")]
-/* 2 */ config(4,    5, 16,    8, deflate_fast),
+/* 2 */ config(4,    3,  16,    8, deflate_fast),
 #[cfg(not(feature = "no_quick_strategy"))]
-/* 1 */ config(0,    0,  0,    0, deflate_quick),
+/* 1 */ config(0,    0,   0,    0, deflate_quick),
 #[cfg(not(feature = "no_quick_strategy"))]
-/* 2 */ config(4,    4,  8,    4, deflate_fast), /* max speed, no lazy matches */
+/* 2 */ config(4,    3,   8,    4, deflate_fast), /* max speed, no lazy matches */
 
 #[cfg(feature = "no_medium_strategy")]
 /* 3 */ config(4,    6,  32,  32, deflate_fast),
