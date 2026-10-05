@@ -8,6 +8,7 @@ use crate::deflate::*;
 use crate::zmemory::*;
 use crate::zutil::*;
 use core::ffi::{c_uchar, c_uint};
+use core::ptr::write_bytes;
 
 pub const KNUTH_SHIFT: u32 = 32 - HASH_BITS;
 macro_rules! UPDATE_HASH_KNUTH {
@@ -312,4 +313,42 @@ pub unsafe fn insert_roll_batch_static(s: *mut deflate_state, window: *mut c_uch
         strstart = strstart.add(1);
     }
     (*s).ins_h = h;
+}
+
+/* ===========================================================================
+ * Mark count strings as the end of their hash chain without inserting them.
+ * longest_match reads prev for every position inside a candidate match, so a
+ * skipped string must not keep a link from earlier input.
+ */
+#[inline(always)]
+unsafe fn insert_skip(s: *mut deflate_state, str: u32, count: u32) {
+    let idx: u32 = str & W_MASK!(s);
+    /* The range wraps around the end of prev at most once. */
+    let first: u32 = MIN!(count, (*s).w_size - idx);
+
+    write_bytes((*s).prev.add(idx as usize), 0, first as usize);
+    write_bytes((*s).prev, 0, (count - first) as usize);
+}
+
+/* ===========================================================================
+ * Insert only the last tail strings of a batch and end the chains of the rest.
+ * IN  assertion: tail < count.
+ */
+#[inline(always)]
+pub unsafe fn insert_knuth_batch_tail_static(s: *mut deflate_state, window: *mut c_uchar, str: u32, count: u32, tail: u32) {
+    let skip: u32 = count - tail;
+
+    insert_skip(s, str, skip);
+    insert_knuth_batch_static(s, window, str + skip, tail);
+}
+
+#[inline(always)]
+pub unsafe fn insert_roll_batch_tail_static(s: *mut deflate_state, window: *mut c_uchar, mut str: u32, count: u32, tail: u32) {
+    let skip: u32 = count - tail;
+
+    insert_skip(s, str, skip);
+    str += skip;
+    /* Seed the rolling hash with two bytes, the insert feeds the third. */
+    (*s).ins_h = update_hash_roll(*window.add(str as usize) as u32, *window.add(str as usize + 1) as u32);
+    insert_roll_batch_static(s, window, str, tail);
 }

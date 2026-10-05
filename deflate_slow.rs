@@ -7,11 +7,10 @@
 use crate::deflate::block_state::*;
 use crate::deflate::*;
 use crate::deflate_p::*;
-use crate::insert_string_p::{insert_knuth, insert_roll, update_hash_roll};
+use crate::insert_string_p::{insert_knuth, insert_knuth_batch_tail_static, insert_roll, insert_roll_batch_tail_static};
 use crate::trees::*;
 use crate::zutil::*;
 use core::ffi::{c_int, c_uchar, c_uint};
-use core::ptr::write_bytes;
 
 /* ===========================================================================
  * Same as deflate_medium, but achieves better compression. We use a lazy
@@ -109,7 +108,6 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
             let mov_fwd: c_uint = (*s).prev_length - 1;
             if max_insert > (*s).strstart {
                 let mut insert_cnt: c_uint = mov_fwd;
-                let mut insert_from: c_uint = (*s).strstart + 1;
                 if UNLIKELY(insert_cnt > max_insert - (*s).strstart) {
                     insert_cnt = max_insert - (*s).strstart;
                 }
@@ -121,23 +119,13 @@ pub unsafe fn deflate_slow(s: *mut deflate_state, flush: c_int) -> block_state {
                 let match_dist: u32 = ((*s).strstart - 1).wrapping_sub((*s).prev_match);
                 /* A tail of 64 strings keeps matches that begin near the end of the pattern. */
                 let tail_cnt: u32 = MAX!(match_dist + 2, 64);
-                if UNLIKELY(tail_cnt < insert_cnt) {
-                    let skip_cnt: u32 = insert_cnt - tail_cnt;
-                    let skip_idx: u32 = insert_from & W_MASK!(s);
-                    /* The skipped range wraps around the end of prev at most once. */
-                    let skip_first: u32 = MIN!(skip_cnt, (*s).w_size - skip_idx);
-                    /* longest_match reads prev for every position inside a candidate match,
-                     * so each skipped string is marked as the end of its chain. */
-                    write_bytes((*s).prev.add(skip_idx as usize), 0, skip_first as usize);
-                    write_bytes((*s).prev, 0, (skip_cnt - skip_first) as usize);
-                    insert_from += skip_cnt;
-                    insert_cnt = tail_cnt;
-                    /* Seed the rolling hash with two bytes, the insert feeds the third. */
-                    if level >= MIN_ROLL_LEVEL {
-                        (*s).ins_h = update_hash_roll(*window.add(insert_from as usize) as u32, *window.add(insert_from as usize + 1) as u32);
-                    }
+                if LIKELY(tail_cnt >= insert_cnt) {
+                    insert_batch(s, window, (*s).strstart + 1, insert_cnt);
+                } else if level >= MIN_ROLL_LEVEL {
+                    insert_roll_batch_tail_static(s, window, (*s).strstart + 1, insert_cnt, tail_cnt);
+                } else {
+                    insert_knuth_batch_tail_static(s, window, (*s).strstart + 1, insert_cnt, tail_cnt);
                 }
-                insert_batch(s, window, insert_from, insert_cnt);
             }
             (*s).prev_length = 0;
             (*s).match_available = 0;
