@@ -167,6 +167,55 @@ pub unsafe fn insert_knuth_batch_static(s: *mut deflate_state, window: *mut c_uc
 }
 
 /* ===========================================================================
+ * Like insert_knuth_batch_static(), except this spreads out max_inserts hashes over
+ * the length of count. Also ensures that both the first and last entry gets hashed.
+ * This assumes both count and max_inserts are 258 or less.
+ */
+#[inline(always)]
+pub unsafe fn insert_knuth_stepped_static(s: *mut deflate_state, window: *mut c_uchar, str: u32, count: u32, max_inserts: u32) {
+    Assert!(count >= 3, c"Insert count too low");
+    Assert!(max_inserts >= 2, c"max_inserts too low");
+
+    /* Local pointers to avoid indirection */
+    let headp: *mut Pos = (*s).head;
+    let prevp: *mut Pos = (*s).prev;
+    let w_mask: c_uint = W_MASK!(s);
+
+    let inserts: u32 = if count < max_inserts { count } else { max_inserts };
+    let intervals: u32 = inserts.wrapping_sub(1);
+
+    /*
+     * Calculate a 32-bit Fixed-Point Scale with a 16-bit fraction.
+     * Safe from overflow since (count - 1) <= 257, meaning ((257 << 16) + 256) fits easily in 32 bits.
+     * The rounding bias guarantees hitting the exact tail end ('str + count - 1') smoothly.
+     */
+    let inc_fp: u32 = ((count - 1) << 16).wrapping_add(intervals.wrapping_sub(1)) / intervals;
+
+    /* Initialize the fixed-point index tracking register */
+    let mut idx_fp: u32 = str << 16;
+
+    for _ in 0..inserts {
+        let val: u32;
+        let (h, head, idx): (u32, u32, u32);
+
+        /* Extract the real window index by shifting out the fractional bits */
+        idx = idx_fp >> 16;
+
+        /* Increment offset for next iteration */
+        idx_fp = idx_fp.wrapping_add(inc_fp);
+
+        val = Z_U32_FROM_LE!(zng_memread_4(window.add(idx as usize)));
+        UPDATE_HASH_KNUTH!(h, val);
+
+        head = *headp.add(h as usize) as u32;
+        if LIKELY(head != idx) {
+            *prevp.add((idx & w_mask) as usize) = head as Pos;
+            *headp.add(h as usize) = idx as Pos;
+        }
+    }
+}
+
+/* ===========================================================================
  * Insert count strings read from the window, leaving the prev links untouched.
  * Used by fill_window during deflate_quick, which only inspects the chain head.
  */
