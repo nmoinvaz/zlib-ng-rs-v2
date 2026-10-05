@@ -15,27 +15,26 @@ macro_rules! deflate_medium_tpl {
          * - s->lookahead > match.match_length + WANT_MIN_MATCH
          * - match_len >= WANT_MIN_MATCH
          */
-        unsafe fn $insert_match(s: *mut deflate_state, window: *mut c_uchar, r#match: r#match, max_len: u32) {
-            let mut start: u32;
-            let match_len: u32 = r#match.match_length;
-            let strstart: u32 = r#match.strstart + 1; // string at strstart already in table
-            let end: u32 = strstart + match_len - 1;
+        #[inline(always)]
+        unsafe fn $insert_match(s: *mut deflate_state, window: *mut c_uchar, r#match: r#match, max_insert_count: u32) {
+            let mut strstart: u32 = r#match.strstart + 1;      // string at strstart already in table
+            let mut match_len: u32 = r#match.match_length - 1;
+            let max_len: u32 = 2 * max_insert_count;           // Normally 32, 56, 96 and 112 for levels 3-6
 
-            /* Insert new strings in the hash table only if the match length
-             * is not too large. This saves time but degrades compression.
-             */
-            if UNLIKELY(match_len > max_len) {
-                // For too long matches, insert only the tail position.
-                start = end - 1;
-            } else {
-                start = strstart;
+            /* Don't re-hash positions hashed as literals via fizzle_matches(). */
+            if $USE_FIZZLE && UNLIKELY(strstart < r#match.orgstart) {
+                let end: u32 = strstart + match_len;
+
+                strstart = r#match.orgstart;
+                match_len = end - strstart;
             }
 
-            if $USE_FIZZLE && UNLIKELY(start < r#match.orgstart) {
-                start = r#match.orgstart;
+            /* Shorter matches insert every position, which needs no step and no division. */
+            if LIKELY(match_len <= max_len) {
+                insert_knuth_batch(s, window, strstart, match_len);
+                return;
             }
-
-            insert_knuth_batch(s, window, start, end - start);
+            insert_knuth_stepped(s, window, strstart, match_len, max_insert_count);
         }
 
         #[inline(always)]
@@ -168,8 +167,8 @@ macro_rules! deflate_medium_tpl {
             let next_match: &mut r#match = &mut matches.next_match;
             #[cfg($USE_FIZZLE)]
             let window_end: u32 = (*s).window_size - MIN_LOOKAHEAD;
-            let max_len: u32 = 16 * (*s).max_insert_length();
             let window: *mut c_uchar = (*s).window;
+            let max_insert_count: u32 = (*s).max_insert_count();
             let max_dist: i32 = MAX_DIST!(s) as i32;
 
             loop {
@@ -217,7 +216,7 @@ macro_rules! deflate_medium_tpl {
                     curr_match_len = current_match.match_length;
 
                     if curr_match_len >= WANT_MIN_MATCH && (*s).lookahead > curr_match_len + WANT_MIN_MATCH {
-                        $insert_match(s, window, *current_match, max_len);
+                        $insert_match(s, window, *current_match, max_insert_count);
                     }
 
                     /* now, look ahead one */
@@ -256,7 +255,7 @@ macro_rules! deflate_medium_tpl {
                     curr_match_len = current_match.match_length;
 
                     if curr_match_len >= WANT_MIN_MATCH && (*s).lookahead > curr_match_len + WANT_MIN_MATCH {
-                        $insert_match(s, window, *current_match, max_len);
+                        $insert_match(s, window, *current_match, max_insert_count);
                     }
                 }
 
