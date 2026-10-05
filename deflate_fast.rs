@@ -8,7 +8,7 @@ use crate::deflate::block_state::*;
 use crate::deflate::*;
 use crate::deflate_p::*;
 use crate::functable::*;
-use crate::insert_string_p::{insert_knuth, insert_knuth_batch_static, insert_knuth_val};
+use crate::insert_string_p::{insert_knuth, insert_knuth_stepped_static, insert_knuth_val};
 use crate::trees::*;
 use crate::zmemory::*;
 use crate::zutil::*;
@@ -23,6 +23,7 @@ use core::ffi::{c_int, c_uchar};
  */
 pub unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
     let window: *mut c_uchar = (*s).window;
+    let max_inserts: u32 = (*s).max_insert_count();
     let mut bflush: c_int = 0; /* set if current block must be flushed */
     let mut match_len: u32 = 0;
 
@@ -80,17 +81,17 @@ pub unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
             /* Insert new strings in the hash table only if the match length
              * is not too large. This saves time but degrades compression.
              */
-            if match_len <= (*s).max_insert_length() && (*s).lookahead >= WANT_MIN_MATCH {
+            if LIKELY((*s).lookahead >= WANT_MIN_MATCH) {
                 match_len -= 1; /* string at strstart already in table */
                 (*s).strstart += 1;
 
-                insert_knuth_batch_static(s, window, (*s).strstart, match_len);
+                insert_knuth_stepped_static(s, window, (*s).strstart, match_len, max_inserts);
                 (*s).strstart += match_len;
             } else {
                 (*s).strstart += match_len;
                 insert_knuth(s, window, (*s).strstart + 2 - STD_MIN_MATCH);
 
-                /* If lookahead < STD_MIN_MATCH, ins_h is garbage, but it does not
+                /* If lookahead < WANT_MIN_MATCH, ins_h is garbage, but it does not
                  * matter since it will be recomputed at next deflate call.
                  */
             }
