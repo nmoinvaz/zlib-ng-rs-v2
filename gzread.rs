@@ -314,22 +314,28 @@ unsafe fn gz_fetch(state: *mut gz_state) -> c_int {
     0
 }
 
+/* Apply as much of a pending skip request as the output already available in
+   state->x allows. */
+unsafe fn gz_skip_have(state: *mut gz_state) {
+    let n: c_uint;
+
+    n = if GT_OFF!((*state).x.have) ||
+        (*state).x.have as z_off64_t > (*state).skip { (*state).skip as c_uint } else { (*state).x.have };
+    (*state).x.have -= n;
+    (*state).x.next = (*state).x.next.wrapping_add(n as usize);
+    (*state).x.pos += n as z_off64_t;
+    (*state).skip -= n as z_off64_t;
+}
+
 /* Skip len uncompressed bytes of output.  Return -1 on error, 0 on success. */
 /* Skip state->skip (> 0) uncompressed bytes of output.  Return -1 on error, 0
    on success. */
 unsafe fn gz_skip(state: *mut gz_state) -> c_int {
-    let mut n: c_uint;
-
     /* skip over state->skip bytes or reach end-of-file, whichever comes first */
     loop {
         /* skip over whatever is in output buffer */
         if (*state).x.have != 0 {
-            n = if GT_OFF!((*state).x.have) ||
-                (*state).x.have as z_off64_t > (*state).skip { (*state).skip as c_uint } else { (*state).x.have };
-            (*state).x.have -= n;
-            (*state).x.next = (*state).x.next.add(n as usize);
-            (*state).x.pos += n as z_off64_t;
-            (*state).skip -= n as z_off64_t;
+            gz_skip_have(state);
         } else if (*state).eof != 0 && (*state).strm.avail_in == 0 {
             /* output buffer empty -- return if we're at the end of the input */
             if (*state).how == GZIP && (*state).err == Z_OK {
@@ -783,6 +789,7 @@ pub unsafe extern "C" fn gzdirect(file: gzFile) -> c_int {
        mainly for right after a gzopen() or gzdopen()) */
     if (*state).mode == GZ_READ && (*state).how == LOOK && (*state).x.have == 0 {
         gz_look(state);
+        gz_skip_have(state);        /* apply skip to current buffer */
     }
 
     /* return 1 if transparent, 0 if processing a gzip stream */
