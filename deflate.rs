@@ -23,7 +23,7 @@ use crate::deflate_slow::deflate_slow;
 use crate::deflate_stored::deflate_stored;
 #[cfg(feature = "s390_dfltcc_deflate")]
 use crate::dfltcc_deflate::*;
-pub use crate::insert_string::{insert_knuth_batch, insert_knuth_batch_head, insert_roll_batch};
+pub use crate::insert_string::{insert_knuth_batch, insert_knuth_batch_head, insert_knuth_stepped, insert_roll_batch};
 use crate::insert_string_p::{insert_knuth, insert_knuth_head, update_hash_roll};
 use crate::trees::*;
 use crate::zmemory::*;
