@@ -21,12 +21,18 @@ macro_rules! deflate_medium_tpl {
             let mut match_len: u32 = r#match.match_length - 1;
             let max_len: u32 = 2 * max_insert_count;           // Normally 32, 56, 96 and 112 for levels 3-6
 
-            /* Don't re-hash positions hashed as literals via fizzle_matches(). */
-            if $USE_FIZZLE && UNLIKELY(strstart < r#match.orgstart) {
+            /* Don't re-hash positions hashed as literals (see fizzle_matches).
+             * Also don't hash overlapping positions (see find_best_match). */
+            if UNLIKELY(strstart < r#match.orgstart) {
                 let end: u32 = strstart + match_len;
 
                 strstart = r#match.orgstart;
                 match_len = end - strstart;
+                if match_len == 0 {
+                    /* Hash only the tail position */
+                    insert_knuth(s, window, end - 1);
+                    return;
+                }
             }
 
             /* Shorter matches insert every position, which needs no step and no division. */
@@ -46,11 +52,7 @@ macro_rules! deflate_medium_tpl {
             m.match_start = 0;
             m.match_length = 1;
             m.strstart = (*s).strstart;
-            if $USE_FIZZLE {
-                m.orgstart = m.strstart;
-            } else {
-                m.orgstart = 0; // For sanitizer
-            }
+            m.orgstart = m.strstart;
 
             dist = (*s).strstart as i32 - hash_head as i32;
             if dist <= max_dist && dist > 0 && hash_head != 0 {
@@ -68,6 +70,18 @@ macro_rules! deflate_medium_tpl {
                     return m;
                 }
                 m.match_length = match_len;
+
+                /* We want to skip hashing overlapping positions when dist < match_length,
+                 * encode this into orgstart, fizzle_matches might re-introduce some
+                 * overlapping positions, but the simplification is worth it.
+                 *
+                 * If dist < match_length, the first (match_length - dist) positions
+                 * are byte-identical to data `dist` bytes earlier (already in table).
+                 */
+                let match_dist: u32 = m.strstart - m.match_start;
+                if match_dist < match_len {
+                    m.orgstart += match_len - match_dist;
+                }
             }
             m
         }
