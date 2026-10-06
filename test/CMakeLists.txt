@@ -49,7 +49,12 @@ if(WITH_BENCHMARKS)
 endif()
 
 if(WITH_GTEST)
+    if(BUILD_SHARED_LIBS)
+        message(WARNING "Only shared libraries are enabled: gtest will test only exported functions and host processor specific optimizations.")
+    endif()
+
     set(TEST_SRCS
+        test_main.rs
         test_chunked.rs
         test_compress.rs
         test_compress_bound.rs
@@ -87,17 +92,21 @@ if(WITH_GTEST)
     endif()
 
     if(NOT TEST_STOCK_ZLIB)
+        if(NOT BUILD_SHARED_LIBS)
+            list(APPEND TEST_SRCS
+                test_adler32.rs           # adler32_neon(), etc
+                test_adler32_copy.rs      # adler32_copy implementations
+                test_compare256.rs        # compare256_neon(), etc
+                test_compare256_rle.rs    # compare256_rle(), etc
+                test_crc32.rs             # crc32_armv8(), etc
+                test_crc32_copy.rs        # crc32_copy implementations
+                )
+        endif()
+
         list(APPEND TEST_SRCS
-            test_adler32.rs               # adler32_neon(), etc
-            test_adler32_copy.rs          # adler32_copy implementations
-            test_compare256.rs            # compare256_neon(), etc
-            test_compare256_rle.rs        # compare256_rle(), etc
-            test_crc32.rs                 # crc32_armv8(), etc
-            test_crc32_copy.rs            # crc32_copy implementations
             test_deflate_deterministic.rs # deterministic output after deflateReset
             test_inflate_long_codes.rs    # MAX_LEN_ROOT_BITS, etc
             test_inflate_sync.rs          # expects a certain compressed block layout
-            test_main.rs                  # cpu_check_features()
             test_version.rs               # expects a fixed version string
             )
     endif()
