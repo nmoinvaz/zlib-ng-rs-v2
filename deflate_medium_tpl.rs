@@ -43,6 +43,9 @@ macro_rules! deflate_medium_tpl {
             let mut m: r#match = r#match::default();
             let dist: i32;
 
+            /* Initialize the match to be a 1 byte literal */
+            m.match_start = 0;
+            m.match_length = 1;
             m.strstart = (*s).strstart;
             if $USE_FIZZLE {
                 m.orgstart = m.strstart;
@@ -56,21 +59,17 @@ macro_rules! deflate_medium_tpl {
                  * of window index 0 (in particular we have to avoid a match
                  * of the string with itself at the start of the input file).
                  */
-                m.match_length = FUNCTABLE_CALL!(longest_match)(s, hash_head);
+                let match_len: u32 = FUNCTABLE_CALL!(longest_match)(s, hash_head);
                 m.match_start = (*s).match_start;
-                if UNLIKELY(m.match_length < WANT_MIN_MATCH) {
-                    m.match_length = 1;
+                if UNLIKELY(match_len < WANT_MIN_MATCH) {
+                    return m;
                 }
                 if UNLIKELY(m.match_start >= m.strstart) {
                     /* this can happen due to some restarts */
-                    m.match_length = 1;
+                    return m;
                 }
-            } else {
-                /* Set up the match to be a 1 byte literal */
-                m.match_start = 0;
-                m.match_length = 1;
+                m.match_length = match_len;
             }
-
             m
         }
 
