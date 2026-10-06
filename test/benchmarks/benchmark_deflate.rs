@@ -202,6 +202,7 @@ macro_rules! DEFLATE_REGISTER_ALL_DATA {
         DEFLATE_REGISTER!($list, $mask, $variant, mixed, $wbits, $strategy, $sync, TEST_DATA_MIXED, $data_args);
         DEFLATE_REGISTER!($list, $mask, $variant, realistic_rgb, $wbits, $strategy, $sync, TEST_DATA_REALISTIC_RGB, $data_args);
         DEFLATE_REGISTER!($list, $mask, $variant, striped_rgb, $wbits, $strategy, $sync, TEST_DATA_STRIPED_RGB, $data_args);
+        DEFLATE_REGISTER!($list, $mask, $variant, logfile, $wbits, $strategy, $sync, TEST_DATA_LOGFILE, $data_args);
     };
 }
 
