@@ -31,6 +31,35 @@ unsafe fn append_uint8_t(dest: *mut u8, size: usize, src: u8) -> usize {
     append_raw(dest, size, &src, 1)
 }
 
+const TEST_DATA_DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/test/data");
+
+/* Utility function to load file data from files in /test/data/
+ * and loop the data over a bufsize buffer */
+#[inline]
+pub unsafe fn get_data_file(filename: &str, bufsize: usize) -> *mut u8 {
+    /* Read file */
+    let Ok(src) = std::fs::read(format!("{TEST_DATA_DIR}/{filename}")) else {
+        return null_mut();
+    };
+    if src.is_empty() {
+        return null_mut();
+    }
+
+    /* Buffer alloc */
+    let buf = malloc(bufsize) as *mut u8;
+    if buf.is_null() {
+        return null_mut();
+    }
+
+    /* Loop until the buffer is filled */
+    let mut total: usize = 0;
+    while total < bufsize {
+        let remaining_space: usize = bufsize - total;
+        total += append_raw(buf.add(total), remaining_space, src.as_ptr(), src.len());
+    }
+    buf
+}
+
 /* English-like text: words drawn Zipf-style from a small vocabulary, with
    occasional novel words mutated from vocabulary ones. Repeated words become
    short-to-medium matches at text-like distances; novel words and word boundaries
@@ -376,6 +405,12 @@ unsafe fn gen_striped_rgb_data(bufsize: usize) -> *mut u8 {
     buf
 }
 
+/* Generate logfile test data by looping dnf5.log over the buffer. */
+#[inline]
+unsafe fn get_logfile_data(bufsize: usize) -> *mut u8 {
+    get_data_file("dnf5.log", bufsize)
+}
+
 /* Each variant targets a distinct shape of deflate stream. */
 #[allow(dead_code)]
 #[derive(Clone, Copy)]
@@ -388,6 +423,7 @@ pub enum test_data_type {
     TEST_DATA_MIXED,            /* binary-like literal runs + medium matches */
     TEST_DATA_REALISTIC_RGB,    /* RGB photo, short matches at dist=3 */
     TEST_DATA_STRIPED_RGB,      /* solid R/G/B stripes, long dist=3 matches */
+    TEST_DATA_LOGFILE,          /* Real logfile: dnf5.log */
     TEST_DATA_COUNT,
 }
 
@@ -403,6 +439,7 @@ pub fn test_data_type_name(data_type: c_int) -> Option<&'static str> {
         t if t == TEST_DATA_MIXED as c_int => Some("mixed"),
         t if t == TEST_DATA_REALISTIC_RGB as c_int => Some("realistic_rgb"),
         t if t == TEST_DATA_STRIPED_RGB as c_int => Some("striped_rgb"),
+        t if t == TEST_DATA_LOGFILE as c_int => Some("logfile"),
         _ => None,
     }
 }
@@ -417,6 +454,7 @@ pub unsafe fn gen_test_data(data_type: test_data_type, bufsize: usize) -> *mut u
         TEST_DATA_MIXED => gen_mixed_data(bufsize),
         TEST_DATA_REALISTIC_RGB => gen_realistic_rgb_data(bufsize),
         TEST_DATA_STRIPED_RGB => gen_striped_rgb_data(bufsize),
+        TEST_DATA_LOGFILE => get_logfile_data(bufsize),
         TEST_DATA_COUNT => null_mut(),
     }
 }
