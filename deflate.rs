@@ -465,14 +465,20 @@ macro_rules! W_MASK {
 pub(crate) use W_MASK;
 /* Window mask: w_size is always a power of 2, so w_mask = w_size - 1 */
 
+#[cfg(not(feature = "with_reduced_mem"))]
+pub const W_BUF_MIN: u32 = 32768;
+#[cfg(feature = "with_reduced_mem")]
+pub const W_BUF_MIN: u32 = 8192;
+/* Smallest physical window buffer. with_reduced_mem lowers it to 8K. */
+
 macro_rules! W_BUF_SIZE {
     ($wsize:expr) => {
-        MAX!(2 * ($wsize), 32768u32)
+        MAX!(2 * ($wsize), W_BUF_MIN)
     };
 }
-/* Size of the physical window buffer. At least 32K, so small compression
- * windows slide rarely instead of every w_size bytes. 16-bit head and prev
- * entries cap the buffer at 64K.
+/* Size of the physical window buffer. By default, it is at least 32K so small
+ * compression windows slide rarely instead of every w_size bytes. 16-bit head
+ * and prev entries cap the buffer at 64K.
  */
 
 macro_rules! W_BITS {
