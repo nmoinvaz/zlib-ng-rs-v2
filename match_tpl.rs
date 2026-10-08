@@ -8,10 +8,6 @@
  *  https://github.com/gildor2/fast_zlib
  */
 
-use core::ffi::c_int;
-
-pub const EARLY_EXIT_TRIGGER_LEVEL: c_int = 5;
-
 macro_rules! match_tpl {
     ($(#[$attr:meta])* $LONGEST_MATCH:ident, $COMPARE256:ident, $LONGEST_MATCH_SLOW:literal, $LONGEST_MATCH_SLOW_ROLL:literal) => {
         /* Set match_start to the longest match starting at the given string and
@@ -33,7 +29,6 @@ macro_rules! match_tpl {
             let mut mbase_start: *const c_uchar = window;
             let mut mbase_end: *const c_uchar;
             let (mut limit, limit_base): (u32, u32);
-            let early_exit: bool;
             let mut chain_length: u32 = (*s).max_chain_length;
             let nice_match: u32 = (*s).nice_match as u32;
             let (mut best_len, mut offset): (u32, u32);
@@ -58,10 +53,15 @@ macro_rules! match_tpl {
             /* The code is optimized for STD_MAX_MATCH-2 multiple of 16. */
             Assert!(STD_MAX_MATCH == 258, c"Code too clever");
 
-            best_len = if (*s).prev_length != 0 { (*s).prev_length } else { STD_MIN_MATCH - 1 };
-            if UNLIKELY(best_len >= lookahead) {
-                return lookahead;
+            if $LONGEST_MATCH_SLOW {
+                best_len = if (*s).prev_length != 0 { (*s).prev_length } else { STD_MIN_MATCH - 1 };
+                if UNLIKELY(best_len >= lookahead) {
+                    return lookahead;
+                }
+            } else {
+                best_len = STD_MIN_MATCH - 1;
             }
+
             let offset_search: bool = if $LONGEST_MATCH_SLOW_ROLL {
                 /* Rolling-hash variant always runs the post-match offset search; the
                  * compiler folds the constant away below.
@@ -94,7 +94,6 @@ macro_rules! match_tpl {
              * we prevent matches with the string of window index 0
              */
             limit = if strstart > MAX_DIST!(s) { strstart - MAX_DIST!(s) } else { 0 };
-            early_exit = !$LONGEST_MATCH_SLOW && (*s).level < EARLY_EXIT_TRIGGER_LEVEL;
             limit_base = limit;
             if $LONGEST_MATCH_SLOW && best_len >= STD_MIN_MATCH {
                 /* We're continuing search (lazy evaluation). Find a most distant
@@ -215,6 +214,7 @@ macro_rules! match_tpl {
                             GOTO_NEXT_CHAIN!();
                         }
                     }
+
                     len = $COMPARE256(scan.add(2), mbase_start.wrapping_add(cur_match as usize + 2)) + 2;
                     Assert!(scan.add(len as usize) <= window.add((*s).window_size as usize - 1), c"wild scan");
                 }
@@ -310,11 +310,6 @@ macro_rules! match_tpl {
                         continue;
                     }
                     mbase_end = mbase_start.wrapping_add(offset as usize);
-                } else if UNLIKELY(early_exit) {
-                    /* The probability of finding a match later if we here is pretty low, so for
-                     * performance it's best to outright stop here for the lower compression levels
-                     */
-                    break;
                 }
                 GOTO_NEXT_CHAIN!();
             }
