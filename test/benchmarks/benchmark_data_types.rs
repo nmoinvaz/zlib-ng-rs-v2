@@ -7,12 +7,13 @@
  */
 
 use crate::test_data_p::*;
-use crate::{Benchmark, benchmark_deflate, benchmark_inflate};
+use crate::{Benchmark, benchmark_deflate, benchmark_inflate, benchmark_longest_match};
 use std::ffi::c_int;
 
-static hooks: [fn(list: &mut Vec<Benchmark>, mask: u32); 2] = [
+static hooks: [fn(list: &mut Vec<Benchmark>, mask: u32); 3] = [
     benchmark_deflate::deflate_register_data_types,
     benchmark_inflate::inflate_register_data_types,
+    benchmark_longest_match::longest_match_register_data_types,
 ];
 
 /* Parse a comma-separated list of data type names, or "all".
