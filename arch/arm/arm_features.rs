@@ -85,13 +85,17 @@ unsafe fn arm_has_crc32() -> c_int {
     #[cfg(all(any(target_os = "freebsd", target_os = "openbsd"), target_arch = "aarch64"))]
     {
         let mut hwcap: c_ulong = 0;
-        elf_aux_info(AT_HWCAP, &raw mut hwcap as *mut c_void, size_of_val(&hwcap) as c_int);
+        if elf_aux_info(AT_HWCAP, &raw mut hwcap as *mut c_void, size_of_val(&hwcap) as c_int) != 0 {
+            hwcap = 0;
+        }
         has_crc32 = (hwcap & HWCAP_CRC32 != 0) as c_int;
     }
     #[cfg(all(any(target_os = "freebsd", target_os = "openbsd"), target_arch = "arm"))]
     {
         let mut hwcap2: c_ulong = 0;
-        elf_aux_info(AT_HWCAP2, &raw mut hwcap2 as *mut c_void, size_of_val(&hwcap2) as c_int);
+        if elf_aux_info(AT_HWCAP2, &raw mut hwcap2 as *mut c_void, size_of_val(&hwcap2) as c_int) != 0 {
+            hwcap2 = 0;
+        }
         has_crc32 = (hwcap2 & HWCAP2_CRC32 != 0) as c_int;
     }
     #[cfg(target_vendor = "apple")]
@@ -128,7 +132,9 @@ unsafe fn arm_has_pmull() -> c_int {
     #[cfg(all(any(target_os = "freebsd", target_os = "openbsd"), target_arch = "aarch64"))]
     {
         let mut hwcap: c_ulong = 0;
-        elf_aux_info(AT_HWCAP, &raw mut hwcap as *mut c_void, size_of_val(&hwcap) as c_int);
+        if elf_aux_info(AT_HWCAP, &raw mut hwcap as *mut c_void, size_of_val(&hwcap) as c_int) != 0 {
+            hwcap = 0;
+        }
         has_pmull = (hwcap & HWCAP_PMULL != 0) as c_int;
     }
     #[cfg(target_vendor = "apple")]
@@ -160,7 +166,9 @@ unsafe fn arm_has_eor3() -> c_int {
     #[cfg(all(any(target_os = "freebsd", target_os = "openbsd"), target_arch = "aarch64"))]
     {
         let mut hwcap: c_ulong = 0;
-        elf_aux_info(AT_HWCAP, &raw mut hwcap as *mut c_void, size_of_val(&hwcap) as c_int);
+        if elf_aux_info(AT_HWCAP, &raw mut hwcap as *mut c_void, size_of_val(&hwcap) as c_int) != 0 {
+            hwcap = 0;
+        }
         has_eor3 = (hwcap & HWCAP_SHA3 != 0) as c_int;
     }
     /* All Apple Silicon (M1+) has SHA3/EOR3 support */
@@ -198,7 +206,9 @@ unsafe fn arm_has_dotprod() -> c_int {
     #[cfg(all(any(target_os = "freebsd", target_os = "openbsd"), target_arch = "aarch64"))]
     {
         let mut hwcap: c_ulong = 0;
-        elf_aux_info(AT_HWCAP, &raw mut hwcap as *mut c_void, size_of_val(&hwcap) as c_int);
+        if elf_aux_info(AT_HWCAP, &raw mut hwcap as *mut c_void, size_of_val(&hwcap) as c_int) != 0 {
+            hwcap = 0;
+        }
         has_dotprod = (hwcap & HWCAP_ASIMDDP != 0) as c_int;
     }
     #[cfg(target_vendor = "apple")]
@@ -232,7 +242,9 @@ unsafe fn arm_has_neon() -> c_int {
     #[cfg(any(target_os = "freebsd", target_os = "openbsd"))]
     {
         let mut hwcap: c_ulong = 0;
-        elf_aux_info(AT_HWCAP, &raw mut hwcap as *mut c_void, size_of_val(&hwcap) as c_int);
+        if elf_aux_info(AT_HWCAP, &raw mut hwcap as *mut c_void, size_of_val(&hwcap) as c_int) != 0 {
+            hwcap = 0;
+        }
         has_neon = (hwcap & HWCAP_NEON != 0) as c_int;
     }
     #[cfg(target_vendor = "apple")]
@@ -332,7 +344,9 @@ unsafe fn arm_has_cpuid() -> c_int {
     #[cfg(all(any(target_os = "freebsd", target_os = "openbsd"), target_arch = "aarch64"))]
     {
         let mut hwcap: c_ulong = 0;
-        elf_aux_info(AT_HWCAP, &raw mut hwcap as *mut c_void, size_of_val(&hwcap) as c_int);
+        if elf_aux_info(AT_HWCAP, &raw mut hwcap as *mut c_void, size_of_val(&hwcap) as c_int) != 0 {
+            hwcap = 0;
+        }
         has_cpuid = (hwcap & HWCAP_CPUID != 0) as c_int;
     }
     has_cpuid
