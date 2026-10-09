@@ -43,7 +43,9 @@ pub unsafe fn power_check_features(features: *mut power_cpu_features) {
         #[cfg(any(target_os = "freebsd", target_os = "openbsd"))]
         let mut hwcap: c_ulong = 0;
         #[cfg(any(target_os = "freebsd", target_os = "openbsd"))]
-        elf_aux_info(AT_HWCAP, &raw mut hwcap as _, size_of_val(&hwcap) as c_int);
+        if elf_aux_info(AT_HWCAP, &raw mut hwcap as _, size_of_val(&hwcap) as c_int) != 0 {
+            hwcap = 0;
+        }
         #[cfg(not(any(target_os = "freebsd", target_os = "openbsd")))]
         let hwcap: c_ulong = getauxval(AT_HWCAP);
 
@@ -57,7 +59,9 @@ pub unsafe fn power_check_features(features: *mut power_cpu_features) {
         #[cfg(any(target_os = "freebsd", target_os = "openbsd"))]
         let mut hwcap2: c_ulong = 0;
         #[cfg(any(target_os = "freebsd", target_os = "openbsd"))]
-        elf_aux_info(AT_HWCAP2, &raw mut hwcap2 as _, size_of_val(&hwcap2) as c_int);
+        if elf_aux_info(AT_HWCAP2, &raw mut hwcap2 as _, size_of_val(&hwcap2) as c_int) != 0 {
+            hwcap2 = 0;
+        }
         #[cfg(not(any(target_os = "freebsd", target_os = "openbsd")))]
         let hwcap2: c_ulong = getauxval(AT_HWCAP2);
 
