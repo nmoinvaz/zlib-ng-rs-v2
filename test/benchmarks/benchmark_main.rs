@@ -43,6 +43,7 @@ mod benchmark_deflate;
 mod benchmark_inflate;
 mod benchmark_inflate_chunked;
 mod benchmark_insert_string;
+mod benchmark_longest_match;
 #[cfg(feature = "with_benchmark_apps")]
 mod benchmark_png_decode;
 #[cfg(feature = "with_benchmark_apps")]
