@@ -135,9 +135,15 @@ macro_rules! deflate_medium_tpl {
                 return;
             }
 
-            // The quick exit above already checked the first byte of that range.
-            // Compare the whole range here.
-            if LIKELY(from_raw_parts(r#match, need as usize) != from_raw_parts(orig, need as usize)) {
+            // The quick exit above already checked the first byte of the range.
+            // Compare the whole range here; small ranges inline as a single masked
+            // 8-byte XOR to avoid the memcmp call.
+            if LIKELY(need <= size_of::<u64>() as u32) {
+                let diff: u64 = zng_memread_8(r#match) ^ zng_memread_8(orig);
+                if LIKELY(diff & zng_first_bytes_mask64(need) != 0) {
+                    return;
+                }
+            } else if LIKELY(from_raw_parts(r#match, need as usize) != from_raw_parts(orig, need as usize)) {
                 return;
             }
 
