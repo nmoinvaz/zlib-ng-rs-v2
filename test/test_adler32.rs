@@ -8,11 +8,37 @@ use crate::hash_test_strings_p::*;
 #[allow(unused_imports)]
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
 use crate::test_cpu_features::*;
+use z::adler32_p::{BASE, NMAX};
 use z::arch_functions::*;
 
 unsafe fn hash(param: &hash_test, adler32: adler32_func) {
     let adler: u32 = adler32(param.initial_adler, param.buf, param.len as usize);
     assert_eq!(adler, param.expect_adler);
+}
+
+/* Bytewise reference that reduces after every byte */
+unsafe fn adler32_ref(mut adler: u32, buf: *const u8, len: usize) -> u32 {
+    let mut sum2: u32 = (adler >> 16) & 0xffff;
+    adler &= 0xffff;
+    for i in 0..len {
+        adler = (adler + *buf.add(i) as u32) % BASE;
+        sum2 = (sum2 + adler) % BASE;
+    }
+    adler | (sum2 << 16)
+}
+
+/* The largest sums before a reduction must not overflow at any source alignment */
+unsafe fn adler32_unaligned(adler32: adler32_func) {
+    #[repr(align(64))]
+    struct aligned([u8; NMAX as usize + 128]);
+    static data: aligned = aligned([0xff; NMAX as usize + 128]);
+    let buf: *const u8 = data.0.as_ptr();
+    for len in NMAX as usize - 8..=NMAX as usize + 40 {
+        let expect: u32 = adler32_ref(0xfff0fff0, buf, len);
+        for offset in 0..32 {
+            assert_eq!(adler32(0xfff0fff0, buf.add(offset), len), expect, "offset {offset} len {len}");
+        }
+    }
 }
 
 macro_rules! TEST_ADLER32 {
@@ -26,6 +52,7 @@ macro_rules! TEST_ADLER32 {
                 for param in hash_tests {
                     hash(param, $func);
                 }
+                adler32_unaligned($func);
             }
         }
     };

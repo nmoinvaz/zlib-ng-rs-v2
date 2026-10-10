@@ -27,16 +27,18 @@ pub unsafe fn adler32_c(mut adler: u32, mut buf: *const u8, mut len: usize) -> u
 
     /* Align source to 8 bytes so SWAR loads are naturally aligned */
     let align_diff: usize = ALIGN_DIFF!(buf, 8);
+    let mut nmax: usize = NMAX_ALIGNED8 as usize;
     if align_diff != 0 {
         adler32_copy_align::<7, false>(&mut adler, null_mut(), buf, align_diff, &mut sum2);
         buf = buf.add(align_diff);
         len -= align_diff;
+        nmax = ALIGN_DOWN!(nmax - align_diff, 8);
     }
 
-    /* do length NMAX blocks -- requires just one modulo operation */
-    while len >= NMAX as usize {
-        len -= NMAX as usize;
-        n = NMAX as usize;
+    /* do length at most NMAX blocks -- requires just one modulo operation */
+    while len >= nmax {
+        len -= nmax;
+        n = nmax;
 
         loop {
             let chunk: usize = MIN!(ALIGN_DOWN!(n, 8), ADLER32_SWAR_MAX_BYTES);
@@ -50,6 +52,7 @@ pub unsafe fn adler32_c(mut adler: u32, mut buf: *const u8, mut len: usize) -> u
 
         adler %= BASE;
         sum2 %= BASE;
+        nmax = NMAX_ALIGNED8 as usize;
     }
 
     /* do remaining bytes (less than NMAX, still just one modulo) */

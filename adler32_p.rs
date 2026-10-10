@@ -11,6 +11,8 @@ use core::ptr::copy_nonoverlapping;
 pub const BASE: u32 = 65521; /* largest prime smaller than 65536 */
 pub const NMAX: c_uint = 5552;
 /* NMAX is the largest n such that 255n(n+1)/2 + (n+1)(BASE-1) <= 2^32-1 */
+pub const NMAX_ALIGNED8: c_uint = NMAX & !7;
+/* NMAX rounded down to a multiple of 8 is 5552 */
 pub const NMAX_ALIGNED32: c_uint = NMAX & !31;
 /* NMAX rounded down to a multiple of 32 is 5536 */
 
