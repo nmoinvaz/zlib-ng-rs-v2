@@ -35,7 +35,7 @@ mod adler32_neon_dotprod;
 #[cfg(feature = "arm_neon")]
 #[path = "arch/arm/adler32_neon_tpl.rs"]
 mod adler32_neon_tpl;
-mod adler32_p;
+pub mod adler32_p;
 mod adler32;
 #[cfg(feature = "x86_avx2")]
 #[path = "arch/x86/adler32_avx2.rs"]
