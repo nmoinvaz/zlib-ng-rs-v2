@@ -113,6 +113,24 @@ pub unsafe fn insert_knuth_head(s: *mut deflate_state, window: *mut c_uchar, str
     head
 }
 
+/* ===========================================================================
+ * Insert a single position into the dictionary using passed table pointers.
+ */
+#[inline(always)]
+pub unsafe fn insert_knuth_one(headp: *mut Pos, prevp: *mut Pos, w_mask: c_uint, window: *const c_uchar, idx: u32) {
+    let val: u32;
+    let (h, head): (u32, u32);
+
+    val = Z_U32_FROM_LE!(zng_memread_4(window.add(idx as usize)));
+    UPDATE_HASH_KNUTH!(h, val);
+
+    head = *headp.add(h as usize) as u32;
+    if LIKELY(head != idx) {
+        *prevp.add((idx & w_mask) as usize) = head as Pos;
+        *headp.add(h as usize) = idx as Pos;
+    }
+}
+
 #[inline(always)]
 pub unsafe fn insert_roll(s: *mut deflate_state, window: *mut c_uchar, str: u32) -> u32 {
     let strstart: *mut u8 = window.add(str as usize + STD_MIN_MATCH as usize - 1);
@@ -213,6 +231,35 @@ pub unsafe fn insert_knuth_stepped_static(s: *mut deflate_state, window: *mut c_
             *headp.add(h as usize) = idx as Pos;
         }
     }
+}
+
+/* ===========================================================================
+ * Like insert_knuth_stepped_static(), except optimized for small max_inserts (deflate_fast levels)
+ * The first and last position are always hashed, and an approximate middle position as well.
+ * Larger max_inserts fall back to insert_knuth_stepped_static().
+ */
+#[inline(always)]
+pub unsafe fn insert_knuth_spread_static(s: *mut deflate_state, window: *mut c_uchar, str: u32, count: u32, max_inserts: u32) {
+    Assert!(count >= 3, c"Insert count too low");
+    Assert!(max_inserts >= 2, c"max_inserts too low");
+
+    if UNLIKELY(max_inserts > 3) {
+        /* In case count is bigger than 3: tuned deflate_fast level params, or NO_MEDIUM_STRATEGY */
+        insert_knuth_stepped(s, window, str, count, max_inserts);
+        return;
+    }
+
+    /* Local pointers to avoid indirection */
+    let headp: *mut Pos = (*s).head;
+    let prevp: *mut Pos = (*s).prev;
+    let w_mask: c_uint = W_MASK!(s);
+
+    /* Insert head and tail, and middle if needed */
+    insert_knuth_one(headp, prevp, w_mask, window, str);
+    if max_inserts == 3 {
+        insert_knuth_one(headp, prevp, w_mask, window, str + ((count - 1) >> 1));
+    }
+    insert_knuth_one(headp, prevp, w_mask, window, str + count - 1);
 }
 
 /* ===========================================================================

@@ -8,7 +8,7 @@ use crate::deflate::block_state::*;
 use crate::deflate::*;
 use crate::deflate_p::*;
 use crate::functable::*;
-use crate::insert_string_p::{insert_knuth, insert_knuth_stepped_static, insert_knuth_val};
+use crate::insert_string_p::{insert_knuth, insert_knuth_spread_static, insert_knuth_val};
 use crate::trees::*;
 use crate::zmemory::*;
 use crate::zutil::*;
@@ -78,14 +78,12 @@ pub unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
 
             (*s).lookahead -= match_len;
 
-            /* Insert new strings in the hash table only if the match length
-             * is not too large. This saves time but degrades compression.
-             */
+            /* Insert new strings in the hash table using a stepped hashing function, saving time */
             if LIKELY((*s).lookahead >= WANT_MIN_MATCH) {
                 match_len -= 1; /* string at strstart already in table */
                 (*s).strstart += 1;
 
-                insert_knuth_stepped_static(s, window, (*s).strstart, match_len, max_inserts);
+                insert_knuth_spread_static(s, window, (*s).strstart, match_len, max_inserts);
                 (*s).strstart += match_len;
             } else {
                 (*s).strstart += match_len;
