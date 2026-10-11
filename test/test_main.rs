@@ -52,6 +52,7 @@ mod test_inflate_back;
 mod test_inflate_copy;
 mod test_inflate_cve;
 mod test_inflate_gh_1600;
+mod test_inflate_mark;
 #[cfg(not(feature = "test_stock_zlib"))] /* expects a certain compressed block layout */
 mod test_inflate_sync;
 mod test_raw;

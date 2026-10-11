@@ -76,6 +76,7 @@ if(WITH_GTEST)
         test_inflate_copy.rs
         test_inflate_cve.rs
         test_inflate_gh_1600.rs
+        test_inflate_mark.rs
         test_raw.rs
         test_small_window.rs
         )

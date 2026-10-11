@@ -216,6 +216,7 @@ macro_rules! inffast_tpl {
                                 if UNLIKELY(len > safe.offset_from(out) as c_uint) {
                                     (*state).mode = MATCH;
                                     (*state).length = len;
+                                    (*state).was = len;
                                     (*state).offset = dist;
                                     break 'decode;
                                 }
