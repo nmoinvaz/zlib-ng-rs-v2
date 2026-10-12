@@ -15,9 +15,7 @@ use crate::fallback_builtins::zng_bitreverse16;
 use crate::functable::*;
 use crate::trees::zng_tr_flush_bits;
 use crate::trees_tbl::*;
-#[cfg(not(feature = "lit_mem"))]
 use crate::zbuild::*;
-#[cfg(not(feature = "lit_mem"))]
 use crate::zmemory::*;
 #[cfg(feature = "zlib_debug")]
 use crate::zutil::{STD_MAX_MATCH, STD_MIN_MATCH, z_error, z_verbose};
@@ -210,6 +208,23 @@ pub unsafe fn read_buf(strm: *mut z_stream, buf: *mut c_uchar, size: c_uint) -> 
     (*strm).next_in = (*strm).next_in.add(len as usize);
     (*strm).total_in = ((*strm).total_in as u64 + len as u64) as _;
     len
+}
+
+/* ===========================================================================
+ * Check whether a max-length match just emitted continues at s->strstart.
+ * Minimum length 8 is chosen to avoid compression losses from skipping the search for a better match elsewhere.
+ * The caller must ensure s->lookahead >= MIN_LOOKAHEAD and that s->strstart + STD_MAX_MATCH fits in the window.
+ * Returns 0 for no match, or a match length between 8-258.
+ */
+#[inline(always)]
+pub unsafe fn max_match_continues(window: *const c_uchar, strstart: c_uint, dist: u32) -> u32 {
+    let scan: *const u8 = window.add(strstart as usize);
+
+    if LIKELY(zng_memread_8(scan) != zng_memread_8(scan.sub(dist as usize))) {
+        return 0;
+    }
+
+    FUNCTABLE_CALL!(compare256)(scan.add(2), scan.sub(dist as usize).add(2)) + 2
 }
 
 /* ===========================================================================
