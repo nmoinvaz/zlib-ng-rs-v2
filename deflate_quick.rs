@@ -19,7 +19,7 @@
 
 use crate::deflate::block_state::*;
 use crate::deflate::*;
-use crate::deflate_p::check_match;
+use crate::deflate_p::{check_match, max_match_continues};
 use crate::functable::*;
 use crate::insert_string_p::insert_knuth_val_head;
 use crate::trees_emit::*;
@@ -129,6 +129,36 @@ unsafe fn deflate_quick_impl(s: *mut deflate_state, flush: c_int, mut strstart: 
                                              match_len - STD_MIN_MATCH, dist as u32);
                             lookahead -= match_len;
                             strstart += match_len;
+
+                            /* A max-length match might continue: keep emitting continuations at the
+                             * same distance without a hash lookup as long as possible. */
+                            if UNLIKELY(match_len == STD_MAX_MATCH && lookahead >= MIN_LOOKAHEAD) {
+                                let cont_dist: u32 = dist as u32;
+                                loop {
+                                    if UNLIKELY((*s).pending + ((BIT_BUF_SIZE + 7) >> 3) >= (*s).pending_buf_size) {
+                                        break; /* pending is full, let the main loop handle it */
+                                    }
+
+                                    // Check for continuing match
+                                    let cont_len: u32 = max_match_continues(window, strstart, cont_dist);
+                                    if UNLIKELY(cont_len < 8) {
+                                        break;
+                                    }
+
+                                    check_match(s, strstart, strstart - cont_dist, cont_len);
+
+                                    // Emit match
+                                    zng_tr_emit_dist(s, &raw const static_ltree as *const ct_data, &raw const static_dtree as *const ct_data,
+                                                     cont_len - STD_MIN_MATCH, cont_dist);
+                                    lookahead -= cont_len;
+                                    strstart += cont_len;
+
+                                    if UNLIKELY(lookahead < MIN_LOOKAHEAD) {
+                                        break; /* not enough lookahead, return to the main loop */
+                                    }
+                                }
+                            }
+
                             break 'next;
                         }
                     }
