@@ -74,26 +74,53 @@ pub unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
             Assert!((*s).match_start <= u16::MAX as u32, c"match_start should fit in uint16_t");
             check_match(s, (*s).strstart, (*s).match_start, match_len);
 
-            bflush = zng_tr_tally_dist(s, (*s).strstart - (*s).match_start, match_len - STD_MIN_MATCH);
+            let cont_dist: u32 = (*s).strstart - (*s).match_start;
+            bflush = zng_tr_tally_dist(s, cont_dist, match_len - STD_MIN_MATCH);
 
             (*s).lookahead -= match_len;
 
             /* Insert new strings in the hash table using a stepped hashing function, saving time */
             if LIKELY((*s).lookahead >= WANT_MIN_MATCH) {
-                match_len -= 1; /* string at strstart already in table */
-                (*s).strstart += 1;
-
-                insert_knuth_spread_static(s, window, (*s).strstart, match_len, max_inserts);
-                (*s).strstart += match_len;
+                insert_knuth_spread_static(s, window, (*s).strstart + 1, match_len - 1, max_inserts);
             } else {
-                (*s).strstart += match_len;
-                insert_knuth(s, window, (*s).strstart + 2 - STD_MIN_MATCH);
-
+                insert_knuth(s, window, (*s).strstart + 2 - STD_MIN_MATCH + match_len);
                 /* If lookahead < WANT_MIN_MATCH, ins_h is garbage, but it does not
                  * matter since it will be recomputed at next deflate call.
                  */
             }
+            (*s).strstart += match_len;
+
+            /* A max-length match might continue: keep emitting continuations at the same
+             * distance without a full search as long as possible. */
+            if UNLIKELY(match_len == STD_MAX_MATCH && (*s).lookahead >= MIN_LOOKAHEAD) {
+                loop {
+                    // Check for continuing match
+                    let cont_len: u32 = max_match_continues(window, (*s).strstart, cont_dist);
+                    if UNLIKELY(cont_len < 8) {
+                        break;
+                    }
+
+                    check_match(s, (*s).strstart, (*s).strstart - cont_dist, cont_len);
+
+                    // Insert match
+                    insert_knuth_spread_static(s, window, (*s).strstart, cont_len, max_inserts);
+                    (*s).strstart += cont_len;
+                    (*s).lookahead -= cont_len;
+
+                    // Emit match
+                    bflush |= zng_tr_tally_dist(s, cont_dist, cont_len - STD_MIN_MATCH);
+
+                    if UNLIKELY(bflush != 0) {
+                        FLUSH_BLOCK!(s, window, false);
+                        bflush = 0;
+                    }
+                    if UNLIKELY((*s).lookahead < MIN_LOOKAHEAD) {
+                        break; /* not enough lookahead, return to the main loop */
+                    }
+                }
+            }
             match_len = 0;
+
         } else {
             /* No match, output a literal byte */
             bflush = zng_tr_tally_lit(s, lc);
