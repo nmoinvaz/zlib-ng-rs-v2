@@ -73,6 +73,25 @@ macro_rules! READ4_WITHXOR {
     };
 }
 
+/* Stores into a lane that hasn't been written yet, the last vector carries into the next round */
+macro_rules! STORE_LANE {
+    ($carry:ident, $out:ident, $in_1:ident, $in23:ident, $in45:ident, $in67:ident, $in8_:ident) => {
+        let first: __m128i = _mm_xor_si128($carry, $in_1);
+        STORE4!(first, $in23, $in45, $in67, $out);
+        $carry = $in8_;
+    };
+}
+
+/* Same, but XORs into what earlier rounds already stored in the lane */
+macro_rules! STORE_LANE_XOR {
+    ($carry:ident, $out:ident, $in_1:ident, $in23:ident, $in45:ident, $in67:ident, $in8_:ident) => {
+        let first: __m128i = _mm_xor_si128($carry, $in_1);
+        let (x1, x2, x3);
+        READ4_WITHXOR!(x1, x2, x3, $carry, $in23, $in45, $in67, $in8_, $out);
+        STORE4!(first, x1, x2, x3, $out);
+    };
+}
+
 #[inline]
 #[target_feature(enable = "sse4.1")]
 unsafe fn crc32_chorba_32768_nondestructive_sse41(mut crc: u32, buf: *const u8, len: usize) -> u32 {
@@ -136,19 +155,9 @@ unsafe fn crc32_chorba_32768_nondestructive_sse41(mut crc: u32, buf: *const u8, 
 
         REALIGN_CHORBA!(in12, in34, in56, in78, in_1, in23, in45, in67, in8_, 8);
 
-        let a: __m128i = _mm_xor_si128(buf144, in_1);
-
-        STORE4!(a, in23, in45, in67, bitbuf144);
-        buf144 = in8_;
-
-        let e: __m128i = _mm_xor_si128(buf182, in_1);
-        STORE4!(e, in23, in45, in67, bitbuf182);
-        buf182 = in8_;
-
-        let m: __m128i = _mm_xor_si128(buf210, in_1);
-        STORE4!(m, in23, in45, in67, bitbuf210);
-        buf210 = in8_;
-
+        STORE_LANE!(buf144, bitbuf144, in_1, in23, in45, in67, in8_);
+        STORE_LANE!(buf182, bitbuf182, in_1, in23, in45, in67, in8_);
+        STORE_LANE!(buf210, bitbuf210, in_1, in23, in45, in67, in8_);
         STORE4!(in12, in34, in56, in78, bitbuf300);
         i += 64;
     }
@@ -159,20 +168,9 @@ unsafe fn crc32_chorba_32768_nondestructive_sse41(mut crc: u32, buf: *const u8, 
 
         REALIGN_CHORBA!(in12, in34, in56, in78, in_1, in23, in45, in67, in8_, 8);
 
-        let a: __m128i = _mm_xor_si128(buf144, in_1);
-
-        STORE4!(a, in23, in45, in67, bitbuf144);
-        buf144 = in8_;
-
-        let (e, f, g, h);
-        e = _mm_xor_si128(buf182, in_1);
-        READ4_WITHXOR!(f, g, h, buf182, in23, in45, in67, in8_, bitbuf182);
-        STORE4!(e, f, g, h, bitbuf182);
-
-        let m: __m128i = _mm_xor_si128(buf210, in_1);
-        STORE4!(m, in23, in45, in67, bitbuf210);
-        buf210 = in8_;
-
+        STORE_LANE!(buf144, bitbuf144, in_1, in23, in45, in67, in8_);
+        STORE_LANE_XOR!(buf182, bitbuf182, in_1, in23, in45, in67, in8_);
+        STORE_LANE!(buf210, bitbuf210, in_1, in23, in45, in67, in8_);
         STORE4!(in12, in34, in56, in78, bitbuf300);
         i += 64;
     }
@@ -183,20 +181,9 @@ unsafe fn crc32_chorba_32768_nondestructive_sse41(mut crc: u32, buf: *const u8, 
 
         REALIGN_CHORBA!(in12, in34, in56, in78, in_1, in23, in45, in67, in8_, 8);
 
-        let (a, b, c, d);
-        a = _mm_xor_si128(buf144, in_1);
-        READ4_WITHXOR!(b, c, d, buf144, in23, in45, in67, in8_, bitbuf144);
-        STORE4!(a, b, c, d, bitbuf144);
-
-        let (e, f, g, h);
-        e = _mm_xor_si128(buf182, in_1);
-        READ4_WITHXOR!(f, g, h, buf182, in23, in45, in67, in8_, bitbuf182);
-        STORE4!(e, f, g, h, bitbuf182);
-
-        let m: __m128i = _mm_xor_si128(buf210, in_1);
-        STORE4!(m, in23, in45, in67, bitbuf210);
-        buf210 = in8_;
-
+        STORE_LANE_XOR!(buf144, bitbuf144, in_1, in23, in45, in67, in8_);
+        STORE_LANE_XOR!(buf182, bitbuf182, in_1, in23, in45, in67, in8_);
+        STORE_LANE!(buf210, bitbuf210, in_1, in23, in45, in67, in8_);
         STORE4!(in12, in34, in56, in78, bitbuf300);
         i += 64;
     }
@@ -226,15 +213,8 @@ unsafe fn crc32_chorba_32768_nondestructive_sse41(mut crc: u32, buf: *const u8, 
         /* Pre Penryn CPUs the unpack should be faster */
         REALIGN_CHORBA!(in12, in34, in56, in78, in_1, in23, in45, in67, in8_, 8);
 
-        let (a, b, c, d);
-        a = _mm_xor_si128(buf144, in_1);
-        READ4_WITHXOR!(b, c, d, buf144, in23, in45, in67, in8_, bitbuf144);
-        STORE4!(a, b, c, d, bitbuf144);
-
-        let (e, f, g, h);
-        e = _mm_xor_si128(buf182, in_1);
-        READ4_WITHXOR!(f, g, h, buf182, in23, in45, in67, in8_, bitbuf182);
-        STORE4!(e, f, g, h, bitbuf182);
+        STORE_LANE_XOR!(buf144, bitbuf144, in_1, in23, in45, in67, in8_);
+        STORE_LANE_XOR!(buf182, bitbuf182, in_1, in23, in45, in67, in8_);
 
         let (n, o, p);
         let m: __m128i = _mm_xor_si128(buf210, in_1);
