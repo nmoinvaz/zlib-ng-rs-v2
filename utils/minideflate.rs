@@ -374,14 +374,6 @@ fn main() {
         }
     }
 
-    if window_bits == i32::MAX {
-        window_bits = MAX_WBITS;
-        /* Auto-detect wrapper for inflateInit */
-        if uncompr {
-            window_bits += 32;
-        }
-    }
-
     unsafe {
         if uncompr {
             inflate_params(&mut fin, &mut fout, read_buf_size, write_buf_size, window_bits, flush);
