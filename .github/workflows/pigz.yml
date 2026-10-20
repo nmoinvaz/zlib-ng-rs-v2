@@ -20,28 +20,27 @@ jobs:
             cmake-args: -DZLIB_SYMBOL_PREFIX=zTest_
 
           - name: Ubuntu Clang
-            os: ubuntu-24.04
-            cache-key: clang15
-            compiler: clang
-            packages: llvm-15 llvm-15-tools
+            os: ubuntu-latest
+            cache-key: clang17
+            compiler: clang-17
+            packages: clang-17 llvm-17 llvm-17-tools
             coverage: ubuntu_clang_pigz
 
           - name: Ubuntu Clang No Optim
-            os: ubuntu-24.04
-            cache-key: clang15
-            compiler: clang
-            packages: llvm-15 llvm-15-tools
+            os: ubuntu-latest
+            cache-key: clang17
+            compiler: clang-17
+            packages: clang-17 llvm-17 llvm-17-tools
             coverage: ubuntu_clang_pigz_no_optim
             cmake-args: -DWITH_OPTIM=OFF
 
-            # Use v2.6 due to NOTHREADS bug https://github.com/madler/pigz/issues/97
           - name: Ubuntu Clang No Threads
-            os: ubuntu-24.04
-            cache-key: clang15
-            compiler: clang
-            packages: llvm-15 llvm-15-tools
+            os: ubuntu-latest
+            cache-key: clang17
+            compiler: clang-17
+            packages: clang-17 llvm-17 llvm-17-tools
             coverage: ubuntu_clang_pigz_no_threads
-            cmake-args: -DWITH_THREADS=OFF -DPIGZ_VERSION=v2.6
+            cmake-args: -DWITH_THREADS=OFF -DPIGZ_VERSION=v2.8
 
           - name: Ubuntu GCC AARCH64
             os: ubuntu-24.04-arm
