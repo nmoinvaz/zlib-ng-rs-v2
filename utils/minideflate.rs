@@ -107,6 +107,10 @@ unsafe fn deflate_params(fin: &mut dyn Read, fout: &mut dyn Write, read_buf_size
                 break;
             }
         }
+        /* End of the file or a read error */
+        if (read as usize) < read_buf.len() {
+            break;
+        }
         if err != Z_OK {
             break;
         }
