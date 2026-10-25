@@ -156,7 +156,7 @@ unsafe fn gz_look(state: *mut gz_state) -> c_int {
         *(*strm).next_in.add(2) == 8 && *(*strm).next_in.add(3) < 32 {
         inflateReset(strm);
         (*state).how = GZIP;
-        (*state).junk = 1;
+        (*state).junk = 0;
         (*state).direct = 0;
         return 0;
     }
