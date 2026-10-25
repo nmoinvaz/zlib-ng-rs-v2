@@ -275,6 +275,12 @@ unsafe fn gz_fetch(state: *mut gz_state) -> c_int {
     let strm: *mut z_stream = &raw mut (*state).strm;
     Assert!((*state).x.have == 0, c"Invalid state->x.have");
 
+    /* after a serious error, only what is already in the output buffer is
+       delivered -- don't try to decompress any more */
+    if (*state).err != Z_OK && (*state).err != Z_BUF_ERROR && (*state).again == 0 {
+        return -1;
+    }
+
     loop {
         match (*state).how {
             LOOK => {   /* -> LOOK, COPY (only if never GZIP), or GZIP */
@@ -462,8 +468,11 @@ pub unsafe extern "C" fn gzread(file: gzFile, buf: *mut c_void, mut len: c_uint)
         return -1;
     }
 
-    /* check that there was no (serious) error */
-    if (*state).err != Z_OK && (*state).err != Z_BUF_ERROR && (*state).again == 0 {
+    /* check that there was no (serious) error -- if there was, deliver any
+       data read before the error until it is exhausted, and only then return
+       the error */
+    if (*state).err != Z_OK && (*state).err != Z_BUF_ERROR && (*state).again == 0 &&
+        (*state).x.have == 0 {
         return -1;
     }
     if (*state).again != 0 {
@@ -471,9 +480,12 @@ pub unsafe extern "C" fn gzread(file: gzFile, buf: *mut c_void, mut len: c_uint)
     }
 
     /* since an int is returned, make sure len fits in one, otherwise return
-       with an error (this avoids a flaw in the interface) */
+       with an error (this avoids a flaw in the interface) -- keep a pending
+       serious error, which is the one the caller needs to see */
     if (len as c_int) < 0 {
-        gz_error(state, Z_STREAM_ERROR, c"request does not fit in an int".as_ptr());
+        if (*state).err == Z_OK || (*state).err == Z_BUF_ERROR {
+            gz_error(state, Z_STREAM_ERROR, c"request does not fit in an int".as_ptr());
+        }
         return -1;
     }
 
@@ -519,17 +531,23 @@ pub unsafe extern "C" fn gzfread(buf: *mut c_void, size: usize, nitems: usize, f
         return 0;
     }
 
-    /* check that there was no (serious) error */
-    if (*state).err != Z_OK && (*state).err != Z_BUF_ERROR && (*state).again == 0 {
+    /* check that there was no (serious) error -- if there was, deliver any
+       data read before the error until it is exhausted, and only then return
+       the error */
+    if (*state).err != Z_OK && (*state).err != Z_BUF_ERROR && (*state).again == 0 &&
+        (*state).x.have == 0 {
         return 0;
     }
     if (*state).again != 0 {
         gz_error(state, Z_OK, null());
     }
 
-    /* compute bytes to read -- error on overflow */
+    /* compute bytes to read -- error on overflow, keeping a pending serious
+       error, which is the one the caller needs to see */
     if size != 0 && usize::MAX / size < nitems {
-        gz_error(state, Z_STREAM_ERROR, c"request does not fit in a size_t".as_ptr());
+        if (*state).err == Z_OK || (*state).err == Z_BUF_ERROR {
+            gz_error(state, Z_STREAM_ERROR, c"request does not fit in a size_t".as_ptr());
+        }
         return 0;
     }
     len = nitems * size;
@@ -554,8 +572,11 @@ pub unsafe extern "C" fn gzgetc(file: gzFile) -> c_int {
         return -1;
     }
 
-    /* check that there was no (serious) error */
-    if (*state).err != Z_OK && (*state).err != Z_BUF_ERROR && (*state).again == 0 {
+    /* check that there was no (serious) error -- if there was, deliver any
+       data read before the error until it is exhausted, and only then return
+       the error, as the gzgetc() macro does */
+    if (*state).err != Z_OK && (*state).err != Z_BUF_ERROR && (*state).again == 0 &&
+        (*state).x.have == 0 {
         return -1;
     }
     if (*state).again != 0 {
@@ -600,8 +621,12 @@ pub unsafe extern "C" fn gzungetc(c: c_int, file: gzFile) -> c_int {
         let _ = gz_look(state);
     }
 
-    /* check that there was no (serious) error */
-    if (*state).err != Z_OK && (*state).err != Z_BUF_ERROR && (*state).again == 0 {
+    /* check that there was no (serious) error -- a character can still be
+       pushed back after one, since it is data that was read before the
+       error, and it will be returned before the error is signaled -- but only
+       if there is an output buffer to put it in */
+    if (*state).err != Z_OK && (*state).err != Z_BUF_ERROR && (*state).again == 0 &&
+        (*state).size == 0 {
         return -1;
     }
     if (*state).again != 0 {
@@ -630,7 +655,9 @@ pub unsafe extern "C" fn gzungetc(c: c_int, file: gzFile) -> c_int {
 
     /* if no room, give up (must have already done a gzungetc()) */
     if (*state).x.have == ((*state).size << 1) {
-        gz_error(state, Z_DATA_ERROR, c"out of room to push characters".as_ptr());
+        if (*state).err == Z_OK || (*state).err == Z_BUF_ERROR {
+            gz_error(state, Z_DATA_ERROR, c"out of room to push characters".as_ptr());
+        }
         return -1;
     }
 
@@ -674,8 +701,11 @@ pub unsafe extern "C" fn gzgets(file: gzFile, mut buf: *mut c_char, len: c_int) 
         return null_mut();
     }
 
-    /* check that there was no (serious) error */
-    if (*state).err != Z_OK && (*state).err != Z_BUF_ERROR && (*state).again == 0 {
+    /* check that there was no (serious) error -- if there was, deliver any
+       data read before the error until it is exhausted, and only then return
+       the error */
+    if (*state).err != Z_OK && (*state).err != Z_BUF_ERROR && (*state).again == 0 &&
+        (*state).x.have == 0 {
         return null_mut();
     }
     if (*state).again != 0 {
@@ -693,8 +723,9 @@ pub unsafe extern "C" fn gzgets(file: gzFile, mut buf: *mut c_char, len: c_int) 
     left = len as c_uint - 1;
     while left != 0 {
         /* assure that something is in the output buffer */
-        if (*state).x.have == 0 && gz_fetch(state) == -1 {
-            break;                      /* error */
+        if (*state).x.have == 0 && gz_fetch(state) == -1 &&
+            (*state).x.have == 0 {
+            break;                      /* error, and nothing left to return */
         }
         if (*state).x.have == 0 {         /* end of file */
             (*state).past = 1;          /* read past end */

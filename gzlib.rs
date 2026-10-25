@@ -650,11 +650,6 @@ pub unsafe fn gz_error(state: *mut gz_state, err: c_int, msg: *const c_char) {
         (*state).msg = null_mut();
     }
 
-    /* if fatal, set state->x.have to 0 so that gzgetc() fails */
-    if err != Z_OK && err != Z_BUF_ERROR && (*state).again == 0 {
-        (*state).x.have = 0;
-    }
-
     /* set error code, and if no message, then done */
     (*state).err = err;
     if msg.is_null() {
