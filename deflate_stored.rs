@@ -9,7 +9,7 @@ use crate::deflate::*;
 use crate::deflate_p::*;
 use crate::trees::*;
 use crate::zutil::*;
-use core::ffi::{c_int, c_uchar, c_uint, c_ulong};
+use core::ffi::{c_int, c_uchar, c_uint};
 use core::ptr::{copy, copy_nonoverlapping};
 
 /* ===========================================================================
@@ -37,6 +37,7 @@ pub unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state
     let mut left: c_uint;
     let mut have: c_uint;
     let mut last: c_int = 0;
+    let mut all: c_int;
     let mut used: c_uint = (*(*s).strm).avail_in;
     loop {
         /* Set len to the maximum size block that we can copy directly with the
@@ -51,24 +52,27 @@ pub unsafe fn deflate_stored(s: *mut deflate_state, flush: c_int) -> block_state
             /* maximum stored block length that will fit in avail_out: */
         have = (*(*s).strm).avail_out - have;
         left = ((*s).strstart as c_int - (*s).block_start) as c_uint; /* bytes left in window */
-        if len as c_ulong > left as c_ulong + (*(*s).strm).avail_in as c_ulong {
+        if left < len && (*(*s).strm).avail_in < len - left {
             len = left + (*(*s).strm).avail_in; /* limit len to the input */
         }
         len = MIN!(len, have); /* limit len to the output */
+
+        /* all is true if len is all of the available input */
+        all = (len >= left && len - left == (*(*s).strm).avail_in) as c_int;
 
         /* If the stored block would be less than min_block in length, or if
          * unable to copy all of the available input when flushing, then try
          * copying to the window and the pending buffer instead. Also don't
          * write an empty block when flushing -- deflate() does that.
          */
-        if len < min_block && ((len == 0 && flush != Z_FINISH) || flush == Z_NO_FLUSH || len != left.wrapping_add((*(*s).strm).avail_in)) {
+        if len < min_block && ((len == 0 && flush != Z_FINISH) || flush == Z_NO_FLUSH || all == 0) {
             break;
         }
 
         /* Make a dummy stored block in pending to get the header bytes,
          * including any pending bits. This also updates the debugging counts.
          */
-        last = (flush == Z_FINISH && len == left.wrapping_add((*(*s).strm).avail_in)) as c_int;
+        last = (flush == Z_FINISH && all != 0) as c_int;
         zng_tr_stored_block(s, core::ptr::null_mut(), 0, last);
 
         /* Replace the lengths in the dummy stored block with len. */
