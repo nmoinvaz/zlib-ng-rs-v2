@@ -149,6 +149,7 @@ pub struct inflate_state {
 
     pub alloc_bufs: *mut inflate_allocs, /* struct for handling memory allocations */
     pub reqbits: c_uint,        /* requested log base 2 of window size */
+    pub reqwrap: c_int,         /* requested wrap */
 
     #[cfg(feature = "inflate_strict")]
     pub dmax: c_uint,           /* zlib header max distance (inflate_strict) */
@@ -258,6 +259,7 @@ pub unsafe extern "C" fn inflateReset(strm: *mut z_stream) -> i32 {
     }
     state = (*strm).state as *mut inflate_state;
     (*state).wbits = (*state).reqbits;
+    (*state).wrap = (*state).reqwrap;
     (*state).wsize = 0;
     (*state).whave = 0;
     (*state).wnext = 0;
@@ -298,6 +300,7 @@ pub unsafe extern "C" fn inflateReset2(strm: *mut z_stream, mut windowBits: i32)
 
     /* update state and reset the rest of it */
     (*state).wrap = wrap;
+    (*state).reqwrap = (*state).wrap;
     (*state).wbits = windowBits as c_uint;
     (*state).reqbits = (*state).wbits;
     inflateReset(strm)
@@ -1670,11 +1673,6 @@ pub unsafe extern "C" fn inflateSync(strm: *mut z_stream) -> i32 {
     if (*state).have != 4 {
         return Z_DATA_ERROR;
     }
-    if (*state).flags == -1 {
-        (*state).wrap = 0;   /* if no header yet, treat as raw */
-    } else {
-        (*state).wrap &= !4; /* no point in computing a check value now */
-    }
     flags = (*state).flags;
     r#in = (*strm).total_in as usize;
     out = (*strm).total_out as usize;
@@ -1682,6 +1680,11 @@ pub unsafe extern "C" fn inflateSync(strm: *mut z_stream) -> i32 {
     (*strm).total_in = r#in as z_uintmax_t; /* Can't use z_size_t here as it will overflow on 64-bit Windows */
     (*strm).total_out = out as z_uintmax_t;
     (*state).flags = flags;
+    if flags == -1 {
+        (*state).wrap = 0;   /* if no header yet, treat as raw */
+    } else {
+        (*state).wrap &= !4; /* no point in computing a check value now */
+    }
     /* we never got to see a header for the window size -- set to max */
     if (*state).wbits == 0 {
         (*state).wbits = MAX_WBITS as c_uint;
@@ -1787,6 +1790,11 @@ pub unsafe extern "C" fn inflateValidate(strm: *mut z_stream, check: i32) -> i32
         (*state).wrap |= 4;
     } else {
         (*state).wrap &= !4;
+    }
+    if check != 0 && (*state).reqwrap != 0 {
+        (*state).reqwrap |= 4;
+    } else {
+        (*state).reqwrap &= !4;
     }
     Z_OK
 }
