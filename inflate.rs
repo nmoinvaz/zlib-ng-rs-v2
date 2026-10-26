@@ -1655,6 +1655,10 @@ pub unsafe extern "C" fn inflateSync(strm: *mut z_stream) -> i32 {
     (*strm).total_in = r#in as z_uintmax_t; /* Can't use z_size_t here as it will overflow on 64-bit Windows */
     (*strm).total_out = out as z_uintmax_t;
     (*state).flags = flags;
+    /* we never got to see a header for the window size -- set to max */
+    if (*state).wbits == 0 {
+        (*state).wbits = MAX_WBITS as c_uint;
+    }
     (*state).mode = TYPE;
     Z_OK
 }
