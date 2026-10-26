@@ -33,13 +33,13 @@ unsafe fn gz_write_init(state: *mut gz_state) -> c_int {
             }
             return -1;
         }
-        (*strm).next_in = null();
 
         /* initialize write buffer */
         (*strm).avail_out = (*state).size;
         (*strm).next_out = (*state).out;
         (*state).x.next = (*strm).next_out;
     }
+    (*strm).next_in = null();
     0
 }
 
@@ -272,6 +272,7 @@ unsafe fn gz_write(state: *mut gz_state, mut buf: *const c_void, mut len: usize)
                 break;
             }
         }
+        (*state).strm.next_in = (*state).r#in;
     }
 
     /* input was all buffered or compressed */
