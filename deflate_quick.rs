@@ -29,13 +29,6 @@ use crate::zutil::*;
 use core::ffi::{c_int, c_uchar, c_uint};
 
 #[inline(always)]
-unsafe fn quick_start_block(s: *mut deflate_state, strstart: u32, last: c_int) {
-    zng_tr_emit_tree(s, STATIC_TREES, last);
-    (*s).block_open = 1 + last as c_uint;
-    (*s).block_start = strstart as c_int;
-}
-
-#[inline(always)]
 unsafe fn quick_end_block(s: *mut deflate_state, strstart: u32, last: c_int) -> bool {
     if (*s).block_open != 0 {
         zng_tr_emit_end_block(s, &raw const static_ltree as *const ct_data, last);
@@ -45,6 +38,13 @@ unsafe fn quick_end_block(s: *mut deflate_state, strstart: u32, last: c_int) -> 
         return (*(*s).strm).avail_out == 0;
     }
     false
+}
+
+#[inline(always)]
+unsafe fn quick_start_block(s: *mut deflate_state, strstart: u32, last: c_int) {
+    zng_tr_emit_tree(s, STATIC_TREES, last);
+    (*s).block_open = 1 + last as c_uint;
+    (*s).block_start = strstart as c_int;
 }
 
 #[inline(always)]
