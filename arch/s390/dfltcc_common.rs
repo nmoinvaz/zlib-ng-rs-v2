@@ -1,3 +1,54 @@
+/* dfltcc_common.rs - Runtime control for IBM Z DFLTCC acceleration.
+ * For conditions of distribution and use, see copyright notice in zlib.rs
+ */
+
+use core::ffi::c_int;
+#[cfg(feature = "dfltcc_env")]
+use core::ffi::{CStr, c_char};
+
+/*
+  control usage of DFLTCC
+
+  env variable: DFLTCC
+  unset or unreadable: use default (DFLTCC_ENABLED)
+  0: disable DFLTCC
+  1 or any other value: enable DFLTCC
+ */
+pub static mut dfltcc_enabled: c_int = DFLTCC_ENABLED;
+pub const DFLTCC_ENABLED: c_int = 1;
+
+#[cfg(feature = "dfltcc_env")]
+unsafe extern "C" {
+    #[cfg(feature = "have_secure_getenv")]
+    fn secure_getenv(name: *const c_char) -> *mut c_char;
+    #[cfg(not(feature = "have_secure_getenv"))]
+    fn getenv(name: *const c_char) -> *mut c_char;
+}
+
+#[cfg(feature = "dfltcc_env")]
+unsafe extern "C" fn dfltcc_init_env() {
+    let value: *const c_char;
+
+    #[cfg(feature = "have_secure_getenv")]
+    {
+        value = secure_getenv(c"DFLTCC".as_ptr());
+    }
+    #[cfg(not(feature = "have_secure_getenv"))]
+    {
+        value = getenv(c"DFLTCC".as_ptr());
+    }
+
+    if value.is_null() {
+        dfltcc_enabled = DFLTCC_ENABLED;
+    } else {
+        dfltcc_enabled = (CStr::from_ptr(value) != c"0") as c_int;
+    }
+}
+#[cfg(feature = "dfltcc_env")]
+#[used]
+#[unsafe(link_section = ".init_array")]
+static dfltcc_init_env_ptr: unsafe extern "C" fn() = dfltcc_init_env;
+
 /*
    Parameter Block for Query Available Functions.
  */

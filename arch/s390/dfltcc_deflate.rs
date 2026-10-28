@@ -115,6 +115,10 @@ unsafe fn dfltcc_can_deflate_with_params(strm: *mut z_stream, level: c_int, wind
     let state = (*strm).state as *mut deflate_state;
     let dfltcc_state = &raw mut (*state).arch;
 
+    if dfltcc_enabled == 0 {
+        return false;
+    }
+
     /* Unsupported compression settings */
     if ((*dfltcc_state).level_mask & (1 << level)) == 0 {
         return false;

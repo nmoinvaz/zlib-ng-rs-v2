@@ -120,6 +120,10 @@ pub unsafe fn dfltcc_can_inflate(strm: *mut z_stream) -> bool {
     let state = (*strm).state as *mut inflate_state;
     let dfltcc_state = &raw mut (*state).arch.common;
 
+    if dfltcc_enabled == 0 {
+        return false;
+    }
+
     /* Unsupported hardware */
     is_bit_set(&raw const (*dfltcc_state).af.fns as *const u8, DFLTCC_XPND) &&
         is_bit_set(&raw const (*dfltcc_state).af.fmts as *const u8, DFLTCC_FMT0)

@@ -59,6 +59,7 @@ HAVE_RVV_INTRIN=0
 HAVE_ZBC_EXT=0
 builddfltccdeflate=0
 builddfltccinflate=0
+builddfltccenv=0
 builds390vx=1
 buildcrc32la=1
 buildmsa=1
@@ -100,6 +101,7 @@ case "$1" in
       echo '    [--without-power9]          Compiles without Power9 instruction set' | tee -a configure.log
       echo '    [--with-dfltcc-deflate]     Use DEFLATE CONVERSION CALL instruction for compression on IBM Z' | tee -a configure.log
       echo '    [--with-dfltcc-inflate]     Use DEFLATE CONVERSION CALL instruction for decompression on IBM Z' | tee -a configure.log
+      echo '    [--with-dfltcc-env]         Enable runtime DFLTCC enable/disable via the DFLTCC environment variable' | tee -a configure.log
       echo '    [--without-s390-vx]         Build without S390 VX optimizations on IBM Z' | tee -a configure.log
       echo '    [--without-crc32-la]        Build without vectorized CRC32 on Loongarch' | tee -a configure.log
       echo '    [--without-msa]             Build without MIPS MSA optimizations' | tee -a configure.log
@@ -139,6 +141,7 @@ case "$1" in
     --without-power9) buildpower9=0; shift;;
     --with-dfltcc-deflate) builddfltccdeflate=1; shift ;;
     --with-dfltcc-inflate) builddfltccinflate=1; shift ;;
+    --with-dfltcc-env) builddfltccenv=1; shift ;;
     # Provided for backward compatibility
     --without-crc32-vx) builds390vx=0; shift ;;
     --without-s390-vx) builds390vx=0; shift ;;
@@ -923,6 +926,25 @@ EOF
   fi
 }
 
+check_secure_getenv() {
+  cat > ztest$$.rs <<EOF
+extern "C" {
+    fn secure_getenv(name: *const u8) -> *mut u8;
+}
+fn main() {
+    unsafe { secure_getenv(b"TEST\0".as_ptr()) };
+}
+EOF
+  printf "Checking for secure_getenv... " | tee -a configure.log
+  if try ${RUSTC-rustc} ztest$$.rs; then
+    HAVE_SECURE_GETENV=1
+    echo "Yes." | tee -a configure.log
+  else
+    HAVE_SECURE_GETENV=0
+    echo "No." | tee -a configure.log
+  fi
+}
+
 check_s390_vx_intrinsics() {
   # Check whether S390 VX instructions are available
   cat > ztest$$.rs <<EOF
@@ -1353,6 +1375,17 @@ s390x)
     if test $builddfltccinflate -eq 1; then
       CARGOFLAGS="$CARGOFLAGS --features s390_dfltcc_inflate"
       ARCH="${ARCH}+dfltcc-inflate"
+    fi
+
+    if test $builddfltccinflate -eq 1 -o $builddfltccdeflate -eq 1; then
+      if test $builddfltccenv -eq 1; then
+        CARGOFLAGS="$CARGOFLAGS --features dfltcc_env"
+        ARCH="${ARCH}+dfltcc-env"
+        check_secure_getenv
+        if test $HAVE_SECURE_GETENV -eq 1; then
+          CARGOFLAGS="$CARGOFLAGS --features have_secure_getenv"
+        fi
+      fi
     fi
 
     if test $builds390vx -eq 1; then
