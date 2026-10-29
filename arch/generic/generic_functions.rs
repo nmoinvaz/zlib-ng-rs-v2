@@ -24,9 +24,6 @@ pub use crate::compare256_c::{compare256_64, compare256_8, compare256_c};
 
 pub use crate::crc32_braid_c::{crc32_braid, crc32_copy_braid};
 
-/* Chorba is available whenever braid is needed as a fallback and hasn't been disabled. */
-pub const CRC32_CHORBA_FALLBACK: bool = crate::arch_functions::CRC32_BRAID_FALLBACK && cfg!(not(feature = "without_chorba"));
-
 #[cfg(not(feature = "without_chorba"))]
 pub use crate::crc32_chorba_c::{crc32_chorba, crc32_copy_chorba};
 

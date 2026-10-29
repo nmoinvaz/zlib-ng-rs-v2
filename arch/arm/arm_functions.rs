@@ -27,6 +27,7 @@ pub use crate::crc32_armv8::{crc32_armv8, crc32_copy_armv8};
 pub use crate::crc32_armv8_pmull_eor3::{crc32_armv8_pmull_eor3, crc32_copy_armv8_pmull_eor3};
 
 pub const CRC32_BRAID_FALLBACK: bool = !ARM_CRC32_NATIVE && !ARM_PMULL_EOR3_NATIVE;
+pub const CRC32_CHORBA_FALLBACK: bool = CRC32_BRAID_FALLBACK && cfg!(not(feature = "without_chorba"));
 
 #[cfg(feature = "arm_simd")]
 pub use crate::slide_hash_armv6::{slide_hash_armv6, slide_hash_head_armv6};

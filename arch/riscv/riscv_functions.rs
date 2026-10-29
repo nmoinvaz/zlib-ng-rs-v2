@@ -9,6 +9,7 @@
 pub use crate::riscv_natives::*;
 
 pub const CRC32_BRAID_FALLBACK: bool = true; /* used by crc32_zbc */
+pub const CRC32_CHORBA_FALLBACK: bool = CRC32_BRAID_FALLBACK && cfg!(not(feature = "without_chorba"));
 
 #[cfg(feature = "riscv_rvv")]
 pub use crate::adler32_rvv::adler32_rvv;

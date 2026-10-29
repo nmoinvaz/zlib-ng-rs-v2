@@ -6,6 +6,7 @@
 pub use crate::x86_natives::*;
 
 pub const CRC32_BRAID_FALLBACK: bool = !X86_PCLMULQDQ_NATIVE;
+pub const CRC32_CHORBA_FALLBACK: bool = CRC32_BRAID_FALLBACK && cfg!(not(feature = "without_chorba"));
 pub const CRC32_CHORBA_SSE_FALLBACK: bool = CRC32_BRAID_FALLBACK;
 
 #[cfg(feature = "x86_sse2")]

@@ -23,6 +23,7 @@ pub const ADLER32_FALLBACK: bool = !PPC_VMX_NATIVE && !POWER8_VSX_NATIVE;
 pub const SLIDE_HASH_FALLBACK: bool = !PPC_VMX_NATIVE && !POWER8_VSX_NATIVE;
 pub const CHUNKSET_FALLBACK: bool = !POWER8_VSX_NATIVE;
 pub const CRC32_BRAID_FALLBACK: bool = !POWER8_VSX_CRC32_NATIVE;
+pub const CRC32_CHORBA_FALLBACK: bool = CRC32_BRAID_FALLBACK && cfg!(not(feature = "without_chorba"));
 
 #[cfg(feature = "power9")]
 pub use crate::compare256_power9::compare256_power9;

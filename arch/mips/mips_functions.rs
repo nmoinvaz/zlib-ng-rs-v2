@@ -13,6 +13,7 @@ pub use crate::slide_hash_msa::slide_hash_msa;
 pub const CHUNKSET_FALLBACK: bool = true;
 pub const COMPARE256_FALLBACK: bool = true;
 pub const CRC32_BRAID_FALLBACK: bool = true;
+pub const CRC32_CHORBA_FALLBACK: bool = CRC32_BRAID_FALLBACK && cfg!(not(feature = "without_chorba"));
 
 pub const ADLER32_FALLBACK: bool = !MIPS_MSA_NATIVE;
 pub const SLIDE_HASH_FALLBACK: bool = !MIPS_MSA_NATIVE;

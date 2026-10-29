@@ -11,6 +11,7 @@ pub use crate::loongarch_natives::*;
 pub use crate::crc32_la::{crc32_loongarch64, crc32_copy_loongarch64};
 
 pub const CRC32_BRAID_FALLBACK: bool = !LOONGARCH_CRC_NATIVE;
+pub const CRC32_CHORBA_FALLBACK: bool = CRC32_BRAID_FALLBACK && cfg!(not(feature = "without_chorba"));
 
 #[cfg(feature = "loongarch_lsx")]
 pub use crate::adler32_lsx::{adler32_copy_lsx, adler32_lsx};
