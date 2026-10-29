@@ -1,9 +1,8 @@
-use crate::arch_functions::crc32_braid;
-use crate::crc32_braid_tbl::crc_table;
 use crate::crc32_chorba_p::*;
+use crate::crc32_p::crc32_copy_small;
 #[cfg(target_os = "emscripten")]
 use crate::zutil_p::*;
-use core::ptr::copy_nonoverlapping;
+use core::ptr::{copy_nonoverlapping, null_mut};
 
 /* Implement Chorba algorithm from https://arxiv.org/abs/2412.16398 */
 const bitbuffer_size_bytes: usize = 16 * 1024 * size_of::<chorba_word_t>();
@@ -292,12 +291,13 @@ pub unsafe fn crc32_chorba_118960_nondestructive(mut crc: u32, buf: *const u8, l
     r#final[3] ^= Z_U64_TO_LE!(next4_64);
     r#final[4] ^= Z_U64_TO_LE!(next5_64);
 
-    let final_bytes: *const u8 = r#final.as_ptr() as *const u8;
-    let bitbuffer_bytes: *const u8 = bitbuffer.as_ptr() as *const u8;
-
-    for j in 0..len - i {
-        crc = crc_table[((crc ^ *final_bytes.add(j) as u32 ^ *bitbuffer_bytes.add((j + i) % bitbuffer_size_bytes) as u32) & 0xff) as usize] ^ (crc >> 8);
+    /* The ring still owes the last words */
+    for j in 0..(len - i + size_of::<u64>() - 1) / size_of::<u64>() {
+        r#final[j] ^= *bitbuffer_qwords.add((i / size_of::<u64>() + j) % bitbuffer_size_qwords);
     }
+
+    /* At most 72 bytes */
+    crc = crc32_copy_small::<72, false>(crc, null_mut(), r#final.as_ptr() as *const u8, len - i);
 
     #[cfg(target_os = "emscripten")]
     zng_free(bitbuffer.as_mut_ptr() as _);
@@ -415,14 +415,13 @@ pub unsafe fn crc32_chorba_32768_nondestructive(mut crc: u32, buf: *const u8, le
     r#final[3] ^= Z_U64_TO_LE!(next4_64);
     r#final[4] ^= Z_U64_TO_LE!(next5_64);
 
-    let final_bytes: *const u8 = r#final.as_ptr() as *const u8;
-    let bitbuffer_bytes: *const u8 = bitbuffer.as_ptr() as *const u8;
-
-    for j in 0..len - i {
-        crc = crc_table[((crc ^ *final_bytes.add(j) as u32 ^ *bitbuffer_bytes.add(j + i) as u32) & 0xff) as usize] ^ (crc >> 8);
+    /* The buffer still owes the last words */
+    for j in 0..(len - i + size_of::<u64>() - 1) / size_of::<u64>() {
+        r#final[j] ^= bitbuffer[i / size_of::<u64>() + j];
     }
 
-    !crc
+    /* At most 72 bytes */
+    !crc32_copy_small::<72, false>(crc, null_mut(), r#final.as_ptr() as *const u8, len - i)
 }
 
 /* Implement Chorba algorithm from https://arxiv.org/abs/2412.16398 */
@@ -650,7 +649,8 @@ pub unsafe fn crc32_chorba_small_nondestructive(mut crc: u32, buf: *const u8, le
     r#final[3] ^= Z_U64_TO_LE!(next4);
     r#final[4] ^= Z_U64_TO_LE!(next5);
 
-    crc32_braid(!crc, r#final.as_ptr() as *const u8, len - i)
+    /* At most 72 bytes */
+    !crc32_copy_small::<72, false>(crc, null_mut(), r#final.as_ptr() as *const u8, len - i)
 }
 
 pub unsafe fn crc32_chorba_small_nondestructive_32bit(mut crc: u32, buf: *const u8, len: usize) -> u32 {
@@ -823,17 +823,20 @@ pub unsafe fn crc32_chorba_small_nondestructive_32bit(mut crc: u32, buf: *const 
     r#final[8] ^= Z_U32_TO_LE!(next9);
     r#final[9] ^= Z_U32_TO_LE!(next10);
 
-    crc32_braid(!crc, r#final.as_ptr() as *const u8, len - i)
+    /* At most 80 bytes */
+    !crc32_copy_small::<80, false>(crc, null_mut(), r#final.as_ptr() as *const u8, len - i)
 }
 
 pub unsafe fn crc32_chorba(mut crc: u32, mut buf: *const u8, mut len: usize) -> u32 {
     let align_diff: usize = ALIGN_DIFF!(buf, 8);
+    /* At most 79 bytes on 64-bit builds and 87 on 32-bit ones */
     if len <= align_diff + CHORBA_SMALL_THRESHOLD {
-        return crc32_braid(crc, buf, len);
+        return !crc32_copy_small::<{ 7 + CHORBA_SMALL_THRESHOLD }, false>(!crc, null_mut(), buf, len);
     }
 
     if align_diff != 0 {
-        crc = crc32_braid(crc, buf, align_diff);
+        /* At most 7 bytes */
+        crc = !crc32_copy_small::<7, false>(!crc, null_mut(), buf, align_diff);
         len -= align_diff;
         buf = buf.add(align_diff);
     }
