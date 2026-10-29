@@ -1,17 +1,17 @@
-use crate::arch_functions::{chorba_small_nondestructive_sse2, crc32_braid};
-use crate::crc32_braid_tbl::crc_table;
+use crate::arch_functions::chorba_small_nondestructive_sse2;
 #[cfg(not(feature = "without_chorba"))]
 use crate::arch_functions::CRC32_CHORBA_FALLBACK;
 #[cfg(not(feature = "without_chorba"))]
 use crate::crc32_chorba_p::{CHORBA_LARGE_THRESHOLD, crc32_chorba_118960_nondestructive};
 use crate::crc32_chorba_p::{CHORBA_MEDIUM_LOWER_THRESHOLD, CHORBA_MEDIUM_UPPER_THRESHOLD, CHORBA_SMALL_THRESHOLD_64BIT};
+use crate::crc32_p::crc32_copy_small;
 #[cfg(target_arch = "x86")]
 use crate::x86_intrins::*;
 #[cfg(target_arch = "x86")]
 use core::arch::x86::*;
 #[cfg(target_arch = "x86_64")]
 use core::arch::x86_64::*;
-use core::ptr::copy_nonoverlapping;
+use core::ptr::{copy_nonoverlapping, null_mut};
 
 #[repr(align(16))]
 struct aligned16<T>(T);
@@ -100,7 +100,6 @@ unsafe fn crc32_chorba_32768_nondestructive_sse41(mut crc: u32, buf: *const u8, 
     let mut bitbuffer = aligned16([0 as u64; 32768 / size_of::<u64>()]);
     let bitbuffer: *mut u64 = bitbuffer.0.as_mut_ptr();
     let bitbuffer_v: *mut __m128i = bitbuffer as *mut __m128i;
-    let bitbuffer_bytes: *const u8 = bitbuffer as *const u8;
     let z: __m128i = _mm_setzero_si128();
 
     let bitbuf128: *mut __m128i = bitbuffer_v.add(64);
@@ -310,23 +309,26 @@ unsafe fn crc32_chorba_32768_nondestructive_sse41(mut crc: u32, buf: *const u8, 
     final128 = final128.add(1);
     _mm_store_si128(final128, _mm_xor_si128(_mm_load_si128(final128), next56));
 
-    let final_bytes: *const u8 = r#final.as_ptr() as *const u8;
-
-    for j in 0..len - i {
-        crc = crc_table[((crc ^ *final_bytes.add(j) as u32 ^ *bitbuffer_bytes.add(j + i) as u32) & 0xff) as usize] ^ (crc >> 8);
+    /* The buffer still owes the last words */
+    for j in 0..(len - i + size_of::<u64>() - 1) / size_of::<u64>() {
+        r#final[j] ^= *bitbuffer.add(i / size_of::<u64>() + j);
     }
-    !crc
+
+    /* At most 72 bytes */
+    !crc32_copy_small::<72, false>(crc, null_mut(), r#final.as_ptr() as *const u8, len - i)
 }
 
 #[target_feature(enable = "sse4.1")]
 pub unsafe fn crc32_chorba_sse41(mut crc: u32, mut buf: *const u8, mut len: usize) -> u32 {
     let align_diff: usize = ALIGN_DIFF!(buf, 16);
+    /* At most 87 bytes */
     if len <= align_diff + CHORBA_SMALL_THRESHOLD_64BIT {
-        return crc32_braid(crc, buf, len);
+        return !crc32_copy_small::<{ 15 + CHORBA_SMALL_THRESHOLD_64BIT }, false>(!crc, null_mut(), buf, len);
     }
 
     if align_diff != 0 {
-        crc = crc32_braid(crc, buf, align_diff);
+        /* At most 15 bytes */
+        crc = !crc32_copy_small::<15, false>(!crc, null_mut(), buf, align_diff);
         len -= align_diff;
         buf = buf.add(align_diff);
     }
