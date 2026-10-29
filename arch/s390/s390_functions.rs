@@ -7,7 +7,7 @@ pub use crate::s390_natives::*;
 pub const ADLER32_FALLBACK: bool = true;
 pub const CHUNKSET_FALLBACK: bool = true;
 pub const COMPARE256_FALLBACK: bool = true;
-pub const CRC32_BRAID_FALLBACK: bool = true; /* used by crc32_s390_vx */
+pub const CRC32_BRAID_FALLBACK: bool = true;
 pub const CRC32_CHORBA_FALLBACK: bool = CRC32_BRAID_FALLBACK && cfg!(not(feature = "without_chorba"));
 pub const SLIDE_HASH_FALLBACK: bool = !S390_VX_NATIVE;
 

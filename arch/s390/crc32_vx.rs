@@ -12,10 +12,10 @@
  * relicensed under the zlib license.
  */
 
-use crate::arch_functions::crc32_braid;
+use crate::crc32_p::crc32_copy_small;
 use crate::vx_intrins::*;
 use core::ffi::c_uchar;
-use core::ptr::copy_nonoverlapping;
+use core::ptr::{copy_nonoverlapping, null_mut};
 
 /* Load 16 bytes in reverse order. */
 #[inline]
@@ -194,14 +194,16 @@ pub unsafe fn crc32_s390_vx(mut crc: u32, mut buf: *const c_uchar, mut len: usiz
     let aligned: usize;
     let remaining: usize;
 
+    /* At most 78 bytes */
     if len < VX_MIN_LEN + VX_ALIGN_MASK {
-        return crc32_braid(crc, buf, len);
+        return !crc32_copy_small::<{ VX_MIN_LEN + VX_ALIGN_MASK - 1 }, false>(!crc, null_mut(), buf, len);
     }
 
     if buf as usize & VX_ALIGN_MASK != 0 {
         prealign = ALIGN_DIFF!(buf, VX_ALIGNMENT);
         len -= prealign;
-        crc = crc32_braid(crc, buf, prealign);
+        /* At most 15 bytes */
+        crc = !crc32_copy_small::<VX_ALIGN_MASK, false>(!crc, null_mut(), buf, prealign);
         buf = buf.add(prealign);
     }
     aligned = ALIGN_DOWN!(len, VX_ALIGNMENT);
@@ -209,8 +211,9 @@ pub unsafe fn crc32_s390_vx(mut crc: u32, mut buf: *const c_uchar, mut len: usiz
 
     crc = !crc32_le_vgfm_16(!crc, buf, aligned);
 
+    /* At most 15 bytes */
     if remaining != 0 {
-        crc = crc32_braid(crc, buf.add(aligned), remaining);
+        crc = !crc32_copy_small::<VX_ALIGN_MASK, false>(!crc, null_mut(), buf.add(aligned), remaining);
     }
 
     crc
