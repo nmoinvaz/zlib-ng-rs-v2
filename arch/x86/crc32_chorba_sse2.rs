@@ -1,17 +1,16 @@
-use crate::arch_functions::crc32_braid;
-use crate::crc32_braid_tbl::crc_table;
 #[cfg(not(feature = "without_chorba"))]
 use crate::arch_functions::CRC32_CHORBA_FALLBACK;
 #[cfg(not(feature = "without_chorba"))]
 use crate::crc32_chorba_p::{CHORBA_LARGE_THRESHOLD, crc32_chorba_118960_nondestructive};
 use crate::crc32_chorba_p::CHORBA_SMALL_THRESHOLD_64BIT;
+use crate::crc32_p::crc32_copy_small;
 #[cfg(target_arch = "x86")]
 use crate::x86_intrins::*;
 #[cfg(target_arch = "x86")]
 use core::arch::x86::*;
 #[cfg(target_arch = "x86_64")]
 use core::arch::x86_64::*;
-use core::ptr::copy_nonoverlapping;
+use core::ptr::{copy_nonoverlapping, null_mut};
 
 #[repr(align(16))]
 struct aligned16<T>(T);
@@ -349,29 +348,21 @@ pub unsafe fn chorba_small_nondestructive_sse2(mut crc: u32, buf: *const u8, len
     r#final[3] ^= next4;
     r#final[4] ^= next5;
 
-    /* We perform the same loop that braid_internal is doing but we'll skip
-     * the function call for this tiny tail */
-    let mut final_bytes: *const u8 = r#final.as_ptr() as *const u8;
-    let mut rem: usize = len - i;
-
-    while rem != 0 {
-        rem -= 1;
-        crc = crc_table[((crc ^ *final_bytes as u32) & 0xff) as usize] ^ (crc >> 8);
-        final_bytes = final_bytes.add(1);
-    }
-
-    !crc
+    /* At most 72 bytes */
+    !crc32_copy_small::<72, false>(crc, null_mut(), r#final.as_ptr() as *const u8, len - i)
 }
 
 #[target_feature(enable = "sse2")]
 pub unsafe fn crc32_chorba_sse2(mut crc: u32, mut buf: *const u8, mut len: usize) -> u32 {
     let align_diff: usize = ALIGN_DIFF!(buf, 16);
+    /* At most 87 bytes */
     if len <= align_diff + CHORBA_SMALL_THRESHOLD_64BIT {
-        return crc32_braid(crc, buf, len);
+        return !crc32_copy_small::<{ 15 + CHORBA_SMALL_THRESHOLD_64BIT }, false>(!crc, null_mut(), buf, len);
     }
 
     if align_diff != 0 {
-        crc = crc32_braid(crc, buf, align_diff);
+        /* At most 15 bytes */
+        crc = !crc32_copy_small::<15, false>(!crc, null_mut(), buf, align_diff);
         len -= align_diff;
         buf = buf.add(align_diff);
     }
