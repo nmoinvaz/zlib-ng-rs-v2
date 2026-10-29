@@ -4,9 +4,9 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-use crate::arch_functions::crc32_braid;
+use crate::crc32_p::crc32_copy_small;
 use core::arch::asm;
-use core::ptr::copy_nonoverlapping;
+use core::ptr::{copy_nonoverlapping, null_mut};
 
 const CLMUL_MIN_LEN: usize = 16; // Minimum size of buffer for _crc32_clmul
 const CLMUL_CHUNK_LEN: usize = 16; // Length of chunk for clmul
@@ -82,13 +82,15 @@ unsafe fn crc32_clmul_impl(crc: u64, buf: *const u8, mut len: u64) -> u32 {
 }
 
 pub unsafe fn crc32_riscv64_zbc(mut crc: u32, mut buf: *const u8, mut len: usize) -> u32 {
+    /* At most 15 bytes */
     if len < CLMUL_MIN_LEN {
-        return crc32_braid(crc, buf, len);
+        return !crc32_copy_small::<{ CLMUL_MIN_LEN - 1 }, false>(!crc, null_mut(), buf, len);
     }
 
     let unaligned_length: u64 = (len % CLMUL_CHUNK_LEN) as u64;
     if unaligned_length != 0 {
-        crc = crc32_braid(crc, buf, unaligned_length as usize);
+        /* At most 15 bytes */
+        crc = !crc32_copy_small::<{ CLMUL_CHUNK_LEN - 1 }, false>(!crc, null_mut(), buf, unaligned_length as usize);
         buf = buf.add(unaligned_length as usize);
         len -= unaligned_length as usize;
     }
