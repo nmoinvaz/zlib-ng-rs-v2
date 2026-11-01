@@ -397,7 +397,7 @@ jobs:
             coverage: ${{ github.repository == 'zlib-ng/zlib-ng' && 'el10_clang_s390x_dfltcc_asan' || 'ubuntu_gcc_s390x_dfltcc' }}
 
           - name: ${{ github.repository == 'zlib-ng/zlib-ng' && 'EL10 Clang' || 'Ubuntu GCC' }} S390X DFLTCC UBSAN
-            os: ${{ github.repository == 'zlib-ng/zlib-ng' && 'z15' || 'ubuntu-latest' }}
+            os: ${{ github.repository == 'zlib-ng/zlib-ng' && 'z15' || 'ubuntu-24.04' }}
             rust-target: s390x-unknown-linux-gnu
             cache-key: s390x
             compiler: ${{ github.repository == 'zlib-ng/zlib-ng' && 'clang' || 'gcc' }}
@@ -674,14 +674,14 @@ jobs:
             cxx-compiler: g++
             cmake-args: -G Ninja
 
-          - name: Windows GCC Debug
+          - name: Windows GCC MinGW64 Debug
             os: windows-latest
             rust-host: x86_64-pc-windows-gnu
-            compiler: gcc
-            cxx-compiler: g++
+            shell: msys2 {0}
+            compiler: x86_64-w64-mingw32-gcc
+            cxx-compiler: x86_64-w64-mingw32-g++
             cmake-args: -G Ninja
             build-config: Debug
-            # Coverage disabled due to gcov bug
 
           - name: Windows GCC Native Instructions (AVX)
             os: windows-2022
@@ -814,6 +814,20 @@ jobs:
           mingw-w64-i686-toolchain
           mingw-w64-i686-cmake
 
+    - name: Setup MinGW64 (UCRT64)
+      if: runner.os == 'Windows' && contains(matrix.name, 'GCC MinGW64')
+      uses: msys2/setup-msys2@v2
+      with:
+        update: true
+        path-type: inherit
+        msystem: UCRT64
+        install: >-
+          mingw-w64-ucrt-x86_64-toolchain
+          mingw-w64-ucrt-x86_64-cmake
+          mingw-w64-ucrt-x86_64-git
+          mingw-w64-ucrt-x86_64-make
+          mingw-w64-ucrt-x86_64-pkgconf
+
     - name: Add ubuntu mirrors
       if: runner.os == 'Linux' && !contains(matrix.os, 'z15')
       # Github Actions caching proxy is at times unreliable
@@ -848,7 +862,7 @@ jobs:
         # strawberryperl installs /c/Strawberry/c/bin/libstdc++-6.dll, which is incompatible with the mingw64 one.
         # zlib-ng does not need perl, so simply remove it.
         choco uninstall --no-progress strawberryperl
-        choco install --no-progress ninja ${{ matrix.packages }}
+        choco upgrade --no-progress ninja ${{ matrix.packages }}
 
     - name: Install Visual Studio toolset v140 (Windows)
       if: contains(matrix.name, 'v140')
