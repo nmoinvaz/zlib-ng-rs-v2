@@ -28,7 +28,7 @@ use crate::insert_string_p::{insert_knuth, insert_knuth_head, update_hash_roll};
 use crate::trees::*;
 use crate::zmemory::*;
 use crate::zutil::*;
-use core::ffi::{c_char, c_int, c_uchar, c_uint, c_ulong, c_void};
+use core::ffi::{c_char, c_int, c_long, c_uchar, c_uint, c_ulong, c_void};
 use core::ptr::{copy, copy_nonoverlapping, null_mut, write_bytes};
 
 /* define the no_gzip feature when compiling if you want to disable gzip header and
@@ -1082,7 +1082,8 @@ pub unsafe extern "C" fn deflateSetDictionary(
     }
     s = (*strm).state as *mut deflate_state;
     wrap = (*s).wrap;
-    if wrap == 2 || (wrap == 1 && (*s).status != INIT_STATE) || (*s).lookahead != 0 {
+    if wrap == 2 || (wrap == 1 && (*s).status != INIT_STATE) || (*s).lookahead != 0 ||
+        (wrap == 0 && (*s).strstart as c_long != (*s).block_start as c_long) {
         return Z_STREAM_ERROR;
     }
 
