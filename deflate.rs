@@ -1204,6 +1204,12 @@ pub unsafe extern "C" fn deflateResetKeep(strm: *mut z_stream) -> i32 {
 
     zng_tr_init(s);
 
+    /* Keep the window and the hash, but drop what was left unfinished */
+    (*s).block_start = (*s).strstart as c_int;
+    (*s).lookahead = 0;
+    (*s).prev_length = 0;
+    (*s).match_available = 0;
+
     DEFLATE_RESET_KEEP_HOOK!(strm); /* hook for IBM Z DFLTCC */
 
     Z_OK
