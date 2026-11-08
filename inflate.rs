@@ -727,12 +727,13 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                 }
                 DROPBITS!(4);
                 len = BITS!(4) as c_uint + 8;
-                if (*state).wbits == 0 {
-                    (*state).wbits = len;
-                }
-                if len > MAX_WBITS as c_uint || len > (*state).wbits {
+                /* Reject before storing, so a bad CINFO cannot stick in wbits. */
+                if len > MAX_WBITS as c_uint || ((*state).wbits != 0 && len > (*state).wbits) {
                     SET_BAD!(state, strm, c"invalid window size");
                     continue;
+                }
+                if (*state).wbits == 0 {
+                    (*state).wbits = len;
                 }
                 #[cfg(feature = "inflate_strict")]
                 {
