@@ -5,7 +5,7 @@
 
 use std::ffi::{c_int, c_void};
 use std::mem::zeroed;
-use std::ptr::copy_nonoverlapping;
+use std::ptr::{copy_nonoverlapping, write_bytes};
 use std::slice::from_raw_parts;
 use z::zbuild::z_uintmax_t;
 use z::zconf::{MAX_MEM_LEVEL, MAX_WBITS};
@@ -189,5 +189,136 @@ fn match_state_invalid_distance() {
         free(compressed as *mut c_void);
         free(original as *mut c_void);
         free(decompressed as *mut c_void);
+    }
+}
+
+/* Raw deflate: a stored 0xA5, then a final fixed block that copies 3 bytes. */
+struct raw_bits {
+    data: [u8; 32],
+    nbit: u32,
+}
+
+impl raw_bits {
+    fn put(&mut self, mut val: u32, n: u32) {
+        for _ in 0..n {
+            if val & 1 != 0 {
+                self.data[(self.nbit >> 3) as usize] |= 1 << (self.nbit & 7);
+            }
+            val >>= 1;
+            self.nbit += 1;
+        }
+    }
+
+    /* Huffman codes are packed most-significant bit first. */
+    fn huff(&mut self, code: u32, n: u32) {
+        for i in (0..n).rev() {
+            self.put((code >> i) & 1, 1);
+        }
+    }
+
+    fn size(&self) -> u32 {
+        (self.nbit + 7) >> 3
+    }
+}
+
+unsafe fn craft_stored_then_match(out: *mut u8, dist: u32) -> u32 {
+    let mut b = raw_bits { data: [0; 32], nbit: 0 };
+
+    b.put(0, 1);          /* BFINAL */
+    b.put(0, 2);          /* stored */
+    while b.nbit & 7 != 0 {
+        b.put(0, 1);
+    }
+    b.put(1, 16);         /* LEN */
+    b.put(0xffff ^ 1, 16); /* NLEN */
+    b.put(0xa5, 8);
+
+    b.put(1, 1);          /* final */
+    b.put(1, 2);          /* fixed */
+    b.huff(1, 7);         /* length symbol 257: 3 bytes, code 0000001 */
+    b.huff(dist - 1, 5);  /* distance symbol, no extra bits for 1 or 2 */
+    b.huff(0, 7);         /* end of block */
+
+    let n: u32 = b.size();
+    copy_nonoverlapping(b.data.as_ptr(), out, n as usize);
+    n
+}
+
+unsafe fn inflate_back_raw(raw: *const u8, n: u32, pad: u32, decoded: *mut u8, produced: &mut u32) -> c_int {
+    let window_bits: c_int = 15;
+    let window = malloc(1 << window_bits) as *mut u8;
+    let mut input: [u8; 96] = [0; 96];
+    let mut strm: z_stream = zeroed();
+    let mut out: output_state;
+    let mut err: c_int;
+
+    if window.is_null() {
+        return Z_MEM_ERROR;
+    }
+    write_bytes(window, 0x5a, 1 << window_bits);
+    copy_nonoverlapping(raw, input.as_mut_ptr(), n as usize);
+    if pad != 0 {
+        write_bytes(input.as_mut_ptr().add(n as usize), 0, pad as usize);
+    }
+
+    err = inflateBackInit(&mut strm, window_bits, window);
+    if err != Z_OK {
+        free(window as *mut c_void);
+        return err;
+    }
+    strm.next_in = input.as_ptr();
+    strm.avail_in = n + pad;
+    out = output_state { buf: decoded, size: 64, pos: 0 };
+
+    let desc = &raw mut strm;
+    err = inflateBack(desc, Some(pull_all), desc as *mut c_void, Some(push_all), &raw mut out as *mut c_void);
+    inflateBackEnd(desc);
+    free(window as *mut c_void);
+    *produced = out.pos as u32;
+    err
+}
+
+/* One byte exists. A distance of 2 starts before that byte. Enough trailing
+ * input is left that inflateBack() takes inflate_fast(), which used to treat
+ * the byte already written in this window as history before the window. */
+#[test]
+fn inflate_back_distance_too_far_before_fast_path() {
+    unsafe {
+        let (mut raw, mut decoded): ([u8; 32], [u8; 64]) = ([0; 32], [0; 64]);
+        let n: u32 = craft_stored_then_match(raw.as_mut_ptr(), 2);
+        let mut produced: u32 = 0;
+
+        assert_eq!(inflate_back_raw(raw.as_ptr(), n, 32, decoded.as_mut_ptr(), &mut produced), Z_DATA_ERROR);
+    }
+}
+
+/* Same stream with too little input for inflate_fast(). 2.3.x only checked
+ * this when INFLATE_STRICT was enabled; develop already checks it. */
+#[test]
+fn inflate_back_distance_too_far_on_slow_path() {
+    unsafe {
+        let (mut raw, mut decoded): ([u8; 32], [u8; 64]) = ([0; 32], [0; 64]);
+        let n: u32 = craft_stored_then_match(raw.as_mut_ptr(), 2);
+        let mut produced: u32 = 0;
+
+        assert!(n < 15);
+        assert_eq!(inflate_back_raw(raw.as_ptr(), n, 0, decoded.as_mut_ptr(), &mut produced), Z_DATA_ERROR);
+    }
+}
+
+/* A distance that stays inside the bytes just written is valid on either path. */
+#[test]
+fn inflate_back_distance_match_inside_output() {
+    unsafe {
+        let (mut raw, mut decoded): ([u8; 32], [u8; 64]) = ([0; 32], [0; 64]);
+        let n: u32 = craft_stored_then_match(raw.as_mut_ptr(), 1);
+        let mut produced: u32 = 0;
+
+        assert_eq!(inflate_back_raw(raw.as_ptr(), n, 32, decoded.as_mut_ptr(), &mut produced), Z_STREAM_END);
+        assert_eq!(produced, 4);
+        assert_eq!(decoded[0], 0xa5);
+        assert_eq!(decoded[1], 0xa5);
+        assert_eq!(decoded[2], 0xa5);
+        assert_eq!(decoded[3], 0xa5);
     }
 }
