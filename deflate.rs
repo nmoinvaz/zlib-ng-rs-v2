@@ -1282,14 +1282,15 @@ pub unsafe extern "C" fn deflatePrime(strm: *mut z_stream, mut bits: i32, value:
     }
     s = (*strm).state as *mut deflate_state;
 
+    /* zng_tr_flush_bits() writes the complete bytes at pending_buf + pending, keep them below the symbol buffer */
     #[cfg(feature = "lit_mem")]
-    if bits < 0 || bits > BIT_BUF_SIZE as c_int ||
-        ((*s).d_buf as *mut c_uchar) < (*s).pending_out.wrapping_add((BIT_BUF_SIZE as usize + 7) >> 3) {
+    if bits < 0 || bits > BIT_BUF_SIZE as i32 ||
+        ((*s).d_buf as *mut c_uchar) < (*s).pending_buf.wrapping_add((*s).pending as usize + (((*s).bi_valid + bits) >> 3) as usize) {
         return Z_BUF_ERROR;
     }
     #[cfg(not(feature = "lit_mem"))]
-    if bits < 0 || bits > BIT_BUF_SIZE as c_int || bits as usize > size_of_val(&value) << 3 ||
-        (*s).sym_buf < (*s).pending_out.wrapping_add((BIT_BUF_SIZE as usize + 7) >> 3) {
+    if bits < 0 || bits > BIT_BUF_SIZE as i32 ||
+        (*s).sym_buf < (*s).pending_buf.wrapping_add((*s).pending as usize + (((*s).bi_valid + bits) >> 3) as usize) {
         return Z_BUF_ERROR;
     }
 
@@ -1297,14 +1298,16 @@ pub unsafe extern "C" fn deflatePrime(strm: *mut z_stream, mut bits: i32, value:
         put = BIT_BUF_SIZE as c_int - (*s).bi_valid;
         put = MIN!(put, bits);
 
-        if (*s).bi_valid == 0 {
+        if put == BIT_BUF_SIZE as i32 {
+            /* The bit buffer is empty and takes all of value, shifting by BIT_BUF_SIZE is undefined */
             (*s).bi_buf = value64;
+            value64 = 0;
         } else {
-            (*s).bi_buf |= (value64 & 1u64.wrapping_shl(put as u32).wrapping_sub(1)).wrapping_shl((*s).bi_valid as u32);
+            (*s).bi_buf |= (value64 & ((1u64 << put) - 1)) << (*s).bi_valid;
+            value64 >>= put;
         }
         (*s).bi_valid += put;
         zng_tr_flush_bits(s);
-        value64 >>= put;
         bits -= put;
         if bits == 0 {
             break;
