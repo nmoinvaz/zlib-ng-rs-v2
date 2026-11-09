@@ -78,23 +78,14 @@ pub unsafe fn check_match(s: *mut deflate_state, start: u32, r#match: u32, lengt
 pub unsafe fn zng_tr_tally_lit(s: *mut deflate_state, c: c_uchar) -> c_int {
     /* c is the unmatched char */
     let sym_next: c_uint = (*s).sym_next;
-    #[cfg(feature = "lit_mem")]
-    {
-        *(*s).d_buf.add(sym_next as usize) = 0;
-        *(*s).l_buf.add(sym_next as usize) = c;
-        (*s).sym_next = sym_next + 1;
+    if OPTIMAL_CMP >= 32 {
+        zng_memwrite_4((*s).sym_buf.add(sym_next as usize), Z_U32_TO_LE!((c as u32) << 16));
+    } else {
+        *(*s).sym_buf.add(sym_next as usize) = 0;
+        *(*s).sym_buf.add(sym_next as usize + 1) = 0;
+        *(*s).sym_buf.add(sym_next as usize + 2) = c;
     }
-    #[cfg(not(feature = "lit_mem"))]
-    {
-        if OPTIMAL_CMP >= 32 {
-            zng_memwrite_4((*s).sym_buf.add(sym_next as usize), Z_U32_TO_LE!((c as u32) << 16));
-        } else {
-            *(*s).sym_buf.add(sym_next as usize) = 0;
-            *(*s).sym_buf.add(sym_next as usize + 1) = 0;
-            *(*s).sym_buf.add(sym_next as usize + 2) = c;
-        }
-        (*s).sym_next = sym_next + 3;
-    }
+    (*s).sym_next = sym_next + 3;
     (*s).dyn_ltree[c as usize].fc.freq += 1;
     Tracevv!("{}", c as char);
     Assert!(c as c_uint <= STD_MAX_MATCH - STD_MIN_MATCH, c"zng_tr_tally: bad literal");
@@ -108,25 +99,14 @@ pub unsafe fn zng_tr_tally_dist(
     len: u32,      /* match length-STD_MIN_MATCH */
 ) -> c_int {
     let sym_next: c_uint = (*s).sym_next;
-    #[cfg(feature = "lit_mem")]
-    {
-        Assert!(dist <= u16::MAX as u32, c"dist should fit in uint16_t");
-        Assert!(len <= u8::MAX as u32, c"len should fit in uint8_t");
-        *(*s).d_buf.add(sym_next as usize) = dist as u16;
-        *(*s).l_buf.add(sym_next as usize) = len as c_uchar;
-        (*s).sym_next = sym_next + 1;
+    if OPTIMAL_CMP >= 32 {
+        zng_memwrite_4((*s).sym_buf.add(sym_next as usize), Z_U32_TO_LE!(dist | (len << 16)));
+    } else {
+        *(*s).sym_buf.add(sym_next as usize) = dist as c_uchar;
+        *(*s).sym_buf.add(sym_next as usize + 1) = (dist >> 8) as c_uchar;
+        *(*s).sym_buf.add(sym_next as usize + 2) = len as c_uchar;
     }
-    #[cfg(not(feature = "lit_mem"))]
-    {
-        if OPTIMAL_CMP >= 32 {
-            zng_memwrite_4((*s).sym_buf.add(sym_next as usize), Z_U32_TO_LE!(dist | (len << 16)));
-        } else {
-            *(*s).sym_buf.add(sym_next as usize) = dist as c_uchar;
-            *(*s).sym_buf.add(sym_next as usize + 1) = (dist >> 8) as c_uchar;
-            *(*s).sym_buf.add(sym_next as usize + 2) = len as c_uchar;
-        }
-        (*s).sym_next = sym_next + 3;
-    }
+    (*s).sym_next = sym_next + 3;
     dist = dist.wrapping_sub(1);
     Assert!(
         dist < MAX_DIST!(s) && (d_code!(dist) as u16) < D_CODES as u16,
