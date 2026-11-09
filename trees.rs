@@ -34,7 +34,6 @@ use crate::deflate::*;
 use crate::deflate_p::*;
 use crate::trees_emit::*;
 use crate::trees_tbl::*;
-#[cfg(not(feature = "lit_mem"))]
 use crate::zmemory::*;
 use crate::zutil::*;
 use core::ffi::{c_int, c_uchar, c_uint, c_ulong};
@@ -859,15 +858,14 @@ pub unsafe fn zng_tr_flush_block(
     Tracev!("\ncomprlen {}({}) ", (*s).compressed_len >> 3, (*s).compressed_len - 7 * last as c_ulong);
 }
 
-/* ===========================================================================
- * Send the block data compressed using the given Huffman trees
- */
 /* One 64-bit little-endian load at sx spans the next two symbols' dist fields
  * (bits 0..15, 24..39) and literals (bits 16..23, 40..47). The second symbol's dist
  * field alone separates a one-literal run from a two-literal one. */
-#[cfg(not(feature = "lit_mem"))]
 const LIT3_DIST1_MASK: u64 = 0x000000FFFF000000;
 
+/* ===========================================================================
+ * Send the block data compressed using the given Huffman trees
+ */
 unsafe fn compress_block(
     s: *mut deflate_state,
     ltree: *mut ct_data, /* literal tree */
@@ -879,9 +877,6 @@ unsafe fn compress_block(
 
     /* Local pointers to avoid indirection */
     let sym_next: c_uint = (*s).sym_next;
-    #[cfg(feature = "lit_mem")]
-    let (d_buf, l_buf): (*mut u16, *mut c_uchar) = ((*s).d_buf, (*s).l_buf);
-    #[cfg(not(feature = "lit_mem"))]
     let sym_buf: *mut c_uchar = (*s).sym_buf;
 
     /* Keep the bit writer state in registers across the entire loop */
@@ -892,30 +887,20 @@ unsafe fn compress_block(
     if sym_next != 0 {
         loop {
             send_bits_flush!(s, bi_buf, bi_valid, pending);
-            #[cfg(feature = "lit_mem")]
-            {
-                dist = *d_buf.add(sx as usize) as c_uint;
-                lc = *l_buf.add(sx as usize) as c_int;
-                sx += 1;
+            if OPTIMAL_CMP >= 32 {
+                let dist_lc: u32 = Z_U32_FROM_LE!(zng_memread_4(sym_buf.add(sx as usize)));
+                dist = dist_lc & 0xffff;
+                lc = ((dist_lc >> 16) & 0xff) as c_int;
+            } else {
+                dist = *sym_buf.add(sx as usize) as c_uint + ((*sym_buf.add(sx as usize + 1) as c_uint) << 8);
+                lc = *sym_buf.add(sx as usize + 2) as c_int;
             }
-            #[cfg(not(feature = "lit_mem"))]
-            {
-                if OPTIMAL_CMP >= 32 {
-                    let dist_lc: u32 = Z_U32_FROM_LE!(zng_memread_4(sym_buf.add(sx as usize)));
-                    dist = dist_lc & 0xffff;
-                    lc = ((dist_lc >> 16) & 0xff) as c_int;
-                } else {
-                    dist = *sym_buf.add(sx as usize) as c_uint + ((*sym_buf.add(sx as usize + 1) as c_uint) << 8);
-                    lc = *sym_buf.add(sx as usize + 2) as c_int;
-                }
-                sx += 3;
-            }
+            sx += 3;
             if dist == 0 {
                 let mut bits: u64 = 0;
                 let mut nbits: u32 = 0;
 
                 send_code_merge!(s, lc, ltree, bits, nbits);
-                #[cfg(not(feature = "lit_mem"))]
                 if OPTIMAL_CMP >= 64 {
                     /* Accumulate up to 2 more consecutive literals into the same merge. Their
                      * codes are at most 15 bits each, so all three fit alongside the at most
@@ -947,9 +932,6 @@ unsafe fn compress_block(
             } /* literal or match pair ? */
 
             /* Check for no overlay of pending_buf on needed symbols */
-            #[cfg(feature = "lit_mem")]
-            Assert!(pending < 2 * ((*s).lit_bufsize + sx), c"pending_buf overflow");
-            #[cfg(not(feature = "lit_mem"))]
             Assert!(pending < (*s).lit_bufsize + sx, c"pending_buf overflow");
 
             if !(sx < sym_next) {
