@@ -249,3 +249,119 @@ fn inflate_header_window_exceeds_request() {
         assert_eq!(inflateEnd(&mut strm), Z_OK);
     }
 }
+
+/* inflateSync() before any header leaves no window size. Decoding must use the largest window, not
+ * a one-byte window that rejects distances reaching into earlier inflate() output. */
+#[test]
+fn inflate_sync_without_header_uses_max_window() {
+    unsafe {
+        let (mut src, mut dst, mut compressed): (Vec<u8>, Vec<u8>, Vec<u8>) =
+            (vec![0; 64 * 1024], vec![0; 64 * 1024], vec![0; 96 * 1024]);
+        let split: usize = 16 * 1024;
+        /* CMF CINFO 7, CM 8, with a wrong FCHECK. */
+        let hdr: [u8; 2] = [0x78, 0x00];
+        let (mut strm, mut comp): (z_stream, z_stream) = (zeroed(), zeroed());
+        let mut seed: u32 = 12345;
+        let mut produced: usize = 0;
+        let mut err: c_int;
+
+        for i in 0..src.len() {
+            seed = seed.wrapping_mul(1103515245).wrapping_add(12345);
+            src[i] = b'a' + ((seed >> 16) % 10) as u8;
+        }
+
+        /* Full flush after split bytes leaves a 00 00 FF FF marker for inflateSync(). */
+        assert_eq!(deflateInit(&mut comp, Z_DEFAULT_COMPRESSION), Z_OK);
+        comp.next_in = src.as_ptr();
+        comp.avail_in = split as u32;
+        comp.next_out = compressed.as_mut_ptr();
+        comp.avail_out = compressed.len() as u32;
+        assert_eq!(deflate(&mut comp, Z_FULL_FLUSH), Z_OK);
+        comp.avail_in = (src.len() - split) as u32;
+        assert_eq!(deflate(&mut comp, Z_FINISH), Z_STREAM_END);
+        let comp_len: c_ulong = comp.total_out as c_ulong;
+        deflateEnd(&mut comp);
+
+        assert_eq!(inflateInit2(&mut strm, 0), Z_OK);
+        strm.next_in = hdr.as_ptr();
+        strm.avail_in = size_of_val(&hdr) as u32;
+        strm.next_out = dst.as_mut_ptr();
+        strm.avail_out = dst.len() as u32;
+        assert_eq!(inflate(&mut strm, Z_NO_FLUSH), Z_DATA_ERROR);
+
+        strm.next_in = compressed.as_ptr();
+        strm.avail_in = comp_len as u32;
+        assert_eq!(inflateSync(&mut strm), Z_OK);
+
+        /* Small output pieces make later matches reach into output from earlier calls. */
+        loop {
+            strm.next_out = dst.as_mut_ptr().add(produced);
+            strm.avail_out = z::MIN!(dst.len() - produced, 4096) as u32;
+            err = inflate(&mut strm, Z_NO_FLUSH);
+            produced = strm.next_out.offset_from(dst.as_ptr()) as usize;
+            if !(err == Z_OK && produced < dst.len()) {
+                break;
+            }
+        }
+
+        assert_eq!(err, Z_STREAM_END);
+        assert_eq!(produced, src.len() - split);
+        assert!(dst[..src.len() - split] == src[split..]);
+        assert_eq!(inflateEnd(&mut strm), Z_OK);
+    }
+}
+
+unsafe fn compress_window(src: *const u8, len: usize, window_bits: c_int, out: *mut u8, out_size: usize) -> c_ulong {
+    let mut comp: z_stream = zeroed();
+    if deflateInit2(&mut comp, Z_DEFAULT_COMPRESSION, Z_DEFLATED, window_bits, 8, Z_DEFAULT_STRATEGY) != Z_OK {
+        return 0;
+    }
+    comp.next_in = src;
+    comp.avail_in = len as u32;
+    comp.next_out = out;
+    comp.avail_out = out_size as u32;
+    let err: c_int = deflate(&mut comp, Z_FINISH);
+    let comp_len: c_ulong = comp.total_out as c_ulong;
+    deflateEnd(&mut comp);
+    if err == Z_STREAM_END { comp_len } else { 0 }
+}
+
+/* inflateReset() restores a requested windowBits of 0, so a reused stream takes the window size
+ * from each header instead of keeping the first one. */
+#[test]
+fn inflate_reset_restores_requested_window() {
+    unsafe {
+        let mut strm: z_stream = zeroed();
+        let (mut src, mut dst): ([u8; 64], [u8; 64]) = ([0; 64], [0; 64]);
+        let (mut small_window, mut max_window): ([u8; 128], [u8; 128]) = ([0; 128], [0; 128]);
+        let (small_len, max_len): (c_ulong, c_ulong);
+
+        for i in 0..src.len() {
+            src[i] = (i * 7 + 3) as u8;
+        }
+        small_len = compress_window(src.as_ptr(), src.len(), 9, small_window.as_mut_ptr(), small_window.len());
+        max_len = compress_window(src.as_ptr(), src.len(), MAX_WBITS, max_window.as_mut_ptr(), max_window.len());
+        assert_ne!(small_len, 0);
+        assert_ne!(max_len, 0);
+        /* CINFO is the high nibble of CMF. */
+        assert!(small_window[0] >> 4 < max_window[0] >> 4);
+
+        assert_eq!(inflateInit2(&mut strm, 0), Z_OK);
+        strm.next_in = small_window.as_ptr();
+        strm.avail_in = small_len as u32;
+        strm.next_out = dst.as_mut_ptr();
+        strm.avail_out = size_of_val(&dst) as u32;
+        assert_eq!(inflate(&mut strm, Z_FINISH), Z_STREAM_END);
+        assert_eq!(src, dst);
+
+        assert_eq!(inflateReset(&mut strm), Z_OK);
+        dst.fill(0);
+        strm.next_in = max_window.as_ptr();
+        strm.avail_in = max_len as u32;
+        strm.next_out = dst.as_mut_ptr();
+        strm.avail_out = size_of_val(&dst) as u32;
+        assert_eq!(inflate(&mut strm, Z_FINISH), Z_STREAM_END);
+        assert_eq!(src, dst);
+        assert_eq!(inflateEnd(&mut strm), Z_OK);
+    }
+}
