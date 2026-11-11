@@ -89,6 +89,13 @@ fn deflate_variant_round_trip() {
             }
         }
 
+        /* Windows below 32K slide the window buffer by more than w_size. */
+        for size in [131072, 1048576] {
+            for level in [1, 3, 6, 9] {
+                round_trip(inbuf, size, level, -9, Z_DEFAULT_STRATEGY);
+            }
+        }
+
         free(inbuf as *mut c_void);
     }
 }
