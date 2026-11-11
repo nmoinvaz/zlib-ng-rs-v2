@@ -46,8 +46,22 @@ mod neon {
 }
 
 #[inline(always)]
-unsafe fn compare256_neon_static(#[allow(unused_mut)] mut src0: *const u8, mut src1: *const u8) -> u32 {
-    let mut len: u32 = 0;
+unsafe fn compare256_neon_static(mut src0: *const u8, mut src1: *const u8) -> u32 {
+    let mut len: u32 = 16;
+    let mut diff: u64;
+
+    /* Most mismatches occur in the first 16 bytes. Scalar loads avoid the NEON to GPR transfer. */
+    diff = zng_memread_8(src0) ^ zng_memread_8(src1);
+    if diff != 0 {
+        return zng_first_diff_byte64(diff);
+    }
+    diff = zng_memread_8(src0.add(8)) ^ zng_memread_8(src1.add(8));
+    if diff != 0 {
+        return 8 + zng_first_diff_byte64(diff);
+    }
+    src0 = src0.add(16);
+    src1 = src1.add(16);
+
     #[cfg(any(target_arch = "aarch64", target_arch = "arm64ec"))]
     let offset: isize = (src0 as isize).wrapping_sub(src1 as isize);
 
