@@ -186,7 +186,7 @@ macro_rules! deflate_medium_tpl {
             #[cfg($USE_FIZZLE)]
             let next_match: &mut r#match = &mut matches.next_match;
             let window: *mut c_uchar = (*s).window;
-            let max_insert_count: u32 = (*s).max_insert_count();
+            let max_insert_count: u32 = MAX!(2, (*s).max_insert_count()); // stepped insert requires min 2
             let max_dist: i32 = MAX_DIST!(s) as i32;
 
             loop {

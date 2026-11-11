@@ -23,7 +23,7 @@ use core::ffi::{c_int, c_uchar};
  */
 pub unsafe fn deflate_fast(s: *mut deflate_state, flush: c_int) -> block_state {
     let window: *mut c_uchar = (*s).window;
-    let max_inserts: u32 = (*s).max_insert_count();
+    let max_inserts: u32 = MAX!(2, (*s).max_insert_count()); // spread insert requires min 2
     let mut bflush: c_int = 0; /* set if current block must be flushed */
     let mut match_len: u32 = 0;
 
