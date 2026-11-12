@@ -134,6 +134,12 @@ unsafe fn gz_zero(state: *mut gz_state) -> c_int {
     let mut n: c_uint;
     let strm: *mut z_stream = &raw mut (*state).strm;
 
+    /* allocate memory if this is the first time through -- the input buffer
+       must exist before it is zeroed below */
+    if (*state).size == 0 && gz_write_init(state) == -1 {
+        return -1;
+    }
+
     /* consume whatever's left in the input buffer */
     if (*strm).avail_in != 0 && gz_comp(state, Z_NO_FLUSH) == -1 {
         return -1;
