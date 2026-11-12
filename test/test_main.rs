@@ -27,6 +27,7 @@ mod test_crc32_copy;
 mod test_cve_2003_0107;
 mod test_data_p;
 mod test_deflate;
+mod test_deflate_api_errors;
 mod test_deflate_bound;
 #[cfg(not(target_os = "emscripten"))] /* no threads */
 mod test_deflate_concurrency;

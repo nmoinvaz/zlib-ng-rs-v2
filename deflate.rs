@@ -2133,6 +2133,10 @@ pub unsafe extern "C" fn zng_deflateSetParams(strm: *mut z_stream, params: *mut 
     let mut buf_error: bool = false;
     let mut stream_error: bool = false;
 
+    if count > 0 && params.is_null() {
+        return Z_BUF_ERROR;
+    }
+
     /* Initialize the statuses. */
     for i in 0..count {
         (*params.add(i)).status = Z_OK;
@@ -2213,6 +2217,10 @@ pub unsafe extern "C" fn zng_deflateGetParams(strm: *mut z_stream, params: *mut 
     let s: *mut deflate_state;
     let mut buf_error: bool = false;
     let mut version_error: bool = false;
+
+    if count > 0 && params.is_null() {
+        return Z_BUF_ERROR;
+    }
 
     /* Initialize the statuses. */
     for i in 0..count {
