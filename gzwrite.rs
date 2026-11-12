@@ -488,6 +488,7 @@ pub unsafe extern "C" fn gzflush(file: gzFile, flush: c_int) -> c_int {
 pub unsafe extern "C" fn gzsetparams(file: gzFile, level: c_int, strategy: c_int) -> c_int {
     let state: *mut gz_state;
     let strm: *mut z_stream;
+    let mut ret: c_int;
 
     /* get internal structure */
     if file.is_null() {
@@ -498,6 +499,12 @@ pub unsafe extern "C" fn gzsetparams(file: gzFile, level: c_int, strategy: c_int
 
     /* check that we're writing and that there's no error */
     if (*state).mode != GZ_WRITE || (*state).err != Z_OK || (*state).direct != 0 {
+        return Z_STREAM_ERROR;
+    }
+
+    /* check compression parameters */
+    if (level < Z_NO_COMPRESSION && level != Z_DEFAULT_COMPRESSION) || level > Z_BEST_COMPRESSION ||
+        strategy < Z_DEFAULT_STRATEGY || strategy > Z_FIXED {
         return Z_STREAM_ERROR;
     }
 
@@ -517,7 +524,21 @@ pub unsafe extern "C" fn gzsetparams(file: gzFile, level: c_int, strategy: c_int
         if (*strm).avail_in != 0 && gz_comp(state, Z_BLOCK) == -1 {
             return (*state).err;
         }
-        deflateParams(strm, level, strategy);
+        loop {
+            ret = deflateParams(strm, level, strategy);
+            /* A hook may require a stronger flush that needs more output
+               space. Retry only if the last call filled the output buffer,
+               which guarantees progress. */
+            if ret != Z_BUF_ERROR || (*strm).avail_out != 0 {
+                break;
+            }
+            if gz_comp(state, Z_BLOCK) == -1 {
+                return (*state).err;
+            }
+        }
+        if ret != Z_OK {
+            return ret;
+        }
     }
     (*state).level = level;
     (*state).strategy = strategy;
