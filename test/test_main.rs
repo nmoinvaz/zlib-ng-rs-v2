@@ -47,6 +47,7 @@ mod test_deflate_quick_gh_382;
 mod test_deflate_tune;
 mod test_dict;
 mod test_dict_params;
+mod test_gzfile_api_errors;
 mod test_gzio;
 mod test_inflate_adler32;
 mod test_inflate_back;

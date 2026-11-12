@@ -90,6 +90,7 @@ if(WITH_GTEST)
 
     if(WITH_GZFILEOP)
         list(APPEND TEST_SRCS test_gzio.rs)
+        list(APPEND TEST_SRCS test_gzfile_api_errors.rs)
     endif()
 
     if(NOT TEST_STOCK_ZLIB)
