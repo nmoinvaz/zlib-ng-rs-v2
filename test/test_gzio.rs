@@ -5,6 +5,7 @@
 use crate::test_shared::*;
 use std::ffi::{CStr, c_char, c_int, c_void};
 use std::ptr::null_mut;
+use std::sync::Mutex;
 use z::zlib::*;
 
 unsafe extern "C" {
@@ -14,8 +15,12 @@ unsafe extern "C" {
 
 const TESTFILE: *const c_char = c"foo.gz".as_ptr();
 
+/* The tests share TESTFILE, and run at the same time. */
+static testfile: Mutex<()> = Mutex::new(());
+
 #[test]
 fn gzip_readwrite() {
+    let _guard = testfile.lock().unwrap_or_else(|e| e.into_inner());
     #[cfg(feature = "no_gzcompress")]
     {
         eprintln!("NO_GZCOMPRESS -- gz* functions cannot compress");
@@ -99,5 +104,66 @@ fn gzip_readwrite() {
         gzclose(file);
 
         assert_eq!(gzclose(null_mut()), Z_STREAM_ERROR);
+    }
+}
+
+#[test]
+fn gzip_setparams_invalid_parameters() {
+    let _guard = testfile.lock().unwrap_or_else(|e| e.into_inner());
+    #[cfg(feature = "no_gzcompress")]
+    {
+        eprintln!("NO_GZCOMPRESS -- gz* functions cannot compress");
+    }
+    #[cfg(not(feature = "no_gzcompress"))]
+    unsafe {
+        let mut file: gzFile = gzopen(TESTFILE, c"wb".as_ptr());
+        assert!(!file.is_null());
+        assert_eq!(gzsetparams(file, Z_BEST_COMPRESSION + 1, Z_DEFAULT_STRATEGY), Z_STREAM_ERROR);
+        assert_eq!(gzclose(file), Z_OK);
+
+        file = gzopen(TESTFILE, c"wb".as_ptr());
+        assert!(!file.is_null());
+        assert_eq!(gzsetparams(file, Z_DEFAULT_COMPRESSION, Z_FIXED + 1), Z_STREAM_ERROR);
+        assert_eq!(gzclose(file), Z_OK);
+
+        file = gzopen(TESTFILE, c"wb".as_ptr());
+        assert!(!file.is_null());
+        assert_eq!(gzwrite(file, c"x".as_ptr() as *const c_void, 1), 1);
+        assert_eq!(gzsetparams(file, Z_BEST_COMPRESSION + 1, Z_DEFAULT_STRATEGY), Z_STREAM_ERROR);
+        assert_eq!(gzsetparams(file, Z_DEFAULT_COMPRESSION, Z_FIXED + 1), Z_STREAM_ERROR);
+        assert_eq!(gzclose(file), Z_OK);
+    }
+}
+
+#[test]
+fn gzip_setparams_small_output_buffer() {
+    let _guard = testfile.lock().unwrap_or_else(|e| e.into_inner());
+    #[cfg(feature = "no_gzcompress")]
+    {
+        eprintln!("NO_GZCOMPRESS -- gz* functions cannot compress");
+    }
+    #[cfg(not(feature = "no_gzcompress"))]
+    unsafe {
+        let mut input: Vec<u8> = vec![0; 100000];
+        let mut output: Vec<u8> = vec![0; input.len()];
+        let mut random: u32 = 1;
+
+        for byte in &mut input {
+            random = random.wrapping_mul(1664525).wrapping_add(1013904223);
+            *byte = (random >> 24) as u8;
+        }
+
+        let mut file: gzFile = gzopen(TESTFILE, c"wb1".as_ptr());
+        assert!(!file.is_null());
+        assert_eq!(gzbuffer(file, 9), 0);
+        assert_eq!(gzwrite(file, input.as_ptr() as *const c_void, input.len() as u32), input.len() as c_int);
+        assert_eq!(gzsetparams(file, 9, Z_DEFAULT_STRATEGY), Z_OK);
+        assert_eq!(gzclose(file), Z_OK);
+
+        file = gzopen(TESTFILE, c"rb".as_ptr());
+        assert!(!file.is_null());
+        assert_eq!(gzread(file, output.as_mut_ptr() as *mut c_void, output.len() as u32), output.len() as c_int);
+        assert!(output == input);
+        assert_eq!(gzclose(file), Z_OK);
     }
 }
