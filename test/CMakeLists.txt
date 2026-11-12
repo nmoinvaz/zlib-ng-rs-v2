@@ -59,6 +59,7 @@ if(WITH_GTEST)
         test_compress.rs
         test_compress_bound.rs
         test_cve-2003-0107.rs
+        test_deflate_api_errors.rs
         test_deflate_bound.rs
         test_deflate_copy.rs
         test_deflate_dict.rs
