@@ -219,3 +219,65 @@ fn deflate_params_history_rle() {
 fn deflate_params_history_huffman() {
     unsafe { deflate_params_history(6, Z_HUFFMAN_ONLY, 6, Z_DEFAULT_STRATEGY) };
 }
+
+/* Level 0 fills the window buffer, which is larger than 2 * w_size for small windows. The next
+ * matching level must refill from that position without reading past the buffer. */
+unsafe fn deflate_params_from(window_bits: c_int, to_level: c_int) {
+    let len: u32 = 128 * 1024;
+    let compr_size: u32 = 2 * len;
+
+    let uncompr = calloc(1, len as usize) as *mut u8;
+    let compr = calloc(1, compr_size as usize) as *mut u8;
+    let check = calloc(1, len as usize) as *mut u8;
+    assert!(!uncompr.is_null() && !compr.is_null() && !check.is_null());
+
+    fill_random(uncompr, len);
+
+    let mut c_stream: z_stream = zeroed();
+    assert_eq!(deflateInit2(&mut c_stream, 0, Z_DEFLATED, window_bits, 8, Z_DEFAULT_STRATEGY), Z_OK);
+
+    /* A small output buffer keeps level 0 from copying straight through, so input fills the
+     * window */
+    c_stream.next_out = compr;
+    c_stream.avail_out = 16;
+    c_stream.next_in = uncompr;
+    c_stream.avail_in = len;
+    assert_eq!(deflate(&mut c_stream, Z_NO_FLUSH), Z_OK);
+
+    /* Hold back the rest so the switch leaves level 0's data in the window */
+    let remaining: u32 = c_stream.avail_in;
+    c_stream.avail_in = 0;
+    c_stream.avail_out = compr_size - c_stream.next_out.offset_from(compr) as u32;
+    assert_eq!(deflateParams(&mut c_stream, to_level, Z_DEFAULT_STRATEGY), Z_OK);
+
+    c_stream.avail_in = remaining;
+    assert_eq!(deflate(&mut c_stream, Z_FINISH), Z_STREAM_END);
+
+    let compr_len: u32 = c_stream.next_out.offset_from(compr) as u32;
+    assert_eq!(deflateEnd(&mut c_stream), Z_OK);
+
+    let mut d_stream: z_stream = zeroed();
+    assert_eq!(inflateInit2(&mut d_stream, window_bits), Z_OK);
+    d_stream.next_in = compr;
+    d_stream.avail_in = compr_len;
+    d_stream.next_out = check;
+    d_stream.avail_out = len;
+    assert_eq!(inflate(&mut d_stream, Z_FINISH), Z_STREAM_END);
+    assert_eq!(d_stream.total_out, len as _);
+    assert!(from_raw_parts(uncompr, len as usize) == from_raw_parts(check, len as usize));
+    assert_eq!(inflateEnd(&mut d_stream), Z_OK);
+
+    free(uncompr as *mut c_void);
+    free(compr as *mut c_void);
+    free(check as *mut c_void);
+}
+
+#[test]
+fn deflate_params_from_stored() {
+    for window_bits in 9..=15 {
+        for level in [1, 2, 6, 9] {
+            eprintln!("window bits {}, level {}", window_bits, level);
+            unsafe { deflate_params_from(window_bits, level) };
+        }
+    }
+}
