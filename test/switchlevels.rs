@@ -9,18 +9,10 @@ use std::mem::zeroed;
 use std::process::ExitCode;
 use std::ptr::null;
 use z::zlib::*;
+use util_shared::{STDIN, STDOUT, set_binary_mode};
 
-/* The C runtime, which the library uses, translates the line ends of these streams by default. */
-#[cfg(any(windows, target_os = "cygwin"))]
-fn set_binary_mode(fd: c_int) {
-    unsafe extern "C" {
-        fn _setmode(fd: c_int, mode: c_int) -> c_int;
-    }
-    const O_BINARY: c_int = if cfg!(windows) { 0x8000 } else { 0x10000 };
-    unsafe { _setmode(fd, O_BINARY) };
-}
-#[cfg(not(any(windows, target_os = "cygwin")))]
-fn set_binary_mode(_fd: c_int) {}
+#[path = "../utils/util_shared.rs"]
+mod util_shared;
 
 fn read_all(buf: &mut [u8]) -> bool {
     let mut total_read = 0;
@@ -117,8 +109,8 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
 
-    set_binary_mode(0);
-    set_binary_mode(1);
+    set_binary_mode(STDIN);
+    set_binary_mode(STDOUT);
 
     unsafe {
         let mut err: c_int = 0;
