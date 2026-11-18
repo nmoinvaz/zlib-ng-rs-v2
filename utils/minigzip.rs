@@ -12,6 +12,7 @@
  * real thing.
  */
 
+use util_shared::{GZBUFSIZE, STDIN, STDOUT, set_binary_mode};
 use z::zlib::*;
 use std::ffi::{CStr, CString, OsStr, OsString, c_char, c_int, c_uchar, c_uint};
 use std::fs::{File, remove_file};
@@ -25,18 +26,6 @@ use std::os::fd::FromRawFd;
 #[cfg(feature = "use_mmap")]
 use std::{ffi::c_long, io::Read, os::fd::AsFd, os::fd::AsRawFd, ptr::null_mut};
 
-/* The C runtime, which the library uses, translates the line ends of these streams by default. */
-#[cfg(any(windows, target_os = "cygwin"))]
-fn set_binary_mode(fd: c_int) {
-    unsafe extern "C" {
-        fn _setmode(fd: c_int, mode: c_int) -> c_int;
-    }
-    const O_BINARY: c_int = if cfg!(windows) { 0x8000 } else { 0x10000 };
-    unsafe { _setmode(fd, O_BINARY) };
-}
-#[cfg(not(any(windows, target_os = "cygwin")))]
-fn set_binary_mode(_fd: c_int) {}
-
 #[cfg(feature = "use_mmap")]
 trait Input: Read + AsFd {}
 #[cfg(feature = "use_mmap")]
@@ -44,11 +33,11 @@ impl<T: Read + AsFd> Input for T {}
 #[cfg(not(feature = "use_mmap"))]
 use std::io::Read as Input;
 
+mod util_shared;
+
 const GZ_SUFFIX: &CStr = c".gz";
 const SUFFIX_LEN: usize = GZ_SUFFIX.count_bytes();
 
-/* CVE2018-* checks fail if buffer is not at least 48K */
-const GZBUFSIZE: usize = 131072;
 const MAX_NAME_LEN: usize = 1024;
 
 static prog: OnceLock<String> = OnceLock::new();
@@ -148,7 +137,7 @@ unsafe fn gz_compress(mut r#in: impl Input, out: gzFile) {
             return;
         }
     }
-    buf = vec![0; GZBUFSIZE];
+    buf = vec![0; GZBUFSIZE as usize];
     loop {
         len = match r#in.read(&mut buf) {
             Ok(len) => len,
@@ -176,7 +165,7 @@ unsafe fn gz_compress(mut r#in: impl Input, out: gzFile) {
  * Uncompress input to output then close both files.
  */
 unsafe fn gz_uncompress(r#in: gzFile, mut out: impl Write) {
-    let mut buf: Vec<c_uchar> = vec![0; GZBUFSIZE];
+    let mut buf: Vec<c_uchar> = vec![0; GZBUFSIZE as usize];
     let mut len: c_int;
 
     loop {
@@ -353,16 +342,16 @@ fn main() {
 
     unsafe {
         if i == argv.len() {
-            set_binary_mode(0);
-            set_binary_mode(1);
+            set_binary_mode(STDIN);
+            set_binary_mode(STDOUT);
             if uncompr {
-                file = gzdopen(0, c"rb".as_ptr());
+                file = gzdopen(STDIN, c"rb".as_ptr());
                 if file.is_null() {
                     error("can't gzdopen stdin");
                 }
                 gz_uncompress(file, stdout().lock());
             } else {
-                file = gzdopen(1, outmode.as_ptr());
+                file = gzdopen(STDOUT, outmode.as_ptr());
                 if file.is_null() {
                     error("can't gzdopen stdout");
                 }
@@ -370,7 +359,7 @@ fn main() {
             }
         } else {
             if copyout {
-                set_binary_mode(1);
+                set_binary_mode(STDOUT);
             }
             while i < argv.len() {
                 if uncompr {
@@ -389,7 +378,7 @@ fn main() {
                         match File::open(&argv[i]) {
                             Err(err) => eprintln!("{}: {}", argv[i].to_string_lossy(), err),
                             Ok(r#in) => {
-                                file = gzdopen(1, outmode.as_ptr());
+                                file = gzdopen(STDOUT, outmode.as_ptr());
                                 if file.is_null() {
                                     error("can't gzdopen stdout");
                                 }

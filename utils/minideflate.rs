@@ -11,19 +11,10 @@ use std::mem::zeroed;
 use std::process::exit;
 use std::ptr::null_mut;
 use std::slice;
+use util_shared::{GZBUFSIZE, STDIN, STDOUT, set_binary_mode};
 use z::zutil::*;
 
-/* The C runtime, which the library uses, translates the line ends of these streams by default. */
-#[cfg(any(windows, target_os = "cygwin"))]
-fn set_binary_mode(fd: c_int) {
-    unsafe extern "C" {
-        fn _setmode(fd: c_int, mode: c_int) -> c_int;
-    }
-    const O_BINARY: c_int = if cfg!(windows) { 0x8000 } else { 0x10000 };
-    unsafe { _setmode(fd, O_BINARY) };
-}
-#[cfg(not(any(windows, target_os = "cygwin")))]
-fn set_binary_mode(_fd: c_int) {}
+mod util_shared;
 
 macro_rules! CHECK_ERR {
     ($err:expr, $msg:expr) => {
@@ -57,10 +48,6 @@ fn fread(buf: &mut [u8], file: &mut dyn Read) -> usize {
 unsafe fn fwrite(buf: *const u8, size: usize, file: &mut dyn Write) {
     let _ = file.write_all(slice::from_raw_parts(buf, size));
 }
-
-/* Default read/write i/o buffer size based on GZBUFSIZE */
-/* CVE2018-* checks fail if buffer is not at least 48K */
-const GZBUFSIZE: i32 = 131072;
 
 /* ===========================================================================
  * deflate() using specialized parameters
@@ -340,8 +327,8 @@ fn main() {
         i += 1;
     }
 
-    set_binary_mode(0);
-    set_binary_mode(1);
+    set_binary_mode(STDIN);
+    set_binary_mode(STDOUT);
 
     if i != argv.len() {
         match File::open(&argv[i]) {

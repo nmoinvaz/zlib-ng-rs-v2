@@ -47,20 +47,11 @@ use std::io::{self, BufRead, BufReader, ErrorKind, Read, Seek, SeekFrom, Write, 
 use std::mem::zeroed;
 use std::process::exit;
 use std::ptr::copy_nonoverlapping;
+use util_shared::{STDOUT, set_binary_mode};
 use z::zconf::z_off64_t;
 use z::zlib::*;
 
-/* The C runtime, which the library uses, translates the line ends of these streams by default. */
-#[cfg(any(windows, target_os = "cygwin"))]
-fn set_binary_mode(fd: c_int) {
-    unsafe extern "C" {
-        fn _setmode(fd: c_int, mode: c_int) -> c_int;
-    }
-    const O_BINARY: c_int = if cfg!(windows) { 0x8000 } else { 0x10000 };
-    unsafe { _setmode(fd, O_BINARY) };
-}
-#[cfg(not(any(windows, target_os = "cygwin")))]
-fn set_binary_mode(_fd: c_int) {}
+mod util_shared;
 
 // Access point.
 struct point_t {
@@ -481,7 +472,7 @@ unsafe fn zran(argv: &[OsString]) -> c_int {
         eprintln!("zran: invalid path");
         return 1;
     };
-    set_binary_mode(1);
+    set_binary_mode(STDOUT);
     let argv: Vec<_> = argv.iter().map(|arg| arg.to_string_lossy()).collect();
     let Ok(r#in) = File::open(archive) else {
         eprintln!("zran: could not open {} for reading", argv[1]);
