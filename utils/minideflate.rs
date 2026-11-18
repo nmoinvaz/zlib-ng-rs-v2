@@ -11,7 +11,10 @@ use std::mem::zeroed;
 use std::process::exit;
 use std::ptr::null_mut;
 use std::slice;
+use util_shared::GZBUFSIZE;
 use z::zutil::*;
+
+mod util_shared;
 
 macro_rules! CHECK_ERR {
     ($err:expr, $msg:expr) => {
@@ -45,10 +48,6 @@ fn fread(buf: &mut [u8], file: &mut dyn Read) -> usize {
 unsafe fn fwrite(buf: *const u8, size: usize, file: &mut dyn Write) {
     let _ = file.write_all(slice::from_raw_parts(buf, size));
 }
-
-/* Default read/write i/o buffer size based on GZBUFSIZE */
-/* CVE2018-* checks fail if buffer is not at least 48K */
-const GZBUFSIZE: i32 = 131072;
 
 /* ===========================================================================
  * deflate() using specialized parameters

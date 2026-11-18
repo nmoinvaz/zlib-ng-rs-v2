@@ -12,6 +12,7 @@
  * real thing.
  */
 
+use util_shared::GZBUFSIZE;
 use z::zlib::*;
 use std::ffi::{CStr, CString, OsStr, OsString, c_char, c_int, c_uchar, c_uint};
 use std::fs::{File, remove_file};
@@ -32,11 +33,11 @@ impl<T: Read + AsFd> Input for T {}
 #[cfg(not(feature = "use_mmap"))]
 use std::io::Read as Input;
 
+mod util_shared;
+
 const GZ_SUFFIX: &CStr = c".gz";
 const SUFFIX_LEN: usize = GZ_SUFFIX.count_bytes();
 
-/* CVE2018-* checks fail if buffer is not at least 48K */
-const GZBUFSIZE: usize = 131072;
 const MAX_NAME_LEN: usize = 1024;
 
 static prog: OnceLock<String> = OnceLock::new();
@@ -136,7 +137,7 @@ unsafe fn gz_compress(mut r#in: impl Input, out: gzFile) {
             return;
         }
     }
-    buf = vec![0; GZBUFSIZE];
+    buf = vec![0; GZBUFSIZE as usize];
     loop {
         len = match r#in.read(&mut buf) {
             Ok(len) => len,
@@ -164,7 +165,7 @@ unsafe fn gz_compress(mut r#in: impl Input, out: gzFile) {
  * Uncompress input to output then close both files.
  */
 unsafe fn gz_uncompress(r#in: gzFile, mut out: impl Write) {
-    let mut buf: Vec<c_uchar> = vec![0; GZBUFSIZE];
+    let mut buf: Vec<c_uchar> = vec![0; GZBUFSIZE as usize];
     let mut len: c_int;
 
     loop {
