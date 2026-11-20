@@ -171,7 +171,9 @@ unsafe fn GET_HALFCHUNK_MAG(buf: *mut u8, chunk_rem: &mut usize, dist: usize) ->
 chunkcopy_tpl!(#[target_feature(enable = "lasx")] chunkcopy_lasx);
 chunkunroll_tpl!(#[target_feature(enable = "lasx")] chunkunroll_lasx);
 halfchunkcopy_tpl!(#[target_feature(enable = "lasx")] HALFCHUNKCOPY);
+doublechunkcopy_tpl!(#[target_feature(enable = "lasx")] DOUBLECHUNKCOPY);
 chunkset_tpl!(false, #[target_feature(enable = "lasx")] chunksize_lasx, chunkcopy_lasx, chunkmemset_lasx, chunkmemset_safe_lasx,
               [2 => chunkmemset_2, 4 => chunkmemset_4, 8 => chunkmemset_8, 16 => chunkmemset_16], HALFCHUNKCOPY);
-inffast_tpl!($, false, false, #[target_feature(enable = "lasx")] inflate_fast_lasx, chunksize_lasx, chunkcopy_lasx, chunkunroll_lasx, chunkmemset_lasx);
-inffast_tpl!($, false, true, #[target_feature(enable = "lasx")] inflate_fast_safe_lasx, chunksize_lasx, chunkcopy_lasx, chunkunroll_lasx, chunkmemset_lasx);
+inffast_tpl!($, false, false, true, #[target_feature(enable = "lasx")] inflate_fast_wide_lasx, chunksize_lasx, chunkcopy_lasx, chunkunroll_lasx, chunkmemset_lasx);
+inffast_tpl!($, false, false, false, #[target_feature(enable = "lasx")] pub inflate_fast_lasx, chunksize_lasx, chunkcopy_lasx, chunkunroll_lasx, chunkmemset_lasx, inflate_fast_wide_lasx);
+inffast_tpl!($, false, true, false, #[target_feature(enable = "lasx")] pub inflate_fast_safe_lasx, chunksize_lasx, chunkcopy_lasx, chunkunroll_lasx, chunkmemset_lasx);

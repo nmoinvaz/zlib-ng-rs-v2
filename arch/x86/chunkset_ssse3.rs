@@ -65,7 +65,9 @@ unsafe fn GET_CHUNK_MAG(buf: *mut u8, chunk_rem: &mut usize, dist: usize) -> chu
 
 chunkcopy_tpl!(#[target_feature(enable = "ssse3")] chunkcopy_ssse3);
 chunkunroll_tpl!(#[target_feature(enable = "ssse3")] chunkunroll_ssse3);
+doublechunkcopy_tpl!(#[target_feature(enable = "ssse3")] DOUBLECHUNKCOPY);
 chunkset_tpl!(false, #[target_feature(enable = "ssse3")] chunksize_ssse3, chunkcopy_ssse3, chunkmemset_ssse3, chunkmemset_safe_ssse3,
               [2 => chunkmemset_2, 4 => chunkmemset_4, 8 => chunkmemset_8]);
-inffast_tpl!($, false, false, #[target_feature(enable = "ssse3")] inflate_fast_ssse3, chunksize_ssse3, chunkcopy_ssse3, chunkunroll_ssse3, chunkmemset_ssse3);
-inffast_tpl!($, false, true, #[target_feature(enable = "ssse3")] inflate_fast_safe_ssse3, chunksize_ssse3, chunkcopy_ssse3, chunkunroll_ssse3, chunkmemset_ssse3);
+inffast_tpl!($, false, false, true, #[target_feature(enable = "ssse3")] inflate_fast_wide_ssse3, chunksize_ssse3, chunkcopy_ssse3, chunkunroll_ssse3, chunkmemset_ssse3);
+inffast_tpl!($, false, false, false, #[target_feature(enable = "ssse3")] pub inflate_fast_ssse3, chunksize_ssse3, chunkcopy_ssse3, chunkunroll_ssse3, chunkmemset_ssse3, inflate_fast_wide_ssse3);
+inffast_tpl!($, false, true, false, #[target_feature(enable = "ssse3")] pub inflate_fast_safe_ssse3, chunksize_ssse3, chunkcopy_ssse3, chunkunroll_ssse3, chunkmemset_ssse3);
