@@ -135,7 +135,9 @@ unsafe fn GET_HALFCHUNK_MAG(buf: *mut u8, chunk_rem: &mut usize, dist: usize) ->
 chunkcopy_tpl!(#[target_feature(enable = "avx2,bmi1,bmi2")] chunkcopy_avx2);
 chunkunroll_tpl!(#[target_feature(enable = "avx2,bmi1,bmi2")] chunkunroll_avx2);
 halfchunkcopy_tpl!(#[target_feature(enable = "avx2,bmi1,bmi2")] HALFCHUNKCOPY);
+doublechunkcopy_tpl!(#[target_feature(enable = "avx2,bmi1,bmi2")] DOUBLECHUNKCOPY);
 chunkset_tpl!(false, #[target_feature(enable = "avx2,bmi1,bmi2")] chunksize_avx2, chunkcopy_avx2, chunkmemset_avx2, chunkmemset_safe_avx2,
               [1 => chunkmemset_1, 2 => chunkmemset_2, 4 => chunkmemset_4, 8 => chunkmemset_8, 16 => chunkmemset_16], HALFCHUNKCOPY);
-inffast_tpl!($, false, false, #[target_feature(enable = "avx2,bmi1,bmi2")] inflate_fast_avx2, chunksize_avx2, chunkcopy_avx2, chunkunroll_avx2, chunkmemset_avx2);
-inffast_tpl!($, false, true, #[target_feature(enable = "avx2,bmi1,bmi2")] inflate_fast_safe_avx2, chunksize_avx2, chunkcopy_avx2, chunkunroll_avx2, chunkmemset_avx2);
+inffast_tpl!($, false, false, true, #[target_feature(enable = "avx2,bmi1,bmi2")] inflate_fast_wide_avx2, chunksize_avx2, chunkcopy_avx2, chunkunroll_avx2, chunkmemset_avx2);
+inffast_tpl!($, false, false, false, #[target_feature(enable = "avx2,bmi1,bmi2")] pub inflate_fast_avx2, chunksize_avx2, chunkcopy_avx2, chunkunroll_avx2, chunkmemset_avx2, inflate_fast_wide_avx2);
+inffast_tpl!($, false, true, false, #[target_feature(enable = "avx2,bmi1,bmi2")] pub inflate_fast_safe_avx2, chunksize_avx2, chunkcopy_avx2, chunkunroll_avx2, chunkmemset_avx2);

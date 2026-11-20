@@ -46,7 +46,9 @@ unsafe fn storechunk(out: *mut u8, chunk: &mut chunk_t) {
 chunkcopy_tpl!(#[target_feature(enable = "sse2")] chunkcopy_sse2);
 chunkunroll_tpl!(#[target_feature(enable = "sse2")] chunkunroll_sse2);
 get_chunk_mag_tpl!();
+doublechunkcopy_tpl!(#[target_feature(enable = "sse2")] DOUBLECHUNKCOPY);
 chunkset_tpl!(false, #[target_feature(enable = "sse2")] chunksize_sse2, chunkcopy_sse2, chunkmemset_sse2, chunkmemset_safe_sse2,
               [2 => chunkmemset_2, 4 => chunkmemset_4, 8 => chunkmemset_8]);
-inffast_tpl!($, false, false, #[target_feature(enable = "sse2")] inflate_fast_sse2, chunksize_sse2, chunkcopy_sse2, chunkunroll_sse2, chunkmemset_sse2);
-inffast_tpl!($, false, true, #[target_feature(enable = "sse2")] inflate_fast_safe_sse2, chunksize_sse2, chunkcopy_sse2, chunkunroll_sse2, chunkmemset_sse2);
+inffast_tpl!($, false, false, true, #[target_feature(enable = "sse2")] inflate_fast_wide_sse2, chunksize_sse2, chunkcopy_sse2, chunkunroll_sse2, chunkmemset_sse2);
+inffast_tpl!($, false, false, false, #[target_feature(enable = "sse2")] pub inflate_fast_sse2, chunksize_sse2, chunkcopy_sse2, chunkunroll_sse2, chunkmemset_sse2, inflate_fast_wide_sse2);
+inffast_tpl!($, false, true, false, #[target_feature(enable = "sse2")] pub inflate_fast_safe_sse2, chunksize_sse2, chunkcopy_sse2, chunkunroll_sse2, chunkmemset_sse2);

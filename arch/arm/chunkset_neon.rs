@@ -158,7 +158,9 @@ unsafe fn GET_CHUNK_MAG(buf: *mut u8, chunk_rem: &mut usize, dist: usize) -> chu
 
 chunkcopy_tpl!(chunkcopy_neon);
 chunkunroll_tpl!(chunkunroll_neon);
+doublechunkcopy_tpl!(DOUBLECHUNKCOPY);
 chunkset_tpl!(false, chunksize_neon, chunkcopy_neon, chunkmemset_neon, chunkmemset_safe_neon,
               [1 => chunkmemset_1, 2 => chunkmemset_2, 4 => chunkmemset_4, 8 => chunkmemset_8]);
-inffast_tpl!($, false, false, inflate_fast_neon, chunksize_neon, chunkcopy_neon, chunkunroll_neon, chunkmemset_neon);
-inffast_tpl!($, false, true, inflate_fast_safe_neon, chunksize_neon, chunkcopy_neon, chunkunroll_neon, chunkmemset_neon);
+inffast_tpl!($, false, false, true, inflate_fast_wide_neon, chunksize_neon, chunkcopy_neon, chunkunroll_neon, chunkmemset_neon);
+inffast_tpl!($, false, false, false, pub inflate_fast_neon, chunksize_neon, chunkcopy_neon, chunkunroll_neon, chunkmemset_neon, inflate_fast_wide_neon);
+inffast_tpl!($, false, true, false, pub inflate_fast_safe_neon, chunksize_neon, chunkcopy_neon, chunkunroll_neon, chunkmemset_neon);

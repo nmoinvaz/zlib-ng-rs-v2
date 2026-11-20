@@ -38,6 +38,41 @@ macro_rules! chunkcopy_tpl {
 }
 pub(crate) use chunkcopy_tpl;
 
+macro_rules! doublechunkcopy_tpl {
+    ($(#[$target:meta])* $DOUBLECHUNKCOPY:ident) => {
+        /* Behave like CHUNKCOPY, but copy two chunks at a time with the loads issued
+           ahead of the stores so they can pair into wider memory operations. Requires
+           that `from` lags `out` by at least 2*sizeof(chunk_t) bytes, or that the
+           regions don't overlap at all. May write up to 2*sizeof(chunk_t) bytes. */
+        #[inline]
+        $(#[$target])*
+        unsafe fn $DOUBLECHUNKCOPY(mut out: *mut u8, mut from: *const u8, mut len: usize) -> *mut u8 {
+            Assert!(len > 0, c"chunkcopy should never have a length 0");
+            let (mut chunk0, mut chunk1): (chunk_t, chunk_t) = (core::mem::zeroed(), core::mem::zeroed());
+            let align: usize = (len - 1) % (2 * size_of::<chunk_t>()) + 1;
+            loadchunk(from, &mut chunk0);
+            loadchunk(from.add(size_of::<chunk_t>()), &mut chunk1);
+            storechunk(out, &mut chunk0);
+            storechunk(out.add(size_of::<chunk_t>()), &mut chunk1);
+            out = out.add(align);
+            from = from.add(align);
+            len -= align;
+            while len > 0 {
+                loadchunk(from, &mut chunk0);
+                loadchunk(from.add(size_of::<chunk_t>()), &mut chunk1);
+                storechunk(out, &mut chunk0);
+                storechunk(out.add(size_of::<chunk_t>()), &mut chunk1);
+                out = out.add(2 * size_of::<chunk_t>());
+                from = from.add(2 * size_of::<chunk_t>());
+                len -= 2 * size_of::<chunk_t>();
+            }
+            out
+        }
+    };
+}
+#[allow(unused_imports)]
+pub(crate) use doublechunkcopy_tpl;
+
 macro_rules! chunkunroll_tpl {
     ($(#[$target:meta])* $CHUNKUNROLL:ident) => {
         /* Perform short copies until distance can be rewritten as being at least

@@ -81,6 +81,7 @@ if(WITH_GTEST)
         test_inflate_far_distance.rs
         test_inflate_gh_1600.rs
         test_inflate_mark.rs
+        test_inflate_overlap.rs
         test_raw.rs
         test_small_window.rs
         )
