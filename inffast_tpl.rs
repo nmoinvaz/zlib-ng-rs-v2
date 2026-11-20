@@ -5,7 +5,7 @@
 
 /* The first argument is a dollar sign. */
 macro_rules! inffast_tpl {
-    ($d:tt, $HAVE_MASKED_READWRITE:tt, $USE_SAFE_MODE:tt, $(#[$target:meta])* $INFLATE_FAST:ident, $CHUNKSIZE:ident, $CHUNKCOPY:ident, $CHUNKUNROLL:ident, $CHUNKMEMSET:ident) => {
+    ($d:tt, $HAVE_MASKED_READWRITE:tt, $USE_SAFE_MODE:tt, $USE_WIDE_COPY:tt, $(#[$target:meta])* $vis:vis $INFLATE_FAST:ident, $CHUNKSIZE:ident, $CHUNKCOPY:ident, $CHUNKUNROLL:ident, $CHUNKMEMSET:ident $(, $DISPATCH_WIDE:ident)?) => {
         /*
            Decode literal, length, and distance codes and write out the resulting
            literal and match bytes until either not enough input or output is
@@ -46,9 +46,17 @@ macro_rules! inffast_tpl {
               output space.
          */
         $(#[$target])*
-        pub unsafe fn $INFLATE_FAST(strm: *mut z_stream, start: u32) {
+        $vis unsafe fn $INFLATE_FAST(strm: *mut z_stream, start: u32) {
             use $crate::zbuild::{LIKELY, UNLIKELY};
 
+            $(
+                /* Blocks whose length codes allow matches over 34 bytes run the wide-copy
+                   instantiation, chosen once per call so the hot loop stays branch-free. */
+                if (*((*strm).state as *mut inflate_state)).wide_len != 0 {
+                    $DISPATCH_WIDE(strm, start);
+                    return;
+                }
+            )?
             /* start: inflate()'s starting value for strm->avail_out */
             let state: *mut inflate_state;
             let mut r#in: *const c_uchar; /* local strm->next_in */
@@ -300,6 +308,13 @@ macro_rules! inffast_tpl {
                                            so unroll and roundoff operations can write beyond `out+len` so long
                                            as they stay within 258 bytes of `out`.
                                         */
+                                        #[cfg($USE_WIDE_COPY)]
+                                        if LIKELY(dist >= len || dist as usize >= 2 * $CHUNKSIZE()) {
+                                            out = DOUBLECHUNKCOPY(out, out.wrapping_sub(dist as usize), len as usize);
+                                        } else {
+                                            out = $CHUNKMEMSET(out, out.wrapping_sub(dist as usize), len as usize);
+                                        }
+                                        #[cfg(not($USE_WIDE_COPY))]
                                         if LIKELY(dist >= len || dist as usize > $CHUNKSIZE()) {
                                             out = $CHUNKCOPY(out, out.wrapping_sub(dist as usize), len as usize);
                                         } else {

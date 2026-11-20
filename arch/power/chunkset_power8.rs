@@ -44,7 +44,9 @@ unsafe fn storechunk(out: *mut u8, chunk: &mut chunk_t) {
 chunkcopy_tpl!(chunkcopy_power8);
 chunkunroll_tpl!(chunkunroll_power8);
 get_chunk_mag_tpl!();
+doublechunkcopy_tpl!(DOUBLECHUNKCOPY);
 chunkset_tpl!(false, chunksize_power8, chunkcopy_power8, chunkmemset_power8, chunkmemset_safe_power8,
               [2 => chunkmemset_2, 4 => chunkmemset_4, 8 => chunkmemset_8]);
-inffast_tpl!($, false, false, inflate_fast_power8, chunksize_power8, chunkcopy_power8, chunkunroll_power8, chunkmemset_power8);
-inffast_tpl!($, false, true, inflate_fast_safe_power8, chunksize_power8, chunkcopy_power8, chunkunroll_power8, chunkmemset_power8);
+inffast_tpl!($, false, false, true, inflate_fast_wide_power8, chunksize_power8, chunkcopy_power8, chunkunroll_power8, chunkmemset_power8);
+inffast_tpl!($, false, false, false, pub inflate_fast_power8, chunksize_power8, chunkcopy_power8, chunkunroll_power8, chunkmemset_power8, inflate_fast_wide_power8);
+inffast_tpl!($, false, true, false, pub inflate_fast_safe_power8, chunksize_power8, chunkcopy_power8, chunkunroll_power8, chunkmemset_power8);

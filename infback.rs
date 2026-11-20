@@ -386,6 +386,15 @@ pub unsafe extern "C" fn inflateBack(
                     SET_BAD!(state, strm, c"invalid literal/lengths set");
                     continue;
                 }
+                /* A code for any length symbol above 272 allows matches over 34 bytes,
+                   which the fast loop copies with the wide copy. */
+                (*state).wide_len = 0;
+                for sym in 273..(*state).nlen {
+                    if (*state).lens[sym as usize] != 0 {
+                        (*state).wide_len = 1;
+                        break;
+                    }
+                }
                 (*state).distcode = (*state).next;
                 (*state).distbits = 9;
                 ret = zng_inflate_table(DISTS, (&raw mut (*state).lens as *mut u16).add((*state).nlen as usize), (*state).ndist,

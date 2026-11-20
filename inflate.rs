@@ -113,6 +113,7 @@ pub struct inflate_state {
     pub total: c_ulong,         /* protected copy of output count */
     pub head: gz_headerp,       /* where to save gzip header information */
     pub back: c_int,            /* bits back of last unprocessed length/lit */
+    pub wide_len: c_int,        /* length codes allow matches over 34 bytes */
 
         /* sliding window */
     pub wbits: c_uint,          /* current log base 2 of window size */
@@ -483,6 +484,7 @@ pub unsafe extern "C" fn inflatePrime(strm: *mut z_stream, bits: i32, mut value:
  */
 
 pub unsafe fn fixedtables(state: *mut inflate_state) {
+    (*state).wide_len = 1;
     (*state).lencode = &raw const lenfix as *const code;
     (*state).lenbits = 9;
     (*state).distcode = &raw const distfix as *const code;
@@ -1155,6 +1157,15 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
                 if ret != 0 {
                     SET_BAD!(state, strm, c"invalid literal/lengths set");
                     continue;
+                }
+                /* A code for any length symbol above 272 allows matches over 34 bytes,
+                   which the fast loop copies with the wide copy. */
+                (*state).wide_len = 0;
+                for sym in 273..(*state).nlen {
+                    if (*state).lens[sym as usize] != 0 {
+                        (*state).wide_len = 1;
+                        break;
+                    }
                 }
                 (*state).distcode = (*state).next;
                 (*state).distbits = 9;
