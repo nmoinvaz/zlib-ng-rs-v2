@@ -85,3 +85,45 @@ fn deflate_quick_block_open() {
         assert!(uncompressed == next_in);
     }
 }
+
+/* deflateReset() while a static block of deflate_quick() is open must not continue
+ * that block in the new stream. */
+#[test]
+fn reset_clears_block_open() {
+    unsafe {
+        let mut r#in: [u8; 3000] = [0; 3000];
+        let mut out: [u8; 20000] = [0; 20000];
+        let mut decoded: [u8; 3000] = [0; 3000];
+        for i in 0..size_of_val(&r#in) {
+            r#in[i] = i as u8;
+        }
+
+        let mut c_strm: z_stream = zeroed();
+        assert_eq!(deflateInit2(&mut c_strm, 1, Z_DEFLATED, MAX_WBITS, 8, Z_FIXED), Z_OK);
+        c_strm.next_in = r#in.as_ptr();
+        c_strm.avail_in = size_of_val(&r#in) as u32;
+        c_strm.next_out = out.as_mut_ptr();
+        c_strm.avail_out = size_of_val(&out) as u32;
+        assert_eq!(deflate(&mut c_strm, Z_NO_FLUSH), Z_OK);
+
+        assert_eq!(deflateReset(&mut c_strm), Z_OK);
+        c_strm.next_in = r#in.as_ptr();
+        c_strm.avail_in = 1000;
+        c_strm.next_out = out.as_mut_ptr();
+        c_strm.avail_out = size_of_val(&out) as u32;
+        assert_eq!(deflate(&mut c_strm, Z_FINISH), Z_STREAM_END);
+        let comp_len: u32 = c_strm.total_out as u32;
+        assert_eq!(deflateEnd(&mut c_strm), Z_OK);
+
+        let mut d_strm: z_stream = zeroed();
+        assert_eq!(inflateInit(&mut d_strm), Z_OK);
+        d_strm.next_in = out.as_ptr();
+        d_strm.avail_in = comp_len;
+        d_strm.next_out = decoded.as_mut_ptr();
+        d_strm.avail_out = size_of_val(&decoded) as u32;
+        assert_eq!(inflate(&mut d_strm, Z_FINISH), Z_STREAM_END);
+        assert_eq!(d_strm.total_out, 1000);
+        assert!(decoded[..1000] == r#in[..1000]);
+        assert_eq!(inflateEnd(&mut d_strm), Z_OK);
+    }
+}

@@ -1200,6 +1200,7 @@ pub unsafe extern "C" fn deflateResetKeep(strm: *mut z_stream) -> i32 {
     }
     (*s).last_flush = -2;
 
+    (*s).block_open = 0;
     (*s).gzhead = core::ptr::null_mut(); /* reset the gzip header */
 
     zng_tr_init(s);
