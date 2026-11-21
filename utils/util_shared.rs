@@ -2,6 +2,25 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
+#![allow(dead_code)]
+
+use std::ffi::{OsStr, OsString};
+
 /* Default read/write i/o buffer size based on GZBUFSIZE */
 /* CVE2018-* checks fail if buffer is not at least 48K */
 pub const GZBUFSIZE: i32 = 131072;
+
+pub const MAXPATHLEN: usize = if cfg!(windows) { 260 } else if cfg!(any(target_os = "linux", target_os = "android")) { 4096 } else { 1024 };
+
+/* ===========================================================================
+ * Sanitize file path or return None on error
+ */
+pub fn sanitize_path(r#in: &OsStr) -> Option<OsString> {
+    if r#in.len() > MAXPATHLEN {
+        return None;
+    }
+    #[cfg(windows)]
+    return std::path::absolute(r#in).ok().map(|path| path.into_os_string());
+    #[cfg(not(windows))]
+    return std::fs::canonicalize(r#in).ok().map(|path| path.into_os_string());
+}

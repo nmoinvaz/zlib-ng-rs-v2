@@ -42,13 +42,16 @@
 
 use std::env::args_os;
 use std::ffi::{OsString, c_int, c_uchar, c_uint};
-use std::fs::{File, canonicalize};
+use std::fs::File;
 use std::io::{self, BufRead, BufReader, ErrorKind, Read, Seek, SeekFrom, Write, stdout};
 use std::mem::zeroed;
 use std::process::exit;
 use std::ptr::copy_nonoverlapping;
+use util_shared::sanitize_path;
 use z::zconf::z_off64_t;
 use z::zlib::*;
+
+mod util_shared;
 
 // Access point.
 struct point_t {
@@ -465,7 +468,7 @@ unsafe fn zran(argv: &[OsString]) -> c_int {
         eprintln!("usage: zran file.raw offset length");
         return 1;
     }
-    let Ok(archive) = canonicalize(&argv[1]) else {
+    let Some(archive) = sanitize_path(&argv[1]) else {
         eprintln!("zran: invalid path");
         return 1;
     };
