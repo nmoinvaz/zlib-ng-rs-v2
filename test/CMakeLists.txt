@@ -72,6 +72,7 @@ if(WITH_GTEST)
         test_deflate_quick_bi_valid.rs
         test_deflate_quick_block_open.rs
         test_deflate_quick_gh_382.rs
+        test_deflate_stored.rs
         test_deflate_tune.rs
         test_deflate_window.rs
         test_dict.rs
