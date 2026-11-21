@@ -1,6 +1,6 @@
 /* test_gzfile_api_errors.rs - Verify that the gzFile API functions reject invalid parameters and report errors correctly */
 
-use std::ffi::{CStr, c_char, c_int, c_void};
+use std::ffi::{CStr, c_char, c_int, c_uint, c_void};
 use std::ptr::{null, null_mut};
 use std::slice::from_raw_parts;
 use std::fs::OpenOptions;
@@ -570,6 +570,26 @@ fn read_len_overflow() {
     }
 }
 
+/* gzread() with a NULL buffer and nonzero length:
+ * - the call is rejected with -1 instead of writing through the NULL pointer;
+ * - the descriptor remains usable for subsequent reads. */
+#[test]
+fn read_null_buf() {
+    let _guard = files.lock().unwrap_or_else(|e| e.into_inner());
+    unsafe {
+        let data: [u8; 5] = [b'h', b'e', b'l', b'l', b'o'];
+        assert!(write_gzip_file(c"gzapi_err_read.gz".as_ptr(), data.as_ptr(), size_of_val(&data)));
+
+        let file: gzFile = gzopen(c"gzapi_err_read.gz".as_ptr(), c"rb".as_ptr());
+        assert!(!file.is_null());
+        assert_eq!(gzread(file, null_mut(), 10), -1);
+        let mut buf: [u8; 16] = [0; 16];
+        assert_eq!(gzread(file, buf.as_mut_ptr() as *mut c_void, size_of_val(&buf) as u32), 5);
+        assert_eq!(gzclose(file), Z_OK);
+        remove(c"gzapi_err_read.gz".as_ptr());
+    }
+}
+
 /* gzfread() with a zero item size:
  * - the call returns 0 without touching the descriptor. */
 #[test]
@@ -1022,6 +1042,27 @@ fn write_len_overflow() {
     }
 }
 
+/* gzwrite() with a NULL buffer and nonzero length:
+ * - the call is rejected with 0 instead of reading through the NULL pointer;
+ * - a NULL buffer with zero length is accepted (nothing is read from it);
+ * - the descriptor remains usable for subsequent writes. */
+#[test]
+fn write_null_buf() {
+    let _guard = files.lock().unwrap_or_else(|e| e.into_inner());
+    unsafe {
+        let data: [u8; 5] = [b'h', b'e', b'l', b'l', b'o'];
+        assert!(write_gzip_file(c"gzapi_err_write.gz".as_ptr(), data.as_ptr(), size_of_val(&data)));
+
+        let file: gzFile = gzopen(c"gzapi_err_write.gz".as_ptr(), c"wb".as_ptr());
+        assert!(!file.is_null());
+        assert_eq!(gzwrite(file, null(), 10), 0);
+        assert_eq!(gzwrite(file, null(), 0), 0);
+        assert_eq!(gzwrite(file, data.as_ptr() as *const c_void, size_of_val(&data) as c_uint), 5);
+        assert_eq!(gzclose(file), Z_OK);
+        remove(c"gzapi_err_write.gz".as_ptr());
+    }
+}
+
 /* gzfwrite() with a zero item size:
  * - the call returns 0 without touching the descriptor;
  * - on a valid write stream the guard still applies: the call returns 0
@@ -1130,6 +1171,25 @@ fn puts_read_file() {
     }
 }
 
+/* gzputs() with a NULL string:
+ * - the call is rejected with -1 instead of passing NULL to strlen();
+ * - the descriptor remains usable for subsequent writes. */
+#[test]
+fn puts_null_string() {
+    let _guard = files.lock().unwrap_or_else(|e| e.into_inner());
+    unsafe {
+        let data: [u8; 5] = [b'h', b'e', b'l', b'l', b'o'];
+        assert!(write_gzip_file(c"gzapi_err_puts.gz".as_ptr(), data.as_ptr(), size_of_val(&data)));
+
+        let file: gzFile = gzopen(c"gzapi_err_puts.gz".as_ptr(), c"wb".as_ptr());
+        assert!(!file.is_null());
+        assert_eq!(gzputs(file, null()), -1);
+        assert_eq!(gzputs(file, c"hello".as_ptr()), 5);
+        assert_eq!(gzclose(file), Z_OK);
+        remove(c"gzapi_err_puts.gz".as_ptr());
+    }
+}
+
 /* ========================================================================== */
 /* gzprintf                                                                   */
 /* ========================================================================== */
@@ -1155,6 +1215,26 @@ fn printf_read_file() {
         let file: gzFile = gzopen(c"gzapi_err_printf.gz".as_ptr(), c"rb".as_ptr());
         assert!(!file.is_null());
         assert_eq!(gzprintf(file, c"hello %d".as_ptr(), 42), Z_STREAM_ERROR);
+        assert_eq!(gzclose(file), Z_OK);
+        remove(c"gzapi_err_printf.gz".as_ptr());
+    }
+}
+
+/* gzprintf() with a NULL format string:
+ * - the call is rejected with Z_STREAM_ERROR instead of passing the NULL
+ *   format to vsnprintf();
+ * - the descriptor remains usable for subsequent writes. */
+#[test]
+fn printf_null_format() {
+    let _guard = files.lock().unwrap_or_else(|e| e.into_inner());
+    unsafe {
+        let data: [u8; 5] = [b'h', b'e', b'l', b'l', b'o'];
+        assert!(write_gzip_file(c"gzapi_err_printf.gz".as_ptr(), data.as_ptr(), size_of_val(&data)));
+
+        let file: gzFile = gzopen(c"gzapi_err_printf.gz".as_ptr(), c"wb".as_ptr());
+        assert!(!file.is_null());
+        assert_eq!(gzprintf(file, null()), Z_STREAM_ERROR);
+        assert_eq!(gzputs(file, c"hello".as_ptr()), 5);
         assert_eq!(gzclose(file), Z_OK);
         remove(c"gzapi_err_printf.gz".as_ptr());
     }

@@ -257,6 +257,10 @@ pub unsafe extern "C" fn gzwrite(file: gzFile, buf: *const c_void, len: c_uint) 
     if file.is_null() {
         return 0;
     }
+    /* reject a NULL buffer with nonzero length before it is read from */
+    if buf.is_null() && len != 0 {
+        return 0;
+    }
     state = file as *mut gz_state;
 
     /* check that we're writing and that there's no error */
@@ -367,7 +371,7 @@ pub unsafe extern "C" fn gzputs(file: gzFile, s: *const c_char) -> c_int {
     let state: *mut gz_state;
 
     /* get internal structure */
-    if file.is_null() {
+    if file.is_null() || s.is_null() {
         return -1;
     }
     state = file as *mut gz_state;
@@ -399,6 +403,10 @@ pub unsafe extern "C" fn gzvprintf(file: gzFile, format: *const c_char, va: VaLi
 
     /* get internal structure */
     if file.is_null() {
+        return Z_STREAM_ERROR;
+    }
+    /* reject a NULL format before it is passed to vsnprintf() */
+    if format.is_null() {
         return Z_STREAM_ERROR;
     }
     state = file as *mut gz_state;

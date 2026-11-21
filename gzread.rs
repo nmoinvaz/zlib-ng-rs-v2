@@ -400,6 +400,10 @@ pub unsafe extern "C" fn gzread(file: gzFile, buf: *mut c_void, mut len: c_uint)
     if file.is_null() {
         return -1;
     }
+    /* reject a NULL buffer with nonzero length before it is written to */
+    if buf.is_null() && len != 0 {
+        return -1;
+    }
     state = file as *mut gz_state;
 
     /* check that we're reading and that there's no (serious) error */
