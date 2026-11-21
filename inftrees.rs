@@ -11,7 +11,7 @@
 use crate::fallback_builtins::zng_bitreverse16;
 use crate::inflate_p::{COMBINE_BITS, COMBINE_OP};
 use crate::zmemory::*;
-use crate::zutil::{LIKELY, MAX_BITS, UNLIKELY};
+use crate::zutil::{LIKELY, MAX_BITS, MAX_LEN_ROOT_BITS, UNLIKELY};
 #[cfg(all(target_arch = "aarch64", target_feature = "neon"))]
 use core::arch::aarch64::*;
 #[cfg(all(target_arch = "x86", target_feature = "sse2"))]
@@ -57,17 +57,17 @@ pub const fn code(bits: c_uchar, op: c_uchar, val: u16) -> code {
  */
 
 /* Maximum size of the dynamic table.  The maximum number of code structures is
-   1924, which is the sum of 1332 for literal/length codes and 592 for distance
+   2932, which is the sum of 2340 for literal/length codes and 592 for distance
    codes.  These values were found by exhaustive searches using the program
    examples/enough.c found in the zlib distributions.  The arguments to that
    program are the number of symbols, the initial root table size, and the
-   maximum bit length of a code.  "enough 286 10 15" for literal/length codes
-   returns 1332, and "enough 30 9 15" for distance codes returns 592.
-   The initial root table size (10 or 9) is found in the fifth argument of the
-   inflate_table() calls in inflate.rs and infback.rs.  If the root table size is
+   maximum bit length of a code.  "enough 286 11 15" for literal/length codes
+   returns 2340, and "enough 30 9 15" for distance codes returns 592.
+   The initial root table size (11 or 9) is MAX_LEN_ROOT_BITS in zutil.rs and the
+   distbits assignment in inflate.rs and infback.rs.  If the root table size is
    changed, then these maximum sizes would be need to be recalculated and
    updated. */
-pub const ENOUGH_LENS: usize = 1332;
+pub const ENOUGH_LENS: usize = 2340;
 pub const ENOUGH_DISTS: usize = 592;
 pub const ENOUGH: usize = ENOUGH_LENS + ENOUGH_DISTS;
 
@@ -96,6 +96,10 @@ pub static inflate_copyright: [u8; 47] = *b" inflate 1.3.2 Copyright 1995-2026 M
 
 #[repr(C, align(16))]
 struct aligned16<T>(T);
+
+/* Share of the 2^MAX_BITS code space that must sit above MAX_LEN_ROOT_BITS-1 bits before the
+   larger literal/length root table is worth building. */
+const ROOT_GROW_MIN_SPACE: c_uint = (1 << MAX_BITS) / 256;
 
 /* Count number of codes for each code length. */
 #[inline]
@@ -369,6 +373,19 @@ pub unsafe fn zng_inflate_table(
         min += 1;
     }
     root = MAX!(root, min);
+
+    /* Growing root doubles the table build and its footprint, a cost paid once per block, but it
+       only pays off on the symbols that exceed the smaller root. Weighting count[] by the code
+       space each length occupies estimates how often that happens, without decoding the block. */
+    if r#type == LENS && root == MAX_LEN_ROOT_BITS {
+        let mut space: c_uint = 0;
+        for len in root as usize..=MAX_BITS {
+            space += (count[len] as c_uint) << (MAX_BITS - len);
+        }
+        if space < ROOT_GROW_MIN_SPACE {
+            root -= 1;
+        }
+    }
 
     /* check for an over-subscribed or incomplete set of lengths */
     left = 1;
