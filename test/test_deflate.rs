@@ -99,3 +99,45 @@ fn deflate_variant_round_trip() {
         free(inbuf as *mut c_void);
     }
 }
+
+/* deflateResetKeep() in the middle of a stream drops the input that was buffered but not yet
+ * compressed, so none of it ends up in the next stream. */
+#[test]
+fn reset_keep_drops_buffered_input() {
+    unsafe {
+        let (first, mut second): ([u8; 5000], [u8; 3000]) = ([0; 5000], [0; 3000]);
+        let (mut out, mut decoded): ([u8; 8192], [u8; 8192]) = ([0; 8192], [0; 8192]);
+        /* No byte of the second input occurs in the first, so no match reaches back into it. */
+        for i in 0..second.len() {
+            second[i] = (1 + i % 255) as u8;
+        }
+
+        for level in 0..=9 {
+            let (mut c_strm, mut d_strm): (z_stream, z_stream) = (zeroed(), zeroed());
+            assert_eq!(deflateInit2(&mut c_strm, level, Z_DEFLATED, -MAX_WBITS, 8, Z_DEFAULT_STRATEGY), Z_OK);
+            c_strm.next_in = first.as_ptr();
+            c_strm.avail_in = size_of_val(&first) as u32;
+            c_strm.next_out = out.as_mut_ptr();
+            c_strm.avail_out = size_of_val(&out) as u32;
+            assert_eq!(deflate(&mut c_strm, Z_NO_FLUSH), Z_OK);
+            assert_eq!(deflateResetKeep(&mut c_strm), Z_OK);
+            c_strm.next_in = second.as_ptr();
+            c_strm.avail_in = size_of_val(&second) as u32;
+            c_strm.next_out = out.as_mut_ptr();
+            c_strm.avail_out = size_of_val(&out) as u32;
+            assert_eq!(deflate(&mut c_strm, Z_FINISH), Z_STREAM_END);
+            let comp_len: u32 = c_strm.total_out as u32;
+            assert_eq!(deflateEnd(&mut c_strm), Z_OK);
+
+            assert_eq!(inflateInit2(&mut d_strm, -MAX_WBITS), Z_OK);
+            d_strm.next_in = out.as_ptr();
+            d_strm.avail_in = comp_len;
+            d_strm.next_out = decoded.as_mut_ptr();
+            d_strm.avail_out = size_of_val(&decoded) as u32;
+            assert_eq!(inflate(&mut d_strm, Z_FINISH), Z_STREAM_END, "level {}", level);
+            assert_eq!(d_strm.total_out as usize, size_of_val(&second), "level {}", level);
+            assert!(decoded[..second.len()] == second, "level {}", level);
+            assert_eq!(inflateEnd(&mut d_strm), Z_OK);
+        }
+    }
+}
