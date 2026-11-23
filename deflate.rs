@@ -2111,7 +2111,8 @@ pub unsafe fn fill_window(s: *mut deflate_state) {
  */
 #[cfg(not(feature = "zlib_compat"))]
 unsafe fn deflateSetParamPre(out: &mut *mut zng_deflate_param_value, min_size: usize, param: *mut zng_deflate_param_value) -> bool {
-    let mut buf_error: bool = (*param).size < min_size;
+    /* A NULL buffer is as unusable as a too-small one. */
+    let mut buf_error: bool = (*param).buf.is_null() || (*param).size < min_size;
 
     if !(*out).is_null() {
         (**out).status = Z_BUF_ERROR;
@@ -2236,23 +2237,25 @@ pub unsafe extern "C" fn zng_deflateGetParams(strm: *mut z_stream, params: *mut 
 
     for i in 0..count {
         let param = params.add(i);
+        /* Nothing to write to without a usable buffer. */
+        let buf_problem: bool = (*param).buf.is_null() || (*param).size < size_of::<c_int>();
         match (*param).param {
             Z_DEFLATE_LEVEL => {
-                if (*param).size < size_of::<c_int>() {
+                if buf_problem {
                     (*param).status = Z_BUF_ERROR;
                 } else {
                     *((*param).buf as *mut c_int) = (*s).level;
                 }
             }
             Z_DEFLATE_STRATEGY => {
-                if (*param).size < size_of::<c_int>() {
+                if buf_problem {
                     (*param).status = Z_BUF_ERROR;
                 } else {
                     *((*param).buf as *mut c_int) = (*s).strategy;
                 }
             }
             Z_DEFLATE_REPRODUCIBLE => {
-                if (*param).size < size_of::<c_int>() {
+                if buf_problem {
                     (*param).status = Z_BUF_ERROR;
                 } else {
                     *((*param).buf as *mut c_int) = (*s).reproducible;

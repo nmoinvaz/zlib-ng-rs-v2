@@ -1,7 +1,7 @@
 /* test_deflate_api_errors.rs - Verify that the deflate-family API functions reject invalid parameters */
 
 use crate::test_data_p::*;
-use std::ffi::{c_int, c_void};
+use std::ffi::{c_char, c_int, c_ulong, c_void};
 use std::mem::zeroed;
 use std::ptr::{null, null_mut, write_bytes};
 use std::slice::from_raw_parts;
@@ -12,6 +12,7 @@ use z::zlib::*;
 unsafe extern "C" {
     fn malloc(size: usize) -> *mut c_void;
     fn free(ptr: *mut c_void);
+    fn strlen(s: *const c_char) -> usize;
 }
 
 /* A zeroed stream stands in for an uninitialized (or already ended) stream. */
@@ -201,6 +202,27 @@ fn compress_bound_sanity() {
     }
 }
 
+/* zng_compressBound with the largest length its parameter can hold:
+ * - callers size their output buffer from the result, so the bound must not
+ *   wrap around to a small value; it saturates at the maximum instead;
+ * - half of that maximum cannot saturate, so the arithmetic is exercised and
+ *   the bound still has to stay at or above the source length.
+ * The widest value differs per build: the compat signature takes an unsigned
+ * long, the native one a size_t. */
+#[test]
+fn compress_bound_saturates_for_huge_source() {
+    unsafe {
+        #[cfg(feature = "zlib_compat")]
+        let huge: c_ulong = c_ulong::MAX;
+        #[cfg(not(feature = "zlib_compat"))]
+        let huge: usize = usize::MAX;
+        assert!(compressBound(huge as _) as z_uintmax_t >= huge as z_uintmax_t);
+
+        let half: z_uintmax_t = huge as z_uintmax_t / 2;
+        assert!(compressBound(half as _) as z_uintmax_t >= half);
+    }
+}
+
 /* ========================================================================== */
 /* zng_deflate                                                                */
 /* ========================================================================== */
@@ -306,6 +328,28 @@ fn deflate_bound_null_stream() {
         assert!(deflateBound(null_mut(), 1024) >= 1024);
         let mut strm: z_stream = zeroed_stream();
         assert!(deflateBound(&mut strm, 1024) >= 1024);
+    }
+}
+
+/* zng_deflateBound with very large source lengths:
+ * - a broken stream falls back to the conservative bound, which must saturate
+ *   at the maximum instead of wrapping to a small value that a caller would go
+ *   on to allocate;
+ * - the size_t variant returns exactly the maximum for the maximum length;
+ * - on a live stream the computed bound stays at or above the requested length
+ *   for both the size_t and the unsigned long entry points. */
+#[test]
+fn deflate_bound_huge_source() {
+    unsafe {
+        assert!(deflateBound(null_mut(), c_ulong::MAX) >= c_ulong::MAX);
+        assert_eq!(deflateBound_z(null_mut(), usize::MAX as _) as usize, usize::MAX);
+
+        let mut strm: z_stream = zeroed();
+        assert_eq!(init_deflate(&mut strm, MAX_WBITS), Z_OK);
+        let half: usize = usize::MAX / 2;
+        assert!(deflateBound_z(&mut strm, half as _) as usize >= half);
+        assert!(deflateBound(&mut strm, c_ulong::MAX) >= c_ulong::MAX);
+        assert_eq!(deflateEnd(&mut strm), Z_OK);
     }
 }
 
@@ -510,6 +554,36 @@ fn deflate_get_params_buffer_too_small() {
     }
 }
 
+/* zng_deflateGetParams with a NULL value buffer but an adequate size:
+ * - reported as Z_BUF_ERROR, both as the return value and in the
+ *   per-parameter status, instead of writing the value through NULL;
+ * - entries with a usable buffer are still written, so one bad entry does not
+ *   suppress the others (the second parameter receives the strategy);
+ * - the stream is unaffected and ends cleanly. */
+#[cfg(not(feature = "zlib_compat"))]
+#[test]
+fn deflate_get_params_null_buf() {
+    unsafe {
+        let mut strm: z_stream = zeroed();
+        assert_eq!(init_deflate(&mut strm, MAX_WBITS), Z_OK);
+        let level: i32 = -1;
+        let mut strategy: i32 = -1;
+        let mut params: [zng_deflate_param_value; 2] = zeroed();
+        params[0].param = Z_DEFLATE_LEVEL;
+        params[0].buf = null_mut(); /* adequate size, no buffer to write to */
+        params[0].size = size_of::<i32>();
+        params[1].param = Z_DEFLATE_STRATEGY;
+        params[1].buf = &raw mut strategy as *mut c_void;
+        params[1].size = size_of_val(&strategy);
+        assert_eq!(zng_deflateGetParams(&mut strm, params.as_mut_ptr(), 2), Z_BUF_ERROR);
+        assert_eq!(params[0].status, Z_BUF_ERROR);
+        assert_eq!(params[1].status, Z_OK);
+        assert_eq!(strategy, Z_DEFAULT_STRATEGY);
+        assert_eq!(level, -1);
+        assert_eq!(deflateEnd(&mut strm), Z_OK);
+    }
+}
+
 /* zng_deflateGetParams with an unknown parameter id:
  * - rejected with Z_VERSION_ERROR, the code the API uses for unsupported
  *   parameters. */
@@ -662,6 +736,36 @@ fn deflate_init2_versioned_bad_args() {
     }
 }
 
+/* The versioned entry points compare only the leading character of the version
+ * string plus the stream size, exactly as upstream zlib does:
+ * - a version whose first character differs from the library's is rejected with
+ *   Z_VERSION_ERROR by both zng_deflateInit_ and zng_deflateInit2_;
+ * - any other string is accepted on its own merit, so "1.0.0" passes while the
+ *   stream size stays correct, which is the documented compatibility rule
+ *   rather than a bug;
+ * - the library's own version with the right size is accepted and yields a
+ *   usable stream.
+ * This is compat-only: the native API has no versioned entry points. */
+#[cfg(feature = "zlib_compat")]
+#[test]
+fn deflate_init_versioned_first_character_only() {
+    unsafe {
+        let mut strm: z_stream = zeroed();
+        assert_eq!(deflateInit_(&mut strm, Z_DEFAULT_COMPRESSION, c"2.0.0".as_ptr(), size_of_val(&strm) as i32), Z_VERSION_ERROR);
+
+        strm = zeroed();
+        assert_eq!(deflateInit2_(&mut strm, Z_DEFAULT_COMPRESSION, Z_DEFLATED, MAX_WBITS, MAX_MEM_LEVEL, Z_DEFAULT_STRATEGY, c"2.0.0".as_ptr(), size_of_val(&strm) as i32), Z_VERSION_ERROR);
+
+        strm = zeroed();
+        assert_eq!(deflateInit_(&mut strm, Z_DEFAULT_COMPRESSION, c"1.0.0".as_ptr(), size_of_val(&strm) as i32), Z_OK);
+        assert_eq!(deflateEnd(&mut strm), Z_OK);
+
+        strm = zeroed();
+        assert_eq!(deflateInit_(&mut strm, Z_DEFAULT_COMPRESSION, ZLIB_VERSION.as_ptr(), size_of_val(&strm) as i32), Z_OK);
+        assert_eq!(deflateEnd(&mut strm), Z_OK);
+    }
+}
+
 /* ========================================================================== */
 /* zng_deflateParams                                                          */
 /* ========================================================================== */
@@ -786,6 +890,25 @@ fn deflate_prime_bits_out_of_range() {
     }
 }
 
+/* zng_deflatePrime accepts bit counts up to the width of its 64-bit bit buffer,
+ * which is wider than upstream zlib's 16-bit limit:
+ * - 0, 1, 8, 16 and 64 bits are all accepted with Z_OK on a fresh stream;
+ * - each stream still ends cleanly.
+ * Pinning the accepted range makes any future narrowing of it visible rather
+ * than silent. */
+#[test]
+fn deflate_prime_bits_accepted_range() {
+    unsafe {
+        let bit_counts: [i32; 5] = [0, 1, 8, 16, 64];
+        for index in 0..bit_counts.len() {
+            let mut strm: z_stream = zeroed();
+            assert_eq!(init_deflate(&mut strm, MAX_WBITS), Z_OK);
+            assert_eq!(deflatePrime(&mut strm, bit_counts[index], 0x5a5a5a5a), Z_OK);
+            assert_eq!(deflateEnd(&mut strm), Z_OK);
+        }
+    }
+}
+
 /* ========================================================================== */
 /* zng_deflateReset / zng_deflateResetKeep                                    */
 /* ========================================================================== */
@@ -808,6 +931,188 @@ fn deflate_reset_uninitialized_stream() {
         let mut strm: z_stream = zeroed_stream();
         assert_eq!(deflateReset(&mut strm), Z_STREAM_ERROR);
         assert_eq!(deflateResetKeep(&mut strm), Z_STREAM_ERROR);
+    }
+}
+
+/* Preset dictionary and text whose compressed size depends on that dictionary
+ * being available to the compressor. */
+static kPresetDictionary: [u8; 160] = *b"the quick brown fox jumps over the lazy dog. pack my box with five dozen liquor jugs. sphinx of black quartz judge my vow. how vexingly quick daft zebras jump!\0";
+static kMatchedText: [u8; 37] = *b"zebras jump! five dozen liquor jugs.\0";
+
+/* Compress kMatchedText with a raw stream primed by kPresetDictionary.
+ * Returns the number of compressed bytes written, or 0 on failure. */
+unsafe fn compress_matched_with_preset(buffer: *mut u8, buffer_size: usize) -> usize {
+    let mut strm: z_stream = zeroed();
+    if deflateInit2(&mut strm, Z_BEST_COMPRESSION, Z_DEFLATED, -MAX_WBITS, MAX_MEM_LEVEL, Z_DEFAULT_STRATEGY) != Z_OK {
+        return 0;
+    }
+    if deflateSetDictionary(&mut strm, kPresetDictionary.as_ptr(), strlen(kPresetDictionary.as_ptr() as *const c_char) as u32) != Z_OK {
+        deflateEnd(&mut strm);
+        return 0;
+    }
+    strm.next_in = kMatchedText.as_ptr();
+    strm.avail_in = strlen(kMatchedText.as_ptr() as *const c_char) as u32;
+    strm.next_out = buffer;
+    strm.avail_out = buffer_size as u32;
+    let ret: i32 = deflate(&mut strm, Z_FINISH);
+    let produced: usize = strm.total_out as usize;
+    deflateEnd(&mut strm);
+    if ret == Z_STREAM_END { produced } else { 0 }
+}
+
+/* Inflate a raw stream and check that the result matches kMatchedText exactly.
+ * With use_dictionary set the preset dictionary is supplied first, which is
+ * what a stream compressed against that context needs in order to resolve its
+ * back-references. */
+unsafe fn inflate_matched_text(compressed: *const u8, compressed_len: usize, use_dictionary: c_int) -> bool {
+    let mut strm: z_stream = zeroed();
+    if inflateInit2(&mut strm, -MAX_WBITS) != Z_OK {
+        return false;
+    }
+    if use_dictionary != 0 && inflateSetDictionary(&mut strm, kPresetDictionary.as_ptr(), strlen(kPresetDictionary.as_ptr() as *const c_char) as u32) != Z_OK {
+        inflateEnd(&mut strm);
+        return false;
+    }
+    let mut output: [u8; 128] = [0; 128];
+    strm.next_in = compressed;
+    strm.avail_in = compressed_len as u32;
+    strm.next_out = output.as_mut_ptr();
+    strm.avail_out = size_of_val(&output) as u32;
+    let ok: bool = inflate(&mut strm, Z_FINISH) == Z_STREAM_END && strm.total_out as usize == strlen(kMatchedText.as_ptr() as *const c_char) && output[..strlen(kMatchedText.as_ptr() as *const c_char)] == kMatchedText[..strlen(kMatchedText.as_ptr() as *const c_char)];
+    inflateEnd(&mut strm);
+    ok
+}
+
+/* deflateResetKeep() keeps the window that deflateSetDictionary() loaded while
+ * deflateReset() discards it. This is the only observable difference between
+ * the two: both clear the bit buffer, the counters and msg.
+ * - compressing kMatchedText against the preset dictionary yields far fewer
+ *   bytes than the text itself, which only holds if the compressor referenced
+ *   the dictionary;
+ * - after deflateResetKeep() the window is still reported by
+ *   deflateGetDictionary(), and re-compressing the same text stays small;
+ * - after deflateReset() the window is reported as empty and the same text
+ *   needs noticeably more bytes, because there is nothing left to reference;
+ * - the stream produced after deflateReset() is self-contained: it inflates
+ *   back to the original text without any dictionary, which shows that the
+ *   reset really removed all dependence on the preset.
+ *
+ * The kept-window output is not inflated back: its references reach into
+ * history from the earlier pass, beyond the preset dictionary. */
+#[test]
+fn deflate_reset_keep_preserves_window() {
+    unsafe {
+        let mut reference: [u8; 128] = [0; 128];
+        let reference_len: usize = compress_matched_with_preset(reference.as_mut_ptr(), size_of_val(&reference));
+        assert!(reference_len > 0);
+        /* Only possible if the compressor used the preset dictionary. */
+        assert!(reference_len < strlen(kMatchedText.as_ptr() as *const c_char));
+        assert!(inflate_matched_text(reference.as_ptr(), reference_len, 1));
+
+        /* deflateResetKeep(): window retained. */
+        let mut kept_len: usize = 0;
+        {
+            let mut strm: z_stream = zeroed();
+            assert_eq!(init_deflate(&mut strm, -MAX_WBITS), Z_OK);
+            assert_eq!(deflateSetDictionary(&mut strm, kPresetDictionary.as_ptr(), strlen(kPresetDictionary.as_ptr() as *const c_char) as u32), Z_OK);
+            let mut first: [u8; 128] = [0; 128];
+            strm.next_in = kMatchedText.as_ptr();
+            strm.avail_in = strlen(kMatchedText.as_ptr() as *const c_char) as u32;
+            strm.next_out = first.as_mut_ptr();
+            strm.avail_out = size_of_val(&first) as u32;
+            assert_eq!(deflate(&mut strm, Z_FINISH), Z_STREAM_END);
+
+            let mut loaded: u32 = 0;
+            assert_eq!(deflateGetDictionary(&mut strm, null_mut(), &mut loaded), Z_OK);
+            assert!(loaded > 0);
+
+            assert_eq!(deflateResetKeep(&mut strm), Z_OK);
+            let mut kept: u32 = 0;
+            assert_eq!(deflateGetDictionary(&mut strm, null_mut(), &mut kept), Z_OK);
+            assert_eq!(kept, loaded);
+
+            strm.next_in = kMatchedText.as_ptr();
+            strm.avail_in = strlen(kMatchedText.as_ptr() as *const c_char) as u32;
+            strm.next_out = first.as_mut_ptr();
+            strm.avail_out = size_of_val(&first) as u32;
+            assert_eq!(deflate(&mut strm, Z_FINISH), Z_STREAM_END);
+            kept_len = strm.total_out as usize;
+            /* Still short: the retained window is available as compression context. */
+            assert!(kept_len < strlen(kMatchedText.as_ptr() as *const c_char));
+            assert_eq!(deflateEnd(&mut strm), Z_OK);
+        }
+
+        /* deflateReset(): window discarded. */
+        let mut dropped_len: usize = 0;
+        {
+            let mut strm: z_stream = zeroed();
+            assert_eq!(init_deflate(&mut strm, -MAX_WBITS), Z_OK);
+            assert_eq!(deflateSetDictionary(&mut strm, kPresetDictionary.as_ptr(), strlen(kPresetDictionary.as_ptr() as *const c_char) as u32), Z_OK);
+            let mut first: [u8; 128] = [0; 128];
+            strm.next_in = kMatchedText.as_ptr();
+            strm.avail_in = strlen(kMatchedText.as_ptr() as *const c_char) as u32;
+            strm.next_out = first.as_mut_ptr();
+            strm.avail_out = size_of_val(&first) as u32;
+            assert_eq!(deflate(&mut strm, Z_FINISH), Z_STREAM_END);
+
+            let mut loaded: u32 = 0;
+            assert_eq!(deflateGetDictionary(&mut strm, null_mut(), &mut loaded), Z_OK);
+            assert!(loaded > 0);
+
+            assert_eq!(deflateReset(&mut strm), Z_OK);
+            let mut dropped: u32 = 1;
+            assert_eq!(deflateGetDictionary(&mut strm, null_mut(), &mut dropped), Z_OK);
+            assert_eq!(dropped, 0);
+
+            strm.next_in = kMatchedText.as_ptr();
+            strm.avail_in = strlen(kMatchedText.as_ptr() as *const c_char) as u32;
+            strm.next_out = first.as_mut_ptr();
+            strm.avail_out = size_of_val(&first) as u32;
+            assert_eq!(deflate(&mut strm, Z_FINISH), Z_STREAM_END);
+            dropped_len = strm.total_out as usize;
+            /* No dictionary needed: nothing in the stream refers to the preset. */
+            assert!(inflate_matched_text(first.as_ptr(), dropped_len, 0));
+            assert_eq!(deflateEnd(&mut strm), Z_OK);
+        }
+
+        /* Keeping the window must give better compression than discarding it. The
+         * retained-window result can be shorter than the single-pass reference,
+         * because the earlier pass left additional history behind as well. */
+        assert!(dropped_len > kept_len);
+    }
+}
+
+/* deflateResetKeep() on a live stream:
+ * - returns Z_OK and clears msg, data_type and both byte counters;
+ * - the stream stays usable for a fresh payload. */
+#[test]
+fn deflate_reset_keep_clears_counters() {
+    unsafe {
+        let mut strm: z_stream = zeroed();
+        let mut input: [u8; 64] = [0; 64];
+        let mut output: [u8; 128] = [0; 128];
+        assert_eq!(init_deflate(&mut strm, MAX_WBITS), Z_OK);
+        input.fill(b'a');
+        strm.next_in = input.as_ptr();
+        strm.avail_in = size_of_val(&input) as u32;
+        strm.next_out = output.as_mut_ptr();
+        strm.avail_out = size_of_val(&output) as u32;
+        assert_eq!(deflate(&mut strm, Z_NO_FLUSH), Z_OK);
+        assert!(strm.total_out > 0);
+
+        assert_eq!(deflateResetKeep(&mut strm), Z_OK);
+        assert!(strm.msg.is_null());
+        assert_eq!(strm.data_type, Z_UNKNOWN);
+        assert_eq!(strm.total_in, 0);
+        assert_eq!(strm.total_out, 0);
+
+        strm.next_in = input.as_ptr();
+        strm.avail_in = size_of_val(&input) as u32;
+        strm.next_out = output.as_mut_ptr();
+        strm.avail_out = size_of_val(&output) as u32;
+        assert_eq!(deflate(&mut strm, Z_FINISH), Z_STREAM_END);
+        assert!(strm.total_out > 0);
+        assert_eq!(deflateEnd(&mut strm), Z_OK);
     }
 }
 
@@ -999,6 +1304,55 @@ fn deflate_set_params_buffer_too_small() {
         assert_eq!(zng_deflateSetParams(&mut strm, params.as_mut_ptr(), 1), Z_BUF_ERROR);
         assert_eq!(params[0].status, Z_BUF_ERROR);
         assert_eq!(deflateEnd(&mut strm), Z_OK);
+    }
+}
+
+/* zng_deflateSetParams with a NULL value buffer but an adequate size:
+ * - reported as Z_BUF_ERROR, both as the return value and in the
+ *   per-parameter status, instead of reading the requested value through NULL;
+ * - nothing is applied: the level stays at what the stream was initialized
+ *   with, which is verified by reading it back;
+ * - the stream remains usable and ends cleanly. */
+#[cfg(not(feature = "zlib_compat"))]
+#[test]
+fn deflate_set_params_null_buf() {
+    unsafe {
+        let mut strm: z_stream = zeroed();
+        assert_eq!(init_deflate(&mut strm, MAX_WBITS), Z_OK);
+        let mut params: [zng_deflate_param_value; 1] = zeroed();
+        params[0].param = Z_DEFLATE_LEVEL;
+        params[0].buf = null_mut(); /* adequate size, no buffer to read from */
+        params[0].size = size_of::<i32>();
+        assert_eq!(zng_deflateSetParams(&mut strm, params.as_mut_ptr(), 1), Z_BUF_ERROR);
+        assert_eq!(params[0].status, Z_BUF_ERROR);
+
+        /* The rejected request must not have changed anything. */
+        let mut level: i32 = -1;
+        let mut readback: [zng_deflate_param_value; 1] = zeroed();
+        readback[0].param = Z_DEFLATE_LEVEL;
+        readback[0].buf = &raw mut level as *mut c_void;
+        readback[0].size = size_of_val(&level);
+        assert_eq!(zng_deflateGetParams(&mut strm, readback.as_mut_ptr(), 1), Z_OK);
+        assert_eq!(level, 6); /* Z_DEFAULT_COMPRESSION resolves to 6 */
+        assert_eq!(deflateEnd(&mut strm), Z_OK);
+    }
+}
+
+/* zng_deflateSetParams with a NULL stream and a NULL parameter array:
+ * - the buffer check runs before the stream check, so this combination reports
+ *   Z_BUF_ERROR rather than Z_STREAM_ERROR; the same precedence applies to
+ *   zng_deflateGetParams. Pinned here so that a future reordering of the two
+ *   checks is visible as a test failure rather than a silent API change. */
+#[cfg(not(feature = "zlib_compat"))]
+#[test]
+fn deflate_params_null_stream_and_array() {
+    unsafe {
+        assert_eq!(zng_deflateSetParams(null_mut(), null_mut(), 1), Z_BUF_ERROR);
+        assert_eq!(zng_deflateGetParams(null_mut(), null_mut(), 1), Z_BUF_ERROR);
+        /* With a count of zero there is no buffer to complain about, so the
+         * invalid stream is reported instead. */
+        assert_eq!(zng_deflateSetParams(null_mut(), null_mut(), 0), Z_STREAM_ERROR);
+        assert_eq!(zng_deflateGetParams(null_mut(), null_mut(), 0), Z_STREAM_ERROR);
     }
 }
 
@@ -1214,8 +1568,12 @@ fn deflate_init_recover_after_alloc_failure() {
 /* zng_deflateCopy when the copy's allocation fails:
  * - Z_MEM_ERROR is returned and no extra allocation leaks (the source's
  *   init allocation is the only one);
- * - as in upstream zlib, the destination is clobbered by the failed attempt
- *   (its state aliases the source's) and must not be used;
+ * - the destination is clobbered by the failed attempt: its fields, including
+ *   a state pointer that aliases the source's, are copied over before the
+ *   allocation is attempted;
+ * - ending that failed destination is still rejected with Z_STREAM_ERROR, so
+ *   the common "clean up after a failed copy" idiom cannot double-free the
+ *   source's buffers;
  * - the source stream is unaffected: it still compresses, ends with
  *   Z_DATA_ERROR (mid-stream), and releases exactly one allocation. */
 #[test]
@@ -1232,9 +1590,11 @@ fn deflate_copy_alloc_failure() {
         /* The failed copy must not leak: only the one init allocation exists. */
         assert_eq!(zone.allocs, 1);
         assert_eq!(zone.frees, 0);
-        /* As in upstream zlib, dest is clobbered by the copy attempt (its state
-         * now aliases source's); it must simply not be used afterwards. The
-         * source stream is unaffected and still works. */
+        /* dest was clobbered before the allocation failed and now aliases source's
+         * state; ending it must be rejected so cleanup cannot double free. */
+        assert_eq!(deflateEnd(&mut dest), Z_STREAM_ERROR);
+
+        /* The source stream is unaffected and still works. */
         assert_eq!(start_compression(&mut source), Z_OK);
         assert_eq!(deflateEnd(&mut source), Z_DATA_ERROR);
         assert_eq!(zone.frees, 1);
