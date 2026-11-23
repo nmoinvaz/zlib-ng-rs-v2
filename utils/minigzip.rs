@@ -12,7 +12,7 @@
  * real thing.
  */
 
-use util_shared::GZBUFSIZE;
+use util_shared::{GZBUFSIZE, MAXPATHLEN, sanitize_path};
 use z::zlib::*;
 use std::ffi::{CStr, CString, OsStr, OsString, c_char, c_int, c_uchar, c_uint};
 use std::fs::{File, remove_file};
@@ -38,7 +38,6 @@ mod util_shared;
 const GZ_SUFFIX: &CStr = c".gz";
 const SUFFIX_LEN: usize = GZ_SUFFIX.count_bytes();
 
-const MAX_NAME_LEN: usize = 1024;
 
 static prog: OnceLock<String> = OnceLock::new();
 
@@ -199,17 +198,22 @@ unsafe fn gz_uncompress(r#in: gzFile, mut out: impl Write) {
  * original.
  */
 unsafe fn file_compress(file: &OsStr, mode: &[u8], keep: bool) {
-    if file.len() + SUFFIX_LEN >= MAX_NAME_LEN {
+    let Some(infile) = sanitize_path(file) else {
+        eprintln!("{}: invalid path {}", prog.get().unwrap(), file.to_string_lossy());
+        exit(1);
+    };
+
+    if infile.len() + SUFFIX_LEN > MAXPATHLEN {
         eprintln!("{}: filename too long", prog.get().unwrap());
         exit(1);
     }
 
-    let mut outfile: OsString = file.to_owned();
+    let mut outfile: OsString = infile.clone();
     outfile.push(GZ_SUFFIX.to_str().unwrap());
 
-    let r#in = match File::open(file) {
+    let r#in = match File::open(&infile) {
         Ok(r#in) => r#in,
-        Err(err) => perror(&file.to_string_lossy(), err),
+        Err(err) => perror(&infile.to_string_lossy(), err),
     };
     let out: gzFile = gzopen(c_string(&outfile).as_ptr(), mode.as_ptr() as *const c_char);
     if out.is_null() {
@@ -219,7 +223,7 @@ unsafe fn file_compress(file: &OsStr, mode: &[u8], keep: bool) {
     gz_compress(r#in, out);
 
     if !keep {
-        let _ = remove_file(file);
+        let _ = remove_file(infile);
     }
 }
 
@@ -228,25 +232,57 @@ unsafe fn file_compress(file: &OsStr, mode: &[u8], keep: bool) {
  * Uncompress the given file and remove the original.
  */
 unsafe fn file_uncompress(file: &OsStr, keep: bool) {
-    let infile: OsString;
+    let mut infile: OsString;
     let outfile: OsString;
-    let len = file.len();
+    let mut len: usize;
 
-    if len + SUFFIX_LEN >= MAX_NAME_LEN {
-        eprintln!("{}: filename too long", prog.get().unwrap());
-        exit(1);
+    if let Some(path) = sanitize_path(file) {
+        infile = path;
+    } else {
+        // File name isn't valid, check if it ends with GZ_SUFFIX. If not, append and try again.
+        len = file.len();
+        if len > SUFFIX_LEN && &file.as_encoded_bytes()[len - SUFFIX_LEN..] == GZ_SUFFIX.to_bytes() {
+            eprintln!("{}: invalid path {}", prog.get().unwrap(), file.to_string_lossy());
+            exit(1);
+        }
+        if len + SUFFIX_LEN > MAXPATHLEN {
+            eprintln!("{}: filename too long", prog.get().unwrap());
+            exit(1);
+        }
+        let mut buf = file.to_owned();
+        buf.push(GZ_SUFFIX.to_str().unwrap());
+        infile = match sanitize_path(&buf) {
+            Some(path) => path,
+            None => {
+                eprintln!("{}: invalid path {}", prog.get().unwrap(), file.to_string_lossy());
+                exit(1);
+            }
+        };
     }
 
-    if len > SUFFIX_LEN && &file.as_encoded_bytes()[len - SUFFIX_LEN..] == GZ_SUFFIX.to_bytes() {
-        infile = file.to_owned();
-        outfile = OsString::from_encoded_bytes_unchecked(file.as_encoded_bytes()[..len - 3].to_vec());
+    len = infile.len();
+    if len > SUFFIX_LEN && &infile.as_encoded_bytes()[len - SUFFIX_LEN..] == GZ_SUFFIX.to_bytes() {
+        outfile = OsString::from_encoded_bytes_unchecked(infile.as_encoded_bytes()[..len - 3].to_vec());
     } else {
-        outfile = file.to_owned();
-        infile = {
-            let mut buf = file.to_owned();
-            buf.push(GZ_SUFFIX.to_str().unwrap());
-            buf
+        if len + SUFFIX_LEN > MAXPATHLEN {
+            eprintln!("{}: filename too long", prog.get().unwrap());
+            exit(1);
+        }
+        outfile = infile.clone();
+        let mut buf = infile;
+        buf.push(GZ_SUFFIX.to_str().unwrap());
+        infile = match sanitize_path(&buf) {
+            Some(path) => path,
+            None => {
+                eprintln!("{}: invalid path {}", prog.get().unwrap(), file.to_string_lossy());
+                exit(1);
+            }
         };
+    }
+    // Make sure outfile doesn't resolve back to infile
+    if sanitize_path(&outfile).is_some_and(|out_real| infile == out_real) {
+        eprintln!("{}: input and output paths are the same", prog.get().unwrap());
+        exit(1);
     }
     let r#in: gzFile = gzopen(c_string(&infile).as_ptr(), c"rb".as_ptr());
     if r#in.is_null() {
@@ -359,9 +395,13 @@ fn main() {
             while i < argv.len() {
                 if uncompr {
                     if copyout {
-                        file = gzopen(c_string(&argv[i]).as_ptr(), c"rb".as_ptr());
+                        let Some(input_file) = sanitize_path(&argv[i]) else {
+                            eprintln!("{}: invalid path {}", prog.get().unwrap(), argv[i].to_string_lossy());
+                            exit(1);
+                        };
+                        file = gzopen(c_string(&input_file).as_ptr(), c"rb".as_ptr());
                         if file.is_null() {
-                            eprintln!("{}: can't gzopen {}", prog.get().unwrap(), argv[i].to_string_lossy());
+                            eprintln!("{}: can't gzopen {}", prog.get().unwrap(), input_file.to_string_lossy());
                         } else {
                             gz_uncompress(file, stdout_file());
                         }
@@ -370,8 +410,12 @@ fn main() {
                     }
                 } else {
                     if copyout {
-                        match File::open(&argv[i]) {
-                            Err(err) => eprintln!("{}: {}", argv[i].to_string_lossy(), err),
+                        let Some(input_file) = sanitize_path(&argv[i]) else {
+                            eprintln!("{}: invalid path {}", prog.get().unwrap(), argv[i].to_string_lossy());
+                            exit(1);
+                        };
+                        match File::open(&input_file) {
+                            Err(err) => eprintln!("{}: {}", input_file.to_string_lossy(), err),
                             Ok(r#in) => {
                                 file = gzdopen(1, outmode.as_ptr());
                                 if file.is_null() {
