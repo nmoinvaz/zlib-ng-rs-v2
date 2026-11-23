@@ -52,6 +52,7 @@ mod test_gzfile_api_errors;
 mod test_gzio;
 mod test_gzseek;
 mod test_inflate_adler32;
+mod test_inflate_api_errors;
 mod test_inflate_back;
 mod test_inflate_copy;
 mod test_inflate_cve;

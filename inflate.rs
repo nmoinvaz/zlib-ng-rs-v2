@@ -1538,6 +1538,12 @@ pub unsafe extern "C" fn inflateSetDictionary(strm: *mut z_stream, dictionary: *
     if inflateStateCheck(strm) {
         return Z_STREAM_ERROR;
     }
+    /* Reject any NULL dictionary, symmetric with deflateSetDictionary(): even
+       a zero-length one would reach updatewindow() and the DFLTCC hook as a
+       NULL pointer. */
+    if dictionary.is_null() {
+        return Z_STREAM_ERROR;
+    }
     state = (*strm).state as *mut inflate_state;
     if (*state).wrap != 0 && (*state).mode != DICT {
         return Z_STREAM_ERROR;
@@ -1573,6 +1579,12 @@ pub unsafe extern "C" fn inflateGetHeader(strm: *mut z_stream, head: gz_headerp)
     }
     state = (*strm).state as *mut inflate_state;
     if (*state).wrap & 2 == 0 {
+        return Z_STREAM_ERROR;
+    }
+
+    /* Reject a NULL head before it is stored, so the caller cannot crash on
+       the first header field write. */
+    if head.is_null() {
         return Z_STREAM_ERROR;
     }
 
