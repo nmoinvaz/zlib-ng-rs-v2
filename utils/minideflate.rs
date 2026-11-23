@@ -11,7 +11,7 @@ use std::mem::zeroed;
 use std::process::exit;
 use std::ptr::null_mut;
 use std::slice;
-use util_shared::{GZBUFSIZE, STDIN, STDOUT, set_binary_mode};
+use util_shared::{GZBUFSIZE, MAXPATHLEN, STDIN, STDOUT, sanitize_path, set_binary_mode};
 use z::zutil::*;
 
 mod util_shared;
@@ -331,7 +331,12 @@ fn main() {
     set_binary_mode(STDOUT);
 
     if i != argv.len() {
-        match File::open(&argv[i]) {
+        let Some(input_file) = sanitize_path(&argv[i]) else {
+            eprintln!("Invalid input path: {}", argv[i].to_string_lossy());
+            exit(1);
+        };
+
+        match File::open(&input_file) {
             Ok(file) => fin = Box::new(file),
             Err(_) => {
                 eprintln!("Failed to open file: {}", argv[i].to_string_lossy());
@@ -339,7 +344,7 @@ fn main() {
             }
         }
         if !copyout {
-            let mut out_file: OsString = argv[i].clone();
+            let mut out_file: OsString = input_file.clone();
             if !uncompr {
                 if window_bits < 0 {
                     out_file.push(".zraw");
@@ -349,7 +354,14 @@ fn main() {
                     out_file.push(".z");
                 }
             } else {
-                let out_ext = out_file.as_encoded_bytes().iter().rposition(|&c| c == b'.');
+                let mut out_ext = out_file.as_encoded_bytes().iter().rposition(|&c| c == b'.');
+                let mut out_sep = out_file.as_encoded_bytes().iter().rposition(|&c| c == b'/');
+                if out_sep.is_none() {
+                    out_sep = out_file.as_encoded_bytes().iter().rposition(|&c| c == b'\\');
+                }
+                if out_sep > out_ext { // directory name has a dot
+                    out_ext = None;
+                }
                 if let Some(out_ext) = out_ext {
                     if out_file.as_encoded_bytes()[out_ext..].eq_ignore_ascii_case(b".zraw") && window_bits == i32::MAX {
                         eprintln!("Must specify window bits for raw deflate stream");
@@ -358,10 +370,19 @@ fn main() {
                     out_file = unsafe { OsString::from_encoded_bytes_unchecked(out_file.as_encoded_bytes()[..out_ext].to_vec()) };
                 }
             }
-            match File::create(&out_file) {
+            if out_file.len() > MAXPATHLEN {
+                eprintln!("Output path is too long");
+                exit(1);
+            }
+            let output_file = sanitize_path(&out_file).unwrap_or(out_file);
+            if input_file == output_file {
+                eprintln!("Must specify -c when input file has no extension");
+                exit(1);
+            }
+            match File::create(&output_file) {
                 Ok(file) => fout = Box::new(file),
                 Err(_) => {
-                    eprintln!("Failed to open file: {}", out_file.to_string_lossy());
+                    eprintln!("Failed to open file: {}", output_file.to_string_lossy());
                     exit(1);
                 }
             }
