@@ -75,6 +75,7 @@ if(WITH_GTEST)
         test_dict.rs
         test_dict_params.rs
         test_inflate_adler32.rs
+        test_inflate_api_errors.rs
         test_inflate_back.rs
         test_inflate_copy.rs
         test_inflate_cve.rs

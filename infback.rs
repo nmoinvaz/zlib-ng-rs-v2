@@ -142,8 +142,10 @@ pub unsafe extern "C" fn inflateBack(
     state_macros!(strm, state, next, put, have, left, hold, bits);
     bit_macros!($, hold, bits);
 
-    /* Check that the strm exists and that the state was initialized */
-    if strm.is_null() || (*strm).state.is_null() {
+    /* Check that the strm exists, that the state was initialized, and that
+       both callbacks are provided: a NULL callback is called through as soon
+       as input runs out or the window fills. */
+    if strm.is_null() || (*strm).state.is_null() || r#in.is_none() || out.is_none() {
         return Z_STREAM_ERROR;
     }
     state = (*strm).state as *mut inflate_state;
