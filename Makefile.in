@@ -221,7 +221,7 @@ SRCS = $(addprefix $(SRCDIR)/, \
 
 all: static shared
 
-static: example$(EXE) minigzip$(EXE) makefixed$(EXE) maketrees$(EXE) makecrct$(EXE) zran$(EXE)
+static: example$(EXE) minideflate$(EXE) minigzip$(EXE) makefixed$(EXE) maketrees$(EXE) makecrct$(EXE) zran$(EXE)
 
 shared: $(SHAREDTARGET)
 
@@ -266,6 +266,13 @@ endif
 
 example$(EXE): $(SRCDIR)/test/example.rs $(STATICLIB)
 	$(CARGO) build $(CARGOFLAGS) --features with_gzfileop --bin example
+	cp $(TARGET)/$@ $@
+ifneq ($(STRIP),)
+	$(STRIP) $@
+endif
+
+minideflate$(EXE): $(SRCDIR)/utils/minideflate.rs $(STATICLIB)
+	$(CARGO) build $(CARGOFLAGS) --bin minideflate
 	cp $(TARGET)/$@ $@
 ifneq ($(STRIP),)
 	$(STRIP) $@
