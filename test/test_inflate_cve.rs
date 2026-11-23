@@ -1,6 +1,6 @@
 /* test_inflate_cve.rs - Test inflate() rejects the malformed gzip streams from past CVEs */
 
-use std::ffi::{c_int, c_ulong, c_void};
+use std::ffi::{CStr, c_int, c_ulong, c_void};
 use std::mem::zeroed;
 use std::ptr::{copy_nonoverlapping, null_mut};
 use std::slice::from_raw_parts;
@@ -362,6 +362,93 @@ fn inflate_reset_restores_requested_window() {
         strm.avail_out = size_of_val(&dst) as u32;
         assert_eq!(inflate(&mut strm, Z_FINISH), Z_STREAM_END);
         assert_eq!(src, dst);
+        assert_eq!(inflateEnd(&mut strm), Z_OK);
+    }
+}
+
+/* inflateSync() drops check value verification, or the header entirely if none was seen, for the
+ * rest of the stream. inflateReset() must restore the requested wrap, so a reused stream verifies
+ * the trailer of the next zlib stream and still accepts its header. */
+#[test]
+fn inflate_reset_restores_requested_wrap() {
+    unsafe {
+        let mut strm: z_stream = zeroed();
+        let (mut src, mut dst, mut compressed): ([u8; 64], [u8; 64], [u8; 128]) = ([0; 64], [0; 64], [0; 128]);
+        /* Full flush marker followed by an empty final fixed block. */
+        let synced: [u8; 6] = [0x00, 0x00, 0xff, 0xff, 0x03, 0x00];
+        let hdr: [u8; 2] = [0x78, 0x9c];
+        let comp_len: c_ulong;
+
+        for i in 0..src.len() {
+            src[i] = (i * 7 + 3) as u8;
+        }
+        comp_len = compress_window(src.as_ptr(), src.len(), MAX_WBITS, compressed.as_mut_ptr(), compressed.len());
+        assert!(comp_len > 4);
+        /* Corrupt the Adler-32 trailer. */
+        compressed[comp_len as usize - 1] ^= 1;
+
+        /* Sync after the zlib header was read, which turns off check value verification. */
+        assert_eq!(inflateInit(&mut strm), Z_OK);
+        strm.next_in = hdr.as_ptr();
+        strm.avail_in = size_of_val(&hdr) as u32;
+        strm.next_out = dst.as_mut_ptr();
+        strm.avail_out = size_of_val(&dst) as u32;
+        assert_eq!(inflate(&mut strm, Z_NO_FLUSH), Z_OK);
+        strm.next_in = synced.as_ptr();
+        strm.avail_in = size_of_val(&synced) as u32;
+        assert_eq!(inflateSync(&mut strm), Z_OK);
+
+        assert_eq!(inflateReset(&mut strm), Z_OK);
+        strm.next_in = compressed.as_ptr();
+        strm.avail_in = comp_len as u32;
+        strm.next_out = dst.as_mut_ptr();
+        strm.avail_out = size_of_val(&dst) as u32;
+        assert_eq!(inflate(&mut strm, Z_FINISH), Z_DATA_ERROR);
+        assert_eq!(CStr::from_ptr(strm.msg), c"incorrect data check");
+
+        /* Sync before any header was read, which treats the rest of the stream as raw. */
+        compressed[comp_len as usize - 1] ^= 1;
+        assert_eq!(inflateReset(&mut strm), Z_OK);
+        strm.next_in = synced.as_ptr();
+        strm.avail_in = size_of_val(&synced) as u32;
+        assert_eq!(inflateSync(&mut strm), Z_OK);
+
+        assert_eq!(inflateReset(&mut strm), Z_OK);
+        dst.fill(0);
+        strm.next_in = compressed.as_ptr();
+        strm.avail_in = comp_len as u32;
+        strm.next_out = dst.as_mut_ptr();
+        strm.avail_out = size_of_val(&dst) as u32;
+        assert_eq!(inflate(&mut strm, Z_FINISH), Z_STREAM_END);
+        assert_eq!(src, dst);
+        assert_eq!(inflateEnd(&mut strm), Z_OK);
+    }
+}
+
+/* inflateValidate() keeps its setting across inflateReset(). */
+#[test]
+fn inflate_reset_keeps_validate() {
+    unsafe {
+        let mut strm: z_stream = zeroed();
+        let (mut src, mut dst, mut compressed): ([u8; 64], [u8; 64], [u8; 128]) = ([0; 64], [0; 64], [0; 128]);
+        let comp_len: c_ulong;
+
+        for i in 0..src.len() {
+            src[i] = (i * 7 + 3) as u8;
+        }
+        comp_len = compress_window(src.as_ptr(), src.len(), MAX_WBITS, compressed.as_mut_ptr(), compressed.len());
+        assert!(comp_len > 4);
+        /* Corrupt the Adler-32 trailer. */
+        compressed[comp_len as usize - 1] ^= 1;
+
+        assert_eq!(inflateInit(&mut strm), Z_OK);
+        assert_eq!(inflateValidate(&mut strm, 0), Z_OK);
+        assert_eq!(inflateReset(&mut strm), Z_OK);
+        strm.next_in = compressed.as_ptr();
+        strm.avail_in = comp_len as u32;
+        strm.next_out = dst.as_mut_ptr();
+        strm.avail_out = size_of_val(&dst) as u32;
+        assert_eq!(inflate(&mut strm, Z_FINISH), Z_STREAM_END);
         assert_eq!(inflateEnd(&mut strm), Z_OK);
     }
 }
