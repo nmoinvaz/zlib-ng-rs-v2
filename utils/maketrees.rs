@@ -28,12 +28,6 @@ static mut dist_code: [c_uchar; DIST_CODE_LEN] = [0; DIST_CODE_LEN];
 static mut length_code: [c_uchar; (STD_MAX_MATCH - STD_MIN_MATCH + 1) as usize] = [0; (STD_MAX_MATCH - STD_MIN_MATCH + 1) as usize];
 /* length code for each normalized match length (0 == STD_MIN_MATCH) */
 
-static mut base_length: [c_int; LENGTH_CODES] = [0; LENGTH_CODES];
-/* First normalized length for each code (0 = STD_MIN_MATCH) */
-
-static mut base_dist: [c_int; D_CODES] = [0; D_CODES];
-/* First normalized distance for each code (0 = distance of 1) */
-
 
 unsafe fn tr_static_init() {
     let mut n: c_int;      /* iterates over tree elements */
@@ -47,7 +41,6 @@ unsafe fn tr_static_init() {
     length = 0;
     code = 0;
     while code < LENGTH_CODES - 1 {
-        base_length[code] = length as c_int;
         for _ in 0..1 << extra_lbits[code] {
             length_code[length] = code as c_uchar;
             length += 1;
@@ -64,7 +57,6 @@ unsafe fn tr_static_init() {
     dist = 0;
     code = 0;
     while code < 16 {
-        base_dist[code] = dist as c_int;
         for _ in 0..1 << extra_dbits[code] {
             dist_code[dist] = code as c_uchar;
             dist += 1;
@@ -74,7 +66,6 @@ unsafe fn tr_static_init() {
     Assert!(dist == 256, c"tr_static_init: dist != 256");
     dist >>= 7; /* from now on, all distances are divided by 128 */
     while code < D_CODES {
-        base_dist[code] = (dist << 7) as c_int;
         for _ in 0..1 << (extra_dbits[code] - 7) {
             dist_code[256 + dist] = code as c_uchar;
             dist += 1;
