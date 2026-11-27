@@ -67,6 +67,8 @@ mod test_inflate_sync;
 mod test_raw;
 mod test_shared;
 mod test_shared_ng;
+#[cfg(not(feature = "test_stock_zlib"))] /* slide_hash_neon(), etc */
+mod test_slide_hash;
 mod test_small_window;
 #[cfg(not(feature = "test_stock_zlib"))] /* expects a fixed version string */
 mod test_version;
