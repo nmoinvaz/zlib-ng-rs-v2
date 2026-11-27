@@ -107,6 +107,7 @@ if(WITH_GTEST)
                 test_compare256_rle.rs    # compare256_rle(), etc
                 test_crc32.rs             # crc32_armv8(), etc
                 test_crc32_copy.rs        # crc32_copy implementations
+                test_slide_hash.rs        # slide_hash implementations
                 )
         endif()
 
