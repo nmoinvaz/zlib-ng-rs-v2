@@ -29,7 +29,7 @@ use crate::trees::*;
 use crate::zmemory::*;
 use crate::zutil::*;
 use core::ffi::{c_char, c_int, c_uchar, c_uint, c_ulong, c_void};
-use core::ptr::{copy_nonoverlapping, null_mut, write_bytes};
+use core::ptr::{copy, copy_nonoverlapping, null_mut, write_bytes};
 
 /* define the no_gzip feature when compiling if you want to disable gzip header and
    trailer creation by deflate().  no_gzip would be used to avoid linking in
@@ -335,8 +335,11 @@ pub struct deflate_state {
      * refills happen at the same positions as with a 2 * w_size buffer.
      */
 
+    pub max_dist: u32,
+    /* Longest match distance, set by deflateInit2() from the window buffer size */
+
     /* Reserved for future use and alignment purposes */
-    pub reserved: [i32; 18],
+    pub reserved: [i32; 17],
 }
 
 impl deflate_state {
@@ -432,7 +435,7 @@ pub const MIN_LOOKAHEAD: c_uint = STD_MAX_MATCH + STD_MIN_MATCH + 1;
 
 macro_rules! MAX_DIST {
     ($s:expr) => {
-        ((*$s).w_size - $crate::deflate::MIN_LOOKAHEAD)
+        (*$s).max_dist
     };
 }
 pub(crate) use MAX_DIST;
@@ -931,6 +934,17 @@ pub unsafe extern "C" fn deflateInit2(
 
     (*s).wrap = wrap;
     (*s).w_size = 1 << windowBits;
+    /* Longest match distance. A window slide keeps at least this much history before strstart. */
+    if W_BUF_SIZE!((*s).w_size) >= 2 * (*s).w_size + MIN_LOOKAHEAD {
+        /* The buffer fits two windows and the lookahead, so a slide keeps a whole window. The
+         * distance stops one byte short of it. The prev table is indexed by position modulo
+         * w_size, so the position w_size bytes back shares a slot with strstart. Inserting
+         * strstart overwrites the link of that position. */
+        (*s).max_dist = (*s).w_size - 1;
+    } else {
+        /* The buffer fits two windows only, so the lookahead takes its room from the kept window */
+        (*s).max_dist = (*s).w_size - MIN_LOOKAHEAD;
+    }
 
     (*s).high_water = 0; /* nothing written to s->window yet */
 
@@ -1995,7 +2009,8 @@ pub unsafe fn fill_window(s: *mut deflate_state) {
             /* Slide as far as possible while keeping MAX_DIST bytes of history.
              * The slide is a multiple of w_size so prev slots keep their positions. */
             let slide_len: u32 = ((*s).strstart - MAX_DIST!(s)) & !W_MASK!(s);
-            copy_nonoverlapping(window.add(slide_len as usize), window, ((*s).strstart + (*s).lookahead - slide_len) as usize);
+            /* Keeping a whole window can leave the live data longer than the slide */
+            copy(window.add(slide_len as usize), window, ((*s).strstart + (*s).lookahead - slide_len) as usize);
             if (*s).match_start >= slide_len {
                 (*s).match_start -= slide_len;
             } else {

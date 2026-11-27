@@ -46,6 +46,7 @@ mod test_deflate_quick_bi_valid;
 mod test_deflate_quick_block_open;
 mod test_deflate_quick_gh_382;
 mod test_deflate_tune;
+mod test_deflate_window;
 mod test_dict;
 mod test_dict_params;
 mod test_gzfile_api_errors;
