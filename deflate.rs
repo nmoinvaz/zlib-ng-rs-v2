@@ -482,7 +482,7 @@ pub const WIN_INIT: c_uint = STD_MAX_MATCH;
 
 macro_rules! d_code {
     ($dist:expr) => {
-        if $dist < 256 { zng_dist_code[$dist as usize] } else { zng_dist_code[256 + ($dist >> 7) as usize] }
+        zng_dist_code[if $dist < 256 { $dist as usize } else { 256 + ($dist >> 7) as usize }]
     };
 }
 pub(crate) use d_code;
