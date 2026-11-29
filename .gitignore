@@ -75,3 +75,7 @@ configure.log
 /build[.-]*/
 /btmp[12]/
 /pkgtmp[12]/
+
+# Local agent instructions
+AGENTS.local.md
+AGENTS.override.md
