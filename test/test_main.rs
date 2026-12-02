@@ -58,6 +58,7 @@ mod test_inflate_api_errors;
 mod test_inflate_back;
 mod test_inflate_copy;
 mod test_inflate_cve;
+mod test_inflate_enough;
 mod test_inflate_far_distance;
 mod test_inflate_gh_1600;
 #[cfg(not(feature = "test_stock_zlib"))] /* MAX_LEN_ROOT_BITS, etc */
