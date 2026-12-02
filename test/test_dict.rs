@@ -90,3 +90,55 @@ fn dictionary_basic() {
         assert_eq!(CStr::from_ptr(uncompr.as_ptr() as *const c_char), CStr::from_ptr(hello));
     }
 }
+
+/* The header and dictionary id consumed before Z_NEED_DICT count toward total_in. */
+#[test]
+fn dictionary_need_dict_total_in() {
+    unsafe {
+        let mut c_stream: z_stream = zeroed();
+        let mut d_stream: z_stream = zeroed();
+        let mut compr: [u8; 128] = [0; 128];
+        let mut uncompr: [u8; 128] = [0; 128];
+        let compr_len: u32;
+        let mut err: c_int;
+
+        err = deflateInit(&mut c_stream, Z_DEFAULT_COMPRESSION);
+        assert_eq!(err, Z_OK);
+        err = deflateSetDictionary(&mut c_stream, dictionary.as_ptr(), dictionary.len() as c_uint);
+        assert_eq!(err, Z_OK);
+
+        c_stream.next_in = hello as _;
+        c_stream.avail_in = hello_len as u32;
+        c_stream.next_out = compr.as_mut_ptr();
+        c_stream.avail_out = size_of_val(&compr) as u32;
+        err = deflate(&mut c_stream, Z_FINISH);
+        assert_eq!(err, Z_STREAM_END);
+        compr_len = c_stream.total_out as u32;
+        err = deflateEnd(&mut c_stream);
+        assert_eq!(err, Z_OK);
+
+        err = inflateInit(&mut d_stream);
+        assert_eq!(err, Z_OK);
+        d_stream.next_in = compr.as_ptr();
+        d_stream.avail_in = compr_len;
+        d_stream.next_out = uncompr.as_mut_ptr();
+        d_stream.avail_out = size_of_val(&uncompr) as u32;
+
+        err = inflate(&mut d_stream, Z_NO_FLUSH);
+        assert_eq!(err, Z_NEED_DICT);
+        /* Two header bytes and four dictionary id bytes. */
+        assert_eq!(d_stream.total_in, 6);
+        assert_eq!(d_stream.avail_in, compr_len - 6);
+
+        err = inflateSetDictionary(&mut d_stream, dictionary.as_ptr(), dictionary.len() as c_uint);
+        assert_eq!(err, Z_OK);
+        err = inflate(&mut d_stream, Z_FINISH);
+        assert_eq!(err, Z_STREAM_END);
+        assert_eq!(d_stream.total_in as u32, compr_len);
+        assert_eq!(d_stream.total_out as u32, hello_len as u32);
+
+        err = inflateEnd(&mut d_stream);
+        assert_eq!(err, Z_OK);
+        assert_eq!(CStr::from_ptr(uncompr.as_ptr() as *const c_char), CStr::from_ptr(hello));
+    }
+}
