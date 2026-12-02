@@ -250,7 +250,7 @@ unsafe fn deflate_quick_impl<const static_emit: bool>(s: *mut deflate_state, flu
     (*s).strstart = strstart;
     (*s).insert = if strstart < STD_MIN_MATCH - 1 { strstart } else { STD_MIN_MATCH - 1 };
     if UNLIKELY(last != 0) {
-        if quick_end_block::<static_emit>(s, strstart, 1) {
+        if quick_end_block::<static_emit>(s, strstart, 1) && ((*s).pending != 0 || (*s).wrap != 0) {
             return finish_started;
         }
         return finish_done;
