@@ -3,6 +3,7 @@
 use crate::test_shared::*;
 use std::ffi::{c_int, c_void};
 use std::mem::zeroed;
+use z::zconf::MAX_WBITS;
 use z::zlib::*;
 
 unsafe extern "C" {
@@ -45,5 +46,48 @@ fn deflate_dictionary() {
 
         free(dict_new as *mut c_void);
         free(dict_len as *mut c_void);
+    }
+}
+
+/* A raw stream accepts a dictionary only on a block boundary. */
+#[test]
+fn set_dictionary_raw_mid_block() {
+    unsafe {
+        static dict: &[u8; 37] = b"0123456789abcdefghijklmnopqrstuvwxyz\0";
+        let (mut plain, mut compr): ([u8; 200], [u8; 512]) = ([0; 200], [0; 512]);
+        let mut err: c_int;
+
+        for i in 0..plain.len() {
+            plain[i] = (b'a' as usize + (i * 7) % 11) as u8;
+        }
+
+        for level in 0..=9 {
+            let mut strm: z_stream = zeroed();
+
+            err = deflateInit2(&mut strm, level, Z_DEFLATED, -MAX_WBITS, 8, Z_DEFAULT_STRATEGY);
+            assert_eq!(err, Z_OK);
+
+            err = deflateSetDictionary(&mut strm, dict.as_ptr(), dict.len() as u32);
+            assert_eq!(err, Z_OK, "level {} before any input", level);
+
+            strm.next_in = plain.as_ptr();
+            strm.avail_in = size_of_val(&plain) as u32;
+            strm.next_out = compr.as_mut_ptr();
+            strm.avail_out = size_of_val(&compr) as u32;
+            err = deflate(&mut strm, Z_NO_FLUSH);
+            assert_eq!(err, Z_OK);
+
+            /* DFLTCC compresses level 1 in hardware and leaves the block state untouched. */
+            #[cfg(feature = "s390_dfltcc_deflate")]
+            if level == 1 {
+                deflateEnd(&mut strm);
+                continue;
+            }
+            err = deflateSetDictionary(&mut strm, dict.as_ptr(), dict.len() as u32);
+            assert_eq!(err, Z_STREAM_ERROR, "level {} in the middle of a block", level);
+
+            /* The stream is abandoned unfinished, so deflateEnd() reports Z_DATA_ERROR. */
+            deflateEnd(&mut strm);
+        }
     }
 }
