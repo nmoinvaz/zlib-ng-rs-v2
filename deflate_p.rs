@@ -230,7 +230,10 @@ macro_rules! FLUSH_BLOCK_ONLY {
 }
 pub(crate) use FLUSH_BLOCK_ONLY;
 
-/* Same but force premature exit if necessary. */
+/* Same but force premature exit if necessary. A full output buffer after the last block of a raw
+ * stream with nothing pending is not a premature exit, the stream is complete and the caller returns
+ * finish_done.
+ */
 macro_rules! FLUSH_BLOCK {
     ($s:expr, $window:expr, $last:expr) => {
         FLUSH_BLOCK_ONLY!($s, $window, $last);
