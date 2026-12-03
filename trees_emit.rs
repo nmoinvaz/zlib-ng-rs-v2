@@ -80,8 +80,8 @@ pub(crate) use send_bits_merge;
  * output position, which the pending buffer layout must reserve room for
  * (see PENDING_BUF_PAD in deflate.rs). */
 macro_rules! send_bits_flush {
-    ($s:expr, $bi_buf:expr, $bi_valid:expr, $pending:expr) => {{
-        $crate::zmemory::zng_memwrite_8((*$s).pending_buf.add($pending as usize), Z_U64_TO_LE!($bi_buf));
+    ($pending_buf:expr, $bi_buf:expr, $bi_valid:expr, $pending:expr) => {{
+        $crate::zmemory::zng_memwrite_8($pending_buf.add($pending as usize), Z_U64_TO_LE!($bi_buf));
         $pending += $bi_valid >> 3;
         $bi_buf >>= $bi_valid & !7;
         $bi_valid &= 7;

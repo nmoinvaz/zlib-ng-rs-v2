@@ -878,6 +878,7 @@ unsafe fn compress_block(
     /* Local pointers to avoid indirection */
     let sym_next: c_uint = (*s).sym_next;
     let sym_buf: *mut c_uchar = (*s).sym_buf;
+    let pending_buf: *mut c_uchar = (*s).pending_buf;
 
     /* Keep the bit writer state in registers across the entire loop */
     let mut bi_buf: u64 = (*s).bi_buf;
@@ -886,7 +887,7 @@ unsafe fn compress_block(
 
     if sym_next != 0 {
         loop {
-            send_bits_flush!(s, bi_buf, bi_valid, pending);
+            send_bits_flush!(pending_buf, bi_buf, bi_valid, pending);
             if OPTIMAL_CMP >= 32 {
                 let dist_lc: u32 = Z_U32_FROM_LE!(zng_memread_4(sym_buf.add(sx as usize)));
                 dist = dist_lc & 0xffff;
