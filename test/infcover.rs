@@ -617,6 +617,7 @@ unsafe fn cover_inflate() {
     r#try("3 0", "fixed", 0);
     r#try("6", "invalid block type", 1);
     r#try("1 1 0 fe ff 0", "stored", 0);
+    #[cfg(not(feature = "pkzip_bug_workaround"))]
     r#try("fc 0 0", "too many length or distance symbols", 1);
     r#try("4 0 fe ff", "invalid code lengths set", 1);
     r#try("4 0 24 49 0", "invalid bit length repeat", 1);
