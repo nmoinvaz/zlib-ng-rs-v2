@@ -1076,6 +1076,28 @@ fn direct_modes() {
     }
 }
 
+/* gzdirect() after a deferred seek on a plain file:
+ * - gzdirect() reads the start of the file to detect its type and must apply
+ *   the pending 5-byte skip to what it read, so the next byte is '5'. */
+#[test]
+fn direct_pending_seek() {
+    let _guard = files.lock().unwrap_or_else(|e| e.into_inner());
+    unsafe {
+        let data: [u8; 20] = [b'0', b'1', b'2', b'3', b'4', b'5', b'6', b'7', b'8', b'9',
+            b'a', b'b', b'c', b'd', b'e', b'f', b'g', b'h', b'i', b'j'];
+        assert!(write_raw_file(c"gzapi_err_direct_plain.gz".as_ptr(), data.as_ptr(), size_of_val(&data)));
+
+        let file: gzFile = gzopen(c"gzapi_err_direct_plain.gz".as_ptr(), c"rb".as_ptr());
+        assert!(!file.is_null());
+        assert_eq!(gzseek(file, 5, SEEK_CUR), 5);
+        assert_eq!(gzdirect(file), 1);
+        assert_eq!(gzgetc(file), b'5' as c_int);
+        assert_eq!(gztell(file), 6);
+        assert_eq!(gzclose(file), Z_OK);
+        remove(c"gzapi_err_direct_plain.gz".as_ptr());
+    }
+}
+
 /* ========================================================================== */
 /* gzwrite / gzfwrite                                                         */
 /* ========================================================================== */
