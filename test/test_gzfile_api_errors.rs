@@ -166,6 +166,19 @@ fn dopen_negative_fd() {
     }
 }
 
+/* gzdopen() with a negative file descriptor other than -1:
+ * - -2 and -5 are rejected too, instead of creating a file named after the
+ *   descriptor. */
+#[test]
+fn dopen_other_negative_fd() {
+    unsafe {
+        assert!(gzdopen(-2, c"wb".as_ptr()).is_null());
+        assert!(gzdopen(-5, c"wb".as_ptr()).is_null());
+        remove(c"<fd:-2>".as_ptr());
+        remove(c"<fd:-5>".as_ptr());
+    }
+}
+
 /* gzdopen() with a read-write mode on a valid descriptor:
  * - "+" is rejected even though the underlying fd is open. */
 #[test]
