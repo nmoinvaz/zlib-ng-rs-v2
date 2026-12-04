@@ -955,6 +955,27 @@ fn gets_zero_len() {
     }
 }
 
+/* gzgets() with a length of 1:
+ * - there is only room for the terminating zero, so the call returns an empty
+ *   string and reads nothing. */
+#[test]
+fn gets_one_len() {
+    let _guard = files.lock().unwrap_or_else(|e| e.into_inner());
+    unsafe {
+        let data: [u8; 5] = [b'h', b'e', b'l', b'l', b'o'];
+        assert!(write_gzip_file(c"gzapi_err_gets.gz".as_ptr(), data.as_ptr(), size_of_val(&data)));
+
+        let file: gzFile = gzopen(c"gzapi_err_gets.gz".as_ptr(), c"rb".as_ptr());
+        assert!(!file.is_null());
+        let mut buf: [c_char; 16] = [b'x' as c_char, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+        assert_eq!(gzgets(file, buf.as_mut_ptr(), 1), buf.as_mut_ptr());
+        assert_eq!(buf[0], b'\0' as c_char);
+        assert_eq!(gzgetc(file), b'h' as c_int);
+        assert_eq!(gzclose(file), Z_OK);
+        remove(c"gzapi_err_gets.gz".as_ptr());
+    }
+}
+
 /* gzgets() on a write-mode descriptor:
  * - the call returns NULL. */
 #[test]
