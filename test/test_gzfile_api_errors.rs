@@ -157,6 +157,27 @@ fn open_forced_direct_write() {
     }
 }
 
+/* gzopen() with exclusive creation ("x") of a file that already exists:
+ * - the open fails, and the existing contents are left intact. */
+#[test]
+fn open_exclusive_existing() {
+    let _guard = files.lock().unwrap_or_else(|e| e.into_inner());
+    unsafe {
+        let data: [u8; 5] = [b'h', b'e', b'l', b'l', b'o'];
+        assert!(write_raw_file(c"gzapi_err_excl.gz".as_ptr(), data.as_ptr(), size_of_val(&data)));
+
+        assert!(gzopen(c"gzapi_err_excl.gz".as_ptr(), c"wbx".as_ptr()).is_null());
+
+        let file: gzFile = gzopen(c"gzapi_err_excl.gz".as_ptr(), c"rb".as_ptr());
+        assert!(!file.is_null());
+        let mut buf: [u8; 16] = [0; 16];
+        assert_eq!(gzread(file, buf.as_mut_ptr() as *mut c_void, size_of_val(&buf) as u32), 5);
+        assert!(buf[..size_of_val(&data)] == data[..size_of_val(&data)]);
+        assert_eq!(gzclose(file), Z_OK);
+        remove(c"gzapi_err_excl.gz".as_ptr());
+    }
+}
+
 /* gzdopen() with an invalid file descriptor:
  * - fd -1 is rejected without consulting the mode. */
 #[test]
