@@ -632,11 +632,12 @@ fn fread_overflow() {
 }
 
 /* gzread() on a file with a corrupted CRC32 trailer:
- * - the read fails with -1;
- * - the error code is Z_DATA_ERROR;
+ * - the first read returns the 5 payload bytes decoded before the check;
+ * - the error code is already Z_DATA_ERROR after that read;
  * - the error message names the file and reports the checksum mismatch,
  *   proving that validation reached the CRC trailer (a wrong NLEN would
- *   fail earlier with "invalid stored block lengths"). */
+ *   fail earlier with "invalid stored block lengths");
+ * - the next read fails with -1. */
 #[test]
 fn read_corrupt_crc() {
     let _guard = files.lock().unwrap_or_else(|e| e.into_inner());
@@ -646,13 +647,15 @@ fn read_corrupt_crc() {
         let file: gzFile = gzopen(c"gzapi_err_crc.gz".as_ptr(), c"rb".as_ptr());
         assert!(!file.is_null());
         let mut buf: [u8; 16] = [0; 16];
-        assert_eq!(gzread(file, buf.as_mut_ptr() as *mut c_void, size_of_val(&buf) as u32), -1);
+        assert_eq!(gzread(file, buf.as_mut_ptr() as *mut c_void, size_of_val(&buf) as u32), 5);
+        assert!(&buf[..5] == from_raw_parts(c"hello".as_ptr() as *const u8, 5));
         let mut errnum: c_int = Z_OK;
         let msg: *const c_char = gzerror(file, &mut errnum);
         assert_eq!(errnum, Z_DATA_ERROR);
         assert!(!msg.is_null());
         assert!(!strstr(msg, c"gzapi_err_crc.gz".as_ptr()).is_null());
         assert!(!strstr(msg, c"incorrect data check".as_ptr()).is_null());
+        assert_eq!(gzread(file, buf.as_mut_ptr() as *mut c_void, size_of_val(&buf) as u32), -1);
         assert_eq!(gzclose(file), Z_OK);
         remove(c"gzapi_err_crc.gz".as_ptr());
     }
@@ -693,6 +696,7 @@ fn read_truncated_stream() {
 }
 
 /* gzread() after a fatal error has been set:
+ * - the read that hits the error still returns the data decoded before it;
  * - further reads are rejected with -1 without consuming input. */
 #[test]
 fn read_after_fatal_error() {
@@ -703,6 +707,7 @@ fn read_after_fatal_error() {
         let file: gzFile = gzopen(c"gzapi_err_crc.gz".as_ptr(), c"rb".as_ptr());
         assert!(!file.is_null());
         let mut buf: [u8; 16] = [0; 16];
+        assert_eq!(gzread(file, buf.as_mut_ptr() as *mut c_void, size_of_val(&buf) as u32), 5);
         assert_eq!(gzread(file, buf.as_mut_ptr() as *mut c_void, size_of_val(&buf) as u32), -1);
         assert_eq!(gzread(file, buf.as_mut_ptr() as *mut c_void, size_of_val(&buf) as u32), -1);
         let mut errnum: c_int = Z_OK;
