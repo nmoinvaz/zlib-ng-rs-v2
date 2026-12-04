@@ -424,6 +424,31 @@ fn seek_write_backward() {
     }
 }
 
+/* gzseek() past the end of a read stream, run by gzungetc(-1):
+ * - the skip stops at the end of the 10 bytes, so gztell() reports 10 rather
+ *   than the requested 100, and gzeof() is set, for gzip and plain files. */
+#[test]
+fn seek_read_past_end() {
+    let _guard = files.lock().unwrap_or_else(|e| e.into_inner());
+    unsafe {
+        let data: [u8; 10] = [b'0', b'1', b'2', b'3', b'4', b'5', b'6', b'7', b'8', b'9'];
+        assert!(write_gzip_file(c"gzapi_err_seek.gz".as_ptr(), data.as_ptr(), size_of_val(&data)));
+        assert!(write_raw_file(c"gzapi_err_seek.txt".as_ptr(), data.as_ptr(), size_of_val(&data)));
+
+        let paths: [&CStr; 2] = [c"gzapi_err_seek.gz", c"gzapi_err_seek.txt"];
+        for path in paths {
+            let file: gzFile = gzopen(path.as_ptr(), c"rb".as_ptr());
+            assert!(!file.is_null(), "{:?}", path);
+            assert_eq!(gzseek(file, 100, SEEK_SET), 100, "{:?}", path);
+            assert_eq!(gzungetc(-1, file), -1, "{:?}", path);
+            assert_eq!(gztell(file), 10, "{:?}", path);
+            assert_eq!(gzeof(file), 1, "{:?}", path);
+            assert_eq!(gzclose(file), Z_OK, "{:?}", path);
+            remove(path.as_ptr());
+        }
+    }
+}
+
 /* gzseek() to a position before the start of a read stream:
  * - after consuming all 5 bytes, seeking to -6 relative lands before byte 0
  *   and is rejected. */
