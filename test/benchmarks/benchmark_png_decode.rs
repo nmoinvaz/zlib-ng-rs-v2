@@ -69,8 +69,8 @@ impl png_decode_realistic {
             test_fname = format!("test_pngs/{}.png", i);
             let Ok(in_img) = File::open(&test_fname) else {
                 /* For proper cleanup */
-                for j in i..10 {
-                    this.base.inpng[i] = png_dat { buf: null_mut(), len: 0, buf_rem: 0 };
+                for j in 0..10 {
+                    this.base.inpng[j] = png_dat { buf: null_mut(), len: 0, buf_rem: 0 };
                 }
 
                 return this;

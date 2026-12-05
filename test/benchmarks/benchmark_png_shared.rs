@@ -128,7 +128,7 @@ unsafe extern "C" fn read_from_pngdat(png: png_structp, out: png_bytep, bytes_to
 }
 
 #[inline]
-pub unsafe fn decode_png(dat: *mut png_parse_dat, out_bytes: png_bytepp, in_size: usize, width: &mut u32, height: &mut u32) -> i32 {
+pub unsafe fn decode_png(dat: *mut png_parse_dat, out_bytes: png_bytepp, in_size: usize, width: &mut u32, height: &mut u32) -> usize {
     let mut png: png_structp;
     png = png_create_read_struct(png_get_libpng_ver(null_mut()), null_mut(), null_mut(), null_mut());
 
@@ -165,5 +165,5 @@ pub unsafe fn decode_png(dat: *mut png_parse_dat, out_bytes: png_bytepp, in_size
     png_read_rows(png, out_rows.as_mut_ptr(), null_mut(), *height);
     png_destroy_read_struct(&mut png, &mut info, null_mut());
 
-    im_size as i32
+    im_size
 }
