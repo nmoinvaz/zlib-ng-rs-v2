@@ -17,6 +17,9 @@ use z::zutil::{zng_alloc_aligned, zng_free_aligned};
 // Hash copy functions are used on strm->next_in buffers, we process
 // 512-32k sizes (x2 for initial fill) at a time if enough data is available.
 const BUFSIZE: usize = 65536 + 64;
+// Byte offset of dstbuf from testdata within a 4 KB page. A load waits on any recent store whose
+// address matches in the low 12 bits, so a small offset makes the copy stall (4K aliasing).
+const DST_OFFSET: usize = 2048;
 
 unsafe extern "C" {
     fn rand() -> c_int;
@@ -25,26 +28,28 @@ unsafe extern "C" {
 struct adler32_copy {
     testdata: *mut u32,
     dstbuf: *mut u8,
+    dstalloc: *mut u8,
 }
 
 impl Fixture for adler32_copy {
     unsafe fn new(state: &State) -> Self {
         let testdata = zng_alloc_aligned(BUFSIZE as _, 64) as *mut u32;
-        let dstbuf = zng_alloc_aligned(BUFSIZE as _, 64) as *mut u8;
-        if testdata.is_null() || dstbuf.is_null() {
+        let dstalloc = zng_alloc_aligned((BUFSIZE + 4096) as _, 64) as *mut u8;
+        if testdata.is_null() || dstalloc.is_null() {
             state.skip_with_error("malloc failed");
-            return adler32_copy { testdata, dstbuf };
+            return adler32_copy { testdata, dstbuf: dstalloc, dstalloc };
         }
+        let dstbuf = dstalloc.add((testdata as usize + DST_OFFSET).wrapping_sub(dstalloc as usize) & 4095);
 
         for i in 0..BUFSIZE / size_of::<u32>() {
             *testdata.add(i) = rand() as u32;
         }
-        adler32_copy { testdata, dstbuf }
+        adler32_copy { testdata, dstbuf, dstalloc }
     }
 
     unsafe fn tear_down(&mut self, _: &State) {
         zng_free_aligned(self.testdata as _);
-        zng_free_aligned(self.dstbuf as _);
+        zng_free_aligned(self.dstalloc as _);
     }
 }
 
