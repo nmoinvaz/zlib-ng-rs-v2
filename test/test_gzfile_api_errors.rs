@@ -424,6 +424,24 @@ fn seek_write_backward() {
     }
 }
 
+/* gzseek() rejected for landing before the start of a write stream:
+ * - the 100 byte zero fill requested by the first seek is still pending after
+ *   the rejected seek, so gztell() keeps reporting 100. */
+#[test]
+fn seek_write_rejected_keeps_position() {
+    let _guard = files.lock().unwrap_or_else(|e| e.into_inner());
+    unsafe {
+        let file: gzFile = gzopen(c"gzapi_err_seek.gz".as_ptr(), c"wb".as_ptr());
+        assert!(!file.is_null());
+        assert_eq!(gzseek(file, 100, SEEK_SET), 100);
+        assert_eq!(gztell(file), 100);
+        assert_eq!(gzseek(file, -101, SEEK_CUR), -1);
+        assert_eq!(gztell(file), 100);
+        assert_eq!(gzclose(file), Z_OK);
+        remove(c"gzapi_err_seek.gz".as_ptr());
+    }
+}
+
 /* gzseek() past the end of a read stream, run by gzungetc(-1):
  * - the skip stops at the end of the 10 bytes, so gztell() reports 10 rather
  *   than the requested 100, and gzeof() is set, for gzip and plain files. */
