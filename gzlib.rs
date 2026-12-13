@@ -414,6 +414,7 @@ pub unsafe extern "C" fn gzrewind(file: gzFile) -> c_int {
 pub unsafe extern "C" fn gzseek64(file: gzFile, mut offset: z_off64_t, whence: c_int) -> z_off64_t {
     let n: c_uint;
     let ret: z_off64_t;
+    let mut pos: z_off64_t;
     let state: *mut gz_state;
 
     /* get internal structure and check integrity */
@@ -435,18 +436,22 @@ pub unsafe extern "C" fn gzseek64(file: gzFile, mut offset: z_off64_t, whence: c
         return -1;
     }
 
-    /* normalize offset to a SEEK_CUR specification */
-    if whence == SEEK_SET {
-        offset -= (*state).x.pos;
-    } else {
-        offset += if (*state).past != 0 { 0 } else { (*state).skip };
+    /* compute the absolute position */
+    pos = if whence == SEEK_SET { 0 } else { (*state).x.pos + if (*state).past != 0 { 0 } else { (*state).skip } };
+    if offset > GZ_OFF_MAX - pos {
+        return -1;                          /* would overflow z_off64_t */
+    }
+    if whence != SEEK_SET {
         (*state).skip = 0;
     }
+    if offset < -pos {
+        return -1;                          /* before start of file */
+    }
+    pos += offset;
 
     /* if within raw area while reading, just go there */
-    if (*state).mode == GZ_READ && (*state).how == COPY &&
-        (*state).x.pos + offset >= 0 {
-        ret = LSEEK!((*state).fd, offset - (*state).x.have as z_off64_t, SEEK_CUR);
+    if (*state).mode == GZ_READ && (*state).how == COPY {
+        ret = LSEEK!((*state).fd, pos - (*state).x.pos - (*state).x.have as z_off64_t, SEEK_CUR);
         if ret == -1 {
             return -1;
         }
@@ -456,23 +461,20 @@ pub unsafe extern "C" fn gzseek64(file: gzFile, mut offset: z_off64_t, whence: c
         (*state).skip = 0;
         gz_error(state, Z_OK, null());
         (*state).strm.avail_in = 0;
-        (*state).x.pos += offset;
-        return (*state).x.pos;
+        (*state).x.pos = pos;
+        return pos;
     }
 
-    /* calculate skip amount, rewinding if needed for back seek when reading */
-    if offset < 0 {
+    /* rewind if needed for back seek when reading */
+    if pos < (*state).x.pos {
         if (*state).mode != GZ_READ {       /* writing -- can't go backwards */
             return -1;
         }
-        offset += (*state).x.pos;
-        if offset < 0 {                     /* before start of file! */
-            return -1;
-        }
-        if gzrewind(file) == -1 {           /* rewind, then skip to offset */
+        if gzrewind(file) == -1 {           /* rewind, then skip to pos */
             return -1;
         }
     }
+    offset = pos - (*state).x.pos;
 
     /* if reading, skip what's in output buffer (one less gzgetc() check) */
     if (*state).mode == GZ_READ {
@@ -485,7 +487,7 @@ pub unsafe extern "C" fn gzseek64(file: gzFile, mut offset: z_off64_t, whence: c
 
     /* request skip (if not zero) */
     (*state).skip = offset;
-    (*state).x.pos + offset
+    pos
 }
 
 /* -- see zlib.rs -- */

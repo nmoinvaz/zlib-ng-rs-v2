@@ -222,3 +222,6 @@ macro_rules! GT_OFF {
     };
 }
 pub(crate) use GT_OFF;
+
+/* largest value representable in z_off64_t */
+pub const GZ_OFF_MAX: z_off64_t = (((1 as z_off64_t) << (size_of::<z_off64_t>() * 8 - 2)) - 1) * 2 + 1;
