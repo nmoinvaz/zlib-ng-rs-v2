@@ -1652,7 +1652,8 @@ pub unsafe extern "C" fn gzseek(file: gzFile, offset: z_off_t, whence: c_int) ->
    the beginning of the uncompressed stream, or -1 in case of error, in
    particular if the file is opened for writing and the new starting position
    would be before the current position, or if the resulting position would
-   not be representable in the offset type.
+   not be representable in the offset type. If gzseek returns -1, the stream
+   position is unchanged.
 */
 
 #[cfg(feature = "with_gzfileop")]

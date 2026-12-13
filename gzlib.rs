@@ -441,9 +441,6 @@ pub unsafe extern "C" fn gzseek64(file: gzFile, mut offset: z_off64_t, whence: c
     if offset > GZ_OFF_MAX - pos {
         return -1;                          /* would overflow z_off64_t */
     }
-    if whence != SEEK_SET {
-        (*state).skip = 0;
-    }
     if offset < -pos {
         return -1;                          /* before start of file */
     }
