@@ -64,6 +64,7 @@ mod test_inflate_far_distance;
 mod test_inflate_gh_1600;
 #[cfg(not(feature = "test_stock_zlib"))] /* MAX_LEN_ROOT_BITS, etc */
 mod test_inflate_long_codes;
+mod test_inflate_invalid_code;
 mod test_inflate_mark;
 mod test_inflate_overlap;
 #[cfg(not(feature = "test_stock_zlib"))] /* expects a certain compressed block layout */
