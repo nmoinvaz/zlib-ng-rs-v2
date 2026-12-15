@@ -26,14 +26,15 @@ unsafe fn msa_accum32(s: *mut u32, buf: *const u8, len: usize) {
     static tc0: aligned<[u8; 16]> = aligned([16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1]);
     let mut adacc: aligned<[u64; 2]> = aligned([0; 2]);
     let mut s2acc: aligned<[u64; 2]> = aligned([0; 2]);
+    /* The sums start at zero and the incoming s1 enters s2 here, so the vector work does not wait on the
+     * previous call's checksum */
+    *s.add(1) += (len * 16) as u32 * *s;
     asm!(
         ".set push",
         ".set msa",
         "ld.b $w0, 0({tc0})",
         "ldi.w $w1, 0",
         "ldi.w $w2, 0",
-        "insert.w $w1[0], {s0}",
-        "insert.w $w2[0], {s1}",
         "beqz {len}, 3f",
         "2:",
         "ld.b $w3, 0({buf})",
@@ -55,8 +56,6 @@ unsafe fn msa_accum32(s: *mut u32, buf: *const u8, len: usize) {
         "st.d $w2, 0({s2acc})",
         ".set pop",
         tc0 = in(reg) &tc0,
-        s0 = in(reg) *s,
-        s1 = in(reg) *s.add(1),
         adacc = in(reg) &mut adacc,
         s2acc = in(reg) &mut s2acc,
         buf = inout(reg) buf => _,
@@ -64,8 +63,8 @@ unsafe fn msa_accum32(s: *mut u32, buf: *const u8, len: usize) {
         out("$f0") _, out("$f1") _, out("$f2") _, out("$f3") _, out("$f4") _, out("$f5") _,
         options(nostack),
     );
-    *s = ((adacc.0[0] + adacc.0[1]) % BASE as u64) as u32; /* Horizontal add and modulo */
-    *s.add(1) = ((s2acc.0[0] + s2acc.0[1]) % BASE as u64) as u32; /* Horizontal add and modulo */
+    *s = ((*s as u64 + adacc.0[0] + adacc.0[1]) % BASE as u64) as u32; /* Horizontal add and modulo */
+    *s.add(1) = ((*s.add(1) as u64 + s2acc.0[0] + s2acc.0[1]) % BASE as u64) as u32; /* Horizontal add and modulo */
 }
 
 pub unsafe fn adler32_msa(mut adler: u32, mut buf: *const u8, mut len: usize) -> u32 {
