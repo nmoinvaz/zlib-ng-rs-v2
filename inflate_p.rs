@@ -283,10 +283,11 @@ macro_rules! COMBINE_OP {
     };
 }
 
-/* Build combined bits field: code_bits + extra_bits from extra's low nibble */
+/* Build combined bits field: code_bits + extra_bits from extra's low nibble for len/dist codes,
+   else code_bits alone, so that an invalid code is reported once its own bits are available */
 macro_rules! COMBINE_BITS {
     ($code_bits:expr, $extra:expr) => {
-        ($code_bits as c_uint + ($extra & 15)) as c_uchar
+        (if $extra & 16 != 0 { $code_bits as c_uint + ($extra & 15) } else { $code_bits as c_uint }) as c_uchar
     };
 }
 pub(crate) use {CODE_BITS, CODE_EXTRA, COMBINE_BITS, COMBINE_OP, EXTRA_BITS};
