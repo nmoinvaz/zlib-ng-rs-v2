@@ -20,9 +20,6 @@ unsafe fn vmx_accum32(s: &mut aligned16<[u32; 4]>, mut buf: *const u8, len: usiz
     static t2: aligned16<[u8; 16]> = aligned16([32, 31, 30, 29, 28, 27, 26, 25, 24, 23, 22, 21, 20, 19, 18, 17]);
     static t3: aligned16<[u8; 16]> = aligned16([16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1]);
 
-    let adacc: aligned16<[u32; 4]> = aligned16([s.0[0], 0, 0, 0]);
-    let s2acc: aligned16<[u32; 4]> = aligned16([s.0[1], 0, 0, 0]);
-
     let num_iter: usize = len / 4;
     let rem: usize = len & 3;
 
@@ -31,8 +28,8 @@ unsafe fn vmx_accum32(s: &mut aligned16<[u32; 4]>, mut buf: *const u8, len: usiz
         "lvx 9, 0, {t1}",
         "lvx 10, 0, {t2}",
         "lvx 11, 0, {t3}",
-        "lvx 1, 0, {adacc}",
-        "lvx 2, 0, {s2acc}",
+        "vxor 1, 1, 1",
+        "vxor 2, 2, 2",
         /* s3acc, s3acc_0, adacc_prev and adacc_prev_0 */
         "vxor 3, 3, 3",
         "vxor 8, 8, 8",
@@ -109,8 +106,6 @@ unsafe fn vmx_accum32(s: &mut aligned16<[u32; 4]>, mut buf: *const u8, len: usiz
         t1 = in(reg) &raw const t1,
         t2 = in(reg) &raw const t2,
         t3 = in(reg) &raw const t3,
-        adacc = in(reg) &raw const adacc,
-        s2acc = in(reg) &raw const s2acc,
         s = in(reg) &raw mut s.0,
         num_iter = in(reg) num_iter,
         rem = in(reg) rem,
@@ -160,13 +155,14 @@ pub unsafe fn adler32_vmx(mut adler: u32, mut buf: *const u8, mut len: usize) ->
         return adler32_copy_tail::<15, false>(adler, null_mut(), buf, len, sum2, true);
     }
 
-    let mut pair: aligned16<[u32; 4]> = aligned16([adler, sum2, 0, 0]);
+    let mut pair: [u32; 2] = [adler, sum2];
+    let mut sums: aligned16<[u32; 4]> = aligned16([0; 4]);
 
     // Align buffer
     let align_diff: usize = MIN!(ALIGN_DIFF!(buf, 16), len);
     let mut n: usize = NMAX as usize;
     if align_diff != 0 {
-        let [sum1, sum2, ..] = &mut pair.0;
+        let [sum1, sum2] = &mut pair;
         adler32_copy_align::<15, false>(sum1, null_mut(), buf, align_diff, sum2);
 
         buf = buf.add(align_diff);
@@ -177,18 +173,21 @@ pub unsafe fn adler32_vmx(mut adler: u32, mut buf: *const u8, mut len: usize) ->
     while len >= 16 {
         n = MIN!(len, n);
 
-        vmx_accum32(&mut pair, buf, n / 16);
-        pair.0[0] %= BASE;
-        pair.0[1] %= BASE;
-
         let k: usize = (n / 16) * 16;
+        /* The sums start at zero and the incoming s1 enters s2 here, so the vector work does not wait on the
+         * previous call's checksum */
+        pair[1] += k as u32 * pair[0];
+        vmx_accum32(&mut sums, buf, n / 16);
+        pair[0] = (pair[0] + sums.0[0]) % BASE;
+        pair[1] = (pair[1] + sums.0[1]) % BASE;
+
         buf = buf.add(k);
         len -= k;
         n = NMAX as usize;
     }
 
     /* Process tail (len < 16).  */
-    adler32_copy_tail::<15, false>(pair.0[0], null_mut(), buf, len, pair.0[1], len != 0 || align_diff != 0)
+    adler32_copy_tail::<15, false>(pair[0], null_mut(), buf, len, pair[1], len != 0 || align_diff != 0)
 }
 
 /* VMX stores can have higher latency than optimized memcpy */

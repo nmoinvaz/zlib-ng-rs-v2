@@ -34,10 +34,9 @@ pub unsafe fn adler32_ssse3(mut adler: u32, mut buf: *const u8, mut len: usize) 
     let dot2v: __m128i = _mm_setr_epi8(32, 31, 30, 29, 28, 27, 26, 25, 24, 23, 22, 21, 20, 19, 18, 17);
     let dot2v_0: __m128i = _mm_setr_epi8(16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1);
     let dot3v: __m128i = _mm_set1_epi16(1);
-    let zero: __m128i = _mm_setzero_si128();
 
-    let mut vbuf: __m128i = zero;
-    let (mut vs1_0, mut vs3, mut vs1, mut vs2): (__m128i, __m128i, __m128i, __m128i) = (zero, zero, zero, zero);
+    let mut vbuf: __m128i = _mm_setzero_si128();
+    let (mut vs1_0, mut vs3, mut vs1, mut vs2): (__m128i, __m128i, __m128i, __m128i) = (_mm_setzero_si128(), _mm_setzero_si128(), _mm_setzero_si128(), _mm_setzero_si128());
     let (mut v_sad_sum1, mut v_short_sum2, mut vsum2): (__m128i, __m128i, __m128i);
 
     /* If our buffer is unaligned (likely), make the determination whether
@@ -56,8 +55,9 @@ pub unsafe fn adler32_ssse3(mut adler: u32, mut buf: *const u8, mut len: usize) 
         vbuf = _mm_loadu_si128(buf as *const __m128i);
         len -= 16;
         buf = buf.add(16);
-        vs1 = _mm_cvtsi32_si128(adler as i32);
-        vs2 = _mm_cvtsi32_si128(sum2 as i32);
+        sum2 += 16 * adler;
+        vs1 = _mm_setzero_si128();
+        vs2 = _mm_setzero_si128();
         vs3 = _mm_setzero_si128();
         vs1_0 = vs1;
         unaligned_jmp = true;
@@ -74,14 +74,17 @@ pub unsafe fn adler32_ssse3(mut adler: u32, mut buf: *const u8, mut len: usize) 
 
     while unaligned_jmp || len >= 16 {
         if !unaligned_jmp {
-            vs1 = _mm_cvtsi32_si128(adler as i32);
-            vs2 = _mm_cvtsi32_si128(sum2 as i32);
+            vs1 = _mm_setzero_si128();
+            vs2 = _mm_setzero_si128();
             vs3 = _mm_setzero_si128();
             let mut vs2_0: __m128i = _mm_setzero_si128();
             vs1_0 = vs1;
 
             k = ALIGN_DOWN!(MIN!(len, n), 16);
             len -= k;
+            /* The sums start at zero and the incoming s1 enters s2 here, so the vector work does not wait on the
+             * previous call's checksum */
+            sum2 += k as u32 * adler;
 
             while k >= 32 {
                 /*
@@ -93,8 +96,8 @@ pub unsafe fn adler32_ssse3(mut adler: u32, mut buf: *const u8, mut len: usize) 
                 buf = buf.add(32);
                 k -= 32;
 
-                v_sad_sum1 = _mm_sad_epu8(vbuf, zero);
-                let v_sad_sum2: __m128i = _mm_sad_epu8(vbuf_0, zero);
+                v_sad_sum1 = _mm_sad_epu8(vbuf, _mm_setzero_si128());
+                let v_sad_sum2: __m128i = _mm_sad_epu8(vbuf_0, _mm_setzero_si128());
                 vs1 = _mm_add_epi32(v_sad_sum1, vs1);
                 vs3 = _mm_add_epi32(vs1_0, vs3);
 
@@ -126,7 +129,7 @@ pub unsafe fn adler32_ssse3(mut adler: u32, mut buf: *const u8, mut len: usize) 
             }
             unaligned_jmp = false;
 
-            v_sad_sum1 = _mm_sad_epu8(vbuf, zero);
+            v_sad_sum1 = _mm_sad_epu8(vbuf, _mm_setzero_si128());
             vs1 = _mm_add_epi32(v_sad_sum1, vs1);
             vs3 = _mm_add_epi32(vs1_0, vs3);
             v_short_sum2 = _mm_maddubs_epi16(vbuf, dot2v_0);
@@ -141,8 +144,8 @@ pub unsafe fn adler32_ssse3(mut adler: u32, mut buf: *const u8, mut len: usize) 
         /* We don't actually need to do a full horizontal sum, since psadbw is actually doing
          * a partial reduction sum implicitly and only summing to integers in vector positions
          * 0 and 2. This saves us some contention on the shuffle port(s) */
-        adler = partial_hsum(vs1) % BASE;
-        sum2 = hsum(vs2) % BASE;
+        adler = (adler + partial_hsum(vs1)) % BASE;
+        sum2 = (sum2 + hsum(vs2)) % BASE;
         n = NMAX as usize;
     }
 

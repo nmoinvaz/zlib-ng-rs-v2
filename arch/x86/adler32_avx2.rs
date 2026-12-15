@@ -40,17 +40,19 @@ unsafe fn adler32_copy_impl<const COPY: bool>(mut adler: u32, mut dst: *mut u8, 
         let dot2v_0: __m256i = _mm256_setr_epi8(32, 31, 30, 29, 28, 27, 26, 25, 24, 23, 22, 21, 20, 19, 18, 17, 16, 15,
                                                 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1);
         let dot3v: __m256i = _mm256_set1_epi16(1);
-        let zero: __m256i = _mm256_setzero_si256();
 
         while len >= 32 {
-            vs1 = _mm256_zextsi128_si256(_mm_cvtsi32_si128(adler0 as i32));
-            vs2 = _mm256_zextsi128_si256(_mm_cvtsi32_si128(adler1 as i32));
+            vs1 = _mm256_setzero_si256();
+            vs2 = _mm256_setzero_si256();
             let mut vs1_0: __m256i = vs1;
             let mut vs3: __m256i = _mm256_setzero_si256();
             vs2_0 = vs3;
 
             let mut k: usize = ALIGN_DOWN!(MIN!(len, NMAX as usize), 32);
             len -= k;
+            /* The sums start at zero and the incoming s1 enters s2 here, so the vector work does not wait on the
+             * previous call's checksum */
+            adler1 += k as u32 * adler0;
 
             while k >= 64 {
                 let vbuf: __m256i = _mm256_loadu_si256(src as *const __m256i);
@@ -58,8 +60,8 @@ unsafe fn adler32_copy_impl<const COPY: bool>(mut adler: u32, mut dst: *mut u8, 
                 src = src.add(64);
                 k -= 64;
 
-                let vs1_sad: __m256i = _mm256_sad_epu8(vbuf, zero);
-                let vs1_sad2: __m256i = _mm256_sad_epu8(vbuf_0, zero);
+                let vs1_sad: __m256i = _mm256_sad_epu8(vbuf, _mm256_setzero_si256());
+                let vs1_sad2: __m256i = _mm256_sad_epu8(vbuf_0, _mm256_setzero_si256());
 
                 if COPY {
                     _mm256_storeu_si256(dst as *mut __m256i, vbuf);
@@ -93,7 +95,7 @@ unsafe fn adler32_copy_impl<const COPY: bool>(mut adler: u32, mut dst: *mut u8, 
                 src = src.add(32);
                 k -= 32;
 
-                let vs1_sad: __m256i = _mm256_sad_epu8(vbuf, zero); // Sum of abs diff, resulting in 2 x int32's
+                let vs1_sad: __m256i = _mm256_sad_epu8(vbuf, _mm256_setzero_si256()); // Sum of abs diff, resulting in 2 x int32's
 
                 if COPY {
                     _mm256_storeu_si256(dst as *mut __m256i, vbuf);
@@ -146,8 +148,8 @@ unsafe fn adler32_copy_impl<const COPY: bool>(mut adler: u32, mut dst: *mut u8, 
              * conversion from 64 bit integer to 32 bit (needed for the inexpensive modulus with a constant).
              * This casting to 32 bit is cheap through GPRs (just register aliasing). See above for exactly
              * what the compiler is doing to avoid integer divisions. */
-            adler0 = partial_hsum256(vs1) % BASE;
-            adler1 = hsum256(vs2) % BASE;
+            adler0 = (adler0 + partial_hsum256(vs1)) % BASE;
+            adler1 = (adler1 + hsum256(vs2)) % BASE;
         }
 
         adler = adler0 | (adler1 << 16);

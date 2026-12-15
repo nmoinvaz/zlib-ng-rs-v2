@@ -36,14 +36,16 @@ pub unsafe fn adler32_avx512_vnni(mut adler: u32, mut src: *const u8, mut len: u
                                              38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55,
                                              56, 57, 58, 59, 60, 61, 62, 63, 64);
 
-        let zero: __m512i = _mm512_setzero_si512();
         let (mut vs1, mut vs2_0): (__m512i, __m512i);
 
         while len >= 64 {
-            vs1 = _mm512_zextsi128_si512(_mm_cvtsi32_si128(adler0 as i32));
-            vs2_0 = _mm512_zextsi128_si512(_mm_cvtsi32_si128(adler1 as i32));
+            vs1 = _mm512_setzero_si512();
+            vs2_0 = _mm512_setzero_si512();
             let mut k: usize = ALIGN_DOWN!(MIN!(len, NMAX as usize), 64);
             len -= k;
+            /* The sums start at zero and the incoming s1 enters s2 here, so the vector work does not wait on the
+             * previous call's checksum */
+            adler1 += k as u32 * adler0;
             let mut vs1_0: __m512i = vs1;
             let mut vs3: __m512i = _mm512_setzero_si512();
 
@@ -59,7 +61,7 @@ pub unsafe fn adler32_avx512_vnni(mut adler: u32, mut src: *const u8, mut len: u
                 src = src.add(64);
                 k -= 64;
 
-                let vs1_sad: __m512i = _mm512_sad_epu8(vbuf0, zero);
+                let vs1_sad: __m512i = _mm512_sad_epu8(vbuf0, _mm512_setzero_si512());
                 vs1 = _mm512_add_epi32(vs1, vs1_sad);
                 vs3 = _mm512_add_epi32(vs3, vs1_0);
                 vs2_0 = _mm512_dpbusd_epi32(vs2_0, vbuf0, dot2v);
@@ -76,26 +78,26 @@ pub unsafe fn adler32_avx512_vnni(mut adler: u32, mut src: *const u8, mut len: u
                 k -= 256;
 
                 // Chunk 0
-                let vs1_sad0: __m512i = _mm512_sad_epu8(vbuf0, zero);
+                let vs1_sad0: __m512i = _mm512_sad_epu8(vbuf0, _mm512_setzero_si512());
                 vs1 = _mm512_add_epi32(vs1, vs1_sad0);
                 vs3 = _mm512_add_epi32(vs3, vs1_0);
                 vs2_0 = _mm512_dpbusd_epi32(vs2_0, vbuf0, dot2v);
 
                 // Chunk 1
                 vs3 = _mm512_add_epi32(vs3, vs1);
-                let vs1_sad1: __m512i = _mm512_sad_epu8(vbuf1, zero);
+                let vs1_sad1: __m512i = _mm512_sad_epu8(vbuf1, _mm512_setzero_si512());
                 vs1 = _mm512_add_epi32(vs1, vs1_sad1);
                 vs2_1 = _mm512_dpbusd_epi32(vs2_1, vbuf1, dot2v);
 
                 // Chunk 2
                 vs3 = _mm512_add_epi32(vs3, vs1);
-                let vs1_sad2: __m512i = _mm512_sad_epu8(vbuf2, zero);
+                let vs1_sad2: __m512i = _mm512_sad_epu8(vbuf2, _mm512_setzero_si512());
                 vs1 = _mm512_add_epi32(vs1, vs1_sad2);
                 vs2_2 = _mm512_dpbusd_epi32(vs2_2, vbuf2, dot2v);
 
                 // Chunk 3
                 vs3 = _mm512_add_epi32(vs3, vs1);
-                let vs1_sad3: __m512i = _mm512_sad_epu8(vbuf3, zero);
+                let vs1_sad3: __m512i = _mm512_sad_epu8(vbuf3, _mm512_setzero_si512());
                 vs1 = _mm512_add_epi32(vs1, vs1_sad3);
                 vs2_3 = _mm512_dpbusd_epi32(vs2_3, vbuf3, dot2v);
 
@@ -112,8 +114,8 @@ pub unsafe fn adler32_avx512_vnni(mut adler: u32, mut src: *const u8, mut len: u
             vs2_2 = _mm512_add_epi32(vs2_2, vs2_3);
             vs2_0 = _mm512_add_epi32(vs2_0, vs2_2);
 
-            adler0 = partial_hsum(vs1) % BASE;
-            adler1 = _mm512_reduce_add_epu32(vs2_0) % BASE;
+            adler0 = (adler0 + partial_hsum(vs1)) % BASE;
+            adler1 = (adler1 + _mm512_reduce_add_epu32(vs2_0)) % BASE;
         }
 
         adler = adler0 | (adler1 << 16);
@@ -143,14 +145,16 @@ pub unsafe fn adler32_copy_avx512_vnni(mut adler: u32, mut dst: *mut u8, mut src
         let dot2v: __m256i = _mm256_set_epi8(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19,
                                              20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32);
 
-        let zero: __m256i = _mm256_setzero_si256();
         let (mut vs1, mut vs2_0): (__m256i, __m256i);
 
         while len >= 32 {
-            vs1 = _mm256_zextsi128_si256(_mm_cvtsi32_si128(adler0 as i32));
-            vs2_0 = _mm256_zextsi128_si256(_mm_cvtsi32_si128(adler1 as i32));
+            vs1 = _mm256_setzero_si256();
+            vs2_0 = _mm256_setzero_si256();
             let mut k: usize = ALIGN_DOWN!(MIN!(len, NMAX as usize), 32);
             len -= k;
+            /* The sums start at zero and the incoming s1 enters s2 here, so the vector work does not wait on the
+             * previous call's checksum */
+            adler1 += k as u32 * adler0;
 
             let mut vs1_0: __m256i = vs1;
             let mut vs3: __m256i = _mm256_setzero_si256();
@@ -168,7 +172,7 @@ pub unsafe fn adler32_copy_avx512_vnni(mut adler: u32, mut dst: *mut u8, mut src
                 src = src.add(32);
                 k -= 32;
 
-                let vs1_sad: __m256i = _mm256_sad_epu8(vbuf0, zero);
+                let vs1_sad: __m256i = _mm256_sad_epu8(vbuf0, _mm256_setzero_si256());
                 vs1 = _mm256_add_epi32(vs1, vs1_sad);
                 vs3 = _mm256_add_epi32(vs3, vs1_0);
                 vs2_0 = _mm256_dpbusd_epi32(vs2_0, vbuf0, dot2v);
@@ -190,23 +194,23 @@ pub unsafe fn adler32_copy_avx512_vnni(mut adler: u32, mut dst: *mut u8, mut src
                 _mm256_storeu_si256(dst.add(96) as *mut __m256i, vbuf3);
                 dst = dst.add(128);
 
-                let vs1_sad0: __m256i = _mm256_sad_epu8(vbuf0, zero);
+                let vs1_sad0: __m256i = _mm256_sad_epu8(vbuf0, _mm256_setzero_si256());
                 vs1 = _mm256_add_epi32(vs1, vs1_sad0);
                 vs3 = _mm256_add_epi32(vs3, vs1_0);
                 vs2_0 = _mm256_dpbusd_epi32(vs2_0, vbuf0, dot2v);
 
                 vs3 = _mm256_add_epi32(vs3, vs1);
-                let vs1_sad1: __m256i = _mm256_sad_epu8(vbuf1, zero);
+                let vs1_sad1: __m256i = _mm256_sad_epu8(vbuf1, _mm256_setzero_si256());
                 vs1 = _mm256_add_epi32(vs1, vs1_sad1);
                 vs2_1 = _mm256_dpbusd_epi32(vs2_1, vbuf1, dot2v);
 
                 vs3 = _mm256_add_epi32(vs3, vs1);
-                let vs1_sad2: __m256i = _mm256_sad_epu8(vbuf2, zero);
+                let vs1_sad2: __m256i = _mm256_sad_epu8(vbuf2, _mm256_setzero_si256());
                 vs1 = _mm256_add_epi32(vs1, vs1_sad2);
                 vs2_2 = _mm256_dpbusd_epi32(vs2_2, vbuf2, dot2v);
 
                 vs3 = _mm256_add_epi32(vs3, vs1);
-                let vs1_sad3: __m256i = _mm256_sad_epu8(vbuf3, zero);
+                let vs1_sad3: __m256i = _mm256_sad_epu8(vbuf3, _mm256_setzero_si256());
                 vs1 = _mm256_add_epi32(vs1, vs1_sad3);
                 vs2_3 = _mm256_dpbusd_epi32(vs2_3, vbuf3, dot2v);
 
@@ -220,8 +224,8 @@ pub unsafe fn adler32_copy_avx512_vnni(mut adler: u32, mut dst: *mut u8, mut src
             vs2_2 = _mm256_add_epi32(vs2_2, vs2_3);
             vs2_0 = _mm256_add_epi32(vs2_0, vs2_2);
 
-            adler0 = partial_hsum256(vs1) % BASE;
-            adler1 = hsum256(vs2_0) % BASE;
+            adler0 = (adler0 + partial_hsum256(vs1)) % BASE;
+            adler1 = (adler1 + hsum256(vs2_0)) % BASE;
         }
 
         adler = adler0 | (adler1 << 16);

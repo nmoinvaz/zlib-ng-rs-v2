@@ -79,6 +79,9 @@ macro_rules! adler32_neon_tpl {
 
             while len >= 16 {
                 n = MIN!(len, n);
+                /* The sums start at zero and the incoming s1 enters s2 here, so the vector work does not wait on the
+                 * previous call's checksum */
+                pair[1] += ALIGN_DOWN!(n, 16) as u32 * pair[0];
 
                 #[cfg(any(target_arch = "aarch64", target_arch = "arm64ec"))]
                 {
@@ -93,11 +96,6 @@ macro_rules! adler32_neon_tpl {
                     #[cfg($USE_DOTPROD)]
                     let (mut s1sums_a, mut s1sums_b, mut s1sums_c, mut s1sums_d): (uint32x4_t, uint32x4_t, uint32x4_t, uint32x4_t) =
                         (vdupq_n_u32(0), vdupq_n_u32(0), vdupq_n_u32(0), vdupq_n_u32(0));
-                    #[cfg($USE_DOTPROD)]
-                    {
-                        adacc_a = vsetq_lane_u32(pair[0], adacc_a, 0);
-                        s2acc_a = vsetq_lane_u32(pair[1], s2acc_a, 0);
-                    }
 
                     /* Load multiplication tables as uint8x16_t for dotprod */
                     #[cfg($USE_DOTPROD)]
@@ -109,7 +107,7 @@ macro_rules! adler32_neon_tpl {
                     let ones: uint8x16_t = vdupq_n_u8(1);
 
                     #[cfg(not($USE_DOTPROD))]
-                    let (mut adacc, mut s2acc): (uint32x4_t, uint32x4_t) = (vsetq_lane_u32(pair[0], vdupq_n_u32(0), 0), vsetq_lane_u32(pair[1], vdupq_n_u32(0), 0));
+                    let (mut adacc, mut s2acc): (uint32x4_t, uint32x4_t) = (vdupq_n_u32(0), vdupq_n_u32(0));
 
                     #[cfg(not($USE_DOTPROD))]
                     let mut s3acc: uint32x4_t = vdupq_n_u32(0);
@@ -265,8 +263,8 @@ macro_rules! adler32_neon_tpl {
                     #[cfg($USE_DOTPROD)]
                     {
                         s2acc = vaddq_u32(s2acc, s3acc);
-                        pair[0] = vaddvq_u32(adacc);
-                        pair[1] = vaddvq_u32(s2acc);
+                        pair[0] += vaddvq_u32(adacc);
+                        pair[1] += vaddvq_u32(s2acc);
                     }
                     #[cfg(not($USE_DOTPROD))]
                     {
@@ -298,15 +296,15 @@ macro_rules! adler32_neon_tpl {
                         s2acc = vaddq_u32(s2acc, s2acc_2);
 
                         s2acc = vaddq_u32(s2acc, s3acc);
-                        pair[0] = vaddvq_u32(adacc);
-                        pair[1] = vaddvq_u32(s2acc);
+                        pair[0] += vaddvq_u32(adacc);
+                        pair[1] += vaddvq_u32(s2acc);
                     }
                 }
                 /* The intrinsics of core::arch::arm are not stable yet, so this leaves the vectors to the compiler. */
                 #[cfg(target_arch = "arm")]
                 {
-                    let mut adacc: u32 = pair[0];
-                    let mut s2acc: u32 = pair[1];
+                    let mut adacc: u32 = 0;
+                    let mut s2acc: u32 = 0;
 
                     let mut s3acc: u32 = 0;
                     let mut adacc_prev: u32 = adacc;
@@ -364,8 +362,8 @@ macro_rules! adler32_neon_tpl {
                         s2acc += taps.0[k] as u32 * s2[k] as u32;
                     }
 
-                    pair[0] = adacc;
-                    pair[1] = s2acc + s3acc;
+                    pair[0] += adacc;
+                    pair[1] += s2acc + s3acc;
                 }
 
                 pair[0] %= BASE;

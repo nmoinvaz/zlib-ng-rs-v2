@@ -33,28 +33,29 @@ pub unsafe fn adler32_avx2_vnni(mut adler: u32, mut src: *const u8, mut len: usi
         let dot2v_0: __m256i = _mm256_setr_epi8(32, 31, 30, 29, 28, 27, 26, 25, 24, 23, 22, 21, 20, 19, 18, 17, 16, 15,
                                                 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1);
 
-        let zero: __m256i = _mm256_setzero_si256();
         /* Just like the avx512 version but we need to split over 2 registers */
         let (mut vs1a, mut vs2a, mut vs2_0a): (__m256i, __m256i, __m256i);
         let (mut vs1b, mut vs2b, mut vs2_0b): (__m256i, __m256i, __m256i);
 
         while len >= 32 {
-            /* Set the bottommost bytes */
-            vs1a = _mm256_zextsi128_si256(_mm_cvtsi32_si128(adler0 as i32));
-            vs2a = _mm256_zextsi128_si256(_mm_cvtsi32_si128(adler1 as i32));
+            vs1a = _mm256_setzero_si256();
+            vs2a = _mm256_setzero_si256();
 
-            vs1b = zero;
-            vs2b = zero;
+            vs1b = _mm256_setzero_si256();
+            vs2b = _mm256_setzero_si256();
 
             let mut vs1_0a: __m256i = vs1a;
             let mut vs1_0b: __m256i = vs1b;
-            let mut vs3: __m256i = zero;
-            let mut vs3b: __m256i = zero;
-            vs2_0a = zero;
-            vs2_0b = zero;
+            let mut vs3: __m256i = _mm256_setzero_si256();
+            let mut vs3b: __m256i = _mm256_setzero_si256();
+            vs2_0a = _mm256_setzero_si256();
+            vs2_0b = _mm256_setzero_si256();
 
             let mut k: usize = ALIGN_DOWN!(MIN!(len, NMAX as usize), 32);
             len -= k;
+            /* The sums start at zero and the incoming s1 enters s2 here, so the vector work does not wait on the
+             * previous call's checksum */
+            adler1 += k as u32 * adler0;
 
             /* We might get a tad bit more ILP here if we sum to a second register in the loop */
             let (mut vbuf0, mut vbuf1, mut vbuf2, mut vbuf3): (__m256i, __m256i, __m256i, __m256i);
@@ -72,8 +73,8 @@ pub unsafe fn adler32_avx2_vnni(mut adler: u32, mut src: *const u8, mut len: usi
                 src = src.add(128);
                 k -= 128;
 
-                let mut vs1_sada: __m256i = _mm256_sad_epu8(vbuf0, zero);
-                let mut vs1_sadb: __m256i = _mm256_sad_epu8(vbuf1, zero);
+                let mut vs1_sada: __m256i = _mm256_sad_epu8(vbuf0, _mm256_setzero_si256());
+                let mut vs1_sadb: __m256i = _mm256_sad_epu8(vbuf1, _mm256_setzero_si256());
 
                 vs1a = _mm256_add_epi32(vs1a, vs1_sada);
                 vs1b = _mm256_add_epi32(vs1b, vs1_sadb);
@@ -87,8 +88,8 @@ pub unsafe fn adler32_avx2_vnni(mut adler: u32, mut src: *const u8, mut len: usi
                 vs3 = _mm256_add_epi32(vs3, vs1a);
                 vs3b = _mm256_add_epi32(vs3b, vs1b);
 
-                vs1_sada = _mm256_sad_epu8(vbuf2, zero);
-                vs1_sadb = _mm256_sad_epu8(vbuf3, zero);
+                vs1_sada = _mm256_sad_epu8(vbuf2, _mm256_setzero_si256());
+                vs1_sadb = _mm256_sad_epu8(vbuf3, _mm256_setzero_si256());
 
                 vs1a = _mm256_add_epi32(vs1a, vs1_sada);
                 vs1b = _mm256_add_epi32(vs1b, vs1_sadb);
@@ -109,14 +110,14 @@ pub unsafe fn adler32_avx2_vnni(mut adler: u32, mut src: *const u8, mut len: usi
             vs1a = _mm256_add_epi32(vs1a, vs1b);
             vs1_0a = _mm256_add_epi32(vs1_0a, vs1_0b);
 
-            vs3 = zero;
+            vs3 = _mm256_setzero_si256();
 
             while k >= 32 {
                 let vbuf: __m256i = _mm256_loadu_si256(src as *const __m256i);
                 src = src.add(32);
                 k -= 32;
 
-                let vs1_sad: __m256i = _mm256_sad_epu8(vbuf, zero); // Sum of abs diff, resulting in 2 x int32's
+                let vs1_sad: __m256i = _mm256_sad_epu8(vbuf, _mm256_setzero_si256()); // Sum of abs diff, resulting in 2 x int32's
 
                 vs1a = _mm256_add_epi32(vs1a, vs1_sad);
                 vs3 = _mm256_add_epi32(vs3, vs1_0a);
@@ -127,8 +128,8 @@ pub unsafe fn adler32_avx2_vnni(mut adler: u32, mut src: *const u8, mut len: usi
             vs3 = _mm256_slli_epi32(vs3, 5);
             vs2a = _mm256_add_epi32(vs2a, vs3);
 
-            adler0 = partial_hsum256(vs1a) % BASE;
-            adler1 = hsum256(vs2a) % BASE;
+            adler0 = (adler0 + partial_hsum256(vs1a)) % BASE;
+            adler1 = (adler1 + hsum256(vs2a)) % BASE;
         }
 
         adler = adler0 | (adler1 << 16);
@@ -163,15 +164,14 @@ pub unsafe fn adler32_copy_avx2_vnni(mut adler: u32, mut dst: *mut u8, mut src: 
         let dot2v_0: __m256i = _mm256_setr_epi8(32, 31, 30, 29, 28, 27, 26, 25, 24, 23, 22, 21, 20, 19, 18, 17, 16, 15,
                                                 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1);
 
-        let zero: __m256i = _mm256_setzero_si256();
         let (mut vs1, mut vs2, mut vs2_0, mut vs3_0): (__m256i, __m256i, __m256i, __m256i);
 
         while len >= 32 {
             vs1 = _mm256_zextsi128_si256(_mm_cvtsi32_si128(adler0 as i32));
             vs2 = _mm256_zextsi128_si256(_mm_cvtsi32_si128(adler1 as i32));
             let mut vs1_0: __m256i = vs1;
-            let mut vs1_1: __m256i = zero;
-            let mut vs3: __m256i = zero;
+            let mut vs1_1: __m256i = _mm256_setzero_si256();
+            let mut vs3: __m256i = _mm256_setzero_si256();
             vs2_0 = vs3;
             vs3_0 = vs3;
 
@@ -196,8 +196,8 @@ pub unsafe fn adler32_copy_avx2_vnni(mut adler: u32, mut dst: *mut u8, mut src: 
                 dst = dst.add(64);
                 k -= 64;
 
-                let vs1_sad: __m256i = _mm256_sad_epu8(vbuf0, zero);
-                let vs1_sad2: __m256i = _mm256_sad_epu8(vbuf1, zero);
+                let vs1_sad: __m256i = _mm256_sad_epu8(vbuf0, _mm256_setzero_si256());
+                let vs1_sad2: __m256i = _mm256_sad_epu8(vbuf1, _mm256_setzero_si256());
 
                 /* multiply-add, resulting in 16 ints. Fuse with sum stage from prior versions, as we now have the dp
                  * instructions to eliminate them */
@@ -225,7 +225,7 @@ pub unsafe fn adler32_copy_avx2_vnni(mut adler: u32, mut dst: *mut u8, mut src: 
                 dst = dst.add(32);
                 k -= 32;
 
-                let vs1_sad: __m256i = _mm256_sad_epu8(vbuf, zero); // Sum of abs diff, resulting in 2 x int32's
+                let vs1_sad: __m256i = _mm256_sad_epu8(vbuf, _mm256_setzero_si256()); // Sum of abs diff, resulting in 2 x int32's
 
                 vs1 = _mm256_add_epi32(vs1, vs1_sad);
                 vs3 = _mm256_add_epi32(vs3, vs1_0);
