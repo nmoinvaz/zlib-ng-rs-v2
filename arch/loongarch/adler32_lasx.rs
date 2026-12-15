@@ -67,18 +67,20 @@ unsafe fn adler32_copy_impl<const COPY: bool>(mut adler: u32, mut dst: *mut u8, 
         while len >= 32 {
             let k: usize = ALIGN_DOWN!(MIN!(len, NMAX as usize), 32);
             len -= k;
+            /* The sums start at zero and the incoming s1 enters s2 here, so the vector work does not wait on the
+             * previous call's checksum */
+            adler1 += k as u32 * adler0;
 
             /* x0 is zero, x1 is dot2v, x2 is dot2v_0, x3 is dot3v, x4 is vs1, x5 is vs2, x6 is vs3, x7 is vs2_0, x8 is vs1_0,
              * x9 is vbuf and x10 is vbuf_0 */
+            let (sum0, sum1): (u32, u32);
             asm!(
                 "xvldi $xr0, 0",
                 "xvld $xr1, {dot2v}, 0",
                 "xvld $xr2, {dot2v_0}, 0",
                 "xvrepli.h $xr3, 1",
-                "xvori.b $xr4, $xr0, 0",
-                "xvinsgr2vr.w $xr4, {adler0}, 0",
-                "xvori.b $xr5, $xr0, 0",
-                "xvinsgr2vr.w $xr5, {adler1}, 0",
+                "xvldi $xr4, 0",
+                "xvldi $xr5, 0",
                 "xvori.b $xr8, $xr4, 0",
                 "xvldi $xr6, 0",
                 "xvori.b $xr7, $xr6, 0",
@@ -139,13 +141,13 @@ unsafe fn adler32_copy_impl<const COPY: bool>(mut adler: u32, mut dst: *mut u8, 
                 /* Defer the multiplication with 32 to outside of the loop */
                 "xvslli.w $xr6, $xr6, 5",
                 "xvadd.w $xr5, $xr5, $xr6",
-                partial_hsum256!("{adler0}", 4, 11, 12),
-                hsum256!("{adler1}", 5, 11, 12),
+                partial_hsum256!("{sum0}", 4, 11, 12),
+                hsum256!("{sum1}", 5, 11, 12),
                 COPY = const COPY as i32,
                 dot2v = in(reg) &dot2v,
                 dot2v_0 = in(reg) &dot2v_0,
-                adler0 = inout(reg) adler0,
-                adler1 = inout(reg) adler1,
+                sum0 = out(reg) sum0,
+                sum1 = out(reg) sum1,
                 src = inout(reg) src,
                 dst = inout(reg) dst,
                 k = inout(reg) k => _,
@@ -157,8 +159,8 @@ unsafe fn adler32_copy_impl<const COPY: bool>(mut adler: u32, mut dst: *mut u8, 
                 options(nostack),
             );
 
-            adler0 %= BASE;
-            adler1 %= BASE;
+            adler0 = (adler0 + sum0) % BASE;
+            adler1 = (adler1 + sum1) % BASE;
         }
 
         adler = adler0 | (adler1 << 16);

@@ -48,10 +48,6 @@ fn vec_add(a: vector, b: vector) -> vector {
     core::array::from_fn(|i| a[i].wrapping_add(b[i]))
 }
 
-fn vec_and(a: vector, b: vector) -> vector {
-    core::array::from_fn(|i| a[i] & b[i])
-}
-
 /* Vector across sum unsigned int (saturate).  */
 #[inline]
 fn vec_sumsu(mut a: vector, mut b: vector) -> vector {
@@ -141,20 +137,19 @@ unsafe fn adler32_impl(adler: u32, mut buf: *const u8, mut len: usize) -> u32 {
     /* Use POWER VSX instructions for len >= 64. */
     let v_zeros: vector = [0; 4];
     let vsh: u32 = 4;
-    let vmask: vector = [0xffffffff, 0x0, 0x0, 0x0];
     let mut vs1: vector = [0; 4];
     let mut vs2: vector = [0; 4];
     let mut vs1_save: vector = [0; 4];
     let (mut vsum1, mut vsum2): (vector, vector) = (v_zeros, v_zeros);
     let mut n: c_int;
 
-    vs1[0] = s1;
-    vs2[0] = s2;
-
     /* Do length bigger than NMAX in blocks of NMAX size.  */
     while len >= NMAX as usize {
         len -= NMAX as usize;
         n = NMAX as c_int / 16;
+        /* The sums start at zero and the incoming s1 enters s2 here, so the vector work does not wait on the
+         * previous call's checksum */
+        s2 += NMAX * s1;
         buf = vec_sum_chunks(buf, n, &mut vs1, &mut vs2, &mut vs1_save, &mut vsum1, &mut vsum2);
         /* Once each block of NMAX size.  */
         vs1 = vec_sumsu(vs1, vsum1);
@@ -162,19 +157,20 @@ unsafe fn adler32_impl(adler: u32, mut buf: *const u8, mut len: usize) -> u32 {
         vs2 = vec_add(vs1_save, vs2);
         vs2 = vec_sumsu(vs2, vsum2);
 
-        /* vs1[0] = (s1_i + sum(i=1 to 16)buf[i]) mod 65521.  */
-        vs1[0] = vs1[0] % BASE;
-        /* vs2[0] = s2_i + 16*s1_save +
+        /* s1 = (s1_i + sum(i=1 to 16)buf[i]) mod 65521.  */
+        s1 = (s1 + vs1[0]) % BASE;
+        /* s2 = s2_i + 16*s1_save +
            sum(i=1 to 16)(16-i+1)*buf[i] mod 65521.  */
-        vs2[0] = vs2[0] % BASE;
+        s2 = (s2 + vs2[0]) % BASE;
 
-        vs1 = vec_and(vs1, vmask);
-        vs2 = vec_and(vs2, vmask);
+        vs1 = v_zeros;
+        vs2 = v_zeros;
         vs1_save = v_zeros;
     }
 
     /* len is less than NMAX one modulo is needed.  */
     if len >= 16 {
+        s2 += ALIGN_DOWN!(len, 16) as u32 * s1;
         n = (len / 16) as c_int;
         len %= 16;
         buf = vec_sum_chunks(buf, n, &mut vs1, &mut vs2, &mut vs1_save, &mut vsum1, &mut vsum2);
@@ -185,8 +181,8 @@ unsafe fn adler32_impl(adler: u32, mut buf: *const u8, mut len: usize) -> u32 {
         vs2 = vec_sumsu(vs2, vsum2);
     }
     /* Copy result back to s1, s2 (mod 65521).  */
-    s1 = vs1[0] % BASE;
-    s2 = vs2[0] % BASE;
+    s1 = (s1 + vs1[0]) % BASE;
+    s2 = (s2 + vs2[0]) % BASE;
 
     /* Process tail (len < 16).  */
     adler32_copy_tail::<15, false>(s1, null_mut(), buf, len, s2, len != 0)
