@@ -111,8 +111,6 @@ macro_rules! adler32_neon_tpl {
 
                     #[cfg(not($USE_DOTPROD))]
                     let mut s3acc: uint32x4_t = vdupq_n_u32(0);
-                    #[cfg(not($USE_DOTPROD))]
-                    let mut adacc_prev: uint32x4_t = adacc;
 
                     #[cfg(not($USE_DOTPROD))]
                     let (mut s2acc_0, mut s2acc_1, mut s2acc_2): (uint32x4_t, uint32x4_t, uint32x4_t) = (vdupq_n_u32(0), vdupq_n_u32(0), vdupq_n_u32(0));
@@ -181,8 +179,8 @@ macro_rules! adler32_neon_tpl {
 
                             hsum_fold = uint16x8x2_t(vpadalq_u8(hsum.0, d2), vpadalq_u8(hsum.1, d3));
 
+                            s3acc = vaddq_u32(s3acc, adacc);
                             adacc = vpadalq_u16(adacc, hsum_fold.0);
-                            s3acc = vaddq_u32(s3acc, adacc_prev);
                             adacc = vpadalq_u16(adacc, hsum_fold.1);
 
                             /* If we do straight widening additions to the 16 bit values, we don't incur
@@ -201,10 +199,6 @@ macro_rules! adler32_neon_tpl {
                             s2_7 = vaddw_high_u8(s2_7, d3);
                         }
 
-                        #[cfg(not($USE_DOTPROD))]
-                                                {
-                            adacc_prev = adacc;
-                        }
                         src = src.add(64);
                     }
 
@@ -218,8 +212,6 @@ macro_rules! adler32_neon_tpl {
                     let s1sums: uint32x4_t = vaddq_u32(vaddq_u32(s1sums_a, s1sums_b), vaddq_u32(s1sums_c, s1sums_d));
                     #[cfg($USE_DOTPROD)]
                     let mut s3acc: uint32x4_t = vshlq_n_u32(s1sums, 6);
-                    #[cfg($USE_DOTPROD)]
-                    let mut adacc_prev: uint32x4_t = adacc;
                     #[cfg(not($USE_DOTPROD))]
                     {
                         s3acc = vshlq_n_u32(s3acc, 6);
@@ -237,7 +229,7 @@ macro_rules! adler32_neon_tpl {
 
                             #[cfg($USE_DOTPROD)]
                             {
-                                s3acc_0 = vaddq_u32(s3acc_0, adacc_prev);
+                                s3acc_0 = vaddq_u32(s3acc_0, adacc);
                                 adacc = vdotq_u32(adacc, d0, ones);
                                 s2acc = vdotq_u32(s2acc, d0, t3);
                             }
@@ -247,11 +239,10 @@ macro_rules! adler32_neon_tpl {
                                 hsum = vpaddlq_u8(d0);
                                 s2_6 = vaddw_u8(s2_6, vget_low_u8(d0));
                                 s2_7 = vaddw_high_u8(s2_7, d0);
+                                s3acc_0 = vaddq_u32(s3acc_0, adacc);
                                 adacc = vpadalq_u16(adacc, hsum);
-                                s3acc_0 = vaddq_u32(s3acc_0, adacc_prev);
                             }
 
-                            adacc_prev = adacc;
                             src = src.add(16);
                         }
 
@@ -307,7 +298,6 @@ macro_rules! adler32_neon_tpl {
                     let mut s2acc: u32 = 0;
 
                     let mut s3acc: u32 = 0;
-                    let mut adacc_prev: u32 = adacc;
 
                     let mut s2: [u16; 64] = [0; 64];
 
@@ -325,10 +315,9 @@ macro_rules! adler32_neon_tpl {
                             hsum += d[k] as u32;
                             s2[k] += d[k] as u16;
                         }
+                        s3acc += adacc;
                         adacc += hsum;
-                        s3acc += adacc_prev;
 
-                        adacc_prev = adacc;
                         src = src.add(64);
                     }
 
@@ -348,9 +337,8 @@ macro_rules! adler32_neon_tpl {
                                 hsum += d[k] as u32;
                                 s2[k + 48] += d[k] as u16;
                             }
+                            s3acc_0 += adacc;
                             adacc += hsum;
-                            s3acc_0 += adacc_prev;
-                            adacc_prev = adacc;
                             src = src.add(16);
                         }
 
