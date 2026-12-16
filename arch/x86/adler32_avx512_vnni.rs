@@ -24,6 +24,8 @@ pub unsafe fn adler32_avx512_vnni(mut adler: u32, mut src: *const u8, mut len: u
 
     loop {
         if len < 32 {
+            /* LLVM 17+ omits vzeroupper here: https://github.com/llvm/llvm-project/issues/251253 */
+            _mm256_zeroupper();
             return adler32_ssse3(adler, src, len);
         }
 
