@@ -26,6 +26,8 @@ unsafe fn adler32_copy_impl<const COPY: bool>(mut adler: u32, mut dst: *mut u8, 
         if len < 16 {
             return adler32_copy_tail::<15, COPY>(adler0, dst, src, len, adler1, true);
         } else if len < 32 {
+            /* LLVM 17+ omits vzeroupper here: https://github.com/llvm/llvm-project/issues/251253 */
+            _mm256_zeroupper();
             if COPY {
                 return adler32_copy_sse42(adler, dst, src, len);
             } else {
