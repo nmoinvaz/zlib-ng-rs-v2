@@ -1,9 +1,11 @@
 /* test_deflate_params.rs - Test deflate() with dynamic change of compression level */
 
+use crate::test_data_p::*;
 use std::ffi::{c_int, c_void};
 use std::mem::zeroed;
 use std::ptr::copy_nonoverlapping;
 use std::slice::from_raw_parts;
+use z::zconf::MAX_WBITS;
 use z::zlib::*;
 
 unsafe extern "C" {
@@ -278,6 +280,84 @@ fn deflate_params_from_stored() {
         for level in [1, 2, 6, 9] {
             eprintln!("window bits {}, level {}", window_bits, level);
             unsafe { deflate_params_from(window_bits, level) };
+        }
+    }
+}
+
+/* Switching from a faster strategy to deflate_slow after deflateReset() must
+ * rebuild prev[] so longest_match_slow() does not follow stale links left by
+ * the earlier stream. */
+unsafe fn deflate_params_to_slow_after_reset(from_level: c_int, to_level: c_int) {
+    let total: u32 = 64 * 1024;
+    let split: u32 = 16 * 1024;
+    let out_size: u32 = 2 * total;
+
+    let text: *mut u8 = gen_text_data(total as usize);
+    assert!(!text.is_null());
+    let input: Vec<u8> = from_raw_parts(text, total as usize).to_vec();
+    free(text as *mut c_void);
+    let mut fresh_out: Vec<u8> = vec![0; out_size as usize];
+    let mut reused_out: Vec<u8> = vec![0; out_size as usize];
+    let mut decoded: Vec<u8> = vec![0; total as usize];
+
+    let compress_switch = |strm: &mut z_stream, out: *mut u8, out_len: &mut u32| {
+        strm.next_in = input.as_ptr();
+        strm.avail_in = split;
+        strm.next_out = out;
+        strm.avail_out = out_size;
+        assert_eq!(deflate(strm, Z_NO_FLUSH), Z_OK);
+        assert_eq!(strm.avail_in, 0);
+
+        assert_eq!(deflateParams(strm, to_level, Z_DEFAULT_STRATEGY), Z_OK);
+
+        strm.next_in = input.as_ptr().add(split as usize);
+        strm.avail_in = total - split;
+        assert_eq!(deflate(strm, Z_FINISH), Z_STREAM_END);
+        *out_len = strm.next_out.offset_from(out) as u32;
+    };
+
+    let mut fresh: z_stream = zeroed();
+    assert_eq!(deflateInit2(&mut fresh, from_level, Z_DEFLATED, MAX_WBITS, 8,
+                            Z_DEFAULT_STRATEGY), Z_OK);
+    let mut fresh_len: u32 = 0;
+    compress_switch(&mut fresh, fresh_out.as_mut_ptr(), &mut fresh_len);
+    assert_eq!(deflateEnd(&mut fresh), Z_OK);
+
+    let mut reused: z_stream = zeroed();
+    assert_eq!(deflateInit2(&mut reused, from_level, Z_DEFLATED, MAX_WBITS, 8,
+                            Z_DEFAULT_STRATEGY), Z_OK);
+    reused.next_in = input.as_ptr();
+    reused.avail_in = total;
+    reused.next_out = reused_out.as_mut_ptr();
+    reused.avail_out = out_size;
+    assert_eq!(deflate(&mut reused, Z_FINISH), Z_STREAM_END);
+
+    assert_eq!(deflateReset(&mut reused), Z_OK);
+    let mut reused_len: u32 = 0;
+    compress_switch(&mut reused, reused_out.as_mut_ptr(), &mut reused_len);
+    assert_eq!(deflateEnd(&mut reused), Z_OK);
+
+    assert_eq!(reused_len, fresh_len, "to level {}", to_level);
+    assert!(reused_out[..fresh_len as usize] == fresh_out[..fresh_len as usize], "to level {}", to_level);
+
+    let mut decoder: z_stream = zeroed();
+    assert_eq!(inflateInit(&mut decoder), Z_OK);
+    decoder.next_in = reused_out.as_ptr();
+    decoder.avail_in = reused_len;
+    decoder.next_out = decoded.as_mut_ptr();
+    decoder.avail_out = total;
+    assert_eq!(inflate(&mut decoder, Z_FINISH), Z_STREAM_END, "to level {}", to_level);
+    assert_eq!(decoder.total_out as u32, total);
+    assert!(decoded == input, "to level {}", to_level);
+    assert_eq!(inflateEnd(&mut decoder), Z_OK);
+}
+
+#[test]
+fn params_to_slow_after_reset() {
+    /* Level 2 is the source level where the reused stream differs without the rebuild. */
+    for to_level in [7, 8] {
+        unsafe {
+            deflate_params_to_slow_after_reset(2, to_level);
         }
     }
 }
