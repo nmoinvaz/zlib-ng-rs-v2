@@ -328,6 +328,7 @@ jobs:
         update: true
         path-type: inherit
         msystem: MINGW32
+        suppress-deprecation-warnings: msystem-mingw32
         install: >-
           pkg-config
           make
