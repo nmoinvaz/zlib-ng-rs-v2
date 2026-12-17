@@ -64,7 +64,7 @@ pub unsafe fn get_data_file(filename: &str, bufsize: usize) -> *mut u8 {
    occasional novel words mutated from vocabulary ones. Repeated words become
    short-to-medium matches at text-like distances; novel words and word boundaries
    leave scattered literals. */
-unsafe fn gen_text_data(bufsize: usize) -> *mut u8 {
+pub unsafe fn gen_text_data(bufsize: usize) -> *mut u8 {
     static letters: &[u8] = b"etaoinshrdlucmfwypvbgk";
     let mut vocab: [[u8; 12]; 128] = [[0; 12]; 128];
     let mut vlen: [u8; 128] = [0; 128];
