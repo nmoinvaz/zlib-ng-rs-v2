@@ -1348,10 +1348,12 @@ pub unsafe extern "C" fn deflateParams(strm: *mut z_stream, mut level: i32, stra
     let was_hashless: bool = HASHLESS!((*s).level, (*s).strategy);
 
     /* Stale if the hash usage flipped (to/from huffman/rle/stored), the hash
-     * function changed at MIN_ROLL_LEVEL, or quick at level 1 left prev unmaintained. */
+     * function changed at MIN_ROLL_LEVEL, quick at level 1 left prev unmaintained,
+     * or a faster strategy left skipped prev slots before switching to deflate_slow. */
     let stale_chain: bool = (hashless != was_hashless) ||
         (level >= MIN_ROLL_LEVEL) != ((*s).level >= MIN_ROLL_LEVEL) ||
-        (HAVE_QUICK_STRATEGY && (*s).level == 1 && level != 1);
+        (HAVE_QUICK_STRATEGY && (*s).level == 1 && level != 1) ||
+        (func as usize != deflate_slow as *const () as usize && configuration_table[level as usize].func as usize == deflate_slow as *const () as usize);
 
     /* Rebuild the hash chains when fill_window is called. */
     if stale_chain && !hashless {
