@@ -27,21 +27,26 @@ unsafe extern "C" {
 
 #[cfg(feature = "dfltcc_env")]
 unsafe extern "C" fn dfltcc_init_env() {
-    let value: *const c_char;
+    let dfltcc_env_value: *const c_char;
+    let source_date_epoch: *const c_char;
 
     #[cfg(feature = "have_secure_getenv")]
     {
-        value = secure_getenv(c"DFLTCC".as_ptr());
+        dfltcc_env_value = secure_getenv(c"DFLTCC".as_ptr());
+        source_date_epoch = secure_getenv(c"SOURCE_DATE_EPOCH".as_ptr());
     }
     #[cfg(not(feature = "have_secure_getenv"))]
     {
-        value = getenv(c"DFLTCC".as_ptr());
+        dfltcc_env_value = getenv(c"DFLTCC".as_ptr());
+        source_date_epoch = getenv(c"SOURCE_DATE_EPOCH".as_ptr());
     }
 
-    if value.is_null() {
-        dfltcc_enabled = DFLTCC_ENABLED;
+    if !source_date_epoch.is_null() {
+        dfltcc_enabled = 0;
+    } else if !dfltcc_env_value.is_null() {
+        dfltcc_enabled = (CStr::from_ptr(dfltcc_env_value) != c"0") as c_int;
     } else {
-        dfltcc_enabled = (CStr::from_ptr(value) != c"0") as c_int;
+        dfltcc_enabled = DFLTCC_ENABLED;
     }
 }
 #[cfg(feature = "dfltcc_env")]
