@@ -196,7 +196,7 @@ unsafe fn gz_open(path: *const c_void, fd: c_int, mut mode: *const c_char) -> gz
     #[cfg(windows)]
     if fd == -2 {
         let n = wcstombs(null_mut(), path as *const u16, 0);
-        len = if n == usize::MAX { 0 } else { n };
+        len = if n == usize::MAX { 0 } else { n }; /* 0 if not representable in the current locale */
     } else {
         len = strlen(path as *const c_char);
     }
@@ -211,9 +211,7 @@ unsafe fn gz_open(path: *const c_void, fd: c_int, mut mode: *const c_char) -> gz
     }
     #[cfg(windows)]
     if fd == -2 {
-        if len != 0 {
-            wcstombs((*state).path, path as *const u16, len + 1);
-        } else {
+        if len == 0 || wcstombs((*state).path, path as *const u16, len + 1) != len {
             *(*state).path = 0;
         }
     } else {
