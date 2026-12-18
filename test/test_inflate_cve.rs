@@ -452,3 +452,31 @@ fn inflate_reset_keeps_validate() {
         assert_eq!(inflateEnd(&mut strm), Z_OK);
     }
 }
+
+/* Bits from inflatePrime() did not come from next_in, so inflate_fast() must not hand them back
+ * as input bytes. Otherwise next_in ends up before the start of the input buffer. */
+#[test]
+fn inflate_primed_bits_fast_path() {
+    unsafe {
+        let mut strm: z_stream = zeroed();
+        /* Guard bytes before the input catch a next_in that moved back. */
+        let (mut buf, mut dst): ([u8; 8 + 16], [u8; 1024]) = ([0; 8 + 16], [0; 1024]);
+        buf[..8].fill(0xff);
+        let input: *const u8 = buf.as_ptr().add(8);
+
+        assert_eq!(inflateInit2(&mut strm, -MAX_WBITS), Z_OK);
+        /* Fixed block with only an end-of-block code, then a last fixed block with only an
+         * end-of-block code, in 20 of the 32 primed bits. */
+        assert_eq!(inflatePrime(&mut strm, 16, 0x0c02), Z_OK);
+        assert_eq!(inflatePrime(&mut strm, 16, 0), Z_OK);
+        strm.next_in = input;
+        strm.avail_in = 16;
+        strm.next_out = dst.as_mut_ptr();
+        strm.avail_out = size_of_val(&dst) as u32;
+        assert_eq!(inflate(&mut strm, Z_NO_FLUSH), Z_STREAM_END);
+        assert!(strm.next_in >= input);
+        assert_eq!(strm.next_in.add(strm.avail_in as usize), input.add(16));
+        assert_eq!(strm.total_out, 0);
+        assert_eq!(inflateEnd(&mut strm), Z_OK);
+    }
+}
