@@ -20,7 +20,7 @@ macro_rules! inffast_tpl {
                 strm->avail_in >= INFLATE_FAST_MIN_HAVE
                 strm->avail_out >= INFLATE_FAST_MIN_LEFT
                 start >= strm->avail_out
-                state->bits < 8
+                state->bits <= 32
 
            On return, state->mode is one of:
 
@@ -359,8 +359,8 @@ macro_rules! inffast_tpl {
                 }
             }
 
-            /* return unused bytes (on entry, bits < 8, so in won't go too far back) */
-            len = (bits >> 3) as c_uint;
+            /* return unused bytes, but no more than this call loaded from next_in */
+            len = MIN!((bits >> 3) as c_uint, r#in.offset_from((*strm).next_in) as c_uint);
             r#in = r#in.wrapping_sub(len as usize);
             bits -= (len << 3) as bits_t;
             hold &= (1 << bits) - 1;
