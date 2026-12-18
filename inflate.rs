@@ -1741,9 +1741,8 @@ pub unsafe extern "C" fn inflateCopy(dest: *mut z_stream, source: *mut z_stream)
     (*copy).strm = dest;
     let codes = &raw const (*state).codes as usize;
     let copied = &raw mut (*copy).codes as *mut u8;
-    if (*state).lencode >= codes as *const code &&
-        (*state).lencode <= (codes as *const code).wrapping_add(ENOUGH - 1) {
-        (*copy).lencode = copied.wrapping_add(((*state).lencode as usize).wrapping_sub(codes)) as *const code;
+    if (*state).lencode as usize == codes {
+        (*copy).lencode = copied as *const code;
         (*copy).distcode = copied.wrapping_add(((*state).distcode as usize).wrapping_sub(codes)) as *const code;
     }
     (*copy).next = copied.wrapping_add(((*state).next as usize).wrapping_sub(codes)) as *mut code;
