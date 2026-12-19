@@ -13,6 +13,8 @@ use z::zlib::*;
 /* Several tests use the same file, and the tests run at the same time. */
 static files: Mutex<()> = Mutex::new(());
 
+const O_RDONLY: c_int = 0;
+const O_WRONLY: c_int = 1;
 const O_RDWR: c_int = 2;
 const SEEK_SET: c_int = 0;
 const SEEK_CUR: c_int = 1;
@@ -22,8 +24,14 @@ unsafe extern "C" {
     fn remove(path: *const c_char) -> c_int;
     fn close(fd: c_int) -> c_int;
     fn open(path: *const c_char, oflag: c_int, ...) -> c_int;
+    fn dup(fd: c_int) -> c_int;
+    fn dup2(fd: c_int, fd2: c_int) -> c_int;
     fn strstr(haystack: *const c_char, needle: *const c_char) -> *mut c_char;
 }
+
+const O_CREAT: c_int = if cfg!(windows) { 0x100 } else if cfg!(target_os = "linux") { 0x40 } else { 0x200 };
+const O_TRUNC: c_int = if cfg!(any(windows, target_os = "linux")) { 0x200 } else { 0x400 };
+const O_BINARY: c_int = if cfg!(windows) { 0x8000 } else { 0 };
 
 /* ========================================================================== */
 /* Helpers                                                                    */
@@ -1381,6 +1389,60 @@ fn printf_output_too_large() {
         let mut errnum: c_int = Z_OK;
         gzerror(file, &mut errnum);
         assert_eq!(errnum, Z_OK);
+        assert_eq!(gzclose(file), Z_OK);
+        remove(c"gzapi_err_printf.gz".as_ptr());
+    }
+}
+
+/* gzprintf() after failed writes, each followed by gzclearerr():
+ * - a failed write can leave unconsumed input in the second half of the input buffer;
+ * - later calls must not format past that buffer into compressed output not yet written,
+ *   so the file reads back without a CRC error. */
+#[test]
+fn printf_after_failed_write() {
+    let _guard = files.lock().unwrap_or_else(|e| e.into_inner());
+    unsafe {
+        let out: c_int = open(c"gzapi_err_printf.gz".as_ptr(), O_WRONLY | O_CREAT | O_TRUNC | O_BINARY, 0o600);
+        assert!(out >= 0);
+        let bad: c_int = open(c"gzapi_err_printf.gz".as_ptr(), O_RDONLY | O_BINARY); /* writes to it fail */
+        assert!(bad >= 0);
+        let fd: c_int = dup(out);
+        assert!(fd >= 0);
+        let mut file: gzFile = gzdopen(fd, c"wb0".as_ptr());
+        assert!(!file.is_null());
+        assert_eq!(gzbuffer(file, 131072), 0); /* a 64 KB half would fit in level 0's window */
+
+        assert_eq!(gzprintf(file, c"%*s".as_ptr(), 65536, c"".as_ptr()), 65536);
+        assert_eq!(gzflush(file, Z_SYNC_FLUSH), Z_OK); /* leaves the output buffer half full */
+        assert!(dup2(bad, fd) >= 0);
+        let mut failed: c_int = 0;
+        for _ in 0..3 {
+            if gzprintf(file, c"%*s".as_ptr(), 78643, c"".as_ptr()) < 0 {
+                failed += 1;
+            }
+            gzclearerr(file);
+        }
+        assert!(failed > 0);
+        assert!(dup2(out, fd) >= 0);
+        assert_eq!(gzprintf(file, c"x".as_ptr()), 1);
+        assert_eq!(gzclose(file), Z_OK);
+        close(bad);
+        close(out);
+
+        file = gzopen(c"gzapi_err_printf.gz".as_ptr(), c"rb".as_ptr());
+        assert!(!file.is_null());
+        let mut buf: [c_char; 4096] = [0; 4096];
+        let mut last: c_char = 0;
+        let mut len: c_int;
+        loop {
+            len = gzread(file, buf.as_mut_ptr() as *mut c_void, size_of_val(&buf) as u32);
+            if len <= 0 {
+                break;
+            }
+            last = buf[(len - 1) as usize];
+        }
+        assert_eq!(len, 0);
+        assert_eq!(last, b'x' as c_char);
         assert_eq!(gzclose(file), Z_OK);
         remove(c"gzapi_err_printf.gz".as_ptr());
     }
