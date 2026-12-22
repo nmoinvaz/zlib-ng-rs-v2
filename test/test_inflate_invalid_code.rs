@@ -42,9 +42,15 @@ unsafe fn inflate_invalid(stream: &[u8], literals: u32, used: u32) {
 
     err = inflate(&mut strm, Z_NO_FLUSH);
     assert_eq!(err, Z_DATA_ERROR);
-    assert_eq!(CStr::from_ptr(strm.msg), c"invalid literal/length code");
+    if cfg!(feature = "s390_dfltcc_inflate") {
+        /* DFLTCC sets its own error message and counts input only up to the last valid symbol */
+        assert!(!strm.msg.is_null());
+        assert!(strm.total_in as u32 <= used);
+    } else {
+        assert_eq!(CStr::from_ptr(strm.msg), c"invalid literal/length code");
+        assert_eq!(strm.total_in as u32, used);
+    }
     assert_eq!(strm.total_out as u32, literals);
-    assert_eq!(strm.total_in as u32, used);
     for i in 0..literals as usize {
         assert_eq!(out[i], b'a');
     }
