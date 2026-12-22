@@ -9,12 +9,26 @@ use crate::deflate::block_state::*;
 use crate::deflate::*;
 use crate::deflate_p::*;
 use crate::trees::*;
+use crate::zmemory::zng_memread_2;
 use crate::zutil::*;
 use core::ffi::{c_int, c_uchar, c_uint};
 
 #[inline]
 unsafe fn compare256_rle(src0: *const u8, src1: *const u8) -> u32 {
     if OPTIMAL_CMP == 8 { compare256_rle_8(src0, src1) } else { compare256_rle_64(src0, src1) }
+}
+
+/* Check whether the previous byte repeats at least STD_MIN_MATCH times.
+ * The caller supplies four readable bytes starting at the previous byte. */
+#[inline]
+unsafe fn is_run(scan: *const u8) -> bool {
+    if OPTIMAL_CMP == 8 {
+        *scan == *scan.add(1) && *scan.add(1) == *scan.add(2) && *scan.add(2) == *scan.add(3)
+    } else {
+        /* All three overlapping pairs match only when all four bytes are equal. */
+        let pair: u16 = zng_memread_2(scan);
+        pair == zng_memread_2(scan.add(1)) && pair == zng_memread_2(scan.add(2))
+    }
 }
 
 /* ===========================================================================
@@ -24,9 +38,7 @@ unsafe fn compare256_rle(src0: *const u8, src1: *const u8) -> u32 {
  */
 pub unsafe fn deflate_rle(s: *mut deflate_state, flush: c_int) -> block_state {
     let window: *mut c_uchar = (*s).window;
-    let mut scan: *mut c_uchar; /* scan goes up to strend for length of run */
     let mut bflush: c_int = 0;  /* set if current block must be flushed */
-    let mut match_len: u32 = 0;
     let mut lookahead: c_uint = (*s).lookahead;
     let mut strstart: c_uint = (*s).strstart;
 
@@ -49,26 +61,18 @@ pub unsafe fn deflate_rle(s: *mut deflate_state, flush: c_int) -> block_state {
             }
         }
 
-        /* See how many times the previous byte repeats */
-        if LIKELY(lookahead >= STD_MIN_MATCH && strstart > 0) {
-            scan = window.add(strstart as usize - 1);
-            if *scan == *scan.add(1) && *scan.add(1) == *scan.add(2) {
-                match_len = compare256_rle(scan, scan.add(3)) + 2;
-                match_len = MIN!(match_len, lookahead);
-            }
+        if LIKELY(lookahead >= STD_MIN_MATCH && strstart > 0) && UNLIKELY(is_run(window.add(strstart as usize - 1))) {
+            let scan: *const u8 = window.add(strstart as usize - 1);
+            /* Recheck the last known match so the 256-byte scan plus two stays within 3..258. */
+            let mut match_len: u32 = compare256_rle(scan, scan.add(3)) + 2;
+            match_len = MIN!(match_len, lookahead);
             Assert!(scan.add(match_len as usize) <= window.add((*s).window_size as usize).sub(1), c"wild scan");
-        }
-
-        /* Emit match if have run of STD_MIN_MATCH or longer, else emit literal */
-        if match_len >= STD_MIN_MATCH {
             Assert!(strstart <= u16::MAX as u32, c"strstart should fit in uint16_t");
             check_match(s, strstart, strstart - 1, match_len);
 
             bflush = zng_tr_tally_dist(s, 1, match_len - STD_MIN_MATCH);
-
             lookahead -= match_len;
             strstart += match_len;
-            match_len = 0;
         } else {
             /* No match, output a literal byte */
             bflush = zng_tr_tally_lit(s, *window.add(strstart as usize));
