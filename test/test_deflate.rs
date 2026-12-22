@@ -5,6 +5,7 @@ use std::ffi::{c_int, c_ulong, c_void};
 use std::mem::zeroed;
 use std::ptr::null_mut;
 use std::slice::from_raw_parts;
+use z::zbuild::z_uintmax_t;
 use z::zconf::{MAX_MEM_LEVEL, MAX_WBITS};
 use z::zlib::*;
 
@@ -138,6 +139,47 @@ fn reset_keep_drops_buffered_input() {
             assert_eq!(d_strm.total_out as usize, size_of_val(&second), "level {}", level);
             assert!(decoded[..second.len()] == second, "level {}", level);
             assert_eq!(inflateEnd(&mut d_strm), Z_OK);
+        }
+    }
+}
+
+/* Exercise the minimum and maximum RLE match lengths, with and without
+ * a sync flush between the first byte and its repeats. */
+#[test]
+fn run_boundaries() {
+    unsafe {
+        /* A three-byte run followed by a mismatch, then a run of zeros. */
+        const prefix: u32 = 4;
+        let mut input: [u8; prefix as usize + 517] = [0; prefix as usize + 517];
+        input[..4].copy_from_slice(b"AAAB");
+        let (mut compressed, mut decoded): ([u8; 1024], [u8; prefix as usize + 517]) = ([0; 1024], [0; prefix as usize + 517]);
+
+        for length in [1, 2, 3, 4, 5, 257, 258, 259, 260, 517] {
+            let size: u32 = prefix + length;
+            for split in [0, prefix + 1] {
+                let mut strm: z_stream = zeroed();
+                assert_eq!(deflateInit2(&mut strm, 6, Z_DEFLATED, MAX_WBITS, MAX_MEM_LEVEL, Z_RLE), Z_OK);
+                strm.next_in = input.as_ptr();
+                strm.next_out = compressed.as_mut_ptr();
+                strm.avail_out = size_of_val(&compressed) as u32;
+                if split != 0 {
+                    strm.avail_in = split;
+                    assert_eq!(deflate(&mut strm, Z_SYNC_FLUSH), Z_OK, "length {}, split {}", length, split);
+                }
+                strm.avail_in = size - split;
+                assert_eq!(deflate(&mut strm, Z_FINISH), Z_STREAM_END, "length {}, split {}", length, split);
+                let compressed_len: z_uintmax_t = strm.total_out as z_uintmax_t;
+                assert_eq!(deflateEnd(&mut strm), Z_OK);
+
+                /* A literal-only encoding needs at least one bit per byte. */
+                if length >= 257 {
+                    assert!(compressed_len * 8 < length as z_uintmax_t, "length {}, split {}", length, split);
+                }
+                let mut decoded_len: z_uintmax_t = size_of_val(&decoded) as z_uintmax_t;
+                assert_eq!(uncompress(decoded.as_mut_ptr(), &mut decoded_len, compressed.as_ptr(), compressed_len), Z_OK);
+                assert_eq!(decoded_len as u32, size, "length {}, split {}", length, split);
+                assert!(input[..size as usize] == decoded[..size as usize], "length {}, split {}", length, split);
+            }
         }
     }
 }
