@@ -431,7 +431,8 @@ macro_rules! crc32_pclmulqdq_tpl {
         ) {
             let (mut xmm_t0, mut xmm_t1, mut xmm_t2, mut xmm_t3): (__m128i, __m128i, __m128i, __m128i);
 
-            if !COPY && !cfg!(target_feature = "avx512vl") {
+            /* Without AVX-512VL only the variant that does not copy gains from Chorba */
+            if COPY && !cfg!(target_feature = "avx512vl") {
                 return;
             }
             while *len >= 512 + 64 + (16 * 8) {
