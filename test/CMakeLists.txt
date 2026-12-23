@@ -88,6 +88,7 @@ if(WITH_GTEST)
         test_inflate_invalid_code.rs
         test_inflate_mark.rs
         test_inflate_overlap.rs
+        test_inflate_window_padding.rs
         test_raw.rs
         test_small_window.rs
         )

@@ -67,6 +67,7 @@ mod test_inflate_long_codes;
 mod test_inflate_invalid_code;
 mod test_inflate_mark;
 mod test_inflate_overlap;
+mod test_inflate_window_padding;
 #[cfg(not(feature = "test_stock_zlib"))] /* expects a certain compressed block layout */
 mod test_inflate_sync;
 mod test_raw;
