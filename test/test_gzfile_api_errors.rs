@@ -22,9 +22,13 @@ const SEEK_END: c_int = 2;
 
 unsafe extern "C" {
     fn remove(path: *const c_char) -> c_int;
+    #[cfg_attr(windows, link_name = "_close")]
     fn close(fd: c_int) -> c_int;
+    #[cfg_attr(windows, link_name = "_open")]
     fn open(path: *const c_char, oflag: c_int, ...) -> c_int;
+    #[cfg_attr(windows, link_name = "_dup")]
     fn dup(fd: c_int) -> c_int;
+    #[cfg_attr(windows, link_name = "_dup2")]
     fn dup2(fd: c_int, fd2: c_int) -> c_int;
     fn strstr(haystack: *const c_char, needle: *const c_char) -> *mut c_char;
 }
