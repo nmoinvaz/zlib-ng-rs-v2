@@ -1,0 +1,73 @@
+name: Setup Rust
+description: Installs Rust and a CMake that can build it
+inputs:
+  target:
+    description: Rust target to add for cross builds
+  host:
+    description: Rust host to use instead of the default one of the machine
+  build-std:
+    description: Build the standard library, with these compiler flags if they are not just true
+  unstable:
+    description: Set to true for unstable compiler options, such as sanitizers
+  rust-version:
+    description: Version of Rust
+    default: 1.100.1
+  cmake-version:
+    description: Version of CMake
+    default: 4.5.1
+runs:
+  using: "composite"
+  steps:
+    - name: Install Rust
+      shell: bash
+      run: |
+        toolchain=${{ inputs.rust-version }}${{ inputs.host && format('-{0}', inputs.host) }}
+        for i in 1 2 3; do
+          rustup toolchain install $toolchain --profile minimal --no-self-update --force-non-host \
+            --component llvm-tools ${{ inputs.build-std && '--component rust-src' || (inputs.target && format('--target {0}', inputs.target)) }} && break
+          [ "$i" -lt 3 ] && sleep 15 || exit 1
+        done
+        echo "RUSTUP_TOOLCHAIN=$toolchain" >> $GITHUB_ENV
+
+    - name: Allow unstable options
+      if: inputs.unstable == 'true' || inputs.build-std
+      shell: bash
+      run: echo "RUSTC_BOOTSTRAP=1" >> $GITHUB_ENV
+
+    - name: Build the standard library
+      if: inputs.build-std
+      shell: bash
+      env:
+        RUSTFLAGS: ${{ inputs.build-std != 'true' && inputs.build-std || '' }}
+      run: |
+        mkdir -p "$RUNNER_TEMP/std/src"
+        cd "$RUNNER_TEMP/std"
+        printf '[package]\nname = "std-only"\nversion = "0.0.0"\nedition = "2024"\n[lib]\npath = "src/lib.rs"\n' > Cargo.toml
+        echo '#![no_std]' > src/lib.rs
+        target=${{ inputs.target }}
+        target=${target:-$(rustc -vV | sed -n 's/^host: //p')}
+        cargo build --release --target $target -Zbuild-std=std,panic_abort,panic_unwind,test,proc_macro
+        lib="$(rustc --print sysroot)/lib/rustlib/$target/lib"
+        [ ! -d "$lib" ] || mv "$lib" old
+        mkdir -p "$lib"
+        cp $(ls target/$target/release/deps/*.rlib | grep -v libstd_only-) "$lib"
+
+    - name: Install CMake
+      shell: bash
+      run: |
+        case $RUNNER_OS-$RUNNER_ARCH in
+          Linux-X64) name=linux-x86_64.tar.gz ;;
+          Linux-ARM64) name=linux-aarch64.tar.gz ;;
+          macOS-*) name=macos-universal.tar.gz ;;
+          Windows-X64) name=windows-x86_64.zip ;;
+          Windows-ARM64) name=windows-arm64.zip ;;
+        esac
+        cd "$RUNNER_TEMP"
+        name=cmake-${{ inputs.cmake-version }}-$name
+        curl -fsSL --retry 5 -O https://github.com/Kitware/CMake/releases/download/v${{ inputs.cmake-version }}/$name
+        case $name in
+          *.zip) 7z x -y $name > /dev/null ;;
+          *) tar xzf $name ;;
+        esac
+        bin=$(ls -d cmake-*/bin cmake-*/CMake.app/Contents/bin 2> /dev/null | head -1)
+        echo "$RUNNER_TEMP/$bin" >> $GITHUB_PATH

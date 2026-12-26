@@ -9,6 +9,15 @@ jobs:
       uses: actions/checkout@v7
       with:
         show-progress: 'false'
+        # The commit message names the C headers that fit
+        fetch-depth: 50
+
+    - name: Setup Rust
+      uses: ./.github/actions/setup_rust
+
+    - name: Get C headers
+      id: headers
+      uses: ./.github/actions/c_headers
 
     - name: Generate project files (zlib-ng)
       run: |
@@ -38,7 +47,7 @@ jobs:
           -DCMAKE_BUILD_TYPE=Release \
           -DPNG_TESTS=ON \
           -DPNG_STATIC=OFF \
-          -DZLIB_INCLUDE_DIR=.. \
+          -DZLIB_INCLUDE_DIR=${{ steps.headers.outputs.path }} \
           -DZLIB_LIBRARY=$PWD/../libz.a
       working-directory: libpng
       env:

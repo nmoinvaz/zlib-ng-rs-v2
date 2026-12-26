@@ -29,6 +29,9 @@ jobs:
       with:
         show-progress: 'false'
 
+    - name: Setup Rust
+      uses: ./.github/actions/setup_rust
+
     - name: Generate project files (native)
       run: |
         cmake -S . -B native \

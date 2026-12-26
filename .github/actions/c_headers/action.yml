@@ -1,0 +1,22 @@
+name: Get C headers
+description: Makes the C headers of zlib-ng, which C programs need to use this library
+inputs:
+  cmake-args:
+    description: Options that change the headers, such as a symbol prefix
+outputs:
+  path:
+    description: Folder with zlib.h and zconf.h
+    value: ${{ steps.make.outputs.path }}
+runs:
+  using: "composite"
+  steps:
+    - name: Make headers
+      id: make
+      shell: bash
+      run: |
+        commit=$(git log -1 --grep='^Upstream-Commit: ' --format='%(trailers:key=Upstream-Commit,valueonly,separator=)')
+        cd "$RUNNER_TEMP"
+        git clone -q --filter=blob:none --no-checkout https://github.com/zlib-ng/zlib-ng c-source
+        git -C c-source checkout -q "$commit"
+        cmake -S c-source -B c-headers ${{ inputs.cmake-args }} -DZLIB_COMPAT=ON -DBUILD_TESTING=OFF
+        echo "path=$RUNNER_TEMP/c-headers" >> $GITHUB_OUTPUT

@@ -16,7 +16,6 @@ jobs:
           - name: Ubuntu GCC Symbol Prefix
             os: ubuntu-24.04
             compiler: gcc-16
-            gcov-exec: gcov-16
             packages: gcc-16
             coverage: ubuntu_gcc_pigz_prefix
             cmake-args: -DZLIB_SYMBOL_PREFIX=zTest_
@@ -26,7 +25,6 @@ jobs:
             cache-key: clang17
             compiler: clang-17
             packages: clang-17 llvm-17 llvm-17-tools libclang-rt-17-dev
-            gcov-exec: llvm-cov-17 gcov
             coverage: ubuntu_clang_pigz
 
           - name: Ubuntu Clang No Optim
@@ -34,7 +32,6 @@ jobs:
             cache-key: clang17
             compiler: clang-17
             packages: clang-17 llvm-17 llvm-17-tools libclang-rt-17-dev
-            gcov-exec: llvm-cov-17 gcov
             coverage: ubuntu_clang_pigz_no_optim
             cmake-args: -DWITH_OPTIM=OFF
 
@@ -43,7 +40,6 @@ jobs:
             cache-key: clang17
             compiler: clang-17
             packages: clang-17 llvm-17 llvm-17-tools libclang-rt-17-dev
-            gcov-exec: llvm-cov-17 gcov
             coverage: ubuntu_clang_pigz_no_threads
             cmake-args: -DWITH_THREADS=OFF -DPIGZ_VERSION=v2.8
 
@@ -56,6 +52,8 @@ jobs:
       uses: actions/checkout@v7
       with:
         show-progress: 'false'
+        # The commit message names the C headers that fit
+        fetch-depth: 50
 
     - name: Checkout test corpora
       uses: actions/checkout@v7
@@ -94,6 +92,15 @@ jobs:
       if: runner.os == 'Linux' && matrix.packages && steps.restore-apt-cache.outputs.cache-hit != 'true'
       uses: ./.github/actions/update-apt-cache
 
+    - name: Setup Rust
+      uses: ./.github/actions/setup_rust
+
+    - name: Get C headers
+      id: headers
+      uses: ./.github/actions/c_headers
+      with:
+        cmake-args: ${{ matrix.cmake-args }}
+
     - name: Generate project files
       run: |
         cmake ${{ matrix.cmake-args }} \
@@ -106,6 +113,7 @@ jobs:
       working-directory: test/pigz
       env:
         CC: ${{ matrix.compiler }}
+        CFLAGS: -I${{ steps.headers.outputs.path }}
         LDFLAGS: ${{ matrix.ldflags }}
         CI: true
 
@@ -116,29 +124,26 @@ jobs:
     - name: Run test cases
       run: ctest --verbose -C Release --output-on-failure --max-width 120 -j ${{ matrix.parallel-jobs || '5' }}
       working-directory: test/pigz
+      env:
+        LLVM_PROFILE_FILE: ${{ github.workspace }}/coverage/%4m.profraw
 
     - name: Generate coverage report
       if: matrix.coverage
       run: |
-        python3 -u -m pip install gcovr
-        python3 -m gcovr -j 5 --gcov-ignore-parse-errors --verbose \
-          --exclude '(.*/|^)(_deps|benchmarks)/.*' \
-          --exclude-unreachable-branches \
-          --merge-mode-functions separate \
-          --merge-lines \
-          --gcov-executable "${{ matrix.gcov-exec || 'gcov' }}" \
-          --root . \
-          --xml --output ${{ matrix.coverage }}.xml
+        tools="$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | sed -n 's/^host: //p')/bin"
+        "$tools/llvm-profdata" merge -sparse -o coverage.profdata coverage
+        "$tools/llvm-cov" export -format=lcov -instr-profile coverage.profdata \
+          -ignore-filename-regex '(_deps|library)/' test/pigz/pigz > ${{ matrix.coverage }}.info
 
     - name: Upload job coverage report to coveralls
       uses: coverallsapp/github-action@v2
       env:
         COVERALLS_REPO_TOKEN: "${{ secrets.COVERALLS_REPO_TOKEN }}"
       if: |
-        matrix.codecov
+        matrix.coverage
         && (env.COVERALLS_REPO_TOKEN != '' || github.repository == 'zlib-ng/zlib-ng')
       with:
-        file: ${{ matrix.codecov }}.xml
+        file: ${{ matrix.coverage }}.info
         flag-name: "${{ matrix.name }}-${{ github.event_name }}"
         parallel: true
 
@@ -151,5 +156,5 @@ jobs:
           **/CMakeFiles/CMakeOutput.log
           **/CMakeFiles/CMakeError.log
           **/Testing/Temporary/*
-          ${{ matrix.coverage }}.xml
+          ${{ matrix.coverage }}.info
         retention-days: 30

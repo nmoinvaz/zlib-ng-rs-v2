@@ -17,6 +17,9 @@ jobs:
         repository: madler/zlib
         path: zlib
 
+    - name: Setup Rust
+      uses: ./.github/actions/setup_rust
+
     - name: Generate project files (zlib)
       run: cmake -S zlib -B zlib/build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF
 
@@ -47,6 +50,9 @@ jobs:
       uses: actions/checkout@v7
       with:
         show-progress: 'false'
+
+    - name: Setup Rust
+      uses: ./.github/actions/setup_rust
 
     - name: Generate project files (compat)
       run: cmake -S . -B compat -DZLIB_COMPAT=ON -DZLIB_ENABLE_TESTS=OFF -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DWITH_MAINTAINER_WARNINGS=ON
@@ -89,6 +95,9 @@ jobs:
       uses: actions/checkout@v7
       with:
         show-progress: 'false'
+
+    - name: Setup Rust
+      uses: ./.github/actions/setup_rust
 
     - name: Generate project files (zlib-ng)
       run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DBUILD_TESTING=OFF ${{ matrix.cmake-args }}

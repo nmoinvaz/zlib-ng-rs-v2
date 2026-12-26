@@ -21,7 +21,7 @@ jobs:
             compiler: gcc
             configure-args: --warn --sprefix=zTest_ --without-vpclmulqdq
             build-dir: ../build
-            build-src-dir: ../zlib-ng
+            build-src-dir: ../${{ github.event.repository.name }}
 
           - name: Ubuntu GCC Compat No Opt Reduced Mem
             os: ubuntu-latest
@@ -35,6 +35,7 @@ jobs:
 
           - name: Ubuntu GCC ARM SF
             os: ubuntu-24.04-arm
+            rust-target: arm-unknown-linux-gnueabi
             cache-key: armel
             compiler: arm-linux-gnueabi-gcc
             configure-args: --warn
@@ -43,6 +44,7 @@ jobs:
 
           - name: Ubuntu GCC ARM SF Compat No Opt No Gzfileops
             os: ubuntu-24.04-arm
+            rust-target: arm-unknown-linux-gnueabi
             cache-key: armel
             compiler: arm-linux-gnueabi-gcc
             configure-args: --warn --zlib-compat --without-optimizations --without-new-strategies --without-gzfileops
@@ -51,6 +53,7 @@ jobs:
 
           - name: Ubuntu GCC ARM HF
             os: ubuntu-24.04-arm
+            rust-target: arm-unknown-linux-gnueabihf
             cache-key: armhf
             compiler: arm-linux-gnueabihf-gcc
             configure-args: --warn
@@ -59,6 +62,7 @@ jobs:
 
           - name: Ubuntu GCC ARM HF No Neon No ARMv8
             os: ubuntu-24.04-arm
+            rust-target: arm-unknown-linux-gnueabihf
             cache-key: armhf
             compiler: arm-linux-gnueabihf-gcc
             configure-args: --warn --without-neon --without-armv8
@@ -67,6 +71,7 @@ jobs:
 
           - name: Ubuntu GCC ARM HF Compat No Opt
             os: ubuntu-24.04-arm
+            rust-target: arm-unknown-linux-gnueabihf
             cache-key: armhf
             compiler: arm-linux-gnueabihf-gcc
             configure-args: --warn --zlib-compat --without-optimizations --without-new-strategies
@@ -85,6 +90,8 @@ jobs:
 
           - name: Ubuntu GCC MIPS
             os: ubuntu-24.04
+            rust-target: mips-unknown-linux-gnu
+            build-std: true
             cache-key: mips
             compiler: mips-linux-gnu-gcc
             configure-args: --warn
@@ -93,6 +100,8 @@ jobs:
 
           - name: Ubuntu GCC MIPS64
             os: ubuntu-24.04
+            rust-target: mips64-unknown-linux-gnuabi64
+            build-std: true
             cache-key: mips64
             compiler: mips64-linux-gnuabi64-gcc
             configure-args: --warn
@@ -101,6 +110,7 @@ jobs:
 
           - name: Ubuntu GCC PPC
             os: ubuntu-latest
+            rust-target: powerpc-unknown-linux-gnu
             cache-key: powerpc
             compiler: powerpc-linux-gnu-gcc
             configure-args: --warn --static
@@ -111,6 +121,7 @@ jobs:
 
           - name: Ubuntu GCC PPC No Opt
             os: ubuntu-latest
+            rust-target: powerpc-unknown-linux-gnu
             cache-key: powerpc
             compiler: powerpc-linux-gnu-gcc
             configure-args: --warn --without-optimizations
@@ -119,16 +130,18 @@ jobs:
 
           - name: Ubuntu GCC PPC64
             os: ubuntu-latest
+            rust-target: powerpc64-unknown-linux-gnu
             cache-key: ppc64
             compiler: powerpc64-linux-gnu-gcc
             configure-args: --warn --static
-            chost: powerpc-linux-gnu
+            chost: powerpc64-linux-gnu
             packages: qemu-user gcc-powerpc64-linux-gnu libc-dev-ppc64-cross
             cflags: -static
             ldflags: -static
 
           - name: Ubuntu GCC PPC64LE
             os: ubuntu-latest
+            rust-target: powerpc64le-unknown-linux-gnu
             cache-key: ppc64el
             compiler: powerpc64le-linux-gnu-gcc
             configure-args: --warn
@@ -137,6 +150,7 @@ jobs:
 
           - name: Ubuntu GCC S390X
             os: ubuntu-latest
+            rust-target: s390x-unknown-linux-gnu
             cache-key: s390x
             compiler: s390x-linux-gnu-gcc
             configure-args: --warn --static
@@ -147,6 +161,7 @@ jobs:
 
           - name: Ubuntu GCC S390X No vectorized CRC32
             os: ubuntu-latest
+            rust-target: s390x-unknown-linux-gnu
             cache-key: s390x
             compiler: s390x-linux-gnu-gcc
             configure-args: --warn --static --without-s390-vx
@@ -157,6 +172,7 @@ jobs:
 
           - name: ${{ github.repository == 'zlib-ng/zlib-ng' && 'EL10' || 'Ubuntu' }} GCC S390X DFLTCC
             os: ${{ github.repository == 'zlib-ng/zlib-ng' && 'z15' || 'ubuntu-latest' }}
+            rust-target: s390x-unknown-linux-gnu
             cache-key: s390x
             compiler: ${{ github.repository == 'zlib-ng/zlib-ng' && 'gcc' || 's390x-linux-gnu-gcc' }}
             configure-args: --warn --static --with-dfltcc-deflate --with-dfltcc-inflate
@@ -167,6 +183,7 @@ jobs:
 
           - name: ${{ github.repository == 'zlib-ng/zlib-ng' && 'EL10' || 'Ubuntu' }} GCC S390X DFLTCC Compat
             os: ${{ github.repository == 'zlib-ng/zlib-ng' && 'z15' || 'ubuntu-latest' }}
+            rust-target: s390x-unknown-linux-gnu
             cache-key: s390x
             compiler: ${{ github.repository == 'zlib-ng/zlib-ng' && 'gcc' || 's390x-linux-gnu-gcc' }}
             configure-args: --warn --zlib-compat --static --with-dfltcc-deflate --with-dfltcc-inflate
@@ -177,6 +194,7 @@ jobs:
 
           - name: Ubuntu Emscripten WASM32
             os: ubuntu-latest
+            rust-target: wasm32-unknown-emscripten
             chost: wasm32
             configure-args: --warn --zlib-compat --static
             configure-prefix: emconfigure
@@ -208,6 +226,7 @@ jobs:
 
           - name: Ubuntu GCC RISCV64
             os: ubuntu-latest
+            rust-target: riscv64gc-unknown-linux-gnu
             cache-key: riscv64
             compiler: riscv64-linux-gnu-gcc
             configure-args: --warn
@@ -216,6 +235,7 @@ jobs:
 
           - name: Ubuntu GCC RISCV64 No RVV No ZBC
             os: ubuntu-latest
+            rust-target: riscv64gc-unknown-linux-gnu
             cache-key: riscv64
             compiler: riscv64-linux-gnu-gcc
             configure-args: --warn --without-rvv --without-zbc
@@ -224,6 +244,7 @@ jobs:
 
           - name: Ubuntu GCC RISCV64 Compat No Opt
             os: ubuntu-latest
+            rust-target: riscv64gc-unknown-linux-gnu
             cache-key: riscv64
             compiler: riscv64-linux-gnu-gcc
             configure-args: --warn --zlib-compat --without-optimizations --without-new-strategies
@@ -232,6 +253,7 @@ jobs:
 
           - name: Ubuntu GCC 14 LoongArch64
             os: ubuntu-latest
+            rust-target: loongarch64-unknown-linux-gnu
             cache-key: loong64
             compiler: loongarch64-linux-gnu-gcc-14
             configure-args: --warn --static
@@ -242,6 +264,7 @@ jobs:
 
           - name: Ubuntu GCC 14 LoongArch64 Compat No Opt
             os: ubuntu-latest
+            rust-target: loongarch64-unknown-linux-gnu
             cache-key: loong64
             compiler: loongarch64-linux-gnu-gcc-14
             configure-args: --warn --static --zlib-compat --without-optimizations --without-new-strategies
@@ -252,32 +275,38 @@ jobs:
 
           - name: Windows Clang ARM64
             os: windows-11-arm
+            rust-host: aarch64-pc-windows-gnullvm
             shell: msys2 {0}
             compiler: aarch64-w64-mingw32-clang
 
           - name: Windows Clang MinGW64
             os: windows-latest
+            rust-host: x86_64-pc-windows-gnullvm
             shell: msys2 {0}
             compiler: clang
 
           - name: Windows GCC MinGW32
             os: windows-latest
+            rust-host: i686-pc-windows-gnu
             shell: msys2 {0}
             compiler: i686-w64-mingw32-gcc
 
           - name: Windows GCC MinGW32 Compat
             os: windows-latest
+            rust-host: i686-pc-windows-gnu
             shell: msys2 {0}
             compiler: i686-w64-mingw32-gcc
             configure-args: --zlib-compat
 
           - name: Windows GCC MinGW64
             os: windows-latest
+            rust-host: x86_64-pc-windows-gnu
             shell: msys2 {0}
             compiler: x86_64-w64-mingw32-gcc
 
           - name: Windows GCC MinGW64 Compat
             os: windows-latest
+            rust-host: x86_64-pc-windows-gnu
             shell: msys2 {0}
             compiler: x86_64-w64-mingw32-gcc
             configure-args: --zlib-compat
@@ -293,6 +322,7 @@ jobs:
       uses: msys2/setup-msys2@v2
       with:
         update: true
+        path-type: inherit
         msystem: MINGW32
         suppress-deprecation-warnings: msystem-mingw32
         install: >-
@@ -306,6 +336,7 @@ jobs:
       uses: msys2/setup-msys2@v2
       with:
         update: true
+        path-type: inherit
         msystem: CLANG64
         install: >-
           pkg-config
@@ -318,6 +349,7 @@ jobs:
       uses: msys2/setup-msys2@v2
       with:
         update: true
+        path-type: inherit
         msystem: UCRT64
         install: >-
           pkg-config
@@ -330,6 +362,7 @@ jobs:
       uses: msys2/setup-msys2@v2
       with:
         update: true
+        path-type: inherit
         msystem: CLANGARM64
         install: >-
           pkg-config
@@ -372,6 +405,13 @@ jobs:
     - name: Install Emscripten
       if: contains(matrix.name, 'WASM32')
       uses: mymindstorm/setup-emsdk@v16
+
+    - name: Setup Rust
+      uses: ./.github/actions/setup_rust
+      with:
+        target: ${{ matrix.rust-target }}
+        host: ${{ matrix.rust-host }}
+        build-std: ${{ matrix.build-std }}
 
     - name: Generate project files
       run: |
