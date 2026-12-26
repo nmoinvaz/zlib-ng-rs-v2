@@ -32,6 +32,10 @@ jobs:
     name: CodeQL
     needs: osb
     uses: ./.github/workflows/codeql.yml
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
     secrets: inherit
 
   configure:
