@@ -11,22 +11,11 @@ elseif(EMSCRIPTEN)
 endif()
 
 if(NOT ARCH OR ARCH STREQUAL "")
-    # Compile detect-arch.c and read the architecture name from the binary
-    try_compile(
-        COMPILE_RESULT
-        ${CMAKE_CURRENT_BINARY_DIR}
-        ${CMAKE_CURRENT_LIST_DIR}/detect-arch.c
-        CMAKE_FLAGS CMAKE_OSX_ARCHITECTURES=${CMAKE_OSX_ARCHITECTURES}
-        COPY_FILE ${CMAKE_CURRENT_BINARY_DIR}/detect-arch.bin
-    )
-    if(COMPILE_RESULT)
-        # Find archfound tag, and extract the arch word into ARCH variable
-        file(STRINGS ${CMAKE_CURRENT_BINARY_DIR}/detect-arch.bin RAWOUTPUT REGEX "archfound [a-zA-Z0-9_]+")
-        string(REGEX REPLACE ".*archfound ([a-zA-Z0-9_]+).*" "\\1" ARCH "${RAWOUTPUT}")
-
-        # Find archversion tag, and extract the archversion word into ARCHVERSION variable
-        file(STRINGS ${CMAKE_CURRENT_BINARY_DIR}/detect-arch.bin RAWOUTPUT REGEX "archversion [0-9]+")
-        string(REGEX REPLACE ".*archversion ([0-9]+).*" "\\1" ARCHVERSION "${RAWOUTPUT}")
+    # The Rust compiler knows the architecture of its target
+    separate_arguments(flags UNIX_COMMAND "${CMAKE_Rust_FLAGS}")
+    execute_process(COMMAND ${CMAKE_Rust_COMPILER} ${flags} --print cfg OUTPUT_VARIABLE RAWOUTPUT)
+    if(RAWOUTPUT MATCHES "target_arch=\"([a-zA-Z0-9_]+)\"")
+        set(ARCH ${CMAKE_MATCH_1})
     endif()
 
     if(NOT ARCH)
