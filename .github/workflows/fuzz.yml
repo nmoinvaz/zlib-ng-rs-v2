@@ -33,9 +33,8 @@ jobs:
 
     - name: Build Fuzzers
       run: |
-        sudo apt-get update && sudo apt-get install -y libclang-rt-$(clang -dumpversion | cut -d. -f1)-dev
         # The flag -fsanitize=fuzzer would link a second address sanitizer
-        engine=$(find "$(clang -print-runtime-dir)" -name 'libclang_rt.fuzzer.a' -o -name 'libclang_rt.fuzzer-x86_64.a')
+        engine=$(find "$(clang -print-resource-dir)/lib" -name 'libclang_rt.fuzzer.a' -o -name 'libclang_rt.fuzzer-x86_64.a')
         export LIB_FUZZING_ENGINE="$engine -lstdc++ -lm"
         cmake -S . -B fuzz \
           -DCMAKE_BUILD_TYPE=Release \
