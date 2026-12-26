@@ -249,7 +249,10 @@ $(STATICLIB): $(SRCS) $(SRCDIR)/Cargo.toml
 
 $(SHAREDTARGET): $(SRCS) $(SRCDIR)/Cargo.toml
 ifneq ($(SHAREDTARGET),)
-	$(LDSHARED) $(CARGOFLAGS) --lib -- $(LDSHAREDFLAGS)
+ifneq ($(IMPORTLIB),)
+	printf 'LIBRARY "%s"\nEXPORTS\n' $@ > dllname.def
+endif
+	$(LDSHARED) $(CARGOFLAGS) --lib -- $(LDSHAREDFLAGS) $(if $(IMPORTLIB),-Clink-arg=$(abspath dllname.def))
 	cp `ls $(TARGET)/libz.so $(TARGET)/libz.dylib $(TARGET)/z.dll 2>/dev/null` $@
 ifneq ($(STRIP),)
 	$(STRIP) $@
@@ -368,7 +371,7 @@ clean:
 	rm -f *~ \
 	   example$(EXE) minigzip$(EXE) \
 	   infcover makefixed$(EXE) maketrees$(EXE) makecrct$(EXE) zran$(EXE) \
-	   $(STATICLIB) $(IMPORTLIB) $(SHAREDLIB) $(SHAREDLIBV) $(SHAREDLIBM) \
+	   $(STATICLIB) $(IMPORTLIB) dllname.def $(SHAREDLIB) $(SHAREDLIBV) $(SHAREDLIBM) \
 	   foo.gz so_locations \
 	   maketree
 	rm -f *.profraw *.profdata
