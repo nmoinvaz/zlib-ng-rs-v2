@@ -11,7 +11,7 @@ use z::arch_functions::*;
 
 /* Ensure that crc32 copy functions returns the correct crc and copies the data */
 unsafe fn crc32_copy_test(copyfunc: crc32_copy_func, params: &hash_test) {
-    let mut dstbuf: [u8; HASH_TEST_MAX_LENGTH] = [0; HASH_TEST_MAX_LENGTH];
+    let mut dstbuf: Vec<u8> = vec![0; HASH_TEST_MAX_LENGTH];
 
     assert!(params.len as usize <= HASH_TEST_MAX_LENGTH);
 
