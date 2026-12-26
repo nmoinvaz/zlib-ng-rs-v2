@@ -5,23 +5,14 @@
  * and BSF leaves destination undefined. */
 
 #[inline(always)]
-pub unsafe fn zng_ctz32(value: u32) -> u32 {
+pub fn zng_ctz32(value: u32) -> u32 {
     Assert!(value != 0, c"Invalid input value: 0");
-    /* tzcnt falls back to bsf on cpus without BMI1, and is equal or faster on all x86 cpus. */
-    #[cfg(all(target_env = "msvc", feature = "x86_features", target_arch = "x86"))]
-    return core::arch::x86::_tzcnt_u32(value);
-    #[cfg(all(target_env = "msvc", feature = "x86_features", target_arch = "x86_64"))]
-    return core::arch::x86_64::_tzcnt_u32(value);
-    #[cfg(not(all(target_env = "msvc", feature = "x86_features")))]
     value.trailing_zeros()
 }
 
 #[inline(always)]
-pub unsafe fn zng_ctz64(value: u64) -> u32 {
+pub fn zng_ctz64(value: u64) -> u32 {
     Assert!(value != 0, c"Invalid input value: 0");
-    /* tzcnt falls back to bsf on cpus without BMI1, and is equal or faster on all x86 cpus. */
-    #[cfg(all(target_env = "msvc", feature = "x86_features", target_arch = "x86_64"))]
-    return core::arch::x86_64::_tzcnt_u64(value) as u32;
     #[cfg(all(target_env = "msvc", not(target_pointer_width = "64")))]
     {
         /* De Bruijn CTZ for 64-bit values */
@@ -34,7 +25,7 @@ pub unsafe fn zng_ctz64(value: u64) -> u32 {
         let lsb: u64 = value & (!value).wrapping_add(1);
         return debruijn_ctz64[(lsb.wrapping_mul(0x045FBAC7992A70DA) >> 58) as usize] as u32;
     }
-    #[cfg(not(all(target_env = "msvc", any(not(target_pointer_width = "64"), all(feature = "x86_features", target_arch = "x86_64")))))]
+    #[cfg(not(all(target_env = "msvc", not(target_pointer_width = "64"))))]
     value.trailing_zeros()
 }
 
@@ -61,12 +52,12 @@ pub fn zng_clz64(value: u64) -> u32 {
  * using CTZ on little-endian and CLZ on big-endian to avoid a byte-swap. */
 #[allow(dead_code)]
 #[inline(always)]
-pub unsafe fn zng_first_diff_byte32(diff: u32) -> u32 {
+pub fn zng_first_diff_byte32(diff: u32) -> u32 {
     if cfg!(target_endian = "big") { zng_clz32(diff) / 8 } else { zng_ctz32(diff) / 8 }
 }
 
 #[inline(always)]
-pub unsafe fn zng_first_diff_byte64(diff: u64) -> u32 {
+pub fn zng_first_diff_byte64(diff: u64) -> u32 {
     if cfg!(target_endian = "big") { zng_clz64(diff) / 8 } else { zng_ctz64(diff) / 8 }
 }
 
