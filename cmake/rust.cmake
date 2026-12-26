@@ -6,7 +6,7 @@ string(APPEND CMAKE_Rust_FLAGS " -A warnings -C panic=abort")
 if(CMAKE_Rust_COMPILER_TARGET)
     string(APPEND CMAKE_Rust_FLAGS " --target=${CMAKE_Rust_COMPILER_TARGET}")
 endif()
-if(MSVC AND CMAKE_Rust_COMPILER_TARGET)
+if(MSVC)
     string(APPEND CMAKE_Rust_FLAGS " -C linker=\"${CMAKE_LINKER}\"")
 elseif(MINGW OR CMAKE_Rust_COMPILER_TARGET)
     string(APPEND CMAKE_Rust_FLAGS " -C linker=${CMAKE_C_COMPILER}")
@@ -16,6 +16,8 @@ elseif(MINGW OR CMAKE_Rust_COMPILER_TARGET)
 endif()
 
 set(CMAKE_Rust_USING_LINKER_LLD "-C link-arg=-fuse-ld=lld")
+# Programs at a fixed address do not link on 64-bit Windows and MIPS, so they get the default of the compiler.
+set(CMAKE_Rust_LINK_OPTIONS_NO_PIE "")
 
 # CMake 4.5 knows no soname for Rust, so it would leave out the version of the library.
 if(APPLE)
@@ -122,7 +124,9 @@ endmacro()
 # The programs and tests use the crate instead of one of the libraries. Tests need panics that unwind.
 macro(add_crate)
     add_library(zlibcrate OBJECT ${ZLIB_ROOT})
-    target_compile_options(zlibcrate PRIVATE "SHELL:-C panic=unwind")
+    if(BUILD_TESTING)
+        target_compile_options(zlibcrate PRIVATE "SHELL:-C panic=unwind")
+    endif()
     # The compiler names its temporary files after the library, so libraries with the same name take turns.
     foreach(library ${ARGN})
         if(TARGET ${library})
