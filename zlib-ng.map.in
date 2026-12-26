@@ -76,11 +76,6 @@ ZLIB_NG_2.0.0 {
     @ZLIB_SYMBOL_PREFIX@zng_zlibCompileFlags;
     @ZLIB_SYMBOL_PREFIX@zng_vstring;
   local:
-    @ZLIB_SYMBOL_PREFIX@zng_deflate_copyright;
-    @ZLIB_SYMBOL_PREFIX@zng_inflate_copyright;
-    @ZLIB_SYMBOL_PREFIX@zng_zcalloc;
-    @ZLIB_SYMBOL_PREFIX@zng_zcfree;
-    @ZLIB_SYMBOL_PREFIX@zng_z_errmsg;
     _*;
 };
 

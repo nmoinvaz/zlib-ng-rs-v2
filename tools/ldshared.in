@@ -1,0 +1,17 @@
+#!/bin/sh
+# Links the shared library with the symbol versions of the map, not with the plain list of the Rust compiler.
+# The compiler also wants all symbols of its list to exist, but the map has those of all options.
+strict=1
+for arg; do
+  shift
+  case $arg in
+    -Wl,--version-script=*) arg=-Wl,--version-script=@MAP@;;
+    -Wl,--no-undefined-version)
+      if test $strict -eq 1; then
+        strict=0
+        continue
+      fi;;
+  esac
+  set -- "$@" "$arg"
+done
+exec @CC@ "$@"

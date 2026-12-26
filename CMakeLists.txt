@@ -938,6 +938,15 @@ if(NOT DEFINED BUILD_SHARED_LIBS OR BUILD_SHARED_LIBS)
         set_target_properties(zlib-ng PROPERTIES SOVERSION 2)
     endif()
 
+    if(UNIX AND NOT APPLE AND NOT CYGWIN AND NOT EMSCRIPTEN)
+        set(MAP ${CMAKE_CURRENT_BINARY_DIR}/zlib${SUFFIX}.map)
+        set(CC ${CMAKE_C_COMPILER})
+        set(WIDE "#")
+        configure_file(${CMAKE_CURRENT_SOURCE_DIR}/zlib${SUFFIX}.map.in ${MAP} @ONLY)
+        configure_file(${CMAKE_CURRENT_SOURCE_DIR}/tools/ldshared.in ${CMAKE_CURRENT_BINARY_DIR}/ldshared @ONLY)
+        target_link_options(zlib-ng PRIVATE "SHELL:-C linker=${CMAKE_CURRENT_BINARY_DIR}/ldshared")
+    endif()
+
     if(NOT CYGWIN)
         # This property causes shared libraries on Linux to have the full version
         # encoded into their final filename.  We disable this on Cygwin because
