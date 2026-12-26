@@ -1,147 +1,48 @@
 name: Probe
 on: [push]
 jobs:
-  checkout:
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        v: [v1, v2, v3, v4]
-        include:
-          - v: v1
-            v1: true
-          - v: v2
-            v2: true
-          - v: v3
-            v3: true
-          - v: v4
-            v4: true
-    name: checkout ${{ matrix.v }}
-    steps:
-      - if: matrix.v1
-        uses: actions/checkout@v1
-      - if: matrix.v2
-        uses: actions/checkout@v2
-      - if: matrix.v3
-        uses: actions/checkout@v3
-      - if: matrix.v4
-        uses: actions/checkout@v4
-      - run: ls -a
-  cache2:
+  down4:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/cache@v2
-        with: {key: probe2, path: x}
-  cache3:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/cache@v3
-        with: {key: probe3, path: x}
-  cache4:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/cache@v4
-        with: {key: probe4, path: x}
-  upload4:
-    runs-on: ubuntu-latest
-    steps:
-      - run: echo x > x
+      - run: echo x > x4
       - uses: actions/upload-artifact@v4
-        with: {name: x, path: x}
+        with: {name: x4, path: x4}
       - uses: actions/download-artifact@v4
-  emsdk11:
+        with: {name: x4}
+      - run: ls -R
+  down5:
     runs-on: ubuntu-latest
     steps:
-      - uses: mymindstorm/setup-emsdk@v11
-      - run: emcc --version
-  emsdk12:
+      - run: echo x > x5
+      - uses: actions/upload-artifact@v5
+        with: {name: x5, path: x5}
+      - uses: actions/download-artifact@v5
+        with: {name: x5}
+      - run: ls -R
+  down6:
     runs-on: ubuntu-latest
     steps:
-      - uses: mymindstorm/setup-emsdk@v12
-      - run: emcc --version
-  emsdk14:
+      - run: echo x > x6
+      - uses: actions/upload-artifact@v6
+        with: {name: x6, path: x6}
+      - uses: actions/download-artifact@v6
+        with: {name: x6}
+      - run: ls -R
+  down7:
     runs-on: ubuntu-latest
     steps:
-      - uses: mymindstorm/setup-emsdk@v14
-      - run: emcc --version
-  codeql2:
+      - run: echo x > x7
+      - uses: actions/upload-artifact@v7
+        with: {name: x7, path: x7}
+      - uses: actions/download-artifact@v7
+        with: {name: x7}
+      - run: ls -R
+  down8:
     runs-on: ubuntu-latest
-    permissions: {security-events: write, contents: read, actions: read}
     steps:
-      - uses: actions/checkout@v4
-      - uses: github/codeql-action/init@v2
-        with: {languages: python}
-  codeql3:
-    runs-on: ubuntu-latest
-    permissions: {security-events: write, contents: read, actions: read}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: github/codeql-action/init@v3
-        with: {languages: python}
-  codeql4:
-    runs-on: ubuntu-latest
-    permissions: {security-events: write, contents: read, actions: read}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: github/codeql-action/init@v4
-        with: {languages: rust, build-mode: none}
-  packages:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-22.04, ubuntu-24.04, ubuntu-latest]
-    runs-on: ${{ matrix.os }}
-    name: packages ${{ matrix.os }}
-    steps:
-      - run: |
-          sudo dpkg --add-architecture i386
-          sudo apt-get update > /dev/null
-          for p in binutils-powerpc64-linux-gnu binutils-powerpc64le-linux-gnu clang-11 clang-15 clang-17 clang-18 clang-20 clang-6.0 crossbuild-essential-arm64 crossbuild-essential-mips64 crossbuild-essential-mips64r6 crossbuild-essential-ppc64el crossbuild-essential-riscv64 crossbuild-essential-s390x g++-14-loongarch64-linux-gnu g++-aarch64-linux-gnu g++-i686-linux-gnu g++-mingw-w64 g++-mingw-w64-i686 g++-mips64-linux-gnuabi64 g++-mipsisa64r6-linux-gnuabi64 g++-powerpc64-linux-gnu g++-powerpc64le-linux-gnu g++-riscv64-linux-gnu g++-s390x-linux-gnu g++-sparc64-linux-gnu gcc-14 gcc-14-loongarch64-linux-gnu gcc-16 gcc-aarch64-linux-gnu gcc-i686-linux-gnu gcc-mingw-w64 gcc-mingw-w64-i686 gcc-mips64-linux-gnuabi64 gcc-mipsisa64r6-linux-gnuabi64 gcc-powerpc64-linux-gnu gcc-powerpc64le-linux-gnu gcc-riscv64-linux-gnu gcc-s390x-linux-gnu gcc-sparc64-linux-gnu libc-dev-arm64-cross libc-dev-loong64-cross libc-dev-mips64-cross libc-dev-ppc64-cross libc-dev-ppc64el-cross libc-dev-s390x-cross libc-dev-sparc64-cross libc6-dev-arm64-cross libc6-dev-armhf-cross libc6-dev-i386-cross libc6-dev-mips-cross libc6-dev-mips64-cross libc6-dev-mips64r6-cross libc6-dev-powerpc-cross libc6-dev-ppc64el-cross libc6-dev-riscv64-cross libclang-rt-15-dev libclang-rt-17-dev libclang-rt-20-dev libgcc-11-dev-ppc64-cross libgcc-11-dev-ppc64el-cross libgcc-15-dev-ppc64-cross libgcc-15-dev-ppc64el-cross libgcc-s1:i386 libgd3 libgd3:i386 libgphoto2-6:i386 libodbc1 libodbc1:i386 libodbc2 libodbc2:i386 libodbccr2 libodbccr2:i386 libpcre2-8-0 libpcre2-8-0:i386 libsane:i386 libstdc++-11-dev-ppc64-cross libstdc++-11-dev-ppc64el-cross libstdc++-15-dev-ppc64-cross libstdc++-15-dev-ppc64el-cross libstdc++6:i386 libwine:i386 llvm-11 llvm-11-tools llvm-15 llvm-15-tools llvm-17 llvm-17-tools llvm-18 llvm-18-tools llvm-20 llvm-6.0 wine32 wine64  qemu qemu-user wine wine32 wine64 wine-stable clang-12 clang-13 clang-14 clang-16 clang-19 clang-21 clang-22 llvm-14 llvm-14-tools llvm-19 llvm-21 llvm-22 clang-tools gcc-9 gcc-10 gcc-11 gcc-12 gcc-13 gcc-15 gcc-multilib libc6-dev-i386 abigail-tools; do
-            v=$(apt-cache policy $p | sed -n 's/ *Candidate: //p'); echo "$p = ${v:-NONE}"
-          done
-          ls /usr/bin/clang* /usr/bin/gcc* /usr/bin/llvm-cov*
-  wine:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-22.04, ubuntu-24.04, ubuntu-latest]
-    runs-on: ${{ matrix.os }}
-    name: wine ${{ matrix.os }}
-    steps:
-      - run: |
-          sudo dpkg --add-architecture i386
-          sudo apt-get update > /dev/null
-          sudo apt-get install -y wine32:i386 wine64 wine gcc-mingw-w64 gcc-mingw-w64-i686
-          wineboot --init
-          echo 'int main(void) { return 0; }' > t.c
-          i686-w64-mingw32-gcc t.c -o t32.exe
-          x86_64-w64-mingw32-gcc t.c -o t64.exe
-          wine t32.exe && echo works 32
-          wine t64.exe && echo works 64
-  mac:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-latest, macos-15-intel, macos-26-intel, macos-26, macos-15, macos-14]
-    runs-on: ${{ matrix.os }}
-    name: mac ${{ matrix.os }}
-    steps:
-      - run: |
-          sw_vers; uname -m
-          ls /Applications | grep Xcode
-          ls $(brew --prefix)/bin | grep -E '^gcc' || true
-          for p in gcc@9 gcc@10 gcc@11 gcc@12 gcc@13 gcc@14; do brew info --json=v2 --formula $p | jq -r '.formulae[]|[.name,.disabled,.deprecated,(.bottle.stable.files|keys|join(" "))]|@tsv' || echo none $p; done
-  windows:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-2022, windows-latest, windows-2025]
-    runs-on: ${{ matrix.os }}
-    name: windows ${{ matrix.os }}
-    steps:
-      - shell: bash
-        run: |
-          which gcc clang clang-cl ninja make python cmake perl || true
-          gcc --version | head -1; clang --version | head -2
-          ls "/c/Program Files/Microsoft Visual Studio/" ; ls "/c/Program Files/Microsoft Visual Studio/"*/Enterprise/VC/Tools/MSVC
-          ls "/c/Program Files (x86)/Windows Kits/10/Lib"
+      - run: echo x > x8
+      - uses: actions/upload-artifact@v7
+        with: {name: x8, path: x8}
+      - uses: actions/download-artifact@v8
+        with: {name: x8}
+      - run: ls -R
