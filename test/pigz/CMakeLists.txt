@@ -136,6 +136,10 @@ endif()
 
 target_include_directories(${PROJECT_NAME} PRIVATE ${ZLIB_ROOT} ${CMAKE_CURRENT_BINARY_DIR}/zlib)
 target_link_libraries(${PROJECT_NAME} ${ZLIB_TARGET})
+if(WITH_CODE_COVERAGE)
+    # Nothing in C uses the runtime that writes the coverage of Rust
+    target_link_options(${PROJECT_NAME} PRIVATE -Wl,-u,$<$<PLATFORM_ID:Darwin>:_>__llvm_profile_runtime)
+endif()
 
 if(NOT SKIP_INSTALL_BINARIES AND NOT SKIP_INSTALL_ALL)
     install(TARGETS ${PROJECT_NAME} DESTINATION "bin")
