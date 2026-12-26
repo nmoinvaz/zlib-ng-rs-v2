@@ -1,0 +1,134 @@
+name: CI CMake
+on: [push, pull_request]
+jobs:
+  ci-cmake:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Ubuntu GCC No AVX2 UBSAN
+            os: ubuntu-latest
+            compiler: gcc
+            cxx-compiler: g++
+            cmake-args: -DWITH_AVX2=OFF -DCMAKE_Rust_FLAGS="-Coverflow-checks=on -Zub-checks=yes"
+            codecov: ubuntu_gcc_no_avx2
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v2
+      - name: Checkout test corpora
+        uses: actions/checkout@v2
+        # Don't test against all corpora with MinGW due to Wine being unable to run parallel jobs
+        # without connection timeout. Without parallel jobs test runs using Wine take close to an hour.
+        if: contains(matrix.name, 'MinGW') == false
+        with:
+          repository: zlib-ng/corpora
+          path: test/data/corpora
+      - name: Add repositories (Wine)
+        if: contains(matrix.packages, 'wine')
+        run: |
+          sudo dpkg --add-architecture i386
+      - name: Install packages (Ubuntu)
+        if: runner.os == 'Linux' && matrix.packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --allow-downgrades ${{ matrix.packages }}
+      - name: Install packages (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          choco install ninja ${{ matrix.packages }} --no-progress
+      - name: Install Windows 11 SDK (ARM)
+        shell: pwsh
+        if: contains(matrix.name, 'MSVC ARM ')
+        run: |
+          # Windows 11 SDK (10.0.22621.2428)
+          # https://developer.microsoft.com/en-us/windows/downloads/sdk-archive/index-legacy
+          Invoke-WebRequest -Method Get -Uri https://go.microsoft.com/fwlink/p/?LinkId=2250105 -OutFile sdksetup.exe -UseBasicParsing
+          Unblock-File sdksetup.exe
+          Start-Process -Wait sdksetup.exe -ArgumentList "/q", "/norestart", "/ceip off"
+      - name: Install packages (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew install ninja ${{ matrix.packages }}
+        env:
+          HOMEBREW_NO_INSTALL_CLEANUP: 1
+      - name: Initialize Wine
+        # Prevent parallel test jobs from initializing Wine at the same time
+        if: contains(matrix.packages, 'wine')
+        run: |
+          wineboot --init
+      - name: Setup Rust
+        uses: ./.github/actions/setup_rust
+        with:
+          target: ${{ matrix.rust-target }}
+          host: ${{ matrix.rust-host }}
+          build-std: ${{ matrix.build-std }}
+          unstable: ${{ contains(matrix.cmake-args, 'WITH_SANITIZER') || contains(matrix.cmake-args, '-Zub-checks') }}
+      - name: Setup Visual Studio environment
+        if: matrix.msvc-arch
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: ${{ matrix.msvc-arch }}
+          sdk: ${{ matrix.msvc-sdk }}
+      - name: Generate project files
+        # Shared libraries turned off for qemu ppc* and sparc & reduce code coverage sources
+        run: |
+          mkdir ${{ matrix.build-dir || '.not-used' }}
+          cd ${{ matrix.build-dir || '.' }}
+          cmake ${{ matrix.build-src-dir || '.' }} ${{ matrix.cmake-args }} -DCMAKE_BUILD_TYPE=${{ matrix.build-config || 'Release' }} -DBUILD_SHARED_LIBS=OFF -DWITH_FUZZERS=ON ${{ matrix.codecov && '-DWITH_CODE_COVERAGE=ON' }} -DWITH_MAINTAINER_WARNINGS=ON
+        env:
+          CC: ${{ matrix.compiler }}
+          CXX: ${{ matrix.cxx-compiler }}
+          CFLAGS: ${{ matrix.cflags }}
+          LDFLAGS: ${{ matrix.ldflags }}
+          CI: true
+      - name: Compile source code
+        run: |
+          cd ${{ matrix.build-dir || '.' }}
+          cmake --build . --config ${{ matrix.build-config || 'Release' }}
+      - name: Run test cases
+        # Don't run tests on Windows ARM
+        if: runner.os != 'Windows' || contains(matrix.name, 'ARM') == false
+        run: |
+          cd ${{ matrix.build-dir || '.' }}
+          ctest --verbose -C Release --output-on-failure --max-width 120 -j ${{ matrix.parallels-jobs || '6' }}
+        env:
+          ASAN_OPTIONS: ${{ matrix.asan-options || 'verbosity=0' }}:abort_on_error=1:halt_on_error=1
+          MSAN_OPTIONS: ${{ matrix.msan-options || 'verbosity=0' }}:abort_on_error=1:halt_on_error=1
+          TSAN_OPTIONS: ${{ matrix.tsan-options || 'verbosity=0' }}:abort_on_error=1:halt_on_error=1
+          LSAN_OPTIONS: ${{ matrix.lsan-options || 'verbosity=0' }}:abort_on_error=1:halt_on_error=1
+          UBSAN_OPTIONS: ${{ matrix.ubsan-options || 'verbosity=0' }}:print_stacktrace=1:abort_on_error=1:halt_on_error=1
+          LLVM_PROFILE_FILE: ${{ github.workspace }}/coverage/%4m.profraw
+      - name: Generate coverage report
+        if: matrix.codecov
+        shell: bash
+        run: |
+          tools="$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | sed -n 's/^host: //p')/bin"
+          "$tools/llvm-profdata" merge -sparse -o coverage.profdata coverage
+          "$tools/llvm-cov" export -format=lcov -instr-profile coverage.profdata \
+            -ignore-filename-regex '(_deps|benchmarks|library)/' \
+            $(ls ${{ matrix.build-dir || '.' }}/{example,minigzip,minideflate,infcover,switchlevels,gtest_zlib,*.exe} 2> /dev/null | sed 's/^/-object /') > coverage.info
+      - name: Upload coverage report
+        uses: codecov/codecov-action@v2
+        if: matrix.codecov && (env.CODECOV_TOKEN != '' || github.repository == 'zlib-ng/zlib-ng')
+        with:
+          token: ${{ secrets.CODECOV_TOKEN || 'e4fdf847-f541-4ab1-9d50-3d27e5913906' }}
+          flags: ${{ matrix.codecov }}
+          name: ${{ matrix.name }}
+          directory: ${{ matrix.build-src-dir || '.' }}
+          verbose: true
+          fail_ci_if_error: true
+        env:
+          CODECOV_TOKEN: "${{secrets.CODECOV_TOKEN}}"
+      - name: Upload build errors
+        uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: ${{ matrix.name }} (cmake)
+          path: |
+            **/CMakeFiles/CMakeOutput.log
+            **/CMakeFiles/CMakeError.log
+            **/Testing/Temporary/*
+            coverage.info
+          retention-days: 30

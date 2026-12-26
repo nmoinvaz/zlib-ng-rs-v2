@@ -1,0 +1,150 @@
+/* deflate_p.rs -- Private inline functions and macros shared with more than
+ *                one deflate method
+ *
+ * Copyright (C) 1995-2013 Jean-loup Gailly and Mark Adler
+ * For conditions of distribution and use, see copyright notice in zlib.rs
+ *
+ */
+
+use crate::deflate::*;
+use crate::trees_tbl::*;
+#[cfg(feature = "zlib_debug")]
+use crate::zutil::{STD_MAX_MATCH, STD_MIN_MATCH, z_error, z_verbose};
+use core::ffi::{c_int, c_uchar, c_uint};
+
+/* ===========================================================================
+ * Check that the match at match_start is indeed a match.
+ */
+#[cfg(feature = "zlib_debug")]
+#[inline]
+pub unsafe fn check_match(s: *mut deflate_state, mut start: Pos, mut r#match: Pos, mut length: c_int) {
+    /* check that the match length is valid*/
+    if length < STD_MIN_MATCH as c_int || length > STD_MAX_MATCH as c_int {
+        eprintln!(" start {}, match {}, length {}", start, r#match, length);
+        z_error(c"invalid match length");
+    }
+    /* check that the match isn't at the same position as the start string */
+    if r#match == start {
+        eprintln!(" start {}, match {}, length {}", start, r#match, length);
+        z_error(c"invalid match position");
+    }
+    /* check that the match is indeed a match */
+    if core::slice::from_raw_parts((*s).window.add(r#match as usize), length as usize) !=
+        core::slice::from_raw_parts((*s).window.add(start as usize), length as usize) {
+        let mut i: i32 = 0;
+        eprintln!(" start {}, match {}, length {}", start, r#match, length);
+        loop {
+            eprintln!("  {:03}: match [{:02x}] start [{:02x}]", i, *(*s).window.add(r#match as usize), *(*s).window.add(start as usize));
+            i += 1;
+            r#match += 1;
+            start += 1;
+            length -= 1;
+            if length == 0 {
+                break;
+            }
+        }
+        z_error(c"invalid match");
+    }
+    if z_verbose > 1 {
+        eprint!("\\[{},{}]", start - r#match, length);
+        while length != 0 {
+            eprint!("{}", *(*s).window.add(start as usize) as char);
+            start += 1;
+            length -= 1;
+        }
+    }
+}
+#[cfg(not(feature = "zlib_debug"))]
+#[inline]
+pub unsafe fn check_match(s: *mut deflate_state, start: Pos, r#match: Pos, length: c_int) {}
+
+/* ===========================================================================
+ * Save the match info and tally the frequency counts. Return true if
+ * the current block must be flushed.
+ */
+
+#[inline]
+pub unsafe fn zng_tr_tally_lit(s: *mut deflate_state, c: c_uchar) -> c_int {
+    /* c is the unmatched char */
+    let sym_next = (*s).sym_next;
+    (*s).sym_next += 1;
+    *(*s).sym_buf.add(sym_next as usize) = 0;
+    let sym_next = (*s).sym_next;
+    (*s).sym_next += 1;
+    *(*s).sym_buf.add(sym_next as usize) = 0;
+    let sym_next = (*s).sym_next;
+    (*s).sym_next += 1;
+    *(*s).sym_buf.add(sym_next as usize) = c;
+    (*s).dyn_ltree[c as usize].fc.freq += 1;
+    Tracevv!("{}", c as char);
+    Assert!(c as c_uint <= STD_MAX_MATCH - STD_MIN_MATCH, c"zng_tr_tally: bad literal");
+    ((*s).sym_next == (*s).sym_end) as c_int
+}
+
+#[inline]
+pub unsafe fn zng_tr_tally_dist(
+    s: *mut deflate_state,
+    mut dist: u32, /* distance of matched string */
+    len: u32,      /* match length-STD_MIN_MATCH */
+) -> c_int {
+    let sym_next = (*s).sym_next;
+    (*s).sym_next += 1;
+    *(*s).sym_buf.add(sym_next as usize) = dist as c_uchar;
+    let sym_next = (*s).sym_next;
+    (*s).sym_next += 1;
+    *(*s).sym_buf.add(sym_next as usize) = (dist >> 8) as c_uchar;
+    let sym_next = (*s).sym_next;
+    (*s).sym_next += 1;
+    *(*s).sym_buf.add(sym_next as usize) = len as c_uchar;
+    (*s).matches += 1;
+    dist = dist.wrapping_sub(1);
+    Assert!(
+        dist < MAX_DIST!(s) && (d_code!(dist) as u16) < D_CODES as u16,
+        c"zng_tr_tally: bad match"
+    );
+
+    (*s).dyn_ltree[zng_length_code[len as usize] as usize + LITERALS + 1].fc.freq += 1;
+    (*s).dyn_dtree[d_code!(dist) as usize].fc.freq += 1;
+    ((*s).sym_next == (*s).sym_end) as c_int
+}
+
+/* ===========================================================================
+ * Flush the current block, with given end-of-file flag.
+ * IN assertion: strstart is set to the end of the current match.
+ */
+macro_rules! FLUSH_BLOCK_ONLY {
+    ($s:expr, $last:expr) => {
+        zng_tr_flush_block(
+            $s,
+            if (*$s).block_start >= 0 {
+                (*$s).window.add((*$s).block_start as usize)
+            } else {
+                core::ptr::null_mut()
+            },
+            ((*$s).strstart as core::ffi::c_int - (*$s).block_start) as u32,
+            $last as core::ffi::c_int,
+        );
+        (*$s).block_start = (*$s).strstart as core::ffi::c_int;
+        flush_pending((*$s).strm);
+    };
+}
+pub(crate) use FLUSH_BLOCK_ONLY;
+
+/* Same but force premature exit if necessary. */
+macro_rules! FLUSH_BLOCK {
+    ($s:expr, $last:expr) => {
+        FLUSH_BLOCK_ONLY!($s, $last);
+        if (*(*$s).strm).avail_out == 0 {
+            return if $last { finish_started } else { need_more };
+        }
+    };
+}
+pub(crate) use FLUSH_BLOCK;
+
+/* Maximum stored block length in deflate format (not including header). */
+pub const MAX_STORED: c_uint = 65535;
+
+/* Compression function. Returns the block state after the call. */
+pub type compress_func = unsafe fn(s: *mut deflate_state, flush: c_int) -> block_state;
+/* Match function. Returns the longest match. */
+pub type match_func = unsafe fn(s: *mut deflate_state, cur_match: Pos) -> u32;

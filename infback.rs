@@ -1,0 +1,560 @@
+/* infback.rs -- inflate using a call-back interface
+ * Copyright (C) 1995-2016 Mark Adler
+ * For conditions of distribution and use, see copyright notice in zlib.rs
+ */
+
+/*
+   This code is largely copied from inflate.rs.  Normally either infback.o or
+   inflate.o would be linked into an application--not both.  The interface
+   with inffast.rs is retained so that optimized assembler-coded versions of
+   inflate_fast() can be used with either inflate.rs or infback.rs.
+ */
+
+use crate::functable::*;
+use crate::inffast::*;
+use crate::inflate::{inflate_mode::*, *};
+use crate::inflate_p::*;
+use crate::inftrees::{codetype::*, *};
+use crate::zutil::*;
+use core::ffi::{c_char, c_int, c_uchar, c_uint, c_ulong, c_void};
+use core::ptr::{copy_nonoverlapping, null, null_mut};
+
+/*
+   strm provides memory allocation functions in zalloc and zfree, or
+   NULL to use the library memory allocation functions.
+
+   windowBits is in the range 8..15, and window is a user-supplied
+   window and output buffer that is 2**windowBits bytes.
+ */
+#[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("inflateBackInit_")))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_inflateBackInit_")))]
+pub unsafe extern "C" fn inflateBackInit_(
+    strm: *mut z_stream,
+    windowBits: i32,
+    window: *mut u8,
+    version: *const c_char,
+    stream_size: i32,
+) -> i32 {
+    let state: *mut inflate_state;
+
+    if version.is_null() || *version != *crate::PREFIX2!(VERSION).as_ptr() ||
+        stream_size != size_of::<z_stream>() as c_int {
+        return Z_VERSION_ERROR;
+    }
+    if strm.is_null() || window.is_null() ||
+        windowBits < 8 || windowBits > 15 {
+        return Z_STREAM_ERROR;
+    }
+    (*strm).msg = null(); /* in case we return an error */
+    if (*strm).zalloc.is_none() {
+        (*strm).zalloc = Some(zng_calloc);
+        (*strm).opaque = null_mut();
+    }
+    if (*strm).zfree.is_none() {
+        (*strm).zfree = Some(zng_cfree);
+    }
+    state = ZALLOC_STATE!(strm, 1, size_of::<inflate_state>()) as *mut inflate_state;
+    if state.is_null() {
+        return Z_MEM_ERROR;
+    }
+    Tracev!("inflate: allocated\n");
+    (*strm).state = state as *mut internal_state;
+    (*state).dmax = 32768;
+    (*state).wbits = windowBits as c_uint;
+    (*state).wsize = 1 << windowBits;
+    (*state).window = window;
+    (*state).wnext = 0;
+    (*state).whave = 0;
+    (*state).chunksize = (functable.get().chunksize)();
+    Z_OK
+}
+
+/*
+   strm provides the memory allocation functions and window buffer on input,
+   and provides information on the unused input on return.  For Z_DATA_ERROR
+   returns, strm will also provide an error message.
+
+   in() and out() are the call-back input and output functions.  When
+   inflateBack() needs more input, it calls in().  When inflateBack() has
+   filled the window with output, or when it completes with data in the
+   window, it calls out() to write out the data.  The application must not
+   change the provided input until in() is called again or inflateBack()
+   returns.  The application must not change the window/output buffer until
+   inflateBack() returns.
+
+   in() and out() are called with a descriptor parameter provided in the
+   inflateBack() call.  This parameter can be a structure that provides the
+   information required to do the read or write, as well as accumulated
+   information on the input and output such as totals and check values.
+
+   in() should return zero on failure.  out() should return non-zero on
+   failure.  If either in() or out() fails, than inflateBack() returns a
+   Z_BUF_ERROR.  strm->next_in can be checked for NULL to see whether it
+   was in() or out() that caused in the error.  Otherwise, inflateBack()
+   returns Z_STREAM_END on success, Z_DATA_ERROR for an deflate format
+   error, or Z_MEM_ERROR if it could not allocate memory for the state.
+   inflateBack() can also return Z_STREAM_ERROR if the input parameters
+   are not correct, i.e. strm is NULL or the state was not initialized.
+ */
+#[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("inflateBack")))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_inflateBack")))]
+pub unsafe extern "C" fn inflateBack(
+    strm: *mut z_stream,
+    r#in: in_func,
+    in_desc: *mut c_void,
+    out: out_func,
+    out_desc: *mut c_void,
+) -> i32 {
+    let state: *mut inflate_state;
+    let mut next: *const c_uchar; /* next input */
+    let mut put: *mut c_uchar;  /* next output */
+    let mut have: c_uint;       /* available input */
+    let mut left: c_uint;       /* available output */
+    let mut hold: u32;          /* bit buffer */
+    let mut bits: c_uint;       /* bits in bit buffer */
+    let mut copy: c_uint;       /* number of stored or match bytes to copy */
+    let mut from: *mut c_uchar; /* where to copy match bytes from */
+    let mut here: code;         /* current decoding table entry */
+    let mut last: code;         /* parent table entry */
+    let mut len: c_uint;        /* length to copy for repeats, bits to drop */
+    let mut ret: i32;           /* return code */
+    static order: [u16; 19] = /* permutation of code lengths */
+        [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15];
+
+    state_macros!(strm, state, next, put, have, left, hold, bits);
+    bit_macros!($, hold, bits);
+
+    /* Check that the strm exists and that the state was initialized */
+    if strm.is_null() || (*strm).state.is_null() {
+        return Z_STREAM_ERROR;
+    }
+    state = (*strm).state as *mut inflate_state;
+
+    /* Reset the state */
+    (*strm).msg = null();
+    (*state).mode = TYPE;
+    (*state).last = 0;
+    (*state).whave = 0;
+    next = (*strm).next_in;
+    have = if !next.is_null() { (*strm).avail_in } else { 0 };
+    hold = 0;
+    bits = 0;
+    put = (*state).window;
+    left = (*state).wsize;
+
+    /* Inflate until end of block marked as last */
+    'inf_leave: loop {
+        /*
+           Private macros for inflateBack()
+           Look in inflate_p.rs for macros shared with inflate()
+        */
+
+        /* Assure that some input is available.  If input is requested, but denied,
+           then return a Z_BUF_ERROR from inflateBack(). */
+        macro_rules! PULL {
+            () => {
+                if have == 0 {
+                    have = r#in.unwrap()(in_desc, &raw mut next);
+                    if have == 0 {
+                        next = null_mut();
+                        ret = Z_BUF_ERROR;
+                        break 'inf_leave;
+                    }
+                }
+            };
+        }
+
+        /* Get a byte of input into the bit accumulator, or return from inflateBack()
+           with an error if there is no input available. */
+        macro_rules! PULLBYTE {
+            () => {
+                PULL!();
+                have -= 1;
+                hold += (*next as u32) << bits;
+                next = next.add(1);
+                bits += 8;
+            };
+        }
+
+        /* Assure that some output space is available, by writing out the window
+           if it's full.  If the write fails, return from inflateBack() with a
+           Z_BUF_ERROR. */
+        macro_rules! ROOM {
+            () => {
+                if left == 0 {
+                    put = (*state).window;
+                    left = (*state).wsize;
+                    (*state).whave = left;
+                    if out.unwrap()(out_desc, put, left) != 0 {
+                        ret = Z_BUF_ERROR;
+                        break 'inf_leave;
+                    }
+                }
+            };
+        }
+
+        match (*state).mode {
+            TYPE => {
+                /* determine and dispatch block type */
+                if (*state).last != 0 {
+                    BYTEBITS!();
+                    (*state).mode = DONE;
+                    continue;
+                }
+                NEEDBITS!(3);
+                (*state).last = BITS!(1) as c_int;
+                DROPBITS!(1);
+                match BITS!(2) {
+                    0 => { /* stored block */
+                        Tracev!("inflate:     stored block{}\n", if (*state).last != 0 { " (last)" } else { "" });
+                        (*state).mode = STORED;
+                    }
+                    1 => { /* fixed block */
+                        fixedtables(state);
+                        Tracev!("inflate:     fixed codes block{}\n", if (*state).last != 0 { " (last)" } else { "" });
+                        (*state).mode = LEN; /* decode codes */
+                    }
+                    2 => { /* dynamic block */
+                        Tracev!("inflate:     dynamic codes block{}\n", if (*state).last != 0 { " (last)" } else { "" });
+                        (*state).mode = TABLE;
+                    }
+                    _ => {
+                        SET_BAD!(state, strm, c"invalid block type");
+                    }
+                }
+                DROPBITS!(2);
+            }
+
+            STORED => {
+                /* get and verify stored block length */
+                BYTEBITS!(); /* go to byte boundary */
+                NEEDBITS!(32);
+                if (hold & 0xffff) != ((hold >> 16) ^ 0xffff) {
+                    SET_BAD!(state, strm, c"invalid stored block lengths");
+                    continue;
+                }
+                (*state).length = hold as u16 as u32;
+                Tracev!("inflate:       stored length {}\n", (*state).length);
+                INITBITS!();
+
+                /* copy stored block from input to output */
+                while (*state).length != 0 {
+                    copy = (*state).length;
+                    PULL!();
+                    ROOM!();
+                    copy = MIN!(copy, have);
+                    copy = MIN!(copy, left);
+                    copy_nonoverlapping(next, put, copy as usize);
+                    have -= copy;
+                    next = next.add(copy as usize);
+                    left -= copy;
+                    put = put.add(copy as usize);
+                    (*state).length -= copy;
+                }
+                Tracev!("inflate:       stored end\n");
+                (*state).mode = TYPE;
+            }
+
+            TABLE => {
+                /* get dynamic table entries descriptor */
+                NEEDBITS!(14);
+                (*state).nlen = BITS!(5) + 257;
+                DROPBITS!(5);
+                (*state).ndist = BITS!(5) + 1;
+                DROPBITS!(5);
+                (*state).ncode = BITS!(4) + 4;
+                DROPBITS!(4);
+                if cfg!(not(feature = "pkzip_bug_workaround")) && ((*state).nlen > 286 || (*state).ndist > 30) {
+                    SET_BAD!(state, strm, c"too many length or distance symbols");
+                    continue;
+                }
+                Tracev!("inflate:       table sizes ok\n");
+                (*state).have = 0;
+
+                /* get code length code lengths (not a typo) */
+                while (*state).have < (*state).ncode {
+                    NEEDBITS!(3);
+                    (*state).lens[order[(*state).have as usize] as usize] = BITS!(3) as u16;
+                    (*state).have += 1;
+                    DROPBITS!(3);
+                }
+                while (*state).have < 19 {
+                    (*state).lens[order[(*state).have as usize] as usize] = 0;
+                    (*state).have += 1;
+                }
+                (*state).next = &raw mut (*state).codes as *mut code;
+                (*state).lencode = (*state).next;
+                (*state).lenbits = 7;
+                ret = zng_inflate_table(CODES, &raw mut (*state).lens as *mut u16, 19, &raw mut (*state).next,
+                                    &raw mut (*state).lenbits, &raw mut (*state).work as *mut u16);
+                if ret != 0 {
+                    SET_BAD!(state, strm, c"invalid code lengths set");
+                    continue;
+                }
+                Tracev!("inflate:       code lengths ok\n");
+                (*state).have = 0;
+
+                /* get length and distance code code lengths */
+                while (*state).have < (*state).nlen + (*state).ndist {
+                    loop {
+                        here = *(*state).lencode.add(BITS!((*state).lenbits) as usize);
+                        if here.bits as c_uint <= bits {
+                            break;
+                        }
+                        PULLBYTE!();
+                    }
+                    if here.val < 16 {
+                        DROPBITS!(here.bits);
+                        (*state).lens[(*state).have as usize] = here.val;
+                        (*state).have += 1;
+                    } else {
+                        if here.val == 16 {
+                            NEEDBITS!(here.bits + 2);
+                            DROPBITS!(here.bits);
+                            if (*state).have == 0 {
+                                SET_BAD!(state, strm, c"invalid bit length repeat");
+                                break;
+                            }
+                            len = (*state).lens[(*state).have as usize - 1] as c_uint;
+                            copy = 3 + BITS!(2);
+                            DROPBITS!(2);
+                        } else if here.val == 17 {
+                            NEEDBITS!(here.bits + 3);
+                            DROPBITS!(here.bits);
+                            len = 0;
+                            copy = 3 + BITS!(3);
+                            DROPBITS!(3);
+                        } else {
+                            NEEDBITS!(here.bits + 7);
+                            DROPBITS!(here.bits);
+                            len = 0;
+                            copy = 11 + BITS!(7);
+                            DROPBITS!(7);
+                        }
+                        if (*state).have + copy > (*state).nlen + (*state).ndist {
+                            SET_BAD!(state, strm, c"invalid bit length repeat");
+                            break;
+                        }
+                        while copy != 0 {
+                            copy -= 1;
+                            (*state).lens[(*state).have as usize] = len as u16;
+                            (*state).have += 1;
+                        }
+                    }
+                }
+
+                /* handle error breaks in while */
+                if (*state).mode == BAD {
+                    continue;
+                }
+
+                /* check for end-of-block code (better have one) */
+                if (*state).lens[256] == 0 {
+                    SET_BAD!(state, strm, c"invalid code -- missing end-of-block");
+                    continue;
+                }
+
+                /* build code tables -- note: do not change the lenbits or distbits
+                   values here (9 and 6) without reading the comments in inftrees.rs
+                   concerning the ENOUGH constants, which depend on those values */
+                (*state).next = &raw mut (*state).codes as *mut code;
+                (*state).lencode = (*state).next;
+                (*state).lenbits = 9;
+                ret = zng_inflate_table(LENS, &raw mut (*state).lens as *mut u16, (*state).nlen, &raw mut (*state).next,
+                                    &raw mut (*state).lenbits, &raw mut (*state).work as *mut u16);
+                if ret != 0 {
+                    SET_BAD!(state, strm, c"invalid literal/lengths set");
+                    continue;
+                }
+                (*state).distcode = (*state).next;
+                (*state).distbits = 6;
+                ret = zng_inflate_table(DISTS, (&raw mut (*state).lens as *mut u16).add((*state).nlen as usize), (*state).ndist,
+                                    &raw mut (*state).next, &raw mut (*state).distbits, &raw mut (*state).work as *mut u16);
+                if ret != 0 {
+                    SET_BAD!(state, strm, c"invalid distances set");
+                    continue;
+                }
+                Tracev!("inflate:       codes ok\n");
+                (*state).mode = LEN;
+            }
+
+            LEN => {
+                /* use inflate_fast() if we have enough input and output */
+                if have >= INFLATE_FAST_MIN_HAVE &&
+                    left >= INFLATE_FAST_MIN_LEFT {
+                    RESTORE_BACK!();
+                    if (*state).whave < (*state).wsize {
+                        (*state).whave = (*state).wsize - left;
+                    }
+                    zng_inflate_fast_back(strm, (*state).wsize as c_ulong);
+                    LOAD_BACK!();
+                    continue;
+                }
+
+                /* get a literal, length, or end-of-block code */
+                loop {
+                    here = *(*state).lencode.add(BITS!((*state).lenbits) as usize);
+                    if here.bits as c_uint <= bits {
+                        break;
+                    }
+                    PULLBYTE!();
+                }
+                if here.op != 0 && (here.op & 0xf0) == 0 {
+                    last = here;
+                    loop {
+                        here = *(*state).lencode.add(last.val as usize +
+                                                     (BITS!(last.bits + last.op) >> last.bits) as usize);
+                        if last.bits as c_uint + here.bits as c_uint <= bits {
+                            break;
+                        }
+                        PULLBYTE!();
+                    }
+                    DROPBITS!(last.bits);
+                }
+                DROPBITS!(here.bits);
+                (*state).length = here.val as c_uint;
+
+                /* process literal */
+                if here.op == 0 {
+                    Tracecv!(here.val >= 0x20 && here.val < 0x7f, "inflate:         literal '{}'\n", here.val as u8 as char);
+                    Tracecv!(here.val < 0x20 || here.val >= 0x7f, "inflate:         literal 0x{:02x}\n", here.val);
+                    ROOM!();
+                    *put = (*state).length as c_uchar;
+                    put = put.add(1);
+                    left -= 1;
+                    (*state).mode = LEN;
+                    continue;
+                }
+
+                /* process end of block */
+                if here.op & 32 != 0 {
+                    Tracevv!("inflate:         end of block\n");
+                    (*state).mode = TYPE;
+                    continue;
+                }
+
+                /* invalid code */
+                if here.op & 64 != 0 {
+                    SET_BAD!(state, strm, c"invalid literal/length code");
+                    continue;
+                }
+
+                /* length code -- get extra bits, if any */
+                (*state).extra = here.op as c_uint & 15;
+                if (*state).extra != 0 {
+                    NEEDBITS!((*state).extra);
+                    (*state).length += BITS!((*state).extra);
+                    DROPBITS!((*state).extra);
+                }
+                Tracevv!("inflate:         length {}\n", (*state).length);
+
+                /* get distance code */
+                loop {
+                    here = *(*state).distcode.add(BITS!((*state).distbits) as usize);
+                    if here.bits as c_uint <= bits {
+                        break;
+                    }
+                    PULLBYTE!();
+                }
+                if (here.op & 0xf0) == 0 {
+                    last = here;
+                    loop {
+                        here = *(*state).distcode.add(last.val as usize +
+                                                      (BITS!(last.bits + last.op) >> last.bits) as usize);
+                        if last.bits as c_uint + here.bits as c_uint <= bits {
+                            break;
+                        }
+                        PULLBYTE!();
+                    }
+                    DROPBITS!(last.bits);
+                }
+                DROPBITS!(here.bits);
+                if here.op & 64 != 0 {
+                    SET_BAD!(state, strm, c"invalid distance code");
+                    continue;
+                }
+                (*state).offset = here.val as c_uint;
+                (*state).extra = here.op as c_uint & 15;
+
+                /* get distance extra bits, if any */
+                if (*state).extra != 0 {
+                    NEEDBITS!((*state).extra);
+                    (*state).offset += BITS!((*state).extra);
+                    DROPBITS!((*state).extra);
+                }
+                #[cfg(feature = "inflate_strict")]
+                if (*state).offset > (*state).wsize - (if (*state).whave < (*state).wsize { left } else { 0 }) {
+                    SET_BAD!(state, strm, c"invalid distance too far back");
+                    continue;
+                }
+                Tracevv!("inflate:         distance {}\n", (*state).offset);
+
+                /* copy match from window to output */
+                loop {
+                    ROOM!();
+                    copy = (*state).wsize.wrapping_sub((*state).offset);
+                    if copy < left {
+                        from = put.wrapping_add(copy as usize);
+                        copy = left - copy;
+                    } else {
+                        from = put.wrapping_sub((*state).offset as usize);
+                        copy = left;
+                    }
+                    copy = MIN!(copy, (*state).length);
+                    (*state).length -= copy;
+                    left -= copy;
+                    loop {
+                        *put = *from;
+                        put = put.add(1);
+                        from = from.add(1);
+                        copy -= 1;
+                        if copy == 0 {
+                            break;
+                        }
+                    }
+                    if (*state).length == 0 {
+                        break;
+                    }
+                }
+            }
+
+            DONE => {
+                /* inflate stream terminated properly -- write leftover output */
+                ret = Z_STREAM_END;
+                if left < (*state).wsize {
+                    if out.unwrap()(out_desc, (*state).window, (*state).wsize - left) != 0 {
+                        ret = Z_BUF_ERROR;
+                    }
+                }
+                break 'inf_leave;
+            }
+
+            BAD => {
+                ret = Z_DATA_ERROR;
+                break 'inf_leave;
+            }
+
+            _ => { /* can't happen, but makes compilers happy */
+                ret = Z_STREAM_ERROR;
+                break 'inf_leave;
+            }
+        }
+    }
+
+    /* Return unused input */
+    (*strm).next_in = next;
+    (*strm).avail_in = have;
+    ret
+}
+
+#[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("inflateBackEnd")))]
+#[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_inflateBackEnd")))]
+pub unsafe extern "C" fn inflateBackEnd(strm: *mut z_stream) -> i32 {
+    if strm.is_null() || (*strm).state.is_null() || (*strm).zfree.is_none() {
+        return Z_STREAM_ERROR;
+    }
+    ZFREE_STATE!(strm, (*strm).state);
+    (*strm).state = null_mut();
+    Tracev!("inflate: end\n");
+    Z_OK
+}

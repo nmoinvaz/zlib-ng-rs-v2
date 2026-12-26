@@ -1,0 +1,182 @@
+//! Rust translation of zlib. This is an altered version of zlib, not the original software.
+//! See the copyright notice in zlib.rs.
+
+#[macro_use]
+mod zlib_name_mangling;
+#[doc(hidden)]
+#[macro_use]
+pub mod zbuild;
+#[macro_use]
+pub mod zutil;
+
+#[macro_use]
+mod adler32_p;
+mod adler32;
+#[cfg(feature = "x86_avx2_adler32")]
+#[path = "arch/x86/adler32_avx2.rs"]
+mod adler32_avx2;
+#[cfg(feature = "x86_avx512_adler32")]
+#[path = "arch/x86/adler32_avx512.rs"]
+mod adler32_avx512;
+#[cfg(feature = "x86_avx512vnni_adler32")]
+#[path = "arch/x86/adler32_avx512_vnni.rs"]
+mod adler32_avx512_vnni;
+#[cfg(feature = "arm_neon_adler32")]
+#[path = "arch/arm/adler32_neon.rs"]
+mod adler32_neon;
+#[cfg(feature = "power8_vsx_adler32")]
+#[path = "arch/power/adler32_power8.rs"]
+mod adler32_power8;
+#[cfg(feature = "x86_sse41_adler32")]
+#[path = "arch/x86/adler32_sse41.rs"]
+mod adler32_sse41;
+#[cfg(feature = "x86_ssse3_adler32")]
+#[path = "arch/x86/adler32_ssse3.rs"]
+mod adler32_ssse3;
+#[cfg(feature = "ppc_vmx_adler32")]
+#[path = "arch/power/adler32_vmx.rs"]
+mod adler32_vmx;
+#[cfg(feature = "arm_features")]
+#[path = "arch/arm/arm_features.rs"]
+mod arm_features;
+mod chunkset;
+#[cfg(feature = "x86_avx_chunkset")]
+#[path = "arch/x86/chunkset_avx.rs"]
+mod chunkset_avx;
+#[cfg(feature = "arm_neon_chunkset")]
+#[path = "arch/arm/chunkset_neon.rs"]
+mod chunkset_neon;
+#[cfg(feature = "power8_vsx_chunkset")]
+#[path = "arch/power/chunkset_power8.rs"]
+mod chunkset_power8;
+#[cfg(feature = "x86_sse2_chunkset")]
+#[path = "arch/x86/chunkset_sse2.rs"]
+mod chunkset_sse2;
+mod chunkset_tpl;
+mod compare256;
+#[cfg(all(feature = "x86_avx2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
+#[path = "arch/x86/compare256_avx2.rs"]
+mod compare256_avx2;
+#[cfg(all(feature = "x86_sse2", any(feature = "have_builtin_ctz", target_env = "msvc")))]
+#[path = "arch/x86/compare256_sse2.rs"]
+mod compare256_sse2;
+mod compress;
+#[doc(hidden)]
+pub mod cpu_features;
+mod crc32;
+mod crc32_comb;
+mod crc32_comb_tbl;
+pub mod crc32_fold;
+#[doc(hidden)]
+pub mod crc32_p;
+mod crc32_tbl;
+#[cfg(feature = "arm_acle_crc_hash")]
+#[path = "arch/arm/crc32_acle.rs"]
+mod crc32_acle;
+#[cfg(feature = "power8_vsx_crc32")]
+#[path = "arch/power/crc32_constants.rs"]
+mod crc32_constants;
+#[cfg(feature = "power8_vsx_crc32")]
+#[path = "arch/power/crc32_power8.rs"]
+mod crc32_power8;
+#[cfg(feature = "s390_crc32_vx")]
+#[path = "arch/s390/crc32-vx.rs"]
+mod crc32_vx;
+#[cfg(feature = "x86_pclmulqdq_crc")]
+#[path = "arch/x86/crc32_fold_pclmulqdq.rs"]
+mod crc32_fold_pclmulqdq;
+#[cfg(feature = "x86_vpclmulqdq_crc")]
+#[path = "arch/x86/crc32_fold_vpclmulqdq.rs"]
+mod crc32_fold_vpclmulqdq;
+#[doc(hidden)]
+pub mod deflate;
+mod deflate_fast;
+mod deflate_huff;
+#[cfg(not(feature = "no_medium_strategy"))]
+mod deflate_medium;
+mod deflate_p;
+#[cfg(not(feature = "no_quick_strategy"))]
+mod deflate_quick;
+mod deflate_rle;
+mod deflate_slow;
+mod deflate_stored;
+#[cfg(any(feature = "s390_dfltcc_deflate", feature = "s390_dfltcc_inflate"))]
+#[path = "arch/s390/dfltcc_common.rs"]
+mod dfltcc_common;
+#[cfg(feature = "s390_dfltcc_deflate")]
+#[path = "arch/s390/dfltcc_deflate.rs"]
+mod dfltcc_deflate;
+#[cfg(any(feature = "s390_dfltcc_deflate", feature = "s390_dfltcc_inflate"))]
+#[path = "arch/s390/dfltcc_detail.rs"]
+mod dfltcc_detail;
+#[cfg(feature = "s390_dfltcc_inflate")]
+#[path = "arch/s390/dfltcc_inflate.rs"]
+mod dfltcc_inflate;
+mod fallback_builtins;
+mod functable;
+#[cfg(feature = "with_gzfileop")]
+mod gzguts;
+#[cfg(feature = "with_gzfileop")]
+mod gzlib;
+#[cfg(feature = "with_gzfileop")]
+mod gzread;
+#[cfg(feature = "with_gzfileop")]
+mod gzwrite;
+mod infback;
+mod inffast;
+mod inffixed_tbl;
+#[doc(hidden)]
+pub mod inflate;
+mod inflate_p;
+#[doc(hidden)]
+pub mod inftrees;
+mod insert_string;
+mod insert_string_roll;
+#[cfg(feature = "arm_acle_crc_hash")]
+#[path = "arch/arm/insert_string_acle.rs"]
+mod insert_string_acle;
+#[cfg(feature = "x86_sse42_crc_hash")]
+#[path = "arch/x86/insert_string_sse42.rs"]
+mod insert_string_sse42;
+mod insert_string_tpl;
+mod match_tpl;
+#[cfg(any(feature = "ppc_features", feature = "power_features"))]
+#[path = "arch/power/power_features.rs"]
+mod power_features;
+#[cfg(feature = "power8_vsx_crc32")]
+#[path = "arch/power/fallback_builtins.rs"]
+mod power_builtins;
+#[cfg(feature = "s390_features")]
+#[path = "arch/s390/s390_features.rs"]
+mod s390_features;
+mod slide_hash;
+#[cfg(feature = "x86_avx2")]
+#[path = "arch/x86/slide_hash_avx2.rs"]
+mod slide_hash_avx2;
+#[cfg(all(any(target_arch = "arm", target_arch = "aarch64"), target_feature = "neon", feature = "arm_neon_slidehash"))]
+#[path = "arch/arm/slide_hash_neon.rs"]
+mod slide_hash_neon;
+#[cfg(feature = "power8_vsx_slidehash")]
+#[path = "arch/power/slide_hash_power8.rs"]
+mod slide_hash_power8;
+#[cfg(feature = "x86_sse2")]
+#[path = "arch/x86/slide_hash_sse2.rs"]
+mod slide_hash_sse2;
+#[cfg(feature = "ppc_vmx_slidehash")]
+#[path = "arch/power/slide_hash_vmx.rs"]
+mod slide_hash_vmx;
+#[cfg(any(feature = "ppc_vmx_slidehash", feature = "power8_vsx_slidehash"))]
+#[path = "arch/power/slide_ppc_tpl.rs"]
+mod slide_ppc_tpl;
+#[doc(hidden)]
+pub mod trees;
+mod trees_emit;
+mod trees_tbl;
+mod uncompr;
+#[cfg(feature = "x86_features")]
+#[path = "arch/x86/x86_features.rs"]
+mod x86_features;
+pub mod zconf;
+pub mod zlib;
+#[doc(hidden)]
+pub mod zutil_p;

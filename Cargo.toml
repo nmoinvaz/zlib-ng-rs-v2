@@ -1,0 +1,205 @@
+[package]
+name = "zlib"
+version = "1.2.11+zlib-ng"
+edition = "2024"
+license = "Zlib"
+description = "Rust translation of the zlib general purpose compression library"
+publish = false
+autobins = false
+autoexamples = false
+
+[lib]
+name = "z"
+path = "lib.rs"
+crate-type = ["rlib", "staticlib"]
+test = false
+doctest = false
+
+[[bin]]
+name = "example"
+path = "test/example.rs"
+test = false
+required-features = ["with_gzfileop"]
+
+[[bin]]
+name = "minigzip"
+path = "test/minigzip.rs"
+test = false
+required-features = ["with_gzfileop"]
+
+[[bin]]
+name = "minideflate"
+path = "test/minideflate.rs"
+test = false
+
+[[bin]]
+name = "infcover"
+path = "test/infcover.rs"
+test = false
+
+[[bin]]
+name = "switchlevels"
+path = "test/switchlevels.rs"
+test = false
+
+[[bin]]
+name = "fuzzer_checksum"
+path = "test/fuzz/fuzzer_checksum.rs"
+test = false
+required-features = ["with_fuzzers", "with_gzfileop"]
+
+[[bin]]
+name = "fuzzer_compress"
+path = "test/fuzz/fuzzer_compress.rs"
+test = false
+required-features = ["with_fuzzers", "with_gzfileop"]
+
+[[bin]]
+name = "fuzzer_example_small"
+path = "test/fuzz/fuzzer_example_small.rs"
+test = false
+required-features = ["with_fuzzers", "with_gzfileop"]
+
+[[bin]]
+name = "fuzzer_example_large"
+path = "test/fuzz/fuzzer_example_large.rs"
+test = false
+required-features = ["with_fuzzers", "with_gzfileop"]
+
+[[bin]]
+name = "fuzzer_example_flush"
+path = "test/fuzz/fuzzer_example_flush.rs"
+test = false
+required-features = ["with_fuzzers", "with_gzfileop"]
+
+[[bin]]
+name = "fuzzer_example_dict"
+path = "test/fuzz/fuzzer_example_dict.rs"
+test = false
+required-features = ["with_fuzzers", "with_gzfileop"]
+
+[[bin]]
+name = "fuzzer_minigzip"
+path = "test/fuzz/fuzzer_minigzip.rs"
+test = false
+required-features = ["with_fuzzers", "with_gzfileop"]
+
+[[bin]]
+name = "makefixed"
+path = "tools/makefixed.rs"
+test = false
+
+[[bin]]
+name = "maketrees"
+path = "tools/maketrees.rs"
+test = false
+
+[[bin]]
+name = "makecrct"
+path = "tools/makecrct.rs"
+test = false
+
+[[test]]
+name = "gtest_zlib"
+path = "test/test_main.rs"
+required-features = ["with_gzfileop"]
+
+[[bench]]
+name = "benchmark_zlib"
+path = "test/benchmarks/benchmark_main.rs"
+harness = false
+
+# Each feature is the C macro of the same name in upper case.
+[features]
+_largefile64_source = []
+arm_acle_crc_hash = []
+arm_auxv_has_crc32 = []
+arm_auxv_has_neon = []
+arm_features = []
+arm_neon_adler32 = []
+arm_neon_chunkset = []
+arm_neon_hasld4 = []
+arm_neon_slidehash = []
+arm_nocheck_acle = []
+arm_nocheck_neon = []
+build_alt = []
+dump_bl_tree = ["zlib_debug"]
+have_builtin_ctz = []
+have_builtin_ctzll = []
+have_posix_memalign = []
+inflate_allow_invalid_distance_toofar_arrr = []
+inflate_strict = []
+lib_fuzzing_engine = []
+no_fseeko = []
+no_gzcompress = []
+no_gzip = []
+no_medium_strategy = []
+no_quick_strategy = []
+no_strerror = []
+no_unaligned = []
+not_tweak_compiler = []
+pkzip_bug_workaround = []
+power8 = []
+power8_vsx_adler32 = []
+power8_vsx_chunkset = []
+power8_vsx_crc32 = []
+power8_vsx_slidehash = []
+power_features = []
+ppc_features = []
+ppc_vmx_adler32 = []
+ppc_vmx_slidehash = []
+s390_crc32_vx = []
+s390_dfltcc_deflate = []
+s390_dfltcc_inflate = []
+s390_features = []
+slow = []
+unroll_more = []
+use_mmap = []
+with_benchmark_apps = []
+with_fuzzers = []
+with_gzfileop = []
+with_reduced_mem = []
+x86_avx2 = []
+x86_avx2_adler32 = []
+x86_avx512 = []
+x86_avx512_adler32 = []
+x86_avx512vnni = []
+x86_avx512vnni_adler32 = []
+x86_avx_chunkset = []
+x86_features = []
+x86_mask_intrin = []
+x86_nocheck_sse2 = []
+x86_nocheck_tzcnt = []
+x86_pclmulqdq_crc = []
+x86_sse2 = []
+x86_sse2_chunkset = []
+x86_sse41_adler32 = []
+x86_sse42_crc_hash = []
+x86_sse42_crc_intrin = []
+x86_ssse3 = []
+x86_ssse3_adler32 = []
+x86_vpclmulqdq_crc = []
+zlib_compat = []
+zlib_debug = []
+zlib_symbol_prefix = []
+
+[profile.dev]
+panic = "abort"
+
+[profile.release]
+opt-level = 2
+panic = "abort"
+
+# The sources keep the names and the shape of the C sources.
+[lints.rust]
+dead_code = "allow"
+non_camel_case_types = "allow"
+non_snake_case = "allow"
+non_upper_case_globals = "allow"
+unsafe_op_in_unsafe_fn = "allow"
+unused_assignments = "allow"
+unused_macros = "allow"
+unused_variables = "allow"
+
+[lints.clippy]
+all = "allow"
