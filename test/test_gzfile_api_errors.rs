@@ -29,9 +29,12 @@ unsafe extern "C" {
     fn strstr(haystack: *const c_char, needle: *const c_char) -> *mut c_char;
 }
 
-const O_CREAT: c_int = if cfg!(windows) { 0x100 } else if cfg!(target_os = "linux") { 0x40 } else { 0x200 };
-const O_TRUNC: c_int = if cfg!(any(windows, target_os = "linux")) { 0x200 } else { 0x400 };
-const O_BINARY: c_int = if cfg!(windows) { 0x8000 } else { 0 };
+const MIPS: bool = cfg!(any(target_arch = "mips", target_arch = "mips32r6", target_arch = "mips64", target_arch = "mips64r6"));
+const SPARC: bool = cfg!(any(target_arch = "sparc", target_arch = "sparc64"));
+const LINUX: bool = cfg!(any(target_os = "linux", target_os = "emscripten")) && !SPARC;
+const O_CREAT: c_int = if cfg!(windows) || MIPS { 0x100 } else if LINUX { 0x40 } else { 0x200 };
+const O_TRUNC: c_int = if cfg!(windows) || LINUX { 0x200 } else { 0x400 };
+const O_BINARY: c_int = if cfg!(windows) { 0x8000 } else if cfg!(target_os = "cygwin") { 0x10000 } else { 0 };
 
 /* ========================================================================== */
 /* Helpers                                                                    */
