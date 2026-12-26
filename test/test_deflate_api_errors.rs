@@ -194,11 +194,9 @@ fn compress2_empty_source_small_output() {
  * - the bound is always at least as large as the source. */
 #[test]
 fn compress_bound_sanity() {
-    unsafe {
-        let source_sizes: [z_uintmax_t; 6] = [0, 1, 8, 64, 1024, 65536];
-        for index in 0..source_sizes.len() {
-            assert!(compressBound(source_sizes[index] as _) as z_uintmax_t >= source_sizes[index]);
-        }
+    let source_sizes: [z_uintmax_t; 6] = [0, 1, 8, 64, 1024, 65536];
+    for index in 0..source_sizes.len() {
+        assert!(compressBound(source_sizes[index] as _) as z_uintmax_t >= source_sizes[index]);
     }
 }
 
@@ -211,16 +209,14 @@ fn compress_bound_sanity() {
  * long, the native one a size_t. */
 #[test]
 fn compress_bound_saturates_for_huge_source() {
-    unsafe {
-        #[cfg(feature = "zlib_compat")]
-        let huge: c_ulong = c_ulong::MAX;
-        #[cfg(not(feature = "zlib_compat"))]
-        let huge: usize = usize::MAX;
-        assert!(compressBound(huge as _) as z_uintmax_t >= huge as z_uintmax_t);
+    #[cfg(feature = "zlib_compat")]
+    let huge: c_ulong = c_ulong::MAX;
+    #[cfg(not(feature = "zlib_compat"))]
+    let huge: usize = usize::MAX;
+    assert!(compressBound(huge as _) as z_uintmax_t >= huge as z_uintmax_t);
 
-        let half: z_uintmax_t = huge as z_uintmax_t / 2;
-        assert!(compressBound(half as _) as z_uintmax_t >= half);
-    }
+    let half: z_uintmax_t = huge as z_uintmax_t / 2;
+    assert!(compressBound(half as _) as z_uintmax_t >= half);
 }
 
 /* ========================================================================== */

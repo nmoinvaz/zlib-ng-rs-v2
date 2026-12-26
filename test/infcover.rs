@@ -492,7 +492,7 @@ unsafe extern "C" fn pull(desc: *mut c_void, buf: *mut *const c_uchar) -> c_uint
     }
 }
 
-unsafe extern "C" fn push(desc: *mut c_void, buf: *mut c_uchar, len: c_uint) -> c_int {
+extern "C" fn push(desc: *mut c_void, buf: *mut c_uchar, len: c_uint) -> c_int {
     !desc.is_null() as c_int    /* force error if desc not null */
 }
 

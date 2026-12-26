@@ -82,7 +82,7 @@ unsafe extern "C" fn pull_once(desc: *mut c_void, buf: *mut *const u8) -> u32 {
     avail
 }
 
-unsafe extern "C" fn push_none(_desc: *mut c_void, _buf: *mut u8, _len: u32) -> i32 {
+extern "C" fn push_none(_desc: *mut c_void, _buf: *mut u8, _len: u32) -> i32 {
     0
 }
 
