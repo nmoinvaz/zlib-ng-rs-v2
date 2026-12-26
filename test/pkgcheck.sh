@@ -139,8 +139,8 @@ list_package() {
     *.so.*) dynamic=-D;;
     esac
     echo "== $lib"
-    # The mangled names of Rust have the hash in them
-    ${NM:-${CHOST:+$CHOST-}nm} -g $dynamic --defined-only $1/$lib | sed -n 's/^[0-9a-f]* \([A-Za-z] .*\)/\1/p' | grep -vE ' _+(R|ZN)' | sort -u
+    # The names that Rust makes up have the hash in them
+    ${NM:-${CHOST:+$CHOST-}nm} -g $dynamic --defined-only $1/$lib | sed -n 's/^[0-9a-f]* \([A-Za-z] .*\)/\1/p' | grep -vE ' _+(R|ZN)| _?anon\.' | sort -u
   done
 }
 

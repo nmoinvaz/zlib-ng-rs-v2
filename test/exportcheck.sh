@@ -54,7 +54,7 @@ else
 fi
 
 # Defined symbols that are visible outside the archive, without mangled names and those of the standard library
-own='/^[^ ].*[(].*[)]:?$|^[^ ]*[.]o:$/ { own = /(^|[(])z-/ } own && !/ _+R[A-Z]/'
+own='/^[^ ].*[(].*[)]:?$|^[^ ]*[.]o:$/ { own = /[.]z[.][0-9a-f]+-cgu/ } own && !/ _+R[A-Z]/'
 case "$(uname -s)" in
 Darwin)
     visible=$(${NM:-nm} -m "$archive" | awk "$own" \
