@@ -204,6 +204,10 @@ pub extern "C" fn zlibCompileFlags() -> c_ulong {
 pub const verbose: c_int = 0;
 #[cfg(feature = "zlib_debug")]
 pub static mut z_verbose: c_int = verbose;
+#[cfg(feature = "zlib_debug")]
+pub fn trace_level() -> c_int {
+    unsafe { z_verbose }
+}
 
 #[cfg(feature = "zlib_debug")]
 pub fn z_error(m: &CStr) -> ! {

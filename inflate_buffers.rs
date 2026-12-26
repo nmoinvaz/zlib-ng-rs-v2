@@ -2,6 +2,8 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
+#![deny(unsafe_op_in_unsafe_fn)]
+
 /* The code that decodes a stream holds no pointers to the memory of the application. It works through the
    types in this file, which check each position before they use it. A mistake in the decoder then stops the
    program instead of reading or writing other memory. */
@@ -19,7 +21,7 @@ use core::slice::from_raw_parts;
 /* Return the bytes, also for a NULL pointer without any.
    IN assertion: the bytes can be read, and nothing writes to them for as long as the slice lives. */
 unsafe fn bytes<'a>(data: *const u8, len: u32) -> &'a [u8] {
-    if len == 0 { &[] } else { from_raw_parts(data, len as usize) }
+    if len == 0 { &[] } else { unsafe { from_raw_parts(data, len as usize) } }
 }
 
 /* The input that the application provides */
@@ -254,7 +256,7 @@ impl inflate_window {
        IN assertion: as for new(). */
     pub unsafe fn copy_to(&self, data: *mut u8, len: u32) -> Self {
         assert!(len <= self.size);
-        copy_nonoverlapping(self.data, data, len as usize);
+        unsafe { copy_nonoverlapping(self.data, data, len as usize) };
         inflate_window { data, size: self.size, valid: self.valid.min(len) }
     }
 
@@ -359,7 +361,7 @@ impl inflate_header {
 unsafe fn put_byte(field: *mut u8, max: u32, at: u32, byte: u8) -> bool {
     let fits: bool = !field.is_null() && at < max;
     if fits {
-        *field.add(at as usize) = byte;
+        unsafe { *field.add(at as usize) = byte };
     }
     fits
 }

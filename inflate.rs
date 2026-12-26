@@ -3,6 +3,8 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
+#![deny(unsafe_op_in_unsafe_fn)]
+
 /* WARNING: this file should *not* be used by applications. It is
    part of the implementation of the compression library and is
    subject to change. Applications should only use zlib.rs.
@@ -263,26 +265,30 @@ fn inf_chksum(strm: &mut z_stream, state: &mut inflate_state, src: &[u8]) {
 }
 
 unsafe fn inflateStateCheck(strm: *mut z_stream) -> bool {
-    let state: *mut inflate_state;
-    if strm.is_null() || (*strm).zalloc.is_none() || (*strm).zfree.is_none() {
-        return true;
+    unsafe {
+        let state: *mut inflate_state;
+        if strm.is_null() || (*strm).zalloc.is_none() || (*strm).zfree.is_none() {
+            return true;
+        }
+        state = (*strm).state as *mut inflate_state;
+        if state.is_null() || (*state).alloc_bufs.is_null() || (*state).strm != strm {
+            return true;
+        }
+        /* An overwritten mode may not be one of the enum. */
+        let mode = (&raw const (*state).mode as *const c_int).read();
+        mode < HEAD as c_int || mode > SYNC as c_int
     }
-    state = (*strm).state as *mut inflate_state;
-    if state.is_null() || (*state).alloc_bufs.is_null() || (*state).strm != strm {
-        return true;
-    }
-    /* An overwritten mode may not be one of the enum. */
-    let mode = (&raw const (*state).mode as *const c_int).read();
-    mode < HEAD as c_int || mode > SYNC as c_int
 }
 
 /* Return the stream and its state, or None if the stream is not one that inflateInit2() made.
    IN assertion: strm is NULL or points to a stream that nothing else uses for as long as the references live. */
 unsafe fn inflate_parts<'a>(strm: *mut z_stream) -> Option<(&'a mut z_stream, &'a mut inflate_state)> {
-    if inflateStateCheck(strm) {
-        return None;
+    unsafe {
+        if inflateStateCheck(strm) {
+            return None;
+        }
+        Some((&mut *strm, &mut *((*strm).state as *mut inflate_state)))
     }
-    Some((&mut *strm, &mut *((*strm).state as *mut inflate_state)))
 }
 
 fn reset_keep(strm: &mut z_stream, state: &mut inflate_state) {
@@ -362,7 +368,7 @@ fn reset2(strm: &mut z_stream, state: &mut inflate_state, mut windowBits: i32) -
 #[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("inflateResetKeep")))]
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_inflateResetKeep")))]
 pub unsafe extern "C" fn inflateResetKeep(strm: *mut z_stream) -> i32 {
-    let Some((strm, state)) = inflate_parts(strm) else {
+    let Some((strm, state)) = (unsafe { inflate_parts(strm) }) else {
         return Z_STREAM_ERROR;
     };
     reset_keep(strm, state);
@@ -372,7 +378,7 @@ pub unsafe extern "C" fn inflateResetKeep(strm: *mut z_stream) -> i32 {
 #[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("inflateReset")))]
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_inflateReset")))]
 pub unsafe extern "C" fn inflateReset(strm: *mut z_stream) -> i32 {
-    let Some((strm, state)) = inflate_parts(strm) else {
+    let Some((strm, state)) = (unsafe { inflate_parts(strm) }) else {
         return Z_STREAM_ERROR;
     };
     reset(strm, state);
@@ -382,7 +388,7 @@ pub unsafe extern "C" fn inflateReset(strm: *mut z_stream) -> i32 {
 #[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("inflateReset2")))]
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_inflateReset2")))]
 pub unsafe extern "C" fn inflateReset2(strm: *mut z_stream, windowBits: i32) -> i32 {
-    let Some((strm, state)) = inflate_parts(strm) else {
+    let Some((strm, state)) = (unsafe { inflate_parts(strm) }) else {
         return Z_STREAM_ERROR;
     };
     reset2(strm, state, windowBits)
@@ -427,45 +433,49 @@ pub unsafe fn alloc_inflate(strm: *mut z_stream) -> *mut inflate_allocs {
     /* Add 64-1 or 4096-1 to allow window alignment, and round size of buffer up to multiple of 64 */
     let total_size: usize = PAD_64!(curr_size + (WINDOW_PAD_SIZE - 1));
 
-    /* Allocate buffer, align to 64-byte cacheline, and zerofill the resulting buffer */
-    let original_buf = (*strm).zalloc.unwrap()((*strm).opaque, 1, total_size as c_uint) as *mut c_char;
-    if original_buf.is_null() {
-        return null_mut();
+    unsafe {
+        /* Allocate buffer, align to 64-byte cacheline, and zerofill the resulting buffer */
+        let original_buf = (*strm).zalloc.unwrap()((*strm).opaque, 1, total_size as c_uint) as *mut c_char;
+        if original_buf.is_null() {
+            return null_mut();
+        }
+
+        let buff: *mut c_char = HINT_ALIGNED_WINDOW!(original_buf.add(PADSZ!(original_buf, WINDOW_PAD_SIZE)));
+        LOGSZP!("Buffer alloc", total_size, PADSZ!(original_buf, WINDOW_PAD_SIZE), PADSZ!(curr_size, WINDOW_PAD_SIZE));
+
+        /* Initialize alloc_bufs */
+        let alloc_bufs = buff.add(alloc_pos) as *mut inflate_allocs;
+        (*alloc_bufs).buf_start = original_buf;
+        (*alloc_bufs).zfree = (*strm).zfree;
+
+        (*alloc_bufs).window = HINT_ALIGNED_WINDOW!(buff.add(window_pos)) as *mut c_uchar;
+        (*alloc_bufs).state = HINT_ALIGNED_64!(buff.add(state_pos)) as *mut inflate_state;
+
+        /* Zero is a valid value for everything in the state but the mode. The dynamic tables stay unset. */
+        let state: *mut inflate_state = (*alloc_bufs).state;
+        let tables: usize = offset_of!(inflate_state, dynamic) + offset_of!(dynamic_tables, tables);
+        let rest: usize = tables + size_of::<inflate_tables>();
+        (state as *mut u8).write_bytes(0, tables);
+        (state as *mut u8).add(rest).write_bytes(0, state_size - rest);
+        (*state).mode = HEAD;
+        (*state).alloc_bufs = alloc_bufs;
+
+        alloc_bufs
     }
-
-    let buff: *mut c_char = HINT_ALIGNED_WINDOW!(original_buf.add(PADSZ!(original_buf, WINDOW_PAD_SIZE)));
-    LOGSZP!("Buffer alloc", total_size, PADSZ!(original_buf, WINDOW_PAD_SIZE), PADSZ!(curr_size, WINDOW_PAD_SIZE));
-
-    /* Initialize alloc_bufs */
-    let alloc_bufs = buff.add(alloc_pos) as *mut inflate_allocs;
-    (*alloc_bufs).buf_start = original_buf;
-    (*alloc_bufs).zfree = (*strm).zfree;
-
-    (*alloc_bufs).window = HINT_ALIGNED_WINDOW!(buff.add(window_pos)) as *mut c_uchar;
-    (*alloc_bufs).state = HINT_ALIGNED_64!(buff.add(state_pos)) as *mut inflate_state;
-
-    /* Zero is a valid value for everything in the state but the mode. The dynamic tables stay unset. */
-    let state: *mut inflate_state = (*alloc_bufs).state;
-    let tables: usize = offset_of!(inflate_state, dynamic) + offset_of!(dynamic_tables, tables);
-    let rest: usize = tables + size_of::<inflate_tables>();
-    (state as *mut u8).write_bytes(0, tables);
-    (state as *mut u8).add(rest).write_bytes(0, state_size - rest);
-    (*state).mode = HEAD;
-    (*state).alloc_bufs = alloc_bufs;
-
-    alloc_bufs
 }
 
 /* ===========================================================================
  * Free all allocated inflate buffers
  */
 pub unsafe fn free_inflate(strm: *mut z_stream) {
-    let state = (*strm).state as *mut inflate_state;
+    unsafe {
+        let state = (*strm).state as *mut inflate_state;
 
-    if !(*state).alloc_bufs.is_null() {
-        let alloc_bufs: *mut inflate_allocs = (*state).alloc_bufs;
-        (*alloc_bufs).zfree.unwrap()((*strm).opaque, (*alloc_bufs).buf_start as *mut c_void);
-        (*strm).state = null_mut();
+        if !(*state).alloc_bufs.is_null() {
+            let alloc_bufs: *mut inflate_allocs = (*state).alloc_bufs;
+            (*alloc_bufs).zfree.unwrap()((*strm).opaque, (*alloc_bufs).buf_start as *mut c_void);
+            (*strm).state = null_mut();
+        }
     }
 }
 
@@ -475,53 +485,55 @@ pub unsafe fn free_inflate(strm: *mut z_stream) {
  */
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_inflateInit2")))]
 pub unsafe extern "C" fn inflateInit2(strm: *mut z_stream, windowBits: i32) -> i32 {
-    /* Initialize functable */
-    FUNCTABLE_INIT!();
+    unsafe {
+        /* Initialize functable */
+        FUNCTABLE_INIT!();
 
-    if strm.is_null() {
-        return Z_STREAM_ERROR;
-    }
-    (*strm).msg = null(); /* in case we return an error */
-    if (*strm).zalloc.is_none() {
-        (*strm).zalloc = Some(zcalloc);
-        (*strm).opaque = null_mut();
-    }
-    if (*strm).zfree.is_none() {
-        (*strm).zfree = Some(zcfree);
-    }
+        if strm.is_null() {
+            return Z_STREAM_ERROR;
+        }
+        (*strm).msg = null(); /* in case we return an error */
+        if (*strm).zalloc.is_none() {
+            (*strm).zalloc = Some(zcalloc);
+            (*strm).opaque = null_mut();
+        }
+        if (*strm).zfree.is_none() {
+            (*strm).zfree = Some(zcfree);
+        }
 
-    let alloc_bufs: *mut inflate_allocs = alloc_inflate(strm);
-    if alloc_bufs.is_null() {
-        return Z_MEM_ERROR;
-    }
+        let alloc_bufs: *mut inflate_allocs = alloc_inflate(strm);
+        if alloc_bufs.is_null() {
+            return Z_MEM_ERROR;
+        }
 
-    let state: &mut inflate_state = &mut *(*alloc_bufs).state;
-    state.window = inflate_window::new((*alloc_bufs).window, INFLATE_ADJUST_WINDOW_SIZE!((1 << MAX_WBITS) + 64));
-    Tracev!("inflate: allocated\n");
+        let state: &mut inflate_state = &mut *(*alloc_bufs).state;
+        state.window = inflate_window::new((*alloc_bufs).window, INFLATE_ADJUST_WINDOW_SIZE!((1 << MAX_WBITS) + 64));
+        Tracev!("inflate: allocated\n");
 
-    (*strm).state = (*alloc_bufs).state as *mut internal_state;
-    state.strm = strm;
-    let ret: i32 = reset2(&mut *strm, state, windowBits);
-    if ret != Z_OK {
-        free_inflate(strm);
+        (*strm).state = (*alloc_bufs).state as *mut internal_state;
+        state.strm = strm;
+        let ret: i32 = reset2(&mut *strm, state, windowBits);
+        if ret != Z_OK {
+            free_inflate(strm);
+        }
+        ret
     }
-    ret
 }
 
 #[cfg(not(feature = "zlib_compat"))]
 #[unsafe(export_name = SYMBOL!("zng_inflateInit"))]
 pub unsafe extern "C" fn inflateInit(strm: *mut z_stream) -> i32 {
-    inflateInit2(strm, DEF_WBITS)
+    unsafe { inflateInit2(strm, DEF_WBITS) }
 }
 
 /* Function used by zlib.h and zlib-ng version 2.0 macros */
 #[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("inflateInit_")))]
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_inflateInit_")))]
 pub unsafe extern "C" fn inflateInit_(strm: *mut z_stream, version: *const c_char, stream_size: i32) -> i32 {
-    if CHECK_VER_STSIZE!(version, stream_size) {
+    if unsafe { CHECK_VER_STSIZE!(version, stream_size) } {
         return Z_VERSION_ERROR;
     }
-    inflateInit2(strm, DEF_WBITS)
+    unsafe { inflateInit2(strm, DEF_WBITS) }
 }
 
 /* Function used by zlib.h and zlib-ng version 2.0 macros */
@@ -533,17 +545,17 @@ pub unsafe extern "C" fn inflateInit2_(
     version: *const c_char,
     stream_size: i32,
 ) -> i32 {
-    if CHECK_VER_STSIZE!(version, stream_size) {
+    if unsafe { CHECK_VER_STSIZE!(version, stream_size) } {
         return Z_VERSION_ERROR;
     }
-    inflateInit2(strm, windowBits)
+    unsafe { inflateInit2(strm, windowBits) }
 }
 
 #[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("inflatePrime")))]
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_inflatePrime")))]
 pub unsafe extern "C" fn inflatePrime(strm: *mut z_stream, bits: i32, mut value: i32) -> i32 {
 
-    let Some((strm, state)) = inflate_parts(strm) else {
+    let Some((strm, state)) = (unsafe { inflate_parts(strm) }) else {
         return Z_STREAM_ERROR;
     };
     if bits == 0 {
@@ -739,14 +751,14 @@ fn updatewindow(strm: &mut z_stream, state: &mut inflate_state, written: &[u8], 
 #[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("inflate")))]
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_inflate")))]
 pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
-    let Some((strm, state)) = inflate_parts(strm) else {
+    let Some((strm, state)) = (unsafe { inflate_parts(strm) }) else {
         return Z_STREAM_ERROR;
     };
     if strm.next_out.is_null() || (strm.next_in.is_null() && strm.avail_in != 0) {
         return Z_STREAM_ERROR;
     }
-    let input: inflate_input = inflate_input::new(strm.next_in, strm.avail_in);
-    let output: inflate_output = inflate_output::new(strm.next_out, strm.avail_out);
+    let input: inflate_input = unsafe { inflate_input::new(strm.next_in, strm.avail_in) };
+    let output: inflate_output = unsafe { inflate_output::new(strm.next_out, strm.avail_out) };
     inflate_stream(strm, state, input, output, flush)
 }
 
@@ -1540,12 +1552,12 @@ fn inflate_stream(
 #[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("inflateEnd")))]
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_inflateEnd")))]
 pub unsafe extern "C" fn inflateEnd(strm: *mut z_stream) -> i32 {
-    if inflateStateCheck(strm) {
+    if unsafe { inflateStateCheck(strm) } {
         return Z_STREAM_ERROR;
     }
 
     /* Free allocated buffers */
-    free_inflate(strm);
+    unsafe { free_inflate(strm) };
 
     Tracev!("inflate: end\n");
     Z_OK
@@ -1556,7 +1568,7 @@ pub unsafe extern "C" fn inflateEnd(strm: *mut z_stream) -> i32 {
 pub unsafe extern "C" fn inflateGetDictionary(strm: *mut z_stream, dictionary: *mut u8, dictLength: *mut u32) -> i32 {
 
     /* check state */
-    let Some((strm, state)) = inflate_parts(strm) else {
+    let Some((strm, state)) = (unsafe { inflate_parts(strm) }) else {
         return Z_STREAM_ERROR;
     };
 
@@ -1566,11 +1578,13 @@ pub unsafe extern "C" fn inflateGetDictionary(strm: *mut z_stream, dictionary: *
     if state.whave != 0 && !dictionary.is_null() {
         let older: &[u8] = state.window.part(state.wnext, state.whave - state.wnext);
         let newer: &[u8] = state.window.part(0, state.wnext);
-        copy_nonoverlapping(older.as_ptr(), dictionary, older.len());
-        copy_nonoverlapping(newer.as_ptr(), dictionary.add(older.len()), newer.len());
+        unsafe {
+            copy_nonoverlapping(older.as_ptr(), dictionary, older.len());
+            copy_nonoverlapping(newer.as_ptr(), dictionary.add(older.len()), newer.len());
+        }
     }
     if !dictLength.is_null() {
-        *dictLength = state.whave;
+        unsafe { *dictLength = state.whave };
     }
     Z_OK
 }
@@ -1581,7 +1595,7 @@ pub unsafe extern "C" fn inflateSetDictionary(strm: *mut z_stream, dictionary: *
     let dictid: c_ulong;
 
     /* check state */
-    let Some((strm, state)) = inflate_parts(strm) else {
+    let Some((strm, state)) = (unsafe { inflate_parts(strm) }) else {
         return Z_STREAM_ERROR;
     };
     /* Reject any NULL dictionary, symmetric with deflateSetDictionary(): even
@@ -1594,9 +1608,11 @@ pub unsafe extern "C" fn inflateSetDictionary(strm: *mut z_stream, dictionary: *
         return Z_STREAM_ERROR;
     }
 
+    let dict: &[u8] = unsafe { from_raw_parts(dictionary, dictLength as usize) };
+
     /* check for correct dictionary identifier */
     if state.mode == DICT {
-        dictid = FUNCTABLE_CALL!(adler32)(ADLER32_INITIAL_VALUE, dictionary, dictLength as usize) as c_ulong;
+        dictid = unsafe { FUNCTABLE_CALL!(adler32)(ADLER32_INITIAL_VALUE, dict.as_ptr(), dict.len()) } as c_ulong;
         if dictid != state.check {
             return Z_DATA_ERROR;
         }
@@ -1606,7 +1622,7 @@ pub unsafe extern "C" fn inflateSetDictionary(strm: *mut z_stream, dictionary: *
 
     /* copy dictionary to window using updatewindow(), which will amend the
        existing dictionary if appropriate */
-    updatewindow(strm, state, from_raw_parts(dictionary, dictLength as usize), 0);
+    updatewindow(strm, state, dict, 0);
 
     state.havedict = 1;
     Tracev!("inflate:   dictionary set\n");
@@ -1618,7 +1634,7 @@ pub unsafe extern "C" fn inflateSetDictionary(strm: *mut z_stream, dictionary: *
 pub unsafe extern "C" fn inflateGetHeader(strm: *mut z_stream, head: gz_headerp) -> i32 {
 
     /* check state */
-    let Some((strm, state)) = inflate_parts(strm) else {
+    let Some((strm, state)) = (unsafe { inflate_parts(strm) }) else {
         return Z_STREAM_ERROR;
     };
     if state.wrap & 2 == 0 {
@@ -1632,8 +1648,10 @@ pub unsafe extern "C" fn inflateGetHeader(strm: *mut z_stream, head: gz_headerp)
     }
 
     /* save header structure */
-    state.head = inflate_header::new(head);
-    (*head).done = 0;
+    unsafe {
+        state.head = inflate_header::new(head);
+        (*head).done = 0;
+    }
     Z_OK
 }
 
@@ -1678,7 +1696,7 @@ pub unsafe extern "C" fn inflateSync(strm: *mut z_stream) -> i32 {
     let mut buf: [c_uchar; 4] = [0; 4]; /* to restore bit buffer to byte string */
 
     /* check parameters */
-    let Some((strm, state)) = inflate_parts(strm) else {
+    let Some((strm, state)) = (unsafe { inflate_parts(strm) }) else {
         return Z_STREAM_ERROR;
     };
     if strm.avail_in == 0 && state.bits < 8 {
@@ -1702,7 +1720,7 @@ pub unsafe extern "C" fn inflateSync(strm: *mut z_stream) -> i32 {
     }
 
     /* search available input */
-    let mut input: inflate_input = inflate_input::new(strm.next_in, strm.avail_in);
+    let mut input: inflate_input = unsafe { inflate_input::new(strm.next_in, strm.avail_in) };
     len = syncsearch(&mut state.have, input.rest());
     input.take(len);
     strm.avail_in = input.have();
@@ -1745,7 +1763,7 @@ pub unsafe extern "C" fn inflateSync(strm: *mut z_stream) -> i32 {
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_inflateSyncPoint")))]
 pub unsafe extern "C" fn inflateSyncPoint(strm: *mut z_stream) -> i32 {
 
-    let Some((strm, state)) = inflate_parts(strm) else {
+    let Some((strm, state)) = (unsafe { inflate_parts(strm) }) else {
         return Z_STREAM_ERROR;
     };
     INFLATE_SYNC_POINT_HOOK!(state);
@@ -1755,35 +1773,37 @@ pub unsafe extern "C" fn inflateSyncPoint(strm: *mut z_stream) -> i32 {
 #[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("inflateCopy")))]
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_inflateCopy")))]
 pub unsafe extern "C" fn inflateCopy(dest: *mut z_stream, source: *mut z_stream) -> i32 {
-    let state: *mut inflate_state;
-    let copy: *mut inflate_state;
+    unsafe {
+        let state: *mut inflate_state;
+        let copy: *mut inflate_state;
 
-    /* check input */
-    if inflateStateCheck(source) || dest.is_null() {
-        return Z_STREAM_ERROR;
+        /* check input */
+        if inflateStateCheck(source) || dest.is_null() {
+            return Z_STREAM_ERROR;
+        }
+        state = (*source).state as *mut inflate_state;
+
+        /* copy stream */
+        copy_nonoverlapping(source as *const c_uchar, dest as *mut c_uchar, size_of::<z_stream>());
+
+        /* allocate space */
+        let alloc_bufs: *mut inflate_allocs = alloc_inflate(dest);
+        if alloc_bufs.is_null() {
+            return Z_MEM_ERROR;
+        }
+        copy = (*alloc_bufs).state;
+
+        /* copy state */
+        copy_nonoverlapping(state as *const c_uchar, copy as *mut c_uchar, size_of::<inflate_state>());
+        (*copy).strm = dest;
+        (*copy).alloc_bufs = alloc_bufs;
+
+        /* window */
+        (*copy).window = (*state).window.copy_to((*alloc_bufs).window, INFLATE_ADJUST_WINDOW_SIZE!((*state).wsize));
+
+        (*dest).state = copy as *mut internal_state;
+        Z_OK
     }
-    state = (*source).state as *mut inflate_state;
-
-    /* copy stream */
-    copy_nonoverlapping(source as *const c_uchar, dest as *mut c_uchar, size_of::<z_stream>());
-
-    /* allocate space */
-    let alloc_bufs: *mut inflate_allocs = alloc_inflate(dest);
-    if alloc_bufs.is_null() {
-        return Z_MEM_ERROR;
-    }
-    copy = (*alloc_bufs).state;
-
-    /* copy state */
-    copy_nonoverlapping(state as *const c_uchar, copy as *mut c_uchar, size_of::<inflate_state>());
-    (*copy).strm = dest;
-    (*copy).alloc_bufs = alloc_bufs;
-
-    /* window */
-    (*copy).window = (*state).window.copy_to((*alloc_bufs).window, INFLATE_ADJUST_WINDOW_SIZE!((*state).wsize));
-
-    (*dest).state = copy as *mut internal_state;
-    Z_OK
 }
 
 #[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("inflateUndermine")))]
@@ -1792,7 +1812,7 @@ pub unsafe extern "C" fn inflateUndermine(strm: *mut z_stream, subvert: i32) -> 
     #[cfg(feature = "inflate_allow_invalid_distance_toofar_arrr")]
     {
 
-        let Some((strm, state)) = inflate_parts(strm) else {
+        let Some((strm, state)) = (unsafe { inflate_parts(strm) }) else {
             return Z_STREAM_ERROR;
         };
         state.sane = (subvert == 0) as c_int;
@@ -1808,7 +1828,7 @@ pub unsafe extern "C" fn inflateUndermine(strm: *mut z_stream, subvert: i32) -> 
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_inflateValidate")))]
 pub unsafe extern "C" fn inflateValidate(strm: *mut z_stream, check: i32) -> i32 {
 
-    let Some((strm, state)) = inflate_parts(strm) else {
+    let Some((strm, state)) = (unsafe { inflate_parts(strm) }) else {
         return Z_STREAM_ERROR;
     };
     if check != 0 && state.wrap != 0 {
@@ -1828,7 +1848,7 @@ pub unsafe extern "C" fn inflateValidate(strm: *mut z_stream, check: i32) -> i32
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_inflateMark")))]
 pub unsafe extern "C" fn inflateMark(strm: *mut z_stream) -> c_long {
 
-    let Some((strm, state)) = inflate_parts(strm) else {
+    let Some((strm, state)) = (unsafe { inflate_parts(strm) }) else {
         return -65536;
     };
     INFLATE_MARK_HOOK!(state); /* hook for IBM Z DFLTCC */
@@ -1845,9 +1865,11 @@ pub unsafe extern "C" fn inflateMark(strm: *mut z_stream) -> c_long {
 #[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("inflateCodesUsed")))]
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_inflateCodesUsed")))]
 pub unsafe extern "C" fn inflateCodesUsed(strm: *mut z_stream) -> c_ulong {
-    if strm.is_null() || (*strm).state.is_null() {
-        return c_ulong::MAX;
+    unsafe {
+        if strm.is_null() || (*strm).state.is_null() {
+            return c_ulong::MAX;
+        }
+        let state: &inflate_state = &*((*strm).state as *mut inflate_state);
+        state.next as c_ulong
     }
-    let state: &inflate_state = &*((*strm).state as *mut inflate_state);
-    state.next as c_ulong
 }

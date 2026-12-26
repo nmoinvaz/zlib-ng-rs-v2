@@ -224,7 +224,7 @@ macro_rules! Assert {
 macro_rules! Trace {
     ($($x:tt)*) => {
         #[cfg(feature = "zlib_debug")]
-        if unsafe { $crate::zutil::z_verbose } >= 0 {
+        if $crate::zutil::trace_level() >= 0 {
             eprint!($($x)*);
         }
     };
@@ -232,7 +232,7 @@ macro_rules! Trace {
 macro_rules! Tracev {
     ($($x:tt)*) => {
         #[cfg(feature = "zlib_debug")]
-        if unsafe { $crate::zutil::z_verbose } > 0 {
+        if $crate::zutil::trace_level() > 0 {
             eprint!($($x)*);
         }
     };
@@ -240,7 +240,7 @@ macro_rules! Tracev {
 macro_rules! Tracevv {
     ($($x:tt)*) => {
         #[cfg(feature = "zlib_debug")]
-        if unsafe { $crate::zutil::z_verbose } > 1 {
+        if $crate::zutil::trace_level() > 1 {
             eprint!($($x)*);
         }
     };
@@ -248,7 +248,7 @@ macro_rules! Tracevv {
 macro_rules! Tracec {
     ($c:expr, $($x:tt)*) => {
         #[cfg(feature = "zlib_debug")]
-        if unsafe { $crate::zutil::z_verbose } > 0 && $c {
+        if $crate::zutil::trace_level() > 0 && $c {
             eprint!($($x)*);
         }
     };
@@ -256,7 +256,7 @@ macro_rules! Tracec {
 macro_rules! Tracecv {
     ($c:expr, $($x:tt)*) => {
         #[cfg(feature = "zlib_debug")]
-        if unsafe { $crate::zutil::z_verbose } > 1 && $c {
+        if $crate::zutil::trace_level() > 1 && $c {
             eprint!($($x)*);
         }
     };

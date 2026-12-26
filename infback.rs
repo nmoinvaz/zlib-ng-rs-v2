@@ -3,6 +3,8 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
+#![deny(unsafe_op_in_unsafe_fn)]
+
 /*
    This code is largely copied from inflate.rs.  Normally either infback.o or
    inflate.o would be linked into an application--not both.  The interface
@@ -30,44 +32,46 @@ use core::ptr::{null, null_mut};
  */
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_inflateBackInit")))]
 pub unsafe extern "C" fn inflateBackInit(strm: *mut z_stream, windowBits: i32, window: *mut u8) -> i32 {
-    let state: *mut inflate_state;
+    unsafe {
+        let state: *mut inflate_state;
 
-    if strm.is_null() || window.is_null() ||
-        windowBits < MIN_WBITS || windowBits > MAX_WBITS {
-        return Z_STREAM_ERROR;
-    }
-    (*strm).msg = null(); /* in case we return an error */
-    if (*strm).zalloc.is_none() {
-        (*strm).zalloc = Some(zcalloc);
-        (*strm).opaque = null_mut();
-    }
-    if (*strm).zfree.is_none() {
-        (*strm).zfree = Some(zcfree);
-    }
+        if strm.is_null() || window.is_null() ||
+            windowBits < MIN_WBITS || windowBits > MAX_WBITS {
+            return Z_STREAM_ERROR;
+        }
+        (*strm).msg = null(); /* in case we return an error */
+        if (*strm).zalloc.is_none() {
+            (*strm).zalloc = Some(zcalloc);
+            (*strm).opaque = null_mut();
+        }
+        if (*strm).zfree.is_none() {
+            (*strm).zfree = Some(zcfree);
+        }
 
-    let alloc_bufs: *mut inflate_allocs = alloc_inflate(strm);
-    if alloc_bufs.is_null() {
-        return Z_MEM_ERROR;
-    }
+        let alloc_bufs: *mut inflate_allocs = alloc_inflate(strm);
+        if alloc_bufs.is_null() {
+            return Z_MEM_ERROR;
+        }
 
-    state = (*alloc_bufs).state;
-    Tracev!("inflate: allocated\n");
+        state = (*alloc_bufs).state;
+        Tracev!("inflate: allocated\n");
 
-    (*strm).state = state as *mut internal_state;
-    (*state).wbits = windowBits as c_uint;
-    (*state).wsize = 1 << windowBits;
-    (*state).window = inflate_window::new(window, 1 << windowBits);
-    (*state).wnext = 0;
-    (*state).whave = 0;
-    #[cfg(feature = "inflate_strict")]
-    {
-        (*state).dmax = 32768;
+        (*strm).state = state as *mut internal_state;
+        (*state).wbits = windowBits as c_uint;
+        (*state).wsize = 1 << windowBits;
+        (*state).window = inflate_window::new(window, 1 << windowBits);
+        (*state).wnext = 0;
+        (*state).whave = 0;
+        #[cfg(feature = "inflate_strict")]
+        {
+            (*state).dmax = 32768;
+        }
+        #[cfg(feature = "inflate_allow_invalid_distance_toofar_arrr")]
+        {
+            (*state).sane = 1;
+        }
+        Z_OK
     }
-    #[cfg(feature = "inflate_allow_invalid_distance_toofar_arrr")]
-    {
-        (*state).sane = 1;
-    }
-    Z_OK
 }
 
 /* Function used by zlib.h and zlib-ng version 2.0 macros */
@@ -80,10 +84,10 @@ pub unsafe extern "C" fn inflateBackInit_(
     version: *const c_char,
     stream_size: i32,
 ) -> i32 {
-    if CHECK_VER_STSIZE!(version, stream_size) {
+    if unsafe { CHECK_VER_STSIZE!(version, stream_size) } {
         return Z_VERSION_ERROR;
     }
-    inflateBackInit(strm, windowBits, window)
+    unsafe { inflateBackInit(strm, windowBits, window) }
 }
 
 /*
@@ -140,13 +144,13 @@ pub unsafe extern "C" fn inflateBack(
     /* Check that the strm exists, that the state was initialized, and that
        both callbacks are provided: a NULL callback is called through as soon
        as input runs out or the window fills. */
-    if strm.is_null() || (*strm).state.is_null() || r#in.is_none() || out.is_none() {
+    if strm.is_null() || unsafe { (*strm).state.is_null() } || r#in.is_none() || out.is_none() {
         return Z_STREAM_ERROR;
     }
     let strm_ptr: *mut z_stream = strm;
-    let state_ptr = (*strm).state as *mut inflate_state;
-    let mut strm: &mut z_stream = &mut *strm_ptr;
-    let mut state: &mut inflate_state = &mut *state_ptr;
+    let state_ptr: *mut inflate_state = unsafe { (*strm).state as *mut inflate_state };
+    let mut strm: &mut z_stream = unsafe { &mut *strm_ptr };
+    let mut state: &mut inflate_state = unsafe { &mut *state_ptr };
     state_macros!(strm, state, input, output, hold, bits);
 
     /* Reset the state */
@@ -154,10 +158,10 @@ pub unsafe extern "C" fn inflateBack(
     state.mode = TYPE;
     state.last = 0;
     state.whave = 0;
-    input = inflate_input::new(strm.next_in, if !strm.next_in.is_null() { strm.avail_in } else { 0 });
+    input = unsafe { inflate_input::new(strm.next_in, if !strm.next_in.is_null() { strm.avail_in } else { 0 }) };
     hold = 0;
     bits = 0;
-    output = inflate_output::new(state.window.data(), state.wsize);
+    output = unsafe { inflate_output::new(state.window.data(), state.wsize) };
 
     /* Inflate until end of block marked as last */
     'inf_leave: loop {
@@ -171,8 +175,8 @@ pub unsafe extern "C" fn inflateBack(
         macro_rules! AFTER_CALLBACK {
             () => {
                 let _: &mut inflate_state = &mut *state;
-                strm = &mut *strm_ptr;
-                state = &mut *state_ptr;
+                strm = unsafe { &mut *strm_ptr };
+                state = unsafe { &mut *state_ptr };
             };
         }
 
@@ -182,9 +186,9 @@ pub unsafe extern "C" fn inflateBack(
             () => {
                 if input.have() == 0 {
                     let mut next: *const c_uchar = input.next();
-                    let have: c_uint = r#in.unwrap()(in_desc, &raw mut next);
+                    let have: c_uint = unsafe { r#in.unwrap()(in_desc, &raw mut next) };
                     AFTER_CALLBACK!();
-                    input = inflate_input::new(if have != 0 { next } else { null() }, have);
+                    input = unsafe { inflate_input::new(if have != 0 { next } else { null() }, have) };
                     if have == 0 {
                         ret = Z_BUF_ERROR;
                         break 'inf_leave;
@@ -213,9 +217,9 @@ pub unsafe extern "C" fn inflateBack(
             () => {
                 if output.left() == 0 {
                     output.rewind();
-                    state.window.wrote(state.wsize);
+                    unsafe { state.window.wrote(state.wsize) };
                     state.whave = state.wsize;
-                    let failed = out.unwrap()(out_desc, state.window.data(), state.wsize) != 0;
+                    let failed: bool = unsafe { out.unwrap()(out_desc, state.window.data(), state.wsize) } != 0;
                     AFTER_CALLBACK!();
                     if failed {
                         ret = Z_BUF_ERROR;
@@ -424,7 +428,7 @@ pub unsafe extern "C" fn inflateBack(
                     /* inflateBack() writes directly into the window, so out and window
                        always overlap. Use the safe variant, whose chunk copy functions
                        never overwrite window data needed by future back-references. */
-                    FUNCTABLE_CALL!(inflate_fast_safe)(strm, state, &mut input, &mut output);
+                    unsafe { FUNCTABLE_CALL!(inflate_fast_safe)(strm, state, &mut input, &mut output) };
                     LOAD!();
                     RESTORE!();
                     continue;
@@ -591,10 +595,10 @@ pub unsafe extern "C" fn inflateBack(
 
     /* Write leftover output and return unused input */
     if output.written() != 0 {
-        if out.unwrap()(out_desc, state.window.data(), output.written()) != 0 && ret == Z_STREAM_END {
+        if unsafe { out.unwrap()(out_desc, state.window.data(), output.written()) } != 0 && ret == Z_STREAM_END {
             ret = Z_BUF_ERROR;
         }
-        strm = &mut *strm_ptr;
+        strm = unsafe { &mut *strm_ptr };
     }
     strm.next_in = input.next();
     strm.avail_in = input.have();
@@ -604,12 +608,12 @@ pub unsafe extern "C" fn inflateBack(
 #[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("inflateBackEnd")))]
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_inflateBackEnd")))]
 pub unsafe extern "C" fn inflateBackEnd(strm: *mut z_stream) -> i32 {
-    if strm.is_null() || (*strm).state.is_null() || (*strm).zfree.is_none() {
+    if strm.is_null() || unsafe { (*strm).state.is_null() || (*strm).zfree.is_none() } {
         return Z_STREAM_ERROR;
     }
 
     /* Free allocated buffers */
-    free_inflate(strm);
+    unsafe { free_inflate(strm) };
 
     Tracev!("inflate: end\n");
     Z_OK

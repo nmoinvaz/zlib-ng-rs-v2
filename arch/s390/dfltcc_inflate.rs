@@ -36,7 +36,7 @@ pub(crate) use INFLATE_RESET_KEEP_HOOK;
 
 macro_rules! INFLATE_PRIME_HOOK {
     ($state:expr, $bits:expr, $value:expr) => {
-        if dfltcc_inflate_disable($state) {
+        if unsafe { dfltcc_inflate_disable($state) } {
             return Z_STREAM_ERROR;
         }
     };
@@ -74,7 +74,7 @@ pub(crate) use INFLATE_NEED_UPDATEWINDOW;
 
 macro_rules! INFLATE_MARK_HOOK {
     ($state:expr) => {
-        if dfltcc_was_inflate_used($state) {
+        if unsafe { dfltcc_was_inflate_used($state) } {
             return -(1 << 16);
         }
     };
@@ -83,7 +83,7 @@ pub(crate) use INFLATE_MARK_HOOK;
 
 macro_rules! INFLATE_SYNC_POINT_HOOK {
     ($state:expr) => {
-        if dfltcc_was_inflate_used($state) {
+        if unsafe { dfltcc_was_inflate_used($state) } {
             return Z_STREAM_ERROR;
         }
     };
@@ -92,8 +92,8 @@ pub(crate) use INFLATE_SYNC_POINT_HOOK;
 
 macro_rules! INFLATE_SET_DICTIONARY_HOOK {
     ($state:expr, $dict:expr, $dict_len:expr) => {
-        if dfltcc_can_inflate($state) {
-            return dfltcc_inflate_set_dictionary($state, $dict, $dict_len);
+        if unsafe { dfltcc_can_inflate($state) } {
+            return unsafe { dfltcc_inflate_set_dictionary($state, $dict, $dict_len) };
         }
     };
 }
@@ -101,8 +101,8 @@ pub(crate) use INFLATE_SET_DICTIONARY_HOOK;
 
 macro_rules! INFLATE_GET_DICTIONARY_HOOK {
     ($state:expr, $dict:expr, $dict_len:expr) => {
-        if dfltcc_can_inflate($state) {
-            return dfltcc_inflate_get_dictionary($state, $dict, $dict_len);
+        if unsafe { dfltcc_can_inflate($state) } {
+            return unsafe { dfltcc_inflate_get_dictionary($state, $dict, $dict_len) };
         }
     };
 }
