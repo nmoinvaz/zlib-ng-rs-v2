@@ -137,8 +137,12 @@ endif()
 target_include_directories(${PROJECT_NAME} PRIVATE ${ZLIB_ROOT} ${CMAKE_CURRENT_BINARY_DIR}/zlib)
 target_link_libraries(${PROJECT_NAME} ${ZLIB_TARGET})
 if(WITH_CODE_COVERAGE)
-    # Nothing in C uses the runtime that writes the coverage of Rust
+    # A static library of Rust lacks the runtime that writes its coverage
+    execute_process(COMMAND ${CMAKE_Rust_COMPILER} --print target-libdir
+        OUTPUT_VARIABLE RUST_LIBDIR OUTPUT_STRIP_TRAILING_WHITESPACE)
+    file(GLOB RUST_PROFILER ${RUST_LIBDIR}/libprofiler_builtins-*.rlib)
     target_link_options(${PROJECT_NAME} PRIVATE -Wl,-u,$<$<PLATFORM_ID:Darwin>:_>__llvm_profile_runtime)
+    target_link_libraries(${PROJECT_NAME} ${RUST_PROFILER})
 endif()
 
 if(NOT SKIP_INSTALL_BINARIES AND NOT SKIP_INSTALL_ALL)
