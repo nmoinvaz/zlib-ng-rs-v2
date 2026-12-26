@@ -18,7 +18,12 @@
 #   PTHREADS4W_ROOT     - Path to pthreads4w source directory on Windows.
 #                         If not specified then threading will be disabled.
 
-cmake_minimum_required(VERSION 3.14...4.2.1)
+cmake_minimum_required(VERSION 4.4)
+
+# CMake accepts only the value that its own version expects. This one is for 4.4 and 4.5.
+if(NOT DEFINED CMAKE_EXPERIMENTAL_RUST)
+    set(CMAKE_EXPERIMENTAL_RUST "b6fdddce-bf66-41a5-bc5f-077f6fa4d2a1")
+endif()
 
 include(CheckCCompilerFlag)
 include(FeatureSummary)
