@@ -30,8 +30,10 @@ mod test_data_p;
 mod test_deflate;
 mod test_deflate_api_errors;
 mod test_deflate_bound;
+#[cfg(not(target_os = "emscripten"))] /* no threads */
 mod test_deflate_concurrency;
 mod test_deflate_copy;
+#[cfg(not(target_os = "emscripten"))] /* cannot read files of the source tree */
 mod test_deflate_cve;
 #[cfg(not(feature = "test_stock_zlib"))] /* deterministic output after deflateReset */
 mod test_deflate_deterministic;
