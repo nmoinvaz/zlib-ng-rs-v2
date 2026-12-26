@@ -675,6 +675,6 @@ pub unsafe fn gz_error(state: *mut gz_state, err: c_int, msg: *const c_char) {
 }
 
 #[cfg(feature = "zlib_compat")]
-pub unsafe fn gz_intmax() -> c_uint {
+pub fn gz_intmax() -> c_uint {
     c_int::MAX as c_uint
 }

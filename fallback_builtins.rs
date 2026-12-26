@@ -46,13 +46,13 @@ pub unsafe fn zng_ctz64(value: u64) -> u32 {
  * is explicitly undefined per GCC/Clang docs. */
 
 #[inline(always)]
-pub unsafe fn zng_clz32(value: u32) -> u32 {
+pub fn zng_clz32(value: u32) -> u32 {
     Assert!(value != 0, c"Invalid input value: 0");
     value.leading_zeros()
 }
 
 #[inline(always)]
-pub unsafe fn zng_clz64(value: u64) -> u32 {
+pub fn zng_clz64(value: u64) -> u32 {
     Assert!(value != 0, c"Invalid input value: 0");
     value.leading_zeros()
 }

@@ -33,7 +33,7 @@ macro_rules! UPDATE_HASH_ROLL {
  *    previous key instead of complete recalculation each time.
  */
 #[inline(always)]
-pub unsafe fn update_hash_roll(mut h: u32, val: u32) -> u32 {
+pub fn update_hash_roll(mut h: u32, val: u32) -> u32 {
     UPDATE_HASH_ROLL!(h, val);
     h
 }

@@ -21,7 +21,7 @@ use core::ptr::null_mut;
 
 #[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("get_crc_table")))]
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_get_crc_table")))]
-pub unsafe extern "C" fn get_crc_table() -> *const u32 {
+pub extern "C" fn get_crc_table() -> *const u32 {
     crc_table.as_ptr()
 }
 

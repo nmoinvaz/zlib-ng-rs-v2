@@ -124,7 +124,7 @@ macro_rules! FUNCTABLE_INIT_ABORT {
 
 // Empty stub, used when functable has already been initialized
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
-unsafe fn force_init_empty() -> c_int {
+fn force_init_empty() -> c_int {
     0
 }
 

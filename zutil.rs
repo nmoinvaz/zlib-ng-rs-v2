@@ -144,19 +144,19 @@ pub static vstring: [u8; 19] = *b" zlib-ng 2.4.0 RC1\0";
 
 #[cfg(feature = "zlib_compat")]
 #[unsafe(export_name = SYMBOL!("zlibVersion"))]
-pub unsafe extern "C" fn zlibVersion() -> *const c_char {
+pub extern "C" fn zlibVersion() -> *const c_char {
     ZLIB_VERSION.as_ptr()
 }
 
 #[cfg(not(feature = "zlib_compat"))]
 #[unsafe(export_name = SYMBOL!("zlibng_version"))]
-pub unsafe extern "C" fn zlibng_version() -> *const c_char {
+pub extern "C" fn zlibng_version() -> *const c_char {
     ZLIBNG_VERSION.as_ptr()
 }
 
 #[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("zlibCompileFlags")))]
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_zlibCompileFlags")))]
-pub unsafe extern "C" fn zlibCompileFlags() -> c_ulong {
+pub extern "C" fn zlibCompileFlags() -> c_ulong {
     let mut flags: c_ulong;
 
     flags = 0;
@@ -216,7 +216,7 @@ pub fn z_error(m: &CStr) -> ! {
  */
 #[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("zError")))]
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_zError")))]
-pub unsafe extern "C" fn zError(err: c_int) -> *const c_char {
+pub extern "C" fn zError(err: c_int) -> *const c_char {
     ERR_MSG!(err)
 }
 

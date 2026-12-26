@@ -151,7 +151,7 @@ pub unsafe fn flush_pending_inline(strm: *mut z_stream) {
  * Reverse the first len bits of a code using bit manipulation
  */
 #[inline(always)]
-pub unsafe fn bi_reverse(
+pub fn bi_reverse(
     code: u16,  /* the value to invert */
     len: c_int, /* its bit length */
 ) -> u16 {

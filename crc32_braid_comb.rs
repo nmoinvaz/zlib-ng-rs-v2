@@ -14,19 +14,19 @@ use crate::zconf::*;
 use core::ffi::c_ulong;
 
 /* ========================================================================= */
-unsafe fn crc32_combine_(crc1: u32, crc2: u32, len2: z_off64_t) -> u32 {
+fn crc32_combine_(crc1: u32, crc2: u32, len2: z_off64_t) -> u32 {
     if len2 < 0 {
         return 0;
     }
     multmodp(x2nmodp(len2, 3, &x2n_table), crc1) ^ crc2
 }
-unsafe fn crc32_combine_gen_(len2: z_off64_t) -> u32 {
+fn crc32_combine_gen_(len2: z_off64_t) -> u32 {
     if len2 < 0 {
         return 0;
     }
     x2nmodp(len2, 3, &x2n_table)
 }
-unsafe fn crc32_combine_op_(crc1: u32, crc2: u32, op: u32) -> u32 {
+fn crc32_combine_op_(crc1: u32, crc2: u32, op: u32) -> u32 {
     if op == 0 {
         return 0;
     }
@@ -37,42 +37,42 @@ unsafe fn crc32_combine_op_(crc1: u32, crc2: u32, op: u32) -> u32 {
 
 #[cfg(feature = "zlib_compat")]
 #[unsafe(export_name = SYMBOL!("crc32_combine"))]
-pub unsafe extern "C" fn crc32_combine(crc1: c_ulong, crc2: c_ulong, len2: z_off_t) -> c_ulong {
+pub extern "C" fn crc32_combine(crc1: c_ulong, crc2: c_ulong, len2: z_off_t) -> c_ulong {
     crc32_combine_(crc1 as u32, crc2 as u32, len2 as z_off64_t) as c_ulong
 }
 #[cfg(feature = "zlib_compat")]
 #[unsafe(export_name = SYMBOL!("crc32_combine64"))]
-pub unsafe extern "C" fn crc32_combine64(crc1: c_ulong, crc2: c_ulong, len2: z_off64_t) -> c_ulong {
+pub extern "C" fn crc32_combine64(crc1: c_ulong, crc2: c_ulong, len2: z_off64_t) -> c_ulong {
     crc32_combine_(crc1 as u32, crc2 as u32, len2) as c_ulong
 }
 #[cfg(feature = "zlib_compat")]
 #[unsafe(export_name = SYMBOL!("crc32_combine_gen"))]
-pub unsafe extern "C" fn crc32_combine_gen(len2: z_off_t) -> c_ulong {
+pub extern "C" fn crc32_combine_gen(len2: z_off_t) -> c_ulong {
     crc32_combine_gen_(len2 as z_off64_t) as c_ulong
 }
 #[cfg(feature = "zlib_compat")]
 #[unsafe(export_name = SYMBOL!("crc32_combine_gen64"))]
-pub unsafe extern "C" fn crc32_combine_gen64(len2: z_off64_t) -> c_ulong {
+pub extern "C" fn crc32_combine_gen64(len2: z_off64_t) -> c_ulong {
     crc32_combine_gen_(len2) as c_ulong
 }
 #[cfg(feature = "zlib_compat")]
 #[unsafe(export_name = SYMBOL!("crc32_combine_op"))]
-pub unsafe extern "C" fn crc32_combine_op(crc1: c_ulong, crc2: c_ulong, op: c_ulong) -> c_ulong {
+pub extern "C" fn crc32_combine_op(crc1: c_ulong, crc2: c_ulong, op: c_ulong) -> c_ulong {
     crc32_combine_op_(crc1 as u32, crc2 as u32, op as u32) as c_ulong
 }
 #[cfg(not(feature = "zlib_compat"))]
 #[unsafe(export_name = SYMBOL!("zng_crc32_combine"))]
-pub unsafe extern "C" fn crc32_combine64(crc1: u32, crc2: u32, len2: z_off64_t) -> u32 {
+pub extern "C" fn crc32_combine64(crc1: u32, crc2: u32, len2: z_off64_t) -> u32 {
     crc32_combine_(crc1, crc2, len2)
 }
 #[cfg(not(feature = "zlib_compat"))]
 #[unsafe(export_name = SYMBOL!("zng_crc32_combine_gen"))]
-pub unsafe extern "C" fn crc32_combine_gen(len2: z_off64_t) -> u32 {
+pub extern "C" fn crc32_combine_gen(len2: z_off64_t) -> u32 {
     crc32_combine_gen_(len2)
 }
 #[cfg(not(feature = "zlib_compat"))]
 #[unsafe(export_name = SYMBOL!("zng_crc32_combine_op"))]
-pub unsafe extern "C" fn crc32_combine_op(crc1: u32, crc2: u32, op: u32) -> u32 {
+pub extern "C" fn crc32_combine_op(crc1: u32, crc2: u32, op: u32) -> u32 {
     crc32_combine_op_(crc1, crc2, op)
 }
 

@@ -100,7 +100,7 @@ pub unsafe extern "C" fn compress(dest: *mut c_uchar, destLen: *mut z_uintmax_t,
  */
 #[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("compressBound_z")))]
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_compressBound")))]
-pub unsafe extern "C" fn compressBound_z(sourceLen: z_size_t) -> z_size_t {
+pub extern "C" fn compressBound_z(sourceLen: z_size_t) -> z_size_t {
     let complen: z_size_t = DEFLATE_BOUND_COMPLEN!(sourceLen);
     let bound: z_size_t;
 
@@ -131,7 +131,7 @@ pub use self::{compress2_z as compress2, compressBound_z as compressBound};
 
 #[cfg(feature = "zlib_compat")]
 #[unsafe(export_name = SYMBOL!("compressBound"))]
-pub unsafe extern "C" fn compressBound(sourceLen: c_ulong) -> c_ulong {
+pub extern "C" fn compressBound(sourceLen: c_ulong) -> c_ulong {
     let bound: z_size_t = compressBound_z(sourceLen as z_size_t);
     MIN!(c_ulong::MAX as z_size_t, bound) as c_ulong
 }

@@ -162,7 +162,7 @@ macro_rules! chunkset_tpl {
         /* Returns the chunk size */
         #[inline]
         $(#[$target])*
-        unsafe fn $CHUNKSIZE() -> usize {
+        fn $CHUNKSIZE() -> usize {
             size_of::<chunk_t>()
         }
 

@@ -218,7 +218,7 @@ pub const Z_DEFLATED: c_int = 8;
 
 #[cfg(feature = "zlib_compat")]
 #[inline]
-pub unsafe fn zlib_version() -> *const c_char {
+pub fn zlib_version() -> *const c_char {
     zlibVersion()
 }
 /* for compatibility with versions < 1.0.2 */
