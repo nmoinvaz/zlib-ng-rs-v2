@@ -750,7 +750,6 @@ jobs:
             cxx-compiler: clang++
             coverage: macos_clang_xcode27
 
-
     steps:
     - name: Checkout repository
       uses: actions/checkout@v7
