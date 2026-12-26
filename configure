@@ -20,6 +20,27 @@ date >> configure.log
 SRCDIR=$(cd $(dirname $0); pwd)
 BUILDDIR=$(pwd)
 
+# set the target of the Rust compiler for cross-compilation
+if [ -n "${CHOST}" ]; then
+  # normalize the chost before parsing it
+  NORM_CHOST=$(sh "$SRCDIR"/tools/config.sub $CHOST)
+  uname="$(echo "${NORM_CHOST}" | sed -e 's/^[^-]*-\([^-]*\)$/\1/' -e 's/^[^-]*-[^-]*-\([^-]*\)$/\1/' -e 's/^[^-]*-[^-]*-\([^-]*\)-.*$/\1/')"
+  case "$NORM_CHOST" in
+    wasm32*) RUST_TARGET=wasm32-unknown-emscripten;;
+    *-mingw32) RUST_TARGET=${NORM_CHOST%%-*}-pc-windows-gnu;;
+    riscv64-*) RUST_TARGET=riscv64gc-unknown-${NORM_CHOST#*-*-};;
+    *) RUST_TARGET=${NORM_CHOST%%-*}-unknown-${NORM_CHOST#*-*-};;
+  esac
+  linker=${CC-${CHOST}-gcc}
+  CARGO="env ${RUSTC:+RUSTC=$RUSTC }CARGO_TARGET_$(echo $RUST_TARGET | tr 'a-z-' 'A-Z_')_LINKER=$linker ${CARGO-cargo}"
+  CARGOFLAGS="${CARGOFLAGS---release} --target $RUST_TARGET"
+  TARGET=${TARGET-"target/$RUST_TARGET/release"}
+  # cargo must not see the flags in this variable
+  rustc="${RUSTC-rustc} --target=$RUST_TARGET -Clinker=$linker"
+  unset RUSTC
+  RUSTC=$rustc
+fi
+
 # destination name for windows import library
 IMPORTLIB=
 
