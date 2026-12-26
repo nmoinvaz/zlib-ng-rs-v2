@@ -28,8 +28,9 @@ if [ -n "${CHOST}" ]; then
   case "$NORM_CHOST" in
     wasm32*)
       RUST_TARGET=wasm32-unknown-emscripten
+      EXE=.js
       # the compiler can make invalid calls in position-independent code
-      RUSTFLAGS="$RUSTFLAGS -Crelocation-model=static";;
+      RUSTFLAGS="$RUSTFLAGS -Crelocation-model=static -Clink-arg=-sSINGLE_FILE";;
     *-mingw32) RUST_TARGET=${NORM_CHOST%%-*}-pc-windows-gnu;;
     riscv64-*) RUST_TARGET=riscv64gc-unknown-${NORM_CHOST#*-*-};;
     *) RUST_TARGET=${NORM_CHOST%%-*}-unknown-${NORM_CHOST#*-*-};;
