@@ -14,4 +14,4 @@ for arg; do
   esac
   set -- "$@" "$arg"
 done
-exec @CC@ "$@"
+exec @CC@ "$@" -Wl,--exclude-libs,ALL
