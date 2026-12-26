@@ -67,7 +67,7 @@ runs:
         esac
         cd "$RUNNER_TEMP"
         name=cmake-${{ inputs.cmake-version }}-$name
-        curl -fsSL --retry 5 -O https://github.com/Kitware/CMake/releases/download/v${{ inputs.cmake-version }}/$name
+        curl -fsSL --retry 5 --speed-limit 10000 --speed-time 30 -O https://github.com/Kitware/CMake/releases/download/v${{ inputs.cmake-version }}/$name
         case $name in
           *.zip) 7z x -y $name > /dev/null; dir=${name%.zip} ;;
           *) tar xzf $name; dir=${name%.tar.gz} ;;
