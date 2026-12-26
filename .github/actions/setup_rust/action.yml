@@ -50,7 +50,7 @@ runs:
         lib="$(rustc --print sysroot)/lib/rustlib/$target/lib"
         [ ! -d "$lib" ] || mv "$lib" old
         mkdir -p "$lib"
-        cp $(ls target/$target/release/deps/*.rlib | grep -v libstd_only-) "$lib"
+        cp $(find target/$target/release -name "lib*-*.rlib" | grep -v libstd_only-) "$lib"
 
     - name: Install CMake
       shell: bash

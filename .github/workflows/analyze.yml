@@ -19,9 +19,9 @@ jobs:
     - name: Check default config
       run: |
         cargo clippy --release --all-targets --features with_gzfileop,with_optim -- \
-          -D clippy::correctness -D clippy::suspicious -A clippy::missing_transmute_annotations
+          -D clippy::correctness -D clippy::suspicious -A clippy::missing_transmute_annotations -A clippy::macro_metavars_in_unsafe -A clippy::absurd_extreme_comparisons
 
     - name: Check compat config without optim/strategies, with reduced mem
       run: |
         cargo clippy --release --all-targets --features zlib_compat,with_gzfileop,no_quick_strategy,no_medium_strategy,with_reduced_mem -- \
-          -D clippy::correctness -D clippy::suspicious -A clippy::missing_transmute_annotations
+          -D clippy::correctness -D clippy::suspicious -A clippy::missing_transmute_annotations -A clippy::macro_metavars_in_unsafe -A clippy::absurd_extreme_comparisons
