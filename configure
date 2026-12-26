@@ -41,6 +41,14 @@ if [ -n "${CHOST}" ]; then
   RUSTC=$rustc
 fi
 
+# the flags of the linker, for the Rust compiler
+for flag in $LDFLAGS; do
+  case $flag in
+    -static) RUSTFLAGS="$RUSTFLAGS -Ctarget-feature=+crt-static";;
+    *) RUSTFLAGS="$RUSTFLAGS -Clink-arg=$flag";;
+  esac
+done
+
 # destination name for windows import library
 IMPORTLIB=
 
@@ -425,7 +433,7 @@ fi
 echo >> configure.log
 
 if test $cover -eq 1; then
-  CARGO="env RUSTFLAGS=-Cinstrument-coverage $CARGO"
+  RUSTFLAGS="$RUSTFLAGS -Cinstrument-coverage"
 fi
 
 
@@ -1299,7 +1307,7 @@ arm* | aarch64)
     fi
 
     if test $cover -eq 0 && test -n "$armv8flag$neonflag"; then
-      CARGO="env RUSTFLAGS=-Ctarget-feature=$(echo $armv8flag $neonflag | tr ' ' ',') $CARGO"
+      RUSTFLAGS="$RUSTFLAGS -Ctarget-feature=$(echo $armv8flag $neonflag | tr ' ' ',')"
     fi
   fi;;
 
