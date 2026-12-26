@@ -138,7 +138,10 @@ target_include_directories(${PROJECT_NAME} PRIVATE ${ZLIB_ROOT} ${CMAKE_CURRENT_
 target_link_libraries(${PROJECT_NAME} ${ZLIB_TARGET})
 if(WITH_CODE_COVERAGE)
     # A static library of Rust lacks the runtime that writes its coverage
-    execute_process(COMMAND ${CMAKE_Rust_COMPILER} --print target-libdir
+    if(CMAKE_Rust_COMPILER_TARGET)
+        set(RUST_TARGET --target ${CMAKE_Rust_COMPILER_TARGET})
+    endif()
+    execute_process(COMMAND ${CMAKE_Rust_COMPILER} ${RUST_TARGET} --print target-libdir
         OUTPUT_VARIABLE RUST_LIBDIR OUTPUT_STRIP_TRAILING_WHITESPACE)
     file(GLOB RUST_PROFILER ${RUST_LIBDIR}/libprofiler_builtins-*.rlib)
     target_link_options(${PROJECT_NAME} PRIVATE -Wl,-u,$<$<PLATFORM_ID:Darwin>:_>__llvm_profile_runtime)
