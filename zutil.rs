@@ -109,8 +109,8 @@ macro_rules! CHECK_VER_STSIZE {
 pub unsafe fn errno() -> *mut c_int {
     unsafe extern "C" {
         #[cfg_attr(any(target_vendor = "apple", target_os = "freebsd"), link_name = "__error")]
-        #[cfg_attr(any(target_os = "openbsd", target_os = "netbsd", target_os = "android"), link_name = "__errno")]
-        #[cfg_attr(any(target_os = "linux", target_os = "dragonfly"), link_name = "__errno_location")]
+        #[cfg_attr(any(target_os = "openbsd", target_os = "netbsd", target_os = "android", target_os = "cygwin"), link_name = "__errno")]
+        #[cfg_attr(any(target_os = "linux", target_os = "dragonfly", target_os = "emscripten"), link_name = "__errno_location")]
         #[cfg_attr(windows, link_name = "_errno")]
         fn errno_location() -> *mut c_int;
     }

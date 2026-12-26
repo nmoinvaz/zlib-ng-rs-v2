@@ -14,6 +14,7 @@ pub type off_t = core::ffi::c_long;
 #[cfg(not(any(target_env = "gnu", target_env = "uclibc", target_os = "android", windows)))]
 pub type off_t = i64;
 
+#[cfg_attr(target_env = "msvc", link(name = "legacy_stdio_definitions"))]
 unsafe extern "C" {
     #[cfg_attr(windows, link_name = "_close")]
     pub fn close(fd: c_int) -> c_int;
@@ -92,6 +93,15 @@ mod flags {
     pub const O_NONBLOCK: i32 = 0x4000;
     pub const O_CLOEXEC: i32 = 0x400000;
 }
+#[cfg(target_os = "cygwin")]
+mod flags {
+    pub const O_APPEND: i32 = 0x8;
+    pub const O_CREAT: i32 = 0x200;
+    pub const O_TRUNC: i32 = 0x400;
+    pub const O_EXCL: i32 = 0x800;
+    pub const O_NONBLOCK: i32 = 0x4000;
+    pub const O_CLOEXEC: i32 = 0x40000;
+}
 #[cfg(windows)]
 mod flags {
     pub const O_APPEND: i32 = 0x8;
@@ -104,7 +114,7 @@ mod flags {
 }
 pub use flags::*;
 /* These two are 0 on systems that do not need them. */
-pub const O_BINARY: c_int = if cfg!(windows) { 0x8000 } else { 0 };
+pub const O_BINARY: c_int = if cfg!(windows) { 0x8000 } else if cfg!(target_os = "cygwin") { 0x10000 } else { 0 };
 pub const O_LARGEFILE: c_int = if cfg!(all(any(target_os = "linux", target_os = "android"), target_pointer_width = "32")) {
     if cfg!(target_arch = "arm") {
         0x20000
