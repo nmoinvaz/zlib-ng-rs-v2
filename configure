@@ -281,10 +281,10 @@ fi
 case "$uname" in
 Linux* | linux* | GNU | GNU/* | solaris* | Haiku)
            LDSHARED=${LDSHARED-"$CARGO rustc --crate-type cdylib"}
-           LDSHAREDFLAGS="-Clinker=$BUILDDIR/ldshared -Clink-arg=-Wl,-soname,${LIBNAME}.so.${VER1}";;
+           LDSHAREDFLAGS="-Clinker=$BUILDDIR/ldshared-gcc -Clink-arg=-Wl,-soname,${LIBNAME}.so.${VER1}";;
 *BSD | *bsd* | DragonFly)
            LDSHARED=${LDSHARED-"$CARGO rustc --crate-type cdylib"}
-           LDSHAREDFLAGS="-Clinker=$BUILDDIR/ldshared -Clink-arg=-Wl,-soname,${LIBNAME}.so.${VER1}"
+           LDSHAREDFLAGS="-Clinker=$BUILDDIR/ldshared-gcc -Clink-arg=-Wl,-soname,${LIBNAME}.so.${VER1}"
            LDCONFIG="ldconfig -m";;
 CYGWIN* | Cygwin* | cygwin*)
            shared_ext='.dll'
@@ -400,8 +400,8 @@ echo >> configure.log
 case "$LDSHAREDFLAGS" in
 *ldshared*)
   sed < $SRCDIR/zlib${SUFFIX}.map.in -e "s/@ZLIB_SYMBOL_PREFIX@/$symbol_prefix/g" -e "s/@WIDE@/#/g" > zlib${SUFFIX}.map
-  sed < $SRCDIR/tools/ldshared.in -e "s#@MAP@#$BUILDDIR/zlib${SUFFIX}.map#" -e "s#@CC@#${linker-${CC-cc}}#" > ldshared
-  chmod +x ldshared;;
+  sed < $SRCDIR/tools/ldshared.in -e "s#@MAP@#$BUILDDIR/zlib${SUFFIX}.map#" -e "s#@CC@#${linker-${CC-cc}}#" > ldshared-gcc
+  chmod +x ldshared-gcc;;
 esac
 
 if test $shared -eq 1; then
