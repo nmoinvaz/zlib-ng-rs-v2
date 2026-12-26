@@ -94,7 +94,7 @@ jobs:
             packages: qemu-user gcc-riscv64-linux-gnu g++-riscv64-linux-gnu libc6-dev-riscv64-cross
 
           - name: Ubuntu GCC 14 LoongArch64
-            os: ubuntu-24.04
+            os: ubuntu-latest
             rust-target: loongarch64-unknown-linux-gnu
             chost: loongarch64-linux-gnu
             compiler: loongarch64-linux-gnu-gcc-14

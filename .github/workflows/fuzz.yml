@@ -1,4 +1,4 @@
-name: OSS-Fuzz
+name: Fuzz
 on:
   pull_request:
   workflow_dispatch:
@@ -21,18 +21,37 @@ jobs:
     name: Fuzzing
     runs-on: ubuntu-latest
     steps:
-    - name: Build Fuzzers
-      uses: google/oss-fuzz/infra/cifuzz/actions/build_fuzzers@master
+    - name: Checkout repository
+      uses: actions/checkout@v7
       with:
-        oss-fuzz-project-name: 'zlib-ng'
-        dry-run: false
+        show-progress: 'false'
+
+    - name: Setup Rust
+      uses: ./.github/actions/setup_rust
+      with:
+        unstable: true
+
+    - name: Build Fuzzers
+      run: |
+        # The flag -fsanitize=fuzzer would link a second address sanitizer
+        export LIB_FUZZING_ENGINE="$(clang -print-runtime-dir)/libclang_rt.fuzzer-x86_64.a -lstdc++ -lm"
+        cmake -S . -B fuzz \
+          -DCMAKE_BUILD_TYPE=Release \
+          -DBUILD_SHARED_LIBS=OFF \
+          -DWITH_FUZZERS=ON \
+          -DWITH_SANITIZER=Address \
+          -DCMAKE_Rust_FLAGS="-C codegen-units=1 -C passes=sancov-module -C llvm-args=-sanitizer-coverage-level=4 -C llvm-args=-sanitizer-coverage-inline-8bit-counters -C llvm-args=-sanitizer-coverage-pc-table -C llvm-args=-sanitizer-coverage-trace-compares"
+        cmake --build fuzz -j5
+      env:
+        CC: clang
 
     - name: Run Fuzzers
-      uses: google/oss-fuzz/infra/cifuzz/actions/run_fuzzers@master
-      with:
-        oss-fuzz-project-name: 'zlib-ng'
-        fuzz-seconds: 600
-        dry-run: false
+      run: |
+        mkdir -p out/artifacts
+        printf '%s\n' fuzz/test/fuzz/fuzzer_* | xargs -P 4 -I{} sh -c \
+          'mkdir -p corpus/{} && {} -max_total_time=300 -print_final_stats=1 -artifact_prefix=out/artifacts/ corpus/{} test/data'
+      env:
+        ASAN_OPTIONS: detect_leaks=0
 
     - name: Upload Crash
       uses: actions/upload-artifact@v7
