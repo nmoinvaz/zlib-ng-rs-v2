@@ -13,11 +13,10 @@ pub const STDOUT: c_int = 1;
 #[cfg(any(windows, target_os = "cygwin"))]
 pub fn set_binary_mode(fd: c_int) {
     unsafe extern "C" {
-        #[cfg_attr(windows, link_name = "_setmode")]
-        fn setmode(fd: c_int, mode: c_int) -> c_int;
+        fn _setmode(fd: c_int, mode: c_int) -> c_int;
     }
     const O_BINARY: c_int = if cfg!(windows) { 0x8000 } else { 0x10000 };
-    unsafe { setmode(fd, O_BINARY) };
+    unsafe { _setmode(fd, O_BINARY) };
 }
 #[cfg(not(any(windows, target_os = "cygwin")))]
 pub fn set_binary_mode(_fd: c_int) {}
