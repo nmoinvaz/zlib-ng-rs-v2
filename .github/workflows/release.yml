@@ -42,7 +42,7 @@ jobs:
             deploy-name: win-x86-64-compat
 
           - name: Windows MSVC ARM
-            os: windows-latest
+            os: windows-2022
             msvc-sdk: 10.0.22621.0
             build-std: true
             rust-target: thumbv7a-pc-windows-msvc
@@ -52,7 +52,7 @@ jobs:
             deploy-name: win-arm
 
           - name: Windows MSVC ARM Compat
-            os: windows-latest
+            os: windows-2022
             msvc-sdk: 10.0.22621.0
             build-std: true
             rust-target: thumbv7a-pc-windows-msvc
