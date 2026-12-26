@@ -65,7 +65,7 @@ mod flags {
     #[cfg(target_os = "dragonfly")]
     pub const O_CLOEXEC: i32 = 0x20000;
 }
-#[cfg(all(any(target_os = "linux", target_os = "android"), not(any(target_arch = "mips", target_arch = "mips32r6", target_arch = "mips64", target_arch = "mips64r6", target_arch = "sparc", target_arch = "sparc64"))))]
+#[cfg(all(any(target_os = "linux", target_os = "android", target_os = "emscripten"), not(any(target_arch = "mips", target_arch = "mips32r6", target_arch = "mips64", target_arch = "mips64r6", target_arch = "sparc", target_arch = "sparc64"))))]
 mod flags {
     pub const O_APPEND: i32 = 0x400;
     pub const O_CREAT: i32 = 0x40;
@@ -126,7 +126,13 @@ pub const F_GETFD: c_int = 1;
 pub const F_SETFD: c_int = 2;
 pub const F_GETFL: c_int = 3;
 pub const F_SETFL: c_int = 4;
-pub const EAGAIN: c_int = if cfg!(any(target_os = "linux", target_os = "android", windows)) { 11 } else { 35 };
+pub const EAGAIN: c_int = if cfg!(target_os = "emscripten") {
+    6
+} else if cfg!(any(target_os = "linux", target_os = "android", windows)) {
+    11
+} else {
+    35
+};
 pub const EWOULDBLOCK: c_int = if cfg!(windows) { 140 } else { EAGAIN };
 
 /* get errno and strerror definition */
