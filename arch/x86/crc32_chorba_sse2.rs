@@ -1,0 +1,381 @@
+#[cfg(not(feature = "without_chorba"))]
+use crate::arch_functions::CRC32_CHORBA_FALLBACK;
+#[cfg(not(feature = "without_chorba"))]
+use crate::crc32_chorba_p::{CHORBA_LARGE_THRESHOLD, crc32_chorba_118960_nondestructive};
+use crate::crc32_chorba_p::CHORBA_SMALL_THRESHOLD_64BIT;
+use crate::crc32_p::crc32_copy_small;
+#[cfg(target_arch = "x86")]
+use crate::x86_intrins::*;
+#[cfg(target_arch = "x86")]
+use core::arch::x86::*;
+#[cfg(target_arch = "x86_64")]
+use core::arch::x86_64::*;
+use core::ptr::{copy_nonoverlapping, null_mut};
+
+#[repr(align(16))]
+struct aligned16<T>(T);
+
+macro_rules! LSHIFT_QWORD {
+    ($x:expr) => {
+        _mm_unpacklo_epi64(_mm_setzero_si128(), $x)
+    };
+}
+macro_rules! RSHIFT_QWORD {
+    ($x:expr) => {
+        _mm_unpackhi_epi64($x, _mm_setzero_si128())
+    };
+}
+macro_rules! ALIGNR_QWORD {
+    ($a:expr, $b:expr) => {
+        _mm_castpd_si128(_mm_shuffle_pd(_mm_castsi128_pd($a), _mm_castsi128_pd($b), 1))
+    };
+}
+
+macro_rules! READ_NEXT {
+    ($in:expr, $off:ident, $a:ident, $b:ident) => {
+        $a = _mm_load_si128($in.add($off / size_of::<u64>()) as *const __m128i);
+        $b = _mm_load_si128($in.add($off / size_of::<u64>() + 2) as *const __m128i);
+    };
+}
+
+macro_rules! NEXT_ROUND {
+    ($invec:ident, $a:ident, $b:ident, $c:ident, $d:ident) => {
+        $a = _mm_xor_si128(_mm_slli_epi64($invec, 17), _mm_slli_epi64($invec, 55));
+        $b = _mm_xor_si128(_mm_xor_si128(_mm_srli_epi64($invec, 47), _mm_srli_epi64($invec, 9)), _mm_slli_epi64($invec, 19));
+        $c = _mm_xor_si128(_mm_srli_epi64($invec, 45), _mm_slli_epi64($invec, 44));
+        $d = _mm_srli_epi64($invec, 20);
+    };
+}
+
+macro_rules! ACCUM_ROUND {
+    ($next12:ident, $next34:ident, $next56:ident, $ab2:ident, $ab3:ident, $ab4:ident,
+     $cd1:ident, $cd2:ident, $cd3:ident, $cd4:ident) => {
+        let a4_: __m128i = _mm_unpacklo_epi64($next56, $ab4);
+        let b2c2: __m128i = ALIGNR_QWORD!($ab2, $cd2);
+        let b4c4: __m128i = ALIGNR_QWORD!($ab4, $cd4);
+        let d2_: __m128i = RSHIFT_QWORD!($cd2);
+        $next12 = _mm_xor_si128(_mm_xor_si128(a4_, $ab3), $cd1);
+        $next12 = _mm_xor_si128($next12, b2c2);
+        $next34 = _mm_xor_si128(b4c4, $cd3);
+        $next34 = _mm_xor_si128($next34, d2_);
+        $next56 = RSHIFT_QWORD!($cd4);
+    };
+}
+
+#[target_feature(enable = "sse2")]
+pub unsafe fn chorba_small_nondestructive_sse2(mut crc: u32, buf: *const u8, len: usize) -> u32 {
+    /* The calling function ensured that this is aligned correctly */
+    let input: *const u64 = buf as *const u64;
+    let r#final = &mut aligned16([0 as u64; 9]).0;
+    let mut next1: u64 = !crc as u64;
+    crc = 0;
+    let (next2, next3, next4, next5): (u64, u64, u64, u64);
+
+    let mut next12: __m128i = _mm_cvtsi64_si128(next1 as i64);
+    let mut next34: __m128i = _mm_setzero_si128();
+    let mut next56: __m128i = _mm_setzero_si128();
+    let (mut ab1, mut ab2, mut ab3, mut ab4, mut cd1, mut cd2, mut cd3, mut cd4);
+
+    let mut i: usize = 0;
+
+    /* This is weird, doing for vs while drops 10% off the exec time */
+    while (i + 256 + 40 + 32 + 32) < len {
+        let (mut in1in2, mut in3in4);
+
+        let input_ptr: *const u64 = input.add(i / size_of::<u64>());
+        let mut input_ptr_128: *const __m128i = input_ptr as *const __m128i;
+        let mut chorba12: __m128i = _mm_load_si128(input_ptr_128);
+        input_ptr_128 = input_ptr_128.add(1);
+        let mut chorba34: __m128i = _mm_load_si128(input_ptr_128);
+        input_ptr_128 = input_ptr_128.add(1);
+        let mut chorba56: __m128i = _mm_load_si128(input_ptr_128);
+        input_ptr_128 = input_ptr_128.add(1);
+        let mut chorba78: __m128i = _mm_load_si128(input_ptr_128);
+        input_ptr_128 = input_ptr_128.add(1);
+
+        chorba12 = _mm_xor_si128(chorba12, next12);
+        chorba34 = _mm_xor_si128(chorba34, next34);
+        chorba56 = _mm_xor_si128(chorba56, next56);
+        chorba78 = _mm_xor_si128(chorba78, chorba12);
+        let chorba45: __m128i = ALIGNR_QWORD!(chorba34, chorba56);
+        let chorba23: __m128i = ALIGNR_QWORD!(chorba12, chorba34);
+
+        i += 8 * 8;
+
+        /* 0-3 */
+        READ_NEXT!(input, i, in1in2, in3in4);
+
+        let chorba34xor: __m128i = _mm_xor_si128(chorba34, LSHIFT_QWORD!(chorba12));
+        in1in2 = _mm_xor_si128(in1in2, chorba34xor);
+
+        NEXT_ROUND!(in1in2, ab1, ab2, ab3, ab4);
+
+        in3in4 = _mm_xor_si128(in3in4, ab1);
+        /* _hopefully_ we don't get a huge domain switching penalty for this. This seems to be the best sequence */
+        let chorba56xor: __m128i = _mm_xor_si128(chorba56, LSHIFT_QWORD!(ab2));
+
+        in3in4 = _mm_xor_si128(in3in4, _mm_xor_si128(chorba56xor, chorba23));
+        in3in4 = _mm_xor_si128(in3in4, chorba12);
+
+        NEXT_ROUND!(in3in4, cd1, cd2, cd3, cd4);
+
+        /* chorba56 already consumed next56, clear it so ACCUM_ROUND
+           does not xor the stale value into next12 */
+        next56 = _mm_setzero_si128();
+        ACCUM_ROUND!(next12, next34, next56, ab2, ab3, ab4, cd1, cd2, cd3, cd4);
+
+        i += 32;
+
+        /* 4-7 */
+        READ_NEXT!(input, i, in1in2, in3in4);
+
+        in1in2 = _mm_xor_si128(in1in2, next12);
+        in1in2 = _mm_xor_si128(in1in2, chorba78);
+        in1in2 = _mm_xor_si128(in1in2, chorba45);
+        in1in2 = _mm_xor_si128(in1in2, chorba34);
+
+        NEXT_ROUND!(in1in2, ab1, ab2, ab3, ab4);
+
+        in3in4 = _mm_xor_si128(in3in4, next34);
+        in3in4 = _mm_xor_si128(in3in4, ab1);
+        in3in4 = _mm_xor_si128(in3in4, chorba56);
+        let chorba67: __m128i = ALIGNR_QWORD!(chorba56, chorba78);
+        in3in4 = _mm_xor_si128(in3in4, _mm_xor_si128(chorba67, LSHIFT_QWORD!(ab2)));
+
+        NEXT_ROUND!(in3in4, cd1, cd2, cd3, cd4);
+
+        ACCUM_ROUND!(next12, next34, next56, ab2, ab3, ab4, cd1, cd2, cd3, cd4);
+
+        i += 32;
+
+        /* 8-11 */
+        READ_NEXT!(input, i, in1in2, in3in4);
+
+        let chorba80: __m128i = RSHIFT_QWORD!(chorba78);
+        let next12_chorba12: __m128i = _mm_xor_si128(next12, chorba12);
+        in1in2 = _mm_xor_si128(in1in2, chorba80);
+        in1in2 = _mm_xor_si128(in1in2, chorba78);
+        in1in2 = _mm_xor_si128(in1in2, next12_chorba12);
+
+        NEXT_ROUND!(in1in2, ab1, ab2, ab3, ab4);
+
+        in3in4 = _mm_xor_si128(next34, in3in4);
+        in3in4 = _mm_xor_si128(in3in4, ab1);
+        let mut a2_: __m128i = LSHIFT_QWORD!(ab2);
+        in3in4 = _mm_xor_si128(in3in4, chorba34);
+        in3in4 = _mm_xor_si128(in3in4, a2_);
+
+        NEXT_ROUND!(in3in4, cd1, cd2, cd3, cd4);
+
+        ACCUM_ROUND!(next12, next34, next56, ab2, ab3, ab4, cd1, cd2, cd3, cd4);
+
+        i += 32;
+
+        /* 12-15 */
+        READ_NEXT!(input, i, in1in2, in3in4);
+
+        in1in2 = _mm_xor_si128(in1in2, next12);
+        let chorb56xorchorb12: __m128i = _mm_xor_si128(chorba56, chorba12);
+        in1in2 = _mm_xor_si128(in1in2, chorb56xorchorb12);
+        let chorb1_: __m128i = LSHIFT_QWORD!(chorba12);
+        in1in2 = _mm_xor_si128(in1in2, chorb1_);
+
+        NEXT_ROUND!(in1in2, ab1, ab2, ab3, ab4);
+
+        in3in4 = _mm_xor_si128(next34, in3in4);
+        in3in4 = _mm_xor_si128(in3in4, _mm_xor_si128(ab1, chorba78));
+        in3in4 = _mm_xor_si128(in3in4, _mm_xor_si128(chorba34, chorba12));
+        in3in4 = _mm_xor_si128(in3in4, _mm_xor_si128(chorba23, LSHIFT_QWORD!(ab2)));
+
+        NEXT_ROUND!(in3in4, cd1, cd2, cd3, cd4);
+
+        ACCUM_ROUND!(next12, next34, next56, ab2, ab3, ab4, cd1, cd2, cd3, cd4);
+
+        i += 32;
+
+        /* 16-19 */
+        READ_NEXT!(input, i, in1in2, in3in4);
+
+        let chorba1_: __m128i = LSHIFT_QWORD!(chorba12);
+        in1in2 = _mm_xor_si128(_mm_xor_si128(next12, in1in2), _mm_xor_si128(chorba56, chorba45));
+        in1in2 = _mm_xor_si128(in1in2, _mm_xor_si128(chorba12, chorba34));
+        in1in2 = _mm_xor_si128(chorba1_, in1in2);
+
+        NEXT_ROUND!(in1in2, ab1, ab2, ab3, ab4);
+
+        a2_ = LSHIFT_QWORD!(ab2);
+        in3in4 = _mm_xor_si128(in3in4, _mm_xor_si128(ab1, chorba78));
+        in3in4 = _mm_xor_si128(in3in4, _mm_xor_si128(chorba56, chorba34));
+        in3in4 = _mm_xor_si128(in3in4, _mm_xor_si128(chorba23, chorba67));
+        in3in4 = _mm_xor_si128(in3in4, _mm_xor_si128(chorba1_, a2_));
+        in3in4 = _mm_xor_si128(in3in4, next34);
+
+        NEXT_ROUND!(in3in4, cd1, cd2, cd3, cd4);
+
+        ACCUM_ROUND!(next12, next34, next56, ab2, ab3, ab4, cd1, cd2, cd3, cd4);
+
+        i += 32;
+
+        /* 20-23 */
+        READ_NEXT!(input, i, in1in2, in3in4);
+
+        in1in2 = _mm_xor_si128(in1in2, _mm_xor_si128(next12, chorba78));
+        in1in2 = _mm_xor_si128(in1in2, _mm_xor_si128(chorba45, chorba56));
+        in1in2 = _mm_xor_si128(in1in2, _mm_xor_si128(chorba23, chorba12));
+        in1in2 = _mm_xor_si128(in1in2, chorba80);
+
+        NEXT_ROUND!(in1in2, ab1, ab2, ab3, ab4);
+
+        a2_ = LSHIFT_QWORD!(ab2);
+        in3in4 = _mm_xor_si128(in3in4, _mm_xor_si128(next34, ab1));
+        in3in4 = _mm_xor_si128(in3in4, _mm_xor_si128(chorba78, chorba67));
+        in3in4 = _mm_xor_si128(in3in4, _mm_xor_si128(chorba45, chorba34));
+        in3in4 = _mm_xor_si128(in3in4, _mm_xor_si128(chorba1_, a2_));
+        in3in4 = _mm_xor_si128(in3in4, chorba12);
+
+        NEXT_ROUND!(in3in4, cd1, cd2, cd3, cd4);
+
+        ACCUM_ROUND!(next12, next34, next56, ab2, ab3, ab4, cd1, cd2, cd3, cd4);
+
+        i += 32;
+
+        /* 24-27 */
+        READ_NEXT!(input, i, in1in2, in3in4);
+
+        in1in2 = _mm_xor_si128(in1in2, _mm_xor_si128(next12, chorba67));
+        in1in2 = _mm_xor_si128(in1in2, _mm_xor_si128(chorba56, chorba34));
+        in1in2 = _mm_xor_si128(in1in2, _mm_xor_si128(chorba23, chorba12));
+        in1in2 = _mm_xor_si128(in1in2, chorba80);
+
+        NEXT_ROUND!(in1in2, ab1, ab2, ab3, ab4);
+
+        a2_ = LSHIFT_QWORD!(ab2);
+        in3in4 = _mm_xor_si128(in3in4, _mm_xor_si128(next34, ab1));
+        in3in4 = _mm_xor_si128(in3in4, _mm_xor_si128(chorba78, chorba56));
+        in3in4 = _mm_xor_si128(in3in4, _mm_xor_si128(chorba45, chorba34));
+        in3in4 = _mm_xor_si128(in3in4, _mm_xor_si128(chorba80, a2_));
+
+        NEXT_ROUND!(in3in4, cd1, cd2, cd3, cd4);
+
+        ACCUM_ROUND!(next12, next34, next56, ab2, ab3, ab4, cd1, cd2, cd3, cd4);
+
+        i += 32;
+
+        /* 28-31 */
+        READ_NEXT!(input, i, in1in2, in3in4);
+
+        in1in2 = _mm_xor_si128(in1in2, _mm_xor_si128(next12, chorba78));
+        in1in2 = _mm_xor_si128(in1in2, _mm_xor_si128(chorba67, chorba56));
+
+        NEXT_ROUND!(in1in2, ab1, ab2, ab3, ab4);
+
+        a2_ = LSHIFT_QWORD!(ab2);
+        in3in4 = _mm_xor_si128(in3in4, _mm_xor_si128(next34, ab1));
+        in3in4 = _mm_xor_si128(in3in4, _mm_xor_si128(chorba78, chorba80));
+        in3in4 = _mm_xor_si128(a2_, in3in4);
+
+        NEXT_ROUND!(in3in4, cd1, cd2, cd3, cd4);
+
+        ACCUM_ROUND!(next12, next34, next56, ab2, ab3, ab4, cd1, cd2, cd3, cd4);
+        i += 32;
+    }
+
+    while (i + 40 + 32) < len {
+        let (mut in1in2, mut in3in4);
+
+        READ_NEXT!(input, i, in1in2, in3in4);
+
+        in1in2 = _mm_xor_si128(in1in2, next12);
+
+        NEXT_ROUND!(in1in2, ab1, ab2, ab3, ab4);
+
+        let a2_: __m128i = LSHIFT_QWORD!(ab2);
+        let ab1_next34: __m128i = _mm_xor_si128(next34, ab1);
+        in3in4 = _mm_xor_si128(in3in4, ab1_next34);
+        in3in4 = _mm_xor_si128(a2_, in3in4);
+
+        NEXT_ROUND!(in3in4, cd1, cd2, cd3, cd4);
+
+        ACCUM_ROUND!(next12, next34, next56, ab2, ab3, ab4, cd1, cd2, cd3, cd4);
+        i += 32;
+    }
+
+    next1 = _mm_cvtsi128_si64(next12) as u64;
+    next2 = _mm_cvtsi128_si64(_mm_unpackhi_epi64(next12, next12)) as u64;
+    next3 = _mm_cvtsi128_si64(next34) as u64;
+    next4 = _mm_cvtsi128_si64(_mm_unpackhi_epi64(next34, next34)) as u64;
+    next5 = _mm_cvtsi128_si64(next56) as u64;
+
+    /* Skip the call to memcpy */
+    let mut copy_len: usize = len - i;
+    let mut final128: *mut __m128i = r#final.as_mut_ptr() as *mut __m128i;
+    let mut input128: *const __m128i = input.add(i / size_of::<u64>()) as *const __m128i;
+    while copy_len >= 64 {
+        _mm_store_si128(final128, _mm_load_si128(input128));
+        final128 = final128.add(1);
+        input128 = input128.add(1);
+        _mm_store_si128(final128, _mm_load_si128(input128));
+        final128 = final128.add(1);
+        input128 = input128.add(1);
+        _mm_store_si128(final128, _mm_load_si128(input128));
+        final128 = final128.add(1);
+        input128 = input128.add(1);
+        _mm_store_si128(final128, _mm_load_si128(input128));
+        final128 = final128.add(1);
+        input128 = input128.add(1);
+        copy_len -= 64;
+    }
+
+    while copy_len >= 16 {
+        _mm_store_si128(final128, _mm_load_si128(input128));
+        final128 = final128.add(1);
+        input128 = input128.add(1);
+        copy_len -= 16;
+    }
+
+    let mut src_bytes: *const u8 = input128 as *const u8;
+    let mut dst_bytes: *mut u8 = final128 as *mut u8;
+    while copy_len != 0 {
+        copy_len -= 1;
+        *dst_bytes = *src_bytes;
+        dst_bytes = dst_bytes.add(1);
+        src_bytes = src_bytes.add(1);
+    }
+
+    r#final[0] ^= next1;
+    r#final[1] ^= next2;
+    r#final[2] ^= next3;
+    r#final[3] ^= next4;
+    r#final[4] ^= next5;
+
+    /* At most 72 bytes */
+    !crc32_copy_small::<72, false>(crc, null_mut(), r#final.as_ptr() as *const u8, len - i)
+}
+
+#[target_feature(enable = "sse2")]
+pub unsafe fn crc32_chorba_sse2(mut crc: u32, mut buf: *const u8, mut len: usize) -> u32 {
+    let align_diff: usize = ALIGN_DIFF!(buf, 16);
+    /* At most 87 bytes */
+    if len <= align_diff + CHORBA_SMALL_THRESHOLD_64BIT {
+        return !crc32_copy_small::<{ 15 + CHORBA_SMALL_THRESHOLD_64BIT }, false>(!crc, null_mut(), buf, len);
+    }
+
+    if align_diff != 0 {
+        /* At most 15 bytes */
+        crc = !crc32_copy_small::<15, false>(!crc, null_mut(), buf, align_diff);
+        len -= align_diff;
+        buf = buf.add(align_diff);
+    }
+    #[cfg(not(feature = "without_chorba"))]
+    if CRC32_CHORBA_FALLBACK && len > CHORBA_LARGE_THRESHOLD {
+        return crc32_chorba_118960_nondestructive(crc, buf, len);
+    }
+    chorba_small_nondestructive_sse2(crc, buf, len)
+}
+
+#[target_feature(enable = "sse2")]
+pub unsafe fn crc32_copy_chorba_sse2(mut crc: u32, dst: *mut u8, src: *const u8, len: usize) -> u32 {
+    crc = crc32_chorba_sse2(crc, src, len);
+    copy_nonoverlapping(src, dst, len);
+    crc
+}

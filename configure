@@ -1,0 +1,1593 @@
+#!/bin/sh
+# configure script for zlib.
+#
+# Normally configure builds both a static and a shared library.
+# If you want to build just a static library, use: ./configure --static
+#
+# To impose specific compiler or flags or install directory, use for example:
+#    prefix=$HOME CARGO=cargo CARGOFLAGS="--profile dev" TARGET=target/debug ./configure
+# or for csh/tcsh users:
+#    (setenv prefix $HOME; setenv CARGO cargo; ./configure)
+
+# Incorrect settings of CARGO or CARGOFLAGS may prevent creating a shared library.
+# If you have problems, try without defining CARGO and CARGOFLAGS before reporting
+# an error.
+
+echo -------------------- >> configure.log
+echo $0 $* >> configure.log
+date >> configure.log
+
+SRCDIR=$(cd $(dirname $0); pwd)
+BUILDDIR=$(pwd)
+
+# set the target of the Rust compiler for cross-compilation
+if [ -n "${CHOST}" ]; then
+  # normalize the chost before parsing it
+  NORM_CHOST=$(sh "$SRCDIR"/tools/config.sub $CHOST)
+  uname="$(echo "${NORM_CHOST}" | sed -e 's/^[^-]*-\([^-]*\)$/\1/' -e 's/^[^-]*-[^-]*-\([^-]*\)$/\1/' -e 's/^[^-]*-[^-]*-\([^-]*\)-.*$/\1/')"
+  case "$NORM_CHOST" in
+    wasm32*)
+      RUST_TARGET=wasm32-unknown-emscripten
+      EXE=.js
+      # the compiler can make invalid calls in position-independent code
+      RUSTFLAGS="$RUSTFLAGS -Crelocation-model=static -Clink-arg=-sSINGLE_FILE";;
+    *-mingw32) RUST_TARGET=${NORM_CHOST%%-*}-pc-windows-gnu;;
+    riscv64-*) RUST_TARGET=riscv64gc-unknown-${NORM_CHOST#*-*-};;
+    *) RUST_TARGET=${NORM_CHOST%%-*}-unknown-${NORM_CHOST#*-*-};;
+  esac
+  linker=${CC-${CHOST}-gcc}
+  CARGO="env ${RUSTC:+RUSTC=$RUSTC }CARGO_TARGET_$(echo $RUST_TARGET | tr 'a-z-' 'A-Z_')_LINKER=$linker ${CARGO-cargo}"
+  CARGOFLAGS="${CARGOFLAGS---release} --target $RUST_TARGET"
+  TARGET=${TARGET-"target/$RUST_TARGET/release"}
+  # cargo must not see the flags in this variable
+  rustc="${RUSTC-rustc} --target=$RUST_TARGET -Clinker=$linker"
+  unset RUSTC
+  RUSTC=$rustc
+fi
+
+# the flags of the linker, for the Rust compiler
+for flag in $LDFLAGS; do
+  case $flag in
+    -static) RUSTFLAGS="$RUSTFLAGS -Ctarget-feature=+crt-static";;
+    *) RUSTFLAGS="$RUSTFLAGS -Clink-arg=$flag";;
+  esac
+done
+
+# destination name for windows import library
+IMPORTLIB=
+
+LDCONFIG=${LDCONFIG-"ldconfig"}
+PC_CFLAGS=
+prefix=${prefix-/usr/local}
+exec_prefix=${exec_prefix-'${prefix}'}
+bindir=${bindir-'${exec_prefix}/bin'}
+libdir=${libdir-'${exec_prefix}/lib'}
+sharedlibdir=${sharedlibdir-'${libdir}'}
+includedir=${includedir-'${prefix}/include'}
+installnamedir=${installnamedir-'@rpath'}
+mandir=${mandir-'${prefix}/share/man'}
+STRIP=
+shared_ext='.so'
+shared=1
+gzfileops=1
+compat=0
+cover=0
+buildvpclmulqdq=1
+buildarmv8=1
+buildaltivec=1
+buildpower8=1
+buildpower9=1
+buildneon=1
+buildrvv=1
+buildzbc=1
+buildarmv6=1
+armv8flag=
+pmulleor3flag=
+neonflag=
+neondotprodflag=
+rvvflag=
+zbcflag=
+# We need to set defaults so we can test if either RVV or ZBC or both are disabled
+HAVE_RVV_INTRIN=0
+HAVE_ZBC_EXT=0
+builddfltccdeflate=0
+builddfltccinflate=0
+builddfltccenv=0
+builds390vx=1
+buildcrc32la=1
+buildmsa=1
+symbol_prefix=""
+without_optimizations=0
+without_new_strategies=0
+reducedmem=0
+debug=0
+old_cargo="$CARGO"
+old_cargoflags="$CARGOFLAGS"
+INSTALLTARGETS="install-shared install-static"
+UNINSTALLTARGETS="uninstall-shared uninstall-static"
+
+TEST="teststatic"
+
+while test $# -ge 1
+do
+case "$1" in
+    -h* | --help)
+      echo 'usage:' | tee -a configure.log
+      echo '  configure [--prefix=PREFIX]  [--eprefix=EXPREFIX]' | tee -a configure.log
+      echo '    [--static] [--32] [--64] [--libdir=LIBDIR] [--sharedlibdir=LIBDIR]' | tee -a configure.log
+      echo '    [--includedir=INCLUDEDIR] [--installnamedir="@rpath"] [--mandir=MANDIR] [--archs="-arch i386 -arch x86_64"]' | tee -a configure.log
+      echo '    [--sprefix=SYMBOL_PREFIX]   Adds a prefix to all exported symbols' | tee -a configure.log
+      echo '    [--warn]                    Enables extra compiler warnings' | tee -a configure.log
+      echo '    [--debug]                   Enables extra debug prints during operation' | tee -a configure.log
+      echo '    [--zlib-compat]             Compiles for zlib-compatible API instead of zlib-ng API' | tee -a configure.log
+      echo '    [--without-gzfileops]       Compiles without the gzfile parts of the API enabled' | tee -a configure.log
+      echo '    [--without-optimizations]   Compiles without support for optional instruction sets' | tee -a configure.log
+      echo '    [--without-new-strategies]  Compiles without using new additional deflate strategies' | tee -a configure.log
+      echo '    [--without-vpclmulqdq]      Compiles without x86 VPCLMUL instruction set' | tee -a configure.log
+      echo '    [--without-armv6]           Compiles without ARMv6 SIMD instruction set' | tee -a configure.log
+      echo '    [--without-armv8]           Compiles without ARMv8 CRC32 instruction set' | tee -a configure.log
+      echo '    [--without-neon]            Compiles without ARM Neon SIMD instruction set' | tee -a configure.log
+      echo '    [--without-rvv]             Compiles without RISC-V RVV instruction set' | tee -a configure.log
+      echo '    [--without-zbc]             Compiles without RISC-V ZBC instruction set' | tee -a configure.log
+      echo '    [--without-altivec]         Compiles without PPC AltiVec support' | tee -a configure.log
+      echo '    [--without-power8]          Compiles without Power8 instruction set' | tee -a configure.log
+      echo '    [--without-power9]          Compiles without Power9 instruction set' | tee -a configure.log
+      echo '    [--with-dfltcc-deflate]     Use DEFLATE CONVERSION CALL instruction for compression on IBM Z' | tee -a configure.log
+      echo '    [--with-dfltcc-inflate]     Use DEFLATE CONVERSION CALL instruction for decompression on IBM Z' | tee -a configure.log
+      echo '    [--with-dfltcc-env]         Enable runtime DFLTCC enable/disable via the DFLTCC environment variable' | tee -a configure.log
+      echo '    [--without-s390-vx]         Build without S390 VX optimizations on IBM Z' | tee -a configure.log
+      echo '    [--without-crc32-la]        Build without vectorized CRC32 on Loongarch' | tee -a configure.log
+      echo '    [--without-msa]             Build without MIPS MSA optimizations' | tee -a configure.log
+      echo '    [--with-reduced-mem]        Reduced memory usage for special cases (reduces performance)' | tee -a configure.log
+        exit 0;;
+    -p*=* | --prefix=*) prefix=$(echo $1 | sed 's/.*=//'); shift;;
+    -e*=* | --eprefix=*) exec_prefix=$(echo $1 | sed 's/.*=//'); shift;;
+    -m*=* | --sprefix=*) symbol_prefix=$(echo $1 | sed 's/.*=//'); shift ;;
+    -l*=* | --libdir=*) libdir=$(echo $1 | sed 's/.*=//'); shift;;
+    --sharedlibdir=*) sharedlibdir=$(echo $1 | sed 's/.*=//'); shift;;
+    -i*=* | --includedir=*) includedir=$(echo $1 | sed 's/.*=//');shift;;
+    --installnamedir=*) installnamedir=$(echo $1 | sed 's/.*=//'); shift;;
+    --mandir=*) mandir=$(echo $1 | sed 's/.*=//');shift;;
+    -u*=* | --uname=*) uname=$(echo $1 | sed 's/.*=//');shift;;
+    -p* | --prefix) prefix="$2"; shift; shift;;
+    -e* | --eprefix) exec_prefix="$2"; shift; shift;;
+    -m* | --sprefix) symbol_prefix="$2"; shift; shift ;;
+    -l* | --libdir) libdir="$2"; shift; shift;;
+    -i* | --includedir) includedir="$2"; shift; shift;;
+    -s* | --shared | --enable-shared) shared=1; shift;;
+    -t | --static) shared=0; shift;;
+    --zlib-compat) compat=1; shift;;
+    --without-gzfileops) gzfileops=0; shift;;
+    --cover) cover=1; shift;;
+    -3* | --32) echo "ignored option: --32" | tee -a configure.log; shift;;
+    -6* | --64) echo "ignored option: --64" | tee -a configure.log; shift;;
+    --without-vpclmulqdq) buildvpclmulqdq=0; shift;;
+    --without-armv8) buildarmv8=0; shift;;
+    # Provided for backward compatibility
+    --without-acle) buildarmv8=0; shift;;
+    --without-neon) buildneon=0; shift;;
+    --without-armv6) buildarmv6=0; shift;;
+    --without-altivec) buildaltivec=0; shift;;
+    --without-rvv) buildrvv=0; shift;;
+    --without-zbc) buildzbc=0; shift;;
+    --without-power8) buildpower8=0; shift;;
+    --without-power9) buildpower9=0; shift;;
+    --with-dfltcc-deflate) builddfltccdeflate=1; shift ;;
+    --with-dfltcc-inflate) builddfltccinflate=1; shift ;;
+    --with-dfltcc-env) builddfltccenv=1; shift ;;
+    # Provided for backward compatibility
+    --without-crc32-vx) builds390vx=0; shift ;;
+    --without-s390-vx) builds390vx=0; shift ;;
+    --without-crc32-la) buildcrc32la=0; shift ;;
+    --without-msa) buildmsa=0; shift ;;
+    --with-reduced-mem) reducedmem=1; shift ;;
+    -a*=* | --archs=*) echo "ignored option: --archs" | tee -a configure.log; shift;;
+    --sysconfdir=*) echo "ignored option: --sysconfdir" | tee -a configure.log; shift;;
+    --localstatedir=*) echo "ignored option: --localstatedir" | tee -a configure.log; shift;;
+    -noopt | --without-optimizations) without_optimizations=1; shift;;
+    -oldstrat | --without-new-strategies) without_new_strategies=1; shift;;
+    -w* | --warn) echo "ignored option: --warn" | tee -a configure.log; shift;;
+    -d* | --debug) debug=1; shift;;
+    *) echo "unknown option: $1"; echo "$0 --help for help" | tee -a configure.log; exit 1;;
+    esac
+done
+
+CARGO=${CARGO-cargo}
+CARGOFLAGS=${CARGOFLAGS-"--release"}
+cross=0
+case "$CARGOFLAGS" in
+*--target[\ =]*) ARCH=$(echo "$CARGOFLAGS" | sed -e 's/.*--target[ =]*\([^-]*\)-.*/\1/')
+  cross=1;;
+*)
+  # BSD systems use uname -p for architecture names vs port names
+  case "$(uname -s)" in
+    *BSD | *bsd* | DragonFly)
+      ARCH=$(uname -p);;
+    *)
+      ARCH=$(uname -m);;
+  esac
+# Re-check arch, since the default target of rustc can differ
+  RUST_ARCH=$(${RUSTC-rustc} -vV | sed -n 's/^host: \([^-]*\).*/\1/p')
+  case $RUST_ARCH in
+    i386 | i486 | i586 | i686 | amd64 | x86_64) ARCH=$RUST_ARCH;;
+    aarch64 | aarch64_be) ARCH=aarch64;;
+    mips | mipsel) ARCH=mips;;
+    mips64 | mips64el | mipsisa64r6) ARCH=mips64;;
+    powerpc | powerpc64 | powerpc64le) ARCH=$RUST_ARCH;;
+    riscv64*) ARCH=riscv64;;
+    s390x) ARCH=s390x;;
+    loongarch64) ARCH=loongarch64;;
+    arm*)
+      if test $ARCH = armv8l; then
+        ARCH=armv8-a
+      else
+        ARCH=arm
+      fi;;
+  esac;;
+esac
+# Set library name depending on zlib-compat option
+if test $compat -eq 0; then
+  LIBNAME=libz-ng
+  LIBNAME2=zlib-ng
+  SUFFIX=-ng
+else
+  LIBNAME=libz
+  LIBNAME2=zlib
+  SUFFIX=""
+fi
+
+STATICLIB=${LIBNAME}.a
+
+# extract zlib version numbers from zlib.rs
+if test $compat -eq 0; then
+  VER=$(sed -n -e '/ZLIBNG_VERSION:/s/.*"\(.*\)".*/\1/p' < $SRCDIR/zlib.rs)
+  VER3=$(sed -n -e '/ZLIBNG_VERSION:/s/.*"\([0-9]*\.[0-9]*\.[0-9]*\).*/\1/p' < $SRCDIR/zlib.rs)
+  VER2=$(sed -n -e '/ZLIBNG_VERSION:/s/.*"\([0-9]*\.[0-9]*\)\..*/\1/p' < $SRCDIR/zlib.rs)
+  VER1=$(sed -n -e '/ZLIBNG_VERSION:/s/.*"\([0-9]*\)\..*/\1/p' < $SRCDIR/zlib.rs)
+else
+  VER=$(sed -n -e '/ZLIB_VERSION:/s/.*"\(.*\)".*/\1/p' < $SRCDIR/zlib.rs)
+  VER3=$(sed -n -e '/ZLIB_VERSION:/s/.*"\([0-9]*\.[0-9]*\.[0-9]*\).*/\1/p' < $SRCDIR/zlib.rs)
+  VER2=$(sed -n -e '/ZLIB_VERSION:/s/.*"\([0-9]*\.[0-9]*\)\..*/\1/p' < $SRCDIR/zlib.rs)
+  VER1=$(sed -n -e '/ZLIB_VERSION:/s/.*"\([0-9]*\)\..*/\1/p' < $SRCDIR/zlib.rs)
+fi
+
+# if --zlib-compat was requested
+if test $compat -eq 1; then
+  gzfileops=1
+  CARGOFLAGS="$CARGOFLAGS --features zlib_compat"
+fi
+# if --gzfileops was requested
+if test $gzfileops -eq 1; then
+  CARGOFLAGS="$CARGOFLAGS --features with_gzfileop"
+fi
+# enable reduced memory configuration
+if test $reducedmem -eq 1; then
+  echo "Configuring for reduced memory environment." | tee -a configure.log
+  CARGOFLAGS="$CARGOFLAGS --features with_reduced_mem"
+fi
+if test $debug -eq 1; then
+  CARGOFLAGS="$CARGOFLAGS --features zlib_debug"
+  CARGO="env CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS=true $CARGO"
+fi
+if test "$SRCDIR" != "$BUILDDIR"; then
+  CARGOFLAGS="$CARGOFLAGS --manifest-path $SRCDIR/Cargo.toml --target-dir target"
+fi
+
+# All exported symbols get $symbol_prefix
+if test -n "$symbol_prefix"; then
+  CARGO="env ZLIB_SYMBOL_PREFIX=$symbol_prefix $CARGO"
+  CARGOFLAGS="$CARGOFLAGS --features zlib_symbol_prefix"
+fi
+TARGET=${TARGET-"target/release"}
+if test -z "$uname"; then
+  uname=$( (uname -s || echo unknown) 2>/dev/null)
+fi
+case "$uname" in
+Linux* | linux* | GNU | GNU/* | solaris* | Haiku)
+           LDSHARED=${LDSHARED-"$CARGO rustc --crate-type cdylib"}
+           LDSHAREDFLAGS="-Clinker=$BUILDDIR/ldshared-gcc -Clink-arg=-Wl,-soname,${LIBNAME}.so.${VER1}";;
+*BSD | *bsd* | DragonFly)
+           LDSHARED=${LDSHARED-"$CARGO rustc --crate-type cdylib"}
+           LDSHAREDFLAGS="-Clinker=$BUILDDIR/ldshared-gcc -Clink-arg=-Wl,-soname,${LIBNAME}.so.${VER1}"
+           LDCONFIG="ldconfig -m";;
+CYGWIN* | Cygwin* | cygwin*)
+           shared_ext='.dll'
+           sharedlibdir='${bindir}'
+           SHAREDLIBM=''
+           SHAREDLIBV=''
+           if test $compat -eq 0; then
+             SHAREDLIB=cygz-ng$shared_ext
+           else
+             SHAREDLIB=cygz$shared_ext
+           fi
+           SHAREDTARGET=$SHAREDLIB
+           IMPORTLIB="${LIBNAME}.dll.a"
+           LDSHARED=${LDSHARED-"$CARGO rustc --crate-type cdylib"}
+           LDSHAREDFLAGS=""
+           STRIP='strip'
+           EXE='.exe';;
+MSYS* | msys*)
+           shared_ext='.dll'
+           sharedlibdir='${bindir}'
+           SHAREDLIBM=''
+           SHAREDLIBV=''
+           if test $compat -eq 0; then
+             SHAREDLIB=msys-z-ng$shared_ext
+           else
+             SHAREDLIB=msys-z$shared_ext
+           fi
+           SHAREDTARGET=$SHAREDLIB
+           IMPORTLIB="${LIBNAME}.dll.a"
+           LDSHARED=${LDSHARED-"$CARGO rustc --crate-type cdylib"}
+           LDSHAREDFLAGS=""
+           STRIP='strip'
+           EXE='.exe';;
+MINGW* | mingw*)
+           shared_ext='.dll'
+           sharedlibdir='${bindir}'
+           SHAREDLIBM=''
+           SHAREDLIBV=''
+           SHAREDLIB=${LIBNAME}-$VER1$shared_ext
+           SHAREDTARGET=$SHAREDLIB
+           IMPORTLIB="${LIBNAME}.dll.a"
+           LDSHARED=${LDSHARED-"$CARGO rustc --crate-type cdylib"}
+           LDSHAREDFLAGS=""
+           STRIP='strip'
+           EXE='.exe';;
+Darwin* | darwin*)
+           shared_ext='.dylib'
+           SHAREDLIB=${LIBNAME}$shared_ext
+           SHAREDLIBV=${LIBNAME}.$VER$shared_ext
+           SHAREDTARGET=$SHAREDLIBV
+           SHAREDLIBM=${LIBNAME}.$VER1$shared_ext
+           LDSHARED=${LDSHARED-"$CARGO rustc --crate-type cdylib"}
+           LDSHAREDFLAGS="-Clink-arg=-Wl,-install_name,$installnamedir/$SHAREDLIBM,-compatibility_version,$VER1,-current_version,$VER3";;
+*)             LDSHARED=${LDSHARED-"$CARGO rustc --crate-type cdylib"}
+           LDSHAREDFLAGS="";;
+esac
+
+# Simplify some later conditionals
+LINUX=0
+FREEBSD=0
+OPENBSD=0
+
+case "$uname" in
+Linux* | linux*)
+  LINUX=1 ;;
+FreeBSD*)
+  FREEBSD=1 ;;
+OpenBSD*)
+  OPENBSD=1 ;;
+esac
+
+SHAREDLIB=${SHAREDLIB-"${LIBNAME}$shared_ext"}
+SHAREDLIBV=${SHAREDLIBV-"${LIBNAME}$shared_ext.$VER"}
+SHAREDLIBM=${SHAREDLIBM-"${LIBNAME}$shared_ext.$VER1"}
+SHAREDTARGET=${SHAREDTARGET-"${LIBNAME}$shared_ext.$VER"}
+
+show()
+{
+  case "$@" in
+    *ztest$$.rs*)
+      echo "=== ztest$$.rs ===" >> configure.log
+      cat ztest$$.rs >> configure.log
+      echo "===" >> configure.log;;
+  esac
+  echo "$@" >> configure.log
+}
+
+cat > ztest$$.rs <<EOF
+compile_error!("error");
+EOF
+if (${RUSTC-rustc} ztest$$.rs) 2>/dev/null; then
+  try()
+  {
+    show "$@"
+    test "$( ("$@") 2>&1 | tee -a configure.log)" = ""
+  }
+  echo - using any output from compiler to indicate an error >> configure.log
+else
+  try()
+  {
+    show "$@"
+    ( "$@" ) >> configure.log 2>&1
+    ret=$?
+    if test $ret -ne 0; then
+      echo "(exit code $ret)" >> configure.log
+    fi
+    return $ret
+  }
+fi
+
+echo >> configure.log
+
+case "$LDSHAREDFLAGS" in
+*ldshared*)
+  sed < $SRCDIR/zlib${SUFFIX}.map.in -e "s/@ZLIB_SYMBOL_PREFIX@/$symbol_prefix/g" -e "s/@WIDE@/#/g" > zlib${SUFFIX}.map
+  sed < $SRCDIR/tools/ldshared.in -e "s#@MAP@#$BUILDDIR/zlib${SUFFIX}.map#" -e "s#@CC@#${linker-${CC-cc}}#" > ldshared-gcc
+  chmod +x ldshared-gcc;;
+esac
+
+if test $shared -eq 1; then
+  printf "Checking for shared library support... " | tee -a configure.log
+  if try $LDSHARED $CARGOFLAGS --quiet --lib -- $LDSHAREDFLAGS; then
+    echo "Building shared library $SHAREDTARGET with $CARGO." | tee -a configure.log
+  elif test -z "$old_cargo" -a -z "$old_cargoflags"; then
+    echo "No shared library support." | tee -a configure.log
+    shared=0;
+  else
+    echo 'No shared library support; try without defining CARGO and CARGOFLAGS' | tee -a configure.log
+    shared=0;
+  fi
+fi
+if test $shared -eq 0; then
+  LDSHAREDFLAGS=""
+  ALL="static"
+  SHAREDLIB=""
+  SHAREDLIBV=""
+  SHAREDLIBM=""
+  SHAREDTARGET=""
+  INSTALLTARGETS=install-static
+  UNINSTALLTARGETS=uninstall-static
+  echo Building static library $STATICLIB version $VER with $CARGO. | tee -a configure.log
+else
+  ALL="static shared"
+fi
+
+echo >> configure.log
+
+if test $cover -eq 1; then
+  RUSTFLAGS="$RUSTFLAGS -Cinstrument-coverage"
+fi
+
+
+cat > ztest$$.rs <<EOF
+use std::ffi::{c_char, c_int};
+unsafe extern "C" {
+    fn strerror(errnum: c_int) -> *mut c_char;
+}
+fn main() {
+    unsafe { strerror(0) };
+}
+EOF
+if try ${RUSTC-rustc} ztest$$.rs; then
+  echo "Checking for strerror... Yes." | tee -a configure.log
+else
+  CARGOFLAGS="$CARGOFLAGS --features no_strerror"
+  echo "Checking for strerror... No." | tee -a configure.log
+fi
+
+echo >> configure.log
+
+trap 'rm -f ztest$$.rs ztest$$ ztest$$.exe' 0
+
+check_avx2_intrinsics() {
+  # Check whether compiler supports AVX2 intrinsics
+  cat > ztest$$.rs <<EOF
+#[cfg(target_arch = "x86")]
+use std::arch::x86::*;
+#[cfg(target_arch = "x86_64")]
+use std::arch::x86_64::*;
+#[target_feature(enable = "avx2,bmi2")]
+#[no_mangle]
+pub fn f(x: __m256i) -> __m256i {
+    let y = _mm256_set1_epi16(1);
+    _mm256_subs_epu16(x, y)
+}
+fn main() {}
+EOF
+  if try ${RUSTC-rustc} ztest$$.rs; then
+    echo "Checking for AVX2 intrinsics ... Yes." | tee -a configure.log
+    HAVE_AVX2_INTRIN=1
+  else
+    echo "Checking for AVX2 intrinsics ... No." | tee -a configure.log
+    HAVE_AVX2_INTRIN=0
+  fi
+}
+
+check_avx512_intrinsics() {
+  # Check whether compiler supports AVX512 intrinsics
+  cat > ztest$$.rs <<EOF
+#[cfg(target_arch = "x86")]
+use std::arch::x86::*;
+#[cfg(target_arch = "x86_64")]
+use std::arch::x86_64::*;
+#[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi2")]
+#[no_mangle]
+pub fn f(y: __m512i) -> __m512i {
+    let x = _mm512_set1_epi8(2);
+    _mm512_sub_epi8(x, y)
+}
+fn main() {}
+EOF
+  if try ${RUSTC-rustc} ztest$$.rs; then
+    echo "Checking for AVX512 intrinsics ... Yes." | tee -a configure.log
+    HAVE_AVX512_INTRIN=1
+  else
+    echo "Checking for AVX512 intrinsics ... No." | tee -a configure.log
+    HAVE_AVX512_INTRIN=0
+  fi
+}
+
+check_avx2vnni_intrinsics() {
+  # Check whether compiler supports AVX2-VNNI intrinsics
+  cat > ztest$$.rs <<EOF
+#[cfg(target_arch = "x86")]
+use std::arch::x86::*;
+#[cfg(target_arch = "x86_64")]
+use std::arch::x86_64::*;
+#[target_feature(enable = "avx2,avxvnni,bmi1,bmi2")]
+#[no_mangle]
+pub fn f() -> __m256i {
+    let z256 = _mm256_setzero_si256();
+    _mm256_dpbusd_avx_epi32(z256, z256, z256)
+}
+fn main() {}
+EOF
+  if try ${RUSTC-rustc} ztest$$.rs; then
+    echo "Checking for AVX2VNNI intrinsics ... Yes." | tee -a configure.log
+    HAVE_AVX2VNNI_INTRIN=1
+  else
+    echo "Checking for AVX2VNNI intrinsics ... No." | tee -a configure.log
+    HAVE_AVX2VNNI_INTRIN=0
+  fi
+}
+
+check_avx512vnni_intrinsics() {
+  # Check whether compiler supports AVX512-VNNI intrinsics
+  cat > ztest$$.rs <<EOF
+#[cfg(target_arch = "x86")]
+use std::arch::x86::*;
+#[cfg(target_arch = "x86_64")]
+use std::arch::x86_64::*;
+#[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,avx512vnni,bmi2")]
+#[no_mangle]
+pub fn f() -> (__m512i, __m256i) {
+    let z512 = _mm512_setzero_si512();
+    let z256 = _mm256_setzero_si256();
+    (_mm512_dpbusd_epi32(z512, z512, z512), _mm256_dpbusd_epi32(z256, z256, z256))
+}
+fn main() {}
+EOF
+  if try ${RUSTC-rustc} ztest$$.rs; then
+    echo "Checking for AVX512VNNI intrinsics ... Yes." | tee -a configure.log
+    HAVE_AVX512VNNI_INTRIN=1
+  else
+    echo "Checking for AVX512VNNI intrinsics ... No." | tee -a configure.log
+    HAVE_AVX512VNNI_INTRIN=0
+  fi
+}
+
+check_armv8_intrinsics() {
+  # Check whether the target feature crc is available on ARM processors.
+  if ${RUSTC-rustc} --print target-features 2>/dev/null | grep -q '^ *crc '; then
+    echo "Check whether crc is available ... Yes." | tee -a configure.log
+    armv8flag="+crc"
+  else
+    echo "Check whether crc is available ... No." | tee -a configure.log
+  fi
+
+  # Check whether compiler supports ARMv8 inline asm
+  cat > ztest$$.rs <<EOF
+#[cfg_attr(any(target_arch = "aarch64", target_arch = "arm64ec"), target_feature(enable = "crc"))]
+#[no_mangle]
+pub unsafe fn f(a: u32, b: u32) -> u32 {
+    let c: u32;
+    #[cfg(any(target_arch = "aarch64", target_arch = "arm64ec"))]
+    std::arch::asm!("crc32w {0:w}, {1:w}, {2:w}", out(reg) c, in(reg) a, in(reg) b);
+    #[cfg(target_arch = "arm")]
+    std::arch::asm!("crc32w {0}, {1}, {2}", out(reg) c, in(reg) a, in(reg) b);
+    c
+}
+fn main() {}
+EOF
+  if try ${RUSTC-rustc} -Ctarget-feature=$armv8flag ztest$$.rs; then
+    echo "Checking for ARMv8 inline assembly ... Yes." | tee -a configure.log
+    HAVE_ARMV8_INLINE_ASM=1
+  else
+    echo "Checking for ARMv8 inline assembly ... No." | tee -a configure.log
+    HAVE_ARMV8_INLINE_ASM=0
+  fi
+
+  # Check whether compiler supports ARMv8 intrinsics
+  cat > ztest$$.rs <<EOF
+#[cfg(target_arch = "arm")]
+use std::arch::arm::__crc32w;
+#[cfg(any(target_arch = "aarch64", target_arch = "arm64ec"))]
+use std::arch::aarch64::__crc32w;
+#[target_feature(enable = "crc")]
+#[no_mangle]
+pub unsafe fn f(a: u32, b: u32) -> u32 {
+    __crc32w(a, b)
+}
+fn main() {}
+EOF
+  if try ${RUSTC-rustc} -Ctarget-feature=$armv8flag ztest$$.rs; then
+    echo "Checking for ARMv8 intrinsics ... Yes." | tee -a configure.log
+    HAVE_ARMV8_INTRIN=1
+  else
+    echo "Checking for ARMv8 intrinsics ... No." | tee -a configure.log
+    HAVE_ARMV8_INTRIN=0
+  fi
+}
+
+check_armv8_pmull_eor3_intrinsics() {
+  # Check whether the target features aes and sha3 are available on ARM processors.
+  if test $(${RUSTC-rustc} --print target-features 2>/dev/null | grep -c -E '^ *(aes|sha3) ') -eq 2; then
+    echo "Check whether crc, aes and sha3 are available ... Yes." | tee -a configure.log
+    pmulleor3flag="+crc,+aes,+sha3"
+  else
+    echo "Check whether crc, aes and sha3 are available ... No." | tee -a configure.log
+    pmulleor3flag=""
+  fi
+
+  # Check whether compiler supports ARMv8 PMULL + EOR3 intrinsics
+  if test -n "$pmulleor3flag"; then
+    cat > ztest$$.rs <<EOF
+use std::arch::aarch64::*;
+#[target_feature(enable = "aes")]
+#[no_mangle]
+pub unsafe fn f(a: u64, b: u64) -> u128 {
+    vmull_p64(a, b)
+}
+#[target_feature(enable = "sha3")]
+#[no_mangle]
+pub unsafe fn g(a: uint64x2_t, b: uint64x2_t, c: uint64x2_t) -> uint64x2_t {
+    veor3q_u64(a, b, c)
+}
+fn main() {}
+EOF
+    if try ${RUSTC-rustc} -Ctarget-feature=$pmulleor3flag ztest$$.rs; then
+      echo "Checking for ARMv8 PMULL+EOR3 intrinsics ... Yes." | tee -a configure.log
+      HAVE_PMULL_EOR3_INTRIN=1
+    else
+      echo "Checking for ARMv8 PMULL+EOR3 intrinsics ... No." | tee -a configure.log
+      HAVE_PMULL_EOR3_INTRIN=0
+    fi
+  else
+    HAVE_PMULL_EOR3_INTRIN=0
+  fi
+}
+
+check_neon_compiler_flag() {
+  # Check whether the target feature neon is available on ARM processors.
+  if ${RUSTC-rustc} --print target-features 2>/dev/null | grep -q '^ *neon '; then
+    NEON_AVAILABLE=1
+    echo "Check whether neon is available ... Yes." | tee -a configure.log
+    neonflag="+neon"
+  else
+    NEON_AVAILABLE=0
+    echo "Check whether neon is available ... No." | tee -a configure.log
+  fi
+}
+
+check_neon_dotprod_compiler_flag() {
+  neondotprodflag="+dotprod"
+  cat > ztest$$.rs <<EOF
+use std::arch::aarch64::*;
+#[target_feature(enable = "dotprod")]
+#[no_mangle]
+pub unsafe fn f(a: uint8x16_t, b: uint8x16_t, c: uint32x4_t) -> uint32x4_t {
+    vdotq_u32(c, a, b)
+}
+fn main() {}
+EOF
+  if try ${RUSTC-rustc} -Ctarget-feature=$neondotprodflag ztest$$.rs; then
+    NEON_HAS_DOTPROD=1
+    echo "Check whether compiler supports NEON dotprod intrinsics ... Yes." | tee -a configure.log
+  else
+    NEON_HAS_DOTPROD=0
+    echo "Check whether compiler supports NEON dotprod intrinsics ... No." | tee -a configure.log
+  fi
+}
+
+check_neon_ld4_intrinsics() {
+  cat > ztest$$.rs <<EOF
+#[cfg(target_arch = "arm")]
+use std::arch::arm::*;
+#[cfg(any(target_arch = "aarch64", target_arch = "arm64ec"))]
+use std::arch::aarch64::*;
+#[no_mangle]
+pub unsafe fn f(var: *const i32) -> int32x4x4_t {
+    vld1q_s32_x4(var)
+}
+fn main() {}
+EOF
+  if try ${RUSTC-rustc} -Ctarget-feature=$neonflag ztest$$.rs; then
+    NEON_HAS_LD4=1
+    echo "check whether compiler supports 4 wide register loads ... Yes." | tee -a configure.log
+  else
+    NEON_HAS_LD4=0
+    echo "check whether compiler supports 4 wide register loads ... No." | tee -a configure.log
+  fi
+}
+
+check_armv6_intrinsics() {
+  # Check whether compiler supports ARMv6 inline asm
+  cat > ztest$$.rs <<EOF
+#[no_mangle]
+pub fn f(a: u32, b: u32) -> u32 {
+    let c: u32;
+    unsafe { std::arch::asm!("uqsub16 {}, {}, {}", out(reg) c, in(reg) a, in(reg) b) };
+    c
+}
+fn main() {
+    std::process::exit(f(1, 2) as i32);
+}
+EOF
+  if try ${RUSTC-rustc} ztest$$.rs; then
+    echo "Checking for ARMv6 inline assembly ... Yes." | tee -a configure.log
+    HAVE_ARMV6_INLINE_ASM=1
+  else
+    echo "Checking for ARMv6 inline assembly ... No." | tee -a configure.log
+    HAVE_ARMV6_INLINE_ASM=0
+  fi
+}
+
+check_pclmulqdq_intrinsics() {
+  # Check whether compiler supports PCLMULQDQ intrinsics
+  cat > ztest$$.rs <<EOF
+#[cfg(target_arch = "x86")]
+use std::arch::x86::*;
+#[cfg(target_arch = "x86_64")]
+use std::arch::x86_64::*;
+#[target_feature(enable = "pclmulqdq")]
+#[no_mangle]
+pub fn f(a: __m128i, b: __m128i) -> __m128i {
+    _mm_clmulepi64_si128::<0x10>(a, b)
+}
+fn main() {}
+EOF
+  if try ${RUSTC-rustc} ztest$$.rs; then
+    echo "Checking for PCLMULQDQ intrinsics ... Yes." | tee -a configure.log
+    HAVE_PCLMULQDQ_INTRIN=1
+  else
+    echo "Checking for PCLMULQDQ intrinsics ... No." | tee -a configure.log
+    HAVE_PCLMULQDQ_INTRIN=0
+  fi
+}
+
+check_vpclmulqdq_intrinsics() {
+  # Check whether compiler supports VPCLMULQDQ intrinsics
+  cat > ztest$$.rs <<EOF
+#[cfg(target_arch = "x86")]
+use std::arch::x86::*;
+#[cfg(target_arch = "x86_64")]
+use std::arch::x86_64::*;
+#[target_feature(enable = "vpclmulqdq,avx2")]
+#[no_mangle]
+pub fn f(a: __m256i) -> __m256i {
+    let b = _mm256_setzero_si256();
+    _mm256_clmulepi64_epi128::<0x10>(a, b)
+}
+fn main() {}
+EOF
+  if try ${RUSTC-rustc} ztest$$.rs; then
+    echo "Checking for VPCLMULQDQ intrinsics ... Yes." | tee -a configure.log
+    HAVE_VPCLMULQDQ_INTRIN=1
+  else
+    echo "Checking for VPCLMULQDQ intrinsics ... No." | tee -a configure.log
+    HAVE_VPCLMULQDQ_INTRIN=0
+  fi
+}
+
+check_ppc_intrinsics() {
+  # Check whether AltiVec instructions compile
+  cat > ztest$$.rs <<EOF
+fn main() {
+    unsafe { std::arch::asm!("vadduwm 0, 0, 0", out("v0") _) };
+}
+EOF
+  if test $buildaltivec -eq 1 && try ${RUSTC-rustc} ztest$$.rs; then
+    echo "Checking for AltiVec intrinsics ... Yes." | tee -a configure.log
+    HAVE_ALTIVEC_INTRIN=1
+  else
+    echo "Checking for AltiVec intrinsics ... No." | tee -a configure.log
+    HAVE_ALTIVEC_INTRIN=0
+  fi
+  cat > ztest$$.rs <<EOF
+use std::ffi::c_ulong;
+unsafe extern "C" {
+    #[cfg(any(target_os = "freebsd", target_os = "openbsd"))]
+    fn elf_aux_info(aux: std::ffi::c_int, buf: *mut c_ulong, buflen: std::ffi::c_int) -> std::ffi::c_int;
+    #[cfg(not(any(target_os = "freebsd", target_os = "openbsd")))]
+    fn getauxval(t: c_ulong) -> c_ulong;
+}
+#[cfg(any(target_os = "freebsd", target_os = "openbsd"))]
+fn main() {
+    let mut hwcap: c_ulong = 0;
+    unsafe { elf_aux_info(25, &mut hwcap, size_of::<c_ulong>() as std::ffi::c_int) };
+    std::process::exit((hwcap & 0x10000000 != 0) as i32);
+}
+#[cfg(not(any(target_os = "freebsd", target_os = "openbsd")))]
+fn main() {
+    std::process::exit((unsafe { getauxval(16) } & 0x10000000 != 0) as i32);
+}
+EOF
+  if try ${RUSTC-rustc} ztest$$.rs; then
+    HAVE_VMX=1
+    echo "Check whether VMX instructions are available ... Yes." | tee -a configure.log
+  else
+    HAVE_VMX=0
+    echo "Check whether VMX instructions are available ... No." | tee -a configure.log
+  fi
+}
+
+check_power8_intrinsics() {
+  # Check whether features needed by POWER8 optimisations are available
+  cat > ztest$$.rs <<EOF
+use std::ffi::c_ulong;
+unsafe extern "C" {
+    #[cfg(any(target_os = "freebsd", target_os = "openbsd"))]
+    fn elf_aux_info(aux: std::ffi::c_int, buf: *mut c_ulong, buflen: std::ffi::c_int) -> std::ffi::c_int;
+    #[cfg(not(any(target_os = "freebsd", target_os = "openbsd")))]
+    fn getauxval(t: c_ulong) -> c_ulong;
+}
+#[cfg(any(target_os = "freebsd", target_os = "openbsd"))]
+fn main() {
+    let mut hwcap: c_ulong = 0;
+    unsafe { elf_aux_info(26, &mut hwcap, size_of::<c_ulong>() as std::ffi::c_int) };
+    std::process::exit((hwcap & 0x80000000 != 0) as i32);
+}
+#[cfg(not(any(target_os = "freebsd", target_os = "openbsd")))]
+fn main() {
+    std::process::exit((unsafe { getauxval(26) } & 0x80000000 != 0) as i32);
+}
+EOF
+  if test $buildpower8 -eq 1 && try ${RUSTC-rustc} -Ctarget-cpu=pwr8 ztest$$.rs; then
+    HAVE_POWER8_INTRIN=1
+    echo "Check whether POWER8 instructions are available ... Yes." | tee -a configure.log
+  else
+    HAVE_POWER8_INTRIN=0
+    echo "Check whether POWER8 instructions are available ... No." | tee -a configure.log
+  fi
+}
+
+check_power9_intrinsics() {
+  # Check whether features needed by POWER9 optimisations are available
+  cat > ztest$$.rs <<EOF
+use std::ffi::c_ulong;
+unsafe extern "C" {
+    #[cfg(any(target_os = "freebsd", target_os = "openbsd"))]
+    fn elf_aux_info(aux: std::ffi::c_int, buf: *mut c_ulong, buflen: std::ffi::c_int) -> std::ffi::c_int;
+    #[cfg(not(any(target_os = "freebsd", target_os = "openbsd")))]
+    fn getauxval(t: c_ulong) -> c_ulong;
+}
+#[cfg(any(target_os = "freebsd", target_os = "openbsd"))]
+fn main() {
+    let mut hwcap: c_ulong = 0;
+    unsafe { elf_aux_info(26, &mut hwcap, size_of::<c_ulong>() as std::ffi::c_int) };
+    std::process::exit((hwcap & 0x00800000 != 0) as i32);
+}
+#[cfg(not(any(target_os = "freebsd", target_os = "openbsd")))]
+fn main() {
+    std::process::exit((unsafe { getauxval(26) } & 0x00800000 != 0) as i32);
+}
+EOF
+  if test $buildpower9 -eq 1 && try ${RUSTC-rustc} -Ctarget-cpu=pwr9 ztest$$.rs; then
+    HAVE_POWER9_INTRIN=1
+    echo "Check whether POWER9 instructions are available ... Yes." | tee -a configure.log
+  else
+    HAVE_POWER9_INTRIN=0
+    echo "Check whether POWER9 instructions are available ... No." | tee -a configure.log
+  fi
+}
+
+check_sse2_intrinsics() {
+  # Check whether compiler supports SSE2 intrinsics
+  cat > ztest$$.rs <<EOF
+#[cfg(target_arch = "x86")]
+use std::arch::x86::*;
+#[cfg(target_arch = "x86_64")]
+use std::arch::x86_64::*;
+#[target_feature(enable = "sse2")]
+#[no_mangle]
+pub fn f(x: __m128i, y: __m128i) -> __m128i {
+    _mm_sad_epu8(x, y)
+}
+fn main() {}
+EOF
+  if try ${RUSTC-rustc} ztest$$.rs; then
+    echo "Checking for SSE2 intrinsics ... Yes." | tee -a configure.log
+    HAVE_SSE2_INTRIN=1
+  else
+    echo "Checking for SSE2 intrinsics ... No." | tee -a configure.log
+    HAVE_SSE2_INTRIN=0
+  fi
+}
+
+check_sse41_intrinsics() {
+  # Check whether compiler supports SSE4.1 intrinsics
+  cat > ztest$$.rs <<EOF
+#[cfg(target_arch = "x86")]
+use std::arch::x86::*;
+#[cfg(target_arch = "x86_64")]
+use std::arch::x86_64::*;
+#[target_feature(enable = "sse4.1")]
+#[no_mangle]
+pub fn f(a: __m128i, b: __m128i) -> __m128i {
+    _mm_min_epi32(a, b)
+}
+fn main() {}
+EOF
+  if try ${RUSTC-rustc} ztest$$.rs; then
+    echo "Checking for SSE4.1 intrinsics ... Yes." | tee -a configure.log
+    HAVE_SSE41_INTRIN=1
+  else
+    echo "Checking for SSE4.1 intrinsics ... No." | tee -a configure.log
+    HAVE_SSE41_INTRIN=0
+  fi
+}
+
+check_sse42_intrinsics() {
+  # Check whether compiler supports SSE4.2 intrinsics
+  cat > ztest$$.rs <<EOF
+#[cfg(target_arch = "x86")]
+use std::arch::x86::*;
+#[cfg(target_arch = "x86_64")]
+use std::arch::x86_64::*;
+#[target_feature(enable = "sse4.2")]
+#[no_mangle]
+pub fn f(a: u32, b: u32) -> u32 {
+    _mm_crc32_u32(a, b)
+}
+fn main() {}
+EOF
+  if try ${RUSTC-rustc} ztest$$.rs; then
+    echo "Checking for SSE4.2 intrinsics ... Yes." | tee -a configure.log
+    HAVE_SSE42_INTRIN=1
+  else
+    echo "Checking for SSE4.2 intrinsics ... No." | tee -a configure.log
+    HAVE_SSE42_INTRIN=0
+  fi
+}
+
+check_ssse3_intrinsics() {
+  # Check whether compiler supports SSSE3 intrinsics
+  cat > ztest$$.rs <<EOF
+#[cfg(target_arch = "x86")]
+use std::arch::x86::*;
+#[cfg(target_arch = "x86_64")]
+use std::arch::x86_64::*;
+#[target_feature(enable = "ssse3")]
+#[no_mangle]
+pub fn f(u: __m128i) -> __m128i {
+    let v = _mm_set1_epi32(1);
+    _mm_hadd_epi32(u, v)
+}
+fn main() {}
+EOF
+  if try ${RUSTC-rustc} ztest$$.rs; then
+    echo "Checking for SSSE3 intrinsics ... Yes." | tee -a configure.log
+    HAVE_SSSE3_INTRIN=1
+  else
+    echo "Checking for SSSE3 intrinsics ... No." | tee -a configure.log
+    HAVE_SSSE3_INTRIN=0
+  fi
+}
+
+check_secure_getenv() {
+  cat > ztest$$.rs <<EOF
+extern "C" {
+    fn secure_getenv(name: *const u8) -> *mut u8;
+}
+fn main() {
+    unsafe { secure_getenv(b"TEST\0".as_ptr()) };
+}
+EOF
+  printf "Checking for secure_getenv... " | tee -a configure.log
+  if try ${RUSTC-rustc} ztest$$.rs; then
+    HAVE_SECURE_GETENV=1
+    echo "Yes." | tee -a configure.log
+  else
+    HAVE_SECURE_GETENV=0
+    echo "No." | tee -a configure.log
+  fi
+}
+
+check_s390_vx_intrinsics() {
+  # Check whether S390 VX instructions are available
+  cat > ztest$$.rs <<EOF
+#[target_feature(enable = "vector")]
+#[no_mangle]
+pub unsafe fn f(a: u128, b: u128) -> u128 {
+    let r: u128;
+    std::arch::asm!("vmnlb {r}, {a}, {b}", r = lateout(vreg) r, a = in(vreg) a, b = in(vreg) b);
+    r
+}
+fn main() {}
+EOF
+  printf "Checking for S390 VX support... " | tee -a configure.log
+  if try ${RUSTC-rustc} ztest$$.rs; then
+    HAVE_S390_VX_INTRIN=1
+    echo "Yes." | tee -a configure.log
+  else
+    HAVE_S390_VX_INTRIN=0
+    echo "No." | tee -a configure.log
+  fi
+}
+
+check_la64_crc_intrinsics() {
+  # Check whether the crc instructions are available
+  cat > ztest$$.rs <<EOF
+fn main() {
+    let ch: i8 = b'a' as i8;
+    let crc: i32;
+    unsafe { std::arch::asm!("crc.w.b.w {0}, {1}, {2}", out(reg) crc, in(reg) ch, in(reg) 0) };
+    std::process::exit(crc);
+}
+EOF
+  printf "Checking for CRC support... " | tee -a configure.log
+  if try ${RUSTC-rustc} ztest$$.rs; then
+    HAVE_LA64_CRC_INTRIN=1
+    echo "Yes." | tee -a configure.log
+  else
+    HAVE_LA64_CRC_INTRIN=0
+    echo "No." | tee -a configure.log
+  fi
+}
+
+check_lsx_intrinsics() {
+  # Check whether compiler supports LSX instructions
+  cat > ztest$$.rs <<EOF
+use std::arch::asm;
+#[target_feature(enable = "lsx")]
+#[no_mangle]
+pub unsafe fn f(a: *mut u8, b: *const u8) {
+    asm!("vld \$vr0, {0}, 0", "vld \$vr1, {1}, 0", "vabsd.b \$vr0, \$vr0, \$vr1", "vst \$vr0, {0}, 0",
+         in(reg) a, in(reg) b, out("\$vr0") _, out("\$vr1") _);
+}
+fn main() {}
+EOF
+  if try ${RUSTC-rustc} ztest$$.rs; then
+    echo "Checking for LSX intrinsics ... Yes." | tee -a configure.log
+    HAVE_LSX_INTRIN=1
+  else
+    echo "Checking for LSX intrinsics ... No." | tee -a configure.log
+    HAVE_LSX_INTRIN=0
+  fi
+}
+
+check_lasx_intrinsics() {
+  # Check whether compiler supports LASX instructions
+  cat > ztest$$.rs <<EOF
+use std::arch::asm;
+#[target_feature(enable = "lasx")]
+#[no_mangle]
+pub unsafe fn f(a: *mut u8, b: *const u8) {
+    asm!("xvld \$xr0, {0}, 0", "xvld \$xr1, {1}, 0", "xvabsd.b \$xr0, \$xr0, \$xr1", "xvst \$xr0, {0}, 0",
+         in(reg) a, in(reg) b, out("\$xr0") _, out("\$xr1") _);
+}
+fn main() {}
+EOF
+  if try ${RUSTC-rustc} ztest$$.rs; then
+    echo "Checking for LASX intrinsics ... Yes." | tee -a configure.log
+    HAVE_LASX_INTRIN=1
+  else
+    echo "Checking for LASX intrinsics ... No." | tee -a configure.log
+    HAVE_LASX_INTRIN=0
+  fi
+}
+
+check_rvv_compiler_flag() {
+  # Check whether the target features v and zve64x are available on RISC-V processors.
+  if ${RUSTC-rustc} --print target-features 2>/dev/null | grep -q '^ *v '; then
+    echo "Check whether v is available ... Yes." | tee -a configure.log
+    rvvflag="+v"
+  else
+    echo "Check whether v is available ... No." | tee -a configure.log
+    if ${RUSTC-rustc} --print target-features 2>/dev/null | grep -q '^ *zve64x '; then
+      echo "Check whether zve64x is available ... Yes." | tee -a configure.log
+      rvvflag="+zve64x"
+    else
+      echo "Check whether zve64x is available ... No." | tee -a configure.log
+      rvvflag=""
+    fi
+  fi
+
+  cat > ztest$$.rs <<EOF
+fn main() {
+    let vl: usize;
+    unsafe { std::arch::asm!("vsetvli {0}, zero, e8, m1, ta, ma", out(reg) vl) };
+    std::process::exit(vl as i32);
+}
+EOF
+  if test -n "$rvvflag" && try ${RUSTC-rustc} -Ctarget-feature=$rvvflag ztest$$.rs; then
+    echo "Checking for RISC-V Vector instructions ... Yes." | tee -a configure.log
+    HAVE_RVV_INTRIN=1
+  else
+    echo "Checking for RISC-V Vector instructions ... No." | tee -a configure.log
+    HAVE_RVV_INTRIN=0
+  fi
+}
+
+check_zbc_compiler_flag() {
+  # Check whether the target feature zbc is available on RISC-V processors.
+  if ${RUSTC-rustc} --print target-features 2>/dev/null | grep -q '^ *zbc '; then
+    echo "Check whether zbc is available ... Yes." | tee -a configure.log
+    zbcflag="+zbc"
+  else
+    echo "Check whether zbc is available ... No." | tee -a configure.log
+    zbcflag=""
+  fi
+
+  cat > ztest$$.rs <<EOF
+#[no_mangle]
+pub fn f(a: u64, b: u64) -> u64 {
+    let c: u64;
+    unsafe { std::arch::asm!("clmul {0}, {1}, {2}", out(reg) c, in(reg) a, in(reg) b) };
+    c
+}
+fn main() {
+    std::process::exit(f(1, 2) as i32);
+}
+EOF
+  if test -n "$zbcflag" && try ${RUSTC-rustc} -Ctarget-feature=$zbcflag ztest$$.rs; then
+    echo "Checking for RISC-V ZBC extension ... Yes." | tee -a configure.log
+    HAVE_ZBC_EXT=1
+  else
+    echo "Checking for RISC-V ZBC extension ... No." | tee -a configure.log
+    HAVE_ZBC_EXT=0
+  fi
+}
+
+check_msa_intrinsics() {
+  # Check if compiler supports MIPS MSA intrinsics
+  cat > ztest$$.rs <<EOF
+#![feature(asm_experimental_arch)]
+use std::arch::asm;
+#[no_mangle]
+pub unsafe fn f(a: *mut u8, b: *const u8) {
+    asm!(".set push", ".set msa", "ld.b \\$w0, 0({0})", "ld.b \\$w1, 0({1})", "add_a.b \\$w0, \\$w0, \\$w1", "st.b \\$w0, 0({0})", ".set pop",
+         in(reg) a, in(reg) b, out("\\$f0") _, out("\\$f1") _);
+}
+fn main() {}
+EOF
+  if try ${RUSTC-rustc} ztest$$.rs; then
+    echo "Checking for MSA intrinsics ... Yes." | tee -a configure.log
+    HAVE_MSA_INTRIN=1
+  else
+    echo "Checking for MSA intrinsics ... No." | tee -a configure.log
+    HAVE_MSA_INTRIN=0
+  fi
+}
+
+# Check whether to disable deflate_medium and deflate_quick
+if test $without_new_strategies -eq 1; then
+  CARGOFLAGS="$CARGOFLAGS --features no_quick_strategy,no_medium_strategy"
+fi
+
+# CMake can exclude building some of the generic fallback functions,
+# configure does not have the detection code to do so.
+CARGOFLAGS="$CARGOFLAGS --features with_all_fallbacks"
+
+if test $without_optimizations -eq 0; then
+  CARGOFLAGS="$CARGOFLAGS --features with_optim"
+fi
+
+ARCHDIR=arch/generic
+
+# Set ARCH specific features
+case "$ARCH" in
+
+# x86/amd64 specific optimizations
+i386 | i486 | i586 | i686 | amd64 | x86_64)
+  ARCHDIR=arch/x86
+
+  # Enable arch-specific optimizations
+  if test $without_optimizations -eq 0; then
+    CARGOFLAGS="$CARGOFLAGS --features x86_features"
+
+    check_sse2_intrinsics
+
+    if test $HAVE_SSE2_INTRIN -eq 1; then
+      CARGOFLAGS="$CARGOFLAGS --features x86_sse2"
+    fi
+
+    check_ssse3_intrinsics
+
+    if test $HAVE_SSSE3_INTRIN -eq 1; then
+      CARGOFLAGS="$CARGOFLAGS --features x86_ssse3"
+    fi
+
+    check_sse41_intrinsics
+
+    if test $HAVE_SSE41_INTRIN -eq 1; then
+      CARGOFLAGS="$CARGOFLAGS --features x86_sse41"
+    fi
+
+    check_sse42_intrinsics
+
+    if test $HAVE_SSE42_INTRIN -eq 1; then
+      CARGOFLAGS="$CARGOFLAGS --features x86_sse42"
+    fi
+
+    check_pclmulqdq_intrinsics
+
+    if test $HAVE_PCLMULQDQ_INTRIN -eq 1; then
+      CARGOFLAGS="$CARGOFLAGS --features x86_pclmulqdq_crc"
+    fi
+
+    check_avx2_intrinsics
+
+    if test $HAVE_AVX2_INTRIN -eq 1; then
+      CARGOFLAGS="$CARGOFLAGS --features x86_avx2"
+    fi
+
+    check_avx2vnni_intrinsics
+
+    if test $HAVE_AVX2VNNI_INTRIN -eq 1; then
+      CARGOFLAGS="$CARGOFLAGS --features x86_avx2vnni"
+    fi
+
+    check_avx512_intrinsics
+
+    if test $HAVE_AVX512_INTRIN -eq 1; then
+      CARGOFLAGS="$CARGOFLAGS --features x86_avx512"
+    fi
+
+    check_avx512vnni_intrinsics
+
+    if test $HAVE_AVX512VNNI_INTRIN -eq 1; then
+      CARGOFLAGS="$CARGOFLAGS --features x86_avx512vnni"
+    fi
+
+    if test $buildvpclmulqdq -eq 1 && test $HAVE_PCLMULQDQ_INTRIN -eq 1 && test $HAVE_AVX2_INTRIN -eq 1; then
+      check_vpclmulqdq_intrinsics
+
+      if test $HAVE_VPCLMULQDQ_INTRIN -eq 1; then
+        CARGOFLAGS="$CARGOFLAGS --features x86_vpclmulqdq_avx2"
+
+        if test $HAVE_AVX512_INTRIN -eq 1; then
+          CARGOFLAGS="$CARGOFLAGS --features x86_vpclmulqdq_avx512"
+        fi
+      fi
+    fi
+  fi;;
+
+# ARM specific optimizations
+arm* | aarch64)
+  case "$ARCH" in
+  arm*)
+    test $cross -eq 1 && QEMU_ARCH=arm;;
+  aarch64)
+    test $cross -eq 1 && QEMU_ARCH=aarch64
+    buildarmv6=0;;
+  esac
+
+  ARCHDIR=arch/arm
+
+  if test $without_optimizations -eq 0; then
+    CARGOFLAGS="$CARGOFLAGS --features arm_features"
+
+    if test $buildneon -eq 1; then
+      check_neon_compiler_flag
+
+      if test $NEON_AVAILABLE -eq 1; then
+        CARGOFLAGS="$CARGOFLAGS --features arm_neon"
+
+        check_neon_ld4_intrinsics
+
+        if test $NEON_HAS_LD4 -eq 1; then
+          CARGOFLAGS="$CARGOFLAGS --features arm_neon_hasld4"
+        fi
+
+        check_neon_dotprod_compiler_flag
+
+        if test $NEON_HAS_DOTPROD -eq 1 && test $ARCH = aarch64; then
+          CARGOFLAGS="$CARGOFLAGS --features arm_neon_dotprod"
+        fi
+      fi
+    fi
+
+    if test $buildarmv6 -eq 1; then
+      check_armv6_intrinsics
+
+      if test $HAVE_ARMV6_INLINE_ASM -eq 1; then
+        CARGOFLAGS="$CARGOFLAGS --features arm_simd"
+      fi
+    fi
+
+    if test $buildarmv8 -eq 1; then
+      check_armv8_intrinsics
+
+      if test $HAVE_ARMV8_INTRIN -eq 1 || test $HAVE_ARMV8_INLINE_ASM -eq 1; then
+        CARGOFLAGS="$CARGOFLAGS --features arm_crc32"
+
+        if test $HAVE_ARMV8_INTRIN -eq 1; then
+          CARGOFLAGS="$CARGOFLAGS --features arm_crc32_intrin"
+        fi
+
+        # Check for PMULL support (requires NEON too)
+        if test $buildneon -eq 1 && test $NEON_AVAILABLE -eq 1; then
+          # Check for PMULL+EOR3 support (ARMv8.2-A SHA3 extension)
+          check_armv8_pmull_eor3_intrinsics
+
+          if test $HAVE_PMULL_EOR3_INTRIN -eq 1; then
+            CARGOFLAGS="$CARGOFLAGS --features arm_pmull_eor3"
+          fi
+        fi
+      fi
+    fi
+
+    if test $cover -eq 0 && test -n "$armv8flag$neonflag"; then
+      RUSTFLAGS="$RUSTFLAGS -Ctarget-feature=$(echo $armv8flag $neonflag | tr ' ' ',')"
+    fi
+  fi;;
+
+mips*)
+  case "${ARCH}" in
+  mips)
+    test $cross -eq 1 && QEMU_ARCH=mips;;
+  mipsel)
+    test $cross -eq 1 && QEMU_ARCH=mipsel;;
+  mips64)
+    test $cross -eq 1 && QEMU_ARCH=mips64;;
+  mips64el)
+    test $cross -eq 1 && QEMU_ARCH=mips64el;;
+  esac
+
+  ARCHDIR=arch/mips
+
+  if test $without_optimizations -eq 0; then
+
+    check_msa_intrinsics
+
+    if test $HAVE_MSA_INTRIN -eq 1 && test $buildmsa -eq 1; then
+      CARGOFLAGS="$CARGOFLAGS --features mips_features --features mips_msa"
+    fi
+  fi;;
+powerpc*)
+  case "$ARCH" in
+  powerpc)
+    test $cross -eq 1 && QEMU_ARCH=ppc;;
+  powerpc64)
+    test $cross -eq 1 && QEMU_ARCH=ppc64;;
+  powerpc64le)
+    test $cross -eq 1 && QEMU_ARCH=ppc64le;;
+  esac
+
+  ARCHDIR=arch/power
+
+  if test $without_optimizations -eq 0; then
+    check_ppc_intrinsics
+    check_power8_intrinsics
+    check_power9_intrinsics
+
+    if test $HAVE_VMX -eq 1; then
+      CARGOFLAGS="$CARGOFLAGS --features ppc_features"
+    fi
+    if test $HAVE_VMX -eq 1 && test $HAVE_ALTIVEC_INTRIN -eq 1; then
+      CARGOFLAGS="$CARGOFLAGS --features ppc_vmx"
+    fi
+    if test $HAVE_POWER8_INTRIN -eq 1; then
+      CARGOFLAGS="$CARGOFLAGS --features power8_vsx,power_features"
+      case "${ARCH}" in
+      powerpc64*)
+        CARGOFLAGS="$CARGOFLAGS --features power8_vsx_crc32";;
+      esac
+    fi
+    if test $HAVE_POWER9_INTRIN -eq 1; then
+      CARGOFLAGS="$CARGOFLAGS --features power9,power_features"
+    fi
+  fi;;
+riscv64*)
+  test $cross -eq 1 && QEMU_ARCH=riscv64
+  ARCHDIR=arch/riscv
+
+  if test $without_optimizations -eq 0; then
+    if test $buildrvv -eq 1 || test $buildzbc -eq 1; then
+      CARGOFLAGS="$CARGOFLAGS --features riscv_features"
+    fi
+
+    if test $buildrvv -eq 1; then
+      check_rvv_compiler_flag
+
+      if test $HAVE_RVV_INTRIN -eq 1; then
+        CARGOFLAGS="$CARGOFLAGS --features riscv_features,riscv_rvv"
+
+        ARCH="${ARCH}+rvv"
+      fi
+    fi
+
+    if test $buildzbc -eq 1; then
+      check_zbc_compiler_flag
+
+      if test $HAVE_ZBC_EXT -eq 1; then
+        CARGOFLAGS="$CARGOFLAGS --features riscv_crc32_zbc"
+      fi
+    fi
+  fi;;
+s390x)
+  test $cross -eq 1 && QEMU_ARCH=s390x
+  ARCHDIR=arch/s390
+
+  if test $without_optimizations -eq 0; then
+    if test $builds390vx -eq 1; then
+      CARGOFLAGS="$CARGOFLAGS --features s390_features"
+    fi
+
+    if test $builddfltccdeflate -eq 1; then
+      CARGOFLAGS="$CARGOFLAGS --features s390_dfltcc_deflate"
+      ARCH="${ARCH}+dfltcc-deflate"
+    fi
+
+    if test $builddfltccinflate -eq 1; then
+      CARGOFLAGS="$CARGOFLAGS --features s390_dfltcc_inflate"
+      ARCH="${ARCH}+dfltcc-inflate"
+    fi
+
+    if test $builddfltccinflate -eq 1 -o $builddfltccdeflate -eq 1; then
+      if test $builddfltccenv -eq 1; then
+        CARGOFLAGS="$CARGOFLAGS --features dfltcc_env"
+        ARCH="${ARCH}+dfltcc-env"
+        check_secure_getenv
+        if test $HAVE_SECURE_GETENV -eq 1; then
+          CARGOFLAGS="$CARGOFLAGS --features have_secure_getenv"
+        fi
+      fi
+    fi
+
+    if test $builds390vx -eq 1; then
+      check_s390_vx_intrinsics
+      if test $HAVE_S390_VX_INTRIN -eq 1; then
+        CARGOFLAGS="$CARGOFLAGS --features s390_vx"
+        ARCH="${ARCH}+s390-vx"
+      fi
+    fi
+  fi;;
+# loongarch specific optimizations
+loongarch64)
+  ARCHDIR=arch/loongarch
+
+  # Enable arch-specific optimizations
+  if test $without_optimizations -eq 0; then
+    CARGOFLAGS="$CARGOFLAGS --features loongarch_features"
+
+    if test $buildcrc32la -eq 1; then
+      check_la64_crc_intrinsics
+      if test $HAVE_LA64_CRC_INTRIN -eq 1; then
+        CARGOFLAGS="$CARGOFLAGS --features loongarch_crc"
+      fi
+    fi
+
+    check_lsx_intrinsics
+    if test $HAVE_LSX_INTRIN -eq 1; then
+      CARGOFLAGS="$CARGOFLAGS --features loongarch_lsx"
+    fi
+
+    check_lasx_intrinsics
+    if test $HAVE_LASX_INTRIN -eq 1; then
+      CARGOFLAGS="$CARGOFLAGS --features loongarch_lasx"
+    fi
+  fi;;
+*)
+  test $cross -eq 1 && QEMU_ARCH=$ARCH;;
+esac
+
+echo "Uname: $uname"
+echo "ARCH: $ARCH"
+echo "Using arch directory: $ARCHDIR"
+
+# The compiler flags for the processor are for the shared library too
+if test $cover -eq 0; then
+  LDSHARED=$(echo "$LDSHARED" | sed "s#^.* rustc --crate-type cdylib#$CARGO rustc --crate-type cdylib#")
+fi
+
+# show the results in the log
+echo >> configure.log
+echo ALL = $ALL >> configure.log
+echo CARGO = $CARGO >> configure.log
+echo CARGOFLAGS = $CARGOFLAGS >> configure.log
+echo EXE = $EXE >> configure.log
+echo LDCONFIG = $LDCONFIG >> configure.log
+echo STRIP = $STRIP >> configure.log
+echo LDSHARED = $LDSHARED >> configure.log
+echo LDSHAREDFLAGS = $LDSHAREDFLAGS >> configure.log
+echo SHAREDLIB = $SHAREDLIB >> configure.log
+echo SHAREDLIBM = $SHAREDLIBM >> configure.log
+echo SHAREDLIBV = $SHAREDLIBV >> configure.log
+echo SHAREDTARGET = $SHAREDTARGET >> configure.log
+echo IMPORTLIB = $IMPORTLIB >> configure.log
+echo INSTALLTARGETS = $INSTALLTARGETS >> configure.log
+echo UNINSTALLTARGETS = $UNINSTALLTARGETS >> configure.log
+echo STATICLIB = $STATICLIB >> configure.log
+echo TARGET = $TARGET >> configure.log
+echo TEST = $TEST >> configure.log
+echo bindir = $bindir >> configure.log
+echo exec_prefix = $exec_prefix >> configure.log
+echo includedir = $includedir >> configure.log
+echo installnamedir = $installnamedir >> configure.log
+echo libdir = $libdir >> configure.log
+echo mandir = $mandir >> configure.log
+echo prefix = $prefix >> configure.log
+echo symbol_prefix = $symbol_prefix >> configure.log
+echo sharedlibdir = $sharedlibdir >> configure.log
+echo uname = $uname >> configure.log
+echo SRCDIR = $SRCDIR >> configure.log
+echo BUILDDIR = $BUILDDIR >> configure.log
+echo -------------------- >> configure.log
+echo >> configure.log
+echo >> configure.log
+
+# update Makefile
+sed < $SRCDIR/Makefile.in "
+/^CARGO *=/s#=.*#=$CARGO#
+/^CARGOFLAGS *=/s#=.*#=$CARGOFLAGS#
+/^RUSTFLAGS *=/s#=.*#=$RUSTFLAGS#
+/^TARGET *=/s#=.*#=$TARGET#
+/^LDSHARED *=/s#=.*#=$LDSHARED#
+/^LDSHAREDFLAGS *=/s#=.*#=$LDSHAREDFLAGS#
+/^LIBNAME1 *=/s#=.*#=$LIBNAME#
+/^LIBNAME2 *=/s#=.*#=$LIBNAME2#
+/^SUFFIX *=/s#=.*#=$SUFFIX#
+/^STATICLIB *=/s#=.*#=$STATICLIB#
+/^SHAREDLIB *=/s#=.*#=$SHAREDLIB#
+/^SHAREDLIBV *=/s#=.*#=$SHAREDLIBV#
+/^SHAREDLIBM *=/s#=.*#=$SHAREDLIBM#
+/^IMPORTLIB *=/s#=.*#=$IMPORTLIB#
+/^VER *=/s#=.*#=$VER#
+/^VER1 *=/s#=.*#=$VER1#
+/^SHAREDTARGET *=/s#=.*#=$SHAREDTARGET#
+/^STRIP *=/s#=.*#=$STRIP#
+/^LDCONFIG *=/s#=.*#=$LDCONFIG#
+/^EXE *=/s#=.*#=$EXE#
+/^SRCDIR *=/s#=.*#=$SRCDIR#
+/^prefix *=/s#=.*#= $prefix#
+/^exec_prefix *=/s#=.*#= $exec_prefix#
+/^bindir *=/s#=.*#= $bindir#
+/^symbol_prefix *=/s#=.*#= $symbol_prefix#
+/^libdir *=/s#=.*#= $libdir#
+/^sharedlibdir *=/s#=.*#= $sharedlibdir#
+/^includedir *=/s#=.*#= $includedir#
+/^installnamedir *=/s#=.*#= $installnamedir#
+/^mandir *=/s#=.*#= $mandir#
+/^all: */s#:.*#: $ALL#
+/^install-libs: */s#:.*#: $INSTALLTARGETS#
+/^uninstall-libs: */s#:.*#: $UNINSTALLTARGETS#
+" > Makefile
+
+# Emscripten does not support large amounts of data via stdin/out
+# https://github.com/emscripten-core/emscripten/issues/16755#issuecomment-1102732849
+if test "$ARCH" != "wasm32"; then
+    TEST="${TEST} ghtests"
+fi
+
+# Determine emulator to use when running tests
+if test -z "$EMU_RUN" && test $QEMU_ARCH; then
+    EMU_RUN="qemu-$QEMU_ARCH -L /usr/${CHOST}/"
+fi
+if test -n "$EMU_RUN"; then
+    echo "Using cross-compile emulator: $EMU_RUN"
+fi
+
+if test $gzfileops -eq 1; then
+  PC_CFLAGS="-DWITH_GZFILEOP"
+fi
+
+# Generate Makefile in test dir
+mkdir -p test
+sed < $SRCDIR/test/Makefile.in "
+/^CARGO *=/s#=.*#=$CARGO#
+/^CARGOFLAGS *=/s#=.*#=$CARGOFLAGS#
+/^TARGET *=/s#=.*#=$TARGET#
+/^EXE *=/s#=.*#=$EXE#
+/^alltests: */s#:.*#: $TEST#
+/^SRCDIR *=/s#=.*#=$SRCDIR/test#
+/^SRCTOP *=/s#=.*#=$SRCDIR#
+/^EMU_RUN *=/s#=.*#=$EMU_RUN#
+" > test/Makefile
+
+sed < $SRCDIR/zlib.pc.in "
+/^prefix *=/s#=.*#=$prefix#
+/^exec_prefix *=/s#=.*#=$exec_prefix#
+/^bindir *=/s#=.*#=$bindir#
+/^symbol_prefix *=/s#=.*#=$symbol_prefix#
+/^libdir *=/s#=.*#=$libdir#
+/^sharedlibdir *=/s#=.*#=$sharedlibdir#
+/^includedir *=/s#=.*#=$includedir#
+/^installnamedir *=/s#=.*#=$installnamedir#
+s/\@VERSION\@/$VER/g;
+s/\@SUFFIX\@/$SUFFIX/g;
+s/\@PKG_CONFIG_CFLAGS\@/$PC_CFLAGS/g;
+" > ${LIBNAME2}.pc

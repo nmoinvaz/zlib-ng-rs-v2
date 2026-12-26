@@ -1,0 +1,398 @@
+# Makefile for zlib
+# Copyright (C) 1995-2024 Jean-loup Gailly, Mark Adler
+# For conditions of distribution and use, see copyright notice in zlib.rs
+
+# To compile and test, type:
+#   ./configure; make test
+# Normally configure builds both a static and a shared library.
+# If you want to build just a static library, use: ./configure --static
+
+# To install /usr/local/lib/libz.*, type:
+#    make install
+# To install in $HOME instead of /usr/local, use:
+#    make install prefix=$HOME
+
+CARGO=cargo
+
+CARGOFLAGS=--release
+RUSTFLAGS=
+TARGET=target/release
+#CARGOFLAGS=--features zlib_debug
+#TARGET=target/debug
+
+LIBNAME1=libz-ng
+LIBNAME2=zlib-ng
+SUFFIX=-ng
+LDSHARED=$(CARGO) rustc --crate-type cdylib
+LDSHAREDFLAGS=
+
+VER=2.4.0
+VER1=2
+
+STATICLIB=$(LIBNAME1).a
+SHAREDLIB=$(LIBNAME1).so
+SHAREDLIBV=$(LIBNAME1).so.$(VER)
+SHAREDLIBM=$(LIBNAME1).so.$(VER1)
+IMPORTLIB=
+SHAREDTARGET=$(LIBNAME1).so.$(VER)
+PKGFILE=$(LIBNAME2).pc
+
+LIBS=$(STATICLIB) $(SHAREDTARGET)
+
+STRIP=
+LDCONFIG=ldconfig
+EXE=
+
+SRCDIR=.
+
+BUILDDIR=.
+
+prefix=/usr/local
+exec_prefix = ${prefix}
+bindir = ${exec_prefix}/bin
+libdir = ${exec_prefix}/lib
+sharedlibdir = ${libdir}
+includedir = ${prefix}/include
+mandir = ${prefix}/share/man
+man3dir = ${mandir}/man3
+pkgconfigdir = ${libdir}/pkgconfig
+
+ifneq (,$(RUSTFLAGS))
+export RUSTFLAGS
+endif
+
+SRCS = $(addprefix $(SRCDIR)/, \
+	lib.rs \
+	adler32.rs \
+	arch/x86/adler32_avx2_vnni.rs \
+	arch/generic/adler32_c.rs \
+	arch/loongarch/adler32_lasx.rs \
+	arch/loongarch/adler32_lsx.rs \
+	arch/mips/adler32_msa.rs \
+	arch/arm/adler32_neon_dotprod.rs \
+	arch/arm/adler32_neon_tpl.rs \
+	adler32_p.rs \
+	arch/power/adler32_power8.rs \
+	arch/riscv/adler32_rvv.rs \
+	arch/power/adler32_vmx.rs \
+	arch/arm/adler32_neon.rs \
+	arch/x86/adler32_avx2.rs \
+	arch/x86/adler32_avx2_p.rs \
+	arch/x86/adler32_avx512.rs \
+	arch/x86/adler32_avx512_p.rs \
+	arch/x86/adler32_avx512_vnni.rs \
+	arch/x86/adler32_sse42.rs \
+	arch/x86/adler32_ssse3.rs \
+	arch/x86/adler32_ssse3_p.rs \
+	arch_functions.rs \
+	arch/arm/arm_features.rs \
+	arch/arm/arm_functions.rs \
+	arch/arm/arm_natives.rs \
+	arch/shared/chunk_128bit_perm_idx_lut.rs \
+	arch/shared/chunk_256bit_perm_idx_lut.rs \
+	arch/shared/chunk_permute_table.rs \
+	arch/generic/chunkset_c.rs \
+	arch/x86/chunkset_avx2.rs \
+	arch/x86/chunkset_avx512.rs \
+	arch/loongarch/chunkset_lasx.rs \
+	arch/loongarch/chunkset_lsx.rs \
+	arch/arm/chunkset_neon.rs \
+	arch/power/chunkset_power8.rs \
+	arch/x86/chunkset_sse2.rs \
+	arch/x86/chunkset_ssse3.rs \
+	chunkset_tpl.rs \
+	arch/generic/compare256_c.rs \
+	arch/loongarch/compare256_lasx.rs \
+	arch/loongarch/compare256_lsx.rs \
+	arch/x86/compare256_avx2.rs \
+	arch/x86/compare256_avx512.rs \
+	arch/arm/compare256_neon.rs \
+	arch/arm/crc32_armv8_p.rs \
+	arch/arm/crc32_armv8_pmull_eor3.rs \
+	crc32_chorba_p.rs \
+	arch/x86/crc32_chorba_sse2.rs \
+	arch/x86/crc32_chorba_sse41.rs \
+	arch/shared/crc32_hw_common_tpl.rs \
+	arch/shared/crc32_hw_copy_impl_tpl.rs \
+	arch/loongarch/crc32_la.rs \
+	crc32_p.rs \
+	arch/x86/crc32_pclmulqdq_tpl.rs \
+	arch/s390/crc32_vx.rs \
+	arch/loongarch/lasxintrin_ext.rs \
+	arch/loongarch/loongarch_features.rs \
+	arch/loongarch/loongarch_functions.rs \
+	arch/loongarch/loongarch_natives.rs \
+	arch/loongarch/lsxintrin_ext.rs \
+	arch/mips/mips_features.rs \
+	arch/mips/mips_functions.rs \
+	arch/mips/mips_natives.rs \
+	arch/arm/neon_intrins.rs \
+	arch/power/compare256_power9.rs \
+	compare256_rle.rs \
+	arch/riscv/chunkset_rvv.rs \
+	arch/riscv/compare256_rvv.rs \
+	arch/x86/compare256_sse2.rs \
+	compress.rs \
+	crc32.rs \
+	arch/generic/crc32_braid_c.rs \
+	arch/generic/crc32_chorba_c.rs \
+	crc32_braid_comb.rs \
+	crc32_braid_comb_p.rs \
+	crc32_braid_p.rs \
+	crc32_braid_tbl.rs \
+	arch/arm/crc32_armv8.rs \
+	arch/power/crc32_constants.rs \
+	arch/power/crc32_power8.rs \
+	arch/x86/crc32_pclmulqdq.rs \
+	arch/x86/crc32_vpclmulqdq_avx2.rs \
+	arch/x86/crc32_vpclmulqdq_avx512.rs \
+	arch/riscv/crc32_zbc.rs \
+	deflate.rs \
+	deflate_fast.rs \
+	deflate_huff.rs \
+	deflate_medium.rs \
+	deflate_medium_tpl.rs \
+	deflate_p.rs \
+	deflate_quick.rs \
+	deflate_rle.rs \
+	deflate_slow.rs \
+	deflate_stored.rs \
+	arch/s390/dfltcc_common.rs \
+	arch/s390/dfltcc_deflate.rs \
+	arch/s390/dfltcc_detail.rs \
+	arch/s390/dfltcc_inflate.rs \
+	fallback_builtins.rs \
+	functable.rs \
+	arch/generic/generic_functions.rs \
+	gzguts.rs \
+	gzlib.rs \
+	gzread.rs \
+	gzwrite.rs \
+	infback.rs \
+	inffast_tpl.rs \
+	inffixed_tbl.rs \
+	inflate.rs \
+	inflate_buffers.rs \
+	inflate_p.rs \
+	inftrees.rs \
+	insert_string.rs \
+	insert_string_p.rs \
+	match_tpl.rs \
+	arch/power/power_features.rs \
+	arch/power/power_functions.rs \
+	arch/power/power_intrins.rs \
+	arch/power/power_natives.rs \
+	arch/riscv/riscv_features.rs \
+	arch/riscv/riscv_functions.rs \
+	arch/riscv/riscv_natives.rs \
+	arch/s390/s390_features.rs \
+	arch/s390/s390_functions.rs \
+	arch/s390/s390_natives.rs \
+	arch/generic/slide_hash_c.rs \
+	arch/arm/acle_intrins.rs \
+	arch/arm/slide_hash_armv6.rs \
+	arch/loongarch/slide_hash_lasx.rs \
+	arch/loongarch/slide_hash_lsx.rs \
+	arch/mips/slide_hash_msa.rs \
+	arch/arm/slide_hash_neon.rs \
+	arch/x86/slide_hash_avx2.rs \
+	arch/power/slide_hash_power8.rs \
+	arch/riscv/slide_hash_rvv.rs \
+	arch/power/slide_hash_vmx.rs \
+	arch/x86/slide_hash_sse2.rs \
+	arch/s390/slide_hash_vx.rs \
+	arch/power/slide_ppc_tpl.rs \
+	trees.rs \
+	trees_emit.rs \
+	trees_tbl.rs \
+	uncompr.rs \
+	arch/s390/vx_intrins.rs \
+	arch/x86/x86_features.rs \
+	arch/x86/x86_functions.rs \
+	arch/x86/x86_intrins.rs \
+	arch/x86/x86_natives.rs \
+	zbuild.rs \
+	zconf.rs \
+	zlib.rs \
+	zmemory.rs \
+	zlib_name_mangling.rs \
+	zutil.rs \
+	cpu_features.rs \
+	zutil_p.rs)
+
+all: static shared
+
+static: example$(EXE) minideflate$(EXE) minigzip$(EXE) makefixed$(EXE) maketrees$(EXE) makecrct$(EXE) zran$(EXE)
+
+shared: $(SHAREDTARGET)
+
+check: test
+
+test: all
+	$(MAKE) -C test
+
+infcover$(EXE): $(SRCDIR)/test/infcover.rs $(STATICLIB)
+	$(CARGO) build $(CARGOFLAGS) --bin infcover
+	cp $(TARGET)/$@ $@
+ifneq ($(STRIP),)
+	$(STRIP) $@
+endif
+
+cover: infcover$(EXE)
+	rm -f *.profraw
+	./infcover
+	llvm-profdata merge -o infcover.profdata *.profraw
+	llvm-cov show ./infcover -instr-profile=infcover.profdata $(SRCDIR)/inf*.rs
+
+$(STATICLIB): $(SRCS) $(SRCDIR)/Cargo.toml
+	$(CARGO) build $(CARGOFLAGS) --lib
+	cp $(TARGET)/libz.a $@
+
+$(SHAREDTARGET): $(SRCS) $(SRCDIR)/Cargo.toml
+ifneq ($(SHAREDTARGET),)
+ifneq ($(IMPORTLIB),)
+	printf 'LIBRARY "%s"\nEXPORTS\n' $@ > dllname.def
+endif
+	$(LDSHARED) $(CARGOFLAGS) --lib -- $(LDSHAREDFLAGS) $(if $(IMPORTLIB),-Clink-arg=$(abspath dllname.def))
+	cp `ls $(TARGET)/libz.so $(TARGET)/libz.dylib $(TARGET)/z.dll 2>/dev/null` $@
+ifneq ($(STRIP),)
+	$(STRIP) $@
+endif
+ifneq ($(SHAREDLIB),$(SHAREDTARGET))
+	rm -f $(SHAREDLIB) $(SHAREDLIBM)
+	ln -s $@ $(SHAREDLIB)
+	ln -s $@ $(SHAREDLIBM)
+endif
+ifneq ($(IMPORTLIB),)
+	cp $(TARGET)/libz.dll.a $(IMPORTLIB)
+endif
+endif
+
+example$(EXE): $(SRCDIR)/test/example.rs $(STATICLIB)
+	$(CARGO) build $(CARGOFLAGS) --features with_gzfileop --bin example
+	cp $(TARGET)/$@ $@
+ifneq ($(STRIP),)
+	$(STRIP) $@
+endif
+
+minideflate$(EXE): $(SRCDIR)/utils/minideflate.rs $(STATICLIB)
+	$(CARGO) build $(CARGOFLAGS) --bin minideflate
+	cp $(TARGET)/$@ $@
+ifneq ($(STRIP),)
+	$(STRIP) $@
+endif
+
+minigzip$(EXE): $(SRCDIR)/utils/minigzip.rs $(STATICLIB)
+	$(CARGO) build $(CARGOFLAGS) --features with_gzfileop --bin minigzip
+	cp $(TARGET)/$@ $@
+ifneq ($(STRIP),)
+	$(STRIP) $@
+endif
+
+makefixed$(EXE): $(SRCDIR)/utils/makefixed.rs $(STATICLIB)
+	$(CARGO) build $(CARGOFLAGS) --bin makefixed
+	cp $(TARGET)/$@ $@
+ifneq ($(STRIP),)
+	$(STRIP) $@
+endif
+
+maketrees$(EXE): $(SRCDIR)/utils/maketrees.rs $(STATICLIB)
+	$(CARGO) build $(CARGOFLAGS) --bin maketrees
+	cp $(TARGET)/$@ $@
+ifneq ($(STRIP),)
+	$(STRIP) $@
+endif
+
+makecrct$(EXE): $(SRCDIR)/utils/makecrct.rs $(STATICLIB)
+	$(CARGO) build $(CARGOFLAGS) --bin makecrct
+	cp $(TARGET)/$@ $@
+ifneq ($(STRIP),)
+	$(STRIP) $@
+endif
+
+zran$(EXE): $(SRCDIR)/utils/zran.rs $(STATICLIB)
+	$(CARGO) build $(CARGOFLAGS) --bin zran
+	cp $(TARGET)/$@ $@
+ifneq ($(STRIP),)
+	$(STRIP) $@
+endif
+
+install-shared: $(SHAREDTARGET)
+ifneq ($(SHAREDTARGET),)
+	-@if [ ! -d $(DESTDIR)$(sharedlibdir) ]; then mkdir -p $(DESTDIR)$(sharedlibdir); fi
+	rm -f $(DESTDIR)$(sharedlibdir)/$(SHAREDTARGET)
+	cp $(SHAREDTARGET) $(DESTDIR)$(sharedlibdir)
+	chmod 755 $(DESTDIR)$(sharedlibdir)/$(SHAREDTARGET)
+ifneq ($(SHAREDLIB),$(SHAREDTARGET))
+	rm -f $(DESTDIR)$(sharedlibdir)/$(SHAREDLIB) $(DESTDIR)$(sharedlibdir)/$(SHAREDLIBM)
+	ln -s $(SHAREDLIBV) $(DESTDIR)$(sharedlibdir)/$(SHAREDLIB)
+	ln -s $(SHAREDLIBV) $(DESTDIR)$(sharedlibdir)/$(SHAREDLIBM)
+	($(LDCONFIG) || true)  >/dev/null 2>&1
+# ldconfig is for Linux
+endif
+ifneq ($(IMPORTLIB),)
+	cp $(IMPORTLIB) $(DESTDIR)$(sharedlibdir)
+	chmod 644 $(DESTDIR)$(sharedlibdir)/$(IMPORTLIB)
+endif
+endif
+
+install-static: $(STATICLIB)
+	-@if [ ! -d $(DESTDIR)$(libdir)       ]; then mkdir -p $(DESTDIR)$(libdir); fi
+	rm -f $(DESTDIR)$(libdir)/$(STATICLIB)
+	cp $(STATICLIB) $(DESTDIR)$(libdir)
+	chmod 644 $(DESTDIR)$(libdir)/$(STATICLIB)
+
+install-libs: install-shared install-static
+	-@if [ ! -d $(DESTDIR)$(man3dir)      ]; then mkdir -p $(DESTDIR)$(man3dir); fi
+	-@if [ ! -d $(DESTDIR)$(pkgconfigdir) ]; then mkdir -p $(DESTDIR)$(pkgconfigdir); fi
+	rm -f $(DESTDIR)$(pkgconfigdir)/$(PKGFILE)
+	cp $(PKGFILE) $(DESTDIR)$(pkgconfigdir)
+	chmod 644 $(DESTDIR)$(pkgconfigdir)/$(PKGFILE)
+
+install: install-libs
+
+uninstall-static:
+	cd $(DESTDIR)$(libdir) && rm -f $(STATICLIB)
+
+uninstall-shared:
+ifneq ($(SHAREDLIB),)
+	cd $(DESTDIR)$(sharedlibdir) && rm -f $(SHAREDLIBV) $(SHAREDLIB) $(SHAREDLIBM)
+endif
+ifneq ($(IMPORTLIB),)
+	cd $(DESTDIR)$(sharedlibdir) && rm -f $(IMPORTLIB)
+endif
+
+uninstall: uninstall-static uninstall-shared
+	cd $(DESTDIR)$(pkgconfigdir) && rm -f $(PKGFILE)
+
+mostlyclean: clean
+clean:
+	@if [ -f test/Makefile ]; then $(MAKE) -C test clean; fi
+	$(CARGO) clean --manifest-path $(SRCDIR)/Cargo.toml --target-dir target
+	rm -f *~ \
+	   example$(EXE) minigzip$(EXE) \
+	   infcover makefixed$(EXE) maketrees$(EXE) makecrct$(EXE) zran$(EXE) \
+	   $(STATICLIB) $(IMPORTLIB) dllname.def $(SHAREDLIB) $(SHAREDLIBV) $(SHAREDLIBM) \
+	   foo.gz so_locations \
+	   maketree
+	rm -f *.profraw *.profdata
+	rm -f *._h
+	rm -rf btmp1 btmp2 pkgtmp1 pkgtmp2
+
+maintainer-clean: distclean
+distclean: clean
+	@if [ -f test/Makefile ]; then $(MAKE) -C test distclean; fi
+	rm -f $(PKGFILE) configure.log *.pc
+	-@rm -f .DS_Store
+# Reset Makefile if building inside source tree
+	@if [ -f Makefile.in ]; then \
+	printf 'all:\n\t-@echo "Please use ./configure first.  Thank you."\n' > Makefile ; \
+	printf '\ndistclean:\n\t$(MAKE) -f Makefile.in distclean\n' >> Makefile ; \
+	touch -r $(SRCDIR)/Makefile.in Makefile ; fi
+# Cleanup these files if building outside source tree
+	@if [ ! -f README.md ]; then rm -f Makefile; fi
+# Remove test directory if building outside source tree
+	@if [ ! -f test/Makefile.in ]; then rm -rf test; fi
+
+tags:
+	etags $(SRCDIR)/*.rs

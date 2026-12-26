@@ -1,0 +1,99 @@
+/* adler32.rs -- compute the Adler-32 checksum of a data stream
+ * Copyright (C) 1995-2011, 2016 Mark Adler
+ * For conditions of distribution and use, see copyright notice in zlib.rs
+ */
+
+use crate::adler32_p::*;
+use crate::functable::*;
+use crate::zutil::*;
+use core::ffi::{c_uchar, c_uint};
+#[cfg(feature = "zlib_compat")]
+use core::ffi::c_ulong;
+
+#[cfg(feature = "zlib_compat")]
+#[unsafe(export_name = SYMBOL!("adler32_z"))]
+pub unsafe extern "C" fn adler32_z(adler: c_ulong, buf: *const c_uchar, len: usize) -> c_ulong {
+    if buf.is_null() {
+        return ADLER32_INITIAL_VALUE as c_ulong;
+    }
+    FUNCTABLE_CALL!(adler32)(adler as u32, buf, len) as c_ulong
+}
+#[cfg(not(feature = "zlib_compat"))]
+#[unsafe(export_name = SYMBOL!("zng_adler32_z"))]
+pub unsafe extern "C" fn adler32_z(adler: u32, buf: *const c_uchar, len: usize) -> u32 {
+    if buf.is_null() {
+        return ADLER32_INITIAL_VALUE;
+    }
+    FUNCTABLE_CALL!(adler32)(adler, buf, len)
+}
+
+/* ========================================================================= */
+#[cfg(feature = "zlib_compat")]
+#[unsafe(export_name = SYMBOL!("adler32"))]
+pub unsafe extern "C" fn adler32(adler: c_ulong, buf: *const c_uchar, len: c_uint) -> c_ulong {
+    if buf.is_null() {
+        return ADLER32_INITIAL_VALUE as c_ulong;
+    }
+    FUNCTABLE_CALL!(adler32)(adler as u32, buf, len as usize) as c_ulong
+}
+#[cfg(not(feature = "zlib_compat"))]
+#[deprecated(note = "zng_adler32() is deprecated, use zng_adler32_z() instead.")]
+#[unsafe(export_name = SYMBOL!("zng_adler32"))]
+pub unsafe extern "C" fn adler32(adler: u32, buf: *const c_uchar, len: u32) -> u32 {
+    if buf.is_null() {
+        return ADLER32_INITIAL_VALUE;
+    }
+    FUNCTABLE_CALL!(adler32)(adler, buf, len as usize)
+}
+
+/* ========================================================================= */
+fn adler32_combine_(adler1: u32, adler2: u32, mut len2: z_off64_t) -> u32 {
+    let mut sum1: u32;
+    let mut sum2: u32;
+    let rem: c_uint;
+
+    /* for negative len, return invalid adler32 as a clue for debugging */
+    if len2 < 0 {
+        return 0xffffffff;
+    }
+
+    /* the derivation of this formula is left as an exercise for the reader */
+    len2 %= BASE as z_off64_t; /* assumes len2 >= 0 */
+    rem = len2 as c_uint;
+    sum1 = adler1 & 0xffff;
+    sum2 = rem as u32 * sum1;
+    sum2 %= BASE;
+    sum1 += (adler2 & 0xffff) + BASE - 1;
+    sum2 += ((adler1 >> 16) & 0xffff) + ((adler2 >> 16) & 0xffff) + BASE - rem as u32;
+    if sum1 >= BASE {
+        sum1 -= BASE;
+    }
+    if sum1 >= BASE {
+        sum1 -= BASE;
+    }
+    if sum2 >= (BASE << 1) {
+        sum2 -= BASE << 1;
+    }
+    if sum2 >= BASE {
+        sum2 -= BASE;
+    }
+    sum1 | (sum2 << 16)
+}
+
+/* ========================================================================= */
+#[cfg(feature = "zlib_compat")]
+#[unsafe(export_name = SYMBOL!("adler32_combine"))]
+pub extern "C" fn adler32_combine(adler1: c_ulong, adler2: c_ulong, len2: z_off_t) -> c_ulong {
+    adler32_combine_(adler1 as u32, adler2 as u32, len2 as z_off64_t) as c_ulong
+}
+
+#[cfg(feature = "zlib_compat")]
+#[unsafe(export_name = SYMBOL!("adler32_combine64"))]
+pub extern "C" fn adler32_combine64(adler1: c_ulong, adler2: c_ulong, len2: z_off64_t) -> c_ulong {
+    adler32_combine_(adler1 as u32, adler2 as u32, len2) as c_ulong
+}
+#[cfg(not(feature = "zlib_compat"))]
+#[unsafe(export_name = SYMBOL!("zng_adler32_combine"))]
+pub extern "C" fn adler32_combine64(adler1: u32, adler2: u32, len2: z_off64_t) -> u32 {
+    adler32_combine_(adler1, adler2, len2)
+}

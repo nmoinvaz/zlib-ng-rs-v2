@@ -1,0 +1,12 @@
+[package]
+name = "zlib-ng-add-subdirecory-test"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[[bin]]
+name = "app"
+path = "main.rs"
+
+[dependencies]
+zlib = { path = "../.." }
