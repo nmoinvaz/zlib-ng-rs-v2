@@ -780,6 +780,7 @@ set(ZLIB_PRIVATE_HDRS
     fallback_builtins.rs
     inffast_tpl.rs
     inffixed_tbl.rs
+    inflate_buffers.rs
     inflate_p.rs
     insert_string_p.rs
     match_tpl.rs

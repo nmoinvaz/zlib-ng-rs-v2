@@ -172,6 +172,7 @@ SRCS = $(addprefix $(SRCDIR)/, \
 	inffast_tpl.rs \
 	inffixed_tbl.rs \
 	inflate.rs \
+	inflate_buffers.rs \
 	inflate_p.rs \
 	inftrees.rs \
 	insert_string.rs \

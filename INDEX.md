@@ -25,6 +25,7 @@ Contents
 | gzwrite.rs       | Write gzip files                                               |
 | infback.*        | Inflate using a callback interface                             |
 | inflate.*        | Decompress data                                                |
+| inflate_buffers.rs | Checked access to the buffers of inflate                      |
 | inffast.*        | Decompress data with speed optimizations                       |
 | inffixed_tbl.rs  | Table for decoding fixed codes                                 |
 | inftrees.rs      | Generate Huffman trees for efficient decoding                  |

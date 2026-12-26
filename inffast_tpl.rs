@@ -17,9 +17,8 @@ macro_rules! inffast_tpl {
            Entry assumptions:
 
                 state->mode == LEN
-                strm->avail_in >= INFLATE_FAST_MIN_HAVE
-                strm->avail_out >= INFLATE_FAST_MIN_LEFT
-                start >= strm->avail_out
+                input.have() >= INFLATE_FAST_MIN_HAVE
+                output.left() >= INFLATE_FAST_MIN_LEFT, or INFLATE_FAST_MIN_SAFE in safe mode
                 state->bits <= 32
 
            On return, state->mode is one of:
@@ -46,25 +45,21 @@ macro_rules! inffast_tpl {
               output space.
          */
         $(#[$target])*
-        $vis unsafe fn $INFLATE_FAST(strm: &mut z_stream, state: &mut inflate_state, start: u32) {
+        $vis fn $INFLATE_FAST(strm: &mut z_stream, state: &mut inflate_state, input: &mut inflate_input, output: &mut inflate_output) {
             use $crate::zbuild::{LIKELY, UNLIKELY};
 
             $(
                 /* Blocks whose length codes allow matches over 34 bytes run the wide-copy
                    instantiation, chosen once per call so the hot loop stays branch-free. */
                 if state.wide_len != 0 {
-                    $DISPATCH_WIDE(strm, state, start);
+                    $DISPATCH_WIDE(strm, state, input, output);
                     return;
                 }
             )?
-            /* start: inflate()'s starting value for strm->avail_out */
-            let mut r#in: *const c_uchar; /* local strm->next_in */
-            let last: *const c_uchar;     /* have enough input while in < last */
-            let mut out: *mut c_uchar;  /* local strm->next_out */
-            let beg: *mut c_uchar;      /* inflate()'s initial strm->next_out */
-            let end: *mut c_uchar;      /* while out < end, enough space available */
-            let safe: *mut c_uchar;     /* can use chunkcopy provided out < safe */
-            let window: *mut c_uchar;   /* allocated sliding window, if wsize != 0 */
+            let mut r#in: inflate_input; /* local copy of input */
+            let used: c_uint;           /* input that was used before this call */
+            let mut out: inflate_output; /* local copy of output */
+            let window: &inflate_window; /* allocated sliding window, if wsize != 0 */
             let wsize: c_uint;          /* window size or zero if not using window */
             let whave: c_uint;          /* valid bytes in the window */
             let wnext: c_uint;          /* window write index */
@@ -112,23 +107,56 @@ macro_rules! inffast_tpl {
             let mut op: c_uint;         /* code bits, operation, extra bits, or */
                                         /*  window position, window bytes to copy */
             let mut len: c_uint;        /* match length, unused bytes */
-            let mut from: *mut c_uchar; /* where to copy match from */
+            let mut from: c_uint;       /* where to copy match from in the window */
             let mut dist: c_uint;       /* match distance */
             let mut old: u64;           /* look-behind buffer for extra bits */
 
             bit_macros!($d, hold, bits);
 
+            /* Copy len bytes from a position in the window. Only inflate() has a window with padding. */
+            macro_rules! COPY_WINDOW {
+                ($d from:expr, $d len:expr) => {
+                    #[cfg(any(not($USE_SAFE_MODE), $HAVE_MASKED_READWRITE))]
+                    {
+                        let extra: u32 = if $HAVE_MASKED_READWRITE { 0 } else { $CHUNKSIZE() as u32 };
+                        let (to, from) = (out.room($d len, 0), window.at_padded($d from, $d len, extra));
+                        unsafe {
+                            CHUNKCOPY_SAFE(to, from, $d len as usize, out.end());
+                            out.wrote($d len);
+                        }
+                    }
+                    #[cfg(not(any(not($USE_SAFE_MODE), $HAVE_MASKED_READWRITE)))]
+                    out.copy_window(window, $d from, $d len);
+                };
+            }
+
+            /* Copy the match from the output without writing any byte after it. */
+            #[cfg($USE_SAFE_MODE)]
+            macro_rules! COPY_MATCH {
+                () => {
+                    #[cfg($HAVE_MASKED_READWRITE)]
+                    {
+                        let (to, from) = out.match_room(dist, len, 0);
+                        unsafe {
+                            CHUNKCOPY_SAFE(to, from, len as usize, out.end());
+                            out.wrote(len);
+                        }
+                    }
+                    #[cfg(not($HAVE_MASKED_READWRITE))]
+                    out.copy_exact_match(dist, len);
+                };
+            }
+
             /* copy state to local variables */
-            r#in = strm.next_in;
-            last = r#in.wrapping_add((strm.avail_in - (INFLATE_FAST_MIN_HAVE - 1)) as usize);
-            out = strm.next_out;
-            beg = out.wrapping_sub((start - strm.avail_out) as usize);
-            safe = out.wrapping_add(strm.avail_out as usize);
-            end = safe.wrapping_sub((if $USE_SAFE_MODE { INFLATE_FAST_MIN_SAFE } else { INFLATE_FAST_MIN_LEFT }) as usize).wrapping_add(1);
+            const MIN_LEFT: u32 = if $USE_SAFE_MODE { INFLATE_FAST_MIN_SAFE } else { INFLATE_FAST_MIN_LEFT };
+            assert!(input.have() >= INFLATE_FAST_MIN_HAVE && output.left() >= MIN_LEFT);
+            r#in = *input;
+            used = r#in.used();
+            out = output.take();
             wsize = state.wsize;
             whave = state.whave;
             wnext = state.wnext;
-            window = state.window;
+            window = &state.window;
             hold = state.hold;
             bits = state.bits as bits_t;
             let (lcode, dcode) = CODE_TABLES!(state);
@@ -159,16 +187,14 @@ macro_rules! inffast_tpl {
                 let mut dolen: bool = false;
                 if LIKELY(here.op == 0) {
                     TRACE_LITERAL!(here.val);
-                    *out = here.val as c_uchar;
-                    out = out.add(1);
+                    out.put(here.val as c_uchar);
                     here = lcode.first(hold);
                     Z_TOUCH!(here);
                     old = hold;
                     DROPBITS!(here.bits);
                     if LIKELY(here.op == 0) {
                         TRACE_LITERAL!(here.val);
-                        *out = here.val as c_uchar;
-                        out = out.add(1);
+                        out.put(here.val as c_uchar);
                         here = lcode.first(hold);
                         Z_TOUCH!(here);
                         dolen = true;
@@ -180,8 +206,7 @@ macro_rules! inffast_tpl {
                         DROPBITS!(here.bits);
                         if LIKELY(here.op == 0) {
                             TRACE_LITERAL!(here.val);
-                            *out = here.val as c_uchar;
-                            out = out.add(1);
+                            out.put(here.val as c_uchar);
                             break;
                         }
                     }
@@ -213,7 +238,7 @@ macro_rules! inffast_tpl {
                                 /* If there isn't enough output space for the full copy, bail to the
                                    slow path's MATCH state which handles partial copies. */
                                 #[cfg($USE_SAFE_MODE)]
-                                if UNLIKELY(len > safe.offset_from(out) as c_uint) {
+                                if UNLIKELY(len > out.left()) {
                                     state.mode = MATCH;
                                     state.length = len;
                                     state.was = len;
@@ -221,7 +246,7 @@ macro_rules! inffast_tpl {
                                     break 'decode;
                                 }
 
-                                op = out.offset_from(beg) as c_uint; /* max distance in output */
+                                op = out.written(); /* max distance in output */
                                 if UNLIKELY(dist > op) { /* see if copy from window */
                                     op = dist - op; /* distance back in window */
                                     if UNLIKELY(op > whave) {
@@ -233,15 +258,14 @@ macro_rules! inffast_tpl {
                                             }
                                             let gap: c_uint = op - whave;
                                             let zeros: c_uint = MIN!(len, gap);
-                                            core::ptr::write_bytes(out, 0, zeros as usize); /* fill missing bytes with zeros */
-                                            out = out.add(zeros as usize);
+                                            out.zeros(zeros); /* fill missing bytes with zeros */
                                             len -= zeros;
                                             if UNLIKELY(len == 0) {
                                                 break 'dolen;
                                             }
                                             op = whave;
                                             if UNLIKELY(op == 0) { /* copy from already-decoded output */
-                                                out = chunkcopy_safe(out, out.wrapping_sub(dist as usize), len as usize, safe);
+                                                out.copy_exact_match(dist, len);
                                                 break 'dolen;
                                             }
                                         }
@@ -251,74 +275,68 @@ macro_rules! inffast_tpl {
                                             break 'decode;
                                         }
                                     }
-                                    from = window;
                                     if LIKELY(wnext == 0) { /* very common case */
-                                        from = from.wrapping_add((wsize - op) as usize);
+                                        from = wsize - op;
                                     } else if LIKELY(wnext >= op) { /* contiguous in window */
-                                        from = from.wrapping_add((wnext - op) as usize);
+                                        from = wnext - op;
                                     } else { /* wrap around window */
                                         op -= wnext;
-                                        from = from.wrapping_add((wsize - op) as usize);
+                                        from = wsize - op;
                                         if UNLIKELY(op < len) { /* some from end of window */
                                             len -= op;
-                                            out = CHUNKCOPY_SAFE(out, from, op as usize, safe);
-                                            from = window; /* more from start of window */
+                                            COPY_WINDOW!(from, op);
+                                            from = 0; /* more from start of window */
                                             op = wnext;
-                                            /* This (rare) case can create a situation where
-                                               the first chunkcopy below must be checked.
-                                             */
                                         }
                                     }
                                     if UNLIKELY(op < len) { /* still need some from output */
                                         len -= op;
+                                        COPY_WINDOW!(from, op);
                                         #[cfg(not($USE_SAFE_MODE))]
                                         {
-                                            out = CHUNKCOPY_SAFE(out, from, op as usize, safe);
-                                            out = $CHUNKUNROLL(out, &mut dist, &mut len);
-                                            out = CHUNKCOPY_SAFE(out, out.wrapping_sub(dist as usize), len as usize, safe);
+                                            /* a short distance means that little came from the window, so there
+                                               is still enough room to unroll */
+                                            let min: u32 = if (dist as usize) < $CHUNKSIZE() { 2 * $CHUNKSIZE() as u32 } else { 0 };
+                                            let (to, _) = out.match_room(dist, len, min);
+                                            let (mut dist, mut left): (c_uint, c_uint) = (dist, len);
+                                            unsafe {
+                                                let to: *mut c_uchar = $CHUNKUNROLL(to, &mut dist, &mut left);
+                                                CHUNKCOPY_SAFE(to, to.wrapping_sub(dist as usize), left as usize, out.end());
+                                                out.wrote(len);
+                                            }
                                         }
                                         #[cfg($USE_SAFE_MODE)]
-                                        if cfg!($HAVE_MASKED_READWRITE) {
-                                            out = CHUNKCOPY_SAFE(out, from, op as usize, safe);
-                                            out = CHUNKCOPY_SAFE(out, out.wrapping_sub(dist as usize), len as usize, safe);
-                                        } else {
-                                            out = chunkcopy_safe(out, from, op as usize, safe);
-                                            out = chunkcopy_safe(out, out.wrapping_sub(dist as usize), len as usize, safe);
-                                        }
+                                        COPY_MATCH!();
                                     } else {
-                                        if cfg!(any(not($USE_SAFE_MODE), $HAVE_MASKED_READWRITE)) {
-                                            out = CHUNKCOPY_SAFE(out, from, len as usize, safe);
-                                        } else {
-                                            out = chunkcopy_safe(out, from, len as usize, safe);
-                                        }
+                                        COPY_WINDOW!(from, len);
                                     }
                                 } else {
                                     #[cfg(not($USE_SAFE_MODE))]
                                     {
-                                        /* Whole reference is in range of current output.  No range checks are
-                                           necessary because we start with room for at least 258 bytes of output,
-                                           so unroll and roundoff operations can write beyond `out+len` so long
-                                           as they stay within 258 bytes of `out`.
+                                        /* Whole reference is in range of current output.  No more range checks
+                                           are necessary because we start with room for at least 258 bytes of
+                                           output, so unroll and roundoff operations can write beyond `out+len`
+                                           so long as they stay within 258 bytes of `out`.
                                         */
-                                        #[cfg($USE_WIDE_COPY)]
-                                        if LIKELY(dist >= len || dist as usize >= 2 * $CHUNKSIZE()) {
-                                            out = DOUBLECHUNKCOPY(out, out.wrapping_sub(dist as usize), len as usize);
-                                        } else {
-                                            out = $CHUNKMEMSET(out, out.wrapping_sub(dist as usize), len as usize);
-                                        }
-                                        #[cfg(not($USE_WIDE_COPY))]
-                                        if LIKELY(dist >= len || dist as usize > $CHUNKSIZE()) {
-                                            out = $CHUNKCOPY(out, out.wrapping_sub(dist as usize), len as usize);
-                                        } else {
-                                            out = $CHUNKMEMSET(out, out.wrapping_sub(dist as usize), len as usize);
+                                        let (to, from) = out.match_room(dist, len, 2 * $CHUNKSIZE() as u32);
+                                        unsafe {
+                                            #[cfg($USE_WIDE_COPY)]
+                                            if LIKELY(dist >= len || dist as usize >= 2 * $CHUNKSIZE()) {
+                                                DOUBLECHUNKCOPY(to, from, len as usize);
+                                            } else {
+                                                $CHUNKMEMSET(to, from, len as usize);
+                                            }
+                                            #[cfg(not($USE_WIDE_COPY))]
+                                            if LIKELY(dist >= len || dist as usize > $CHUNKSIZE()) {
+                                                $CHUNKCOPY(to, from, len as usize);
+                                            } else {
+                                                $CHUNKMEMSET(to, from, len as usize);
+                                            }
+                                            out.wrote(len);
                                         }
                                     }
                                     #[cfg($USE_SAFE_MODE)]
-                                    if cfg!($HAVE_MASKED_READWRITE) {
-                                        out = CHUNKCOPY_SAFE(out, out.wrapping_sub(dist as usize), len as usize, safe);
-                                    } else {
-                                        out = chunkcopy_safe(out, out.wrapping_sub(dist as usize), len as usize, safe);
-                                    }
+                                    COPY_MATCH!();
                                 }
                             } else if UNLIKELY(op & 64 == 0) { /* 2nd level distance code */
                                 here = dcode.second(here.val as usize + BITS!(op) as usize);
@@ -345,26 +363,20 @@ macro_rules! inffast_tpl {
                     }
                     break;
                 }
-                if !(r#in < last && out < end) {
+                if !(r#in.have() >= INFLATE_FAST_MIN_HAVE && out.left() >= MIN_LEFT) {
                     break;
                 }
             }
 
-            /* return unused bytes, but no more than this call loaded from next_in */
-            len = MIN!((bits >> 3) as c_uint, r#in.offset_from(strm.next_in) as c_uint);
-            r#in = r#in.wrapping_sub(len as usize);
+            /* return unused bytes, but no more than this call read */
+            len = MIN!((bits >> 3) as c_uint, r#in.used() - used);
+            r#in.unread(len);
             bits -= (len << 3) as bits_t;
             hold &= (1 << bits) - 1;
 
             /* update state and return */
-            strm.next_in = r#in;
-            strm.next_out = out;
-            strm.avail_in = (if r#in < last {
-                (INFLATE_FAST_MIN_HAVE - 1) as isize + last.offset_from(r#in)
-            } else {
-                (INFLATE_FAST_MIN_HAVE - 1) as isize - r#in.offset_from(last)
-            }) as c_uint;
-            strm.avail_out = safe.offset_from(out) as c_uint;
+            *input = r#in;
+            *output = out;
 
             Assert!(bits <= 32, c"Remaining bits greater than 32");
             state.hold = hold as u32 as u64;

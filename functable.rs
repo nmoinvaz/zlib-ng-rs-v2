@@ -17,6 +17,8 @@ use crate::deflate::*;
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
 use crate::inflate::inflate_state;
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
+use crate::inflate_buffers::{inflate_input, inflate_output};
+#[cfg(not(feature = "disable_runtime_cpu_detection"))]
 use crate::zlib::{Z_OK, z_stream};
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
 use core::ffi::c_int;
@@ -35,8 +37,8 @@ pub struct functable_s {
     pub compare256: unsafe fn(src0: *const u8, src1: *const u8) -> u32,
     pub crc32: unsafe fn(crc: u32, buf: *const u8, len: usize) -> u32,
     pub crc32_copy: unsafe fn(crc: u32, dst: *mut u8, src: *const u8, len: usize) -> u32,
-    pub inflate_fast: unsafe fn(strm: &mut z_stream, state: &mut inflate_state, start: u32),
-    pub inflate_fast_safe: unsafe fn(strm: &mut z_stream, state: &mut inflate_state, start: u32),
+    pub inflate_fast: unsafe fn(strm: &mut z_stream, state: &mut inflate_state, input: &mut inflate_input, output: &mut inflate_output),
+    pub inflate_fast_safe: unsafe fn(strm: &mut z_stream, state: &mut inflate_state, input: &mut inflate_input, output: &mut inflate_output),
     pub longest_match: unsafe fn(s: *mut deflate_state, cur_match: u32) -> u32,
     pub longest_match_slow_knuth: unsafe fn(s: *mut deflate_state, cur_match: u32) -> u32,
     pub longest_match_slow_roll: unsafe fn(s: *mut deflate_state, cur_match: u32) -> u32,
@@ -517,15 +519,15 @@ unsafe fn crc32_copy_stub(crc: u32, dst: *mut u8, src: *const u8, len: usize) ->
 }
 
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
-unsafe fn inflate_fast_stub(strm: &mut z_stream, state: &mut inflate_state, start: u32) {
+unsafe fn inflate_fast_stub(strm: &mut z_stream, state: &mut inflate_state, input: &mut inflate_input, output: &mut inflate_output) {
     FUNCTABLE_INIT_ABORT!();
-    (functable.inflate_fast)(strm, state, start)
+    (functable.inflate_fast)(strm, state, input, output)
 }
 
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]
-unsafe fn inflate_fast_safe_stub(strm: &mut z_stream, state: &mut inflate_state, start: u32) {
+unsafe fn inflate_fast_safe_stub(strm: &mut z_stream, state: &mut inflate_state, input: &mut inflate_input, output: &mut inflate_output) {
     FUNCTABLE_INIT_ABORT!();
-    (functable.inflate_fast_safe)(strm, state, start)
+    (functable.inflate_fast_safe)(strm, state, input, output)
 }
 
 #[cfg(not(feature = "disable_runtime_cpu_detection"))]

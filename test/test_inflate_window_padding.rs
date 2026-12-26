@@ -23,9 +23,9 @@ fn window_read_ahead_padding() {
         assert_eq!(err, Z_OK);
 
         let state = strm.state as *mut inflate_state;
-        assert!(!(*state).window.is_null());
+        assert!(!(*state).window.data().is_null());
 
-        assert!((*state).wbufsize >= window_bytes + 64);
+        assert!((*state).window.size() >= window_bytes + 64);
 
         err = inflateEnd(&mut strm);
         assert_eq!(err, Z_OK);

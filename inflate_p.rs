@@ -2,7 +2,6 @@
  *
  */
 
-use crate::zmemory::*;
 use core::ptr::copy_nonoverlapping;
 #[cfg(not(any(target_arch = "x86_64", target_arch = "x86")))]
 use core::ffi::c_uint;
@@ -56,7 +55,7 @@ pub(crate) use INFLATE_PRIME_HOOK;
 /* Invoked at the beginning of each block. Useful for plugging arch-specific inflation code. */
 #[cfg(not(feature = "s390_dfltcc_inflate"))]
 macro_rules! INFLATE_TYPEDO_HOOK {
-    ($inf_leave:lifetime, $strm:expr, $state:expr, $flush:expr, $ret:ident) => {};
+    ($inf_leave:lifetime, $strm:expr, $state:expr, $input:expr, $output:expr, $flush:expr, $ret:ident) => {};
 }
 #[cfg(not(feature = "s390_dfltcc_inflate"))]
 pub(crate) use INFLATE_TYPEDO_HOOK;
@@ -151,26 +150,22 @@ pub type bits_t = c_uint;
 
 /* Defines LOAD!() and RESTORE!() for the local variables of a function. */
 macro_rules! state_macros {
-    ($strm:ident, $state:ident, $next:ident, $put:ident, $have:ident, $left:ident, $hold:ident, $bits:ident) => {
-        /* Load registers with state in inflate() for speed */
+    ($strm:ident, $state:ident, $input:ident, $output:ident, $hold:ident, $bits:ident) => {
+        /* Load the bit accumulator in inflate() for speed */
         macro_rules! LOAD {
             () => {
-                $put = $strm.next_out;
-                $left = $strm.avail_out;
-                $next = $strm.next_in;
-                $have = $strm.avail_in;
                 $hold = $state.hold;
                 $bits = $state.bits as bits_t;
             };
         }
 
-        /* Restore state from registers in inflate() */
+        /* Restore state from local variables in inflate() */
         macro_rules! RESTORE {
             () => {
-                $strm.next_out = $put;
-                $strm.avail_out = $left;
-                $strm.next_in = $next;
-                $strm.avail_in = $have;
+                $strm.next_out = $output.next();
+                $strm.avail_out = $output.left();
+                $strm.next_in = $input.next();
+                $strm.avail_in = $input.have();
                 $state.hold = $hold;
                 $state.bits = $bits as c_uint;
             };
@@ -183,8 +178,7 @@ pub(crate) use state_macros;
 /* Refill to have at least 56 bits in the bit accumulator */
 macro_rules! REFILL {
     ($in:ident, $hold:ident, $bits:ident) => {
-        $hold |= load_64_bits($in, $bits as u32);
-        $in = $in.add(((63 ^ $bits) >> 3) as usize);
+        $hold = $in.refill($hold, $bits);
         $bits |= 56;
     };
 }
@@ -325,13 +319,6 @@ pub(crate) use {TRACE_DISTANCE, TRACE_END_OF_BLOCK, TRACE_LENGTH, TRACE_LITERAL}
 pub const INFLATE_FAST_MIN_HAVE: u32 = 15;
 pub const INFLATE_FAST_MIN_LEFT: u32 = 260; /* max output per token (258) + 2 */
 pub const INFLATE_FAST_MIN_SAFE: u32 = 3; /* max unchecked literal writes per iteration */
-
-/* Load 64 bits from IN and place the bytes at offset BITS in the result. */
-#[inline(always)]
-pub unsafe fn load_64_bits(r#in: *const u8, bits: u32) -> u64 {
-    let chunk: u64 = zng_memread_8(r#in);
-    Z_U64_FROM_LE!(chunk) << bits
-}
 
 /* Behave like chunkcopy, but avoid writing beyond of legal output. */
 /* Inlining chunkcopy_safe into inflate_fast's safe variant helps small output buffers,

@@ -11,6 +11,7 @@
 #[cfg(not(feature = "no_gzip"))]
 use crate::arch_functions::crc32_small;
 use crate::functable::*;
+use crate::inflate_buffers::*;
 use crate::inflate_p::*;
 use crate::inftrees::{codetype::*, *};
 use crate::zbuild::z_uintmax_t;
@@ -18,6 +19,7 @@ use crate::zutil::*;
 use core::ffi::{c_char, c_int, c_long, c_uchar, c_uint, c_ulong, c_void};
 use core::mem::{MaybeUninit, offset_of};
 use core::ptr::{copy_nonoverlapping, null, null_mut};
+use core::slice::from_raw_parts;
 use inflate_mode::*;
 
 /* define the no_gzip feature when compiling if you want to disable gzip header and trailer decoding by inflate().
@@ -174,7 +176,6 @@ pub(crate) use CODE_TABLES;
 /* State maintained between inflate() calls -- approximately 7K bytes, not
    including the allocated sliding window, which is up to 32K bytes. */
 #[repr(C, align(64))]
-#[derive(Clone, Copy)]
 pub struct inflate_state {
     pub strm: *mut z_stream,    /* pointer back to this zlib stream */
     pub mode: inflate_mode,     /* current inflate mode */
@@ -187,17 +188,16 @@ pub struct inflate_state {
     pub was: c_uint,            /* initial length of match, for inflateMark */
     pub check: c_ulong,         /* protected copy of check value */
     pub total: c_ulong,         /* protected copy of output count */
-    pub head: gz_headerp,       /* where to save gzip header information */
+    pub head: inflate_header,   /* where to save gzip header information */
     pub back: c_int,            /* bits back of last unprocessed length/lit */
     pub wide_len: c_int,        /* length codes allow matches over 34 bytes */
 
         /* sliding window */
     pub wbits: c_uint,          /* current log base 2 of window size */
     pub wsize: u32,             /* window size or zero if not using window */
-    pub wbufsize: u32,          /* real size of the allocated window buffer, including padding */
     pub whave: u32,             /* valid bytes in the window */
     pub wnext: u32,             /* window write index */
-    pub window: *mut c_uchar,   /* allocated sliding window, if needed */
+    pub window: inflate_window, /* allocated sliding window, if needed */
 
         /* bit accumulator */
     pub hold: u64,              /* input bit accumulator */
@@ -240,29 +240,26 @@ pub struct inflate_state {
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
+/* Write bytes to a position in the window, and add them to the check value. */
 #[inline]
-unsafe fn inf_chksum_cpy(strm: &mut z_stream, state: &mut inflate_state, dst: *mut u8, src: *const u8, copy: u32) {
-    if copy == 0 {
+fn inf_chksum_cpy(strm: &mut z_stream, state: &mut inflate_state, at: u32, src: &[u8]) {
+    if src.is_empty() {
         return;
     }
-    if cfg!(not(feature = "no_gzip")) && state.flags != 0 {
-        state.check = FUNCTABLE_CALL!(crc32_copy)(state.check as u32, dst, src, copy as usize) as c_ulong;
-        strm.adler = state.check as _;
-    } else {
-        state.check = FUNCTABLE_CALL!(adler32_copy)(state.check as u32, dst, src, copy as usize) as c_ulong;
-        strm.adler = state.check as _;
-    }
+    state.check = state.window.write_checked(at, src, state.check, cfg!(not(feature = "no_gzip")) && state.flags != 0);
+    strm.adler = state.check as _;
 }
 
 #[inline]
-unsafe fn inf_chksum(strm: &mut z_stream, state: &mut inflate_state, src: *const u8, len: u32) {
-    if cfg!(not(feature = "no_gzip")) && state.flags != 0 {
-        state.check = FUNCTABLE_CALL!(crc32)(state.check as u32, src, len as usize) as c_ulong;
-        strm.adler = state.check as _;
-    } else {
-        state.check = FUNCTABLE_CALL!(adler32)(state.check as u32, src, len as usize) as c_ulong;
-        strm.adler = state.check as _;
-    }
+fn inf_chksum(strm: &mut z_stream, state: &mut inflate_state, src: &[u8]) {
+    state.check = unsafe {
+        if cfg!(not(feature = "no_gzip")) && state.flags != 0 {
+            FUNCTABLE_CALL!(crc32)(state.check as u32, src.as_ptr(), src.len()) as c_ulong
+        } else {
+            FUNCTABLE_CALL!(adler32)(state.check as u32, src.as_ptr(), src.len()) as c_ulong
+        }
+    };
+    strm.adler = state.check as _;
 }
 
 unsafe fn inflateStateCheck(strm: *mut z_stream) -> bool {
@@ -302,7 +299,7 @@ fn reset_keep(strm: &mut z_stream, state: &mut inflate_state) {
     state.last = 0;
     state.havedict = 0;
     state.flags = -1;
-    state.head = null_mut();
+    state.head = inflate_header::NONE;
     state.hold = 0;
     state.bits = 0;
     state.next = 0;
@@ -499,8 +496,7 @@ pub unsafe extern "C" fn inflateInit2(strm: *mut z_stream, windowBits: i32) -> i
     }
 
     let state: &mut inflate_state = &mut *(*alloc_bufs).state;
-    state.window = (*alloc_bufs).window;
-    state.wbufsize = INFLATE_ADJUST_WINDOW_SIZE!((1 << MAX_WBITS) + 64);
+    state.window = inflate_window::new((*alloc_bufs).window, INFLATE_ADJUST_WINDOW_SIZE!((1 << MAX_WBITS) + 64));
     Tracev!("inflate: allocated\n");
 
     (*strm).state = (*alloc_bufs).state as *mut internal_state;
@@ -568,6 +564,12 @@ pub unsafe extern "C" fn inflatePrime(strm: *mut z_stream, bits: i32, mut value:
     Z_OK
 }
 
+/* Add part of a gzip header to its check value. */
+#[cfg(not(feature = "no_gzip"))]
+fn header_crc(check: c_ulong, bytes: &[u8]) -> c_ulong {
+    unsafe { crc32_small(check as u32, bytes.as_ptr(), bytes.len()) as c_ulong }
+}
+
 /*
    Return state with length and distance decoding tables and index sizes set to
    fixed code decoding.  This returns fixed tables from inffixed_tbl.rs.
@@ -594,9 +596,9 @@ pub fn fixedtables(state: &mut inflate_state) {
    output will fall in the output data, making match copies simpler and faster.
    The advantage may be dependent on the size of the processor's data caches.
  */
-unsafe fn updatewindow(strm: &mut z_stream, state: &mut inflate_state, end: *const u8, mut len: u32, cksum: i32) {
+fn updatewindow(strm: &mut z_stream, state: &mut inflate_state, written: &[u8], cksum: i32) {
+    let len: u32 = written.len() as u32;
     let mut dist: u32;
-
 
     /* if window not in use yet, initialize */
     if state.wsize == 0 {
@@ -605,16 +607,17 @@ unsafe fn updatewindow(strm: &mut z_stream, state: &mut inflate_state, end: *con
 
     /* len state->wsize or less output bytes into the circular window */
     if len >= state.wsize {
+        let (skipped, end) = written.split_at((len - state.wsize) as usize);
         /* Only do this if the caller specifies to checksum bytes AND the platform requires
          * it (s/390 being the primary exception to this) */
         if INFLATE_NEED_CHECKSUM!(state) && cksum != 0 {
             /* We have to split the checksum over non-copied and copied bytes */
-            if len > state.wsize {
-                inf_chksum(strm, state, end.sub(len as usize), len - state.wsize);
+            if !skipped.is_empty() {
+                inf_chksum(strm, state, skipped);
             }
-            inf_chksum_cpy(strm, state, state.window, end.sub(state.wsize as usize), state.wsize);
+            inf_chksum_cpy(strm, state, 0, end);
         } else {
-            copy_nonoverlapping(end.sub(state.wsize as usize), state.window, state.wsize as usize);
+            state.window.write(0, end);
         }
 
         state.wnext = 0;
@@ -624,20 +627,20 @@ unsafe fn updatewindow(strm: &mut z_stream, state: &mut inflate_state, end: *con
         /* Only do this if the caller specifies to checksum bytes AND the platform requires
          * We need to maintain the correct order here for the checksum */
         dist = MIN!(dist, len);
+        let (first, rest) = written.split_at(dist as usize);
         if INFLATE_NEED_CHECKSUM!(state) && cksum != 0 {
-            inf_chksum_cpy(strm, state, state.window.add(state.wnext as usize), end.wrapping_sub(len as usize), dist);
+            inf_chksum_cpy(strm, state, state.wnext, first);
         } else {
-            copy_nonoverlapping(end.wrapping_sub(len as usize), state.window.add(state.wnext as usize), dist as usize);
+            state.window.write(state.wnext, first);
         }
-        len -= dist;
-        if len != 0 {
+        if !rest.is_empty() {
             if INFLATE_NEED_CHECKSUM!(state) && cksum != 0 {
-                inf_chksum_cpy(strm, state, state.window, end.sub(len as usize), len);
+                inf_chksum_cpy(strm, state, 0, rest);
             } else {
-                copy_nonoverlapping(end.sub(len as usize), state.window, len as usize);
+                state.window.write(0, rest);
             }
 
-            state.wnext = len;
+            state.wnext = rest.len() as u32;
             state.whave = state.wsize;
         } else {
             state.wnext += dist;
@@ -742,19 +745,22 @@ pub unsafe extern "C" fn inflate(strm: *mut z_stream, flush: i32) -> i32 {
     if strm.next_out.is_null() || (strm.next_in.is_null() && strm.avail_in != 0) {
         return Z_STREAM_ERROR;
     }
-    inflate_stream(strm, state, flush)
+    let input: inflate_input = inflate_input::new(strm.next_in, strm.avail_in);
+    let output: inflate_output = inflate_output::new(strm.next_out, strm.avail_out);
+    inflate_stream(strm, state, input, output, flush)
 }
 
-unsafe fn inflate_stream(strm: &mut z_stream, state: &mut inflate_state, flush: i32) -> i32 {
-    let mut next: *const c_uchar; /* next input */
-    let mut put: *mut c_uchar;  /* next output */
-    let mut from: *mut c_uchar; /* where to copy match bytes from */
-    let mut have: c_uint;       /* available input */
-    let mut left: c_uint;       /* available output */
+fn inflate_stream(
+    strm: &mut z_stream,
+    state: &mut inflate_state,
+    mut input: inflate_input,
+    mut output: inflate_output,
+    flush: i32,
+) -> i32 {
+    let mut from: c_uint;       /* where to copy match bytes from in the window */
     let mut hold: u64;          /* bit buffer */
     let mut bits: bits_t;       /* bits in bit buffer */
-    let mut r#in: u32;          /* save starting available input */
-    let mut out: u32;           /* save starting available output */
+    let mut counted: u32 = 0;   /* output that is part of the totals already */
     let mut copy: c_uint;       /* number of stored or match bytes to copy */
     let mut here: code;         /* current decoding table entry */
     let mut last: code;         /* parent table entry */
@@ -764,26 +770,22 @@ unsafe fn inflate_stream(strm: &mut z_stream, state: &mut inflate_state, flush: 
     static order: [u16; 19] = /* permutation of code lengths */
         [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15];
 
-    state_macros!(strm, state, next, put, have, left, hold, bits);
+    state_macros!(strm, state, input, output, hold, bits);
     bit_macros!($, hold, bits);
 
     if state.mode == TYPE {
         state.mode = TYPEDO; /* skip check */
     }
     LOAD!();
-    r#in = have;
-    out = left;
     ret = Z_OK;
     'inf_leave: loop {
         /* Get a byte of input into the bit accumulator, or return from inflate() if there is no input available. */
         macro_rules! PULLBYTE {
             () => {
-                if have == 0 {
+                let Some(byte) = input.byte() else {
                     break 'inf_leave;
-                }
-                have -= 1;
-                hold += (*next as u64) << bits;
-                next = next.add(1);
+                };
+                hold += (byte as u64) << bits;
                 bits += 8;
             };
         }
@@ -807,8 +809,8 @@ unsafe fn inflate_stream(strm: &mut z_stream, state: &mut inflate_state, flush: 
                         state.mode = FLAGS;
                         continue;
                     }
-                if !state.head.is_null() {
-                    (*state.head).done = -1;
+                if let Some(head) = state.head.get() {
+                    head.done = -1;
                 }
                 }
                 if (cfg!(not(feature = "no_gzip")) && state.wrap & 1 == 0) || /* check if zlib header allowed */
@@ -854,8 +856,8 @@ unsafe fn inflate_stream(strm: &mut z_stream, state: &mut inflate_state, flush: 
                     SET_BAD!(state, strm, c"unknown header flags set");
                     continue;
                 }
-                if !state.head.is_null() {
-                    (*state.head).text = ((hold >> 8) & 1) as c_int;
+                if let Some(head) = state.head.get() {
+                    head.text = ((hold >> 8) & 1) as c_int;
                 }
                 if state.flags & 0x0200 != 0 && state.wrap & 4 != 0 {
                     CRC2!(state.check, hold);
@@ -867,8 +869,8 @@ unsafe fn inflate_stream(strm: &mut z_stream, state: &mut inflate_state, flush: 
             #[cfg(not(feature = "no_gzip"))]
             TIME => {
                 NEEDBITS!(32);
-                if !state.head.is_null() {
-                    (*state.head).time = hold as c_uint as c_ulong;
+                if let Some(head) = state.head.get() {
+                    head.time = hold as c_uint as c_ulong;
                 }
                 if state.flags & 0x0200 != 0 && state.wrap & 4 != 0 {
                     CRC4!(state.check, hold);
@@ -880,9 +882,9 @@ unsafe fn inflate_stream(strm: &mut z_stream, state: &mut inflate_state, flush: 
             #[cfg(not(feature = "no_gzip"))]
             OS => {
                 NEEDBITS!(16);
-                if !state.head.is_null() {
-                    (*state.head).xflags = (hold & 0xff) as c_int;
-                    (*state.head).os = (hold >> 8) as c_int;
+                if let Some(head) = state.head.get() {
+                    head.xflags = (hold & 0xff) as c_int;
+                    head.os = (hold >> 8) as c_int;
                 }
                 if state.flags & 0x0200 != 0 && state.wrap & 4 != 0 {
                     CRC2!(state.check, hold);
@@ -896,15 +898,15 @@ unsafe fn inflate_stream(strm: &mut z_stream, state: &mut inflate_state, flush: 
                 if state.flags & 0x0400 != 0 {
                     NEEDBITS!(16);
                     state.length = hold as u16 as u32;
-                    if !state.head.is_null() {
-                        (*state.head).extra_len = hold as u16 as c_uint;
+                    if let Some(head) = state.head.get() {
+                        head.extra_len = hold as u16 as c_uint;
                     }
                     if state.flags & 0x0200 != 0 && state.wrap & 4 != 0 {
                         CRC2!(state.check, hold);
                     }
                     INITBITS!();
-                } else if !state.head.is_null() {
-                    (*state.head).extra = null_mut();
+                } else if let Some(head) = state.head.get() {
+                    head.extra = null_mut();
                 }
                 state.mode = EXTRA;
             }
@@ -912,23 +914,13 @@ unsafe fn inflate_stream(strm: &mut z_stream, state: &mut inflate_state, flush: 
             #[cfg(not(feature = "no_gzip"))]
             EXTRA => {
                 if state.flags & 0x0400 != 0 {
-                    copy = state.length;
-                    if copy > have {
-                        copy = have;
-                    }
+                    copy = MIN!(state.length, input.have());
                     if copy != 0 {
-                        if !state.head.is_null() && !(*state.head).extra.is_null() {
-                            let extra_max = (*state.head).extra_max;
-                            len = (*state.head).extra_len - state.length;
-                            if len < extra_max {
-                                copy_nonoverlapping(next, (*state.head).extra.add(len as usize), (if len + copy > extra_max { extra_max - len } else { copy }) as usize);
-                            }
-                        }
+                        let extra: &[u8] = input.take(copy);
+                        state.head.put_extra(state.length, extra);
                         if state.flags & 0x0200 != 0 && state.wrap & 4 != 0 {
-                            state.check = crc32_small(state.check as u32, next, copy as usize) as c_ulong;
+                            state.check = header_crc(state.check, extra);
                         }
-                        have -= copy;
-                        next = next.add(copy as usize);
                         state.length -= copy;
                     }
                     if state.length != 0 {
@@ -942,33 +934,22 @@ unsafe fn inflate_stream(strm: &mut z_stream, state: &mut inflate_state, flush: 
             #[cfg(not(feature = "no_gzip"))]
             NAME => {
                 if state.flags & 0x0800 != 0 {
-                    if have == 0 {
-                        break 'inf_leave;
-                    }
-                    copy = 0;
-                    loop {
-                        len = *next.add(copy as usize) as c_uint;
-                        copy += 1;
-                        if !state.head.is_null() &&
-                            !(*state.head).name.is_null() &&
-                            state.length < (*state.head).name_max {
-                            *(*state.head).name.add(state.length as usize) = len as c_uchar;
+                    /* read up to the zero at the end, if it is there */
+                    let end: Option<usize> = input.rest().iter().position(|&byte| byte == 0);
+                    let name: &[u8] = input.take(end.map_or(input.have(), |end| end as u32 + 1));
+                    for &byte in name {
+                        if state.head.put_name(state.length, byte) {
                             state.length += 1;
-                        }
-                        if !(len != 0 && copy < have) {
-                            break;
                         }
                     }
                     if state.flags & 0x0200 != 0 && state.wrap & 4 != 0 {
-                        state.check = crc32_small(state.check as u32, next, copy as usize) as c_ulong;
+                        state.check = header_crc(state.check, name);
                     }
-                    have -= copy;
-                    next = next.add(copy as usize);
-                    if len != 0 {
+                    if end.is_none() {
                         break 'inf_leave;
                     }
-                } else if !state.head.is_null() {
-                    (*state.head).name = null_mut();
+                } else if let Some(head) = state.head.get() {
+                    head.name = null_mut();
                 }
                 state.length = 0;
                 state.mode = COMMENT;
@@ -977,33 +958,22 @@ unsafe fn inflate_stream(strm: &mut z_stream, state: &mut inflate_state, flush: 
             #[cfg(not(feature = "no_gzip"))]
             COMMENT => {
                 if state.flags & 0x1000 != 0 {
-                    if have == 0 {
-                        break 'inf_leave;
-                    }
-                    copy = 0;
-                    loop {
-                        len = *next.add(copy as usize) as c_uint;
-                        copy += 1;
-                        if !state.head.is_null() &&
-                            !(*state.head).comment.is_null() &&
-                            state.length < (*state.head).comm_max {
-                            *(*state.head).comment.add(state.length as usize) = len as c_uchar;
+                    /* read up to the zero at the end, if it is there */
+                    let end: Option<usize> = input.rest().iter().position(|&byte| byte == 0);
+                    let comment: &[u8] = input.take(end.map_or(input.have(), |end| end as u32 + 1));
+                    for &byte in comment {
+                        if state.head.put_comment(state.length, byte) {
                             state.length += 1;
-                        }
-                        if !(len != 0 && copy < have) {
-                            break;
                         }
                     }
                     if state.flags & 0x0200 != 0 && state.wrap & 4 != 0 {
-                        state.check = crc32_small(state.check as u32, next, copy as usize) as c_ulong;
+                        state.check = header_crc(state.check, comment);
                     }
-                    have -= copy;
-                    next = next.add(copy as usize);
-                    if len != 0 {
+                    if end.is_none() {
                         break 'inf_leave;
                     }
-                } else if !state.head.is_null() {
-                    (*state.head).comment = null_mut();
+                } else if let Some(head) = state.head.get() {
+                    head.comment = null_mut();
                 }
                 state.mode = HCRC;
             }
@@ -1018,9 +988,9 @@ unsafe fn inflate_stream(strm: &mut z_stream, state: &mut inflate_state, flush: 
                     }
                     INITBITS!();
                 }
-                if !state.head.is_null() {
-                    (*state.head).hcrc = (state.flags >> 9) & 1;
-                    (*state.head).done = 1;
+                if let Some(head) = state.head.get() {
+                    head.hcrc = (state.flags >> 9) & 1;
+                    head.done = 1;
                 }
                 /* compute crc32 checksum if not in raw mode */
                 if state.wrap & 4 != 0 && state.flags != 0 {
@@ -1040,7 +1010,7 @@ unsafe fn inflate_stream(strm: &mut z_stream, state: &mut inflate_state, flush: 
             DICT => {
                 if state.havedict == 0 {
                     RESTORE!();
-                    strm.total_in = (strm.total_in as u64 + (r#in - strm.avail_in) as u64) as _;
+                    strm.total_in = (strm.total_in as u64 + input.used() as u64) as _;
                     return Z_NEED_DICT;
                 }
                 state.check = ADLER32_INITIAL_VALUE as c_ulong;
@@ -1053,7 +1023,7 @@ unsafe fn inflate_stream(strm: &mut z_stream, state: &mut inflate_state, flush: 
                     break 'inf_leave;
                 }
                 /* determine and dispatch block type */
-                INFLATE_TYPEDO_HOOK!('inf_leave, strm, state, flush, ret); /* hook for IBM Z DFLTCC */
+                INFLATE_TYPEDO_HOOK!('inf_leave, strm, state, input, output, flush, ret); /* hook for IBM Z DFLTCC */
                 if state.last != 0 {
                     BYTEBITS!();
                     state.mode = CHECK;
@@ -1112,16 +1082,12 @@ unsafe fn inflate_stream(strm: &mut z_stream, state: &mut inflate_state, flush: 
                 /* copy stored block from input to output */
                 copy = state.length;
                 if copy != 0 {
-                    copy = MIN!(copy, have);
-                    copy = MIN!(copy, left);
+                    copy = MIN!(copy, input.have());
+                    copy = MIN!(copy, output.left());
                     if copy == 0 {
                         break 'inf_leave;
                     }
-                    copy_nonoverlapping(next, put, copy as usize);
-                    have -= copy;
-                    next = next.add(copy as usize);
-                    left -= copy;
-                    put = put.add(copy as usize);
+                    output.write(input.take(copy));
                     state.length -= copy;
                     continue;
                 }
@@ -1277,12 +1243,16 @@ unsafe fn inflate_stream(strm: &mut z_stream, state: &mut inflate_state, flush: 
 
             LEN => {
                 /* use inflate_fast() if we have enough input and output */
-                if have >= INFLATE_FAST_MIN_HAVE && left >= INFLATE_FAST_MIN_SAFE {
-                    RESTORE!();
-                    if LIKELY(left >= INFLATE_FAST_MIN_LEFT) {
-                        FUNCTABLE_CALL!(inflate_fast)(strm, state, out);
-                    } else {
-                        FUNCTABLE_CALL!(inflate_fast_safe)(strm, state, out);
+                if input.have() >= INFLATE_FAST_MIN_HAVE && output.left() >= INFLATE_FAST_MIN_SAFE {
+                    state.hold = hold;
+                    state.bits = bits as c_uint;
+                    /* The table only holds functions that this processor can run */
+                    unsafe {
+                        if LIKELY(output.left() >= INFLATE_FAST_MIN_LEFT) {
+                            FUNCTABLE_CALL!(inflate_fast)(strm, state, &mut input, &mut output);
+                        } else {
+                            FUNCTABLE_CALL!(inflate_fast_safe)(strm, state, &mut input, &mut output);
+                        }
                     }
                     LOAD!();
                     if state.mode == TYPE {
@@ -1412,10 +1382,10 @@ unsafe fn inflate_stream(strm: &mut z_stream, state: &mut inflate_state, flush: 
 
             MATCH => {
                 /* copy match from window to output */
-                if left == 0 {
+                if output.left() == 0 {
                     break 'inf_leave;
                 }
-                copy = out - left;
+                copy = output.written();
                 if state.offset > copy { /* copy from window */
                     copy = state.offset - copy;
                     if copy > state.whave {
@@ -1428,17 +1398,9 @@ unsafe fn inflate_stream(strm: &mut z_stream, state: &mut inflate_state, flush: 
                             Trace!("inflate.rs too far\n");
                             copy -= state.whave;
                             copy = MIN!(copy, state.length);
-                            copy = MIN!(copy, left);
-                            left -= copy;
+                            copy = MIN!(copy, output.left());
                             state.length -= copy;
-                            loop {
-                                *put = 0;
-                                put = put.add(1);
-                                copy -= 1;
-                                if copy == 0 {
-                                    break;
-                                }
-                            }
+                            output.zeros(copy);
                             if state.length == 0 {
                                 state.mode = LEN;
                             }
@@ -1451,20 +1413,19 @@ unsafe fn inflate_stream(strm: &mut z_stream, state: &mut inflate_state, flush: 
                     }
                     if copy > state.wnext {
                         copy -= state.wnext;
-                        from = state.window.wrapping_add((state.wsize - copy) as usize);
+                        from = state.wsize - copy;
                     } else {
-                        from = state.window.wrapping_add((state.wnext - copy) as usize);
+                        from = state.wnext - copy;
                     }
                     copy = MIN!(copy, state.length);
-                    copy = MIN!(copy, left);
+                    copy = MIN!(copy, output.left());
 
-                    put = chunkcopy_safe(put, from, copy as usize, put.add(left as usize));
+                    output.copy_window(&state.window, from, copy);
                 } else {
-                    copy = MIN!(state.length, left);
+                    copy = MIN!(state.length, output.left());
 
-                    put = FUNCTABLE_CALL!(chunkmemset_safe)(put, put.wrapping_sub(state.offset as usize), copy as usize, left as usize);
+                    output.copy_match(state.offset, copy);
                 }
-                left -= copy;
                 state.length -= copy;
                 if state.length == 0 {
                     state.mode = LEN;
@@ -1472,29 +1433,27 @@ unsafe fn inflate_stream(strm: &mut z_stream, state: &mut inflate_state, flush: 
             }
 
             LIT => {
-                if left == 0 {
+                if output.left() == 0 {
                     break 'inf_leave;
                 }
-                *put = state.length as c_uchar;
-                put = put.add(1);
-                left -= 1;
+                output.put(state.length as c_uchar);
                 state.mode = LEN;
             }
 
             CHECK => {
                 if state.wrap != 0 {
                     NEEDBITS!(32);
-                    out -= left;
+                    let out: u32 = output.written() - counted;
                     strm.total_out = (strm.total_out as u64 + out as u64) as _;
                     state.total += out as c_ulong;
 
                     /* compute crc32 checksum if not in raw mode */
                     if INFLATE_NEED_CHECKSUM!(state) && state.wrap & 4 != 0 {
                         if out != 0 {
-                            inf_chksum(strm, state, put.sub(out as usize), out);
+                            inf_chksum(strm, state, output.last(out));
                         }
                     }
-                    out = left;
+                    counted = output.written();
                     if state.wrap & 4 != 0 && (if cfg!(not(feature = "no_gzip")) && state.flags != 0 {
                         hold as c_ulong
                     } else {
@@ -1554,14 +1513,13 @@ unsafe fn inflate_stream(strm: &mut z_stream, state: &mut inflate_state, flush: 
        error.  Call updatewindow() to create and/or update the window state.
      */
     RESTORE!();
-    let check_bytes: u32 = out - strm.avail_out;
+    let r#in: u32 = input.used();
+    let out: u32 = output.written() - counted;
     if INFLATE_NEED_UPDATEWINDOW!(state) &&
-        (state.wsize != 0 || (out != strm.avail_out && state.mode < BAD &&
+        (state.wsize != 0 || (out != 0 && state.mode < BAD &&
             (state.mode < CHECK || flush != Z_FINISH))) {
-        updatewindow(strm, state, strm.next_out, check_bytes, state.wrap & 4);
+        updatewindow(strm, state, output.last(out), state.wrap & 4);
     }
-    r#in = r#in.wrapping_sub(strm.avail_in);
-    out -= strm.avail_out;
     strm.total_in = (strm.total_in as u64 + r#in as u64) as _;
     strm.total_out = (strm.total_out as u64 + out as u64) as _;
     state.total += out as c_ulong;
@@ -1572,7 +1530,7 @@ unsafe fn inflate_stream(strm: &mut z_stream, state: &mut inflate_state, flush: 
     if ((r#in == 0 && out == 0) || flush == Z_FINISH) && ret == Z_OK {
         /* when no sliding window is used, hash the output bytes if no CHECK state */
         if INFLATE_NEED_CHECKSUM!(state) && state.wsize == 0 && flush == Z_FINISH {
-            inf_chksum(strm, state, put.wrapping_sub(check_bytes as usize), check_bytes);
+            inf_chksum(strm, state, output.last(out));
         }
         ret = Z_BUF_ERROR;
     }
@@ -1606,8 +1564,10 @@ pub unsafe extern "C" fn inflateGetDictionary(strm: *mut z_stream, dictionary: *
 
     /* copy dictionary */
     if state.whave != 0 && !dictionary.is_null() {
-        copy_nonoverlapping(state.window.add(state.wnext as usize), dictionary, state.whave.wrapping_sub(state.wnext) as usize);
-        copy_nonoverlapping(state.window, dictionary.wrapping_add(state.whave as usize).wrapping_sub(state.wnext as usize), state.wnext as usize);
+        let older: &[u8] = state.window.part(state.wnext, state.whave - state.wnext);
+        let newer: &[u8] = state.window.part(0, state.wnext);
+        copy_nonoverlapping(older.as_ptr(), dictionary, older.len());
+        copy_nonoverlapping(newer.as_ptr(), dictionary.add(older.len()), newer.len());
     }
     if !dictLength.is_null() {
         *dictLength = state.whave;
@@ -1646,7 +1606,7 @@ pub unsafe extern "C" fn inflateSetDictionary(strm: *mut z_stream, dictionary: *
 
     /* copy dictionary to window using updatewindow(), which will amend the
        existing dictionary if appropriate */
-    updatewindow(strm, state, dictionary.wrapping_add(dictLength as usize), dictLength, 0);
+    updatewindow(strm, state, from_raw_parts(dictionary, dictLength as usize), 0);
 
     state.havedict = 1;
     Tracev!("inflate:   dictionary set\n");
@@ -1672,7 +1632,7 @@ pub unsafe extern "C" fn inflateGetHeader(strm: *mut z_stream, head: gz_headerp)
     }
 
     /* save header structure */
-    state.head = head;
+    state.head = inflate_header::new(head);
     (*head).done = 0;
     Z_OK
 }
@@ -1688,15 +1648,16 @@ pub unsafe extern "C" fn inflateGetHeader(strm: *mut z_stream, head: gz_headerp)
    called again with more data and the *have state.  *have is initialized to
    zero for the first call.
  */
-unsafe fn syncsearch(have: *mut u32, buf: *const u8, len: u32) -> u32 {
-    let (mut got, mut next): (u32, u32);
+fn syncsearch(have: &mut u32, buf: &[u8]) -> u32 {
+    let mut got: u32;
+    let mut next: usize;
 
     got = *have;
     next = 0;
-    while next < len && got < 4 {
-        if *buf.add(next as usize) == (if got < 2 { 0 } else { 0xff }) {
+    while next < buf.len() && got < 4 {
+        if buf[next] == (if got < 2 { 0 } else { 0xff }) {
             got += 1;
-        } else if *buf.add(next as usize) != 0 {
+        } else if buf[next] != 0 {
             got = 0;
         } else {
             got = 4 - got;
@@ -1704,7 +1665,7 @@ unsafe fn syncsearch(have: *mut u32, buf: *const u8, len: u32) -> u32 {
         next += 1;
     }
     *have = got;
-    next
+    next as u32
 }
 
 #[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("inflateSync")))]
@@ -1737,13 +1698,15 @@ pub unsafe extern "C" fn inflateSync(strm: *mut z_stream) -> i32 {
             state.bits -= 8;
         }
         state.have = 0;
-        syncsearch(&raw mut state.have, buf.as_ptr(), len);
+        syncsearch(&mut state.have, &buf[..len as usize]);
     }
 
     /* search available input */
-    len = syncsearch(&raw mut state.have, strm.next_in, strm.avail_in);
-    strm.avail_in -= len;
-    strm.next_in = strm.next_in.wrapping_add(len as usize);
+    let mut input: inflate_input = inflate_input::new(strm.next_in, strm.avail_in);
+    len = syncsearch(&mut state.have, input.rest());
+    input.take(len);
+    strm.avail_in = input.have();
+    strm.next_in = input.next();
     strm.total_in = (strm.total_in as u64 + len as u64) as _;
 
     /* return no joy or set up to restart inflate() on a new block */
@@ -1814,11 +1777,10 @@ pub unsafe extern "C" fn inflateCopy(dest: *mut z_stream, source: *mut z_stream)
     /* copy state */
     copy_nonoverlapping(state as *const c_uchar, copy as *mut c_uchar, size_of::<inflate_state>());
     (*copy).strm = dest;
-    (*copy).window = (*alloc_bufs).window;
     (*copy).alloc_bufs = alloc_bufs;
 
     /* window */
-    copy_nonoverlapping((*state).window, (*copy).window, INFLATE_ADJUST_WINDOW_SIZE!((*state).wsize as usize));
+    (*copy).window = (*state).window.copy_to((*alloc_bufs).window, INFLATE_ADJUST_WINDOW_SIZE!((*state).wsize));
 
     (*dest).state = copy as *mut internal_state;
     Z_OK

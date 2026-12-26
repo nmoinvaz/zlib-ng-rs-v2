@@ -6,6 +6,7 @@ use crate::chunk_128bit_perm_idx_lut::*;
 use crate::chunkset_tpl::*;
 use crate::inffast_tpl::*;
 use crate::inflate::{inflate_mode::*, *};
+use crate::inflate_buffers::*;
 use crate::inflate_p::*;
 use crate::inftrees::*;
 use crate::zmemory::*;

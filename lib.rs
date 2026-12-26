@@ -259,6 +259,7 @@ mod inffast_tpl;
 mod inffixed_tbl;
 #[doc(hidden)]
 pub mod inflate;
+mod inflate_buffers;
 mod inflate_p;
 #[doc(hidden)]
 pub mod inftrees;

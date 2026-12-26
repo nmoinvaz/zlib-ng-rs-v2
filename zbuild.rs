@@ -143,7 +143,7 @@ macro_rules! Z_UNREACHABLE {
 macro_rules! Z_TOUCH {
     ($var:ident) => {
         #[cfg(any(target_arch = "x86_64", target_arch = "x86", target_arch = "aarch64"))]
-        {
+        unsafe {
             let mut word: u32 = core::mem::transmute($var);
             #[cfg(target_arch = "aarch64")]
             core::arch::asm!("/* {0:w} */", inout(reg) word, options(pure, nomem, nostack, preserves_flags));

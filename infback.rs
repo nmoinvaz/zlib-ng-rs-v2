@@ -12,11 +12,12 @@
 
 use crate::functable::*;
 use crate::inflate::{inflate_mode::*, *};
+use crate::inflate_buffers::*;
 use crate::inflate_p::*;
 use crate::inftrees::{codetype::*, *};
 use crate::zutil::*;
 use core::ffi::{c_char, c_int, c_uchar, c_uint, c_void};
-use core::ptr::{copy_nonoverlapping, null, null_mut};
+use core::ptr::{null, null_mut};
 
 /*
    strm provides memory allocation functions in zalloc and zfree, or
@@ -55,8 +56,7 @@ pub unsafe extern "C" fn inflateBackInit(strm: *mut z_stream, windowBits: i32, w
     (*strm).state = state as *mut internal_state;
     (*state).wbits = windowBits as c_uint;
     (*state).wsize = 1 << windowBits;
-    (*state).wbufsize = 1 << windowBits;
-    (*state).window = window;
+    (*state).window = inflate_window::new(window, 1 << windowBits);
     (*state).wnext = 0;
     (*state).whave = 0;
     #[cfg(feature = "inflate_strict")]
@@ -122,14 +122,12 @@ pub unsafe extern "C" fn inflateBack(
     out: out_func,
     out_desc: *mut c_void,
 ) -> i32 {
-    let mut next: *const c_uchar; /* next input */
-    let mut put: *mut c_uchar;  /* next output */
-    let mut have: c_uint;       /* available input */
-    let mut left: c_uint;       /* available output */
+    let mut input: inflate_input; /* available input */
+    let mut output: inflate_output; /* available output, which is the window */
     let mut hold: u64;          /* bit buffer */
     let mut bits: bits_t;       /* bits in bit buffer */
     let mut copy: c_uint;       /* number of stored or match bytes to copy */
-    let mut from: *mut c_uchar; /* where to copy match bytes from */
+    let mut from: c_uint;       /* where to copy match bytes from in the window */
     let mut here: code;         /* current decoding table entry */
     let mut last: code;         /* parent table entry */
     let mut len: c_uint;        /* length to copy for repeats, bits to drop */
@@ -149,19 +147,17 @@ pub unsafe extern "C" fn inflateBack(
     let state_ptr = (*strm).state as *mut inflate_state;
     let mut strm: &mut z_stream = &mut *strm_ptr;
     let mut state: &mut inflate_state = &mut *state_ptr;
-    state_macros!(strm, state, next, put, have, left, hold, bits);
+    state_macros!(strm, state, input, output, hold, bits);
 
     /* Reset the state */
     strm.msg = null();
     state.mode = TYPE;
     state.last = 0;
     state.whave = 0;
-    next = strm.next_in;
-    have = if !next.is_null() { strm.avail_in } else { 0 };
+    input = inflate_input::new(strm.next_in, if !strm.next_in.is_null() { strm.avail_in } else { 0 });
     hold = 0;
     bits = 0;
-    put = state.window;
-    left = state.wsize;
+    output = inflate_output::new(state.window.data(), state.wsize);
 
     /* Inflate until end of block marked as last */
     'inf_leave: loop {
@@ -184,11 +180,12 @@ pub unsafe extern "C" fn inflateBack(
            then return a Z_BUF_ERROR from inflateBack(). */
         macro_rules! PULL {
             () => {
-                if have == 0 {
-                    have = r#in.unwrap()(in_desc, &raw mut next);
+                if input.have() == 0 {
+                    let mut next: *const c_uchar = input.next();
+                    let have: c_uint = r#in.unwrap()(in_desc, &raw mut next);
                     AFTER_CALLBACK!();
+                    input = inflate_input::new(if have != 0 { next } else { null() }, have);
                     if have == 0 {
-                        next = null_mut();
                         ret = Z_BUF_ERROR;
                         break 'inf_leave;
                     }
@@ -201,9 +198,10 @@ pub unsafe extern "C" fn inflateBack(
         macro_rules! PULLBYTE {
             () => {
                 PULL!();
-                have -= 1;
-                hold += (*next as u64) << bits;
-                next = next.add(1);
+                let Some(byte) = input.byte() else {
+                    unreachable!();
+                };
+                hold += (byte as u64) << bits;
                 bits += 8;
             };
         }
@@ -213,11 +211,11 @@ pub unsafe extern "C" fn inflateBack(
            Z_BUF_ERROR. */
         macro_rules! ROOM {
             () => {
-                if left == 0 {
-                    put = state.window;
-                    left = state.wsize;
-                    state.whave = left;
-                    let failed = out.unwrap()(out_desc, put, left) != 0;
+                if output.left() == 0 {
+                    output.rewind();
+                    state.window.wrote(state.wsize);
+                    state.whave = state.wsize;
+                    let failed = out.unwrap()(out_desc, state.window.data(), state.wsize) != 0;
                     AFTER_CALLBACK!();
                     if failed {
                         ret = Z_BUF_ERROR;
@@ -276,13 +274,9 @@ pub unsafe extern "C" fn inflateBack(
                     copy = state.length;
                     PULL!();
                     ROOM!();
-                    copy = MIN!(copy, have);
-                    copy = MIN!(copy, left);
-                    copy_nonoverlapping(next, put, copy as usize);
-                    have -= copy;
-                    next = next.add(copy as usize);
-                    left -= copy;
-                    put = put.add(copy as usize);
+                    copy = MIN!(copy, input.have());
+                    copy = MIN!(copy, output.left());
+                    output.write(input.take(copy));
                     state.length -= copy;
                 }
                 Tracev!("inflate:       stored end\n");
@@ -424,13 +418,15 @@ pub unsafe extern "C" fn inflateBack(
 
             LEN => {
                 /* use inflate_fast() if we have enough input and output */
-                if have >= INFLATE_FAST_MIN_HAVE && left >= INFLATE_FAST_MIN_SAFE {
-                    RESTORE!();
+                if input.have() >= INFLATE_FAST_MIN_HAVE && output.left() >= INFLATE_FAST_MIN_SAFE {
+                    state.hold = hold;
+                    state.bits = bits as c_uint;
                     /* inflateBack() writes directly into the window, so out and window
                        always overlap. Use the safe variant, whose chunk copy functions
                        never overwrite window data needed by future back-references. */
-                    FUNCTABLE_CALL!(inflate_fast_safe)(strm, state, state.wsize);
+                    FUNCTABLE_CALL!(inflate_fast_safe)(strm, state, &mut input, &mut output);
                     LOAD!();
+                    RESTORE!();
                     continue;
                 }
 
@@ -461,9 +457,7 @@ pub unsafe extern "C" fn inflateBack(
                 if here.op == 0 {
                     TRACE_LITERAL!(here.val);
                     ROOM!();
-                    *put = state.length as c_uchar;
-                    put = put.add(1);
-                    left -= 1;
+                    output.put(state.length as c_uchar);
                     state.mode = LEN;
                     continue;
                 }
@@ -524,7 +518,7 @@ pub unsafe extern "C" fn inflateBack(
                     state.offset += BITS!(state.extra) as c_uint;
                     DROPBITS!(state.extra);
                 }
-                if state.offset > state.wsize - (if state.whave < state.wsize { left } else { 0 }) {
+                if state.offset > state.wsize - (if state.whave < state.wsize { output.left() } else { 0 }) {
                     SET_BAD!(state, strm, c"invalid distance too far back");
                     continue;
                 }
@@ -533,26 +527,16 @@ pub unsafe extern "C" fn inflateBack(
                 /* copy match from window to output */
                 loop {
                     ROOM!();
-                    copy = state.wsize.wrapping_sub(state.offset);
-                    if copy < left {
-                        from = put.wrapping_add(copy as usize);
-                        copy = left - copy;
+                    copy = state.wsize - state.offset;
+                    if copy < output.left() {
+                        from = output.written() + copy;
+                        copy = MIN!(output.left() - copy, state.length);
+                        output.copy_window(&state.window, from, copy);
                     } else {
-                        from = put.wrapping_sub(state.offset as usize);
-                        copy = left;
+                        copy = MIN!(output.left(), state.length);
+                        output.copy_exact_match(state.offset, copy);
                     }
-                    copy = MIN!(copy, state.length);
                     state.length -= copy;
-                    left -= copy;
-                    loop {
-                        *put = *from;
-                        put = put.add(1);
-                        from = from.add(1);
-                        copy -= 1;
-                        if copy == 0 {
-                            break;
-                        }
-                    }
                     if state.length == 0 {
                         break;
                     }
@@ -564,24 +548,22 @@ pub unsafe extern "C" fn inflateBack(
                    insufficient output space. state->length and state->offset were set
                    by the safe_mode MATCH bailout in inflate_fast(), which bails out
                    before validating the distance, so check it here. */
-                if state.offset > state.wsize - (if state.whave < state.wsize { left } else { 0 }) {
+                if state.offset > state.wsize - (if state.whave < state.wsize { output.left() } else { 0 }) {
                     SET_BAD!(state, strm, c"invalid distance too far back");
                     continue;
                 }
                 loop {
                     ROOM!();
-                    copy = state.wsize.wrapping_sub(state.offset);
-                    if copy < left {
-                        from = put.wrapping_add(copy as usize);
-                        copy = left - copy;
-                        copy = MIN!(copy, state.length);
-                        put = chunkcopy_safe(put, from, copy as usize, put.wrapping_add(left as usize));
+                    copy = state.wsize - state.offset;
+                    if copy < output.left() {
+                        from = output.written() + copy;
+                        copy = MIN!(output.left() - copy, state.length);
+                        output.copy_window(&state.window, from, copy);
                     } else {
-                        copy = MIN!(state.length, left);
-                        put = FUNCTABLE_CALL!(chunkmemset_safe)(put, put.wrapping_sub(state.offset as usize), copy as usize, left as usize);
+                        copy = MIN!(output.left(), state.length);
+                        output.copy_match(state.offset, copy);
                     }
                     state.length -= copy;
-                    left -= copy;
                     if state.length == 0 {
                         break;
                     }
@@ -608,14 +590,14 @@ pub unsafe extern "C" fn inflateBack(
     }
 
     /* Write leftover output and return unused input */
-    if left < state.wsize {
-        if out.unwrap()(out_desc, state.window, state.wsize - left) != 0 && ret == Z_STREAM_END {
+    if output.written() != 0 {
+        if out.unwrap()(out_desc, state.window.data(), output.written()) != 0 && ret == Z_STREAM_END {
             ret = Z_BUF_ERROR;
         }
         strm = &mut *strm_ptr;
     }
-    strm.next_in = next;
-    strm.avail_in = have;
+    strm.next_in = input.next();
+    strm.avail_in = input.have();
     ret
 }
 
