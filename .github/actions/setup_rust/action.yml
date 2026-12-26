@@ -28,6 +28,12 @@ runs:
           [ "$i" -lt 3 ] && sleep 15 || exit 1
         done
         echo "RUSTUP_TOOLCHAIN=$toolchain" >> $GITHUB_ENV
+        # CMake looks here before it looks next to the C compiler, where Homebrew has another rustc
+        if [ "$RUNNER_OS" = macOS ] && [ ! -e ~/.cargo/bin/rustc ]; then
+          mkdir -p ~/.cargo/bin
+          ln -s "$(command -v rustup)" ~/.cargo/bin/rustup
+          ln -s rustup ~/.cargo/bin/rustc
+        fi
 
     - name: Allow unstable options
       if: inputs.unstable == 'true' || inputs.build-std
