@@ -36,14 +36,31 @@ unsafe extern "C" {
     pub fn _wopen(path: *const u16, oflag: c_int, ...) -> c_int;
     #[cfg(windows)]
     pub fn wcstombs(dest: *mut c_char, source: *const u16, count: usize) -> usize;
-    #[cfg_attr(windows, link_name = "_read")]
+    #[cfg(not(windows))]
     pub fn read(fd: c_int, buf: voidp, count: usize) -> isize;
     pub fn snprintf(s: *mut c_char, n: usize, format: *const c_char, ...) -> c_int;
     pub fn strerror(errnum: c_int) -> *mut c_char;
     pub fn strlen(s: *const c_char) -> usize;
     pub fn vsnprintf(s: *mut c_char, n: usize, format: *const c_char, va: VaList) -> c_int;
-    #[cfg_attr(windows, link_name = "_write")]
+    #[cfg(not(windows))]
     pub fn write(fd: c_int, buf: voidpc, count: usize) -> isize;
+}
+
+/* These two return an int on Windows, so an error would not be negative in a wider type. */
+#[cfg(windows)]
+pub unsafe fn read(fd: c_int, buf: voidp, count: usize) -> isize {
+    unsafe extern "C" {
+        fn _read(fd: c_int, buf: voidp, count: c_uint) -> c_int;
+    }
+    _read(fd, buf, count as c_uint) as isize
+}
+
+#[cfg(windows)]
+pub unsafe fn write(fd: c_int, buf: voidpc, count: usize) -> isize {
+    unsafe extern "C" {
+        fn _write(fd: c_int, buf: voidpc, count: c_uint) -> c_int;
+    }
+    _write(fd, buf, count as c_uint) as isize
 }
 
 pub const O_RDONLY: c_int = 0;
