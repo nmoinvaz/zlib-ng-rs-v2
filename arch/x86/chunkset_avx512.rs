@@ -23,13 +23,13 @@ type halfmask_t = __mmask16;
 
 #[inline]
 #[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi1,bmi2")]
-unsafe fn gen_half_mask(len: usize) -> halfmask_t {
+fn gen_half_mask(len: usize) -> halfmask_t {
     _bzhi_u32(0xffff, len as c_uint) as halfmask_t
 }
 
 #[inline]
 #[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi1,bmi2")]
-unsafe fn gen_mask(len: usize) -> mask_t {
+fn gen_mask(len: usize) -> mask_t {
     _bzhi_u32(0xffffffff, len as c_uint) as mask_t
 }
 
@@ -158,7 +158,7 @@ unsafe fn storehalfchunk(out: *mut u8, chunk: &mut halfchunk_t) {
 
 #[inline]
 #[target_feature(enable = "avx512f,avx512dq,avx512bw,avx512vl,bmi1,bmi2")]
-unsafe fn halfchunk2whole(chunk: &mut halfchunk_t) -> chunk_t {
+fn halfchunk2whole(chunk: &mut halfchunk_t) -> chunk_t {
     /* We zero extend mostly to appease some memory sanitizers. These bytes are ultimately
      * unlikely to be actually written or read from */
     _mm256_zextsi128_si256(*chunk)

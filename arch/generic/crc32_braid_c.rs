@@ -45,14 +45,14 @@ use core::ptr::{copy_nonoverlapping, null_mut};
   or post conditioning. This is used to combine the CRCs of each braid.
  */
 #[cfg(target_endian = "little")]
-unsafe fn crc_word(mut data: z_word_t) -> u32 {
+fn crc_word(mut data: z_word_t) -> u32 {
     for _ in 0..BRAID_W {
         data = (data >> 8) ^ crc_table[(data & 0xff) as usize] as z_word_t;
     }
     data as u32
 }
 #[cfg(target_endian = "big")]
-unsafe fn crc_word(mut data: z_word_t) -> z_word_t {
+fn crc_word(mut data: z_word_t) -> z_word_t {
     for _ in 0..BRAID_W {
         data = (data << 8) ^
             crc_big_table[((data >> ((BRAID_W - 1) << 3)) & 0xff) as usize];

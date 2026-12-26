@@ -84,7 +84,7 @@ macro_rules! crc32_pclmulqdq_tpl {
 
         #[inline]
         $(#[$target])*
-        unsafe fn fold_state_1(
+        fn fold_state_1(
             xmm_crc0: &mut __m128i,
             xmm_crc1: &mut __m128i,
             xmm_crc2: &mut __m128i,
@@ -102,7 +102,7 @@ macro_rules! crc32_pclmulqdq_tpl {
 
         #[inline]
         $(#[$target])*
-        unsafe fn fold_state_2(
+        fn fold_state_2(
             xmm_crc0: &mut __m128i,
             xmm_crc1: &mut __m128i,
             xmm_crc2: &mut __m128i,
@@ -122,7 +122,7 @@ macro_rules! crc32_pclmulqdq_tpl {
 
         #[inline]
         $(#[$target])*
-        unsafe fn fold_state_3(
+        fn fold_state_3(
             xmm_crc0: &mut __m128i,
             xmm_crc1: &mut __m128i,
             xmm_crc2: &mut __m128i,
@@ -144,7 +144,7 @@ macro_rules! crc32_pclmulqdq_tpl {
 
         #[inline]
         $(#[$target])*
-        unsafe fn fold_state_4(
+        fn fold_state_4(
             xmm_crc0: &mut __m128i,
             xmm_crc1: &mut __m128i,
             xmm_crc2: &mut __m128i,
@@ -168,7 +168,7 @@ macro_rules! crc32_pclmulqdq_tpl {
 
         #[inline]
         $(#[$target])*
-        unsafe fn fold_state_12(
+        fn fold_state_12(
             xmm_crc0: &mut __m128i,
             xmm_crc1: &mut __m128i,
             xmm_crc2: &mut __m128i,
@@ -295,7 +295,7 @@ macro_rules! crc32_pclmulqdq_tpl {
         #[cfg(all($X86_VPCLMULQDQ, not(any($AVX512, target_feature = "avx512f"))))]
         #[inline]
         $(#[$target])*
-        unsafe fn fold_state_8(ymm_crc0: &mut __m256i, ymm_crc1: &mut __m256i, ymm_crc2: &mut __m256i, ymm_crc3: &mut __m256i,
+        fn fold_state_8(ymm_crc0: &mut __m256i, ymm_crc1: &mut __m256i, ymm_crc2: &mut __m256i, ymm_crc3: &mut __m256i,
             ymm_t0: __m256i, ymm_t1: __m256i, ymm_t2: __m256i, ymm_t3: __m256i, ymm_fold8: __m256i) {
             let y_low0: __m256i = _mm256_clmulepi64_epi128(*ymm_crc0, ymm_fold8, 0x01);
             let y_high0: __m256i = _mm256_clmulepi64_epi128(*ymm_crc0, ymm_fold8, 0x10);

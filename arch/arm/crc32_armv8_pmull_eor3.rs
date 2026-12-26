@@ -19,7 +19,7 @@ struct aligned16<T>(T);
 /* Carryless multiply low 64 bits: a[0] * b[0] */
 #[inline]
 #[target_feature(enable = "crc,aes,sha3")]
-unsafe fn clmul_lo(a: uint64x2_t, b: uint64x2_t) -> uint64x2_t {
+fn clmul_lo(a: uint64x2_t, b: uint64x2_t) -> uint64x2_t {
     vreinterpretq_u64_p128(vmull_p64(
         vget_lane_p64::<0>(vreinterpret_p64_u64(vget_low_u64(a))),
         vget_lane_p64::<0>(vreinterpret_p64_u64(vget_low_u64(b)))))
@@ -28,14 +28,14 @@ unsafe fn clmul_lo(a: uint64x2_t, b: uint64x2_t) -> uint64x2_t {
 /* Carryless multiply high 64 bits: a[1] * b[1] */
 #[inline]
 #[target_feature(enable = "crc,aes,sha3")]
-unsafe fn clmul_hi(a: uint64x2_t, b: uint64x2_t) -> uint64x2_t {
+fn clmul_hi(a: uint64x2_t, b: uint64x2_t) -> uint64x2_t {
     vreinterpretq_u64_p128(vmull_high_p64(vreinterpretq_p64_u64(a), vreinterpretq_p64_u64(b)))
 }
 
 /* Carryless multiply of two 32-bit scalars: a * b (returns 64-bit result in 128-bit vector) */
 #[inline]
 #[target_feature(enable = "crc,aes,sha3")]
-unsafe fn clmul_scalar(a: u32, b: u32) -> uint64x2_t {
+fn clmul_scalar(a: u32, b: u32) -> uint64x2_t {
     vreinterpretq_u64_p128(vmull_p64(a as u64, b as u64))
 }
 

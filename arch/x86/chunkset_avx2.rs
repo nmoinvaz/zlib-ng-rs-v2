@@ -111,7 +111,7 @@ unsafe fn storehalfchunk(out: *mut u8, chunk: &mut halfchunk_t) {
 
 #[inline]
 #[target_feature(enable = "avx2,bmi1,bmi2")]
-unsafe fn halfchunk2whole(chunk: &mut halfchunk_t) -> chunk_t {
+fn halfchunk2whole(chunk: &mut halfchunk_t) -> chunk_t {
     /* We zero extend mostly to appease some memory sanitizers. These bytes are ultimately
      * unlikely to be actually written or read from */
     _mm256_zextsi128_si256(*chunk)
