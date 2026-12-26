@@ -46,19 +46,18 @@ macro_rules! inffast_tpl {
               output space.
          */
         $(#[$target])*
-        $vis unsafe fn $INFLATE_FAST(strm: *mut z_stream, start: u32) {
+        $vis unsafe fn $INFLATE_FAST(strm: &mut z_stream, state: &mut inflate_state, start: u32) {
             use $crate::zbuild::{LIKELY, UNLIKELY};
 
             $(
                 /* Blocks whose length codes allow matches over 34 bytes run the wide-copy
                    instantiation, chosen once per call so the hot loop stays branch-free. */
-                if (*((*strm).state as *mut inflate_state)).wide_len != 0 {
-                    $DISPATCH_WIDE(strm, start);
+                if state.wide_len != 0 {
+                    $DISPATCH_WIDE(strm, state, start);
                     return;
                 }
             )?
             /* start: inflate()'s starting value for strm->avail_out */
-            let state: *mut inflate_state;
             let mut r#in: *const c_uchar; /* local strm->next_in */
             let last: *const c_uchar;     /* have enough input while in < last */
             let mut out: *mut c_uchar;  /* local strm->next_out */
@@ -124,23 +123,22 @@ macro_rules! inffast_tpl {
             bit_macros!($d, hold, bits);
 
             /* copy state to local variables */
-            state = (*strm).state as *mut inflate_state;
-            r#in = (*strm).next_in;
-            last = r#in.wrapping_add(((*strm).avail_in - (INFLATE_FAST_MIN_HAVE - 1)) as usize);
-            out = (*strm).next_out;
-            beg = out.wrapping_sub((start - (*strm).avail_out) as usize);
-            safe = out.wrapping_add((*strm).avail_out as usize);
+            r#in = strm.next_in;
+            last = r#in.wrapping_add((strm.avail_in - (INFLATE_FAST_MIN_HAVE - 1)) as usize);
+            out = strm.next_out;
+            beg = out.wrapping_sub((start - strm.avail_out) as usize);
+            safe = out.wrapping_add(strm.avail_out as usize);
             end = safe.wrapping_sub((if $USE_SAFE_MODE { INFLATE_FAST_MIN_SAFE } else { INFLATE_FAST_MIN_LEFT }) as usize).wrapping_add(1);
-            wsize = (*state).wsize;
-            whave = (*state).whave;
-            wnext = (*state).wnext;
-            window = (*state).window;
-            hold = (*state).hold;
-            bits = (*state).bits as bits_t;
-            lcode = (*state).lencode;
-            dcode = (*state).distcode;
-            lmask = (1 << (*state).lenbits) - 1;
-            dmask = (1 << (*state).distbits) - 1;
+            wsize = state.wsize;
+            whave = state.whave;
+            wnext = state.wnext;
+            window = state.window;
+            hold = state.hold;
+            bits = state.bits as bits_t;
+            lcode = state.lencode;
+            dcode = state.distcode;
+            lmask = (1 << state.lenbits) - 1;
+            dmask = (1 << state.distbits) - 1;
 
             /* Ensure enough bits for the first length table lookup. Every refill after
                this one is issued behind a table lookup that only needs bits already in
@@ -213,7 +211,7 @@ macro_rules! inffast_tpl {
                             if LIKELY(op & 16 != 0) { /* distance base */
                                 dist = here.val as c_uint + EXTRA_BITS!(old, here, op) as c_uint;
                                 #[cfg(feature = "inflate_strict")]
-                                if UNLIKELY(dist > (*state).dmax) {
+                                if UNLIKELY(dist > state.dmax) {
                                     SET_BAD!(state, strm, c"invalid distance too far back");
                                     break 'decode;
                                 }
@@ -223,10 +221,10 @@ macro_rules! inffast_tpl {
                                    slow path's MATCH state which handles partial copies. */
                                 #[cfg($USE_SAFE_MODE)]
                                 if UNLIKELY(len > safe.offset_from(out) as c_uint) {
-                                    (*state).mode = MATCH;
-                                    (*state).length = len;
-                                    (*state).was = len;
-                                    (*state).offset = dist;
+                                    state.mode = MATCH;
+                                    state.length = len;
+                                    state.was = len;
+                                    state.offset = dist;
                                     break 'decode;
                                 }
 
@@ -236,7 +234,7 @@ macro_rules! inffast_tpl {
                                     if UNLIKELY(op > whave) {
                                         #[cfg(feature = "inflate_allow_invalid_distance_toofar_arrr")]
                                         {
-                                            if LIKELY((*state).sane != 0) {
+                                            if LIKELY(state.sane != 0) {
                                                 SET_BAD!(state, strm, c"invalid distance too far back");
                                                 break 'decode;
                                             }
@@ -346,7 +344,7 @@ macro_rules! inffast_tpl {
                         continue 'dolen;
                     } else if UNLIKELY(op & 32 != 0) { /* end-of-block */
                         TRACE_END_OF_BLOCK!();
-                        (*state).mode = TYPE;
+                        state.mode = TYPE;
                         break 'decode;
                     } else {
                         SET_BAD!(state, strm, c"invalid literal/length code");
@@ -360,24 +358,24 @@ macro_rules! inffast_tpl {
             }
 
             /* return unused bytes, but no more than this call loaded from next_in */
-            len = MIN!((bits >> 3) as c_uint, r#in.offset_from((*strm).next_in) as c_uint);
+            len = MIN!((bits >> 3) as c_uint, r#in.offset_from(strm.next_in) as c_uint);
             r#in = r#in.wrapping_sub(len as usize);
             bits -= (len << 3) as bits_t;
             hold &= (1 << bits) - 1;
 
             /* update state and return */
-            (*strm).next_in = r#in;
-            (*strm).next_out = out;
-            (*strm).avail_in = (if r#in < last {
+            strm.next_in = r#in;
+            strm.next_out = out;
+            strm.avail_in = (if r#in < last {
                 (INFLATE_FAST_MIN_HAVE - 1) as isize + last.offset_from(r#in)
             } else {
                 (INFLATE_FAST_MIN_HAVE - 1) as isize - r#in.offset_from(last)
             }) as c_uint;
-            (*strm).avail_out = safe.offset_from(out) as c_uint;
+            strm.avail_out = safe.offset_from(out) as c_uint;
 
             Assert!(bits <= 32, c"Remaining bits greater than 32");
-            (*state).hold = hold as u32 as u64;
-            (*state).bits = bits as c_uint;
+            state.hold = hold as u32 as u64;
+            state.bits = bits as c_uint;
         }
     };
 }

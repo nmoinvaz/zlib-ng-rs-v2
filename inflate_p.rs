@@ -42,63 +42,63 @@ pub(crate) use INFLATE_ADJUST_WINDOW_SIZE;
 /* Invoked at the end of inflateResetKeep(). Useful for initializing arch-specific extension blocks. */
 #[cfg(not(feature = "s390_dfltcc_inflate"))]
 macro_rules! INFLATE_RESET_KEEP_HOOK {
-    ($strm:expr) => {};
+    ($state:expr) => {};
 }
 #[cfg(not(feature = "s390_dfltcc_inflate"))]
 pub(crate) use INFLATE_RESET_KEEP_HOOK;
 /* Invoked at the beginning of inflatePrime(). Useful for updating arch-specific buffers. */
 #[cfg(not(feature = "s390_dfltcc_inflate"))]
 macro_rules! INFLATE_PRIME_HOOK {
-    ($strm:expr, $bits:expr, $value:expr) => {};
+    ($state:expr, $bits:expr, $value:expr) => {};
 }
 #[cfg(not(feature = "s390_dfltcc_inflate"))]
 pub(crate) use INFLATE_PRIME_HOOK;
 /* Invoked at the beginning of each block. Useful for plugging arch-specific inflation code. */
 #[cfg(not(feature = "s390_dfltcc_inflate"))]
 macro_rules! INFLATE_TYPEDO_HOOK {
-    ($inf_leave:lifetime, $strm:expr, $flush:expr, $ret:ident) => {};
+    ($inf_leave:lifetime, $strm:expr, $state:expr, $flush:expr, $ret:ident) => {};
 }
 #[cfg(not(feature = "s390_dfltcc_inflate"))]
 pub(crate) use INFLATE_TYPEDO_HOOK;
 /* Returns whether zlib-ng should compute a checksum. Set to 0 if arch-specific inflation code already does that. */
 #[cfg(not(feature = "s390_dfltcc_inflate"))]
 macro_rules! INFLATE_NEED_CHECKSUM {
-    ($strm:expr) => { true };
+    ($state:expr) => { true };
 }
 #[cfg(not(feature = "s390_dfltcc_inflate"))]
 pub(crate) use INFLATE_NEED_CHECKSUM;
 /* Returns whether zlib-ng should update a window. Set to 0 if arch-specific inflation code already does that. */
 #[cfg(not(feature = "s390_dfltcc_inflate"))]
 macro_rules! INFLATE_NEED_UPDATEWINDOW {
-    ($strm:expr) => { true };
+    ($state:expr) => { true };
 }
 #[cfg(not(feature = "s390_dfltcc_inflate"))]
 pub(crate) use INFLATE_NEED_UPDATEWINDOW;
 /* Invoked at the beginning of inflateMark(). Useful for updating arch-specific pointers and offsets. */
 #[cfg(not(feature = "s390_dfltcc_inflate"))]
 macro_rules! INFLATE_MARK_HOOK {
-    ($strm:expr) => {};
+    ($state:expr) => {};
 }
 #[cfg(not(feature = "s390_dfltcc_inflate"))]
 pub(crate) use INFLATE_MARK_HOOK;
 /* Invoked at the beginning of inflateSyncPoint(). Useful for performing arch-specific state checks. */
 #[cfg(not(feature = "s390_dfltcc_inflate"))]
 macro_rules! INFLATE_SYNC_POINT_HOOK {
-    ($strm:expr) => {};
+    ($state:expr) => {};
 }
 #[cfg(not(feature = "s390_dfltcc_inflate"))]
 pub(crate) use INFLATE_SYNC_POINT_HOOK;
 /* Invoked at the beginning of inflateSetDictionary(). Useful for checking arch-specific window data. */
 #[cfg(not(feature = "s390_dfltcc_inflate"))]
 macro_rules! INFLATE_SET_DICTIONARY_HOOK {
-    ($strm:expr, $dict:expr, $dict_len:expr) => {};
+    ($state:expr, $dict:expr, $dict_len:expr) => {};
 }
 #[cfg(not(feature = "s390_dfltcc_inflate"))]
 pub(crate) use INFLATE_SET_DICTIONARY_HOOK;
 /* Invoked at the beginning of inflateGetDictionary(). Useful for adjusting arch-specific window data. */
 #[cfg(not(feature = "s390_dfltcc_inflate"))]
 macro_rules! INFLATE_GET_DICTIONARY_HOOK {
-    ($strm:expr, $dict:expr, $dict_len:expr) => {};
+    ($state:expr, $dict:expr, $dict_len:expr) => {};
 }
 #[cfg(not(feature = "s390_dfltcc_inflate"))]
 pub(crate) use INFLATE_GET_DICTIONARY_HOOK;
@@ -155,24 +155,24 @@ macro_rules! state_macros {
         /* Load registers with state in inflate() for speed */
         macro_rules! LOAD {
             () => {
-                $put = (*$strm).next_out;
-                $left = (*$strm).avail_out;
-                $next = (*$strm).next_in;
-                $have = (*$strm).avail_in;
-                $hold = (*$state).hold;
-                $bits = (*$state).bits as bits_t;
+                $put = $strm.next_out;
+                $left = $strm.avail_out;
+                $next = $strm.next_in;
+                $have = $strm.avail_in;
+                $hold = $state.hold;
+                $bits = $state.bits as bits_t;
             };
         }
 
         /* Restore state from registers in inflate() */
         macro_rules! RESTORE {
             () => {
-                (*$strm).next_out = $put;
-                (*$strm).avail_out = $left;
-                (*$strm).next_in = $next;
-                (*$strm).avail_in = $have;
-                (*$state).hold = $hold;
-                (*$state).bits = $bits as c_uint;
+                $strm.next_out = $put;
+                $strm.avail_out = $left;
+                $strm.next_in = $next;
+                $strm.avail_in = $have;
+                $state.hold = $hold;
+                $state.bits = $bits as c_uint;
             };
         }
     };
@@ -241,8 +241,8 @@ pub(crate) use bit_macros;
 /* Set mode=BAD and prepare error message */
 macro_rules! SET_BAD {
     ($state:expr, $strm:expr, $errmsg:expr) => {
-        (*$state).mode = BAD;
-        (*$strm).msg = $errmsg.as_ptr();
+        $state.mode = BAD;
+        $strm.msg = $errmsg.as_ptr();
     };
 }
 pub(crate) use SET_BAD;

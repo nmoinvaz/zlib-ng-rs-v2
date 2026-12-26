@@ -30,13 +30,13 @@ pub enum dfltcc_inflate_action {
 }
 
 macro_rules! INFLATE_RESET_KEEP_HOOK {
-    ($strm:expr) => { dfltcc_reset_inflate_state($strm) };
+    ($state:expr) => { unsafe { dfltcc_reset_inflate_state($state) } };
 }
 pub(crate) use INFLATE_RESET_KEEP_HOOK;
 
 macro_rules! INFLATE_PRIME_HOOK {
-    ($strm:expr, $bits:expr, $value:expr) => {
-        if dfltcc_inflate_disable($strm) {
+    ($state:expr, $bits:expr, $value:expr) => {
+        if dfltcc_inflate_disable($state) {
             return Z_STREAM_ERROR;
         }
     };
@@ -44,10 +44,10 @@ macro_rules! INFLATE_PRIME_HOOK {
 pub(crate) use INFLATE_PRIME_HOOK;
 
 macro_rules! INFLATE_TYPEDO_HOOK {
-    ($inf_leave:lifetime, $strm:expr, $flush:expr, $ret:ident) => {
-        if dfltcc_can_inflate($strm) {
+    ($inf_leave:lifetime, $strm:expr, $state:expr, $flush:expr, $ret:ident) => {
+        if dfltcc_can_inflate($state) {
             RESTORE!();
-            let action: dfltcc_inflate_action = dfltcc_inflate($strm, $flush, &mut $ret);
+            let action: dfltcc_inflate_action = dfltcc_inflate($strm, $state, $flush, &mut $ret);
             LOAD!();
             if action == dfltcc_inflate_action::DFLTCC_INFLATE_CONTINUE {
                 continue;
@@ -60,18 +60,18 @@ macro_rules! INFLATE_TYPEDO_HOOK {
 pub(crate) use INFLATE_TYPEDO_HOOK;
 
 macro_rules! INFLATE_NEED_CHECKSUM {
-    ($strm:expr) => { !dfltcc_can_inflate($strm) };
+    ($state:expr) => { !dfltcc_can_inflate($state) };
 }
 pub(crate) use INFLATE_NEED_CHECKSUM;
 
 macro_rules! INFLATE_NEED_UPDATEWINDOW {
-    ($strm:expr) => { !dfltcc_can_inflate($strm) };
+    ($state:expr) => { !dfltcc_can_inflate($state) };
 }
 pub(crate) use INFLATE_NEED_UPDATEWINDOW;
 
 macro_rules! INFLATE_MARK_HOOK {
-    ($strm:expr) => {
-        if dfltcc_was_inflate_used($strm) {
+    ($state:expr) => {
+        if dfltcc_was_inflate_used($state) {
             return -(1 << 16);
         }
     };
@@ -79,8 +79,8 @@ macro_rules! INFLATE_MARK_HOOK {
 pub(crate) use INFLATE_MARK_HOOK;
 
 macro_rules! INFLATE_SYNC_POINT_HOOK {
-    ($strm:expr) => {
-        if dfltcc_was_inflate_used($strm) {
+    ($state:expr) => {
+        if dfltcc_was_inflate_used($state) {
             return Z_STREAM_ERROR;
         }
     };
@@ -88,18 +88,18 @@ macro_rules! INFLATE_SYNC_POINT_HOOK {
 pub(crate) use INFLATE_SYNC_POINT_HOOK;
 
 macro_rules! INFLATE_SET_DICTIONARY_HOOK {
-    ($strm:expr, $dict:expr, $dict_len:expr) => {
-        if dfltcc_can_inflate($strm) {
-            return dfltcc_inflate_set_dictionary($strm, $dict, $dict_len);
+    ($state:expr, $dict:expr, $dict_len:expr) => {
+        if dfltcc_can_inflate($state) {
+            return dfltcc_inflate_set_dictionary($state, $dict, $dict_len);
         }
     };
 }
 pub(crate) use INFLATE_SET_DICTIONARY_HOOK;
 
 macro_rules! INFLATE_GET_DICTIONARY_HOOK {
-    ($strm:expr, $dict:expr, $dict_len:expr) => {
-        if dfltcc_can_inflate($strm) {
-            return dfltcc_inflate_get_dictionary($strm, $dict, $dict_len);
+    ($state:expr, $dict:expr, $dict_len:expr) => {
+        if dfltcc_can_inflate($state) {
+            return dfltcc_inflate_get_dictionary($state, $dict, $dict_len);
         }
     };
 }
@@ -110,15 +110,12 @@ macro_rules! INFLATE_ADJUST_WINDOW_SIZE {
 }
 pub(crate) use INFLATE_ADJUST_WINDOW_SIZE;
 
-pub unsafe fn dfltcc_reset_inflate_state(strm: *mut z_stream) {
-    let state = (*strm).state as *mut inflate_state;
-
-    dfltcc_reset_state(&raw mut (*state).arch.common);
+pub unsafe fn dfltcc_reset_inflate_state(state: &mut inflate_state) {
+    dfltcc_reset_state(&raw mut state.arch.common);
 }
 
-pub unsafe fn dfltcc_can_inflate(strm: *mut z_stream) -> bool {
-    let state = (*strm).state as *mut inflate_state;
-    let dfltcc_state = &raw mut (*state).arch.common;
+pub unsafe fn dfltcc_can_inflate(state: &mut inflate_state) -> bool {
+    let dfltcc_state = &raw mut state.arch.common;
 
     if dfltcc_enabled == 0 {
         return false;
@@ -130,30 +127,28 @@ pub unsafe fn dfltcc_can_inflate(strm: *mut z_stream) -> bool {
 }
 
 #[inline]
-unsafe fn dfltcc_xpnd(strm: *mut z_stream) -> dfltcc_cc {
-    let state = (*strm).state as *mut inflate_state;
-    let param = &raw mut (*state).arch.common.param;
-    let mut avail_in: usize = (*strm).avail_in as usize;
-    let mut avail_out: usize = (*strm).avail_out as usize;
+unsafe fn dfltcc_xpnd(strm: &mut z_stream, state: &mut inflate_state) -> dfltcc_cc {
+    let param = &raw mut state.arch.common.param;
+    let mut avail_in: usize = strm.avail_in as usize;
+    let mut avail_out: usize = strm.avail_out as usize;
     let cc: dfltcc_cc;
 
     cc = dfltcc(DFLTCC_XPND | HBT_CIRCULAR,
-                param as *mut c_void, &raw mut (*strm).next_out, &raw mut avail_out,
-                &raw mut (*strm).next_in, &raw mut avail_in, (*state).window as *mut c_void);
-    (*strm).avail_in = avail_in as u32;
-    (*strm).avail_out = avail_out as u32;
+                param as *mut c_void, &raw mut strm.next_out, &raw mut avail_out,
+                &raw mut strm.next_in, &raw mut avail_in, state.window as *mut c_void);
+    strm.avail_in = avail_in as u32;
+    strm.avail_out = avail_out as u32;
     cc
 }
 
-pub unsafe fn dfltcc_inflate(strm: *mut z_stream, flush: c_int, ret: *mut c_int) -> dfltcc_inflate_action {
-    let state = (*strm).state as *mut inflate_state;
-    let dfltcc_state = &raw mut (*state).arch.common;
+pub unsafe fn dfltcc_inflate(strm: &mut z_stream, state: &mut inflate_state, flush: c_int, ret: *mut c_int) -> dfltcc_inflate_action {
+    let dfltcc_state = &raw mut state.arch.common;
     let param = &raw mut (*dfltcc_state).param;
     let mut cc: dfltcc_cc;
 
     if flush == Z_BLOCK || flush == Z_TREES {
         /* DFLTCC does not support stopping on block boundaries */
-        if dfltcc_inflate_disable(strm) {
+        if dfltcc_inflate_disable(state) {
             *ret = Z_STREAM_ERROR;
             return DFLTCC_INFLATE_BREAK;
         } else {
@@ -161,57 +156,57 @@ pub unsafe fn dfltcc_inflate(strm: *mut z_stream, flush: c_int, ret: *mut c_int)
         }
     }
 
-    if (*state).last != 0 {
-        if (*state).bits != 0 {
-            (*strm).next_in = (*strm).next_in.add(1);
-            (*strm).avail_in -= 1;
-            (*state).bits = 0;
+    if state.last != 0 {
+        if state.bits != 0 {
+            strm.next_in = strm.next_in.add(1);
+            strm.avail_in -= 1;
+            state.bits = 0;
         }
-        (*state).mode = CHECK;
+        state.mode = CHECK;
         return DFLTCC_INFLATE_CONTINUE;
     }
 
-    if (*strm).avail_in == 0 && (*param).cf() == 0 {
+    if strm.avail_in == 0 && (*param).cf() == 0 {
         return DFLTCC_INFLATE_BREAK;
     }
 
     /* if window not in use yet, initialize */
-    if (*state).wsize == 0 {
-        (*state).wsize = 1 << (*state).wbits;
+    if state.wsize == 0 {
+        state.wsize = 1 << state.wbits;
     }
 
     /* Translate stream to parameter block */
-    (*param).set_cvt(if (*state).wrap & 4 != 0 && (*state).flags != 0 { CVT_CRC32 } else { CVT_ADLER32 });
-    (*param).set_sbb((*state).bits);
+    (*param).set_cvt(if state.wrap & 4 != 0 && state.flags != 0 { CVT_CRC32 } else { CVT_ADLER32 });
+    (*param).set_sbb(state.bits);
     if (*param).hl != 0 {
         (*param).set_nt(0); /* Honor history for the first block */
     }
-    if (*state).wrap & 4 != 0 {
-        (*param).cv = if (*state).flags != 0 { ZSWAP32!((*state).check) } else { (*state).check as u32 };
+    if state.wrap & 4 != 0 {
+        (*param).cv = if state.flags != 0 { ZSWAP32!(state.check) } else { state.check as u32 };
     }
 
     /* Inflate */
     loop {
-        cc = dfltcc_xpnd(strm);
+        cc = dfltcc_xpnd(strm, state);
         if cc != DFLTCC_CC_AGAIN {
             break;
         }
     }
 
     /* Translate parameter block to stream */
-    (*strm).msg = oesc_msg(&raw mut (*dfltcc_state).msg, (*param).oesc());
-    (*state).last = (cc == DFLTCC_CC_OK) as c_int;
-    (*state).bits = (*param).sbb();
-    if (*state).wrap & 4 != 0 {
-        (*state).check = (if (*state).flags != 0 { ZSWAP32!((*param).cv) } else { (*param).cv }) as _;
-        (*strm).adler = (*state).check as _;
+    strm.msg = oesc_msg(&raw mut (*dfltcc_state).msg, (*param).oesc());
+    state.last = (cc == DFLTCC_CC_OK) as c_int;
+    state.bits = (*param).sbb();
+    if state.wrap & 4 != 0 {
+        state.check = (if state.flags != 0 { ZSWAP32!((*param).cv) } else { (*param).cv }) as _;
+        strm.adler = state.check as _;
     }
     if cc == DFLTCC_CC_OP2_CORRUPT && (*param).oesc() != 0 {
         /* Report an error if stream is corrupted */
-        (*state).mode = BAD;
+        state.mode = BAD;
         return DFLTCC_INFLATE_CONTINUE;
     }
-    (*state).mode = TYPEDO;
+    state.mode = TYPEDO;
     /* Break if operands are exhausted, otherwise continue looping */
     if cc == DFLTCC_CC_OP1_TOO_SHORT || cc == DFLTCC_CC_OP2_TOO_SHORT {
         DFLTCC_INFLATE_BREAK
@@ -220,10 +215,8 @@ pub unsafe fn dfltcc_inflate(strm: *mut z_stream, flush: c_int, ret: *mut c_int)
     }
 }
 
-pub unsafe fn dfltcc_was_inflate_used(strm: *mut z_stream) -> bool {
-    let state = (*strm).state as *mut inflate_state;
-
-    (*state).arch.common.param.nt() == 0
+pub unsafe fn dfltcc_was_inflate_used(state: &mut inflate_state) -> bool {
+    state.arch.common.param.nt() == 0
 }
 
 /*
@@ -250,15 +243,14 @@ unsafe fn rotate(mut start: *mut c_uchar, mut pivot: *mut c_uchar, end: *mut c_u
     }
 }
 
-pub unsafe fn dfltcc_inflate_disable(strm: *mut z_stream) -> bool {
-    let state = (*strm).state as *mut inflate_state;
-    let dfltcc_state = &raw mut (*state).arch.common;
+pub unsafe fn dfltcc_inflate_disable(state: &mut inflate_state) -> bool {
+    let dfltcc_state = &raw mut state.arch.common;
     let param = &raw mut (*dfltcc_state).param;
 
-    if !dfltcc_can_inflate(strm) {
+    if !dfltcc_can_inflate(state) {
         return false;
     }
-    if dfltcc_was_inflate_used(strm) {
+    if dfltcc_was_inflate_used(state) {
         /* DFLTCC has already decompressed some data. Since there is not
          * enough information to resume decompression in software, the call
          * must fail.
@@ -268,37 +260,35 @@ pub unsafe fn dfltcc_inflate_disable(strm: *mut z_stream) -> bool {
     /* DFLTCC was not used yet - decompress in software */
     (*dfltcc_state).af = zeroed();
     /* Convert the window from the hardware to the software format */
-    rotate((*state).window, (*state).window.wrapping_add((*param).ho() as usize), (*state).window.wrapping_add(HB_SIZE));
-    (*state).wnext = MIN!((*param).hl as u32, (*state).wsize);
-    (*state).whave = (*state).wnext;
+    rotate(state.window, state.window.wrapping_add((*param).ho() as usize), state.window.wrapping_add(HB_SIZE));
+    state.wnext = MIN!((*param).hl as u32, state.wsize);
+    state.whave = state.wnext;
     false
 }
 
 /*
    Preloading history.
 */
-pub unsafe fn dfltcc_inflate_set_dictionary(strm: *mut z_stream,
+pub unsafe fn dfltcc_inflate_set_dictionary(state: &mut inflate_state,
                                             dictionary: *const c_uchar, dict_length: c_uint) -> c_int {
-    let state = (*strm).state as *mut inflate_state;
-    let param = &raw mut (*state).arch.common.param;
+    let param = &raw mut state.arch.common.param;
 
     /* if window not in use yet, initialize */
-    if (*state).wsize == 0 {
-        (*state).wsize = 1 << (*state).wbits;
+    if state.wsize == 0 {
+        state.wsize = 1 << state.wbits;
     }
 
-    append_history(param, (*state).window, dictionary, dict_length);
-    (*state).havedict = 1;
+    append_history(param, state.window, dictionary, dict_length);
+    state.havedict = 1;
     Z_OK
 }
 
-pub unsafe fn dfltcc_inflate_get_dictionary(strm: *mut z_stream,
+pub unsafe fn dfltcc_inflate_get_dictionary(state: &mut inflate_state,
                                             dictionary: *mut c_uchar, dict_length: *mut c_uint) -> c_int {
-    let state = (*strm).state as *mut inflate_state;
-    let param = &raw mut (*state).arch.common.param;
+    let param = &raw mut state.arch.common.param;
 
-    if !dictionary.is_null() && !(*state).window.is_null() {
-        get_history(param, (*state).window, dictionary);
+    if !dictionary.is_null() && !state.window.is_null() {
+        get_history(param, state.window, dictionary);
     }
     if !dict_length.is_null() {
         *dict_length = (*param).hl as c_uint;
