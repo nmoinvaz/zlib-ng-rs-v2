@@ -4,7 +4,7 @@
  */
 
 use crate::gzguts::*;
-use core::ffi::{VaList, c_char, c_int, c_uchar, c_uint, c_void};
+use core::ffi::{c_char, c_int, c_uchar, c_uint, c_void};
 use core::ptr::{copy, copy_nonoverlapping, null, write_bytes};
 
 /* Initialize state for writing a gzip file.  Mark initialization by setting
@@ -540,6 +540,8 @@ pub unsafe extern "C" fn gzvprintf(file: gzFile, format: *const c_char, va: VaLi
 #[cfg_attr(feature = "zlib_compat", unsafe(export_name = SYMBOL!("gzprintf")))]
 #[cfg_attr(not(feature = "zlib_compat"), unsafe(export_name = SYMBOL!("zng_gzprintf")))]
 pub unsafe extern "C" fn gzprintf(file: gzFile, format: *const c_char, va: ...) -> c_int {
+    #[cfg(target_os = "cygwin")]
+    let va = *(&raw const va as *const VaList);
     gzvprintf(file, format, va)
 }
 

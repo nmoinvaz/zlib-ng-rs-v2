@@ -3,7 +3,13 @@
  * For conditions of distribution and use, see copyright notice in zlib.rs
  */
 
-use core::ffi::{VaList, c_char, c_int, c_uchar, c_uint};
+use core::ffi::{c_char, c_int, c_uchar, c_uint};
+
+#[cfg(not(target_os = "cygwin"))]
+pub use core::ffi::VaList;
+/* A plain pointer as on Windows, but the type of Rust has the layout of Unix. */
+#[cfg(target_os = "cygwin")]
+pub type VaList = *const core::ffi::c_void;
 
 pub use crate::zlib::*;
 pub use crate::zutil::errno;
