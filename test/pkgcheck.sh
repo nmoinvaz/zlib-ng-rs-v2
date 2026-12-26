@@ -4,7 +4,7 @@ usage() {
   cat <<"_EOF_"
 Usage: sh test/pkgcheck.sh [--zlib-compat]
 
-Verifies that the various build systems produce identical results on a Unixlike system.
+Verifies that the various build systems install the same package on a Unixlike system.
 If --zlib-compat, tests with zlib compatible builds.
 
 To build the 32 bit version for the current 64 bit arch:
@@ -128,49 +128,29 @@ cd btmp1
   make install
 cd ..
 
-repack_ar() {
-  archive1=$(cd pkgtmp1; find . -type f -name '*.a'; cd ..)
-  archive2=$(cd pkgtmp2; find . -type f -name '*.a'; cd ..)
-  if ! cmp --silent pkgtmp1/$archive1 pkgtmp2/$archive2
-  then
-    echo "libz$suffix.a does not match.  Probably filenames differ (.o vs .c.o).  Unpacking and renaming..."
-    # Note: %% is posix shell syntax meaning "Remove Largest Suffix Pattern", see
-    # https://pubs.opengroup.org/onlinepubs/009695399/utilities/xcu_chap02.html#tag_02_06_02
-    cd pkgtmp1; ar x $archive1; rm $archive1; cd ..
-    cd pkgtmp2; ar x $archive2; rm $archive2; for a in *.c.o; do mv $a ${a%%.c.o}.o; done; cd ..
-    # Also, remove __.SYMDEF SORTED if present, as it has those funky .c.o names embedded in it.
-    rm -f pkgtmp[12]/__.SYMDEF\ SORTED
-  fi
+# cargo and CMake give the compiler different crate hashes, so their libraries never have the same bits.
+# Compare the names of all files, the pkg-config file and the symbols instead.
+list_package() {
+  (cd $1; find . ! -type d ! -name '*.cmake' | sort)
+  cat $(find $1 -type f -name '*.pc')
+  for lib in $(cd $1; find . -type f -name '*.a' -o -type f -name '*.so.*' -o -type f -name '*.dylib' | sort); do
+    dynamic=
+    case $lib in
+    *.so.*) dynamic=-D;;
+    esac
+    echo "== $lib"
+    # The mangled names of Rust have the hash in them
+    ${NM:-${CHOST:+$CHOST-}nm} -g $dynamic --defined-only $1/$lib | sed -n 's/^[0-9a-f]* \([A-Za-z] .*\)/\1/p' | grep -vE ' _+(R|ZN)' | sort -u
+  done
 }
 
-case $(uname) in
-Darwin)
-  # Remove the build uuid.
-  dylib1=$(find pkgtmp1 -type f -name '*.dylib*')
-  dylib2=$(find pkgtmp2 -type f -name '*.dylib*')
-  strip -x -no_uuid "$dylib1"
-  strip -x -no_uuid "$dylib2"
-  ;;
-esac
-
-# Remove cmake target files to avoid mismatch with configure
-find pkgtmp2 -type f -name '*.cmake' -exec rm '{}' \;
-
-# The ar on newer systems defaults to -D (i.e. deterministic),
-# but FreeBSD 12.1, Debian 8, and Ubuntu 14.04 seem to not do that.
-# I had trouble passing -D safely to the ar inside CMakeLists.txt,
-# so punt and unpack the archive if needed before comparing.
-# Also, cmake uses different .o suffix anyway...
-repack_ar
-
-if diff -Nur pkgtmp1 pkgtmp2
+list_package pkgtmp1 > pkgtmp1.txt
+list_package pkgtmp2 > pkgtmp2.txt
+if diff -u pkgtmp1.txt pkgtmp2.txt
 then
-  echo pkgcheck-cmake-bits-identical PASS
+  echo "pkgcheck-cmake-same-package PASS ($(grep -c '^[A-Za-z] ' pkgtmp1.txt) symbols)"
 else
-  echo pkgcheck-cmake-bits-identical FAIL
-  dylib1=$(find pkgtmp1 -type f -name '*.dylib*' -print -o -type f -name '*.so.*' -print)
-  dylib2=$(find pkgtmp2 -type f -name '*.dylib*' -print -o -type f -name '*.so.*' -print)
-  diffoscope $dylib1 $dylib2 | cat
+  echo pkgcheck-cmake-same-package FAIL
   exit 1
 fi
 
