@@ -1,5 +1,14 @@
 cmake_minimum_required(VERSION 4.4)
 
+if(CMAKE_C_COMPILER_ID MATCHES "Clang")
+    if(DEFINED ENV{LIB_FUZZING_ENGINE})
+        set(FUZZING_ENGINE $ENV{LIB_FUZZING_ENGINE})
+        set(FUZZING_ENGINE_FOUND ON)
+    else()
+        find_library(FUZZING_ENGINE "FuzzingEngine")
+    endif()
+endif()
+
 set(FUZZERS
     fuzzer_checksum
     fuzzer_compress
@@ -17,6 +26,11 @@ foreach(FUZZER ${FUZZERS})
     add_executable(${FUZZER} ${FUZZER}.rs)
 
     target_link_libraries(${FUZZER} zlibcrate)
+
+    if(FUZZING_ENGINE_FOUND)
+        target_link_options(${FUZZER} PRIVATE "--cfg=feature=\"lib_fuzzing_engine\""
+            "SHELL:-C linker=${CMAKE_C_COMPILER} -C \"link-args=${FUZZING_ENGINE}\"")
+    endif()
 
     file(GLOB FUZZER_TEST_FILES ${PROJECT_SOURCE_DIR}/*)
     set(FUZZER_COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:${FUZZER}> ${FUZZER_TEST_FILES})
