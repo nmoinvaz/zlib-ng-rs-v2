@@ -12,6 +12,8 @@ if(CMAKE_Rust_COMPILER_TARGET)
     endif()
 endif()
 
+set(CMAKE_Rust_USING_LINKER_LLD "-C link-arg=-fuse-ld=lld")
+
 # CMake 4.5 knows no soname for Rust, so it would leave out the version of the library.
 if(APPLE)
     set(CMAKE_SHARED_LIBRARY_SONAME_Rust_FLAG "-C link-arg=-Wl,-install_name,@rpath/")
