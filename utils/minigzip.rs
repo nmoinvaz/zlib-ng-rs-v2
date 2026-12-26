@@ -12,7 +12,7 @@
  * real thing.
  */
 
-use util_shared::{GZBUFSIZE, MAXPATHLEN, sanitize_path};
+use util_shared::{GZBUFSIZE, MAXPATHLEN, STDIN, STDOUT, sanitize_path, set_binary_mode};
 use z::zlib::*;
 use std::ffi::{CStr, CString, OsStr, OsString, c_char, c_int, c_uchar, c_uint};
 use std::fs::{File, remove_file};
@@ -378,20 +378,25 @@ fn main() {
 
     unsafe {
         if i == argv.len() {
+            set_binary_mode(STDIN);
+            set_binary_mode(STDOUT);
             if uncompr {
-                file = gzdopen(0, c"rb".as_ptr());
+                file = gzdopen(STDIN, c"rb".as_ptr());
                 if file.is_null() {
                     error("can't gzdopen stdin");
                 }
                 gz_uncompress(file, stdout().lock());
             } else {
-                file = gzdopen(1, outmode.as_ptr());
+                file = gzdopen(STDOUT, outmode.as_ptr());
                 if file.is_null() {
                     error("can't gzdopen stdout");
                 }
                 gz_compress(stdin().lock(), file);
             }
         } else {
+            if copyout {
+                set_binary_mode(STDOUT);
+            }
             while i < argv.len() {
                 if uncompr {
                     if copyout {
@@ -417,7 +422,7 @@ fn main() {
                         match File::open(&input_file) {
                             Err(err) => eprintln!("{}: {}", input_file.to_string_lossy(), err),
                             Ok(r#in) => {
-                                file = gzdopen(1, outmode.as_ptr());
+                                file = gzdopen(STDOUT, outmode.as_ptr());
                                 if file.is_null() {
                                     error("can't gzdopen stdout");
                                 }

@@ -9,6 +9,10 @@ use std::mem::zeroed;
 use std::process::ExitCode;
 use std::ptr::null;
 use z::zlib::*;
+use util_shared::{STDIN, STDOUT, set_binary_mode};
+
+#[path = "../utils/util_shared.rs"]
+mod util_shared;
 
 fn read_all(buf: &mut [u8]) -> bool {
     let mut total_read = 0;
@@ -104,6 +108,9 @@ fn main() -> ExitCode {
         show_help();
         return ExitCode::SUCCESS;
     }
+
+    set_binary_mode(STDIN);
+    set_binary_mode(STDOUT);
 
     unsafe {
         let mut err: c_int = 0;

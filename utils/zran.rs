@@ -47,7 +47,7 @@ use std::io::{self, BufRead, BufReader, ErrorKind, Read, Seek, SeekFrom, Write, 
 use std::mem::zeroed;
 use std::process::exit;
 use std::ptr::copy_nonoverlapping;
-use util_shared::sanitize_path;
+use util_shared::{STDOUT, sanitize_path, set_binary_mode};
 use z::zconf::z_off64_t;
 use z::zlib::*;
 
@@ -472,6 +472,7 @@ unsafe fn zran(argv: &[OsString]) -> c_int {
         eprintln!("zran: invalid path");
         return 1;
     };
+    set_binary_mode(STDOUT);
     let argv: Vec<_> = argv.iter().map(|arg| arg.to_string_lossy()).collect();
     let Ok(r#in) = File::open(archive) else {
         eprintln!("zran: could not open {} for reading", argv[1]);

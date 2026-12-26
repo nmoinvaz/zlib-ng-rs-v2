@@ -11,7 +11,7 @@ use std::mem::zeroed;
 use std::process::exit;
 use std::ptr::null_mut;
 use std::slice;
-use util_shared::{GZBUFSIZE, MAXPATHLEN, sanitize_path};
+use util_shared::{GZBUFSIZE, MAXPATHLEN, STDIN, STDOUT, sanitize_path, set_binary_mode};
 use z::zutil::*;
 
 mod util_shared;
@@ -326,6 +326,9 @@ fn main() {
         }
         i += 1;
     }
+
+    set_binary_mode(STDIN);
+    set_binary_mode(STDOUT);
 
     if i != argv.len() {
         let Some(input_file) = sanitize_path(&argv[i]) else {

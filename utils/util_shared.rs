@@ -4,7 +4,23 @@
 
 #![allow(dead_code)]
 
-use std::ffi::{OsStr, OsString};
+use std::ffi::{OsStr, OsString, c_int};
+
+pub const STDIN: c_int = 0;
+pub const STDOUT: c_int = 1;
+
+/* The C runtime, which the library uses, translates the line ends of these streams by default. */
+#[cfg(any(windows, target_os = "cygwin"))]
+pub fn set_binary_mode(fd: c_int) {
+    unsafe extern "C" {
+        #[cfg_attr(windows, link_name = "_setmode")]
+        fn setmode(fd: c_int, mode: c_int) -> c_int;
+    }
+    const O_BINARY: c_int = if cfg!(windows) { 0x8000 } else { 0x10000 };
+    unsafe { setmode(fd, O_BINARY) };
+}
+#[cfg(not(any(windows, target_os = "cygwin")))]
+pub fn set_binary_mode(_fd: c_int) {}
 
 /* Default read/write i/o buffer size based on GZBUFSIZE */
 /* CVE2018-* checks fail if buffer is not at least 48K */
