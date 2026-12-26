@@ -55,10 +55,11 @@ runs:
     - name: Install CMake
       shell: bash
       run: |
+        bin=bin
         case $RUNNER_OS-$RUNNER_ARCH in
           Linux-X64) name=linux-x86_64.tar.gz ;;
           Linux-ARM64) name=linux-aarch64.tar.gz ;;
-          macOS-*) name=macos-universal.tar.gz ;;
+          macOS-*) name=macos-universal.tar.gz bin=CMake.app/Contents/bin ;;
           Windows-X64) name=windows-x86_64.zip ;;
           Windows-ARM64) name=windows-arm64.zip ;;
         esac
@@ -66,8 +67,7 @@ runs:
         name=cmake-${{ inputs.cmake-version }}-$name
         curl -fsSL --retry 5 -O https://github.com/Kitware/CMake/releases/download/v${{ inputs.cmake-version }}/$name
         case $name in
-          *.zip) 7z x -y $name > /dev/null ;;
-          *) tar xzf $name ;;
+          *.zip) 7z x -y $name > /dev/null; dir=${name%.zip} ;;
+          *) tar xzf $name; dir=${name%.tar.gz} ;;
         esac
-        bin=$(ls -d cmake-*/bin cmake-*/CMake.app/Contents/bin 2> /dev/null | head -1)
-        echo "$RUNNER_TEMP/$bin" >> $GITHUB_PATH
+        echo "$RUNNER_TEMP/$dir/$bin" >> $GITHUB_PATH
