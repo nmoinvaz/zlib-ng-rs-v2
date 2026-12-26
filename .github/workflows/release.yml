@@ -13,18 +13,18 @@ jobs:
         include:
           - name: Windows MSVC Win32
             os: windows-latest
-            rust-host: i686-pc-windows-msvc
+            rust-target: i686-pc-windows-msvc
             msvc-arch: amd64_x86
             compiler: cl
-            cmake-args: -G Ninja
+            cmake-args: -G Ninja -DCMAKE_Rust_COMPILER_TARGET=i686-pc-windows-msvc
             deploy-name: win-x86
 
           - name: Windows MSVC Win32 Compat
             os: windows-latest
-            rust-host: i686-pc-windows-msvc
+            rust-target: i686-pc-windows-msvc
             msvc-arch: amd64_x86
             compiler: cl
-            cmake-args: -G Ninja -DZLIB_COMPAT=ON
+            cmake-args: -G Ninja -DCMAKE_Rust_COMPILER_TARGET=i686-pc-windows-msvc -DZLIB_COMPAT=ON
             deploy-name: win-x86-compat
 
           - name: Windows MSVC Win64

@@ -42,14 +42,16 @@ runs:
       run: |
         mkdir -p "$RUNNER_TEMP/std/src"
         cd "$RUNNER_TEMP/std"
-        printf '[package]\nname = "std-only"\nversion = "0.0.0"\nedition = "2024"\n[lib]\npath = "src/lib.rs"\n' > Cargo.toml
+        printf 'cargo-features = ["profile-rustflags"]\n[package]\nname = "std-only"\nversion = "0.0.0"\nedition = "2024"\n[lib]\npath = "src/lib.rs"\n' > Cargo.toml
+        printf '[profile.release.package.panic_abort]\nrustflags = ["-Cpanic=abort"]\n' >> Cargo.toml
         echo '#![no_std]' > src/lib.rs
         target=${{ inputs.target }}
         target=${target:-$(rustc -vV | sed -n 's/^host: //p')}
         cargo build --release --target $target -Zbuild-std=std,panic_abort,panic_unwind,test,proc_macro
         lib="$(rustc --print sysroot)/lib/rustlib/$target/lib"
-        [ ! -d "$lib" ] || mv "$lib" old
-        mkdir -p "$lib"
+        mkdir -p "$lib" old
+        # The runtimes of the sanitizers stay
+        find "$lib" -maxdepth 1 -type f ! -name '*.a' -exec mv {} old ';'
         cp $(find target/$target/release -name "lib*-*.rlib" | grep -v libstd_only-) "$lib"
 
     - name: Install CMake

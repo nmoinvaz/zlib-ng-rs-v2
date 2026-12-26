@@ -15,6 +15,7 @@ jobs:
 
           - name: Ubuntu GCC (i686)
             os: ubuntu-24.04
+            chost: i686-linux-gnu
             rust-target: i686-unknown-linux-gnu
             compiler: i686-linux-gnu-gcc
             cxx-compiler: i686-linux-gnu-g++

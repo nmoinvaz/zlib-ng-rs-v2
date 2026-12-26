@@ -242,7 +242,6 @@ jobs:
             cache-key: powerpc
             cmake-args: -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-powerpc.cmake
             packages: qemu-user crossbuild-essential-powerpc
-            coverage: ubuntu_gcc_ppc
 
           - name: Ubuntu GCC PPC No Power8
             os: ubuntu-latest
@@ -250,7 +249,6 @@ jobs:
             cache-key: powerpc
             cmake-args: -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-powerpc.cmake -DWITH_POWER8=OFF
             packages: qemu-user crossbuild-essential-powerpc
-            coverage: ubuntu_gcc_ppc_no_power8
 
           - name: Ubuntu GCC PPC64
             os: ubuntu-latest
@@ -353,7 +351,6 @@ jobs:
             cmake-args: -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-sparc64.cmake
             packages: qemu-user gcc-sparc64-linux-gnu g++-sparc64-linux-gnu libc-dev-sparc64-cross
             ldflags: -static
-            coverage: ubuntu_gcc_sparc64
 
           - name: Ubuntu GCC S390x
             os: ubuntu-latest
@@ -456,7 +453,7 @@ jobs:
             cache-key: clang20
             compiler: clang-20
             cxx-compiler: clang++-20
-            cmake-args: -DCMAKE_SHARED_LINKER_FLAGS="-C link-arg=-fuse-ld=lld -C link-arg=-Wl,--no-undefined-version" -DZLIBNG_ENABLE_TESTS=OFF
+            cmake-args: -DCMAKE_SHARED_LINKER_FLAGS="-fuse-ld=lld -Wl,--no-undefined-version" -DZLIBNG_ENABLE_TESTS=OFF
             build-shared: 'ON'
             packages: clang-20 lld
             # Coverage disabled, no tests run
@@ -467,7 +464,7 @@ jobs:
             cache-key: clang20
             compiler: clang-20
             cxx-compiler: clang++-20
-            cmake-args: -DCMAKE_SHARED_LINKER_FLAGS="-C link-arg=-fuse-ld=lld -C link-arg=-Wl,--no-undefined-version" -DZLIBNG_ENABLE_TESTS=OFF -DZLIB_COMPAT=ON
+            cmake-args: -DCMAKE_SHARED_LINKER_FLAGS="-fuse-ld=lld -Wl,--no-undefined-version" -DZLIBNG_ENABLE_TESTS=OFF -DZLIB_COMPAT=ON
             build-shared: 'ON'
             packages: clang-20 lld
             # Coverage disabled, no tests run
@@ -536,10 +533,10 @@ jobs:
 
           - name: Windows MSVC 2022 v143 Win32
             os: windows-2022
-            rust-host: i686-pc-windows-msvc
+            rust-target: i686-pc-windows-msvc
             msvc-arch: amd64_x86
             compiler: cl
-            cmake-args: -G Ninja
+            cmake-args: -G Ninja -DCMAKE_Rust_COMPILER_TARGET=i686-pc-windows-msvc
             # Coverage disabled for msvc
 
           - name: Windows MSVC 2022 v143 Win64
@@ -565,11 +562,11 @@ jobs:
 
           - name: Windows MSVC 2022 v142 Win32
             os: windows-2022
-            rust-host: i686-pc-windows-msvc
+            rust-target: i686-pc-windows-msvc
             msvc-arch: amd64_x86
             msvc-toolset: '14.29'
             compiler: cl
-            cmake-args: -G Ninja
+            cmake-args: -G Ninja -DCMAKE_Rust_COMPILER_TARGET=i686-pc-windows-msvc
             # Coverage disabled for msvc
 
           - name: Windows MSVC 2022 v142 Win64
@@ -582,11 +579,11 @@ jobs:
 
           - name: Windows MSVC 2022 v141 Win32
             os: windows-2022
-            rust-host: i686-pc-windows-msvc
+            rust-target: i686-pc-windows-msvc
             msvc-arch: amd64_x86
             msvc-toolset: '14.16'
             compiler: cl
-            cmake-args: -G Ninja
+            cmake-args: -G Ninja -DCMAKE_Rust_COMPILER_TARGET=i686-pc-windows-msvc
             # Coverage disabled for msvc
 
           - name: Windows MSVC 2022 v141 Win64
@@ -599,12 +596,12 @@ jobs:
 
           - name: Windows MSVC 2022 v140 Win32
             os: windows-2022
-            rust-host: i686-pc-windows-msvc
+            rust-target: i686-pc-windows-msvc
             msvc-arch: amd64_x86
             msvc-sdk: 10.0.14393.0
             msvc-toolset: '14.0'
             compiler: cl
-            cmake-args: -G Ninja -DCMAKE_SYSTEM_VERSION=10.0.14393.0
+            cmake-args: -G Ninja -DCMAKE_Rust_COMPILER_TARGET=i686-pc-windows-msvc -DCMAKE_SYSTEM_VERSION=10.0.14393.0
             # Coverage disabled for msvc
 
           - name: Windows MSVC 2022 v140 Win64
@@ -650,10 +647,10 @@ jobs:
 
           - name: Windows ClangCl Win32
             os: windows-latest
-            rust-host: i686-pc-windows-msvc
+            rust-target: i686-pc-windows-msvc
             msvc-arch: amd64_x86
             compiler: clang-cl
-            cmake-args: -G Ninja -DCMAKE_C_FLAGS=-m32
+            cmake-args: -G Ninja -DCMAKE_Rust_COMPILER_TARGET=i686-pc-windows-msvc -DCMAKE_C_FLAGS=-m32
             # Coverage disabled for clangcl
 
           - name: Windows ClangCl Win64
@@ -676,7 +673,6 @@ jobs:
             compiler: gcc
             cxx-compiler: g++
             cmake-args: -G Ninja
-            coverage: win64_arm64_gcc
 
           - name: Windows GCC
             os: windows-latest
@@ -684,7 +680,6 @@ jobs:
             compiler: gcc
             cxx-compiler: g++
             cmake-args: -G Ninja
-            coverage: win64_gcc
 
           - name: Windows GCC MinGW64 Debug
             os: windows-latest
@@ -694,7 +689,6 @@ jobs:
             cxx-compiler: x86_64-w64-mingw32-g++
             cmake-args: -G Ninja
             build-config: Debug
-            coverage: win64_gcc_debug
 
           - name: Windows GCC Native Instructions (AVX)
             os: windows-2022
@@ -702,7 +696,6 @@ jobs:
             compiler: gcc
             cxx-compiler: g++
             cmake-args: -G Ninja  -DWITH_NATIVE_INSTRUCTIONS=ON -DNATIVE_ARCH_OVERRIDE="-C target-feature=+avx,+pclmulqdq"
-            coverage: win64_gcc_native_avx
 
           - name: Windows GCC Compat No Opt
             os: windows-latest
@@ -710,7 +703,6 @@ jobs:
             compiler: gcc
             cxx-compiler: g++
             cmake-args: -G Ninja -DZLIB_COMPAT=ON -DWITH_NEW_STRATEGIES=OFF -DWITH_OPTIM=OFF
-            coverage: win64_gcc_compat_no_opt
 
           - name: Windows GCC Cygwin Win64
             os: windows-latest
@@ -720,20 +712,21 @@ jobs:
 
           - name: Windows GCC MinGW32
             os: windows-latest
-            rust-host: i686-pc-windows-gnu
+            cmake-args: -DCMAKE_Rust_COMPILER_TARGET=i686-pc-windows-gnu
+            rust-target: i686-pc-windows-gnu
+            rust-host: x86_64-pc-windows-gnu
             shell: msys2 {0}
             compiler: i686-w64-mingw32-gcc
             cxx-compiler: i686-w64-mingw32-g++
-            coverage: win32_gcc
 
           - name: Windows GCC MinGW32 Compat
             os: windows-latest
-            rust-host: i686-pc-windows-gnu
+            rust-target: i686-pc-windows-gnu
+            rust-host: x86_64-pc-windows-gnu
             shell: msys2 {0}
             compiler: i686-w64-mingw32-gcc
             cxx-compiler: i686-w64-mingw32-g++
-            cmake-args: -DZLIB_COMPAT=ON
-            coverage: win32_gcc_compat
+            cmake-args: -DCMAKE_Rust_COMPILER_TARGET=i686-pc-windows-gnu -DZLIB_COMPAT=ON
 
           - name: macOS Clang (Intel, Target 10.10)
             os: macos-26-intel

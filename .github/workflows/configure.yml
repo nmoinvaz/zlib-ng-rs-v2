@@ -287,13 +287,17 @@ jobs:
 
           - name: Windows GCC MinGW32
             os: windows-latest
-            rust-host: i686-pc-windows-gnu
+            chost: i686-w64-mingw32
+            rust-target: i686-pc-windows-gnu
+            rust-host: x86_64-pc-windows-gnu
             shell: msys2 {0}
             compiler: i686-w64-mingw32-gcc
 
           - name: Windows GCC MinGW32 Compat
             os: windows-latest
-            rust-host: i686-pc-windows-gnu
+            chost: i686-w64-mingw32
+            rust-target: i686-pc-windows-gnu
+            rust-host: x86_64-pc-windows-gnu
             shell: msys2 {0}
             compiler: i686-w64-mingw32-gcc
             configure-args: --zlib-compat
