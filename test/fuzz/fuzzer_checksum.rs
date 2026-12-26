@@ -34,7 +34,7 @@ pub unsafe extern "C" fn LLVMFuzzerTestOneInput(data: *const u8, dataLen: usize)
     }
 
     /* CRC32 */
-    op = crc32_combine_gen(buffSize as z_off_t);
+    op = crc32_combine_gen(buffSize as z_off_t as _);
     offset = 0;
     while (offset + buffSize) as usize <= dataLen {
         let crc3: u32 = crc32_z(crc0 as _, data.add(offset as usize), buffSize as usize) as u32;
@@ -48,16 +48,16 @@ pub unsafe extern "C" fn LLVMFuzzerTestOneInput(data: *const u8, dataLen: usize)
     crc2 = crc32_z(crc2 as _, data, dataLen) as u32;
 
     assert!(crc1 == crc2);
-    combine1 = crc32_combine(crc1 as _, crc2 as _, dataLen as z_off_t) as u32;
-    combine2 = crc32_combine(crc1 as _, crc1 as _, dataLen as z_off_t) as u32;
+    combine1 = crc32_combine(crc1 as _, crc2 as _, dataLen as z_off_t as _) as u32;
+    combine2 = crc32_combine(crc1 as _, crc1 as _, dataLen as z_off_t as _) as u32;
     assert!(combine1 == combine2);
 
     /* Fast CRC32 combine. */
-    op = crc32_combine_gen(dataLen as z_off_t);
+    op = crc32_combine_gen(dataLen as z_off_t as _);
     combine1 = crc32_combine_op(crc1 as _, crc2 as _, op) as u32;
     combine2 = crc32_combine_op(crc2 as _, crc1 as _, op) as u32;
     assert!(combine1 == combine2);
-    combine1 = crc32_combine(crc1 as _, crc2 as _, dataLen as z_off_t) as u32;
+    combine1 = crc32_combine(crc1 as _, crc2 as _, dataLen as z_off_t as _) as u32;
     combine2 = crc32_combine_op(crc2 as _, crc1 as _, op) as u32;
     assert!(combine1 == combine2);
 
@@ -72,8 +72,8 @@ pub unsafe extern "C" fn LLVMFuzzerTestOneInput(data: *const u8, dataLen: usize)
     adler2 = adler32_z(adler2 as _, data, dataLen) as u32;
 
     assert!(adler1 == adler2);
-    combine1 = adler32_combine(adler1 as _, adler2 as _, dataLen as z_off_t) as u32;
-    combine2 = adler32_combine(adler1 as _, adler1 as _, dataLen as z_off_t) as u32;
+    combine1 = adler32_combine(adler1 as _, adler2 as _, dataLen as z_off_t as _) as u32;
+    combine2 = adler32_combine(adler1 as _, adler1 as _, dataLen as z_off_t as _) as u32;
     assert!(combine1 == combine2);
 
     /* This function must return 0. */

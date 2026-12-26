@@ -20,7 +20,7 @@ fn combine_gen_op() {
     unsafe {
         let lens: [z_off_t; 8] = [0, 1, 2, 7, 128, 4096, 65536, 0x7fffffff];
         for i in 0..lens.len() {
-            let combined: u32 = crc32_combine(0x12345678, 0x9abcdef0, lens[i]) as u32;
+            let combined: u32 = crc32_combine(0x12345678, 0x9abcdef0, lens[i] as _) as u32;
             let op: u32 = crc32_combine_gen(lens[i] as _) as u32;
             assert_eq!(crc32_combine_op(0x12345678, 0x9abcdef0, op as _) as u32, combined);
         }
