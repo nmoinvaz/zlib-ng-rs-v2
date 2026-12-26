@@ -15,6 +15,11 @@ elseif(MINGW OR CMAKE_Rust_COMPILER_TARGET)
     endif()
 endif()
 
+if(EMSCRIPTEN)
+    # The compiler can make invalid calls in position-independent code.
+    string(APPEND CMAKE_Rust_FLAGS " -C relocation-model=static")
+endif()
+
 set(CMAKE_Rust_USING_LINKER_LLD "-C link-arg=-fuse-ld=lld")
 # Programs at a fixed address do not link on 64-bit Windows and MIPS, so they get the default of the compiler.
 set(CMAKE_Rust_LINK_OPTIONS_NO_PIE "")

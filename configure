@@ -26,7 +26,10 @@ if [ -n "${CHOST}" ]; then
   NORM_CHOST=$(sh "$SRCDIR"/tools/config.sub $CHOST)
   uname="$(echo "${NORM_CHOST}" | sed -e 's/^[^-]*-\([^-]*\)$/\1/' -e 's/^[^-]*-[^-]*-\([^-]*\)$/\1/' -e 's/^[^-]*-[^-]*-\([^-]*\)-.*$/\1/')"
   case "$NORM_CHOST" in
-    wasm32*) RUST_TARGET=wasm32-unknown-emscripten;;
+    wasm32*)
+      RUST_TARGET=wasm32-unknown-emscripten
+      # the compiler can make invalid calls in position-independent code
+      RUSTFLAGS="$RUSTFLAGS -Crelocation-model=static";;
     *-mingw32) RUST_TARGET=${NORM_CHOST%%-*}-pc-windows-gnu;;
     riscv64-*) RUST_TARGET=riscv64gc-unknown-${NORM_CHOST#*-*-};;
     *) RUST_TARGET=${NORM_CHOST%%-*}-unknown-${NORM_CHOST#*-*-};;
