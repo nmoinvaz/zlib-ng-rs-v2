@@ -4,7 +4,12 @@ set(CMAKE_Rust_EDITION 2024)
 # A library gets only these flags, not the options of its target.
 string(APPEND CMAKE_Rust_FLAGS " -A warnings -C panic=abort")
 if(CMAKE_Rust_COMPILER_TARGET)
-    string(APPEND CMAKE_Rust_FLAGS " --target=${CMAKE_Rust_COMPILER_TARGET} -C linker=${CMAKE_C_COMPILER}")
+    string(APPEND CMAKE_Rust_FLAGS " --target=${CMAKE_Rust_COMPILER_TARGET}")
+    if(MSVC)
+        string(APPEND CMAKE_Rust_FLAGS " -C linker=\"${CMAKE_LINKER}\"")
+    else()
+        string(APPEND CMAKE_Rust_FLAGS " -C linker=${CMAKE_C_COMPILER}")
+    endif()
 endif()
 
 # CMake 4.5 knows no soname for Rust, so it would leave out the version of the library.
