@@ -91,6 +91,9 @@ macro(add_crate_root)
     add_custom_command(OUTPUT ${ZLIB_ROOT}
         COMMAND ${CMAKE_COMMAND} -DDIR=${CMAKE_CURRENT_SOURCE_DIR} -DOUTPUT=${ZLIB_ROOT} -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/crate-root.cmake
         DEPENDS ${ZLIB_FILES} VERBATIM)
+    if(NOT "${ZLIB_SYMBOL_PREFIX}" STREQUAL "")
+        add_feature(zlib_symbol_prefix)
+    endif()
     # The sources use these variables, which cargo sets.
     foreach(step COMPILE LINK)
         set_property(DIRECTORY PROPERTY RULE_LAUNCH_${step}
