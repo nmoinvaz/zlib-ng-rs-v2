@@ -459,7 +459,7 @@ fi
 
 echo >> configure.log
 
-rm -f ztest$$.rs ztest$$
+trap 'rm -f ztest$$.rs ztest$$ ztest$$.exe' 0
 
 check_avx2_intrinsics() {
   # Check whether compiler supports AVX2 intrinsics
