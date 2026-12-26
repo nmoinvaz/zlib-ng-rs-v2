@@ -12,7 +12,6 @@ macro_rules! BENCHMARK_F {
     ($list:expr, $fixture:ident, $name:ident, $suffix:literal, ($($arg:expr),*), $support_flag:expr, $range:expr) => {{
         unsafe fn $name(state: &mut $crate::State) {
             let mut fixture = <$fixture as $crate::Fixture>::new(state);
-            #[allow(unused_unsafe)]
             if !$support_flag {
                 state.skip_with_error(concat!("CPU does not support ", stringify!($name)));
                 $crate::Fixture::tear_down(&mut fixture, state);
