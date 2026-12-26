@@ -11,7 +11,6 @@
 #[cfg(not(feature = "no_gzip"))]
 use crate::arch_functions::crc32_small;
 use crate::functable::*;
-use crate::inffixed_tbl::*;
 use crate::inflate_p::*;
 use crate::inftrees::{codetype::*, *};
 use crate::zbuild::z_uintmax_t;
@@ -96,6 +95,82 @@ pub struct inflate_allocs {
     pub window: *mut c_uchar,
 }
 
+/* What inflate() needs to build and use the tables of a dynamic block */
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct inflate_tables {
+    pub lens: [u16; 320],       /* temporary storage for code lengths */
+    pub work: [u16; 288],       /* work area for code table building */
+    pub codes: [code; ENOUGH],  /* space for code tables */
+}
+
+/* The tables stay unset until the first dynamic block, since many short streams have none. */
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct dynamic_tables {
+    set: bool,
+    tables: MaybeUninit<inflate_tables>,
+}
+
+impl dynamic_tables {
+    /* Return the tables, and clear them the first time. */
+    pub fn set(&mut self) -> &mut inflate_tables {
+        if !self.set {
+            self.tables = MaybeUninit::zeroed();
+            self.set = true;
+        }
+        /* Zero is a valid value for all of them */
+        unsafe { self.tables.assume_init_mut() }
+    }
+
+    /* Return the code tables of the last dynamic block. */
+    #[inline]
+    pub fn codes(&self) -> &[code] {
+        assert!(self.set);
+        unsafe { &self.tables.assume_init_ref().codes }
+    }
+}
+
+/* A code table to decode with */
+#[derive(Clone, Copy)]
+pub struct code_table<'a> {
+    codes: &'a [code],
+    mask: usize, /* always less than the number of codes */
+}
+
+impl<'a> code_table<'a> {
+    pub fn new(codes: &'a [code], bits: c_uint) -> Self {
+        let mask: usize = (1 << bits) - 1;
+        assert!(mask < codes.len());
+        code_table { codes, mask }
+    }
+
+    /* Look up the lowest bits of hold. */
+    #[inline(always)]
+    pub fn first(&self, hold: u64) -> code {
+        unsafe { *self.codes.get_unchecked(hold as usize & self.mask) }
+    }
+
+    /* Look up an entry of a second level table. */
+    #[inline(always)]
+    pub fn second(&self, index: usize) -> code {
+        self.codes[index]
+    }
+}
+
+/* Return the tables for length/literal codes and for distance codes. Only the dynamic tables stay borrowed. */
+macro_rules! CODE_TABLES {
+    ($state:expr) => {
+        if $state.fixed {
+            (code_table::new(&crate::inffixed_tbl::lenfix, 9), code_table::new(&crate::inffixed_tbl::distfix, 5))
+        } else {
+            let codes = $state.dynamic.codes();
+            (code_table::new(codes, $state.lenbits), code_table::new(&codes[$state.distcode as usize..], $state.distbits))
+        }
+    };
+}
+pub(crate) use CODE_TABLES;
+
 /* State maintained between inflate() calls -- approximately 7K bytes, not
    including the allocated sliding window, which is up to 32K bytes. */
 #[repr(C, align(64))]
@@ -129,8 +204,8 @@ pub struct inflate_state {
     pub bits: c_uint,           /* number of bits in hold */
         /* fixed and dynamic code tables */
     pub lenbits: c_uint,        /* index bits for lencode */
-    pub lencode: *const code,   /* starting table for length/literal codes */
-    pub distcode: *const code,  /* starting table for distance codes */
+    pub fixed: bool,            /* true if decoding with the fixed tables */
+    pub distcode: u32,          /* where the table for distance codes starts in codes[] */
     pub distbits: c_uint,       /* index bits for distcode */
         /* for string and stored block copying */
     pub length: u32,            /* literal or length of data to copy */
@@ -142,11 +217,9 @@ pub struct inflate_state {
     pub nlen: c_uint,           /* number of length code lengths */
     pub ndist: c_uint,          /* number of distance code lengths */
     pub have: u32,              /* number of code lengths in lens[] */
-    pub next: *mut code,        /* next available space in codes[] */
+    pub next: usize,            /* next available space in codes[] */
 
-    pub lens: [u16; 320],       /* temporary storage for code lengths */
-    pub work: [u16; 288],       /* work area for code table building */
-    pub codes: [MaybeUninit<code>; ENOUGH], /* space for code tables */
+    pub dynamic: dynamic_tables, /* tables of dynamic blocks */
 
     pub alloc_bufs: *mut inflate_allocs, /* struct for handling memory allocations */
     pub reqbits: c_uint,        /* requested log base 2 of window size */
@@ -232,9 +305,9 @@ fn reset_keep(strm: &mut z_stream, state: &mut inflate_state) {
     state.head = null_mut();
     state.hold = 0;
     state.bits = 0;
-    state.next = &raw mut state.codes as *mut code;
-    state.distcode = state.next;
-    state.lencode = state.next;
+    state.next = 0;
+    state.distcode = 0;
+    state.fixed = false;
     state.back = -1;
     #[cfg(feature = "inflate_strict")]
     {
@@ -374,11 +447,11 @@ pub unsafe fn alloc_inflate(strm: *mut z_stream) -> *mut inflate_allocs {
     (*alloc_bufs).window = HINT_ALIGNED_WINDOW!(buff.add(window_pos)) as *mut c_uchar;
     (*alloc_bufs).state = HINT_ALIGNED_64!(buff.add(state_pos)) as *mut inflate_state;
 
-    /* Zero is a valid value for everything in the state but the mode. The code tables stay unset. */
+    /* Zero is a valid value for everything in the state but the mode. The dynamic tables stay unset. */
     let state: *mut inflate_state = (*alloc_bufs).state;
-    let codes: usize = offset_of!(inflate_state, codes);
-    let rest: usize = codes + size_of::<[code; ENOUGH]>();
-    (state as *mut u8).write_bytes(0, codes);
+    let tables: usize = offset_of!(inflate_state, dynamic) + offset_of!(dynamic_tables, tables);
+    let rest: usize = tables + size_of::<inflate_tables>();
+    (state as *mut u8).write_bytes(0, tables);
     (state as *mut u8).add(rest).write_bytes(0, state_size - rest);
     (*state).mode = HEAD;
     (*state).alloc_bufs = alloc_bufs;
@@ -502,9 +575,8 @@ pub unsafe extern "C" fn inflatePrime(strm: *mut z_stream, bits: i32, mut value:
 
 pub fn fixedtables(state: &mut inflate_state) {
     state.wide_len = 1;
-    state.lencode = &raw const lenfix as *const code;
+    state.fixed = true;
     state.lenbits = 9;
-    state.distcode = &raw const distfix as *const code;
     state.distbits = 5;
 }
 
@@ -1077,22 +1149,21 @@ unsafe fn inflate_stream(strm: &mut z_stream, state: &mut inflate_state, flush: 
 
             LENLENS => {
                 /* get code length code lengths (not a typo) */
+                let tables: &mut inflate_tables = state.dynamic.set();
                 while state.have < state.ncode {
                     NEEDBITS!(3);
-                    state.lens[order[state.have as usize] as usize] = BITS!(3) as u16;
+                    tables.lens[order[state.have as usize] as usize] = BITS!(3) as u16;
                     state.have += 1;
                     DROPBITS!(3);
                 }
                 while state.have < 19 {
-                    state.lens[order[state.have as usize] as usize] = 0;
+                    tables.lens[order[state.have as usize] as usize] = 0;
                     state.have += 1;
                 }
-                state.next = &raw mut state.codes as *mut code;
-                state.distcode = state.next;
-                state.lencode = state.distcode;
+                state.next = 0;
+                state.fixed = false;
                 state.lenbits = 7;
-                ret = zng_inflate_table(CODES, &raw mut state.lens as *mut u16, 19, &raw mut state.next,
-                                    &raw mut state.lenbits, &raw mut state.work as *mut u16);
+                ret = zng_inflate_table(CODES, &tables.lens[..19], &mut tables.codes, &mut state.next, &mut state.lenbits, &mut tables.work);
                 if ret != 0 {
                     SET_BAD!(state, strm, c"invalid code lengths set");
                     continue;
@@ -1104,9 +1175,10 @@ unsafe fn inflate_stream(strm: &mut z_stream, state: &mut inflate_state, flush: 
 
             CODELENS => {
                 /* get length and distance code code lengths */
+                let tables: &mut inflate_tables = state.dynamic.set();
                 while state.have < state.nlen + state.ndist {
                     loop {
-                        here = *state.lencode.add(BITS!(state.lenbits) as usize);
+                        here = tables.codes[BITS!(state.lenbits) as usize];
                         if here.bits as bits_t <= bits {
                             break;
                         }
@@ -1114,7 +1186,7 @@ unsafe fn inflate_stream(strm: &mut z_stream, state: &mut inflate_state, flush: 
                     }
                     if here.val < 16 {
                         DROPBITS!(here.bits);
-                        state.lens[state.have as usize] = here.val;
+                        tables.lens[state.have as usize] = here.val;
                         state.have += 1;
                     } else {
                         if here.val == 16 {
@@ -1124,7 +1196,7 @@ unsafe fn inflate_stream(strm: &mut z_stream, state: &mut inflate_state, flush: 
                                 SET_BAD!(state, strm, c"invalid bit length repeat");
                                 break;
                             }
-                            len = state.lens[state.have as usize - 1] as c_uint;
+                            len = tables.lens[state.have as usize - 1] as c_uint;
                             copy = 3 + BITS!(2) as c_uint;
                             DROPBITS!(2);
                         } else if here.val == 17 {
@@ -1146,7 +1218,7 @@ unsafe fn inflate_stream(strm: &mut z_stream, state: &mut inflate_state, flush: 
                         }
                         while copy != 0 {
                             copy -= 1;
-                            state.lens[state.have as usize] = len as u16;
+                            tables.lens[state.have as usize] = len as u16;
                             state.have += 1;
                         }
                     }
@@ -1158,7 +1230,7 @@ unsafe fn inflate_stream(strm: &mut z_stream, state: &mut inflate_state, flush: 
                 }
 
                 /* check for end-of-block code (better have one) */
-                if state.lens[256] == 0 {
+                if tables.lens[256] == 0 {
                     SET_BAD!(state, strm, c"invalid code -- missing end-of-block");
                     continue;
                 }
@@ -1168,11 +1240,10 @@ unsafe fn inflate_stream(strm: &mut z_stream, state: &mut inflate_state, flush: 
                    in inftrees.rs concerning the ENOUGH constants, which depend on
                    those values, and the refill comments in inffast_tpl.rs, which
                    depend on lenbits never exceeding MAX_LEN_ROOT_BITS */
-                state.next = &raw mut state.codes as *mut code;
-                state.lencode = state.next;
+                state.next = 0;
                 state.lenbits = MAX_LEN_ROOT_BITS;
-                ret = zng_inflate_table(LENS, &raw mut state.lens as *mut u16, state.nlen, &raw mut state.next,
-                                    &raw mut state.lenbits, &raw mut state.work as *mut u16);
+                let (lens, dists) = tables.lens.split_at(state.nlen as usize);
+                ret = zng_inflate_table(LENS, lens, &mut tables.codes, &mut state.next, &mut state.lenbits, &mut tables.work);
                 if ret != 0 {
                     SET_BAD!(state, strm, c"invalid literal/lengths set");
                     continue;
@@ -1181,15 +1252,14 @@ unsafe fn inflate_stream(strm: &mut z_stream, state: &mut inflate_state, flush: 
                    which the fast loop copies with the wide copy. */
                 state.wide_len = 0;
                 for sym in 273..state.nlen {
-                    if state.lens[sym as usize] != 0 {
+                    if lens[sym as usize] != 0 {
                         state.wide_len = 1;
                         break;
                     }
                 }
-                state.distcode = state.next;
+                state.distcode = state.next as u32;
                 state.distbits = 9;
-                ret = zng_inflate_table(DISTS, (&raw mut state.lens as *mut u16).add(state.nlen as usize), state.ndist,
-                                    &raw mut state.next, &raw mut state.distbits, &raw mut state.work as *mut u16);
+                ret = zng_inflate_table(DISTS, &dists[..state.ndist as usize], &mut tables.codes, &mut state.next, &mut state.distbits, &mut tables.work);
                 if ret != 0 {
                     SET_BAD!(state, strm, c"invalid distances set");
                     continue;
@@ -1223,8 +1293,9 @@ unsafe fn inflate_stream(strm: &mut z_stream, state: &mut inflate_state, flush: 
                 state.back = 0;
 
                 /* get a literal, length, or end-of-block code */
+                let (lencode, _) = CODE_TABLES!(state);
                 loop {
-                    here = *state.lencode.add(BITS!(state.lenbits) as usize);
+                    here = lencode.first(hold);
                     if CODE_BITS!(here) <= bits as c_uint {
                         break;
                     }
@@ -1234,8 +1305,7 @@ unsafe fn inflate_stream(strm: &mut z_stream, state: &mut inflate_state, flush: 
                     last = here;
                     let last_bits: c_uint = CODE_BITS!(last);
                     loop {
-                        here = *state.lencode.add(last.val as usize +
-                                                     (BITS!(last_bits + (last.op & 15) as c_uint) >> last_bits) as usize);
+                        here = lencode.second(last.val as usize + (BITS!(last_bits + (last.op & 15) as c_uint) >> last_bits) as usize);
                         if last_bits + CODE_BITS!(here) <= bits as c_uint {
                             break;
                         }
@@ -1290,8 +1360,9 @@ unsafe fn inflate_stream(strm: &mut z_stream, state: &mut inflate_state, flush: 
 
             DIST => {
                 /* get distance code */
+                let (_, distcode) = CODE_TABLES!(state);
                 loop {
-                    here = *state.distcode.add(BITS!(state.distbits) as usize);
+                    here = distcode.first(hold);
                     if CODE_BITS!(here) <= bits as c_uint {
                         break;
                     }
@@ -1301,8 +1372,7 @@ unsafe fn inflate_stream(strm: &mut z_stream, state: &mut inflate_state, flush: 
                     last = here;
                     let last_bits: c_uint = CODE_BITS!(last);
                     loop {
-                        here = *state.distcode.add(last.val as usize +
-                                                      (BITS!(last_bits + (last.op & 15) as c_uint) >> last_bits) as usize);
+                        here = distcode.second(last.val as usize + (BITS!(last_bits + (last.op & 15) as c_uint) >> last_bits) as usize);
                         if last_bits + CODE_BITS!(here) <= bits as c_uint {
                             break;
                         }
@@ -1744,13 +1814,6 @@ pub unsafe extern "C" fn inflateCopy(dest: *mut z_stream, source: *mut z_stream)
     /* copy state */
     copy_nonoverlapping(state as *const c_uchar, copy as *mut c_uchar, size_of::<inflate_state>());
     (*copy).strm = dest;
-    let codes = &raw const (*state).codes as usize;
-    let copied = &raw mut (*copy).codes as *mut u8;
-    if (*state).lencode as usize == codes {
-        (*copy).lencode = copied as *const code;
-        (*copy).distcode = copied.wrapping_add(((*state).distcode as usize).wrapping_sub(codes)) as *const code;
-    }
-    (*copy).next = copied.wrapping_add(((*state).next as usize).wrapping_sub(codes)) as *mut code;
     (*copy).window = (*alloc_bufs).window;
     (*copy).alloc_bufs = alloc_bufs;
 
@@ -1824,5 +1887,5 @@ pub unsafe extern "C" fn inflateCodesUsed(strm: *mut z_stream) -> c_ulong {
         return c_ulong::MAX;
     }
     let state: &inflate_state = &*((*strm).state as *mut inflate_state);
-    state.next.offset_from(&raw const state.codes as *const code) as c_ulong
+    state.next as c_ulong
 }

@@ -170,15 +170,23 @@ pub unsafe extern "C" fn inflateBack(
            Look in inflate_p.rs for macros shared with inflate()
         */
 
+        /* The callbacks may use the stream themselves, so take the references again. Borrowing the
+           state first makes it an error to keep a reference into the state across a callback. */
+        macro_rules! AFTER_CALLBACK {
+            () => {
+                let _: &mut inflate_state = &mut *state;
+                strm = &mut *strm_ptr;
+                state = &mut *state_ptr;
+            };
+        }
+
         /* Assure that some input is available.  If input is requested, but denied,
            then return a Z_BUF_ERROR from inflateBack(). */
         macro_rules! PULL {
             () => {
                 if have == 0 {
                     have = r#in.unwrap()(in_desc, &raw mut next);
-                    /* The callbacks may use the stream themselves */
-                    strm = &mut *strm_ptr;
-                    state = &mut *state_ptr;
+                    AFTER_CALLBACK!();
                     if have == 0 {
                         next = null_mut();
                         ret = Z_BUF_ERROR;
@@ -210,8 +218,7 @@ pub unsafe extern "C" fn inflateBack(
                     left = state.wsize;
                     state.whave = left;
                     let failed = out.unwrap()(out_desc, put, left) != 0;
-                    strm = &mut *strm_ptr;
-                    state = &mut *state_ptr;
+                    AFTER_CALLBACK!();
                     if failed {
                         ret = Z_BUF_ERROR;
                         break 'inf_leave;
@@ -301,19 +308,19 @@ pub unsafe extern "C" fn inflateBack(
                 /* get code length code lengths (not a typo) */
                 while state.have < state.ncode {
                     NEEDBITS!(3);
-                    state.lens[order[state.have as usize] as usize] = BITS!(3) as u16;
+                    state.dynamic.set().lens[order[state.have as usize] as usize] = BITS!(3) as u16;
                     state.have += 1;
                     DROPBITS!(3);
                 }
                 while state.have < 19 {
-                    state.lens[order[state.have as usize] as usize] = 0;
+                    state.dynamic.set().lens[order[state.have as usize] as usize] = 0;
                     state.have += 1;
                 }
-                state.next = &raw mut state.codes as *mut code;
-                state.lencode = state.next;
+                let tables: &mut inflate_tables = state.dynamic.set();
+                state.next = 0;
+                state.fixed = false;
                 state.lenbits = 7;
-                ret = zng_inflate_table(CODES, &raw mut state.lens as *mut u16, 19, &raw mut state.next,
-                                    &raw mut state.lenbits, &raw mut state.work as *mut u16);
+                ret = zng_inflate_table(CODES, &tables.lens[..19], &mut tables.codes, &mut state.next, &mut state.lenbits, &mut tables.work);
                 if ret != 0 {
                     SET_BAD!(state, strm, c"invalid code lengths set");
                     continue;
@@ -324,7 +331,7 @@ pub unsafe extern "C" fn inflateBack(
                 /* get length and distance code code lengths */
                 while state.have < state.nlen + state.ndist {
                     loop {
-                        here = *state.lencode.add(BITS!(state.lenbits) as usize);
+                        here = state.dynamic.codes()[BITS!(state.lenbits) as usize];
                         if here.bits as bits_t <= bits {
                             break;
                         }
@@ -332,7 +339,7 @@ pub unsafe extern "C" fn inflateBack(
                     }
                     if here.val < 16 {
                         DROPBITS!(here.bits);
-                        state.lens[state.have as usize] = here.val;
+                        state.dynamic.set().lens[state.have as usize] = here.val;
                         state.have += 1;
                     } else {
                         if here.val == 16 {
@@ -342,7 +349,7 @@ pub unsafe extern "C" fn inflateBack(
                                 SET_BAD!(state, strm, c"invalid bit length repeat");
                                 break;
                             }
-                            len = state.lens[state.have as usize - 1] as c_uint;
+                            len = state.dynamic.set().lens[state.have as usize - 1] as c_uint;
                             copy = 3 + BITS!(2) as c_uint;
                             DROPBITS!(2);
                         } else if here.val == 17 {
@@ -364,7 +371,7 @@ pub unsafe extern "C" fn inflateBack(
                         }
                         while copy != 0 {
                             copy -= 1;
-                            state.lens[state.have as usize] = len as u16;
+                            state.dynamic.set().lens[state.have as usize] = len as u16;
                             state.have += 1;
                         }
                     }
@@ -376,7 +383,8 @@ pub unsafe extern "C" fn inflateBack(
                 }
 
                 /* check for end-of-block code (better have one) */
-                if state.lens[256] == 0 {
+                let tables: &mut inflate_tables = state.dynamic.set();
+                if tables.lens[256] == 0 {
                     SET_BAD!(state, strm, c"invalid code -- missing end-of-block");
                     continue;
                 }
@@ -386,11 +394,10 @@ pub unsafe extern "C" fn inflateBack(
                    in inftrees.rs concerning the ENOUGH constants, which depend on
                    those values, and the refill comments in inffast_tpl.rs, which
                    depend on lenbits never exceeding MAX_LEN_ROOT_BITS */
-                state.next = &raw mut state.codes as *mut code;
-                state.lencode = state.next;
+                state.next = 0;
                 state.lenbits = MAX_LEN_ROOT_BITS;
-                ret = zng_inflate_table(LENS, &raw mut state.lens as *mut u16, state.nlen, &raw mut state.next,
-                                    &raw mut state.lenbits, &raw mut state.work as *mut u16);
+                let (lens, dists) = tables.lens.split_at(state.nlen as usize);
+                ret = zng_inflate_table(LENS, lens, &mut tables.codes, &mut state.next, &mut state.lenbits, &mut tables.work);
                 if ret != 0 {
                     SET_BAD!(state, strm, c"invalid literal/lengths set");
                     continue;
@@ -399,15 +406,14 @@ pub unsafe extern "C" fn inflateBack(
                    which the fast loop copies with the wide copy. */
                 state.wide_len = 0;
                 for sym in 273..state.nlen {
-                    if state.lens[sym as usize] != 0 {
+                    if lens[sym as usize] != 0 {
                         state.wide_len = 1;
                         break;
                     }
                 }
-                state.distcode = state.next;
+                state.distcode = state.next as u32;
                 state.distbits = 9;
-                ret = zng_inflate_table(DISTS, (&raw mut state.lens as *mut u16).add(state.nlen as usize), state.ndist,
-                                    &raw mut state.next, &raw mut state.distbits, &raw mut state.work as *mut u16);
+                ret = zng_inflate_table(DISTS, &dists[..state.ndist as usize], &mut tables.codes, &mut state.next, &mut state.distbits, &mut tables.work);
                 if ret != 0 {
                     SET_BAD!(state, strm, c"invalid distances set");
                     continue;
@@ -430,7 +436,7 @@ pub unsafe extern "C" fn inflateBack(
 
                 /* get a literal, length, or end-of-block code */
                 loop {
-                    here = *state.lencode.add(BITS!(state.lenbits) as usize);
+                    here = CODE_TABLES!(state).0.first(hold);
                     if CODE_BITS!(here) <= bits as c_uint {
                         break;
                     }
@@ -440,8 +446,7 @@ pub unsafe extern "C" fn inflateBack(
                     last = here;
                     let last_bits: c_uint = CODE_BITS!(last);
                     loop {
-                        here = *state.lencode.add(last.val as usize +
-                                                     (BITS!(last_bits + (last.op & 15) as c_uint) >> last_bits) as usize);
+                        here = CODE_TABLES!(state).0.second(last.val as usize + (BITS!(last_bits + (last.op & 15) as c_uint) >> last_bits) as usize);
                         if last_bits + CODE_BITS!(here) <= bits as c_uint {
                             break;
                         }
@@ -487,7 +492,7 @@ pub unsafe extern "C" fn inflateBack(
 
                 /* get distance code */
                 loop {
-                    here = *state.distcode.add(BITS!(state.distbits) as usize);
+                    here = CODE_TABLES!(state).1.first(hold);
                     if CODE_BITS!(here) <= bits as c_uint {
                         break;
                     }
@@ -497,8 +502,7 @@ pub unsafe extern "C" fn inflateBack(
                     last = here;
                     let last_bits: c_uint = CODE_BITS!(last);
                     loop {
-                        here = *state.distcode.add(last.val as usize +
-                                                      (BITS!(last_bits + (last.op & 15) as c_uint) >> last_bits) as usize);
+                        here = CODE_TABLES!(state).1.second(last.val as usize + (BITS!(last_bits + (last.op & 15) as c_uint) >> last_bits) as usize);
                         if last_bits + CODE_BITS!(here) <= bits as c_uint {
                             break;
                         }

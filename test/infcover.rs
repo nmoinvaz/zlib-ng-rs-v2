@@ -653,13 +653,13 @@ unsafe fn cover_inflate() {
 
 /* cover remaining lines in inftrees.rs */
 #[cfg(not(feature = "test_stock_zlib"))]
-unsafe fn cover_trees() {
+fn cover_trees() {
     let mut ret: c_int;
     let mut bits: c_uint;
     let mut lens: [u16; 16] = [0; 16];
     let mut work: [u16; 16] = [0; 16];
-    let mut next: *mut code;
-    let mut table: [code; ENOUGH_DISTS] = core::mem::zeroed();
+    let mut next: usize;
+    let mut table: [code; ENOUGH_DISTS] = [code(0, 0, 0); ENOUGH_DISTS];
 
     /* we need to call inflate_table() directly in order to manifest not-
        enough errors, since zlib ensures that enough is always enough */
@@ -669,13 +669,13 @@ unsafe fn cover_trees() {
         bits += 1;
     }
     lens[15] = 15;
-    next = table.as_mut_ptr();
+    next = 0;
     bits = 15;
-    ret = zng_inflate_table(codetype::DISTS, lens.as_mut_ptr(), 16, &mut next, &mut bits, work.as_mut_ptr());
+    ret = zng_inflate_table(codetype::DISTS, &lens, &mut table, &mut next, &mut bits, &mut work);
     assert!(ret == 1);
-    next = table.as_mut_ptr();
+    next = 0;
     bits = 1;
-    ret = zng_inflate_table(codetype::DISTS, lens.as_mut_ptr(), 16, &mut next, &mut bits, work.as_mut_ptr());
+    ret = zng_inflate_table(codetype::DISTS, &lens, &mut table, &mut next, &mut bits, &mut work);
     assert!(ret == 1);
     eprintln!("inflate_table not enough errors");
 }

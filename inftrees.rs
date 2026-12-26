@@ -10,7 +10,6 @@
 
 use crate::fallback_builtins::zng_bitreverse16;
 use crate::inflate_p::{COMBINE_BITS, COMBINE_OP};
-use crate::zmemory::*;
 use crate::zutil::{LIKELY, MAX_BITS, MAX_LEN_ROOT_BITS, UNLIKELY};
 #[cfg(all(target_arch = "aarch64", target_feature = "neon"))]
 use core::arch::aarch64::*;
@@ -21,6 +20,7 @@ use core::arch::x86_64::*;
 #[cfg(target_arch = "powerpc64")]
 use core::arch::asm;
 use core::ffi::{c_int, c_uchar, c_uint};
+use core::mem::transmute;
 use codetype::*;
 
 /* Structure for decoding tables.  Each entry provides either the
@@ -111,36 +111,38 @@ const ROOT_GROW_MIN_SPACE: c_uint = (1 << MAX_BITS) / 256;
 
 /* Count number of codes for each code length. */
 #[inline]
-unsafe fn count_lengths(lens: *mut u16, codes: c_int, count: *mut u16) {
+fn count_lengths(lens: &[u16], aligned16(count): &mut aligned16<[u16; MAX_BITS + 1]>) {
     /* IBM...made some weird choices for VSX/VMX. Basically vec_ld has an inherent
      * endianness but we don't want to force VSX to be needed */
     #[allow(dead_code)]
-    static one: aligned16<[u8; 256]> = aligned16([
-        1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0,
-        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1,
+    static one: aligned16<[[u8; 16]; 16]> = aligned16([
+        [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
     ]);
 
     #[cfg(target_arch = "powerpc64")]
     {
         /* The low halves of the registers hold the first eight lengths on little-endian processors. */
+        let (first, last) = count.split_at_mut(8);
         let (sum_lo, sum_hi): (*mut u16, *mut u16) =
-            if cfg!(target_endian = "big") { (count, count.add(8)) } else { (count.add(8), count) };
+            if cfg!(target_endian = "big") { (first.as_mut_ptr(), last.as_mut_ptr()) } else { (last.as_mut_ptr(), first.as_mut_ptr()) };
 
-        asm!(
+        /* rlwinm keeps the row number below 16 */
+        unsafe { asm!(
             /* s1, s2 and zero */
             "vspltisb 0, 0",
             "vspltisb 1, 0",
@@ -148,7 +150,7 @@ unsafe fn count_lengths(lens: *mut u16, codes: c_int, count: *mut u16) {
             "andi. {sym}, {codes}, 1",
             "beq 2f",
             "lhz {sym}, 0({lens})",
-            "sldi {sym}, {sym}, 4",
+            "rlwinm {sym}, {sym}, 4, 24, 27",
             "lvx 0, {sym}, {one}",
             "addi {lens}, {lens}, 2",
             "2:",
@@ -158,8 +160,8 @@ unsafe fn count_lengths(lens: *mut u16, codes: c_int, count: *mut u16) {
             "3:",
             "lhz {sym}, 0({lens})",
             "lhz {sym2}, 2({lens})",
-            "sldi {sym}, {sym}, 4",
-            "sldi {sym2}, {sym2}, 4",
+            "rlwinm {sym}, {sym}, 4, 24, 27",
+            "rlwinm {sym2}, {sym2}, 4, 24, 27",
             "lvx 2, {sym}, {one}",
             "lvx 4, {sym2}, {one}",
             "vaddubm 0, 0, 2",
@@ -178,8 +180,8 @@ unsafe fn count_lengths(lens: *mut u16, codes: c_int, count: *mut u16) {
             one = in(reg) &raw const one.0,
             sum_lo = in(reg) sum_lo,
             sum_hi = in(reg) sum_hi,
-            codes = inout(reg) codes as usize => _,
-            lens = inout(reg_nonzero) lens => _,
+            codes = inout(reg) lens.len() => _,
+            lens = inout(reg_nonzero) lens.as_ptr() => _,
             sym = out(reg_nonzero) _,
             sym2 = out(reg_nonzero) _,
             out("v0") _,
@@ -190,41 +192,40 @@ unsafe fn count_lengths(lens: *mut u16, codes: c_int, count: *mut u16) {
             out("cr0") _,
             out("ctr") _,
             options(nostack),
-        );
+        ) };
     }
     #[cfg(all(target_arch = "aarch64", target_feature = "neon"))]
-    {
+    unsafe {
+        let row = |len: u16| vld1q_u8(one.0[len as usize & 15].as_ptr());
         let mut s1: uint8x16_t = vdupq_n_u8(0);
         let mut s2: uint8x16_t = vdupq_n_u8(0);
 
-        let p: *const u8 = &raw const one.0 as *const u8;
-        if codes & 1 != 0 {
-            s1 = vld1q_u8(p.add(16 * *lens as usize));
+        let (odd, pairs) = lens.split_at(lens.len() & 1);
+        if let [len] = odd {
+            s1 = row(*len);
         }
-        let mut sym: c_int = codes & 1;
-        while sym < codes {
-            s1 = vaddq_u8(s1, vld1q_u8(p.add(16 * *lens.add(sym as usize) as usize)));
-            s2 = vaddq_u8(s2, vld1q_u8(p.add(16 * *lens.add(sym as usize + 1) as usize)));
-            sym += 2;
+        for pair in pairs.chunks_exact(2) {
+            s1 = vaddq_u8(s1, row(pair[0]));
+            s2 = vaddq_u8(s2, row(pair[1]));
         }
 
-        vst1q_u16(count, vaddl_u8(vget_low_u8(s1), vget_low_u8(s2)));
-        vst1q_u16(count.add(8), vaddl_u8(vget_high_u8(s1), vget_high_u8(s2)));
+        let (first, last) = count.split_at_mut(8);
+        vst1q_u16(first.as_mut_ptr(), vaddl_u8(vget_low_u8(s1), vget_low_u8(s2)));
+        vst1q_u16(last.as_mut_ptr(), vaddl_u8(vget_high_u8(s1), vget_high_u8(s2)));
     }
     #[cfg(target_feature = "sse2")]
-    {
+    unsafe {
+        let row = |len: u16| _mm_load_si128(one.0[len as usize & 15].as_ptr() as *const __m128i);
         let mut s1: __m128i = _mm_setzero_si128();
         let mut s2: __m128i = _mm_setzero_si128();
 
-        let p: *const u8 = &raw const one.0 as *const u8;
-        if codes & 1 != 0 {
-            s1 = _mm_load_si128(p.add(16 * *lens as usize) as *const __m128i);
+        let (odd, pairs) = lens.split_at(lens.len() & 1);
+        if let [len] = odd {
+            s1 = row(*len);
         }
-        let mut sym: c_int = codes & 1;
-        while sym < codes {
-            s1 = _mm_add_epi8(s1, _mm_load_si128(p.add(16 * *lens.add(sym as usize) as usize) as *const __m128i)); // vaddq_u8
-            s2 = _mm_add_epi8(s2, _mm_load_si128(p.add(16 * *lens.add(sym as usize + 1) as usize) as *const __m128i));
-            sym += 2;
+        for pair in pairs.chunks_exact(2) {
+            s1 = _mm_add_epi8(s1, row(pair[0])); // vaddq_u8
+            s2 = _mm_add_epi8(s2, row(pair[1]));
         }
 
         #[cfg(target_feature = "avx2")]
@@ -233,53 +234,64 @@ unsafe fn count_lengths(lens: *mut u16, codes: c_int, count: *mut u16) {
             let w2: __m256i = _mm256_cvtepu8_epi16(s2);
             let sum: __m256i = _mm256_add_epi16(w1, w2);
 
-            _mm256_storeu_si256(count as *mut __m256i, sum);
+            _mm256_storeu_si256(count.as_mut_ptr() as *mut __m256i, sum);
         }
         #[cfg(not(target_feature = "avx2"))]
         {
             let zero: __m128i = _mm_setzero_si128();
+            let (first, last) = count.split_at_mut(8);
 
             let s1_lo: __m128i = _mm_unpacklo_epi8(s1, zero);
             let s2_lo: __m128i = _mm_unpacklo_epi8(s2, zero);
             let sum_lo: __m128i = _mm_add_epi16(s1_lo, s2_lo);
-            _mm_storeu_si128(count as *mut __m128i, sum_lo);
+            _mm_storeu_si128(first.as_mut_ptr() as *mut __m128i, sum_lo);
 
             let s1_hi: __m128i = _mm_unpackhi_epi8(s1, zero);
             let s2_hi: __m128i = _mm_unpackhi_epi8(s2, zero);
             let sum_hi: __m128i = _mm_add_epi16(s1_hi, s2_hi);
-            _mm_storeu_si128(count.add(8) as *mut __m128i, sum_hi);
+            _mm_storeu_si128(last.as_mut_ptr() as *mut __m128i, sum_hi);
         }
     }
     #[cfg(not(any(target_arch = "powerpc64", all(target_arch = "aarch64", target_feature = "neon"), target_feature = "sse2")))]
     {
-        for len in 0..=MAX_BITS {
-            *count.add(len) = 0;
+        count.fill(0);
+        for &len in lens {
+            count[len as usize] += 1;
         }
-        for sym in 0..codes {
-            *count.add(*lens.add(sym as usize) as usize) += 1;
-        }
+    }
+}
+
+/* Set every step-th entry from first on. The compiler would write the fields of an entry one at a time, so this
+   goes through a number that fills each slot with a single store. */
+#[inline(always)]
+fn replicate(slots: &mut [code], first: usize, step: usize, here: code) {
+    let packed: u32 = unsafe { transmute(here) };
+    let mut slot: usize = first;
+    while slot < slots.len() {
+        slots[slot] = unsafe { transmute::<u32, code>(packed) };
+        slot += step;
     }
 }
 
 /*
    Build a set of tables to decode the provided canonical Huffman code.
-   The code lengths are lens[0..codes-1].  The result starts at *table,
-   whose indices are 0..2^bits-1.  work is a writable array of at least
-   lens shorts, which is used as a work area.  type is the type of code
+   The code lengths are lens.  The result starts at codes[*table], whose
+   indices are 0..2^bits-1.  work is an array of at least as many shorts
+   as lens, which is used as a work area.  type is the type of code
    to be generated, CODES, LENS, or DISTS.  On return, zero is success,
    -1 is an invalid code, and +1 means that ENOUGH isn't enough.  table
-   on return points to the next available entry's address.  bits is the
+   on return is the index of the next available entry.  bits is the
    requested root table index bits, and on return it is the actual root
    table index bits.  It will differ if the request is greater than the
    longest code or if it is less than the shortest code.
  */
-pub unsafe fn zng_inflate_table(
+pub fn zng_inflate_table(
     r#type: codetype,
-    lens: *mut u16,
-    codes: c_uint,
-    table: *mut *mut code,
-    bits: *mut c_uint,
-    work: *mut u16,
+    lens: &[u16],
+    codes: &mut [code],
+    table: &mut usize,
+    bits: &mut c_uint,
+    work: &mut [u16],
 ) -> c_int {
     let mut len: c_uint;          /* a code's length in bits */
     let mut sym: c_uint;          /* index of code symbols */
@@ -297,11 +309,11 @@ pub unsafe fn zng_inflate_table(
     let mut low: c_uint;          /* low bits for current root entry */
     let mask: c_uint;             /* mask for low root bits */
     let mut here: code = code(0, 0, 0); /* table entry for duplication */
-    let mut next: *mut code;      /* next available space in table */
-    let base: *const u16;  /* base value table to use */
-    let extra: *const u16; /* extra bits table to use */
+    let mut next: usize = 0;      /* next available space in table */
+    let base: &[u16];      /* base value table to use */
+    let extra: &[u16];     /* extra bits table to use */
     let mut r#match: c_uint = 0; /* use base and extra for symbol >= match */
-    let count: &mut [u16; MAX_BITS + 1] = &mut aligned16([0; MAX_BITS + 1]).0; /* number of codes of each length */
+    let mut count: aligned16<[u16; MAX_BITS + 1]> = aligned16([0; MAX_BITS + 1]); /* number of codes of each length */
     let mut offs: [u16; MAX_BITS + 1] = [0; MAX_BITS + 1];  /* offsets in table for each length */
     static lbase: [u16; 31] = [ /* Length codes 257..285 base */
         3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31,
@@ -350,7 +362,8 @@ pub unsafe fn zng_inflate_table(
      */
 
     /* accumulate lengths for codes (assumes lens[] all in 0..MAXBITS) */
-    count_lengths(lens, codes as c_int, count.as_mut_ptr());
+    count_lengths(lens, &mut count);
+    let count: &mut [u16; MAX_BITS + 1] = &mut count.0;
 
     /* bound code lengths, force root to be within code lengths */
     root = *bits;
@@ -366,10 +379,8 @@ pub unsafe fn zng_inflate_table(
         here.op = 64; /* invalid code marker */
         here.bits = 1;
         here.val = 0;
-        **table = here; /* make a table to force an error */
-        *table = (*table).add(1);
-        **table = here;
-        *table = (*table).add(1);
+        codes[*table..][..2].fill(here); /* make a table to force an error */
+        *table += 2;
         *bits = 1;
         return 0; /* no symbols, but wait for decoding to report error */
     }
@@ -415,10 +426,10 @@ pub unsafe fn zng_inflate_table(
     }
 
     /* sort symbols by length, by symbol order within each length */
-    for sym in 0..codes {
-        let l = *lens.add(sym as usize) as usize;
+    for (sym, &l) in lens.iter().enumerate() {
+        let l = l as usize;
         if l != 0 {
-            *work.add(offs[l] as usize) = sym as u16;
+            work[offs[l] as usize] = sym as u16;
             offs[l] += 1;
         }
     }
@@ -454,24 +465,21 @@ pub unsafe fn zng_inflate_table(
        in the rest of the decoding tables with invalid code markers.
      */
 
-    /* The packed table fill below reads and writes each entry as a single uint32_t. */
-    Assert!(size_of::<code>() == 4, c"code entry must be exactly 4 bytes");
-
     /* set up for code type */
     match r#type {
         CODES => {
-            extra = work; /* dummy value--not used */
+            extra = &[]; /* not used */
             base = extra;
             r#match = 20;
         }
         LENS => {
-            base = lbase.as_ptr();
-            extra = lext.as_ptr();
+            base = &lbase;
+            extra = &lext;
             r#match = 257;
         }
         DISTS => {
-            base = dbase.as_ptr();
-            extra = dext.as_ptr();
+            base = &dbase;
+            extra = &dext;
         }
     }
 
@@ -480,7 +488,6 @@ pub unsafe fn zng_inflate_table(
     huff = 0;             /* starting code */
     sym = 0;              /* starting code symbol */
     len = min;            /* starting code length */
-    next = *table;        /* current table to fill in */
     curr = root;          /* current table index bits */
     drop = 0;             /* current bits to drop from code for index */
     low = c_uint::MAX;    /* trigger new sub-table when len > root */
@@ -492,17 +499,18 @@ pub unsafe fn zng_inflate_table(
         (r#type == DISTS && used as usize > ENOUGH_DISTS) {
         return 1;
     }
+    let codes: &mut [code] = &mut codes[*table..]; /* the table to fill in starts at next */
 
     /* process all codes and make table entries */
     loop {
         /* create table entry */
         here.bits = (len - drop) as c_uchar;
-        let symbol = *work.add(sym as usize);
+        let symbol = work[sym as usize];
         if LIKELY(symbol as c_uint >= r#match) {
-            let op: c_uint = *extra.add((symbol as c_uint - r#match) as usize) as c_uint;
+            let op: c_uint = extra[(symbol as c_uint - r#match) as usize] as c_uint;
             here.op = COMBINE_OP!(op, here.bits);
             here.bits = COMBINE_BITS!(here.bits, op);
-            here.val = *base.add((symbol as c_uint - r#match) as usize);
+            here.val = base[(symbol as c_uint - r#match) as usize];
         } else if symbol as c_uint + 1 < r#match {
             here.op = 0;
             here.val = symbol;
@@ -515,25 +523,7 @@ pub unsafe fn zng_inflate_table(
         incr = 1 << (len - drop);
         fill = 1 << curr;
         min = fill; /* save offset to next table */
-        {
-            /* `here` is a 4-byte struct that the compiler writes one field at a time.
-               Read it as a packed uint32_t so each slot is filled by a single store. */
-            let here_u32: u32 = zng_memread_4(&raw const here as *const u8);
-            let base_ptr: *mut code = next.add((huff >> drop) as usize);
-            let step4: c_uint = incr << 2;
-            /* Unroll by four so the slot addresses are independent. */
-            while fill >= step4 {
-                zng_memwrite_4(base_ptr.add((fill - 1 * incr) as usize) as *mut u8, here_u32);
-                zng_memwrite_4(base_ptr.add((fill - 2 * incr) as usize) as *mut u8, here_u32);
-                zng_memwrite_4(base_ptr.add((fill - 3 * incr) as usize) as *mut u8, here_u32);
-                zng_memwrite_4(base_ptr.add((fill - 4 * incr) as usize) as *mut u8, here_u32);
-                fill -= step4;
-            }
-            while fill != 0 {
-                fill -= incr;
-                zng_memwrite_4(base_ptr.add(fill as usize) as *mut u8, here_u32);
-            }
-        }
+        replicate(&mut codes[next..next + fill as usize], (huff >> drop) as usize, incr as usize, here);
 
         /* backwards increment the len-bit code huff */
         rhuff = rhuff.wrapping_add((0x8000_u32 >> (len - 1)) as u16);
@@ -546,7 +536,7 @@ pub unsafe fn zng_inflate_table(
             if len == max {
                 break;
             }
-            len = *lens.add(*work.add(sym as usize) as usize) as c_uint;
+            len = lens[work[sym as usize] as usize] as c_uint;
         }
 
         /* create new sub-table if needed */
@@ -557,7 +547,7 @@ pub unsafe fn zng_inflate_table(
             }
 
             /* increment past last table */
-            next = next.add(min as usize); /* here min is 1 << curr */
+            next += min as usize; /* here min is 1 << curr */
 
             /* determine length of next table */
             curr = len - drop;
@@ -580,9 +570,7 @@ pub unsafe fn zng_inflate_table(
 
             /* point entry in root table to sub-table */
             low = huff & mask;
-            (*(*table).add(low as usize)).op = curr as c_uchar;
-            (*(*table).add(low as usize)).bits = root as c_uchar;
-            (*(*table).add(low as usize)).val = next.offset_from(*table) as u16;
+            codes[low as usize] = code(root as c_uchar, curr as c_uchar, next as u16);
         }
     }
 
@@ -593,11 +581,11 @@ pub unsafe fn zng_inflate_table(
         here.op = 64; /* invalid code marker */
         here.bits = (len - drop) as c_uchar;
         here.val = 0;
-        *next.add(huff as usize) = here;
+        codes[next + huff as usize] = here;
     }
 
     /* set return parameters */
-    *table = (*table).add(used as usize);
+    *table += used as usize;
     *bits = root;
     0
 }

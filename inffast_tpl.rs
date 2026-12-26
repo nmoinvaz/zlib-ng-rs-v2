@@ -108,10 +108,6 @@ macro_rules! inffast_tpl {
             */
             let mut bits: bits_t;       /* local strm->bits */
             let mut hold: u64;          /* local strm->hold */
-            let lmask: c_uint;          /* mask for first level of length codes */
-            let dmask: c_uint;          /* mask for first level of distance codes */
-            let lcode: *const code;     /* local strm->lencode */
-            let dcode: *const code;     /* local strm->distcode */
             let mut here: code;         /* retrieved table entry */
             let mut op: c_uint;         /* code bits, operation, extra bits, or */
                                         /*  window position, window bytes to copy */
@@ -135,10 +131,7 @@ macro_rules! inffast_tpl {
             window = state.window;
             hold = state.hold;
             bits = state.bits as bits_t;
-            lcode = state.lencode;
-            dcode = state.distcode;
-            lmask = (1 << state.lenbits) - 1;
-            dmask = (1 << state.distbits) - 1;
+            let (lcode, dcode) = CODE_TABLES!(state);
 
             /* Ensure enough bits for the first length table lookup. Every refill after
                this one is issued behind a table lookup that only needs bits already in
@@ -155,7 +148,7 @@ macro_rules! inffast_tpl {
                    the distance path refills to at least MAX_BITS + MAX_DIST_EXTRA_BITS
                    + MAX_LEN_ROOT_BITS before consuming at most MAX_BITS +
                    MAX_DIST_EXTRA_BITS. */
-                here = *lcode.add((hold & lmask as u64) as usize);
+                here = lcode.first(hold);
                 Z_TOUCH!(here);
                 /* No-op on the first iteration: the pre-loop refill already filled hold
                    and the lookup above consumes nothing, so bits is still >= 56. Tops
@@ -168,7 +161,7 @@ macro_rules! inffast_tpl {
                     TRACE_LITERAL!(here.val);
                     *out = here.val as c_uchar;
                     out = out.add(1);
-                    here = *lcode.add((hold & lmask as u64) as usize);
+                    here = lcode.first(hold);
                     Z_TOUCH!(here);
                     old = hold;
                     DROPBITS!(here.bits);
@@ -176,7 +169,7 @@ macro_rules! inffast_tpl {
                         TRACE_LITERAL!(here.val);
                         *out = here.val as c_uchar;
                         out = out.add(1);
-                        here = *lcode.add((hold & lmask as u64) as usize);
+                        here = lcode.first(hold);
                         Z_TOUCH!(here);
                         dolen = true;
                     }
@@ -196,7 +189,7 @@ macro_rules! inffast_tpl {
                     if LIKELY(op & 16 != 0) { /* length base */
                         len = here.val as c_uint + EXTRA_BITS!(old, here, op) as c_uint;
                         TRACE_LENGTH!(len);
-                        here = *dcode.add((hold & dmask as u64) as usize);
+                        here = dcode.first(hold);
                         Z_TOUCH!(here);
                         /* Reserve bits for the distance code and its extra bits, plus the
                            next iteration's length table lookup, which happens before the
@@ -328,7 +321,7 @@ macro_rules! inffast_tpl {
                                     }
                                 }
                             } else if UNLIKELY(op & 64 == 0) { /* 2nd level distance code */
-                                here = *dcode.add(here.val as usize + BITS!(op) as usize);
+                                here = dcode.second(here.val as usize + BITS!(op) as usize);
                                 Z_TOUCH!(here);
                                 continue 'dodist;
                             } else {
@@ -338,7 +331,7 @@ macro_rules! inffast_tpl {
                             break;
                         }
                     } else if UNLIKELY(op & 64 == 0) { /* 2nd level length code */
-                        here = *lcode.add(here.val as usize + BITS!(op) as usize);
+                        here = lcode.second(here.val as usize + BITS!(op) as usize);
                         Z_TOUCH!(here);
                         dolen = true;
                         continue 'dolen;

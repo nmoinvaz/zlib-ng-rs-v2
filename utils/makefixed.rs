@@ -1,70 +1,40 @@
 use core::ffi::c_uint;
-use core::mem::MaybeUninit;
-use core::ptr::null_mut;
-use z::inflate::inflate_state;
 use z::inftrees::{codetype::*, *};
 
-// Build and return state with length and distance decoding tables and index sizes set to fixed code decoding.
-unsafe fn buildfixedtables(state: *mut inflate_state) {
-    static mut lenfix: *mut code = null_mut();
-    static mut distfix: *mut code = null_mut();
-    static mut fixed: [code; 544] = [code(0, 0, 0); 544];
+// Build and return the length and distance decoding tables set to fixed code decoding.
+fn buildfixedtables() -> (Vec<code>, Vec<code>) {
+    let mut fixed: [code; 544] = [code(0, 0, 0); 544];
 
     // build fixed huffman tables
-    let mut sym: usize;
     let mut bits: c_uint;
-    static mut next: *mut code = null_mut();
-    let lens = &raw mut (*state).lens as *mut u16;
-    let work = &raw mut (*state).work as *mut u16;
+    let mut next: usize = 0;
+    let mut lens: [u16; 288] = [0; 288];
+    let mut work: [u16; 288] = [0; 288];
 
     // literal/length table
-    sym = 0;
-    while sym < 144 {
-        *lens.add(sym) = 8;
-        sym += 1;
-    }
-    while sym < 256 {
-        *lens.add(sym) = 9;
-        sym += 1;
-    }
-    while sym < 280 {
-        *lens.add(sym) = 7;
-        sym += 1;
-    }
-    while sym < 288 {
-        *lens.add(sym) = 8;
-        sym += 1;
-    }
-    next = &raw mut fixed as *mut code;
-    lenfix = next;
+    lens[..144].fill(8);
+    lens[144..256].fill(9);
+    lens[256..280].fill(7);
+    lens[280..].fill(8);
     bits = 9;
-    zng_inflate_table(LENS, lens, 288, &raw mut next, &raw mut bits, work);
+    zng_inflate_table(LENS, &lens, &mut fixed, &mut next, &mut bits, &mut work);
 
     // distance table
-    sym = 0;
-    while sym < 32 {
-        *lens.add(sym) = 5;
-        sym += 1;
-    }
-    distfix = next;
+    let distfix: usize = next;
+    lens[..32].fill(5);
     bits = 5;
-    zng_inflate_table(DISTS, lens, 32, &raw mut next, &raw mut bits, work);
+    zng_inflate_table(DISTS, &lens[..32], &mut fixed, &mut next, &mut bits, &mut work);
 
-    (*state).lencode = lenfix;
-    (*state).lenbits = 9;
-    (*state).distcode = distfix;
-    (*state).distbits = 5;
+    (fixed[..distfix].to_vec(), fixed[distfix..next].to_vec())
 }
 
 //  Create fixed tables on the fly and write out a inffixed_tbl.rs file that is #include'd above.
 //  makefixed() writes those tables to stdout, which would be piped to inffixed_tbl.rs.
-unsafe fn makefixed() {
+fn makefixed() {
     let mut low: c_uint;
     let mut size: c_uint;
-    let mut room: MaybeUninit<inflate_state> = MaybeUninit::uninit();
-    let state: *mut inflate_state = room.as_mut_ptr();
+    let (lenfix, distfix) = buildfixedtables();
 
-    buildfixedtables(state);
     println!("/* inffixed_tbl.rs -- table for decoding fixed codes");
     println!(" * Generated automatically by makefixed().");
     println!(" */");
@@ -83,7 +53,7 @@ unsafe fn makefixed() {
         if (low % 7) == 0 {
             print!("\n    ");
         }
-        let this = *(*state).lencode.add(low as usize);
+        let this = lenfix[low as usize];
         print!("code({},{},{})", this.bits, if (low & 127) == 99 { 64 } else { this.op }, this.val);
         low += 1;
         if low == size {
@@ -99,7 +69,7 @@ unsafe fn makefixed() {
         if (low % 6) == 0 {
             print!("\n    ");
         }
-        let this = *(*state).distcode.add(low as usize);
+        let this = distfix[low as usize];
         print!("code({},{},{})", this.bits, this.op, this.val);
         low += 1;
         if low == size {
@@ -112,5 +82,5 @@ unsafe fn makefixed() {
 
 // The output of this application can be piped out to recreate inffixed_tbl.rs
 fn main() {
-    unsafe { makefixed() }
+    makefixed()
 }
